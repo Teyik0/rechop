@@ -1572,6 +1572,36 @@ export const bundleOptionPriceTable = pgTable(
   ],
 );
 
+export const shelfTable = pgTable(
+  "Shelf",
+  {
+    stockPoolId: uuid().notNull(),
+    priceListId: uuid().notNull(),
+    organizationId: tenant(),
+    ready: boolean().default(false).notNull(),
+    filledTo: uuid(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.stockPoolId, table.priceListId],
+      name: "Shelf_pkey",
+    }),
+    foreignKey({
+      columns: [table.stockPoolId, table.organizationId],
+      foreignColumns: [stockPoolTable.id, stockPoolTable.organizationId],
+      name: "Shelf_stockPoolId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.priceListId, table.organizationId],
+      foreignColumns: [priceListTable.id, priceListTable.organizationId],
+      name: "Shelf_priceListId_fkey",
+    }).onDelete("cascade"),
+    index("Shelf_priceListId_idx").on(table.priceListId),
+    index("Shelf_organizationId_idx").on(table.organizationId),
+    tenantRows(table),
+  ],
+);
+
 export const storeTable = pgTable(
   "Store",
   {
@@ -1606,6 +1636,11 @@ export const storeTable = pgTable(
       columns: [table.stockPoolId, table.organizationId],
       foreignColumns: [stockPoolTable.id, stockPoolTable.organizationId],
       name: "Store_stockPoolId_fkey",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.stockPoolId, table.priceListId],
+      foreignColumns: [shelfTable.stockPoolId, shelfTable.priceListId],
+      name: "Store_shelf_fkey",
     }).onDelete("restrict"),
     index("Store_priceListId_idx").on(table.priceListId),
     index("Store_stockPoolId_idx").on(table.stockPoolId),
@@ -1697,6 +1732,64 @@ export const priceListListingTable = pgTable(
       sql`${table.variantCount} > 0 and ${table.priceMin} <= ${table.priceMax}`,
     ),
     tenantRows(table),
+  ],
+);
+
+export const shelfListingTable = pgTable(
+  "ShelfListing",
+  {
+    priceListId: uuid().notNull(),
+    productId: uuid().notNull(),
+    stockPoolId: uuid().notNull(),
+    organizationId: tenant(),
+    stockState: stockState().notNull(),
+    stockDimension: stockDimension(),
+    totalStock: bigint({ mode: "number" }),
+    stockRatio: doublePrecision(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.priceListId, table.productId, table.stockPoolId],
+      name: "ShelfListing_pkey",
+    }),
+    foreignKey({
+      columns: [table.priceListId, table.productId],
+      foreignColumns: [
+        priceListListingTable.priceListId,
+        priceListListingTable.productId,
+      ],
+      name: "ShelfListing_productId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.stockPoolId, table.priceListId],
+      foreignColumns: [shelfTable.stockPoolId, shelfTable.priceListId],
+      name: "ShelfListing_shelf_fkey",
+    }).onDelete("cascade"),
+    index("ShelfListing_shelf_stock_productId_idx").on(
+      table.stockPoolId,
+      table.priceListId,
+      table.stockState,
+      table.stockDimension,
+      table.totalStock,
+      table.productId,
+    ),
+    index("ShelfListing_shelf_stockRatio_productId_idx").on(
+      table.stockPoolId,
+      table.priceListId,
+      table.stockRatio,
+      table.productId,
+    ),
+    index("ShelfListing_shelf_stockRatio_desc_productId_idx").on(
+      table.stockPoolId,
+      table.priceListId,
+      table.stockRatio.desc().nullsLast(),
+      table.productId.desc().nullsFirst(),
+    ),
+    tenantRows(table),
+    check(
+      "ShelfListing_totalStock_check",
+      sql`(${table.totalStock} is null) = (${table.stockDimension} is null) and ${table.totalStock} >= 0`,
+    ),
   ],
 );
 

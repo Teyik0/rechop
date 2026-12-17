@@ -17,12 +17,14 @@ import { union } from "drizzle-orm/pg-core";
 import {
   bundleSlotOptionTable,
   bundleSlotTable,
+  inventoryLevelTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
   productTable,
   productVariantTable,
+  stockPoolLocationTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { CatalogBusy } from "../../errors";
@@ -35,7 +37,6 @@ import type { StockMove } from "./listing";
 import {
   available,
   crossedConsumers,
-  crossedLayers,
   refreshListing,
   refreshPerUnit,
 } from "./listing";
@@ -373,9 +374,46 @@ export async function lockProducts(
     .for("no key update");
 }
 
+async function leftPerPool(tx: Tx, ids: string[], locationId: string) {
+  const { stockPoolId } = stockPoolLocationTable;
+  const at = await tx
+    .select({ id: stockPoolId })
+    .from(stockPoolLocationTable)
+    .where(eq(stockPoolLocationTable.locationId, locationId));
+  const held = await tx
+    .select({
+      id: inventoryLevelTable.inventoryId,
+      pool: stockPoolId,
+      left: sql<number>`sum(${inventoryLevelTable.onHand} - ${inventoryLevelTable.reserved})`.mapWith(
+        Number,
+      ),
+    })
+    .from(inventoryLevelTable)
+    .innerJoin(
+      stockPoolLocationTable,
+      eq(stockPoolLocationTable.locationId, inventoryLevelTable.locationId),
+    )
+    .where(inArray(inventoryLevelTable.inventoryId, ids))
+    .groupBy(inventoryLevelTable.inventoryId, stockPoolId);
+  const moved = new Set(at.map(({ id }) => id));
+  return (id: string) => {
+    const lefts = new Map([...moved].map((pool) => [pool, 0]));
+    for (const row of held) {
+      if (row.id === id) {
+        lefts.set(row.pool, row.left);
+      }
+    }
+    return [...lefts].map(([pool, left]) => ({
+      before: left,
+      moved: moved.has(pool),
+    }));
+  };
+}
+
 export async function adjustedConsumers(
   tx: Tx,
   updates: NonNullable<ProductModel.inventoryOperations["update"]>,
+  locationId: string,
 ) {
   const adjustments = new Map(
     updates.flatMap((update) =>
@@ -395,18 +433,21 @@ export async function adjustedConsumers(
     })
     .from(inventoryTable)
     .where(inArray(inventoryTable.id, [...adjustments.keys()]));
+  const perPool = await leftPerPool(tx, [...adjustments.keys()], locationId);
   const { refresh } = await crossedConsumers(
     tx,
-    current.map(({ id, before, lowStockBefore }) => {
+    current.flatMap(({ id, before: total, lowStockBefore }) => {
       const { adjust = 0, lowStockAt = lowStockBefore } =
         adjustments.get(id) ?? {};
-      return {
-        id,
-        before,
-        after: before + adjust,
-        lowStockAt,
-        lowStockBefore,
-      };
+      return [{ before: total, moved: true }, ...perPool(id)].map(
+        ({ before, moved }) => ({
+          id,
+          before,
+          after: moved ? before + adjust : before,
+          lowStockAt,
+          lowStockBefore,
+        }),
+      );
     }),
   );
   return refresh;
@@ -495,7 +536,7 @@ export async function writeStock(
   await insertVariants(tx, productId, vOps.create ?? [], refs);
   const shown = await refreshBundleStock(tx, bundleVariants);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
-  const crossed = await crossedLayers(tx, moves);
+  const crossed = await crossedConsumers(tx, moves);
   const listed = await refreshListing(tx, [
     ...new Set([productId, ...crossed.refresh]),
   ]);

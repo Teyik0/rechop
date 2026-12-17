@@ -142,8 +142,8 @@ export function SearchInput({
   );
 }
 
-export function MenuCount({ value }: { value: number }) {
-  return (
+export function MenuCount({ value }: { value: number | undefined }) {
+  return value === undefined ? null : (
     <span className="text-muted-foreground ml-auto text-xs tabular-nums">
       {formatCount(value)}
     </span>

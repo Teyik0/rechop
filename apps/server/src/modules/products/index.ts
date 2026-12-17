@@ -34,7 +34,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "list_products",
         description:
-          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are per store: send storeId for the price range each product sells at in that store, to sort by priceMin or priceMax, and to read carried, whether the assortment of that store holds the product (assortment: "in" or "out" keeps one side; update_store changes it). untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
+          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are per store: send storeId for the price range each product sells at in that store, to sort by priceMin or priceMax, and to read carried, whether the assortment of that store holds the product (assortment: "in" or "out" keeps one side; update_store changes it). Stock follows storeId too: with it, stockState, totalStock, lowestStock, the stock filter and the stock sort count only the locations that store sells from, and stockState is null when the store does not sell the product; without it they count every location. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
       },
     },
     async ({ query, organizationId }) =>
@@ -76,7 +76,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "product_facets",
         description:
-          "Summarize product counts for the filters. Use for catalog aggregates, not to list products.",
+          "Summarize product counts for the filters. Use for catalog aggregates, not to list products. With storeId, low and out count the products that store sells and is short of at the locations it sells from; without it, every location.",
       },
     },
     async ({ query, organizationId }) =>

@@ -24,17 +24,15 @@ import { status } from "elysia";
 
 import {
   bundleSlotTable,
-  collectionProductTable,
-  collectionTable,
   commentTable,
   imageTable,
-  inventoryTable,
   orderItemTable,
   orderTable,
   productListingTable,
   productTable,
   productTranslationTable,
   productVariantTable,
+  shelfListingTable,
 } from "../../../drizzle/schema";
 import { writeCartSelections } from "../carts/helpers/selections";
 import { readCategory } from "../categories/helpers/queries";
@@ -92,12 +90,8 @@ import {
 } from "./helpers/collections";
 import { searchComponents } from "./helpers/components";
 import { insertImages, uploadImages, writeImages } from "./helpers/images";
-import {
-  available,
-  refreshListing,
-  refreshPerUnit,
-  stockRatio,
-} from "./helpers/listing";
+import { refreshListing, refreshPerUnit } from "./helpers/listing";
+import { pageIds, stockFigures } from "./helpers/page";
 import { pagePicks, pickOption } from "./helpers/picks";
 import { publicProduct } from "./helpers/public";
 import { productPurge, renamed } from "./helpers/purge";
@@ -105,21 +99,22 @@ import type { ShopRef } from "./helpers/queries";
 import {
   bySlug,
   find,
+  joinStock,
   joinStore,
   listedProduct,
   listingFilters,
-  listingOrder,
   onShelf,
   pricedStore,
   shelfColumns,
-  sortsByPrice,
   staleProduct,
+  stockedIn,
   storePrices,
   translatedIn,
 } from "./helpers/queries";
 import { emptyReadyStocks } from "./helpers/ready";
 import { missingReferences } from "./helpers/references";
 import { shelfStates } from "./helpers/shelf";
+import { shelfReady } from "./helpers/shelf-fill";
 import { shownBy, soldBy } from "./helpers/shop";
 import {
   editedVariants,
@@ -162,19 +157,8 @@ export const productService = {
       organizationId: string;
     },
   ) {
-    const {
-      organizationId,
-      locale,
-      skip,
-      take,
-      collection,
-      sortBy,
-      sortDir,
-      stock,
-      storeId,
-      shelf,
-      assortment,
-    } = query;
+    const { organizationId, locale, sortBy, storeId, shelf, assortment } =
+      query;
     return await withTenant(
       organizationId,
       async (tx) => {
@@ -192,46 +176,10 @@ export const productService = {
           return store;
         }
         const live = shelf && store;
-        const page = tx
-          .select({ id: productTable.id })
-          .from(productTable)
-          .innerJoin(productTranslationTable, translatedIn(locale))
-          .where(listingFilters({ ...query, store }))
-          .$dynamic();
-        joinStore(page, {
-          shelf: live,
-          store: sortsByPrice(sortBy) ? store : undefined,
-        });
-        if (stock || sortBy === "stock" || sortBy === "level") {
-          page.innerJoin(productListingTable, listedProduct);
+        if (store && !live) {
+          await shelfReady(tx, store, organizationId);
         }
-        if (collection) {
-          page
-            .innerJoin(
-              collectionProductTable,
-              eq(collectionProductTable.productId, productTable.id),
-            )
-            .innerJoin(
-              collectionTable,
-              and(
-                eq(collectionTable.id, collectionProductTable.collectionId),
-                eq(collectionTable.handle, collection),
-              ),
-            );
-        }
-        const ids = (
-          await page
-            .orderBy(
-              ...listingOrder(
-                sortBy ?? (collection ? "position" : "name"),
-                sortDir,
-                !shelf,
-              ),
-            )
-            .limit(take ?? 25)
-            .offset(skip ?? 0)
-        ).map(({ id }) => id);
-
+        const ids = await pageIds(tx, query, { store, live: Boolean(live) });
         const cover = tx
           .select({
             urlThumb: imageTable.urlThumb,
@@ -270,14 +218,7 @@ export const productService = {
             slug: productTranslationTable.slug,
             description: productTranslationTable.description,
             ...listed,
-            lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${tx
-              .select({
-                value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
-              })
-              .from(inventoryTable)
-              .where(eq(inventoryTable.productId, productTable.id))
-              .orderBy(stockRatio, inventoryTable.id)
-              .limit(1)}`,
+            ...stockFigures(tx, live ? undefined : store),
             img: cover.urlThumb,
             imgMedium: cover.urlMedium,
             pieces: sql<
@@ -295,13 +236,17 @@ export const productService = {
           .$dynamic();
         joinStore(rows, { shelf: live, store });
         const found = await rows;
-        const states = live && (await shelfStates(tx, live, found));
+        const states =
+          store &&
+          (await shelfStates(
+            tx,
+            store,
+            found.filter(({ carried }) => carried !== false),
+          ));
         const byId = new Map(
           found.map((row) => [
             row.id,
-            states
-              ? { ...row, stockState: states.get(row.id) ?? ("out" as const) }
-              : row,
+            states ? { ...row, stockState: states.get(row.id) ?? null } : row,
           ]),
         );
         return ids.flatMap((id) => byId.get(id) ?? []);
@@ -528,7 +473,7 @@ export const productService = {
         }
         const filters = { ...query, store };
         const translated = translatedIn(query.locale);
-        const state = productListingTable.stockState;
+        const { stockState } = store ? shelfListingTable : productListingTable;
         const counted = (where: SQL) =>
           sql<number>`(count(*) filter (where ${where}))::int`;
         const byStatus = tx
@@ -547,10 +492,8 @@ export const productService = {
           .from(productTable)
           .innerJoin(productTranslationTable, translated)
           .$dynamic();
-        if (query.stock) {
-          byStatus.innerJoin(productListingTable, listedProduct);
-          byCategory.innerJoin(productListingTable, listedProduct);
-        }
+        joinStock(byStatus, query.stock, store);
+        joinStock(byCategory, query.stock, store);
         const byKind = tx
           .select({
             single: counted(eq(productTable.kind, "SINGLE")),
@@ -559,24 +502,39 @@ export const productService = {
           .from(productTable)
           .innerJoin(productTranslationTable, translated)
           .$dynamic();
-        if (query.stock) {
-          byKind.innerJoin(productListingTable, listedProduct);
+        joinStock(byKind, query.stock, store);
+        const byStock = tx
+          .select({
+            low: counted(eq(stockState, "low")),
+            out: counted(eq(stockState, "out")),
+            untracked: counted(eq(productListingTable.stockCount, 0)),
+          })
+          .from(productTable)
+          .innerJoin(productTranslationTable, translated)
+          .innerJoin(productListingTable, listedProduct)
+          .$dynamic();
+        const overall = tx
+          .select({
+            all: count(),
+            published: counted(eq(productTable.status, "PUBLISHED")),
+            draft: counted(eq(productTable.status, "DRAFT")),
+            low: counted(eq(stockState, "low")),
+            out: counted(eq(stockState, "out")),
+          })
+          .from(productTable)
+          .innerJoin(productTranslationTable, translated)
+          .innerJoin(productListingTable, listedProduct)
+          .$dynamic();
+        if (store) {
+          byStock.leftJoin(shelfListingTable, stockedIn(store));
+          overall.leftJoin(shelfListingTable, stockedIn(store));
         }
-        const [statuses, [byStock], categories, [stats], [kinds]] =
+        const [statuses, [stocks], categories, [stats], [kinds], ready] =
           await Promise.all([
             byStatus
               .where(listingFilters({ ...filters, status: undefined }))
               .groupBy(productTable.status),
-            tx
-              .select({
-                low: counted(eq(state, "low")),
-                out: counted(eq(state, "out")),
-                untracked: counted(eq(productListingTable.stockCount, 0)),
-              })
-              .from(productTable)
-              .innerJoin(productTranslationTable, translated)
-              .innerJoin(productListingTable, listedProduct)
-              .where(listingFilters({ ...filters, stock: undefined })),
+            byStock.where(listingFilters({ ...filters, stock: undefined })),
             byCategory
               .where(
                 and(
@@ -585,21 +543,11 @@ export const productService = {
                 ),
               )
               .groupBy(productTable.categoryId),
-            tx
-              .select({
-                all: count(),
-                published: counted(eq(productTable.status, "PUBLISHED")),
-                draft: counted(eq(productTable.status, "DRAFT")),
-                low: counted(eq(state, "low")),
-                out: counted(eq(state, "out")),
-              })
-              .from(productTable)
-              .innerJoin(productTranslationTable, translated)
-              .innerJoin(productListingTable, listedProduct)
-              .where(
-                listingFilters({ locale: query.locale, name: query.name }),
-              ),
+            overall.where(
+              listingFilters({ locale: query.locale, name: query.name }),
+            ),
             byKind.where(listingFilters({ ...filters, kind: undefined })),
+            store ? shelfReady(tx, store, organizationId) : true,
           ]);
         const counts: ProductModel.facets["status"] = {
           ALL: 0,
@@ -618,11 +566,12 @@ export const productService = {
             SINGLE: kinds?.single ?? 0,
             BUNDLE: kinds?.bundle ?? 0,
           },
-          stock: byStock ?? { low: 0, out: 0, untracked: 0 },
+          stock: stocks ?? { low: 0, out: 0, untracked: 0 },
           category: Object.fromEntries(
             categories.map((c) => [c.categoryId, c.count]),
           ),
           stats: stats as NonNullable<typeof stats>,
+          preparing: !ready,
         };
       },
       SNAPSHOT,

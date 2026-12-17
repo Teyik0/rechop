@@ -50,7 +50,7 @@ function StorePicker({
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         <StoreIcon data-icon="inline-start" />
-        Prices in {store.name}
+        Prices and Stock in {store.name}
       </DropdownMenuTrigger>
       <DropdownMenuContent className={MENU_CONTENT}>
         <FilterGroup>
@@ -73,23 +73,21 @@ function StorePicker({
 export function ProductsToolbar({
   categories,
   facets,
+  stalled,
   store,
   stores,
 }: {
   categories: { id: string; name: string }[];
-  facets: ProductModel.facets;
+  facets: ProductModel.facets | undefined;
+  stalled: boolean;
   store?: { id: string; name: string };
   stores: { id: string; name: string }[];
 }) {
   const [query, update] = useProductsQuery();
   const assorted = store && query.assortment;
   const alerts = [
-    ["low", `${formatCount(facets.stock.low)} low on stock`, "text-warning"],
-    [
-      "out",
-      `${formatCount(facets.stock.out)} out of stock`,
-      "text-destructive",
-    ],
+    ["low", "low on stock", "text-warning"],
+    ["out", "out of stock", "text-destructive"],
   ] as const;
 
   return (
@@ -122,7 +120,7 @@ export function ProductsToolbar({
             >
               {text}
               <span className="text-muted-foreground text-xs tabular-nums">
-                {formatCount(facets.kind[kind])}
+                {facets ? formatCount(facets.kind[kind]) : null}
               </span>
             </ToggleGroupItem>
           ))}
@@ -224,25 +222,41 @@ export function ProductsToolbar({
           })
         }
       >
-        <span className="tabular-nums">
-          {formatCount(facets.status[query.status ?? "ALL"])}
-        </span>{" "}
-        products
-        {alerts.map(([stock, text, tone]) =>
-          facets.stock[stock] ? (
-            <span key={stock}>
-              {" · "}
-              <Shortcut
-                active={query.stock === stock}
-                className={tone}
-                onClick={() =>
-                  update({ stock: query.stock === stock ? undefined : stock })
-                }
-              >
-                {text}
-              </Shortcut>
-            </span>
-          ) : null,
+        {facets ? (
+          <>
+            <span className="tabular-nums">
+              {formatCount(facets.status[query.status ?? "ALL"])}
+            </span>{" "}
+            products
+            {facets.preparing ? (
+              <span role="status">
+                {" · "}
+                {stalled
+                  ? "Couldn’t recount low and out of stock. Retrying…"
+                  : "Recounting low and out of stock…"}
+              </span>
+            ) : null}
+            {alerts.map(([stock, text, tone]) =>
+              facets.stock[stock] && !facets.preparing ? (
+                <span key={stock}>
+                  {" · "}
+                  <Shortcut
+                    active={query.stock === stock}
+                    className={tone}
+                    onClick={() =>
+                      update({
+                        stock: query.stock === stock ? undefined : stock,
+                      })
+                    }
+                  >
+                    {formatCount(facets.stock[stock])} {text}
+                  </Shortcut>
+                </span>
+              ) : null,
+            )}
+          </>
+        ) : (
+          "Products"
         )}
       </ActiveFilters>
     </div>

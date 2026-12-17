@@ -19,6 +19,7 @@ import {
   orderNumberDrift,
   priceListListingDrift,
   reservedDrift,
+  storeStockDrift,
   surchargeDrift,
   usageDrift,
 } from "./utils/drift";
@@ -72,6 +73,7 @@ afterAll(async () => {
       cartKey: await cartKeyDrift(testDb),
       orderDiscount: await orderDiscountDrift(testDb),
       orderNumber: await orderNumberDrift(testDb),
+      storeStock: await storeStockDrift(testDb),
     }).toEqual({
       listing: [],
       priceListListing: [],
@@ -85,6 +87,7 @@ afterAll(async () => {
       cartKey: [],
       orderDiscount: [],
       orderNumber: [],
+      storeStock: [],
     });
   } finally {
     await db.$client.close();

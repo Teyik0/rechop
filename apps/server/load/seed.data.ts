@@ -57,6 +57,7 @@ import {
   productTranslationTable,
   productVariantTable,
   sessionTable,
+  shelfTable,
   stockPoolLocationTable,
   stockPoolTable,
   storeLocaleTable,
@@ -678,6 +679,11 @@ async function seedStore(tx: Tx) {
   await tx.insert(priceListTable).values({
     id: PRICING.priceListId,
     currency: PRICING.currency,
+  });
+  await tx.insert(shelfTable).values({
+    stockPoolId: STOCK.poolId,
+    priceListId: PRICING.priceListId,
+    ready: true,
   });
   await tx.insert(storeTable).values({
     id,

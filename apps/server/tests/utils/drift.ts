@@ -35,6 +35,9 @@ import {
   productListingTable,
   productTable,
   productVariantTable,
+  shelfListingTable,
+  shelfTable,
+  stockPoolLocationTable,
   storeOrderCounterTable,
   storeTable,
   variantInventoryTable,
@@ -637,4 +640,126 @@ export const cartKeyDrift = async ({ db }: Reader) => {
     .leftJoin(keys, eq(keys.cartItemId, cartItemTable.id))
     .where(ne(cartItemTable.configKey, sql`coalesce(${keys.key}, '')`));
   return rows.map(({ id }) => id);
+};
+
+const expectedShelves = async ({ db }: Reader) => {
+  const left = db
+    .select({
+      id: inventoryLevelTable.inventoryId,
+      poolId: sql<string>`${stockPoolLocationTable.stockPoolId}`.as("poolId"),
+      units:
+        sql<number>`sum(${inventoryLevelTable.onHand} - ${inventoryLevelTable.reserved})`.as(
+          "units",
+        ),
+    })
+    .from(inventoryLevelTable)
+    .innerJoin(
+      stockPoolLocationTable,
+      eq(stockPoolLocationTable.locationId, inventoryLevelTable.locationId),
+    )
+    .groupBy(
+      inventoryLevelTable.inventoryId,
+      stockPoolLocationTable.stockPoolId,
+    )
+    .as("left");
+  const units = sql`coalesce(${left.units}, 0)`;
+  const { productId, priceListId } = priceListListingTable;
+  return await db
+    .select({
+      stockPoolId: shelfTable.stockPoolId,
+      priceListId: shelfTable.priceListId,
+      ready: shelfTable.ready,
+      filledTo: shelfTable.filledTo,
+      id: productTable.id,
+      kind: productTable.kind,
+      quantity: sql<
+        number | null
+      >`case when count(distinct ${inventoryTable.dimension}) = 1 then sum(${units}) end`.mapWith(
+        Number,
+      ),
+      ratio: sql<
+        number | null
+      >`min(${units}::float8 / greatest(${inventoryTable.lowStockAt}, 1)) filter (where ${isNotNull(inventoryTable.id)})`,
+    })
+    .from(shelfTable)
+    .innerJoin(priceListListingTable, eq(priceListId, shelfTable.priceListId))
+    .innerJoin(productTable, eq(productTable.id, productId))
+    .leftJoin(
+      inventoryTable,
+      and(
+        eq(inventoryTable.productId, productTable.id),
+        sql`exists (select 1 from ${variantInventoryTable} where ${variantInventoryTable.inventoryId} = ${inventoryTable.id} and ${variantInventoryTable.productId} = ${productTable.id})`,
+      ),
+    )
+    .leftJoin(
+      left,
+      and(
+        eq(left.id, inventoryTable.id),
+        eq(left.poolId, shelfTable.stockPoolId),
+      ),
+    )
+    .where(
+      sql`exists (select 1 from ${storeTable} where ${storeTable.stockPoolId} = ${shelfTable.stockPoolId} and ${storeTable.priceListId} = ${shelfTable.priceListId})`,
+    )
+    .groupBy(shelfTable.stockPoolId, shelfTable.priceListId, productTable.id);
+};
+
+export const storeStockDrift = async ({ db }: Reader) => {
+  const { SNAPSHOT, withTenant } = await import("@rechop/server/lib/db");
+  const { countedShelves } =
+    await import("@rechop/server/modules/products/helpers/shelf");
+  const keyOf = (row: { priceListId: string; stockPoolId: string }) =>
+    `${row.stockPoolId} ${row.priceListId}`;
+  const drifted = async (organizationId: string) =>
+    await withTenant(
+      organizationId,
+      async (tx) => {
+        const listed = await expectedShelves({ db: tx });
+        const states = new Map(
+          (
+            await countedShelves(
+              tx,
+              [...new Map(listed.map((row) => [keyOf(row), row])).values()],
+              [...new Map(listed.map((row) => [row.id, row])).values()],
+            )
+          ).map((row) => [`${keyOf(row)} ${row.productId}`, row.stockState]),
+        );
+        const rows = new Map(
+          (
+            await tx
+              .select({
+                stockPoolId: shelfListingTable.stockPoolId,
+                priceListId: shelfListingTable.priceListId,
+                id: shelfListingTable.productId,
+                state: shelfListingTable.stockState,
+                quantity: shelfListingTable.totalStock,
+                ratio: shelfListingTable.stockRatio,
+              })
+              .from(shelfListingTable)
+          ).map(({ id, state, quantity, ratio, ...shelf }) => [
+            `${keyOf(shelf)} ${id}`,
+            { state, quantity, ratio },
+          ]),
+        );
+        return listed.flatMap(({ id, quantity, ratio, ...shelf }) => {
+          const key = `${keyOf(shelf)} ${id}`;
+          const expected = { state: states.get(key) ?? null, quantity, ratio };
+          const found = rows.get(key);
+          const filled = shelf.ready || (shelf.filledTo ?? "") >= id;
+          return !filled || Bun.deepEquals(found, expected)
+            ? []
+            : [{ key, expected, found }];
+        });
+      },
+      SNAPSHOT,
+    );
+  const priced = await db
+    .selectDistinct({ id: priceListListingTable.organizationId })
+    .from(priceListListingTable);
+  const found: Awaited<ReturnType<typeof drifted>> = [];
+  for (const { id } of priced) {
+    // biome-ignore lint/performance/noAwaitInLoops: one connection at a time leaves the others to the tests still running
+    found.push(...(await drifted(id)));
+  }
+  return found;
 };

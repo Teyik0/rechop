@@ -102,7 +102,10 @@ function Stock({
   stockDimension,
   stockState,
 }: ProductModel.productListItem) {
-  const alert = stockState === "in" ? undefined : STOCK_ALERT[stockState];
+  const alert =
+    stockState === "low" || stockState === "out"
+      ? STOCK_ALERT[stockState]
+      : undefined;
   return (
     <span
       className={`inline-flex items-center gap-1.5 ${alert ? alert[0] : ""}`}
@@ -110,6 +113,11 @@ function Stock({
       {alert ? (
         <span className="rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
           {alert[1]}
+        </span>
+      ) : null}
+      {stockState === null ? (
+        <span className="bg-muted text-muted-foreground rounded px-1.5 text-[11px] leading-5 font-medium">
+          Not sold here
         </span>
       ) : null}
       {formatTotalStock(totalStock, stockDimension, stockCount)}
@@ -128,7 +136,7 @@ export function CategoryFilter({
   counts,
 }: {
   categories: { id: string; name: string }[];
-  counts: ProductModel.facets["category"];
+  counts: ProductModel.facets["category"] | undefined;
 }) {
   const [query, update] = useProductsQuery();
   const picked = new Set(query.categories);
@@ -150,7 +158,7 @@ export function CategoryFilter({
           }}
         >
           {name}
-          <MenuCount value={counts[id] ?? 0} />
+          <MenuCount value={counts && (counts[id] ?? 0)} />
         </DropdownMenuCheckboxItem>
       ))}
       {picked.size ? (
@@ -196,12 +204,19 @@ export function ProductsTable({
   store,
 }: {
   categories: { id: string; name: string }[];
-  facets: ProductModel.facets;
+  facets: ProductModel.facets | undefined;
   query: ProductsQuery;
   stale: boolean;
   store?: Pick<StoreModel.storeResult, "currency" | "id" | "name">;
 }) {
-  const total = facets.status[query.status ?? "ALL"];
+  const total = facets?.status[query.status ?? "ALL"];
+  const alerts = facets?.preparing ? undefined : facets?.stock;
+  const reordering =
+    facets?.preparing &&
+    (query.stock === "low" ||
+      query.stock === "out" ||
+      query.sortBy === "stock" ||
+      query.sortBy === "level");
   const [current, update] = useProductsQuery();
   const sorting = {
     sortBy: current.sortBy ?? "name",
@@ -282,7 +297,7 @@ export function ProductsTable({
                           value={status}
                         >
                           {label(status)}
-                          <MenuCount value={facets.status[status]} />
+                          <MenuCount value={facets?.status[status]} />
                         </DropdownMenuRadioItem>
                       ))}
                     </DropdownMenuRadioGroup>
@@ -296,7 +311,7 @@ export function ProductsTable({
                 >
                   <CategoryFilter
                     categories={categories}
-                    counts={facets.category}
+                    counts={facets?.category}
                   />
                 </ColumnHeader>
               </TableHead>
@@ -372,18 +387,18 @@ export function ProductsTable({
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem className={MENU_ITEM} value="low">
                         Low Stock
-                        <MenuCount value={facets.stock.low} />
+                        <MenuCount value={alerts?.low} />
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem className={MENU_ITEM} value="out">
                         Out of Stock
-                        <MenuCount value={facets.stock.out} />
+                        <MenuCount value={alerts?.out} />
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem
                         className={MENU_ITEM}
                         value="untracked"
                       >
                         Not Tracked
-                        <MenuCount value={facets.stock.untracked} />
+                        <MenuCount value={facets?.stock.untracked} />
                       </DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </FilterGroup>
@@ -539,7 +554,12 @@ export function ProductsTable({
           </TableBody>
         </Table>
       </div>
-      <LoadMore {...infinite} loaded={products.length} total={total} />
+      <LoadMore
+        {...infinite}
+        hasNext={infinite.hasNext && !reordering}
+        loaded={products.length}
+        total={total}
+      />
     </div>
   );
 }

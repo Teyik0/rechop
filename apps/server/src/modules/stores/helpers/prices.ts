@@ -175,7 +175,7 @@ async function newPriceList(
     for (let start = 0; start < ids.length; start += PRODUCT_WRITE_BATCH) {
       const batch = ids.slice(start, start + PRODUCT_WRITE_BATCH);
       // biome-ignore lint/performance/noAwaitInLoops: each batch refreshes and bumps its products in statements kept under the statement timeout
-      await refreshListing(tx, batch);
+      await refreshListing(tx, batch, { restocked: false });
       await bumpProducts(tx, batch);
     }
   }
@@ -265,20 +265,26 @@ export async function lockPrices(
   if (released) {
     await lockLists(tx, [{ id: released, mode: "update" }]);
   }
-  return { plan, released };
+  const [target] = Object.entries(plan).flatMap(([how, id]) =>
+    how === "copyFrom" ? [] : [id],
+  );
+  return { plan, released, target };
 }
 
 export async function placePrices(
   tx: Tx,
   storeCurrency: currency,
-  { plan, released }: Awaited<ReturnType<typeof lockPrices>>,
+  {
+    plan,
+    released,
+  }: Pick<Awaited<ReturnType<typeof lockPrices>>, "plan" | "released">,
   products: References = {},
 ) {
   if ("keep" in plan) {
     const kept = await lockAssorted(tx, products);
     return kept instanceof Error
       ? kept
-      : { priceListId: plan.keep, repriced: false };
+      : { priceListId: plan.keep, repriced: false, unpriced: false };
   }
   const touched = [
     ...("copyFrom" in plan && plan.copyFrom ? [plan.copyFrom] : []),
@@ -300,5 +306,9 @@ export async function placePrices(
     "share" in plan
       ? plan.share
       : await newPriceList(tx, storeCurrency, plan.copyFrom, locked);
-  return { priceListId, repriced: true };
+  return {
+    priceListId,
+    repriced: true,
+    unpriced: "copyFrom" in plan && !plan.copyFrom,
+  };
 }

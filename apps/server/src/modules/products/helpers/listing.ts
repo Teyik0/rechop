@@ -16,7 +16,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -39,9 +39,11 @@ import {
   stockUses,
 } from "./choice";
 import { fillChoices } from "./fill";
+import { refreshShelves } from "./shelf";
+import { ratioOf, shelfState, variantStates } from "./variant-states";
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
-export const stockRatio = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
+export const stockRatio = ratioOf(available);
 
 const excluded = (key: (typeof LISTED)[number]) =>
   rowColumn("excluded", productListingTable[key]);
@@ -50,72 +52,13 @@ const differs = (key: (typeof LISTED)[number]) =>
 const pricedExcluded = (key: (typeof PRICE_LISTED)[number]) =>
   rowColumn("excluded", priceListListingTable[key]);
 
-type Among = (column: SQLWrapper) => SQL | undefined;
-type Stock = Record<"id" | "onHand" | "reserved", SQLWrapper>;
-
-const stockLeft = (stock: Stock) => sql`${stock.onHand} - ${stock.reserved}`;
-
-export function variantStates(
-  tx: Pick<Tx, "select">,
-  among: Among,
-  packs: ReturnType<typeof packStats>,
-  left: (stock: Stock) => SQL = stockLeft,
-) {
-  const { quantityPerUnit } = variantInventoryTable;
-  const { lowStockAt } = inventoryTable;
-  const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
-  const ready = alias(inventoryTable, "ready");
-  const readyLeft = sql`max(${left(ready)})`;
-  const drawnLeft = left(inventoryTable);
-  return tx
-    .select({
-      variantId: productVariantTable.id,
-      productId: productVariantTable.productId,
-      sellable:
-        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${drawnLeft} >= ${quantityPerUnit}), true) or coalesce(${readyLeft} >= 1, false) end`.as(
-          "sellable",
-        ),
-      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${drawnLeft} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false) and coalesce(${readyLeft} <= max(${ready.lowStockAt}), true) end`.as(
-        "low",
-      ),
-    })
-    .from(productVariantTable)
-    .innerJoin(
-      productTable,
-      and(
-        eq(productTable.id, productVariantTable.productId),
-        among(productTable.id),
-      ),
-    )
-    .leftJoin(
-      variantInventoryTable,
-      and(
-        eq(variantInventoryTable.variantId, productVariantTable.id),
-        among(variantInventoryTable.productId),
-      ),
-    )
-    .leftJoin(
-      inventoryTable,
-      eq(inventoryTable.id, variantInventoryTable.inventoryId),
-    )
-    .leftJoin(packs, eq(packs.variantId, productVariantTable.id))
-    .leftJoin(ready, eq(ready.id, productVariantTable.readyStockId))
-    .where(among(productVariantTable.productId))
-    .groupBy(productVariantTable.id)
-    .as("variants");
-}
-
-export const shelfState = (variants: ReturnType<typeof variantStates>) =>
-  sql`case when not bool_or(${variants.sellable}) then 'out'
-        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
-        else 'in' end`;
-
 export async function refreshListing(
   tx: Pick<
     Tx,
     "$with" | "with" | "select" | "selectDistinct" | "insert" | "delete"
   >,
   productIds?: string[],
+  { restocked = true } = {},
 ) {
   if (productIds?.length === 0) {
     return [];
@@ -128,9 +71,8 @@ export async function refreshListing(
     .orderBy(asc(productTable.id))
     .for("no key update");
   const { dimension } = inventoryTable;
-  const draws = locked.some(({ kind }) => kind === "BUNDLE")
-    ? await choiceDraws(tx, among)
-    : [];
+  const packs = locked.some(({ kind }) => kind === "BUNDLE");
+  const draws = packs ? await choiceDraws(tx, among) : [];
   const variants = variantStates(
     tx,
     among,
@@ -292,6 +234,9 @@ export async function refreshListing(
       productId: productListingTable.productId,
       shown: sql<boolean>`${differs("stockState")}`,
     });
+  if (restocked) {
+    await refreshShelves(tx, { productIds, packs });
+  }
   return [
     ...new Set([
       ...offered.map(({ productId }) => productId),
@@ -402,23 +347,6 @@ export const crossedConsumers = async (
   };
 };
 
-export async function crossedLayers(
-  tx: Pick<Tx, "selectDistinct">,
-  moves: (Parameters<typeof crossedConsumers>[1][number] &
-    Pick<StockMove, "scope">)[],
-) {
-  const pools = moves.filter(({ scope }) => scope);
-  const total = await crossedConsumers(
-    tx,
-    moves.filter(({ scope }) => !scope),
-  );
-  const pooled = pools.length ? (await crossedConsumers(tx, pools)).purge : [];
-  return {
-    refresh: total.refresh,
-    purge: [...new Set([...total.purge, ...pooled])],
-  };
-}
-
 export async function refreshMoved(
   tx: Pick<
     Tx,
@@ -433,7 +361,7 @@ export async function refreshMoved(
   moves: StockMove[],
   organizationId: string,
 ) {
-  const crossed = await crossedLayers(tx, moves);
+  const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
   const shown = await refreshListing(tx, [
     ...new Set([...owners, ...crossed.refresh]),
