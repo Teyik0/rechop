@@ -29,7 +29,7 @@ import {
   shopOrigin,
   translated,
 } from "../utils/helper";
-import { recordPurges } from "../utils/vercel";
+import { recordPurges } from "../utils/storefront";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };

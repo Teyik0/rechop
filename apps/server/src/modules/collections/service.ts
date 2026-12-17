@@ -103,7 +103,7 @@ export const collectionService = {
       return collection;
     }
     // product listings filter by collection; collections themselves are never cached
-    return purgeOnSuccess(status("Created", collection), {
+    return purgeOnSuccess(organizationId, status("Created", collection), {
       stale: [tag.products(organizationId)],
     });
   },
@@ -162,7 +162,7 @@ export const collectionService = {
         }),
       );
     const result = await settle(attempt);
-    return purgeOnSuccess(result, {
+    return purgeOnSuccess(organizationId, result, {
       stale: [
         tag.products(organizationId),
         tag.collection(id),
@@ -187,7 +187,7 @@ export const collectionService = {
     if (!deleted.length) {
       return new CollectionNotFound();
     }
-    return purgeOnSuccess(status("OK"), {
+    return purgeOnSuccess(organizationId, status("OK"), {
       stale: [tag.products(organizationId), tag.collection(id)],
     });
   },

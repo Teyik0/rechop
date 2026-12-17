@@ -1,0 +1,138 @@
+name: Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: Go back to the release before the current one, without migrating back
+        type: boolean
+        default: false
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: 1.4.5
+  DOMAIN: ${{ vars.DOMAIN }}
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main' && inputs.rollback
+    runs-on: ubuntu-latest
+    environment: Production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/server
+        env:
+          &server # on these steps alone, out of reach of the packages the others run
+          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }} # only runs "rechop-deploy production"
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.TUNNEL_SERVICE_TOKEN_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.TUNNEL_SERVICE_TOKEN_SECRET }}
+        with:
+          command: rollback production
+
+      - &purge
+        name: Empty Cloudflare's cache
+        env:
+          EDGE_PURGE_TOKEN: ${{ secrets.EDGE_PURGE_TOKEN }} # can only purge
+          EDGE_ZONE_ID: ${{ vars.EDGE_ZONE_ID }}
+        run: |
+          curl --fail --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
+            --header "Authorization: Bearer $EDGE_PURGE_TOKEN" --json '{"purge_everything":true}' \
+            "https://api.cloudflare.com/client/v4/zones/$EDGE_ZONE_ID/purge_cache"
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && !inputs.rollback
+    runs-on: ubuntu-latest
+    environment:
+      name: Production
+      url: https://app.${{ vars.DOMAIN }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      # First, so an unreachable server stops the run before it migrates.
+      - uses: ./.github/actions/server
+        env: *server
+        with:
+          command: check production
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      # Before the migration, which the running release then sees for as short as possible.
+      - name: Build
+        env:
+          API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+        run: bun run build
+
+      - name: Resolve the database
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}
+        run: |
+          url=$(curl -sSf -H "Authorization: Bearer $NEON_API_KEY" \
+            "$NEON_API/connection_uri?database_name=neondb&role_name=neondb_owner" | jq -r .uri)
+          test -n "$url" && test "$url" != null
+          echo "::add-mask::$url"
+          echo "OWNER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Migrate
+        working-directory: apps/server
+        run: DATABASE_URL=$OWNER_DATABASE_URL bun run db:migrate
+
+      # The server connects as rechop_app, the role row security binds; it fails here if the role could read another merchant.
+      - name: Log in the app role
+        working-directory: apps/server
+        env:
+          APP_DATABASE_PASSWORD: ${{ secrets.APP_DATABASE_PASSWORD }}
+        run: |
+          url=$(DATABASE_URL=$OWNER_DATABASE_URL bun load/app-role.ts)
+          echo "::add-mask::$url"
+          echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Pack the release
+        run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
+        env:
+          DATABASE_URL: ${{ env.APP_DATABASE_URL }}
+          DASHBOARD_URL: https://app.${{ vars.DOMAIN }}
+          BETTER_AUTH_URL: https://app.${{ vars.DOMAIN }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          EDGE_PURGE_TOKEN: ${{ secrets.EDGE_PURGE_TOKEN }}
+          EDGE_ZONE_ID: ${{ vars.EDGE_ZONE_ID }}
+          GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }}
+          OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+
+      - uses: ./.github/actions/server
+        env: *server
+        with:
+          command: up production ${{ github.sha }}
+          archive: ${{ runner.temp }}/release.tar.zst
+
+      - *purge
+
+      - name: Check production from the Internet
+        run: |
+          curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
+            "https://app.$DOMAIN/signin" "https://shop.$DOMAIN/fr"

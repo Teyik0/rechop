@@ -17,6 +17,7 @@ const envSchema = t.Refine(
     // Set on PR previews only: OAuth providers redirect to this registered URL,
     // which hands the session back to BETTER_AUTH_URL (Better Auth oAuthProxy).
     BETTER_AUTH_PRODUCTION_URL: t.Optional(t.String({ format: "uri" })),
+    OAUTH_PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     NODE_ENV: t.Union(
       [
         t.Literal("development"),
@@ -27,6 +28,8 @@ const envSchema = t.Refine(
       { default: "development" },
     ),
     PORT: t.String({ default: "3001" }),
+    SOCKET_PATH: t.Optional(t.String({ minLength: 1 })),
+    STOREFRONT_SOCKET: t.Optional(t.String({ minLength: 1 })),
     STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
     STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
     STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
@@ -44,17 +47,6 @@ const envSchema = t.Refine(
     GOOGLE_ADDRESS_KEY: t.Optional(t.String({ minLength: 1 })),
     PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     BEHIND_EDGE: t.Optional(t.Literal("1")),
-
-    VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
-    VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
-    VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),
-    VERCEL_ENV: t.Optional(
-      t.Union([
-        t.Literal("production"),
-        t.Literal("preview"),
-        t.Literal("development"),
-      ]),
-    ),
   }),
   ({ AXIOM_TOKEN, NODE_ENV, PROXY_SECRET }) =>
     !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN && PROXY_SECRET),
@@ -77,6 +69,7 @@ function validateEnv(): EnvSchema {
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
       BETTER_AUTH_PRODUCTION_URL: process.env.BETTER_AUTH_PRODUCTION_URL,
+      OAUTH_PROXY_SECRET: process.env.OAUTH_PROXY_SECRET,
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
       RESEND_API_KEY: process.env.RESEND_API_KEY,
@@ -91,10 +84,8 @@ function validateEnv(): EnvSchema {
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
       NODE_ENV: process.env.NODE_ENV,
       PORT: process.env.PORT,
-      VERCEL_PURGE_TOKEN: process.env.VERCEL_PURGE_TOKEN,
-      VERCEL_PROJECT_IDS: process.env.VERCEL_PROJECT_IDS,
-      VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID,
-      VERCEL_ENV: process.env.VERCEL_ENV,
+      SOCKET_PATH: process.env.SOCKET_PATH,
+      STOREFRONT_SOCKET: process.env.STOREFRONT_SOCKET,
     }),
   );
 
@@ -105,8 +96,6 @@ function validateEnv(): EnvSchema {
 export const env = validateEnv();
 
 export const deployed = isDeployed(env.NODE_ENV);
-
-export const deploymentEnvironment = env.VERCEL_ENV ?? env.NODE_ENV;
 
 export const authIssuer = (url: string) => new URL("/api/auth", url).href;
 

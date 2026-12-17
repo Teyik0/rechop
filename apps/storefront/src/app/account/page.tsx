@@ -1,4 +1,5 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
+import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
 import { defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
@@ -17,7 +18,7 @@ import { Security } from "./components/security";
 
 export const route = defineRoute("/account/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect, request, site }) => {
+  .loader(async ({ headers, locale, redirect, site }) => {
     const cookie = { cookie: headers.cookie ?? "" };
     const session = await authClient.getSession({
       query: { disableCookieCache: true },
@@ -75,7 +76,7 @@ export const route = defineRoute("/account/")
       apps,
       current: session.data.session.id,
       hasPassword,
-      mcpUrl: new URL("/shop/mcp", request.url).href,
+      mcpUrl: shopMcpResource(site),
       orders,
       security,
       user,

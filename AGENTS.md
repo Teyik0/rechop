@@ -61,6 +61,8 @@ Delegate when parts are independent (one spec phase each, in parallel) or when r
 
 ## Infrastructure
 
+Production and the previews run on one server, described in `infra/README.md`: native Bun processes under systemd, no container, reached only through Cloudflare Tunnel. A change in `infra/` is checked by the CI job `Deploy to a server`, and reaches the server only when its setup is run again.
+
 `sst.config.ts` keeps the names that key its state, even where they still say `spice-world`: the app name, and the first argument of every resource (its Pulumi name). Renaming one deletes and recreates the resource, and for `spice-world-db` that is the production database. Rename a resource's own `name` property instead, or move it with `aliases`, and check that `sst diff --stage production` replaces and deletes nothing.
 
 ## Rules no lint can check

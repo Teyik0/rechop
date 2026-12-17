@@ -316,7 +316,7 @@ export const inventoryService = {
         return (await find(id, tx)) as InventoryModel.inventoryResult;
       }),
     );
-    return purgeOnSuccess(outcome, moved);
+    return purgeOnSuccess(organizationId, outcome, moved);
   },
 
   async recipe({
@@ -377,7 +377,7 @@ export const inventoryService = {
         }),
       ),
     );
-    return purgeOnSuccess(outcome, moved);
+    return purgeOnSuccess(organizationId, outcome, moved);
   },
 
   async levels({ id, organizationId }: uuidGuard & { organizationId: string }) {
@@ -455,7 +455,7 @@ export const inventoryService = {
       moved = await refreshMoved(tx, moves, organizationId);
       return (await find(id, tx)) as InventoryModel.inventoryResult;
     });
-    return purgeOnSuccess(outcome, moved);
+    return purgeOnSuccess(organizationId, outcome, moved);
   },
 
   async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {

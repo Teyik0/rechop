@@ -1,6 +1,7 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { treaty } from "@elysia/eden";
+import { apiFetch, PROXY_SECRET_HEADER } from "@rechop/server/client";
 import type { App } from "@rechop/server/index";
 import type { auth } from "@rechop/server/plugins/auth.plugin";
 import { createIsomorphicFn } from "@teyik0/furin";
@@ -18,13 +19,13 @@ import {
 
 import { env } from "./env";
 
-const headers = { "x-cache-bypass": "1" };
-
 export const api = createIsomorphicFn()
-  .server(() => treaty<App>(env.API_URL, { headers }).use(furinSync))
-  .client(() =>
-    treaty<App>(`${window.location.origin}/api`, { headers }).use(furinSync),
-  )();
+  .server(() =>
+    treaty<App>(env.API_URL, { fetcher: apiFetch(env.API_SOCKETS) }).use(
+      furinSync,
+    ),
+  )
+  .client(() => treaty<App>(`${window.location.origin}/api`).use(furinSync))();
 
 const plugins = [
   adminClient(),
@@ -39,7 +40,16 @@ const plugins = [
 ];
 
 export const authClient = createIsomorphicFn()
-  .server(() => createAuthClient({ baseURL: env.API_URL, plugins }))
+  .server(() =>
+    createAuthClient({
+      baseURL: env.API_URL,
+      plugins,
+      fetchOptions: {
+        customFetchImpl: apiFetch(env.API_SOCKETS),
+        headers: { [PROXY_SECRET_HEADER]: env.PROXY_SECRET },
+      },
+    }),
+  )
   .client(() => createAuthClient({ plugins }))();
 
 export const requireMember = async () => {

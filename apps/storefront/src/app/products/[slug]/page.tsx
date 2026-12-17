@@ -24,7 +24,6 @@ export const route = defineRoute("/products/$slug/")
   .config({
     mode: "isr",
     revalidate: 600,
-    tags: ["products"],
     params: t.Object({ slug: t.String({ minLength: 1 }) }),
   })
   .loader(async ({ locale, params, redirect, site }) => {

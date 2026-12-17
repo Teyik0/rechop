@@ -1,3 +1,4 @@
+import { originOf } from "@rechop/server/lib/hosts/origins";
 import { Skeleton } from "@rechop/ui/components/skeleton";
 import {
   ToggleGroup,
@@ -96,7 +97,7 @@ export const route = defineRoute("/(dashboard)/account/")
     return defer({
       currentSession: session.data.session.id,
       lists,
-      mcpUrl: new URL("/mcp", request.url).href,
+      mcpUrl: `${originOf(new URL(request.url).host)}/mcp`,
       me: session.data.user,
     });
   })

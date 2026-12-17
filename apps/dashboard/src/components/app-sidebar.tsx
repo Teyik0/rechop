@@ -181,7 +181,9 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />
-      <LanguagesDialog onOpenChange={setLanguagesOpen} open={languagesOpen} />
+      {user.twoFactorEnabled ? (
+        <LanguagesDialog onOpenChange={setLanguagesOpen} open={languagesOpen} />
+      ) : null}
     </Sidebar>
   );
 }

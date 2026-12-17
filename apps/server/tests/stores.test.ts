@@ -21,8 +21,8 @@ import {
   LOCALE,
   randomLowerString,
 } from "./utils/helper";
+import { recordPurges } from "./utils/storefront";
 import { serveDomains } from "./utils/stores";
-import { recordPurges } from "./utils/vercel";
 
 const ENGLISH = "en" as const;
 
@@ -208,24 +208,25 @@ describe.concurrent("Stores", () => {
 
   test("changes nothing for an empty patch", async () => {
     const store = await createStore();
-    const { result, stale, gone } = await recordPurges(() =>
+    const { result, stale, gone, hosts } = await recordPurges(() =>
       stores({ storeId: store.id }).patch({
         locales: { add: [LOCALE], remove: [] },
       }),
     );
     expect(result.data).toEqual(store);
-    expect([...stale, ...gone]).toEqual([]);
+    expect([...stale, ...gone, ...hosts]).toEqual([]);
   });
 
   test("purges the store pages, and drops a language it stops serving", async () => {
     const store = await createStore({ served: [LOCALE, ENGLISH] });
     const [host] = store.domains;
     expectDefined(host);
-    const { result, stale, gone } = await recordPurges(() =>
+    const { result, stale, gone, hosts } = await recordPurges(() =>
       stores({ storeId: store.id }).patch({ locales: { remove: [ENGLISH] } }),
     );
     expect(result.error).toBeNull();
-    expect(stale).toEqual([`host:${host}`, `store:${store.id}`]);
+    expect(hosts).toContain(`host:${host}`);
+    expect(stale).toEqual([`store:${store.id}`]);
     expect(gone).toEqual([`store:${store.id}:locale:${ENGLISH}`]);
   });
 

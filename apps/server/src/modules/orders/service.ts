@@ -416,7 +416,7 @@ export const orderService = {
       if (result instanceof Error) {
         return result;
       }
-      await purge(restocked);
+      await purge(organizationId, restocked);
       await Promise.all(replacedCoupons.map(deleteStripeCoupon));
       return status("Created", {
         order: forShopper(
@@ -658,7 +658,7 @@ export const orderService = {
         return { restocked: released, couponId: cancelled.couponId };
       },
     );
-    await purge(restocked);
+    await purge(organizationId, restocked);
     if (couponId) {
       await deleteStripeCoupon(couponId);
     }
@@ -983,7 +983,7 @@ export const orderService = {
     if (moved instanceof Error) {
       return moved;
     }
-    await purge(moved.restocked);
+    await purge(organizationId, moved.restocked);
     return moved.order;
   },
 
@@ -1019,7 +1019,7 @@ export const orderService = {
     if (moved) {
       refundedOrders.add(1);
     }
-    await purge(restocked);
+    await purge(organizationId, restocked);
     return (
       (await withTenant(
         organizationId,

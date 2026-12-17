@@ -11,11 +11,7 @@ import {
   Text,
 } from "react-email";
 
-const baseUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:3000";
-
-function PasswordReset() {
+function PasswordReset({ signInLink }: { signInLink: string }) {
   return (
     <Html lang="fr">
       <Head />
@@ -47,18 +43,14 @@ function PasswordReset() {
               </Text>
               <Link
                 className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
-                href={`${baseUrl}/signin`}
+                href={signInLink}
               >
                 Se connecter
               </Link>
               <Hr className="my-5 border-t-[#e6ebf1]" />
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 Si vous n'êtes pas à l'origine de ce changement, veuillez
-                contacter notre support immédiatement via notre{" "}
-                <Link className="text-[#556cd6]" href={`${baseUrl}/support`}>
-                  formulaire de support
-                </Link>
-                .
+                contacter notre support immédiatement.
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 Pour votre sécurité, nous vous recommandons de :

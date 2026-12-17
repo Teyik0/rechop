@@ -374,7 +374,7 @@ export async function postBundle(
   const held = publishing
     ? [...new Set(components.map(({ productId }) => tag.product(productId)))]
     : [];
-  return purgeOnSuccess(status("Created", product), {
+  return purgeOnSuccess(organizationId, status("Created", product), {
     stale: [
       tag.products(organizationId),
       ...held,
@@ -708,7 +708,7 @@ export async function patchBundle(
       ),
     ),
   );
-  return purgeOnSuccess(outcome, {
+  return purgeOnSuccess(organizationId, outcome, {
     ...purged,
     stale: [
       ...purged.stale,

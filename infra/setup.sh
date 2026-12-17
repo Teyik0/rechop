@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Prepares a Debian or Ubuntu server, or brings one up to date: running it again changes nothing.
+# See README.md for the command that sends this folder to the server and runs it.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+BUN_VERSION=1.4.5
+export DEBIAN_FRONTEND=noninteractive
+
+if [ "$(uname -m)" != x86_64 ]; then
+  echo "the CI builds for x86_64, this server is $(uname -m)" >&2
+  exit 1
+fi
+
+apt-get update -qq
+apt-get install -y -qq ca-certificates curl sudo unattended-upgrades unzip util-linux zstd >/dev/null
+
+if [ "$(bun --version 2>/dev/null || true)" != "$BUN_VERSION" ] || [ ! -x /usr/local/bin/bun ]; then
+  target=bun-linux-x64
+  tmp=$(mktemp -d)
+  release="https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION"
+  curl -fsSL "$release/$target.zip" -o "$tmp/$target.zip"
+  curl -fsSL "$release/SHASUMS256.txt" | grep " $target.zip\$" | (cd "$tmp" && sha256sum --check --quiet)
+  unzip -q "$tmp/$target.zip" -d "$tmp"
+  install -m 755 "$tmp/$target/bun" /usr/local/bin/bun
+  rm -r "$tmp"
+fi
+
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
+echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
+  >/etc/apt/sources.list.d/cloudflared.list
+apt-get update -qq
+apt-get install -y -qq cloudflared >/dev/null
+
+for user in rechop-production rechop-preview rechop-tunnel; do
+  id "$user" >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$user"
+done
+id rechop-deploy >/dev/null 2>&1 || useradd --system --user-group --create-home --shell /bin/sh rechop-deploy
+
+install -d -m 755 /opt/rechop /opt/rechop/infra /opt/rechop/releases /var/lib/rechop
+install -d -m 700 /etc/rechop
+install -m 644 deploy.ts gateway.ts /opt/rechop/infra/
+
+# One deploy at a time: two at once would double the memory twice. The archive is received
+# before the lock, so a stuck upload cannot keep production from deploying.
+cat >/usr/local/bin/rechop-deploy <<'SH'
+#!/bin/sh
+umask 022
+archive=/dev/null
+case "$* ${SSH_ORIGINAL_COMMAND:-}" in
+  *" up "*)
+    archive=$(mktemp /var/tmp/rechop-XXXXXX)
+    trap 'rm "$archive"' EXIT
+    trap 'exit 1' HUP INT TERM
+    timeout 300 head --bytes=1G >"$archive" || { echo "✗ the archive did not arrive within 5 minutes" >&2; exit 1; }
+    ;;
+esac
+flock --wait 900 --conflict-exit-code 75 /run/rechop-deploy.lock \
+  /usr/local/bin/bun /opt/rechop/infra/deploy.ts "$@" <"$archive"
+code=$?
+[ "$code" -ne 75 ] || echo "✗ another deploy has run for 15 minutes" >&2
+exit "$code"
+SH
+chmod 755 /usr/local/bin/rechop-deploy
+
+# The CI keys can only run rechop-deploy, each for its own scope: no shell, no forwarding.
+cat >/etc/sudoers.d/rechop-deploy <<'SUDO'
+Defaults!/usr/local/bin/rechop-deploy env_keep += "SSH_ORIGINAL_COMMAND"
+rechop-deploy ALL=(root) NOPASSWD: /usr/local/bin/rechop-deploy production, /usr/local/bin/rechop-deploy preview
+SUDO
+chmod 440 /etc/sudoers.d/rechop-deploy
+visudo --check --quiet --file /etc/sudoers.d/rechop-deploy
+keys=/home/rechop-deploy/.ssh/authorized_keys
+install -d -m 700 -o rechop-deploy -g rechop-deploy "$(dirname "$keys")"
+for scope in production preview; do
+  if [ -f "deploy-$scope.pub" ]; then
+    install -m 600 "deploy-$scope.pub" /etc/rechop/
+  fi
+  if [ -f "/etc/rechop/deploy-$scope.pub" ]; then
+    echo "restrict,command=\"sudo /usr/local/bin/rechop-deploy $scope\" $(cat "/etc/rechop/deploy-$scope.pub")"
+  fi
+done >"$keys"
+chown rechop-deploy:rechop-deploy "$keys"
+chmod 600 "$keys"
+
+cat >/etc/ssh/sshd_config.d/10-rechop.conf <<'SSH'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+SSH
+systemctl try-reload-or-restart ssh
+
+cat >/etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern { "site=pkg.cloudflare.com"; };
+APT
+
+# A deploy runs two releases at once for a few seconds.
+if [ -z "$(swapon --show --noheadings)" ]; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+
+for scope in production preview; do
+  sed "s/SCOPE/$scope/g" systemd/rechop-app@.service >"/etc/systemd/system/rechop-$scope@.service"
+  install -m 644 "systemd/rechop-$scope.slice" /etc/systemd/system/
+done
+install -m 644 systemd/rechop-gateway.service systemd/rechop-tunnel.service /etc/systemd/system/
+if [ -n "${TUNNEL_TOKEN:-}" ]; then
+  (umask 077 && printf %s "$TUNNEL_TOKEN" >/etc/rechop/tunnel.token)
+fi
+systemctl daemon-reload
+systemctl enable --quiet rechop-gateway rechop-tunnel
+systemctl restart rechop-gateway rechop-tunnel
+echo "✓ server ready: $(bun --version), $(cloudflared --version | cut -d' ' -f3)"

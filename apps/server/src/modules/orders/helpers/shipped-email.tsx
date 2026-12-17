@@ -38,7 +38,7 @@ export async function sendShipped(
     trackingNumber: parcel.trackingNumber ?? "",
   };
   const { error } = await resend.emails.send({
-    from: "Spice World <orders@spiceworld.com>",
+    from: "Spice World <orders@rechop.app>",
     to: user.email,
     subject: shippedSubject(shipped),
     react: <OrderShipped {...shipped} />,

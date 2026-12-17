@@ -237,11 +237,11 @@ export const storeService = {
     if (changed) {
       const pages = [tag.store(storeId)];
       const dropped = removed.map((code) => tag.storeLocale(storeId, code));
-      const hosts = store.domains.map(tag.host);
       await purge(
+        organizationId,
         resold
-          ? { stale: hosts, gone: [...pages, ...dropped] }
-          : { stale: [...pages, ...hosts], gone: dropped },
+          ? { gone: [...pages, ...dropped] }
+          : { stale: pages, gone: dropped },
       );
     }
     if (reshelved) {

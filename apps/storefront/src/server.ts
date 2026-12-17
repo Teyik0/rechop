@@ -1,16 +1,24 @@
-import { apiProxy } from "@rechop/server/client";
+import { apiFetch, apiProxy } from "@rechop/server/client";
 import { tag } from "@rechop/server/lib/cdn/tags";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
 import { oauthPages } from "@rechop/server/oauth-pages";
-import { furin, notFound } from "@teyik0/furin";
+import { revalidateRoute } from "@rechop/server/revalidate";
+import { furin, notFound, revalidateTag } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { api } from "./lib/api";
+import { purgeEdge } from "./lib/edge";
 import { env } from "./lib/env";
 import { shopLocales } from "./lib/locales";
+import { shopSite } from "./lib/site";
 
-const proxy = apiProxy(env.API_URL, env.PROXY_SECRET, env.BEHIND_EDGE === "1");
+const proxy = apiProxy(
+  env.API_URL,
+  env.PROXY_SECRET,
+  env.BEHIND_EDGE === "1",
+  apiFetch(env.API_SOCKETS),
+);
 
 const app = new Elysia()
   .all("/api/*", proxy)
@@ -18,10 +26,12 @@ const app = new Elysia()
   .all("/.well-known/*", proxy)
   .use(oauthPages({ signin: "/sign-in", consent: "/consent" }))
   .get("/checkout/cancel", ({ redirect }) => redirect("/cart"))
+  .use(revalidateRoute(env.PROXY_SECRET, revalidateTag))
   .use(
     await furin({
       style: "nextjs",
-      site: (host) => host.toLowerCase(),
+      site: shopSite,
+      cacheTagPurger: purgeEdge,
       i18n: {
         locales: LANGUAGE_CODES,
         resolve: async ({ site }) => {
@@ -41,6 +51,7 @@ const app = new Elysia()
   );
 
 export const port = Number(Bun.env.PORT ?? 4172);
+export const idleTimeout = 120;
 
 if (import.meta.main) {
   app.listen(port, (server) => {

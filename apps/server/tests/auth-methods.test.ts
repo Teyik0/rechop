@@ -440,6 +440,28 @@ describe.concurrent("session freshness", () => {
     ).toBe(1);
   });
 
+  test("limits sign-ins by the address the edge saw, whatever the client forwards", async () => {
+    const attempt = async (address: string, forged: string) => {
+      const { status } = await authHandler(
+        new Request("http://api.internal/api/auth/sign-in/email", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "cf-connecting-ip": address,
+            "x-forwarded-for": forged,
+          },
+          body: JSON.stringify({ email: "nobody@example.com", password }),
+        }),
+      );
+      return status;
+    };
+    const attacker = await Promise.all(
+      [1, 2, 3, 4].map((last) => attempt("203.0.113.40", `198.51.100.${last}`)),
+    );
+    expect(attacker.toSorted()).toEqual([401, 401, 401, 429]);
+    expect(await attempt("203.0.113.41", "198.51.100.1")).toBe(401);
+  });
+
   test("a sign-in after signing out resumes the organization used last", async () => {
     const { email, headers, userId } = await signedInUser();
     const [first, second] = await Promise.all(

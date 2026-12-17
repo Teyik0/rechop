@@ -12,7 +12,7 @@ import {
   expectNoDrift,
   mockStripe,
 } from "../utils/helper";
-import { recordPurges } from "../utils/vercel";
+import { recordPurges } from "../utils/storefront";
 
 describe.concurrent("Stripe webhook", () => {
   let userId: string;

@@ -140,12 +140,12 @@ jobs:
         working-directory: apps/server
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
-          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
-          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          UPLOADTHING_TOKEN: dummy
+          BETTER_AUTH_SECRET: a-secret-used-by-no-real-account
           BETTER_AUTH_URL: http://localhost:3000
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GOOGLE_CLIENT_ID: dummy
+          GOOGLE_CLIENT_SECRET: dummy
+          RESEND_API_KEY: re_dummy
           # Dummy: tests/setup.ts overrides the Stripe secret keys.
           STRIPE_PUBLISHABLE_KEY: pk_test_dummy
         # Two workers per 4-vCPU runner leave Postgres two cores; three shards keep the wall time.
@@ -196,3 +196,72 @@ jobs:
         env:
           API_URL: http://localhost:3001
         run: bun run build
+
+  # A GitHub runner is a real machine with systemd: the server is set up and deployed to as in production.
+  server:
+    name: Deploy to a server
+    runs-on: ubuntu-latest
+    env:
+      AXIOM_TOKEN: dummy
+      BETTER_AUTH_SECRET: a-secret-used-by-no-real-account
+      BETTER_AUTH_URL: https://app.rechop.test
+      DASHBOARD_URL: https://app.rechop.test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      GOOGLE_CLIENT_ID: dummy
+      GOOGLE_CLIENT_SECRET: dummy
+      RESEND_API_KEY: re_dummy
+      SHOP_HOST: shop.rechop.test
+      STRIPE_PUBLISHABLE_KEY: pk_test_dummy
+      STRIPE_SECRET_KEY: sk_test_dummy
+      STRIPE_WEBHOOK_SECRET: whsec_dummy
+      UPLOADTHING_TOKEN: dummy
+    steps:
+      - name: Start Postgres
+        run: >-
+          docker run --detach --name postgres --network host --env POSTGRES_PASSWORD=postgres
+          postgres:18-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Prepare the database
+        working-directory: apps/server
+        run: |
+          timeout 60 sh -c 'until docker exec postgres pg_isready -h localhost -U postgres; do sleep 1; done'
+          bun run db:migrate
+          bun load/seed.data.ts 100
+          bun load/serve-domain.ts spice-world shop.rechop.test shop-pr-1.rechop.test
+          url=$(APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts)
+          echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+        run: bun run build
+
+      - name: Pack the release
+        run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
+        env:
+          DATABASE_URL: ${{ env.APP_DATABASE_URL }}
+
+      - name: Set up the server
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/preview"
+          cp "$RUNNER_TEMP/preview.pub" infra/deploy-preview.pub
+          sudo infra/setup.sh
+          sudo systemctl start ssh
+
+      - name: Deploy to it
+        run: >-
+          sudo --preserve-env=SHOP_HOST
+          ARCHIVE=$RUNNER_TEMP/release.tar.zst PREVIEW_KEY=$RUNNER_TEMP/preview
+          /usr/local/bin/bun test infra/server.test.ts
+
+      - name: Show what went wrong
+        if: failure()
+        run: sudo journalctl --unit='rechop-*' --lines=200 --no-pager --output=short-precise

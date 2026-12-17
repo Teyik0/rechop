@@ -12,7 +12,7 @@ import OneTimeCode from "@rechop/emails/src/one-time-code";
 import PasswordReset from "@rechop/emails/src/password-reset";
 import ResetPassword from "@rechop/emails/src/reset-password";
 import VerifyEmail from "@rechop/emails/src/verify-email";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { db } from "@rechop/server/lib/db";
 import { env, mcpResourceUrl } from "@rechop/server/lib/env";
 import {
@@ -80,6 +80,10 @@ const publicOrigin = async (request?: Request) => {
     : undefined;
 };
 
+const calledByFront = (request: Request) =>
+  fromProxy(request, env.PROXY_SECRET) &&
+  !request.headers.has(PUBLIC_ORIGIN_HEADER);
+
 export const onOrigin = (url: string, origin: string) => {
   const { pathname, search } = new URL(url);
   return `${origin}${pathname}${search}`;
@@ -89,7 +93,7 @@ const publicLink = async (url: string, request?: Request) => {
   const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
-const from = "Rechop <noreply@teyik0.dev>";
+const from = "Rechop <noreply@rechop.app>";
 
 export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>
@@ -208,7 +212,10 @@ export const auth = betterAuth({
       }
     }),
   },
-  advanced: { database: { joins: true } },
+  advanced: {
+    database: { joins: true },
+    ipAddress: { ipAddressHeaders: [EDGE_IP_HEADER] },
+  },
   databaseHooks: {
     session: {
       create: {
@@ -240,6 +247,7 @@ export const auth = betterAuth({
         window: 10,
         max: 3,
       },
+      "/**": (request, rule) => (calledByFront(request) ? false : rule),
     },
   },
   emailAndPassword: {
@@ -256,12 +264,16 @@ export const auth = betterAuth({
         throw new Error(error.message);
       }
     },
-    onPasswordReset: async ({ user }) => {
+    onPasswordReset: async ({ user }, request) => {
       await resend.emails.send({
         from,
         to: [user.email],
         subject: "Rechop - Votre mot de passe a été réinitialisé",
-        react: <PasswordReset />,
+        react: (
+          <PasswordReset
+            signInLink={(await publicOrigin(request)) ?? env.DASHBOARD_URL}
+          />
+        ),
       });
     },
   },
@@ -406,6 +418,7 @@ export const auth = betterAuth({
     }),
     oAuthProxy({
       productionURL: env.BETTER_AUTH_PRODUCTION_URL ?? env.BETTER_AUTH_URL,
+      secret: env.OAUTH_PROXY_SECRET,
     }),
     stripe({
       stripeClient,

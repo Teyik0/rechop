@@ -36,7 +36,7 @@ import {
   stockOf,
   translated,
 } from "../utils/helper";
-import { recordPurges } from "../utils/vercel";
+import { recordPurges } from "../utils/storefront";
 
 await mockUtapi();
 const image = `${import.meta.dir}/../public/cumin.webp`;
