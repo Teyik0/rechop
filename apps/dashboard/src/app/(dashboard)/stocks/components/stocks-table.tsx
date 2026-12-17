@@ -77,7 +77,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
-import type { QueryState } from "../../../../components/filters";
+import type { QueryState, SortOption } from "../../../../components/filters";
 import {
   ColumnHeader,
   FilterGroup,
@@ -108,7 +108,7 @@ export const stocksQuery = t.Object(
 );
 export type StocksQuery = UnwrapSchema<typeof stocksQuery>;
 
-export const listQuery = ({
+export const filtersOf = ({
   locationId,
   name,
   owner,
@@ -120,6 +120,11 @@ export const listQuery = ({
   owner,
   sale,
   state,
+});
+
+export const listQuery = (query: StocksQuery) => ({
+  ...filtersOf(query),
+  sortBy: query.sortBy,
 });
 
 const PAGE_SIZE = 50;
@@ -818,6 +823,10 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
   );
 }
 
+type StockSort = SortOption<NonNullable<StocksQuery["sortBy"]>>;
+const NAME_SORTS: StockSort[] = [["name", "asc", "A → Z"]];
+const LEVEL_SORTS: StockSort[] = [["level", "asc", "Lowest First"]];
+
 const ownersOf = (facets: InventoryModel.facets) =>
   [
     ["all", "All", facets.owner.shared + facets.owner.product],
@@ -1070,7 +1079,12 @@ export function StocksTable({
   const state = useQueryState(query, (search) =>
     navigate({ to: "/stocks", search, replace: true }),
   );
-  const [current] = state;
+  const [current, update] = state;
+  const sorting = {
+    sortBy: current.sortBy ?? "name",
+    sortDir: "asc",
+    onSort: ({ sortBy }: Pick<StocksQuery, "sortBy">) => update({ sortBy }),
+  } as const;
   return (
     <>
       <Overview facets={facets} />
@@ -1081,7 +1095,13 @@ export function StocksTable({
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-4">Stock</TableHead>
+                  <TableHead className="pl-4">
+                    <ColumnHeader
+                      {...sorting}
+                      sorts={NAME_SORTS}
+                      title="Stock"
+                    />
+                  </TableHead>
                   <TableHead className="hidden md:table-cell">
                     <ColumnHeader
                       filtered={Boolean(current.owner)}
@@ -1093,6 +1113,8 @@ export function StocksTable({
                   <TableHead className="hidden sm:table-cell">
                     <ColumnHeader
                       filtered={Boolean(current.state)}
+                      {...sorting}
+                      sorts={LEVEL_SORTS}
                       title="Level"
                     >
                       <LevelFilter facets={facets} state={state} />

@@ -80,13 +80,15 @@ export const inventoryService = {
     owner,
     sale,
     locationId,
+    sortBy,
     organizationId,
   }: InventoryModel.getQuery & { organizationId: string }) {
     return await withTenant(organizationId, async (tx) => {
       const view = await viewOf(tx, locationId);
       return await listStocks(tx, view, {
-        skip: skip ?? 0,
-        take: take ?? 25,
+        skip,
+        take,
+        sortBy,
         where: and(
           named(name),
           wanted && inState(view, wanted),

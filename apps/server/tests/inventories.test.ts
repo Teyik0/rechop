@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -44,6 +45,7 @@ await mockStripe();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(inventoryRouter, { headers });
 const productsApi = treaty(productsRouter, { headers });
+const locationsApi = treaty(locationRouter, { headers });
 const ordersApi = treaty(ordersRouter, { headers });
 const image = `${import.meta.dir}/public/cumin.webp`;
 
@@ -517,6 +519,81 @@ describe.concurrent("Inventory routes", () => {
       unused: 3,
       openOrders: 0,
     });
+  });
+
+  test("sorts by level: out first, then the closest to running out, everywhere or at a location", async () => {
+    const prefix = randomLowerString();
+    const create = async (
+      suffix: string,
+      quantity: number,
+      lowStockAt: number,
+    ) => {
+      const { data } = await api.inventories.post({
+        name: `${prefix} ${suffix}`,
+        dimension: "COUNT",
+        quantity,
+        lowStockAt,
+      });
+      expectDefined(data);
+      return data;
+    };
+    const [half, tenth, empty, plenty, short] = await Promise.all([
+      create("a", 50, 100),
+      create("b", 2, 20),
+      create("c", 0, 5),
+      create("d", 50, 5),
+      create("e", 30, 5),
+    ]);
+    await productDrawing(short.id, 1, 101);
+    const { data: lyon } = await locationsApi.locations.post({
+      name: randomLowerString(),
+    });
+    expectDefined(lyon);
+    const listed = async (query: InventoryModel.getQuery) => {
+      const { data, error } = await api.inventories.get({
+        query: { name: prefix, ...query },
+      });
+      expect(error).toBeNull();
+      return data?.map(({ id }) => id);
+    };
+    const byLevel = [empty.id, tenth.id, short.id, half.id, plenty.id];
+    expect(await listed({ sortBy: "level" })).toEqual(byLevel);
+    expect(await listed({ sortBy: "level", skip: 1, take: 2 })).toEqual(
+      byLevel.slice(1, 3),
+    );
+    expect(await listed({ sortBy: "level", state: "low" })).toEqual(
+      byLevel.slice(1, 4),
+    );
+    expect(await listed({ sortBy: "level", sale: "selling" })).toEqual([
+      short.id,
+    ]);
+    const byName = [empty.id, half.id, tenth.id, short.id, plenty.id];
+    expect(await listed({})).toEqual(byName);
+    expect(await listed({ sortBy: "name" })).toEqual(byName);
+
+    await Promise.all(
+      [
+        { id: half.id, count: 3 },
+        { id: tenth.id, count: 19 },
+        { id: plenty.id, count: 1 },
+      ].map(async ({ id, count }) => {
+        const { error } = await api
+          .inventories({ id })
+          .patch({ count, locationId: lyon.id });
+        expect(error).toBeNull();
+      }),
+    );
+    expect(await listed({ sortBy: "level", locationId: lyon.id })).toEqual([
+      half.id,
+      plenty.id,
+      tenth.id,
+    ]);
+
+    const { error } = await api.inventories.get({
+      // @ts-expect-error an unknown sort is rejected
+      query: { sortBy: "quantity" },
+    });
+    expect(error).toMatchObject({ status: 422 });
   });
 
   test("sells a stock while a published product draws from it, and filters and counts by sale", async () => {

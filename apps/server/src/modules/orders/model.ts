@@ -4,8 +4,13 @@ import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
-import { skip, t, take, TAKE_MAX, uuid } from "../shared";
-import { MAX_CHOICE_QUANTITY, MAX_CHOICES, MAX_QUANTITY } from "./constants";
+import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
+import {
+  MAX_CHECKOUT_ITEMS,
+  MAX_CHOICE_QUANTITY,
+  MAX_CHOICES,
+  MAX_QUANTITY,
+} from "./constants";
 
 export const OrderStatus = t.Union(
   [
@@ -98,7 +103,7 @@ export const distinctChoices = ({ selections = [] }: cartItem) =>
 export const checkoutItems = t.Refine(
   t.Array(cartItem, {
     minItems: 1,
-    maxItems: 100,
+    maxItems: MAX_CHECKOUT_ITEMS,
     description: "Each variant and choice set at most once.",
   }),
   (items) =>
@@ -144,7 +149,7 @@ export const getQuery = t.ObjectClosed({
       maxItems: ShippingStatus.anyOf.length,
       uniqueItems: true,
       description:
-        "Orders by their least advanced parcel, or the least advanced one that leaves from locationId and holds inventoryId when they are sent, among PAID orders unless status is sent: with status PENDING, unpaid orders count as to prepare.",
+        "Orders by their least advanced parcel, or the least advanced one that holds inventoryId when it is sent. With locationId, orders with any parcel at one of these steps there: one location can hold two parcels of an order once one was moved to it. Among PAID orders unless status is sent: with status PENDING, unpaid orders count as to prepare.",
     }),
   ),
   storeId: t.Optional(uuid),
@@ -251,6 +256,25 @@ export const fulfillmentStep = t.Union([
   t.ObjectClosed({ status: t.Literal("DELIVERED") }),
 ]);
 export type fulfillmentStep = UnwrapSchema<typeof fulfillmentStep>;
+
+export const moveBody = t.ObjectClosed({
+  locationId: t.String({
+    format: "uuid",
+    pattern: UUID_PATTERN,
+    description:
+      "Where the parcel is prepared from now on: any location of the organization, even one the store does not sell from.",
+  }),
+  items: t.Optional(
+    t.Array(uuid, {
+      minItems: 1,
+      maxItems: MAX_CHECKOUT_ITEMS * MAX_CHOICES,
+      uniqueItems: true,
+      description:
+        "The orderItemId of the items to move, as the parcel lists them, each with all the parcel holds of it. Without it, the whole parcel moves.",
+    }),
+  ),
+});
+export type moveBody = UnwrapSchema<typeof moveBody>;
 
 const parcelItem = t.ObjectClosed({
   orderItemId: uuid,
@@ -368,7 +392,7 @@ export const orderResult = t.ObjectClosed({
   }),
   fulfillments: t.ArrayUnbounded(fulfillment, {
     description:
-      "The parcels of the order, one per stock location it leaves from. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel.",
+      "The parcels of the order, the shipped ones first in the order they left, so the place of a shipped parcel in this list, the number its customer was emailed, never changes. One per stock location at checkout; move_fulfillment can give a location a second one. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel.",
   }),
   subtotalAmount: t.Integer(),
   taxAmount: t.Integer(),

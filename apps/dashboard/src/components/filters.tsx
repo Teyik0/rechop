@@ -30,6 +30,7 @@ import {
   useTransition,
 } from "react";
 
+import type { Counted } from "../lib/format";
 import { formatCount } from "../lib/format";
 
 export type QueryState<Query extends object> = readonly [
@@ -142,7 +143,7 @@ export function SearchInput({
   );
 }
 
-export function MenuCount({ value }: { value: number | undefined }) {
+export function MenuCount({ value }: { value: Counted | undefined }) {
   return value === undefined ? null : (
     <span className="text-muted-foreground ml-auto text-xs tabular-nums">
       {formatCount(value)}

@@ -1,5 +1,7 @@
 import { HTTPError } from "elysia";
 
+import { unresolved } from "../errors";
+import type { stockDimension } from "../inventories/model";
 import { PREVIOUS_STEP } from "./constants";
 import type * as OrderModel from "./model";
 
@@ -14,7 +16,8 @@ export class FulfillmentNotFound extends HTTPError.id(
   "FULFILLMENT_NOT_FOUND",
   "Not Found",
 ) {
-  override readonly detail = "This order has no such fulfillment";
+  override readonly detail =
+    "This order has no such fulfillment: a move gives new ids to the fulfillments it changes, so read the order again";
 }
 
 export class OrderNotPaid extends HTTPError.id("ORDER_NOT_PAID", "Conflict") {
@@ -33,6 +36,61 @@ export class InvalidFulfillmentTransition extends HTTPError.id(
     super(
       `A ${from} fulfillment cannot become ${to}: only a ${PREVIOUS_STEP[to]} one can`,
     );
+  }
+}
+
+export class FulfillmentNotMovable extends HTTPError.id(
+  "FULFILLMENT_NOT_MOVABLE",
+  "Conflict",
+) {
+  constructor(status: OrderModel.FulfillmentStatus) {
+    super(
+      `A ${status} fulfillment no longer changes location: only a PENDING or PREPARED one does`,
+    );
+  }
+}
+
+export class FulfillmentAlreadyThere extends HTTPError.id(
+  "FULFILLMENT_ALREADY_THERE",
+  "Conflict",
+) {
+  override readonly detail =
+    "This fulfillment already leaves from this location: send another locationId";
+}
+
+export class NotInFulfillment extends unresolved("ORDER_ITEM_NOT_FOUND") {
+  constructor(ids: string[]) {
+    super(
+      "items",
+      `This fulfillment does not hold ${ids.join(", ")}. Send the orderItemId of the items it lists: a pack it holds whole moves as one item.`,
+      { ids },
+    );
+  }
+}
+
+interface MissingStock {
+  available: number;
+  dimension: stockDimension;
+  inventoryId: string;
+  name: string;
+  needed: number;
+}
+
+export class LocationLacksStock extends HTTPError.id(
+  "LOCATION_LACKS_STOCK",
+  "Conflict",
+) {
+  readonly missing: MissingStock[];
+
+  constructor(missing: MissingStock[]) {
+    super(
+      `Nothing moved: this location is short of ${missing.map(({ available, name, needed }) => `${name} (${needed} needed, ${available} free)`).join(", ")}, in each stock's base unit. Move only the items it can serve, pick another location, or transfer stock there first (transfer_stock).`,
+    );
+    this.missing = missing;
+  }
+
+  override extension() {
+    return { missing: this.missing };
   }
 }
 

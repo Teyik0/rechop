@@ -116,6 +116,11 @@ export const inLocale = <T>(translations: Record<string, T>) => {
   return text;
 };
 
+export const exactly = <T extends Record<string, number>>(counts: T) =>
+  Object.fromEntries(
+    Object.entries(counts).map(([key, count]) => [key, { count, more: false }]),
+  ) as Record<keyof T, ProductModel.counted>;
+
 export function expectDefined<T>(value: T): asserts value is NonNullable<T> {
   expect(value).not.toBeUndefined();
   expect(value).not.toBeNull();
@@ -1479,6 +1484,7 @@ export const payOrder = async (order: {
 type Lockable =
   | typeof inventoryTable
   | typeof locationTable
+  | typeof orderTable
   | typeof stockPoolTable
   | typeof storeTable;
 

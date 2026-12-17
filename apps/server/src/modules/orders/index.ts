@@ -104,7 +104,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "order_facets",
         description:
-          "Count orders by status and shipping (their least advanced parcel) over an optional period, for one store, one location (its own parcels only) or all of them. toPrepare, toShip, inTransit and oldestToPrepare are the current backlog of paid orders and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
+          "Count orders by status and shipping (their least advanced parcel) over an optional period, for one store, one location or all of them. With locationId, each step counts the orders with a parcel there at that step, so an order with two parcels there can count twice. toPrepare, toShip, inTransit and oldestToPrepare are the current backlog of paid orders and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
       },
     },
     async ({ query, organizationId }) =>
@@ -209,6 +209,37 @@ export const ordersRouter = new Elysia({
       return await orderService.updateFulfillment({
         ...params,
         step: body,
+        organizationId,
+      });
+    },
+  )
+  .post(
+    "/:id/fulfillments/:fulfillmentId/move",
+    {
+      member: true,
+      params: OrderModel.fulfillmentParams,
+      body: OrderModel.moveBody,
+      response: { 200: OrderModel.orderResult },
+      mcp: {
+        name: "move_fulfillment",
+        description:
+          'Have another location prepare one parcel of a paid order, or some of its items, when its own cannot (item missing, location closed). Only a PENDING or PREPARED parcel moves: its stock is freed there, back on the shelf if it was PREPARED, and reserved at the new location, where the items join the parcel already PENDING for this order or make a new one, always to prepare. Refused with LOCATION_LACKS_STOCK, which lists what is missing, when the new location has too little free stock. Every parcel whose content changed gets a new id, the one left behind too: read them in the order returned. Example: { id, fulfillmentId, locationId: "<list_locations id>", items: ["<orderItemId>"] }; leave items out to move the whole parcel.',
+      },
+    },
+    async ({ params, body, organizationId, invalidate }) => {
+      invalidate("/orders");
+      invalidate("/orders/facets");
+      invalidate("/products");
+      invalidate("/stores/:storeId/products");
+      invalidate("/products/facets");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      invalidate("/inventories/:id");
+      invalidate("/inventories/:id/levels");
+      invalidate("/inventories/assembly/:variantId");
+      return await orderService.moveFulfillment({
+        ...params,
+        to: body,
         organizationId,
       });
     },

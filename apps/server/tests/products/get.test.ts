@@ -21,6 +21,7 @@ import {
   createTestCategory,
   createTestProducts,
   createTestVariant,
+  exactly,
   expectDefined,
   expectNoDrift,
   file,
@@ -606,37 +607,33 @@ describe.concurrent("GET /products - Integration Tests", () => {
         }),
       ]);
       // The category facet ignores the category filter, so other tests' categories show up too.
-      const ours = (category: Record<string, number> = {}) =>
+      const ours = (category: ProductModel.facets["category"] = {}) =>
         Object.fromEntries(
           Object.entries(category).filter(([name]) =>
             categories.includes(name),
           ),
         );
       expect(all.data).toMatchObject({
-        status: { ALL: 4, PUBLISHED: 3, DRAFT: 1, ARCHIVED: 0 },
-        stock: { low: 1, out: 2 },
+        status: exactly({ ALL: 4, PUBLISHED: 3, DRAFT: 1, ARCHIVED: 0 }),
+        stock: exactly({ low: 1, out: 2 }),
       });
-      expect(ours(all.data?.category)).toEqual({
-        [out]: 1,
-        [low]: 1,
-        [enough]: 1,
-        [draftOut]: 1,
-      });
+      expect(ours(all.data?.category)).toEqual(
+        exactly({ [out]: 1, [low]: 1, [enough]: 1, [draftOut]: 1 }),
+      );
       // The stock filter narrows the status and category facets, not the stock facet.
       expect(outOfStock.data).toMatchObject({
-        status: { ALL: 2, PUBLISHED: 1, DRAFT: 1, ARCHIVED: 0 },
-        stock: { low: 1, out: 2 },
+        status: exactly({ ALL: 2, PUBLISHED: 1, DRAFT: 1, ARCHIVED: 0 }),
+        stock: exactly({ low: 1, out: 2 }),
       });
-      expect(ours(outOfStock.data?.category)).toEqual({
-        [out]: 1,
-        [draftOut]: 1,
-      });
+      expect(ours(outOfStock.data?.category)).toEqual(
+        exactly({ [out]: 1, [draftOut]: 1 }),
+      );
       // The status filter narrows the stock and category facets, not the status facet.
       expect(drafts.data).toMatchObject({
-        status: { ALL: 4, PUBLISHED: 3, DRAFT: 1, ARCHIVED: 0 },
-        stock: { low: 0, out: 1 },
+        status: exactly({ ALL: 4, PUBLISHED: 3, DRAFT: 1, ARCHIVED: 0 }),
+        stock: exactly({ low: 0, out: 1 }),
       });
-      expect(ours(drafts.data?.category)).toEqual({ [draftOut]: 1 });
+      expect(ours(drafts.data?.category)).toEqual(exactly({ [draftOut]: 1 }));
     });
 
     it("keeps the stats to the name search", async () => {
@@ -655,13 +652,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
           stock: "low",
         },
       });
-      expect(data?.stats).toEqual({
-        all: 4,
-        published: 3,
-        draft: 1,
-        low: 1,
-        out: 2,
-      });
+      expect(data?.stats).toEqual(
+        exactly({ all: 4, published: 3, draft: 1, low: 1, out: 2 }),
+      );
     });
 
     it("filters and counts the products that count no stock", async () => {
@@ -691,7 +684,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
       ]);
 
       expect(listing.data?.map(({ id }) => id)).toEqual([untracked.id]);
-      expect(facets.data?.stock).toEqual({ low: 0, out: 0, untracked: 1 });
+      expect(facets.data?.stock).toEqual(
+        exactly({ low: 0, out: 0, untracked: 1 }),
+      );
     });
 
     it("rejects an unknown stock level", async () => {

@@ -58,6 +58,18 @@ or {
     },
     register_diagnostic(span=$call, message="A parcel's status moves with its stock: only advanceFulfillment and cancelParcels update Fulfillment")
   },
+  `$db.$write($table)` as $call where {
+    $table <: or { `fulfillmentTable`, `orderItemInventoryTable` },
+    $write <: or { `insert`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `insertOrderRows`),
+      JsFunctionDeclaration(id = `moveParcel`)
+    },
+    register_diagnostic(span=$call, message="What a parcel holds moves with its stock: only insertOrderRows, at checkout, and moveParcel write Fulfillment rows and OrderItemInventory")
+  },
+  `$db.update(orderItemInventoryTable)` as $call where {
+    register_diagnostic(span=$call, message="What a parcel holds moves with its stock: only insertOrderRows, at checkout, and moveParcel write Fulfillment rows and OrderItemInventory")
+  },
   `$db.$write(variantInventoryTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {

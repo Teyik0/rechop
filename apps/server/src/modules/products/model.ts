@@ -34,6 +34,7 @@ import {
   nameLowerPatternWithNumber,
   repeated,
   skip,
+  SKIP_MAX,
   t,
   take,
   uuid,
@@ -277,29 +278,36 @@ export const facetsQuery = t.Pick(
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
+export const counted = t.ObjectClosed(
+  {
+    count: t.Integer({ minimum: 0, maximum: SKIP_MAX }),
+    more: t.Boolean(),
+  },
+  {
+    description: `Exact up to ${SKIP_MAX}. Counting stops there: more is true when there are more than count.`,
+  },
+);
+export type counted = UnwrapSchema<typeof counted>;
+
 export const facets = t.ObjectClosed({
   status: t.ObjectClosed({
-    ALL: t.Integer(),
-    PUBLISHED: t.Integer(),
-    DRAFT: t.Integer(),
-    ARCHIVED: t.Integer(),
+    ALL: counted,
+    PUBLISHED: counted,
+    DRAFT: counted,
+    ARCHIVED: counted,
   }),
   kind: t.ObjectClosed(
-    { ALL: t.Integer(), SINGLE: t.Integer(), BUNDLE: t.Integer() },
+    { ALL: counted, SINGLE: counted, BUNDLE: counted },
     { description: "Products and packs matching every other filter." },
   ),
-  stock: t.ObjectClosed({
-    low: t.Integer(),
-    out: t.Integer(),
-    untracked: t.Integer(),
-  }),
-  category: t.Record(t.String(), t.Integer()),
+  stock: t.ObjectClosed({ low: counted, out: counted, untracked: counted }),
+  category: t.Record(t.String(), counted),
   stats: t.ObjectClosed({
-    all: t.Integer(),
-    published: t.Integer(),
-    draft: t.Integer(),
-    low: t.Integer(),
-    out: t.Integer(),
+    all: counted,
+    published: counted,
+    draft: counted,
+    low: counted,
+    out: counted,
   }),
   preparing: t.Boolean({
     description:

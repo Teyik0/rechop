@@ -74,6 +74,23 @@ export const shiftStock = (
   change: keyof typeof STOCK_CHANGES,
 ) => shiftEach(tx, taken, () => change);
 
+export const levelDeltas = (
+  { inventoryId, locationId, quantity }: Taken,
+  change: keyof typeof STOCK_CHANGES,
+) => {
+  const { onHand, reserved } = STOCK_CHANGES[change];
+  return inventoryId
+    ? [
+        {
+          inventoryId,
+          locationId,
+          onHand: onHand * quantity,
+          reserved: reserved * quantity,
+        },
+      ]
+    : [];
+};
+
 const shiftEach = <Row extends Taken>(
   tx: Tx,
   taken: Row[],
@@ -81,19 +98,7 @@ const shiftEach = <Row extends Taken>(
 ) =>
   moveLevels(
     tx,
-    taken.flatMap((row) => {
-      const { onHand, reserved } = STOCK_CHANGES[changeOf(row)];
-      return row.inventoryId
-        ? [
-            {
-              inventoryId: row.inventoryId,
-              locationId: row.locationId,
-              onHand: onHand * row.quantity,
-              reserved: reserved * row.quantity,
-            },
-          ]
-        : [];
-    }),
+    taken.flatMap((row) => levelDeltas(row, changeOf(row))),
   );
 
 export async function prepareStock(tx: Tx, fulfillmentId: string) {

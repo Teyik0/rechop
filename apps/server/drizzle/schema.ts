@@ -676,9 +676,18 @@ export const productTable = pgTable(
       table.kind,
       table.organizationId,
     ),
-    index("Product_bundle_id_idx")
-      .on(table.id)
+    index("Product_organizationId_id_bundle_idx")
+      .on(table.organizationId, table.id)
       .where(sql`${table.kind} = 'BUNDLE'`),
+    index("Product_organizationId_id_draft_idx")
+      .on(table.organizationId, table.id)
+      .where(sql`${table.status} = 'DRAFT'`),
+    index("Product_organizationId_id_published_idx")
+      .on(table.organizationId, table.id)
+      .where(sql`${table.status} = 'PUBLISHED'`),
+    index("Product_organizationId_id_archived_idx")
+      .on(table.organizationId, table.id)
+      .where(sql`${table.status} = 'ARCHIVED'`),
     foreignKey({
       columns: [table.categoryId, table.organizationId],
       foreignColumns: [categoryTable.id, categoryTable.organizationId],
@@ -686,9 +695,10 @@ export const productTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
-    index("Product_categoryId_idx").using(
-      "btree",
-      table.categoryId.asc().nullsLast(),
+    index("Product_categoryId_organizationId_id_idx").on(
+      table.categoryId,
+      table.organizationId,
+      table.id,
     ),
     index("Product_organizationId_createdAt_id_idx").on(
       table.organizationId,
@@ -741,6 +751,15 @@ export const productListingTable = pgTable(
       table.totalStock,
       table.productId,
     ),
+    index("ProductListing_organizationId_productId_low_idx")
+      .on(table.organizationId, table.productId)
+      .where(sql`${table.stockState} = 'low'`),
+    index("ProductListing_organizationId_productId_out_idx")
+      .on(table.organizationId, table.productId)
+      .where(sql`${table.stockState} = 'out'`),
+    index("ProductListing_organizationId_productId_untracked_idx")
+      .on(table.organizationId, table.productId)
+      .where(sql`${table.stockCount} = 0`),
     tenantRows(table),
     check(
       "ProductListing_totalStock_check",
@@ -905,6 +924,12 @@ export const inventoryTable = pgTable(
     else 2 end`,
       )
       .notNull(),
+    level: doublePrecision()
+      .generatedAlwaysAs(
+        (): SQL =>
+          sql`("c_onHand" - "c_reserved")::float8 / greatest("lowStockAt", "c_maxPerUnit" - 1, 1)`,
+      )
+      .notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -932,6 +957,13 @@ export const inventoryTable = pgTable(
     index("Inventory_organizationId_urgency_name_id_idx").on(
       table.organizationId,
       table.urgency,
+      table.name,
+      table.id,
+    ),
+    index("Inventory_organizationId_urgency_level_name_id_idx").on(
+      table.organizationId,
+      table.urgency,
+      table.level,
       table.name,
       table.id,
     ),
@@ -1827,6 +1859,22 @@ export const shelfListingTable = pgTable(
       table.stockRatio.desc().nullsLast(),
       table.productId.desc().nullsFirst(),
     ),
+    index("ShelfListing_shelf_productId_low_idx")
+      .on(
+        table.stockPoolId,
+        table.priceListId,
+        table.organizationId,
+        table.productId,
+      )
+      .where(sql`${table.stockState} = 'low'`),
+    index("ShelfListing_shelf_productId_out_idx")
+      .on(
+        table.stockPoolId,
+        table.priceListId,
+        table.organizationId,
+        table.productId,
+      )
+      .where(sql`${table.stockState} = 'out'`),
     tenantRows(table),
     check(
       "ShelfListing_totalStock_check",

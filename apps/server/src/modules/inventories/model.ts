@@ -83,6 +83,12 @@ export const getQuery = t.ObjectClosed({
         "Only the stocks created at this location or that it has held, with what it holds of each: quantity, reserved and state are those of the location. The first location also lists the stocks that belong to no location.",
     }),
   ),
+  sortBy: t.Optional(
+    t.Union([t.Literal("name"), t.Literal("level")], {
+      description:
+        "Both list the stocks that are out first, then the low ones. name, the default, orders each group by name. level orders it by what is left compared with the alert level, or with the most one item takes when that is more: the closest to running out first.",
+    }),
+  ),
   skip,
   take: take(25),
 });
