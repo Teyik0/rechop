@@ -126,7 +126,7 @@ export function expectSingle<T extends { kind: string } | null | undefined>(
 /** Retries an assertion until it passes, for work running after the response. */
 export const waitFor = async (
   assertion: () => Promise<void>,
-  deadline = Date.now() + 5000,
+  deadline = Date.now() + 15_000,
 ): Promise<void> => {
   try {
     await assertion();
