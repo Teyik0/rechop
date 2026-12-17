@@ -39,8 +39,8 @@ export function useOrder(
     reload,
   }: {
     onAdvanced?: (order: Order) => void;
-    reload: (show: (order: Order) => void) => Promise<void>;
-  },
+    reload?: () => Promise<void>;
+  } = {},
 ) {
   const [order, setOrder] = useLatestOrder(initial);
   const [pending, startTransition] = useTransition();
@@ -53,7 +53,15 @@ export function useOrder(
     } else {
       toastProblem(value);
     }
-    startTransition(() => reload(setOrder));
+    startTransition(async () => {
+      const [{ data }] = await Promise.all([
+        api.orders({ id: order.id }).get(),
+        reload?.(),
+      ]);
+      if (data) {
+        setOrder(data);
+      }
+    });
   };
 
   const advance = (

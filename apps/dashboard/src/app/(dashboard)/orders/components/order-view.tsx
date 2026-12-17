@@ -42,14 +42,7 @@ type Order = OrderModel.orderResult;
 
 export function OrderView({ initial }: { initial: Order }) {
   const { advance, order, pending, refused, setOrder, startTransition } =
-    useOrder(initial, {
-      reload: async (show) => {
-        const { data } = await api.orders({ id: initial.id }).get();
-        if (data) {
-          show(data);
-        }
-      },
-    });
+    useOrder(initial);
   const next = OrderModel.NEXT_STATUSES[order.status];
 
   const updateStatus = (
