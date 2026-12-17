@@ -28,6 +28,18 @@ const afterShipped = (orderId: string) =>
     .from(sibling)
     .where(eq(sibling.orderId, orderId))}) + interval '1 millisecond')`;
 
+const reachedAt = (
+  step: OrderModel.fulfillmentStep["status"],
+  orderId: string,
+) => {
+  if (step === "PREPARED") {
+    return now;
+  }
+  return step === "SHIPPED"
+    ? afterShipped(orderId)
+    : sql`greatest(clock_timestamp(), ${fulfillmentTable.shippedAt})`;
+};
+
 export async function advanceFulfillment(
   tx: Tx,
   { id, fulfillmentId }: OrderModel.fulfillmentParams,
@@ -63,8 +75,7 @@ export async function advanceFulfillment(
     .update(fulfillmentTable)
     .set({
       ...step,
-      [REACHED_AT[step.status]]:
-        step.status === "SHIPPED" ? afterShipped(id) : now,
+      [REACHED_AT[step.status]]: reachedAt(step.status, id),
     })
     .where(parcel);
   if (step.status === "PREPARED") {

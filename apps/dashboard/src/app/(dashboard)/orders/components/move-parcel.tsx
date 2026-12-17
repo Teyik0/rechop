@@ -24,8 +24,8 @@ import {
   useAppForm,
 } from "@rechop/ui/components/form";
 import { ArrowLeftRightIcon } from "lucide-react";
-import type { ComponentProps } from "react";
-import { useState } from "react";
+import type { ComponentProps, RefObject } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import type { toastProblem } from "../../../../components/toaster";
@@ -57,10 +57,16 @@ export function MoveParcel({
   onRefused,
   order,
   parcel,
-}: Omit<ComponentProps<typeof MoveForm>, "onDone"> & { disabled: boolean }) {
+}: Omit<ComponentProps<typeof MoveForm>, "moving" | "onDone"> & {
+  disabled: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const moving = useRef(false);
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    <Dialog
+      onOpenChange={(next) => setOpen(next || moving.current)}
+      open={open}
+    >
       <DialogTrigger
         render={<Button disabled={disabled} type="button" variant="outline" />}
       >
@@ -71,6 +77,7 @@ export function MoveParcel({
         {open ? (
           <MoveForm
             locations={locations}
+            moving={moving}
             onDone={() => setOpen(false)}
             onMoved={onMoved}
             onRefused={onRefused}
@@ -85,6 +92,7 @@ export function MoveParcel({
 
 function MoveForm({
   locations,
+  moving,
   onDone,
   onMoved,
   onRefused,
@@ -92,6 +100,7 @@ function MoveForm({
   parcel,
 }: {
   locations: Locations;
+  moving: RefObject<boolean>;
   onDone: () => void;
   onMoved: (order: Order) => void;
   onRefused: (error: Refusal) => void;
@@ -111,6 +120,7 @@ function MoveForm({
     },
     listeners: { onChange: () => setMissing([]) },
     onSubmit: async ({ value: { items, locationId } }) => {
+      moving.current = true;
       const { data, error } = await api
         .orders({ id: order.id })
         .fulfillments({ fulfillmentId: parcel.id })
@@ -118,6 +128,7 @@ function MoveForm({
           locationId,
           ...(items.length < parcel.items.length && { items }),
         });
+      moving.current = false;
       if (error) {
         if (error.status === 409 && "missing" in error.value) {
           setMissing(error.value.missing);
@@ -150,55 +161,68 @@ function MoveForm({
         </DialogDescription>
       </DialogHeader>
 
-      <form.AppField name="locationId">
-        {(field) => (
-          <field.SelectField
-            items={locations.flatMap(({ id, name }) =>
-              id === parcel.location?.id ? [] : [{ label: name, value: id }],
-            )}
-            label="New Location"
-            placeholder="Pick a location"
-          />
-        )}
-      </form.AppField>
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(submitting) => (
+          <div className="contents" inert={submitting}>
+            <form.AppField name="locationId">
+              {(field) => (
+                <field.SelectField
+                  items={locations.flatMap(({ id, name }) =>
+                    id === parcel.location?.id
+                      ? []
+                      : [{ label: name, value: id }],
+                  )}
+                  label="New Location"
+                  placeholder="Pick a location"
+                />
+              )}
+            </form.AppField>
 
-      {several ? (
-        <form.Field name="items">
-          {(field) => (
-            <FieldSet>
-              <FieldLegend variant="label">Items to Move</FieldLegend>
-              <div
-                className="grid max-h-64 gap-3 overflow-y-auto"
-                data-slot="checkbox-group"
-              >
-                {parcel.items.map((item) => {
-                  const id = `move-${parcel.id}-${item.orderItemId}`;
-                  return (
-                    <Field key={item.orderItemId} orientation="horizontal">
-                      <Checkbox
-                        checked={field.state.value.includes(item.orderItemId)}
-                        id={id}
-                        onCheckedChange={(checked) =>
-                          field.handleChange((picked) =>
-                            checked
-                              ? [...picked, item.orderItemId]
-                              : picked.filter(
-                                  (one) => one !== item.orderItemId,
-                                ),
-                          )
-                        }
-                      />
-                      <FieldLabel className="font-normal" htmlFor={id}>
-                        <ParcelItem item={item} />
-                      </FieldLabel>
-                    </Field>
-                  );
-                })}
-              </div>
-            </FieldSet>
-          )}
-        </form.Field>
-      ) : null}
+            {several ? (
+              <form.Field name="items">
+                {(field) => (
+                  <FieldSet>
+                    <FieldLegend variant="label">Items to Move</FieldLegend>
+                    <div
+                      className="grid max-h-64 gap-3 overflow-y-auto"
+                      data-slot="checkbox-group"
+                    >
+                      {parcel.items.map((item) => {
+                        const id = `move-${parcel.id}-${item.orderItemId}`;
+                        return (
+                          <Field
+                            key={item.orderItemId}
+                            orientation="horizontal"
+                          >
+                            <Checkbox
+                              checked={field.state.value.includes(
+                                item.orderItemId,
+                              )}
+                              id={id}
+                              onCheckedChange={(checked) =>
+                                field.handleChange((picked) =>
+                                  checked
+                                    ? [...picked, item.orderItemId]
+                                    : picked.filter(
+                                        (one) => one !== item.orderItemId,
+                                      ),
+                                )
+                              }
+                            />
+                            <FieldLabel className="font-normal" htmlFor={id}>
+                              <ParcelItem item={item} />
+                            </FieldLabel>
+                          </Field>
+                        );
+                      })}
+                    </div>
+                  </FieldSet>
+                )}
+              </form.Field>
+            ) : null}
+          </div>
+        )}
+      </form.Subscribe>
 
       <form.Subscribe selector={(state) => state.values}>
         {({ items, locationId }) => {

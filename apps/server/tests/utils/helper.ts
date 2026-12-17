@@ -1477,6 +1477,7 @@ export const payOrder = async (order: {
 type Lockable =
   | typeof inventoryTable
   | typeof locationTable
+  | typeof orderTable
   | typeof stockPoolTable
   | typeof storeTable;
 

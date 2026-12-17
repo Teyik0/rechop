@@ -4,7 +4,7 @@ import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
-import { skip, t, take, TAKE_MAX, uuid } from "../shared";
+import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
 import {
   MAX_CHECKOUT_ITEMS,
   MAX_CHOICE_QUANTITY,
@@ -260,6 +260,7 @@ export type fulfillmentStep = UnwrapSchema<typeof fulfillmentStep>;
 export const moveBody = t.ObjectClosed({
   locationId: t.String({
     format: "uuid",
+    pattern: UUID_PATTERN,
     description:
       "Where the parcel is prepared from now on: any location of the organization, even one the store does not sell from.",
   }),

@@ -4,7 +4,7 @@ import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
-import { inventoryTable } from "../../drizzle/schema";
+import { inventoryTable, orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { sentEmails } from "../utils/auth-services";
 import {
@@ -579,6 +579,7 @@ describe.concurrent("Moving a parcel to another location", () => {
       move(order, nearParcel.id, { ...to, items: [farItem.orderItemId, id] }),
       move(order, nearParcel.id, { ...to, items: [] }),
       move(order, nearParcel.id, { ...to, items: [id, id] }),
+      move(order, nearParcel.id, { locationId: far.id.toUpperCase() }),
       move(order, nearParcel.id, {} as never),
       move(order, nearParcel.id, { ...to, quantity: 1 } as never),
     ]);
@@ -601,6 +602,7 @@ describe.concurrent("Moving a parcel to another location", () => {
       },
       { status: 422 },
       { status: 422 },
+      { status: 422, value: { property: "/locationId" } },
       { status: 422 },
       { status: 422 },
     ]);
@@ -774,6 +776,28 @@ describe.concurrent("Moving a parcel to another location", () => {
         `Votre commande #${order.number} : colis ${index + 1} sur 2 expédié`,
       ]);
     }
+  });
+
+  test("a parcel marked as delivered while it ships is never delivered before it left", async () => {
+    const { order, nearParcel } = await splitOrder();
+    await bring(order, nearParcel.id, "PREPARED");
+    const deliver = () =>
+      advance(order, nearParcel.id, { status: "DELIVERED" });
+    const [shipped, delivered] = await race(
+      testDb,
+      orderTable,
+      order.id,
+      () => advance(order, nearParcel.id, SHIPPED),
+      deliver,
+    );
+    expect(shipped.error).toBeNull();
+    const { data } = delivered.error ? await deliver() : delivered;
+    const parcel = data?.fulfillments.find(({ id }) => id === nearParcel.id);
+    expectDefined(parcel?.shippedAt);
+    expectDefined(parcel.deliveredAt);
+    expect(parcel.deliveredAt.getTime()).toBeGreaterThanOrEqual(
+      parcel.shippedAt.getTime(),
+    );
   });
 
   test("two parcels moved at once to the last stock of a location: one gets it", async () => {
