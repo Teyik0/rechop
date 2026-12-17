@@ -1,0 +1,38 @@
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_cc6f7bca779335::t_fae7b7450049bd 83
+  s_cc6f7bca779335::t_f0a98136b26b9b 115,131
+apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
+  s_cc6f7bca779335::t_f0a98136b26b9b 257-262,603-608
+apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
+  s_cc6f7bca779335::t_f0a98136b26b9b 286-291
+  s_cc6f7bca779335::t_1edf24f6c46f44 86,92
+apps/server/tests/products/store-stock.test.ts
+  s_cc6f7bca779335::t_f0a98136b26b9b 14,36,758-760,789-794
+  s_cc6f7bca779335::t_1edf24f6c46f44 787
+apps/dashboard/src/app/(dashboard)/products/components/use-facets.ts
+  s_cc6f7bca779335::t_f0a98136b26b9b 18-23,25,33-38,40-41,45-48,52-53
+  s_cc6f7bca779335::t_f04ddb1a2523cc 54,57
+apps/server/src/modules/products/helpers/shelf-fill.ts
+  s_cc6f7bca779335::t_d2c8c0d36cff6d 183-186
+  s_cc6f7bca779335::t_f0a98136b26b9b 167,187-188,198-201
+  s_cc6f7bca779335::t_32aafb112be496 189,191-194
+apps/server/tests/orders/discounts.test.ts
+  s_cc6f7bca779335::t_0e45c674ac5fa1 929
+  s_cc6f7bca779335::t_cd1e07b6082db3 930-963
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa332ee61de5f2d2df54ddb86de12cd033b1ce82",
+  "prompts": {},
+  "sessions": {
+    "s_cc6f7bca779335": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d48d8db4-c906-4df0-a848-158c21fe7600",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
