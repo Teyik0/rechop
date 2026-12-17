@@ -89,7 +89,12 @@ import { LoadMore } from "../../../../components/load-more";
 import { Stats } from "../../../../components/stats";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, formatStock, label } from "../../../../lib/format";
+import {
+  formatCount,
+  formatStock,
+  label,
+  stockAlert,
+} from "../../../../lib/format";
 import { DIMENSIONS, StockInput } from "../../products/components/stock";
 
 type Stock = InventoryModel.inventoryResult;
@@ -681,14 +686,7 @@ function StockLevel({ located, stock }: { located: boolean; stock: Stock }) {
   const state = STATE[stock.state];
   const max = stock.lowStockAt * 4 || stock.quantity || 1;
   const quantity = formatStock(stock.quantity, stock.dimension);
-  const blocked =
-    stock.maxPerUnit !== null &&
-    stock.quantity > 0 &&
-    stock.quantity < stock.maxPerUnit;
-  const note = blocked
-    ? `a variant needs ${formatStock(stock.maxPerUnit ?? 0, stock.dimension)}`
-    : stock.lowStockAt &&
-      `alert at ${formatStock(stock.lowStockAt, stock.dimension)}`;
+  const { blocked, note } = stockAlert(stock);
   return (
     <div className="grid min-w-40 gap-1.5">
       <div className="flex items-baseline justify-between gap-2 tabular-nums">

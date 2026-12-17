@@ -1,5 +1,5 @@
+import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
-import type * as ProductModel from "@rechop/server/modules/products/model";
 import { Button } from "@rechop/ui/components/button";
 import { Skeleton } from "@rechop/ui/components/skeleton";
 import { Table, TableBody, TableCell } from "@rechop/ui/components/table";
@@ -23,8 +23,12 @@ import { Page } from "../../components/page";
 import { Panel } from "../../components/panel";
 import { ROW_LINK } from "../../components/row-link";
 import { api } from "../../lib/api";
-import { formatAgo, formatCount, formatStock } from "../../lib/format";
-import { useLocales } from "../../lib/locales";
+import {
+  formatAgo,
+  formatCount,
+  formatStock,
+  stockAlert,
+} from "../../lib/format";
 import type { revenueByPeriod } from "./components/revenue";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
 import {
@@ -35,13 +39,14 @@ import {
   RECENT_ORDERS,
   ROW,
   today,
+  VIEW_ALL,
 } from "./constants";
 import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
 
 export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
-  .loader(({ headers: { cookie }, locale: defaultLocale }) => {
+  .loader(({ headers: { cookie } }) => {
     const orders = (async () => {
       const { data, error } = await api.orders.facets.get.live({
         query: {},
@@ -52,9 +57,9 @@ export const route = defineRoute("/(dashboard)/")
       }
       return data;
     })();
-    const products = (async () => {
-      const { data, error } = await api.products.facets.get.live({
-        query: { locale: await defaultLocale },
+    const stocks = (async () => {
+      const { data, error } = await api.inventories.facets.get.live({
+        query: {},
         headers: { cookie },
       });
       if (error) {
@@ -91,27 +96,29 @@ export const route = defineRoute("/(dashboard)/")
       ) as revenueByPeriod;
     })();
     const recentOrders = (async () => {
-      const { error } = await api.orders.get.live({
+      const { data, error } = await api.orders.get.live({
         query: RECENT_ORDERS,
         headers: { cookie },
       });
       if (error) {
         throw error;
       }
+      return data;
     })();
     const lowStock = (async () => {
-      const { error } = await api.products.get.live({
-        query: { ...LOW_STOCK, locale: await defaultLocale },
+      const { data, error } = await api.inventories.get.live({
+        query: LOW_STOCK,
         headers: { cookie },
       });
       if (error) {
         throw error;
       }
+      return data;
     })();
 
     return defer({
       orders,
-      products,
+      stocks,
       users,
       revenue,
       recentOrders,
@@ -119,76 +126,71 @@ export const route = defineRoute("/(dashboard)/")
     });
   })
   .head(() => ({ meta: [{ title: "Dashboard — Rechop" }] }))
-  .page(
-    ({ lowStock, orders, products, recentOrders, revenue, user, users }) => (
-      <Page title="Dashboard">
-        <Greeting name={user.name} orders={orders} />
+  .page(({ lowStock, orders, recentOrders, revenue, stocks, user, users }) => (
+    <Page title="Dashboard">
+      <Greeting name={user.name} orders={orders} />
 
+      <Await
+        errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+        fallback={<Skeleton className="h-[74px] rounded-xl" />}
+        resolve={revenue}
+      >
+        {(periods) => (
+          <Await
+            errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+            fallback={<Skeleton className="h-[74px] rounded-xl" />}
+            resolve={users}
+          >
+            {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
+          </Await>
+        )}
+      </Await>
+
+      <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Await
-          errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
-          fallback={<Skeleton className="h-[74px] rounded-xl" />}
+          errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
+          fallback={<Skeleton className="h-96 rounded-xl" />}
           resolve={revenue}
         >
-          {(periods) => (
+          {(periods) => <RevenuePanel revenue={periods} />}
+        </Await>
+        <Await
+          errorElement={<Quiet>We couldn’t load what needs attention.</Quiet>}
+          fallback={<Skeleton className="h-96 rounded-xl" />}
+          resolve={orders}
+        >
+          {(ordersFacets) => (
             <Await
-              errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
-              fallback={<Skeleton className="h-[74px] rounded-xl" />}
-              resolve={users}
+              errorElement={
+                <Quiet>We couldn’t load what needs attention.</Quiet>
+              }
+              fallback={<Skeleton className="h-96 rounded-xl" />}
+              resolve={stocks}
             >
-              {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
+              {(stocksFacets) => (
+                <NeedsAttention orders={ordersFacets} stocks={stocksFacets} />
+              )}
             </Await>
           )}
         </Await>
+      </div>
 
-        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Await
-            errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
-            fallback={<Skeleton className="h-96 rounded-xl" />}
-            resolve={revenue}
-          >
-            {(periods) => <RevenuePanel revenue={periods} />}
-          </Await>
-          <Await
-            errorElement={<Quiet>We couldn’t load what needs attention.</Quiet>}
-            fallback={<Skeleton className="h-96 rounded-xl" />}
-            resolve={orders}
-          >
-            {(ordersFacets) => (
-              <Await
-                errorElement={
-                  <Quiet>We couldn’t load what needs attention.</Quiet>
-                }
-                fallback={<Skeleton className="h-96 rounded-xl" />}
-                resolve={products}
-              >
-                {(productsFacets) => (
-                  <NeedsAttention
-                    orders={ordersFacets}
-                    products={productsFacets}
-                  />
-                )}
-              </Await>
-            )}
-          </Await>
-        </div>
-
-        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Await
-            fallback={<Skeleton className="h-80 rounded-xl" />}
-            resolve={recentOrders}
-          >
-            {() => <RecentOrders />}
-          </Await>
-          <Await
-            fallback={<Skeleton className="h-80 rounded-xl" />}
-            resolve={lowStock}
-          >
-            {() => <LowStock />}
-          </Await>
-        </div>
-      </Page>
-    ),
-  );
+      <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Await
+          fallback={<Skeleton className="h-80 rounded-xl" />}
+          resolve={recentOrders}
+        >
+          {() => <RecentOrders />}
+        </Await>
+        <Await
+          fallback={<Skeleton className="h-80 rounded-xl" />}
+          resolve={lowStock}
+        >
+          {() => <LowStock />}
+        </Await>
+      </div>
+    </Page>
+  ));
 
 function Greeting({
   name,
@@ -287,10 +289,10 @@ function Attention({
 
 function NeedsAttention({
   orders,
-  products,
+  stocks,
 }: {
   orders: OrderModel.facets;
-  products: ProductModel.facets;
+  stocks: InventoryModel.facets;
 }) {
   const oldest = orders.oldestToFulfil;
   return (
@@ -333,22 +335,22 @@ function NeedsAttention({
           </Link>
         </Attention>
         <Attention
-          count={products.stock.low}
+          count={stocks.state.low}
           hint="At or below their alert level"
           icon={TriangleAlertIcon}
           tone="warning"
         >
-          <Link className={ROW_LINK} search={{ stock: "low" }} to="/products">
+          <Link className={ROW_LINK} search={{ state: "low" }} to="/stocks">
             Low stock
           </Link>
         </Attention>
         <Attention
-          count={products.stock.out}
+          count={stocks.state.out}
           hint="Nothing left to sell"
           icon={BanIcon}
           tone="destructive"
         >
-          <Link className={ROW_LINK} search={{ stock: "out" }} to="/products">
+          <Link className={ROW_LINK} search={{ state: "out" }} to="/stocks">
             Out of stock
           </Link>
         </Attention>
@@ -357,16 +359,12 @@ function NeedsAttention({
   );
 }
 
-function ViewAll({ to }: { to: "/orders" | "/products" }) {
+function ViewAll() {
   return (
-    <Link
-      className="text-muted-foreground hover:text-foreground focus-visible:text-foreground ml-auto inline-flex items-center gap-1 text-xs focus-visible:underline focus-visible:outline-none"
-      search={to === "/products" ? { stock: "low" } : {}}
-      to={to}
-    >
+    <>
       View all
       <ArrowRightIcon aria-hidden="true" className="size-3" />
-    </Link>
+    </>
   );
 }
 
@@ -375,7 +373,14 @@ function RecentOrders() {
     api.orders.get.live({ query: RECENT_ORDERS }),
   );
   return (
-    <Panel action={<ViewAll to="/orders" />} title="Recent Orders">
+    <Panel
+      action={
+        <Link className={VIEW_ALL} to="/orders">
+          <ViewAll />
+        </Link>
+      }
+      title="Recent Orders"
+    >
       {data ? (
         <RecentOrderList orders={data} />
       ) : (
@@ -403,17 +408,19 @@ function RecentOrderList({ orders }: { orders: OrderModel.orderResult[] }) {
   );
 }
 
-type Level = NonNullable<ProductModel.productListItem["lowestStock"]>;
-const levelOf = ({ available, lowStockAt }: Level) =>
-  lowStockAt ? Math.min(100, (available / lowStockAt) * 100) : 0;
-
 function LowStock() {
-  const { locale } = useLocales();
   const { data, error } = useQuery(
-    api.products.get.live({ query: { ...LOW_STOCK, locale } }),
+    api.inventories.get.live({ query: LOW_STOCK }),
   );
   return (
-    <Panel action={<ViewAll to="/products" />} title="Low Stock">
+    <Panel
+      action={
+        <Link className={VIEW_ALL} search={{ state: "low" }} to="/stocks">
+          <ViewAll />
+        </Link>
+      }
+      title="Low Stock"
+    >
       {data ? (
         <LowStockList items={data} />
       ) : (
@@ -423,57 +430,58 @@ function LowStock() {
   );
 }
 
-function LowStockList({ items }: { items: ProductModel.productListItem[] }) {
+function LowStockList({ items }: { items: InventoryModel.inventoryResult[] }) {
   return items.length ? (
     <ul className="divide-y">
-      {items.map(({ lowestStock: stock, ...product }) => (
-        <li className={`${ROW} py-2.5`} key={product.id}>
-          {product.img ? (
-            <img
-              alt=""
-              className="size-9 shrink-0 rounded-md object-cover"
-              height={36}
-              loading="lazy"
-              src={product.img}
-              width={36}
-            />
-          ) : (
-            <span className="bg-muted size-9 shrink-0 rounded-md" />
-          )}
-          <div className="grid min-w-0 flex-1 gap-1.5">
-            <Link
-              className={`truncate text-sm font-medium ${ROW_LINK}`}
-              params={{ slug: product.slug }}
-              to="/products/:slug"
-            >
-              {product.name}
-            </Link>
-            <span
-              aria-hidden="true"
-              className="bg-muted h-1 overflow-hidden rounded-full"
-            >
-              <span
-                className="bg-warning block h-full rounded-full"
-                style={{ width: `${stock ? levelOf(stock) : 0}%` }}
+      {items.map((stock) => {
+        const { blocked, note } = stockAlert(stock);
+        const threshold = blocked ? stock.maxPerUnit : stock.lowStockAt;
+        return (
+          <li className={`${ROW} py-2.5`} key={stock.id}>
+            {stock.productImg ? (
+              <img
+                alt=""
+                className="size-9 shrink-0 rounded-md object-cover"
+                height={36}
+                loading="lazy"
+                src={stock.productImg}
+                width={36}
               />
-            </span>
-          </div>
-          {stock ? (
+            ) : (
+              <span className="bg-muted size-9 shrink-0 rounded-md" />
+            )}
+            <div className="grid min-w-0 flex-1 gap-1.5">
+              <Link
+                className={`truncate text-sm font-medium first-letter:uppercase ${ROW_LINK}`}
+                search={{ state: "low", usedBy: stock.id }}
+                to="/stocks"
+              >
+                {stock.name}
+              </Link>
+              <span
+                aria-hidden="true"
+                className="bg-muted h-1 overflow-hidden rounded-full"
+              >
+                <span
+                  className="bg-warning block h-full rounded-full"
+                  style={{
+                    width: `${(stock.quantity / (threshold || 1)) * 100}%`,
+                  }}
+                />
+              </span>
+            </div>
             <span className="text-right text-xs whitespace-nowrap tabular-nums">
               <span className="text-warning block text-sm font-medium">
-                {formatStock(stock.available, stock.dimension)} left
+                {formatStock(stock.quantity, stock.dimension)} left
               </span>
-              <span className="text-muted-foreground">
-                {product.stockCount > 1 ? "lowest stock · " : ""}
-                alert at {formatStock(stock.lowStockAt, stock.dimension)}
-              </span>
+              <span className="text-muted-foreground">{note}</span>
             </span>
-          ) : null}
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   ) : (
-    <Quiet>Every product is above its alert level.</Quiet>
+    <Quiet>Every stock is above its alert level.</Quiet>
   );
 }
 

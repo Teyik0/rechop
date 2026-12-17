@@ -395,7 +395,7 @@ function ListingSummary({ product }: { product: Product }) {
   const stats = [
     ["Price Range", <PriceRanges key="price" product={product} />],
     [
-      "Total Stock",
+      "Total Stock · All locations",
       formatTotalStock(
         product.totalStock,
         product.stockDimension,
@@ -403,7 +403,7 @@ function ListingSummary({ product }: { product: Product }) {
       ),
     ],
     [
-      "Availability",
+      "Availability · All locations",
       product.stockState === "low" && soldOut > 0 ? (
         <Tooltip key="state">
           <TooltipTrigger
