@@ -1,0 +1,66 @@
+apps/server/src/modules/locations/index.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 139,186
+apps/server/tests/carts/cart.test.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 860-903
+apps/server/tests/utils/helper.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 129,328-332,334,347,395-398,443
+apps/server/tests/orders/discounts.test.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 4,7,10,21,25,35,42,44,46-49,644-782,789-802,818
+apps/server/src/modules/locations/helpers/queries.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 119-123,126
+apps/server/src/modules/carts/service.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 8,113
+apps/server/src/modules/orders/helpers/stock.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 27,39,42,58-62,64,66,70,85-94
+AGENTS.md
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 16
+apps/server/src/modules/mcp/instructions.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 15,19,35
+apps/server/src/modules/orders/helpers/cart.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 134,157-167,176,183-191,521-523
+apps/server/src/modules/locations/helpers/levels.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 3
+apps/server/src/modules/discounts/helpers/redeem.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 2,42,75,90,96,121,125-139,157-165
+apps/server/tests/orders/checkout.test.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 154-244
+apps/server/src/modules/locations/model.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 41
+apps/server/src/modules/carts/helpers/patch.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 91
+apps/server/tests/locations.test.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 24,128-171,187,232-238,251-275,1031-1409
+  s_4a2ce08f03a6ca::t_20af90380fb7a2 1410
+apps/dashboard/src/app/(dashboard)/locations/components/locations-table.tsx
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 237-238
+apps/server/src/modules/carts/helpers/queries.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 33,149,151-157,236,240-244,249,253,255,272,281-290
+apps/server/src/modules/locations/helpers/allocation.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 1-276
+apps/server/src/modules/orders/model.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 235
+apps/server/src/modules/orders/helpers/holds.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 1-119
+apps/server/src/modules/orders/service.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 44,49,52,88-94,116,173,181,194,200-207,278,281-289,294,299-303,305-308,325,329-335,350,357-362,406,425,429,431-432,486-487,491,494,497,501,642,645,927,971
+apps/server/src/modules/stores/model.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 78
+apps/server/src/modules/orders/helpers/bundles.ts
+  s_4a2ce08f03a6ca::t_f50635660ec2c2 413,472,476-482,503,545,549-550
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "358a47d970d0210fb86436c544e1ce43527aab92",
+  "prompts": {},
+  "sessions": {
+    "s_4a2ce08f03a6ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "390ab231-715c-4307-bbcb-8c8c91af57b5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
