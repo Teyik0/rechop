@@ -26,6 +26,7 @@ const tables = {
   store: schema.storeTable,
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
+  fulfillment: schema.fulfillmentTable,
   orderItemInventory: schema.orderItemInventoryTable,
   orderDiscount: schema.orderDiscountTable,
   apikey: schema.apikeyTable,
@@ -275,6 +276,7 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.productVariant.id.through(r.orderItem.variantId),
     }),
     items: r.many.orderItem(),
+    fulfillments: r.many.fulfillment(),
     discounts: r.many.orderDiscount({
       from: r.order.id,
       to: r.orderDiscount.orderId,
@@ -301,8 +303,20 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.orderItem.id,
       optional: false,
     }),
+    fulfillment: r.one.fulfillment({
+      from: r.orderItemInventory.fulfillmentId,
+      to: r.fulfillment.id,
+      optional: false,
+    }),
+  },
+  fulfillment: {
+    order: r.one.order({
+      from: r.fulfillment.orderId,
+      to: r.order.id,
+      optional: false,
+    }),
     location: r.one.location({
-      from: r.orderItemInventory.locationId,
+      from: r.fulfillment.locationId,
       to: r.location.id,
       optional: false,
     }),

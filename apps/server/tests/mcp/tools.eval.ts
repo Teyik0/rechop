@@ -93,7 +93,7 @@ const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
   truth<{ currencies: { days: { revenue: number }[] }[] }>("revenue", {
     period: "30d",
   }),
-  truth<{ toFulfil: number }>("order_facets", {}),
+  truth<{ toPrepare: number }>("order_facets", {}),
   truth<{ totalAmount: number }[]>("list_orders", {
     sortBy: "totalAmount",
     sortDir: "desc",
@@ -174,10 +174,10 @@ const cases: Case[] = [
   },
   {
     id: "backlog count",
-    question: "How many paid orders still need to be fulfilled?",
+    question: "How many paid orders still need to be prepared?",
     expected: ["order_facets"],
     forbid: ["revenue", "get_order"],
-    facts: [new RegExp(`\\b${facets.toFulfil}\\b`, "u")],
+    facts: [new RegExp(`\\b${facets.toPrepare}\\b`, "u")],
     maxCalls: 2,
   },
   {

@@ -18,21 +18,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@rechop/ui/components/card";
-import { Input } from "@rechop/ui/components/input";
-import { Label } from "@rechop/ui/components/label";
-import { Spinner } from "@rechop/ui/components/spinner";
 import { Link } from "@teyik0/furin/link";
-import {
-  CheckIcon,
-  CopyIcon,
-  ExternalLinkIcon,
-  MapPinIcon,
-  PackageCheckIcon,
-  TruckIcon,
-  XIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import { Fragment, useState, useTransition } from "react";
+import { CheckIcon, ExternalLinkIcon, XIcon } from "lucide-react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { ROW_LINK } from "../../../../components/row-link";
@@ -42,9 +30,11 @@ import {
   formatCount,
   formatDateTime,
   formatPrice,
-  label,
 } from "../../../../lib/format";
-import { isShippable, OrderStatusBadge, ShippingState } from "./order-status";
+import { SHIPPING_STATUSES } from "../constants";
+import { Copyable } from "./copyable";
+import { Parcels } from "./order-parcels";
+import { OrderStatusBadge, ShippingState } from "./order-status";
 
 type Order = OrderModel.orderResult;
 
@@ -53,12 +43,19 @@ const COUNTRY_CODE = /^[A-Z]{2}$/u;
 const countryName = (code: string) =>
   COUNTRY_CODE.test(code) ? regions.of(code) : code;
 
+const lastChange = ({ fulfillments, updatedAt }: Order) =>
+  Math.max(
+    ...[updatedAt, ...fulfillments.map((parcel) => parcel.updatedAt)].map(
+      (date) => new Date(date).getTime(),
+    ),
+  );
+
 function useLatestOrder(initial: Order) {
   const [order, setOrder] = useState(initial);
   const [loaded, setLoaded] = useState(initial);
   if (initial !== loaded) {
     setLoaded(initial);
-    if (new Date(initial.updatedAt) >= new Date(order.updatedAt)) {
+    if (lastChange(initial) >= lastChange(order)) {
       setOrder(initial);
     }
   }
@@ -86,11 +83,16 @@ export function OrderView({ initial }: { initial: Order }) {
       toast.success(done);
     });
 
-  const updateShipping = (body: OrderModel.updateShippingBody, done: string) =>
+  const advance = (
+    fulfillmentId: string,
+    body: OrderModel.fulfillmentStep,
+    done: string,
+  ) =>
     startTransition(async () => {
       const { data, error } = await api
         .orders({ id: order.id })
-        .shipping.patch(body);
+        .fulfillments({ fulfillmentId })
+        .patch(body);
       if (error) {
         toastProblem(error.value);
         return;
@@ -108,17 +110,21 @@ export function OrderView({ initial }: { initial: Order }) {
               #{order.number}
             </h1>
             <OrderStatusBadge status={order.status} />
-            <ShippingState {...order} />
+            {order.shipping ? <ShippingState {...order} /> : null}
           </div>
           <p className="text-muted-foreground text-sm">
-            Placed{" "}
-            <time
-              dateTime={new Date(order.createdAt).toISOString()}
-              suppressHydrationWarning
-            >
-              {formatDateTime(order.createdAt)}
-            </time>{" "}
-            ·{" "}
+            {order.paidAt ? (
+              <>
+                Paid{" "}
+                <time
+                  dateTime={new Date(order.paidAt).toISOString()}
+                  suppressHydrationWarning
+                >
+                  {formatDateTime(order.paidAt)}
+                </time>{" "}
+                ·{" "}
+              </>
+            ) : null}
             <span className="tabular-nums">
               {formatPrice(order.totalAmount, order.currency)}
             </span>
@@ -139,7 +145,7 @@ export function OrderView({ initial }: { initial: Order }) {
           {next.includes("REFUNDED") ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(order.totalAmount, order.currency)} to ${order.user.name || "the customer"}. Items not shipped yet go back on sale. This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(order.totalAmount, order.currency)} to ${order.user.name || "the customer"}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
@@ -147,28 +153,18 @@ export function OrderView({ initial }: { initial: Order }) {
               title={`Refund order #${order.number}?`}
             />
           ) : null}
-          {next.includes("FULFILLED") ? (
-            <Button
-              disabled={pending}
-              onClick={() =>
-                updateStatus("FULFILLED", `Order #${order.number} fulfilled.`)
-              }
-            >
-              {pending ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <CheckIcon data-icon="inline-start" />
-              )}
-              Mark as Fulfilled
-            </Button>
-          ) : null}
         </div>
       </header>
 
       <Progress order={order} />
 
-      <div className="grid items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]">
-        <Items order={order} />
+      <div className="grid grid-cols-1 items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex flex-col gap-6">
+          {order.status === "CANCELLED" ? null : (
+            <Parcels onAdvance={advance} order={order} pending={pending} />
+          )}
+          <Items order={order} />
+        </div>
         <aside className="flex flex-col gap-4">
           <Card size="sm">
             <CardHeader>
@@ -219,14 +215,6 @@ export function OrderView({ initial }: { initial: Order }) {
             </CardContent>
           </Card>
 
-          {isShippable(order.status) || order.trackingNumber ? (
-            <Shipment
-              onUpdate={updateShipping}
-              order={order}
-              pending={pending}
-            />
-          ) : null}
-
           <Card size="sm">
             <CardHeader>
               <CardTitle>Payment</CardTitle>
@@ -259,149 +247,91 @@ export function OrderView({ initial }: { initial: Order }) {
   );
 }
 
-function Shipment({
-  onUpdate,
-  order,
-  pending,
-}: {
-  onUpdate: (body: OrderModel.updateShippingBody, done: string) => void;
-  order: Order;
-  pending: boolean;
-}) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>Shipment</CardTitle>
-        <CardAction>
-          <ShippingState {...order} />
-        </CardAction>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {order.trackingNumber ? (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-muted-foreground text-xs">
-              Tracking Number
-            </span>
-            <Copyable value={order.trackingNumber}>
-              <span className="truncate font-mono">{order.trackingNumber}</span>
-            </Copyable>
-          </div>
-        ) : null}
-        {order.status === "PAID" ? (
-          <p className="text-muted-foreground text-pretty">
-            Mark the order as fulfilled to ship it.
-          </p>
-        ) : null}
-        {order.status === "FULFILLED" && order.shippingStatus === "PENDING" ? (
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const trackingNumber = String(
-                new FormData(e.currentTarget).get("trackingNumber"),
-              ).trim();
-              onUpdate(
-                { shippingStatus: "SHIPPED", trackingNumber },
-                `Order #${order.number} shipped. The customer gets an email.`,
-              );
-            }}
-          >
-            <Label htmlFor="trackingNumber">Tracking Number</Label>
-            <div className="flex gap-2">
-              <Input
-                autoComplete="off"
-                className="font-mono"
-                id="trackingNumber"
-                name="trackingNumber"
-                placeholder="6A12345678901…"
-                required
-                spellCheck={false}
-              />
-              <Button disabled={pending} type="submit">
-                <TruckIcon data-icon="inline-start" />
-                Ship
-              </Button>
-            </div>
-          </form>
-        ) : null}
-        {order.status === "FULFILLED" && order.shippingStatus === "SHIPPED" ? (
-          <Button
-            disabled={pending}
-            onClick={() =>
-              onUpdate(
-                { shippingStatus: "DELIVERED" },
-                `Order #${order.number} delivered.`,
-              )
-            }
-            variant="outline"
-          >
-            <PackageCheckIcon data-icon="inline-start" />
-            Mark as Delivered
-          </Button>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
 const STEP = {
   done: "border-primary bg-primary text-primary-foreground",
   current: "border-primary bg-card ring-4 ring-primary/20",
   todo: "border-border bg-card",
-  CANCELLED: "border-muted-foreground bg-muted-foreground text-background",
-  REFUNDED: "border-destructive bg-destructive text-white",
+  closed: "border-muted-foreground bg-muted-foreground text-background",
+  refunded: "border-destructive bg-destructive text-white",
 } as const;
 
-const HINT = { current: "Next step", todo: "—" } as const;
+const PARCEL_STEPS = [
+  { name: "Prepared", status: "PREPARED", date: "preparedAt" },
+  { name: "Shipped", status: "SHIPPED", date: "shippedAt" },
+  { name: "Delivered", status: "DELIVERED", date: "deliveredAt" },
+] as const;
+
+interface Step {
+  at: Date | null;
+  hint?: string;
+  name: string;
+  state: keyof typeof STEP;
+}
+
+const latest = (dates: Date[]) =>
+  new Date(Math.max(...dates.map((date) => new Date(date).getTime())));
+
+type ActiveParcel = Order["fulfillments"][number] & {
+  status: OrderModel.ShippingStatus;
+};
+
+const stepsOf = (order: Order): Step[] => {
+  if (order.status === "PENDING") {
+    return [
+      { name: "Awaiting Payment", at: order.createdAt, state: "current" },
+      ...PARCEL_STEPS.map(({ name }): Step => ({
+        name,
+        at: null,
+        state: "todo",
+      })),
+    ];
+  }
+  if (order.status === "CANCELLED") {
+    return [{ name: "Not Paid", at: order.closedAt, state: "closed" }];
+  }
+  const refunded = order.status === "REFUNDED";
+  const parcels = order.fulfillments.filter(
+    (parcel): parcel is ActiveParcel => parcel.status !== "CANCELLED",
+  );
+  const reached = PARCEL_STEPS.map(({ date, name, status }) => {
+    const there = parcels.filter(
+      (parcel) =>
+        SHIPPING_STATUSES.indexOf(parcel.status) >=
+        SHIPPING_STATUSES.indexOf(status),
+    );
+    const done = parcels.length > 0 && there.length === parcels.length;
+    const dates = there.flatMap((parcel) => parcel[date] ?? []);
+    return {
+      name,
+      done,
+      at: done && dates.length ? latest(dates) : null,
+      hint: there.length ? `${there.length} of ${parcels.length}` : undefined,
+    };
+  }).filter(({ done }) => done || !refunded);
+  const current = reached.findIndex(({ done }) => !done);
+  return [
+    { name: "Paid", at: order.paidAt, state: "done" },
+    ...reached.map(({ done, ...step }, index): Step => {
+      if (done) {
+        return { ...step, state: "done" };
+      }
+      return { ...step, state: index === current ? "current" : "todo" };
+    }),
+    ...(refunded
+      ? [{ name: "Refunded", at: order.closedAt, state: "refunded" } as const]
+      : []),
+  ];
+};
 
 function Progress({ order }: { order: Order }) {
-  const closed = order.status === "CANCELLED" || order.status === "REFUNDED";
-  const reached = [
-    { name: "Placed", at: order.createdAt, done: true },
-    {
-      name: "Paid",
-      at: order.paidAt,
-      done: order.status !== "PENDING" && order.status !== "CANCELLED",
-    },
-    {
-      name: "Fulfilled",
-      at: order.fulfilledAt,
-      done: order.status === "FULFILLED" || order.fulfilledAt !== null,
-    },
-    {
-      name: "Shipped",
-      at: order.shippedAt,
-      done: order.shippingStatus !== "PENDING",
-    },
-    {
-      name: "Delivered",
-      at: order.deliveredAt,
-      done: order.shippingStatus === "DELIVERED",
-    },
-  ].filter(({ done }) => done || !closed);
-  const current = reached.findIndex(({ done }) => !done);
-  const steps: { name: string; at: Date | null; state: keyof typeof STEP }[] =
-    reached.map(({ name, at, done }, index) => {
-      if (done) {
-        return { name, at, state: "done" };
-      }
-      return { name, at, state: index === current ? "current" : "todo" };
-    });
-  if (order.status === "CANCELLED" || order.status === "REFUNDED") {
-    steps.push({
-      name: label(order.status),
-      at: order.closedAt,
-      state: order.status,
-    });
-  }
-
+  const steps = stepsOf(order);
   return (
     <ol
       aria-label="Order progress"
       className="bg-card grid rounded-xl border p-4"
       style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
     >
-      {steps.map(({ name, at, state }, index) => (
+      {steps.map(({ name, at, hint, state }, index) => (
         <li
           aria-current={state === "current" ? "step" : undefined}
           className="relative flex min-w-0 flex-col gap-1.5 pr-2"
@@ -419,7 +349,7 @@ function Progress({ order }: { order: Order }) {
             {state === "done" ? (
               <CheckIcon className="size-3" strokeWidth={3} />
             ) : null}
-            {state === "CANCELLED" || state === "REFUNDED" ? (
+            {state === "closed" || state === "refunded" ? (
               <XIcon className="size-3" strokeWidth={3} />
             ) : null}
           </span>
@@ -437,7 +367,7 @@ function Progress({ order }: { order: Order }) {
                 {formatDateTime(at)}
               </time>
             ) : (
-              HINT[state === "current" ? "current" : "todo"]
+              (hint ?? (state === "current" ? "Next step" : "—"))
             )}
           </span>
         </li>
@@ -446,100 +376,12 @@ function Progress({ order }: { order: Order }) {
   );
 }
 
-type Line = Pick<Order["items"][number], "quantity" | "shipsFrom">;
-
-const shipmentsOf = ({ quantity, shipsFrom }: Line) => {
-  const takenPerStock = new Map<string, number>();
-  for (const { inventoryId, quantity: taken } of shipsFrom) {
-    const stock = inventoryId ?? "";
-    takenPerStock.set(stock, (takenPerStock.get(stock) ?? 0) + taken);
-  }
-  const places = new Map<string, { name: string; units: Set<number> }>();
-  for (const { inventoryId, locationId, name, quantity: taken } of shipsFrom) {
-    const total = takenPerStock.get(inventoryId ?? "") || 1;
-    const place = places.get(locationId) ?? { name, units: new Set() };
-    place.units.add((taken * quantity) / total);
-    places.set(locationId, place);
-  }
-  const counts = [...places.values()].map(({ units }) =>
-    units.size === 1 ? ([...units][0] ?? 0) : 0,
-  );
-  const exact =
-    counts.every((count) => Number.isInteger(count) && count > 0) &&
-    counts.reduce((sum, count) => sum + count, 0) === quantity;
-  return [...places].map(([locationId, { name }], index) => ({
-    locationId,
-    name,
-    units: exact ? counts[index] : undefined,
-  }));
-};
-
-const locationsOf = (lines: Line[]) =>
-  new Set(lines.flatMap(({ shipsFrom }) => shipsFrom.map((s) => s.locationId)));
-
-const shipsPerLine = (item: Order["items"][number]) =>
-  item.children.length > 0 && locationsOf([item, ...item.children]).size > 1;
-
-const wholeLine = (item: Order["items"][number]): Line => ({
-  quantity: item.quantity,
-  shipsFrom: [item, ...item.children].flatMap(({ shipsFrom }) => shipsFrom),
-});
-
-const readyPacks = ({ shipsFrom }: Line) =>
-  shipsFrom.reduce((sum, { quantity }) => sum + quantity, 0);
-
-const assembledLine = (item: Order["items"][number], child: Line): Line => ({
-  quantity:
-    (child.quantity * (item.quantity - readyPacks(item))) / item.quantity,
-  shipsFrom: child.shipsFrom,
-});
-
-function ItemShipsFrom({ item }: { item: Order["items"][number] }) {
-  return (
-    <ShipsFrom
-      line={
-        shipsPerLine(item)
-          ? { quantity: readyPacks(item), shipsFrom: item.shipsFrom }
-          : wholeLine(item)
-      }
-      ordered={item.quantity}
-    />
-  );
-}
-
-function ShipsFrom({ line, ordered }: { line: Line; ordered: number }) {
-  const shipments = shipmentsOf(line);
-  if (!shipments.length) {
-    return null;
-  }
-  const partial = shipments.length > 1 || line.quantity !== ordered;
-  return (
-    <span className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
-      <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
-      <span className="truncate">
-        Ships from{" "}
-        {shipments.map(({ locationId, name, units }, index) => (
-          <Fragment key={locationId}>
-            {index ? " · " : null}
-            <span className="text-foreground">{name}</span>
-            {partial && units !== undefined ? (
-              <span className="tabular-nums"> × {formatCount(units)}</span>
-            ) : null}
-          </Fragment>
-        ))}
-      </span>
-    </span>
-  );
-}
-
 function PackContents({
   currency,
   item,
-  perLine,
 }: {
   currency: Order["currency"];
   item: Order["items"][number];
-  perLine: boolean;
 }) {
   return (
     <table className="mt-2 ml-15 w-[calc(100%-3.75rem)] text-xs tabular-nums">
@@ -575,14 +417,6 @@ function PackContents({
                 <span className="font-mono text-[11px]">
                   {" "}
                   {child.variantSku}
-                </span>
-              ) : null}
-              {perLine ? (
-                <span className="ml-3.5 block">
-                  <ShipsFrom
-                    line={assembledLine(item, child)}
-                    ordered={child.quantity}
-                  />
                 </span>
               ) : null}
             </td>
@@ -681,7 +515,6 @@ function Items({ order }: { order: Order }) {
                     {item.variantSku}
                   </span>
                 ) : null}
-                <ItemShipsFrom item={item} />
               </div>
               <div className="flex shrink-0 flex-col items-end tabular-nums">
                 <span className="font-medium">
@@ -699,11 +532,7 @@ function Items({ order }: { order: Order }) {
               </div>
             </div>
             {item.children.length ? (
-              <PackContents
-                currency={order.currency}
-                item={item}
-                perLine={shipsPerLine(item)}
-              />
+              <PackContents currency={order.currency} item={item} />
             ) : null}
           </li>
         ))}
@@ -766,29 +595,5 @@ function Confirm({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-function Copyable({ children, value }: { children: ReactNode; value: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-1">
-      {children}
-      <Button
-        aria-label={`Copy ${value}`}
-        className="shrink-0"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            toast.success("Copied to clipboard.");
-          } catch {
-            toast.error("Couldn’t copy to the clipboard.");
-          }
-        }}
-        size="icon-xs"
-        variant="ghost"
-      >
-        <CopyIcon />
-      </Button>
-    </div>
   );
 }

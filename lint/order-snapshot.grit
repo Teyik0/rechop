@@ -15,13 +15,8 @@ or {
     $column <: not or {
       `status`,
       `paidAt`,
-      `fulfilledAt`,
       `closedAt`,
-      `shippedAt`,
-      `deliveredAt`,
       `stripePaymentIntentId`,
-      `shippingStatus`,
-      `trackingNumber`,
       `updatedAt`
     },
     register_diagnostic(span=$member, message="Order snapshot column: written once at checkout, never updated")

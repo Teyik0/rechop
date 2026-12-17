@@ -12,7 +12,6 @@ import {
   BanIcon,
   ChevronRightIcon,
   ClockIcon,
-  CreditCardIcon,
   PlusIcon,
   TriangleAlertIcon,
   TruckIcon,
@@ -223,10 +222,10 @@ function Greeting({
             }
             resolve={orders}
           >
-            {({ toFulfil }) =>
-              toFulfil
-                ? `${formatCount(toFulfil)} ${toFulfil === 1 ? "order is" : "orders are"} waiting to be fulfilled.`
-                : "Every paid order is fulfilled."
+            {({ toPrepare }) =>
+              toPrepare
+                ? `${formatCount(toPrepare)} ${toPrepare === 1 ? "order is" : "orders are"} waiting to be prepared.`
+                : "Every paid order is prepared."
             }
           </Await>
         </p>
@@ -294,18 +293,22 @@ function NeedsAttention({
   orders: OrderModel.facets;
   stocks: InventoryModel.facets;
 }) {
-  const oldest = orders.oldestToFulfil;
+  const oldest = orders.oldestToPrepare;
   return (
     <Panel title="Needs Attention">
       <ul className="divide-y">
         <Attention
-          count={orders.toFulfil}
+          count={orders.toPrepare}
           hint={oldest ? `Oldest ${formatAgo(oldest)}` : "All caught up"}
           icon={ClockIcon}
           tone={isOverdue(oldest) ? "warning" : "neutral"}
         >
-          <Link className={ROW_LINK} search={{ status: ["PAID"] }} to="/orders">
-            To fulfil
+          <Link
+            className={ROW_LINK}
+            search={{ shipping: ["PENDING"] }}
+            to="/orders"
+          >
+            To prepare
           </Link>
         </Attention>
         <Attention
@@ -315,23 +318,10 @@ function NeedsAttention({
         >
           <Link
             className={ROW_LINK}
-            search={{ status: ["FULFILLED"], shipping: ["PENDING"] }}
+            search={{ shipping: ["PREPARED"] }}
             to="/orders"
           >
             To ship
-          </Link>
-        </Attention>
-        <Attention
-          count={orders.status.PENDING}
-          hint="Checkout not completed"
-          icon={CreditCardIcon}
-        >
-          <Link
-            className={ROW_LINK}
-            search={{ status: ["PENDING"] }}
-            to="/orders"
-          >
-            Awaiting payment
           </Link>
         </Attention>
         <Attention
@@ -404,7 +394,7 @@ function RecentOrderList({ orders }: { orders: OrderModel.orderResult[] }) {
       </TableBody>
     </Table>
   ) : (
-    <Quiet>Orders appear here once customers check out.</Quiet>
+    <Quiet>Orders appear here once customers pay.</Quiet>
   );
 }
 

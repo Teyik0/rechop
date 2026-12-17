@@ -1,26 +1,22 @@
 import type { Tx } from "@rechop/server/lib/db";
+import type { SQL } from "drizzle-orm";
 import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
+import type { orderItemTable } from "../../../../drizzle/schema";
 import {
   imageTable,
-  locationTable,
   orderDiscountTable,
-  orderItemInventoryTable,
-  orderItemTable,
   orderTable,
   productTranslationTable,
   userTable,
 } from "../../../../drizzle/schema";
 import { defaultLocale } from "../../locales/helpers/queries";
 import { likePattern } from "../../shared";
-import {
-  MAX_ORDER_NUMBER,
-  ORDER_NUMBER,
-  PAID_STATUSES,
-  PERIODS,
-} from "../constants";
+import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
+import { contentsOf } from "./contents";
+import { leastAdvancedIn, shownShipping, withParcels } from "./shipping";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -30,20 +26,9 @@ export const shopDay = (daysAgo: number) =>
   sql`(${shopToday} - ${daysAgo}::int)`;
 export const sinceShopDay = (daysAgo: number) =>
   sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
-export const paidStatus = inArray(orderTable.status, PAID_STATUSES);
+export const paidStatus = eq(orderTable.status, "PAID");
 
 const lineExtras = {
-  shipsFrom: (item: typeof orderItemTable) =>
-    sql<OrderModel.shipsFrom>`coalesce((${new QueryBuilder()
-      .select({
-        places: sql`jsonb_agg(jsonb_build_object('locationId', ${locationTable.id}, 'name', ${locationTable.name}, 'inventoryId', ${orderItemInventoryTable.inventoryId}, 'quantity', ${orderItemInventoryTable.quantity}) order by ${locationTable.name}, ${orderItemInventoryTable.id})`,
-      })
-      .from(orderItemInventoryTable)
-      .innerJoin(
-        locationTable,
-        eq(locationTable.id, orderItemInventoryTable.locationId),
-      )
-      .where(eq(orderItemInventoryTable.orderItemId, item.id))}), '[]'::jsonb)`,
   productSlug: (item: typeof orderItemTable) =>
     sql<string | null>`${new QueryBuilder()
       .select({ slug: productTranslationTable.slug })
@@ -63,9 +48,29 @@ const lineExtras = {
       .limit(1)}`,
 };
 
-export const findOptions = {
+const stockColumns = {
+  columns: {
+    fulfillmentId: true as const,
+    inventoryId: true as const,
+    quantity: true as const,
+  },
+};
+
+const findOptions = {
   columns: { organizationId: false as const, stripeCouponId: false as const },
+  extras: { shipping: shownShipping },
   with: {
+    fulfillments: {
+      columns: {
+        orderId: false as const,
+        locationId: false as const,
+        organizationId: false as const,
+      },
+      with: {
+        location: { columns: { id: true as const, name: true as const } },
+      },
+      orderBy: { id: "asc" as const },
+    },
     discounts: {
       columns: { orderId: false as const, organizationId: false as const },
       orderBy: { name: "asc" as const },
@@ -88,6 +93,7 @@ export const findOptions = {
       extras: lineExtras,
       orderBy: { id: "asc" as const },
       with: {
+        stock: stockColumns,
         children: {
           columns: {
             organizationId: false as const,
@@ -102,26 +108,22 @@ export const findOptions = {
               sql<number>`${item.allocatedAmount}`,
           },
           orderBy: { id: "asc" as const },
+          with: { stock: stockColumns },
         },
       },
     },
   },
 };
 
-interface Shipped {
-  shipsFrom: OrderModel.shipsFrom;
-}
-
 export const forShopper = <
-  Order extends { items: (Shipped & { children: Shipped[] })[] },
+  Order extends Pick<OrderModel.orderResult, "fulfillments">,
 >(
   order: Order,
 ): Order => ({
   ...order,
-  items: order.items.map((item) => ({
-    ...item,
-    shipsFrom: [],
-    children: item.children.map((child) => ({ ...child, shipsFrom: [] })),
+  fulfillments: order.fulfillments.map((parcel) => ({
+    ...parcel,
+    location: null,
   })),
 });
 
@@ -131,70 +133,106 @@ export interface OrderScope {
   userId?: string;
 }
 
+type Where = NonNullable<
+  NonNullable<Parameters<Tx["query"]["order"]["findMany"]>[0]>["where"]
+>;
+
+const readRows = (tx: Tx, where: Where) =>
+  tx.query.order.findMany({ where, ...findOptions });
+
+const toOrder = ({
+  fulfillments,
+  items,
+  ...order
+}: Awaited<ReturnType<typeof readRows>>[number]) => {
+  const contents = contentsOf(
+    items.flatMap(({ children, ...item }) => [
+      { ...item, parentId: null },
+      ...children.map((child) => ({ ...child, parentId: item.id })),
+    ]),
+  );
+  return {
+    ...order,
+    fulfillments: fulfillments.map((parcel) => ({
+      ...parcel,
+      items: contents(parcel.id),
+    })),
+    items: items.map(({ children, stock, ...item }) => ({
+      ...item,
+      children: children.map(({ stock: drawn, ...child }) => child),
+    })),
+  };
+};
+
 export async function find(
-  where: { id: string; stripeSessionId?: string } & Omit<
-    Partial<OrderScope>,
-    "organizationId"
-  >,
+  where: ({ id: string } | { stripePaymentIntentId: string }) & {
+    storeId?: string;
+    stripeSessionId?: string;
+    userId?: string;
+  },
   tx: Tx,
 ) {
-  return await tx.query.order.findFirst({
-    where,
-    ...findOptions,
-  });
+  const [order] = await readRows(tx, where);
+  return order && toOrder(order);
 }
 
-export const shippable = (order = orderTable) =>
-  inArray(order.status, PAID_STATUSES);
+export async function findMany(ids: string[], tx: Tx) {
+  const orders = await readRows(tx, { id: { in: ids } });
+  const byId = new Map(orders.map((order) => [order.id, toOrder(order)]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
 
-export const listConditions = (
-  {
-    storeId,
-    userId,
-    status: orderStatus,
-    shipping,
-    period,
-    inventoryId,
-    discountId,
-    q,
-  }: OrderModel.facetsQuery & Omit<Partial<OrderScope>, "organizationId">,
-  order = orderTable,
-) => ({
-  inventoryId: inventoryId
-    ? inArray(
-        order.id,
-        new QueryBuilder()
-          .select({ id: orderItemTable.orderId })
-          .from(orderItemInventoryTable)
-          .innerJoin(
-            orderItemTable,
-            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
-          )
-          .where(eq(orderItemInventoryTable.inventoryId, inventoryId)),
-      )
-    : undefined,
+export const shippingIn = (
+  reached: SQL | undefined,
+  orderStatus: OrderModel.OrderStatus[] | undefined,
+) =>
+  and(
+    inArray(orderTable.status, orderStatus ? ["PENDING", "PAID"] : ["PAID"]),
+    reached,
+  );
+
+export const listConditions = ({
+  storeId,
+  userId,
+  status: orderStatus,
+  shipping,
+  period,
+  inventoryId,
+  discountId,
+  locationId,
+  q,
+}: OrderModel.facetsQuery) => ({
   discountId: discountId
     ? inArray(
-        order.id,
+        orderTable.id,
         new QueryBuilder()
           .select({ id: orderDiscountTable.orderId })
           .from(orderDiscountTable)
           .where(eq(orderDiscountTable.discountId, discountId)),
       )
     : undefined,
-  storeId: storeId ? eq(order.storeId, storeId) : undefined,
-  userId: userId ? eq(order.userId, userId) : undefined,
-  status: orderStatus && inArray(order.status, orderStatus),
+  parcels:
+    !shipping && (inventoryId || locationId)
+      ? withParcels({ inventoryId, locationId })
+      : undefined,
+  storeId: storeId ? eq(orderTable.storeId, storeId) : undefined,
+  userId: userId ? eq(orderTable.userId, userId) : undefined,
+  status: orderStatus && inArray(orderTable.status, orderStatus),
   shipping:
-    shipping && and(shippable(order), inArray(order.shippingStatus, shipping)),
+    shipping &&
+    shippingIn(
+      leastAdvancedIn({ inventoryId, locationId }, shipping),
+      orderStatus,
+    ),
   period:
-    period && gt(order.createdAt, sql`now() - ${PERIODS[period]}::interval`),
+    period &&
+    gt(orderTable.createdAt, sql`now() - ${PERIODS[period]}::interval`),
   q: q
     ? or(
         ORDER_NUMBER.test(q) && Number(q) <= MAX_ORDER_NUMBER
-          ? eq(order.number, Number(q))
+          ? eq(orderTable.number, Number(q))
           : undefined,
-        sql`${order.userId} = any(array(${new QueryBuilder()
+        sql`${orderTable.userId} = any(array(${new QueryBuilder()
           .select({ id: userTable.id })
           .from(userTable)
           .where(
@@ -207,7 +245,5 @@ export const listConditions = (
     : undefined,
 });
 
-export const listFilter = (
-  query: Parameters<typeof listConditions>[0],
-  order = orderTable,
-) => and(...Object.values(listConditions(query, order)));
+export const listFilter = (query: Parameters<typeof listConditions>[0]) =>
+  and(...Object.values(listConditions(query)));

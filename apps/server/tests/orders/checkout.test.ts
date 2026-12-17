@@ -49,7 +49,6 @@ import {
   seenByStaff,
   shippingAddress,
   stockOf as helperStockOf,
-  tenantLocation,
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
 
@@ -331,8 +330,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await stockOf(variant.id)).toBe(10);
   });
 
-  test.each(["PAID", "FULFILLED"] as const)(
-    "admin cancel of a %s order is refused and writes nothing",
+  test.each(["PENDING", "PREPARED"] as const)(
+    "admin cancel of a paid order whose parcel is %s is refused and writes nothing",
     async (status) => {
       const variant = await createVariant(1000);
       const { order } = await checkout([
@@ -344,11 +343,16 @@ describe.concurrent("Order checkout amounts and stock", () => {
         null,
         order.totalAmount,
       );
-      if (status === "FULFILLED") {
-        const fulfilled = await admin
+      if (status === "PREPARED") {
+        const [parcel] = order.fulfillments;
+        expectDefined(parcel);
+        const prepared = await admin
           .orders({ id: order.id })
-          .status.patch({ status });
-        expect(fulfilled.error).toBeNull();
+          .fulfillments({ fulfillmentId: parcel.id })
+          .patch({
+            status,
+          });
+        expect(prepared.error).toBeNull();
       }
       expect(
         await admin
@@ -360,7 +364,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       });
       expect(
         await testDb.db.query.order.findFirst({ where: { id: order.id } }),
-      ).toMatchObject({ status });
+      ).toMatchObject({ status: "PAID" });
       expect(stripe.expire).not.toHaveBeenCalledWith(order.stripeSessionId);
       expect(await stockOf(variant.id)).toBe(7);
     },
@@ -371,7 +375,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const { order } = await checkout([{ variantId: variant.id, quantity: 2 }]);
     expect(order).toMatchObject({
       status: "PENDING",
-      shippingStatus: "PENDING",
+      shipping: null,
+      fulfillments: [{ status: "PENDING", items: [{ quantity: 2 }] }],
       shippingAddress,
       user: { id: shopper.userId },
       items: [
@@ -544,8 +549,13 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const [shipped, refunded] = [await paid(3), await paid(2)];
     expect(await shelfOf()).toEqual({ onHand: 10, reserved: 5 });
 
+    const [parcel] = shipped.fulfillments;
+    expectDefined(parcel);
     const { result, stale } = await recordPurges(() =>
-      admin.orders({ id: shipped.id }).status.patch({ status: "FULFILLED" }),
+      admin
+        .orders({ id: shipped.id })
+        .fulfillments({ fulfillmentId: parcel.id })
+        .patch({ status: "PREPARED" }),
     );
     expect(result.error).toBeNull();
     expect(stale).toEqual([]);
@@ -554,7 +564,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
     const shipping = await admin
       .orders({ id: shipped.id })
-      .shipping.patch({ shippingStatus: "SHIPPED", trackingNumber: "6A123" });
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "SHIPPED",
+        trackingNumber: "6A123",
+      });
     expect(shipping.error).toBeNull();
     const refundedFirst = await admin
       .orders({ id: refunded.id })
@@ -628,7 +642,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 2 }]);
     const [item] = order.items;
+    const [parcel] = order.fulfillments;
     expectDefined(item);
+    expectDefined(parcel);
     const repeated = Bun.randomUUIDv7();
     await testDb.db.transaction(async (tx) => {
       await tx
@@ -638,7 +654,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         id: Bun.randomUUIDv7(),
         orderItemId: repeated,
         inventoryId: variant.inventoryId,
-        locationId: await tenantLocation(tx),
+        fulfillmentId: parcel.id,
         quantity: 1,
       });
       await holdStock(tx, variant.inventoryId, 1);

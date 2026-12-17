@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
@@ -15,12 +14,14 @@ import { MAX_LOCATIONS } from "@rechop/server/modules/locations/constants";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 import { eq, sql } from "drizzle-orm";
 
 import {
+  fulfillmentTable,
   inventoryTable,
   locationTable,
+  orderItemInventoryTable,
+  orderItemTable,
   orderTable,
   stockPoolTable,
   storeTable,
@@ -39,11 +40,11 @@ import {
   mockUtapi,
   named,
   ownStock,
+  payOrder,
+  race,
   randomLowerString,
-  runBlocked,
   shippingAddress,
   translated,
-  waitFor,
 } from "./utils/helper";
 import { serveDomains } from "./utils/stores";
 import { recordPurges } from "./utils/vercel";
@@ -237,14 +238,28 @@ const buyAll = (
 const buy = (shop: Shop, variantId: string, quantity: number) =>
   buyAll(shop, [{ variantId, quantity }]);
 
-const shipsFrom = async (orderId: string) => {
-  const { data, error } = await admin.orders({ id: orderId }).get();
-  expect(error).toBeNull();
-  expectDefined(data);
-  return data.items
-    .flatMap((item) =>
-      item.shipsFrom.map(({ locationId, quantity }) => [locationId, quantity]),
+const drawnBy = (orderId: string) =>
+  testDb.db
+    .select({
+      variantId: orderItemTable.variantId,
+      locationId: fulfillmentTable.locationId,
+      quantity: orderItemInventoryTable.quantity,
+    })
+    .from(orderItemInventoryTable)
+    .innerJoin(
+      fulfillmentTable,
+      eq(fulfillmentTable.id, orderItemInventoryTable.fulfillmentId),
     )
+    .innerJoin(
+      orderItemTable,
+      eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+    )
+    .where(eq(fulfillmentTable.orderId, orderId));
+
+const shipsFrom = async (orderId: string) => {
+  const drawn = await drawnBy(orderId);
+  return drawn
+    .map(({ locationId, quantity }) => [locationId, quantity])
     .toSorted();
 };
 
@@ -255,104 +270,24 @@ const splitByVariant = async (
   const { data, error } = await buyAll(shop, items);
   expect(error).toBeNull();
   expectDefined(data);
-  const { data: order } = await admin.orders({ id: data.order.id }).get();
-  expectDefined(order);
+  const drawn = await drawnBy(data.order.id);
   return Object.fromEntries(
-    order.items
+    data.order.items
       .flatMap((item) => [item, ...item.children])
-      .map(({ variantId, shipsFrom: places }) => [
+      .map(({ variantId }) => [
         variantId,
-        places.reduce<Record<string, number>>(
-          (held, { locationId, quantity }) => {
+        drawn
+          .filter((row) => row.variantId === variantId)
+          .reduce<Record<string, number>>((held, { locationId, quantity }) => {
             held[locationId] = (held[locationId] ?? 0) + quantity;
             return held;
-          },
-          {},
-        ),
+          }, {}),
       ]),
   );
 };
 
-const setStatus = (
-  orderId: string,
-  status: "CANCELLED" | "FULFILLED" | "REFUNDED",
-) => admin.orders({ id: orderId }).status.patch({ status });
-
-const pay = async (order: {
-  id: string;
-  stripeSessionId: string | null;
-  totalAmount: number;
-}) => {
-  const payload = JSON.stringify({
-    id: `evt_${crypto.randomUUID()}`,
-    object: "event",
-    type: "checkout.session.completed",
-    data: {
-      object: {
-        mode: "payment",
-        id: order.stripeSessionId,
-        metadata: { orderId: order.id },
-        payment_status: "paid",
-        payment_intent: `pi_${order.id}`,
-        amount_total: order.totalAmount,
-      },
-    },
-  });
-  const response = await authPlugin.auth.handler(
-    new Request("http://localhost:3000/api/auth/stripe/webhook", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "stripe-signature":
-          await stripeClient.webhooks.generateTestHeaderStringAsync({
-            payload,
-            secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
-          }),
-      },
-      body: payload,
-    }),
-  );
-  expect(response.status).toBe(200);
-};
-
-type Lockable =
-  | typeof inventoryTable
-  | typeof locationTable
-  | typeof stockPoolTable
-  | typeof storeTable;
-
-const race = async <A, B>(
-  table: Lockable,
-  id: string,
-  first: () => PromiseLike<A>,
-  second: () => PromiseLike<B>,
-) =>
-  await runBlocked(
-    testDb,
-    (tx) =>
-      tx
-        .select({ id: table.id })
-        .from(table)
-        .where(eq(table.id, id))
-        .for("update"),
-    () => Promise.all([first(), second()]),
-    async (tx) => {
-      const [session] = await tx.execute<{ pid: number }>(
-        sql`select pg_backend_pid() as pid`,
-      );
-      await waitFor(async () => {
-        const waiting = await testDb.db.execute(
-          sql`with recursive waiting as (
-            select pid from pg_stat_activity where ${session?.pid}::int = any(pg_blocking_pids(pid))
-            union
-            select blocked.pid from pg_stat_activity blocked
-              join waiting on waiting.pid = any(pg_blocking_pids(blocked.pid))
-          ) select pid from waiting`,
-        );
-        expect(waiting.length).toBeGreaterThanOrEqual(2);
-      });
-    },
-  );
+const setStatus = (orderId: string, status: "CANCELLED" | "REFUNDED") =>
+  admin.orders({ id: orderId }).status.patch({ status });
 
 describe.concurrent("Stock locations", () => {
   test("an organization starts with one location and one pool, and keeps one of each", async () => {
@@ -935,17 +870,20 @@ describe.concurrent("Stock locations", () => {
     expectDefined(bought);
     expect(await shipsFrom(bought.order.id)).toEqual([[place.id, 3]]);
     const { data: seen } = await admin.orders({ id: bought.order.id }).get();
-    expect(seen?.items[0]?.shipsFrom[0]).toMatchObject({
-      name: place.name,
-      inventoryId: product.inventoryId,
-    });
+    expect(seen?.fulfillments).toMatchObject([
+      {
+        location: { id: place.id, name: place.name },
+        status: "PENDING",
+        items: [{ quantity: 3 }],
+      },
+    ]);
     const { data: own } = await local.orders({ id: bought.order.id }).get();
     const { data: all } = await local.orders.get();
     expect(
-      [bought.order, own, ...(all ?? [])].map(
-        (order) => order?.items[0]?.shipsFrom,
+      [bought.order, own, ...(all ?? [])].map((order) =>
+        order?.fulfillments.map(({ location }) => location),
       ),
-    ).toEqual([[], [], []]);
+    ).toEqual([[null], [null], [null]]);
     expect(await levelsOf(product.inventoryId)).toMatchObject({
       [main.id]: { onHand: 7, reserved: 0 },
       [place.id]: { onHand: 3, reserved: 3 },
@@ -1324,13 +1262,19 @@ describe.concurrent("Stock locations", () => {
     expectDefined(placed);
     const { data: order } = await admin.orders({ id: placed.order.id }).get();
     expectDefined(order);
-    const placesOf = (variantId: string) =>
-      order.items
-        .filter((item) => item.variantId === variantId)
-        .flatMap((item) => [item, ...item.children])
-        .flatMap((item) => item.shipsFrom.map(({ locationId }) => locationId));
-    expect(placesOf(packVariant.id)).toEqual([both.id, both.id]);
-    expect(placesOf(salt.variantId)).toEqual([one.id]);
+    const itemOf = (variantId: string) =>
+      order.items.find((item) => item.variantId === variantId)?.id;
+    expect(
+      Object.fromEntries(
+        order.fulfillments.map(({ location, items: held }) => [
+          location?.id,
+          held.map(({ orderItemId, quantity }) => [orderItemId, quantity]),
+        ]),
+      ),
+    ).toEqual({
+      [both.id]: [[itemOf(packVariant.id), 1]],
+      [one.id]: [[itemOf(salt.variantId), 1]],
+    });
     await expectNoDrift(testDb);
   });
 
@@ -1599,6 +1543,7 @@ describe.concurrent("Stock locations", () => {
       openShop(),
     ]);
     const [bought, moved] = await race(
+      testDb,
       inventoryTable,
       product.inventoryId,
       () => buy(store, product.variantId, 3),
@@ -1627,6 +1572,7 @@ describe.concurrent("Stock locations", () => {
     await transfer(product.inventoryId, main.id, stocked.id, 4);
 
     const [bought, changed] = await race(
+      testDb,
       stockPoolTable,
       pool.id,
       () => buy(store, product.variantId, 2),
@@ -1650,6 +1596,7 @@ describe.concurrent("Stock locations", () => {
     const empty = await createPool([place.id]);
 
     const [bought, moved] = await race(
+      testDb,
       storeTable,
       store.id,
       () => buy(store, product.variantId, 2),
@@ -1671,6 +1618,7 @@ describe.concurrent("Stock locations", () => {
       createProduct(5),
     ]);
     const [moved, deleted] = await race(
+      testDb,
       locationTable,
       spare.id,
       () => transfer(product.inventoryId, main.id, spare.id, 2),
@@ -1706,6 +1654,7 @@ describe.concurrent("Stock locations", () => {
     ]);
     const pool = await createPool([kept.id]);
     const [deleted, edited] = await race(
+      testDb,
       locationTable,
       spare.id,
       () => locations({ locationId: spare.id }).delete(),
@@ -1741,7 +1690,7 @@ describe.concurrent("Stock locations", () => {
       const { data, error } = await buy(store, product.variantId, quantity);
       expect(error).toBeNull();
       expectDefined(data);
-      await pay(data.order);
+      await payOrder(data.order);
       return data.order.id;
     };
     const held = async () => {
@@ -1760,10 +1709,24 @@ describe.concurrent("Stock locations", () => {
       { onHand: 4, reserved: 4 },
       { onHand: 4, reserved: 1 },
     ]);
-    expect((await setStatus(split, "FULFILLED")).error).toBeNull();
+    const { data: order } = await admin.orders({ id: split }).get();
+    const parcel = order?.fulfillments.find(
+      ({ location }) => location?.id === first.id,
+    );
+    expectDefined(parcel);
+    expect(
+      (
+        await admin
+          .orders({ id: split })
+          .fulfillments({ fulfillmentId: parcel.id })
+          .patch({
+            status: "PREPARED",
+          })
+      ).error,
+    ).toBeNull();
     expect(await held()).toEqual([
       { onHand: 0, reserved: 0 },
-      { onHand: 3, reserved: 0 },
+      { onHand: 4, reserved: 1 },
     ]);
     expect(
       (await locations({ locationId: first.id }).delete()).error,

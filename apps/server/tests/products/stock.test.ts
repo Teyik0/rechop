@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 
 import {
+  fulfillmentTable,
   inventoryLevelTable,
   inventoryTable,
   orderItemInventoryTable,
@@ -185,13 +186,20 @@ const orderOf = async (
       quantity: 1,
       totalPrice: priceOf(variant),
     });
+    const fulfillmentId = Bun.randomUUIDv7();
+    await tx.insert(fulfillmentTable).values({
+      id: fulfillmentId,
+      orderId,
+      locationId: await tenantLocation(tx),
+      status: status === "CANCELLED" ? "CANCELLED" : "PENDING",
+    });
     for (const { inventoryId, quantityPerUnit } of variant.stock ?? []) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
       await tx.insert(orderItemInventoryTable).values({
         id: Bun.randomUUIDv7(),
         orderItemId,
         inventoryId,
-        locationId: await tenantLocation(tx),
+        fulfillmentId,
         quantity: quantityPerUnit,
       });
       if (status !== "CANCELLED") {
@@ -1221,16 +1229,26 @@ describe.concurrent("Product stock", () => {
       expect(refused.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
       expect(await read(product)).toEqual(before);
 
-      const fulfilled = await ordersApi
+      const { data: order } = await ordersApi.orders({ id: orderId }).get();
+      const [parcel] = order?.fulfillments ?? [];
+      expectDefined(parcel);
+      const prepared = await ordersApi
         .orders({ id: orderId })
-        .status.patch({ status: "FULFILLED" });
-      expect(fulfilled.error).toBeNull();
+        .fulfillments({ fulfillmentId: parcel.id })
+        .patch({
+          status: "PREPARED",
+        });
+      expect(prepared.error).toBeNull();
       const unshipped = await patch(product, replaced(product));
       expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
       const shipped = await ordersApi
         .orders({ id: orderId })
-        .shipping.patch({ shippingStatus: "SHIPPED", trackingNumber: "6A123" });
+        .fulfillments({ fulfillmentId: parcel.id })
+        .patch({
+          status: "SHIPPED",
+          trackingNumber: "6A123",
+        });
       expect(shipped.error).toBeNull();
       const { status } = await patch(product, replaced(product));
       expect(status).toBe(200);

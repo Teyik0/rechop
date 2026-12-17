@@ -12,7 +12,6 @@ export const SHIPPING_COST = 500;
 export const MAX_QUANTITY = 10_000;
 export const MAX_CHOICES = 20;
 export const MAX_CHOICE_QUANTITY = 100;
-export const PAID_STATUSES = ["PAID", "FULFILLED"] as const;
 
 export const PERIODS = {
   "1d": "1 day",
@@ -59,12 +58,21 @@ export const STRIPE_LOCALES: ReadonlySet<string> =
     "zh",
   ]);
 
-export const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;
-export const MAX_ORDER_NUMBER = 2_147_483_647;
-
 export const STOCK_CHANGES = {
   reserve: { onHand: 0, reserved: 1 },
   release: { onHand: 0, reserved: -1 },
   fulfil: { onHand: -1, reserved: -1 },
   return: { onHand: 1, reserved: 0 },
 } as const;
+
+export const PREVIOUS_STEP = {
+  PREPARED: "PENDING",
+  SHIPPED: "PREPARED",
+  DELIVERED: "SHIPPED",
+} as const satisfies Record<
+  OrderModel.fulfillmentStep["status"],
+  OrderModel.FulfillmentStatus
+>;
+
+export const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;
+export const MAX_ORDER_NUMBER = 2_147_483_647;

@@ -9,7 +9,6 @@ import {
   orderTable,
   userTable,
 } from "../../../../drizzle/schema";
-import { PAID_STATUSES } from "../../orders/constants";
 import { likePattern } from "../../shared";
 import type * as UserModel from "../model";
 
@@ -20,7 +19,7 @@ export const hasOrders = inArray(
   new QueryBuilder()
     .select({ id: orderTable.userId })
     .from(orderTable)
-    .where(inArray(orderTable.status, PAID_STATUSES)),
+    .where(eq(orderTable.status, "PAID")),
 );
 
 export const knownToMerchant = or(

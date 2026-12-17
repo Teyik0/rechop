@@ -695,9 +695,9 @@ describe.concurrent("Inventory routes", () => {
 
   test("sets a counted quantity minus what pending and paid orders still have to ship", async () => {
     const userId = await createTestUser(testDb);
-    const [paid, fulfilled] = await Promise.all([
+    const [paid, prepared] = await Promise.all([
       createTestOrder(testDb, userId, "PAID"),
-      createTestOrder(testDb, userId, "FULFILLED"),
+      createTestOrder(testDb, userId, "PAID", { shipping: "PREPARED" }),
     ]);
     const stockOf = async (orderId: string) => {
       const [row] = await testDb.db
@@ -717,7 +717,7 @@ describe.concurrent("Inventory routes", () => {
     };
     const [owed, shipped] = await Promise.all([
       stockOf(paid.id),
-      stockOf(fulfilled.id),
+      stockOf(prepared.id),
     ]);
     const [{ data: counted }, { data: free }] = await Promise.all([
       api.inventories({ id: owed.inventoryId }).patch({ count: 5 }),
@@ -821,7 +821,7 @@ describe.concurrent("Inventory routes", () => {
     expect((await one.delete()).status).toBe(200);
   });
 
-  test("refuses to delete a stock until its fulfilled orders ship, as a refund would return to it", async () => {
+  test("refuses to delete a stock until its prepared orders ship, as a refund would return to it", async () => {
     const stock = await sachets();
     const variant = await createLinkedVariant(testDb, [
       { inventoryId: stock.id, quantityPerUnit: 1 },
@@ -840,10 +840,15 @@ describe.concurrent("Inventory routes", () => {
       null,
       order.totalAmount,
     );
-    const fulfilled = await ordersApi
+    const [parcel] = order.fulfillments;
+    expectDefined(parcel);
+    const prepared = await ordersApi
       .orders({ id: order.id })
-      .status.patch({ status: "FULFILLED" });
-    expect(fulfilled.error).toBeNull();
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
+    expect(prepared.error).toBeNull();
     await productsApi.products({ id: variant.productId }).delete();
     const one = api.inventories({ id: stock.id });
     expect((await one.get()).data).toMatchObject({ quantity: 8, reserved: 0 });
@@ -853,7 +858,11 @@ describe.concurrent("Inventory routes", () => {
 
     const shipped = await ordersApi
       .orders({ id: order.id })
-      .shipping.patch({ shippingStatus: "SHIPPED", trackingNumber: "6A123" });
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "SHIPPED",
+        trackingNumber: "6A123",
+      });
     expect(shipped.error).toBeNull();
     expect((await one.delete()).status).toBe(200);
   });

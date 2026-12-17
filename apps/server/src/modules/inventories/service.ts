@@ -20,11 +20,11 @@ import { QueryBuilder } from "drizzle-orm/pg-core";
 import { status } from "elysia";
 
 import {
+  fulfillmentTable,
   inventoryLevelTable,
   inventoryTable,
   locationTable,
   orderItemInventoryTable,
-  orderItemTable,
   orderTable,
   productTranslationTable,
 } from "../../../drizzle/schema";
@@ -115,11 +115,11 @@ export const inventoryService = {
     );
     const drawsListed = exists(
       new QueryBuilder()
-        .select({ id: orderItemTable.id })
-        .from(orderItemTable)
+        .select({ id: fulfillmentTable.id })
+        .from(fulfillmentTable)
         .innerJoin(
           orderItemInventoryTable,
-          eq(orderItemInventoryTable.orderItemId, orderItemTable.id),
+          eq(orderItemInventoryTable.fulfillmentId, fulfillmentTable.id),
         )
         .innerJoin(
           inventoryTable,
@@ -127,9 +127,10 @@ export const inventoryService = {
         )
         .where(
           and(
-            eq(orderItemTable.orderId, orderTable.id),
+            eq(fulfillmentTable.orderId, orderTable.id),
+            eq(fulfillmentTable.status, "PENDING"),
             locationId
-              ? eq(orderItemInventoryTable.locationId, locationId)
+              ? eq(fulfillmentTable.locationId, locationId)
               : undefined,
             named(name),
             listed,

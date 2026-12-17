@@ -17,7 +17,6 @@ import {
   editedTexts,
   translationProblems,
 } from "../locales/helpers/translations";
-import { PAID_STATUSES } from "../orders/constants";
 import { perCurrencyTotals } from "../orders/helpers/sales";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { writeFailures } from "./constants";
@@ -123,7 +122,7 @@ export const discountService = {
       sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
     const is = (wanted: DiscountModel.discountState) => eq(state, wanted);
     const recent = and(
-      inArray(orderTable.status, PAID_STATUSES),
+      eq(orderTable.status, "PAID"),
       gt(orderTable.createdAt, sql`now() - interval '30 days'`),
     );
     const [[counts], [orders], byCurrency] = await withTenant(

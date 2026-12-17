@@ -31,6 +31,7 @@ const visibility = ({
         organizationId: shopper.organizationId,
         storeId: shopper.id,
         userId: user.id,
+        locationId: undefined,
       }
     : new ShopOriginRequired();
 };
@@ -82,7 +83,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "list_orders",
         description:
-          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Example: { status: ["PAID"], period: "30d" }.',
+          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }.',
       },
     },
     async ({ query, organizationId, user, shopper }) => {
@@ -103,7 +104,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "order_facets",
         description:
-          "Count orders by status and shipping over an optional period (toShipInPeriod too). toFulfil, toShip, inTransit and oldestToFulfil are the current backlog and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
+          "Count orders by status and shipping (their least advanced parcel) over an optional period, for one store, one location (its own parcels only) or all of them. toPrepare, toShip, inTransit and oldestToPrepare are the current backlog of paid orders and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
       },
     },
     async ({ query, organizationId }) =>
@@ -133,7 +134,8 @@ export const ordersRouter = new Elysia({
       response: { 200: OrderModel.orderResult },
       mcp: {
         name: "get_order",
-        description: "Return one order by id. Use after list_orders.",
+        description:
+          "Return one order by id, with its parcels (fulfillments): what each holds, where it leaves from, its status and tracking number. Use after list_orders.",
       },
     },
     async ({ params, organizationId, user, shopper }) => {
@@ -158,7 +160,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "update_order_status",
         description:
-          "Move an order: PENDING to CANCELLED (closes its Stripe checkout), PAID to FULFILLED, PAID or FULFILLED to REFUNDED (refunds the customer through Stripe). Confirm with the user before refunding.",
+          "Close an order: PENDING to CANCELLED (closes its Stripe checkout), PAID to REFUNDED (refunds the customer in full through Stripe and puts the stock of the parcels not shipped yet back on sale). Confirm with the user before refunding. Preparing and shipping move its parcels: update_fulfillment.",
         destructive: true,
       },
     },
@@ -182,25 +184,31 @@ export const ordersRouter = new Elysia({
     },
   )
   .patch(
-    "/:id/shipping",
+    "/:id/fulfillments/:fulfillmentId",
     {
       member: true,
-      body: OrderModel.updateShippingBody,
-      response: {
-        200: OrderModel.orderResult,
-      },
+      params: OrderModel.fulfillmentParams,
+      body: OrderModel.fulfillmentStep,
+      response: { 200: OrderModel.orderResult },
       mcp: {
-        name: "update_order_shipping",
+        name: "update_fulfillment",
         description:
-          "Mark a fulfilled order SHIPPED with its trackingNumber, then DELIVERED.",
+          "Move one parcel of a paid order a step forward: PENDING to PREPARED (packed: its stock leaves the shelf), PREPARED to SHIPPED with its trackingNumber (emails the customer), SHIPPED to DELIVERED. id is the order's, fulfillmentId the parcel's: both come from list_orders or get_order. Returns the order.",
       },
     },
     async ({ params, body, organizationId, invalidate }) => {
       invalidate("/orders");
       invalidate("/orders/facets");
-      return await orderService.updateShipping({
+      if (body.status === "PREPARED") {
+        invalidate("/inventories");
+        invalidate("/inventories/facets");
+        invalidate("/inventories/:id");
+        invalidate("/inventories/:id/levels");
+        invalidate("/inventories/assembly/:variantId");
+      }
+      return await orderService.updateFulfillment({
         ...params,
-        ...body,
+        step: body,
         organizationId,
       });
     },
