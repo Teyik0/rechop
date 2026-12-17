@@ -196,6 +196,7 @@ export const stockPoolRouter = new Elysia({
         invalidate("/stock-pools");
         invalidate("/locations");
         invalidate("/products");
+        invalidate("/products/facets");
         invalidate("/stores/:storeId/products");
       }
       return outcome;

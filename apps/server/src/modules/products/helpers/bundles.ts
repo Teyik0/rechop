@@ -276,7 +276,7 @@ export async function lockSinglePatch(
   await lockProducts(tx, [
     productId,
     ...(packs || []),
-    ...(await adjustedConsumers(tx, stockUpdates)),
+    ...(await adjustedConsumers(tx, stockUpdates, location)),
     ...bundles.map((bundle) => bundle.productId),
   ]);
   if (

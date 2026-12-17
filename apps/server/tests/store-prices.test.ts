@@ -941,6 +941,30 @@ describe.concurrent("Store prices", () => {
     await expectNoDrift(testDb);
   });
 
+  test("copies different prices into two stores at once, without a deadlock", async () => {
+    for (const _ of [1, 2, 3]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each round races two copies on fresh stores
+      const [first, second, third, fourth] = await Promise.all([
+        createStore(),
+        createStore(),
+        createStore(),
+        createStore(),
+      ]);
+      await createProduct([{ storeId: third.id, amount: 400 }]);
+      await createProduct([{ storeId: fourth.id, amount: 500 }]);
+      const outcomes = await Promise.all([
+        stores({ storeId: first.id }).patch({
+          prices: { copyFrom: third.id },
+        }),
+        stores({ storeId: second.id }).patch({
+          prices: { copyFrom: fourth.id },
+        }),
+      ]);
+      expect(outcomes.map(({ error }) => error)).toEqual([null, null]);
+    }
+    await expectNoDrift(testDb);
+  });
+
   test("keeps the only prices of a published product when its store changes them", async () => {
     const [own, other] = await Promise.all([createStore(), createStore()]);
     const { product, variant } = await createProduct([
