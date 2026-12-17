@@ -62,14 +62,14 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
 4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. `GOOGLE_MAPS_KEY` is one too: browsers see this key, and as a secret the workflows would not find it. Then, for each of the environments `Production` and `Preview`:
 
-   | Name                                                             | Value                                                                                       |
-   | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-   | Secret `SERVER_SSH_KEY`                                          | `infra/deploy-production` or `infra/deploy-preview`; then delete the files from your disk   |
-   | Secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET` | Printed by `sst deploy`                                                                     |
-   | `Production` only: secret `EDGE_PURGE_TOKEN`, variable `EDGE_ZONE_ID` | Printed by `sst deploy`; the token can only empty the zone's cache |
-   | Application secrets                                              | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production    |
-   | Secret `BETTER_AUTH_SECRET`                                      | One value per environment: with production's, a preview could forge its sessions and tokens |
-   | Secret `OAUTH_PROXY_SECRET`                                      | `openssl rand -hex 32`, the same in both: previews sign in with Google through production   |
+   | Name                                                                  | Value                                                                                       |
+   | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+   | Secret `SERVER_SSH_KEY`                                               | `infra/deploy-production` or `infra/deploy-preview`; then delete the files from your disk   |
+   | Secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET`      | Printed by `sst deploy`                                                                     |
+   | `Production` only: secret `EDGE_PURGE_TOKEN`, variable `EDGE_ZONE_ID` | Printed by `sst deploy`; the token can only empty the zone's cache                          |
+   | Application secrets                                                   | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production    |
+   | Secret `BETTER_AUTH_SECRET`                                           | One value per environment: with production's, a preview could forge its sessions and tokens |
+   | Secret `OAUTH_PROXY_SECRET`                                           | `openssl rand -hex 32`, the same in both: previews sign in with Google through production   |
 
    Restrict `Production` to the branch `main`: its SSH key reaches production. Then delete the repository secrets of the same names: every branch can read those.
 
