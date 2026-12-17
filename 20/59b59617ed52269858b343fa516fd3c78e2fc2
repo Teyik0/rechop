@@ -1,0 +1,19 @@
+.github/workflows/preview.yaml
+  s_9261c360bb8b29::t_a4a891248f682a 54-56,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2059b59617ed52269858b343fa516fd3c78e2fc2",
+  "prompts": {},
+  "sessions": {
+    "s_9261c360bb8b29": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c489c21f-fa4b-4665-8ffa-6c065bf2dc71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
