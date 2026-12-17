@@ -119,6 +119,7 @@ const lockBundlePrices = async (
   if (refused instanceof Error) {
     return refused;
   }
+  const lists = await storeLists(tx);
   if (current && pricedStores(pricedIn(vOps)).length) {
     const held = await find({ id: current.id }, tx);
     if (held?.kind !== "BUNDLE" || held.version !== current.version) {
@@ -129,7 +130,7 @@ const lockBundlePrices = async (
     }
   }
   return surchargeProblem(
-    resultingVariants(current?.variants ?? [], vOps, await storeLists(tx)),
+    resultingVariants(current?.variants ?? [], vOps, lists),
   );
 };
 

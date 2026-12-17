@@ -14,6 +14,7 @@ import {
   createShop,
   createShopper,
   createTestCategory,
+  createTestStock,
   expectDefined,
   expectNoDrift,
   file,
@@ -103,6 +104,7 @@ const pack = async (
   variantIds: string[],
   status: ProductModel.productStatus = "PUBLISHED",
   prices = priced(1500),
+  more: ProductModel.bundleVariantCreate["slots"] = [],
 ) => {
   const { data, error } = await api.products.post({
     kind: "BUNDLE",
@@ -113,10 +115,13 @@ const pack = async (
       {
         prices,
         names: named("gift box"),
-        slots: variantIds.map((variantId) => ({
-          quantity: 1,
-          options: [{ variantId }],
-        })),
+        slots: [
+          ...variantIds.map((variantId) => ({
+            quantity: 1,
+            options: [{ variantId }],
+          })),
+          ...more,
+        ],
       },
     ],
   });
@@ -231,33 +236,42 @@ describe.concurrent("Variants sold only inside packs", () => {
   it.each([
     ["prices none of its items", []],
     ["gives away the only item it prices", priced(0)],
-  ])("splits a pack evenly when its store %s", async (_, prices) => {
-    const { product } = await spice([{ prices: [] }, { prices }], "DRAFT");
-    const [small, large] = variantsOf(product);
-    const draft = await pack([small.id, large.id], "DRAFT");
-    const published = await patched(product, { status: "PUBLISHED" });
-    expect(published.error).toBeNull();
-    const { error: sold } = await api
-      .products({ id: draft.id })
-      .patch(
-        { status: "PUBLISHED" },
-        { headers: { "x-version": draft.version } },
-      );
-    expect(sold).toBeNull();
-    const buyer = await createShopper(testDb);
-    const { data: order, error } = await buyer.orders.checkout.post({
-      items: [{ variantId: draft.variant.id, quantity: 1 }],
-      shippingAddress,
-      locale: LOCALE,
-    });
-    expect(error).toBeNull();
-    expectDefined(order);
-    const { data: placed } = await buyer.orders({ id: order.order.id }).get();
-    expect(
-      placed?.items[0]?.children.map(({ allocatedAmount }) => allocatedAmount),
-    ).toEqual([750, 750]);
-    await expectNoDrift(testDb);
-  });
+  ])(
+    "splits a pack by quantity, its box aside, when its store %s",
+    async (_, prices) => {
+      const { product } = await spice([{ prices: [] }, { prices }], "DRAFT");
+      const [small, large] = variantsOf(product);
+      const box = await createTestStock(testDb, { onHand: 5 });
+      const draft = await pack([large.id], "DRAFT", priced(1500), [
+        { quantity: 2, options: [{ variantId: small.id }] },
+        { quantity: 1, options: [{ inventoryId: box.id }] },
+      ]);
+      const published = await patched(product, { status: "PUBLISHED" });
+      expect(published.error).toBeNull();
+      const { error: sold } = await api
+        .products({ id: draft.id })
+        .patch(
+          { status: "PUBLISHED" },
+          { headers: { "x-version": draft.version } },
+        );
+      expect(sold).toBeNull();
+      const buyer = await createShopper(testDb);
+      const { data: order, error } = await buyer.orders.checkout.post({
+        items: [{ variantId: draft.variant.id, quantity: 1 }],
+        shippingAddress,
+        locale: LOCALE,
+      });
+      expect(error).toBeNull();
+      expectDefined(order);
+      const { data: placed } = await buyer.orders({ id: order.order.id }).get();
+      expect(
+        placed?.items[0]?.children.map(
+          ({ allocatedAmount }) => allocatedAmount,
+        ),
+      ).toEqual([500, 1000, 0]);
+      await expectNoDrift(testDb);
+    },
+  );
 
   it("publishes a product without a price only once a pack holds it", async () => {
     const { category, product } = await spice([{ prices: [] }], "DRAFT");

@@ -432,9 +432,10 @@ export function weightsOf(
     if (inventoryId) {
       return 0;
     }
-    return price === null
-      ? (units ? value : 1) * perPack
-      : price * perPack * (units || 1);
+    if (!value) {
+      return perPack;
+    }
+    return perPack * (price === null ? value : price * units);
   });
 }
 

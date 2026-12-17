@@ -14,7 +14,7 @@ import { AddressForm } from "./components/address-form";
 
 export const route = defineRoute("/checkout/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect, site }) => {
+  .loader(async ({ headers, locale, log, redirect, site }) => {
     const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
       if (error.status === 404) {
@@ -45,6 +45,11 @@ export const route = defineRoute("/checkout/")
       query: { status: LISTED, take: 1, userId: session.data?.user.id ?? "" },
       headers: { ...cookie, ...shopHeaders(site) },
     });
+    if (last.error) {
+      log.warn("The last address could not be read", {
+        orders: { status: last.error.status },
+      });
+    }
     return {
       cart: cart.data,
       name: session.data?.user.name,
