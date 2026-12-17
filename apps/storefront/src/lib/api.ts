@@ -16,6 +16,6 @@ export const api = createIsomorphicFn()
 export const shopHeaders = createIsomorphicFn()
   .server((site: string) => ({
     [PUBLIC_ORIGIN_HEADER]: originOf(site),
-    [PROXY_SECRET_HEADER]: env.PROXY_SECRET ?? "",
+    ...(env.PROXY_SECRET && { [PROXY_SECRET_HEADER]: env.PROXY_SECRET }),
   }))
   .client(() => ({}));

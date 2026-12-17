@@ -12,7 +12,7 @@ import {
 } from "../../../../drizzle/schema";
 import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
-import { patchProblem } from "../../errors";
+import { CatalogBusy, patchProblem } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
 import { localeColumns, lockLocales } from "../../locales/helpers/queries";
 import {
@@ -20,10 +20,8 @@ import {
   editedTexts,
   translationProblems,
 } from "../../locales/helpers/translations";
-import {
-  lockPricedStores,
-  storeCurrencies,
-} from "../../price-lists/helpers/queries";
+import { pricedStores, storeLists } from "../../price-lists/helpers/prices";
+import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
 import { RELINKED } from "../constants";
@@ -42,17 +40,21 @@ import {
   VariantSkuTaken,
 } from "../errors";
 import type * as ProductModel from "../model";
+import type { ContentChanges } from "../validators/bundles";
 import {
   bundlePublishProblem,
   bundleReferenceProblems,
   bundleShapeProblem,
+  changedContents,
   choiceCountProblem,
   componentProblems,
+  contentChanges,
   optionTwiceProblems,
+  pricedIn,
+  recomposed,
   resultingTargets,
   resultingVariants,
   sentComponents,
-  slotOrderProblem,
   splitVariantOperations,
   surchargeProblem,
 } from "../validators/bundles";
@@ -96,16 +98,40 @@ const BUNDLE_FAILURES = [
   BundleOptionTwice,
 ] as const;
 
+const pricing = ({ variants }: ProductModel.bundleResult) =>
+  variants.map(({ prices, slots }) => ({
+    prices,
+    surcharges: slots.map(({ options }) =>
+      options.map(({ surcharges }) => surcharges),
+    ),
+  }));
+
 const lockBundlePrices = async (
   tx: Tx,
   vOps: ProductModel.bundleVariantOperations,
-  resulting: ReturnType<typeof resultingVariants>,
-  held: readonly string[] = [],
+  current?: ProductModel.bundleResult,
 ) => {
-  const refused = await lockPricedStores(tx, vOps, held);
-  return refused instanceof Error
-    ? refused
-    : surchargeProblem(resulting, await storeCurrencies(tx));
+  const refused = await lockPricedStores(
+    tx,
+    pricedIn(vOps),
+    current?.variants.flatMap(({ prices }) => Object.keys(prices)),
+  );
+  if (refused instanceof Error) {
+    return refused;
+  }
+  const lists = await storeLists(tx);
+  if (current && pricedStores(pricedIn(vOps)).length) {
+    const held = await find({ id: current.id }, tx);
+    if (held?.kind !== "BUNDLE" || held.version !== current.version) {
+      return await staleProduct(tx, current.id, current.version);
+    }
+    if (!Bun.deepEquals(pricing(held), pricing(current))) {
+      return new CatalogBusy();
+    }
+  }
+  return surchargeProblem(
+    resultingVariants(current?.variants ?? [], vOps, lists),
+  );
 };
 
 const nameProblems = (
@@ -126,54 +152,24 @@ const namesEdited = (vOps: ProductModel.bundleVariantOperations) =>
   Boolean(vOps.create?.length) ||
   (vOps.update ?? []).some(({ names }) => names);
 
-const droppedChoices = ({
-  update = [],
-  delete: deleted = [],
-}: ProductModel.bundleVariantOperations) => ({
+const droppedChoices = (
+  { delete: deleted = [] }: ProductModel.bundleVariantOperations,
+  changes: ContentChanges,
+) => ({
   bundleVariantIds: deleted,
-  slotIds: update.flatMap(({ slots }) => slots?.delete ?? []),
-  optionIds: update.flatMap(({ slots }) =>
-    (slots?.update ?? []).flatMap(({ options }) => options?.delete ?? []),
+  slotIds: [...changes.values()].flatMap((change) => change.deleted),
+  optionIds: [...changes.values()].flatMap(({ slots }) =>
+    slots.flatMap((slot) => slot.deleted),
   ),
 });
 
-const resized = (
-  slots: NonNullable<ProductModel.slotOperations["update"]>,
-  saved: Map<string, number>,
-) =>
-  slots.some(
-    ({ id, quantity, options }) =>
-      (quantity !== undefined && quantity !== saved.get(id)) ||
-      options?.create?.length ||
-      options?.delete?.length,
-  );
-
-const recomposed = (
-  slots: ProductModel.slotOperations | undefined,
-  saved: Map<string, number>,
-) =>
-  Boolean(
-    slots?.create?.length ||
-    slots?.delete?.length ||
-    resized(slots?.update ?? [], saved),
-  );
-
 const recomposedVariants = (
-  current: ProductModel.bundleResult,
-  { update = [], delete: deleted = [] }: ProductModel.bundleVariantOperations,
-) => {
-  const saved = new Map(
-    current.variants.flatMap(({ slots }) =>
-      slots.map(({ id, quantity }) => [id, quantity] as const),
-    ),
-  );
-  return [
-    ...deleted,
-    ...update
-      .filter(({ slots }) => recomposed(slots, saved))
-      .map(({ id }) => id),
-  ];
-};
+  { delete: deleted = [] }: ProductModel.bundleVariantOperations,
+  changes: ContentChanges,
+) => [
+  ...deleted,
+  ...[...changes].flatMap(([id, change]) => (recomposed(change) ? [id] : [])),
+];
 
 const productsOf = (components: Components): ProductOf =>
   new Map(components.map((component) => [component.id, component.productId]));
@@ -256,25 +252,25 @@ export async function postBundle(
     variantIds,
     inventoryIds,
     collectionIds: offered,
-  } = sentComponents(vOps);
-  const resulting = resultingVariants([], vOps);
+  } = sentComponents(vOps, new Map());
   const texts = createdTranslations(translations);
-  const [currencies, components, missing, taken] = await withTenant(
+  const [lists, components, missing, taken] = await withTenant(
     organizationId,
     (tx) =>
       Promise.all([
-        storeCurrencies(tx),
+        storeLists(tx),
         readComponents(tx, variantIds),
         missingReferences(tx, {
           collectionIds,
           collectionsField: "collectionIds",
           inventoryIds,
           offeredCollectionIds: offered,
-          prices: vOps,
+          prices: pricedIn(vOps),
         }),
         nameTaken(tx, texts),
       ]),
   );
+  const resulting = resultingVariants([], vOps, lists);
   const [problem] = [
     ...componentProblems(variantIds, components),
     ...optionTwiceProblems(resulting),
@@ -285,9 +281,9 @@ export async function postBundle(
   }
   const publishing = requestedStatus === "PUBLISHED";
   const unpriced =
-    surchargeProblem(resulting, currencies) ??
+    surchargeProblem(resulting) ??
     choiceCountProblem(resulting) ??
-    (publishing ? bundlePublishProblem([], vOps) : undefined);
+    (publishing ? bundlePublishProblem(resulting) : undefined);
   if (unpriced) {
     return unpriced;
   }
@@ -316,7 +312,7 @@ export async function postBundle(
         if (untranslated) {
           return untranslated;
         }
-        const priceProblem = await lockBundlePrices(tx, vOps, resulting);
+        const priceProblem = await lockBundlePrices(tx, vOps);
         if (priceProblem) {
           return priceProblem;
         }
@@ -430,37 +426,39 @@ async function reviewBundlePatch(
   if (split instanceof Error) {
     return split;
   }
-  const vOps = split.bundle ?? {};
+  const sentOps = split.bundle ?? {};
+  const changes = contentChanges(current.variants, sentOps);
   const {
     variantIds,
     inventoryIds,
     collectionIds: offered,
-  } = sentComponents(vOps);
-  const resulting = resultingVariants(current.variants, vOps);
+  } = sentComponents(sentOps, changes);
   const texts = editedTranslations(current.translations, translations);
   const edited = translations && texts;
-  const [currencies, components, missing, locales] = await withTenant(
+  const [lists, components, missing, locales] = await withTenant(
     organizationId,
     (tx) =>
       Promise.all([
-        storeCurrencies(tx),
+        storeLists(tx),
         readComponents(tx, variantIds),
         missingReferences(tx, {
           collectionIds: referenced(collections),
           inventoryIds,
           offeredCollectionIds: offered,
-          prices: vOps,
+          prices: pricedIn(sentOps),
           texts: edited,
         }),
-        readLocales(tx, namesEdited(vOps)),
+        readLocales(tx, namesEdited(sentOps)),
       ]),
   );
+  const vOps = changedContents(current.variants, sentOps, lists);
+  const resulting = resultingVariants(current.variants, vOps, lists);
   const rejected = patchProblem([
     ...referenceProblems(
       { ...current, inventories: [] },
       { iOps, translations, vOps },
     ),
-    ...bundleReferenceProblems(current.variants, vOps),
+    ...bundleReferenceProblems(current.variants, vOps, changes),
     ...componentProblems(variantIds, components),
     ...optionTwiceProblems(resulting),
     ...missing,
@@ -470,8 +468,7 @@ async function reviewBundlePatch(
     rejected ??
     validateImages({ imagesOps: iOps, currentImages: current.images }) ??
     bundleShapeProblem(current.variants, vOps) ??
-    slotOrderProblem(current.variants, vOps) ??
-    surchargeProblem(resulting, currencies) ??
+    surchargeProblem(resulting) ??
     choiceCountProblem(resulting);
   if (invalid) {
     return invalid;
@@ -487,11 +484,12 @@ async function reviewBundlePatch(
   const publishing = (requestedStatus ?? current.status) === "PUBLISHED";
   const unpriced =
     publishing && (requestedStatus || variants)
-      ? bundlePublishProblem(current.variants, vOps)
+      ? bundlePublishProblem(resulting)
       : undefined;
   return (
     unpriced ?? {
       vOps,
+      changes: contentChanges(current.variants, vOps),
       texts,
       edited,
       inventoryIds,
@@ -515,6 +513,7 @@ async function lockBundlePatch(
   { status: requestedStatus, collections }: BundlePatch,
   {
     vOps,
+    changes,
     edited,
     inventoryIds,
     publishing,
@@ -536,21 +535,14 @@ async function lockBundlePatch(
   if (untranslated) {
     return untranslated;
   }
-  const priceProblem = await lockBundlePrices(
-    tx,
-    vOps,
-    resultingVariants(current.variants, vOps),
-    current.variants.flatMap(({ prices }) => Object.keys(prices)),
-  );
+  const priceProblem = await lockBundlePrices(tx, vOps, current);
   if (priceProblem) {
     return priceProblem;
   }
   const checked = [
     ...new Set([...kept.map((option) => option.variantId), ...sent]),
   ];
-  const drawnBeforePatch = resultingTargets(
-    resultingVariants(current.variants),
-  );
+  const drawnBeforePatch = resultingTargets(current.variants);
   const locked = await lockBundleWrite(tx, {
     bundleVariantIds: current.variants.map((variant) => variant.id),
     componentVariantIds: checked,
@@ -579,7 +571,7 @@ async function lockBundlePatch(
   if (reserved) {
     return reserved;
   }
-  const ready = await emptyReadyStocks(tx, recomposedVariants(current, vOps));
+  const ready = await emptyReadyStocks(tx, recomposedVariants(vOps, changes));
   if (ready instanceof Error) {
     return ready;
   }
@@ -622,7 +614,7 @@ export async function patchBundle(
   if (reviewed instanceof Error || reviewed === current) {
     return reviewed;
   }
-  const { vOps, texts, sent, componentProductIds, targets } =
+  const { vOps, changes, texts, sent, componentProductIds, targets } =
     reviewed as Reviewed;
   const uploaded = await uploadImages(
     firstName({ ...current.translations, ...texts }),
@@ -669,13 +661,17 @@ export async function patchBundle(
           ? await planCollections(tx, [{ productId: id, ...collections }])
           : undefined;
         await writeCartSelections(tx, {
-          drop: { ...droppedChoices(vOps), memberships: memberships?.removed },
+          drop: {
+            ...droppedChoices(vOps, changes),
+            memberships: memberships?.removed,
+          },
         });
         const touched = await writeBundleVariants(
           tx,
           id,
           current.variants,
           vOps,
+          changes,
           productsOf(await readComponents(tx, sent)),
         );
         if (ready.emptied.length) {
@@ -719,8 +715,7 @@ export async function patchBundle(
       ...new Set([...components, ...componentProductIds].map(tag.product)),
       ...new Set(
         [
-          ...resultingTargets(resultingVariants(current.variants))
-            .collectionIds,
+          ...resultingTargets(current.variants).collectionIds,
           ...targets.collectionIds,
         ].map(tag.collection),
       ),

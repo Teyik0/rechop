@@ -27,15 +27,23 @@ export const amount = t.Integer({
 const priceEntry = t.ObjectClosed({ storeId: uuid, amount });
 export type priceEntry = UnwrapSchema<typeof priceEntry>;
 
-export const prices = t.Refine(
-  t.Array(priceEntry, {
-    maxItems: MAX_PRICED_STORES,
-    description:
-      "The variant's price in each store that sells it, each store once, in the store's currency; empty when no store sells it yet. Stores that share their prices (sharesPricesWith in list_stores) take one amount: setting it in one sets it in all of them.",
-  }),
-  (sent) => !repeated(sent.map(({ storeId }) => storeId)),
-  (sent) =>
-    `Store ${repeated(sent.map(({ storeId }) => storeId))} is sent twice: send it once.`,
+const storeAmounts = (description: string) =>
+  t.Refine(
+    t.Array(priceEntry, {
+      maxItems: MAX_PRICED_STORES,
+      description: `${description} Each store once, in the store's currency. Stores that share their prices (sharesPricesWith in list_stores) take one amount: setting it in one sets it in all of them.`,
+    }),
+    (sent) => !repeated(sent.map(({ storeId }) => storeId)),
+    (sent) =>
+      `Store ${repeated(sent.map(({ storeId }) => storeId))} is sent twice: send it once.`,
+  );
+
+export const prices = storeAmounts(
+  "The variant's price in each store that sells it; empty when no store sells it alone.",
+);
+
+export const surcharges = storeAmounts(
+  "Added to the pack price for each item of the slot the customer takes from this option. Only in a slot that lets the customer choose, and then in every store that sells the pack: 0 where it is included. Omit it when the option costs nothing more.",
 );
 
 export interface PriceEdits {
@@ -71,7 +79,7 @@ export const priceEdits = t.Operations(
 
 export const priceMap = t.Record(t.String({ format: "uuid" }), t.Integer(), {
   description:
-    "Amount by store id, in the store's currency. A store missing here does not sell the variant.",
+    "Amount by store id, in the store's currency. A store missing here does not sell it alone.",
 });
 export type priceMap = Record<string, number>;
 

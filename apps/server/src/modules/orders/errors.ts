@@ -39,24 +39,6 @@ export class VariantNotAvailable extends HTTPError.id(
   "Conflict",
 ) {}
 
-export class VariantBundleOnly extends HTTPError.id(
-  "VARIANT_BUNDLE_ONLY",
-  "Conflict",
-) {
-  readonly variantId: string;
-
-  constructor(variantId: string) {
-    super(
-      `Variant ${variantId} is sold only inside packs: add a pack that holds it instead`,
-    );
-    this.variantId = variantId;
-  }
-
-  override extension() {
-    return { ids: [this.variantId] };
-  }
-}
-
 const choiceProblem = <const Code extends string>(code: Code, hint: string) =>
   class extends HTTPError.id(code, "Conflict") {
     readonly variantId: string;

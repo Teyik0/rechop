@@ -16,7 +16,12 @@ import { RELINKED } from "../../products/constants";
 import { choiceVariants } from "../../products/helpers/choice";
 import { packsFrom } from "../../products/helpers/ready";
 import { lockStock } from "../../products/helpers/stock";
-import { PackNotAssemblable, PackVariantNotFound } from "../errors";
+import {
+  AssemblyShort,
+  PackNotAssemblable,
+  PackVariantNotFound,
+  ReadyShort,
+} from "../errors";
 import type * as InventoryModel from "../model";
 import { translationOf } from "./queries";
 
@@ -109,10 +114,20 @@ export async function readRecipe(
   };
 }
 
-export const shortStocks = (
-  { stocks }: InventoryModel.assemblyResult,
+export function assemblyProblem(
+  { available, ready, stocks }: InventoryModel.assemblyResult,
   quantity: number,
-) => stocks.filter(({ quantity: left, perPack }) => left < perPack * quantity);
+) {
+  const short = stocks.filter(
+    ({ quantity: left, perPack }) => left < perPack * quantity,
+  );
+  if (short.length) {
+    return new AssemblyShort(short, available);
+  }
+  if ((ready ?? 0) + quantity < 0) {
+    return new ReadyShort(ready ?? 0);
+  }
+}
 
 export async function lockRecipe(
   tx: Tx,

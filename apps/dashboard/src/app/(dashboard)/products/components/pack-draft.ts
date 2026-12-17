@@ -6,19 +6,23 @@ import { variantSku } from "@rechop/server/modules/products/model";
 import { nameLowerPatternWithNumber } from "@rechop/server/modules/shared";
 import { standardSchema } from "@rechop/ui/lib/schema";
 
+import { formatList } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";
-import type { Prices } from "../../../../lib/prices";
+import type { PriceList, Prices } from "../../../../lib/prices";
 import {
+  amountsIn,
   changedPrices,
+  listLabel,
   priceEntries,
+  priceIn,
   pricesValid,
+  validAmount,
 } from "../../../../lib/prices";
 
 export type Pack = ProductModel.bundleResult;
 type SavedVariant = Pack["variants"][number];
-type SavedSlot = SavedVariant["slots"][number];
-type SavedOption = SavedSlot["options"][number];
+type SavedOption = SavedVariant["slots"][number]["options"][number];
 export type FoundComponents = ProductModel.componentsResult;
 
 export const packView = (pack: Pack, locale: languageCode) => ({
@@ -32,8 +36,8 @@ export const packView = (pack: Pack, locale: languageCode) => ({
 });
 export type PackDetails = ReturnType<typeof packView>;
 
-type WithoutDelta<T> = T extends unknown ? Omit<T, "priceDelta"> : never;
-export type Target = WithoutDelta<ProductModel.slotOption>;
+type WithoutSurcharges<T> = T extends unknown ? Omit<T, "surcharges"> : never;
+export type Target = WithoutSurcharges<ProductModel.slotOption>;
 
 export function targetId(target: Target) {
   if ("variantId" in target) {
@@ -48,7 +52,6 @@ export interface OptionDraft {
   key: string;
   kind: "variant" | "stock" | "collection";
   name: string;
-  priceDelta: number;
   prices: Prices | null;
   product?: {
     id: string;
@@ -57,6 +60,7 @@ export interface OptionDraft {
     status: ProductModel.productStatus;
   };
   stockState: InventoryModel.stockState | null;
+  surcharges: Prices;
   target: Target;
 }
 
@@ -87,13 +91,16 @@ export function targetKey(target: Target) {
 }
 
 export const isChoice = ({ options }: Pick<SlotDraft, "options">) =>
-  options.length > 1 || options.some(({ kind }) => kind === "collection");
+  options.length > 1 || options.some(({ target }) => "collectionId" in target);
+
+export const soldLists = (prices: Prices, lists: PriceList[]) =>
+  lists.filter((list) => priceIn(prices, list) !== undefined);
 
 function optionDraft(option: SavedOption, locale: languageCode): OptionDraft {
   const saved = {
     id: option.id,
     key: option.id,
-    priceDelta: option.priceDelta,
+    surcharges: option.surcharges,
   };
   if ("variantId" in option) {
     return { ...foundOption({ kind: "variant", ...option }, locale), ...saved };
@@ -171,7 +178,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
       name: resolveText(found.productName, locale),
       detail: label || found.sku,
       prices: found.prices,
-      priceDelta: 0,
+      surcharges: {},
       stockState: found.stockState,
       product: {
         id: found.productId,
@@ -189,7 +196,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
       name: found.name,
       detail: "Stock, not sold apart",
       prices: {},
-      priceDelta: 0,
+      surcharges: {},
       stockState: found.stockState,
     };
   }
@@ -200,12 +207,12 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
     name: resolveText(found.name, locale),
     detail: "Any product of this collection",
     prices: null,
-    priceDelta: 0,
+    surcharges: {},
     stockState: null,
   };
 }
 
-const priceIn = (option: OptionDraft, storeId: string) => {
+const componentPrice = (option: OptionDraft, storeId: string) => {
   if (option.kind === "stock") {
     return 0;
   }
@@ -216,7 +223,9 @@ export const slotPrice = (
   { options, quantity }: SlotDraft,
   storeId: string,
 ) => {
-  const prices = options.flatMap((option) => priceIn(option, storeId) ?? []);
+  const prices = options.flatMap(
+    (option) => componentPrice(option, storeId) ?? [],
+  );
   return prices.length ? Math.min(...prices) * quantity : null;
 };
 
@@ -235,62 +244,33 @@ export function apartValue(
   return sum;
 }
 
-const optionBody = ({ target, priceDelta }: OptionDraft) => ({
-  ...target,
-  ...(priceDelta ? { priceDelta } : {}),
-});
+const costsMore = (
+  slot: SlotDraft,
+  { surcharges }: OptionDraft,
+  sold: PriceList[],
+) => isChoice(slot) && sold.some((list) => Boolean(priceIn(surcharges, list)));
 
-const slotBody = ({ quantity, options }: SlotDraft) => ({
-  quantity,
-  options: options.map(optionBody),
-});
-
-function optionOperations(saved: SavedSlot, draft: SlotDraft) {
-  const kept = new Set(draft.options.flatMap(({ id }) => id ?? []));
-  const operations = {
-    create: draft.options.filter(({ id }) => !id).map(optionBody),
-    update: draft.options.flatMap(({ id, priceDelta }) => {
-      const before = saved.options.find((option) => option.id === id);
-      return id && before && before.priceDelta !== priceDelta
-        ? [{ id, priceDelta }]
-        : [];
-    }),
-    delete: saved.options.flatMap(({ id }) => (kept.has(id) ? [] : [id])),
-  } satisfies ProductModel.optionOperations;
-  return hasEdits(operations) ? operations : undefined;
-}
-
-function slotOperations(saved: SavedVariant, draft: VariantDraft) {
-  const kept = new Set(draft.slots.flatMap(({ id }) => id ?? []));
-  const operations = {
-    create: draft.slots.filter(({ id }) => !id).map(slotBody),
-    update: draft.slots.flatMap((slot) => {
-      const before = saved.slots.find(({ id }) => id === slot.id);
-      if (!(slot.id && before)) {
-        return [];
-      }
-      const options = optionOperations(before, slot);
-      const quantity =
-        before.quantity === slot.quantity ? undefined : slot.quantity;
-      return options || quantity !== undefined
-        ? [
-            {
-              id: slot.id,
-              ...(quantity === undefined ? {} : { quantity }),
-              ...(options ? { options } : {}),
-            },
-          ]
-        : [];
-    }),
-    delete: saved.slots.flatMap(({ id }) => (kept.has(id) ? [] : [id])),
-  } satisfies ProductModel.slotOperations;
-  const order = draft.slots.flatMap(({ id }) => id ?? []);
-  const before = saved.slots.flatMap(({ id }) => (kept.has(id) ? [id] : []));
-  return {
-    slots: hasEdits(operations) ? operations : undefined,
-    slotIds: order.join() === before.join() ? undefined : order,
-  };
-}
+const slotBodies = (
+  { prices, slots }: Pick<VariantDraft, "prices" | "slots">,
+  lists: PriceList[],
+) => {
+  const sold = soldLists(prices, lists);
+  return slots.map((slot) => ({
+    ...(slot.id ? { id: slot.id } : {}),
+    quantity: slot.quantity,
+    options: slot.options.map((option) => ({
+      ...option.target,
+      ...(costsMore(slot, option, sold)
+        ? {
+            surcharges: sold.flatMap((list) => {
+              const amount = priceIn(option.surcharges, list);
+              return amount === undefined ? [] : [{ storeId: list.id, amount }];
+            }),
+          }
+        : {}),
+    })),
+  }));
+};
 
 const trimmed = (names: Texts<string>): Texts<string> =>
   Object.fromEntries(
@@ -298,18 +278,19 @@ const trimmed = (names: Texts<string>): Texts<string> =>
   );
 
 export function variantOperations(
-  saved: SavedVariant[],
+  saved: VariantDraft[],
   drafts: VariantDraft[],
+  lists: PriceList[],
 ): ProductModel.bundleVariantOperations | undefined {
   const kept = new Set(drafts.flatMap(({ id }) => id ?? []));
   const operations = {
     create: drafts
       .filter(({ id }) => !id)
-      .map(({ names, prices, sku, slots }) => ({
-        prices: priceEntries(prices),
-        ...(sku.trim() ? { sku: sku.trim() } : {}),
-        names: translationsOf(trimmed(names)),
-        slots: slots.map(slotBody),
+      .map((draft) => ({
+        prices: priceEntries(draft.prices),
+        ...(draft.sku.trim() ? { sku: draft.sku.trim() } : {}),
+        names: translationsOf(trimmed(draft.names)),
+        slots: slotBodies(draft, lists),
       })),
     update: drafts.flatMap((draft) => {
       const before = saved.find(({ id }) => id === draft.id);
@@ -319,25 +300,24 @@ export function variantOperations(
       const names = nameEdits(before.names, trimmed(draft.names));
       const sku = draft.sku.trim();
       const prices = changedPrices(before.prices, draft.prices);
+      const slots = slotBodies(draft, lists);
       const edit = {
         ...(prices ? { prices } : {}),
-        ...(sku && sku !== (before.sku ?? "") ? { sku } : {}),
+        ...(sku && sku !== before.sku ? { sku } : {}),
         ...(hasEdits(names) ? { names } : {}),
-        ...Object.fromEntries(
-          Object.entries(slotOperations(before, draft)).filter(
-            ([, value]) => value !== undefined,
-          ),
-        ),
+        ...(JSON.stringify(slots) === JSON.stringify(slotBodies(before, lists))
+          ? {}
+          : { slots }),
       };
       return Object.keys(edit).length ? [{ id: draft.id, ...edit }] : [];
     }),
-    delete: saved.flatMap(({ id }) => (kept.has(id) ? [] : [id])),
+    delete: saved.flatMap(({ id }) => (id && !kept.has(id) ? [id] : [])),
   } satisfies ProductModel.bundleVariantOperations;
   return hasEdits(operations) ? operations : undefined;
 }
 
-export const createdVariants = (drafts: VariantDraft[]) =>
-  variantOperations([], drafts)?.create ?? [];
+export const createdVariants = (drafts: VariantDraft[], lists: PriceList[]) =>
+  variantOperations([], drafts, lists)?.create ?? [];
 
 export type FieldErrors = Record<string, { message: string }>;
 
@@ -350,11 +330,52 @@ const firstIssue = (
 const nameProblem = (name: string) => firstIssue(variantName.validate(name));
 const skuProblem = (text: string) => firstIssue(skuRule.validate(text));
 
+export const uncharged = (
+  slot: SlotDraft,
+  option: OptionDraft,
+  sold: PriceList[],
+) =>
+  costsMore(slot, option, sold)
+    ? sold.filter((list) => priceIn(option.surcharges, list) === undefined)
+    : [];
+
+function surchargesProblem(
+  { prices, slots }: VariantDraft,
+  lists: PriceList[],
+) {
+  const sold = soldLists(prices, lists);
+  for (const slot of slots) {
+    for (const option of slot.options) {
+      const missing = uncharged(slot, option, sold);
+      if (missing.length) {
+        return `Set the extra for ${option.name} in ${formatList(missing.map(listLabel))} too: 0 where it is included.`;
+      }
+      if (!isChoice(slot)) {
+        continue;
+      }
+      const twoAmounts = sold.find(
+        (list) => amountsIn(option.surcharges, list).size > 1,
+      );
+      if (twoAmounts) {
+        return `Set one extra for ${option.name} in ${listLabel(twoAmounts)}: these stores share their prices.`;
+      }
+      const amounts = sold.flatMap(
+        (list) => priceIn(option.surcharges, list) ?? [],
+      );
+      if (!amounts.every(validAmount)) {
+        return `The extra for ${option.name} is out of range.`;
+      }
+    }
+  }
+  return "";
+}
+
 function variantFieldErrors(
   draft: VariantDraft,
   live: languageCode[],
   taken: Set<string>,
   saved: SavedVariant[],
+  lists: PriceList[],
 ) {
   const names = live.map((code) => {
     const name = draft.names[code]?.trim() ?? "";
@@ -376,6 +397,7 @@ function variantFieldErrors(
       pricesValid(draft.prices) ? "" : "Set a price in at least one store.",
     ],
     ["slots", draft.slots.length ? "" : "Add an item to this variant."],
+    ["surcharges", surchargesProblem(draft, lists)],
     [
       "sku",
       (sku && skuProblem(sku)) ||
@@ -390,12 +412,13 @@ function variantFieldErrors(
 export function variantErrors(
   drafts: VariantDraft[],
   live: languageCode[],
+  lists: PriceList[],
   saved: SavedVariant[] = [],
 ): FieldErrors {
   const taken = new Set<string>();
   return Object.fromEntries(
     drafts.flatMap((draft, index) =>
-      variantFieldErrors(draft, live, taken, saved).flatMap(
+      variantFieldErrors(draft, live, taken, saved, lists).flatMap(
         ([field, message]) =>
           message ? [[`variants[${index}].${field}`, { message }]] : [],
       ),

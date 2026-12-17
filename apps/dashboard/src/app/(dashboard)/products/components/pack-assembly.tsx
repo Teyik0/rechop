@@ -66,15 +66,6 @@ const MODES = {
 
 type Mode = keyof typeof MODES;
 
-const send = (
-  mode: Mode,
-  variantId: string,
-  body: InventoryModel.assembleBody,
-) =>
-  mode === "assemble"
-    ? api.inventories.assembly({ variantId }).post(body)
-    : api.inventories.disassembly({ variantId }).post(body);
-
 const leftTone = (left: number, { perPack, lowStockAt }: Ingredient) => {
   if (left < perPack) {
     return "text-destructive";
@@ -224,10 +215,12 @@ function RecipeForm({
     }
     setBusy(true);
     try {
-      const { data: stock, error: refused } = await send(mode, variantId, {
-        quantity,
-        locationId: recipe.locationId,
-      });
+      const { data: stock, error: refused } = await api.inventories
+        .assembly({ variantId })
+        .post({
+          quantity: text.sign * quantity,
+          locationId: recipe.locationId,
+        });
       if (refused) {
         toastProblem(refused.value);
         return;

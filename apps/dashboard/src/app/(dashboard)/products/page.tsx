@@ -26,7 +26,6 @@ export const route = defineRoute("/(dashboard)/products/")
       categories: picked,
       status,
       stock,
-      bundleOnly,
       kind,
       assortment,
     } = listQuery(query);
@@ -56,7 +55,6 @@ export const route = defineRoute("/(dashboard)/products/")
         status,
         kind,
         stock,
-        bundleOnly,
         storeId: listed.storeId,
         assortment: listed.assortment,
       };

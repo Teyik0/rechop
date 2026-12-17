@@ -24,6 +24,7 @@ import {
   mockUtapi,
   named,
   randomLowerString,
+  sentSlots,
   shippingAddress,
   shopOrigin,
   translated,
@@ -100,11 +101,14 @@ const packBody = (
       slots: [
         {
           quantity: 2,
-          options: [{ variantId: a.id }, { variantId: b.id, priceDelta: 150 }],
+          options: [
+            { variantId: a.id },
+            { variantId: b.id, surcharges: priced(150) },
+          ],
         },
         {
           quantity: 1,
-          options: [{ collectionId, priceDelta: 50 }],
+          options: [{ collectionId, surcharges: priced(50) }],
         },
         { quantity: 1, options: [{ inventoryId: box.id }] },
       ],
@@ -228,18 +232,18 @@ describe.concurrent("cart choices", () => {
               quantity: 1,
               name: expect.any(String),
               variantName: null,
-              priceDelta: 0,
+              surcharge: 0,
             },
             expect.objectContaining({
               optionId: setup.options.b,
               quantity: 1,
-              priceDelta: 150,
+              surcharge: 150,
             }),
             expect.objectContaining({
               slotId: setup.slots.second.id,
               optionId: setup.options.picks,
               variantId: setup.m1.id,
-              priceDelta: 50,
+              surcharge: 50,
             }),
           ]),
         },
@@ -455,14 +459,11 @@ describe.concurrent("cart choices", () => {
             update: [
               {
                 id: setup.variant.id,
-                slots: {
-                  update: [
-                    {
-                      id: setup.slots.first.id,
-                      options: { delete: [setup.options.b] },
-                    },
-                  ],
-                },
+                slots: sentSlots(setup.variant).map((slot) =>
+                  slot.id === setup.slots.first.id
+                    ? { ...slot, options: [{ variantId: setup.a.id }] }
+                    : slot,
+                ),
               },
             ],
           },
@@ -657,15 +658,14 @@ describe.concurrent("cart choices", () => {
             update: [
               {
                 id: setup.variant.id,
-                slots: {
-                  update: [
-                    {
-                      id: setup.slots.first.id,
-                      options: { delete: [setup.options.b] },
-                    },
-                  ],
-                  delete: [setup.slots.second.id],
-                },
+                slots: sentSlots(setup.variant).flatMap((slot) => {
+                  if (slot.id === setup.slots.second.id) {
+                    return [];
+                  }
+                  return slot.id === setup.slots.first.id
+                    ? [{ ...slot, options: [{ variantId: setup.a.id }] }]
+                    : [slot];
+                }),
               },
             ],
           },

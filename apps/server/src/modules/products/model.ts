@@ -20,8 +20,13 @@ import {
   translationEdits,
   translationList,
 } from "../locales/model";
-import { MAX_PRICE } from "../price-lists/constants";
-import { currency, priceEdits, priceMap, prices } from "../price-lists/model";
+import {
+  currency,
+  priceEdits,
+  priceMap,
+  prices,
+  surcharges,
+} from "../price-lists/model";
 import {
   imageResult,
   MAX_ATTRIBUTES,
@@ -44,11 +49,6 @@ export const MAX_SLOT_OPTIONS = 20;
 export const MAX_PICKABLE_VARIANTS = 100;
 export const INLINE_PICKS = 12;
 const MAX_DESCRIPTION = 5000;
-
-const bundleOnly = t.Boolean({
-  description:
-    "Sold only inside packs: hidden from the store and refused alone in the cart.",
-});
 
 const productName = t.String({
   pattern: `^(?!new$)${WORD}(?: ${WORD})*$`,
@@ -189,12 +189,6 @@ export const getQuery = t.ObjectClosed({
         "low or out keeps the products at that stock level: the level of the store in storeId, among the products it sells, or of every location without storeId. untracked keeps those that count no stock, always available.",
     }),
   ),
-  bundleOnly: t.Optional(
-    t.Union([t.Literal("some"), t.Literal("unsold")], {
-      description:
-        "Admins only. some: products with a variant sold only inside packs. unsold: products with such a variant that no published pack holds.",
-    }),
-  ),
   storeId: t.Optional(
     t.String({
       format: "uuid",
@@ -276,7 +270,6 @@ export const facetsQuery = t.Pick(
     "status",
     "kind",
     "stock",
-    "bundleOnly",
     "storeId",
     "assortment",
   ],
@@ -343,7 +336,6 @@ export const variantCreate = t.ObjectClosed({
   sku: t.Optional(variantSku),
   attributeValueIds: t.Array(uuid, { maxItems: MAX_ATTRIBUTES }),
   stock: variantStock,
-  bundleOnly: t.Optional(bundleOnly),
 });
 
 const variantEdit = t.Edit({
@@ -351,7 +343,6 @@ const variantEdit = t.Edit({
   sku: t.Optional(variantSku),
   attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
   stock: t.Optional(variantStock),
-  bundleOnly: t.Optional(bundleOnly),
 });
 
 export const singleVariantOperations = t.CrudOperations(
@@ -366,21 +357,16 @@ export type singleVariantOperations = UnwrapSchema<
 
 const slotQuantity = t.Integer({ minimum: 1, maximum: MAX_SLOT_QUANTITY });
 
-const priceDelta = t.Integer({
-  minimum: 0,
-  maximum: MAX_PRICE,
-  description:
-    "Added to the pack price for each item of the slot the customer takes from this option, in the smallest unit of the currency of the pack's price lists: a pack that carries one is priced in lists of a single currency. 0 when omitted.",
-});
+const optionSurcharges = { surcharges: t.Optional(surcharges) };
 
 export const slotOption = t.Union([
-  t.ObjectClosed({ variantId: uuid, priceDelta: t.Optional(priceDelta) }),
-  t.ObjectClosed({ inventoryId: uuid, priceDelta: t.Optional(priceDelta) }),
+  t.ObjectClosed({ variantId: uuid, ...optionSurcharges }),
+  t.ObjectClosed({ inventoryId: uuid, ...optionSurcharges }),
   t.ObjectClosed(
-    { collectionId: uuid, priceDelta: t.Optional(priceDelta) },
+    { collectionId: uuid, ...optionSurcharges },
     {
       description:
-        "Any variant of the published single products of this collection, bundleOnly ones included.",
+        "Any variant of the published single products of this collection, even one the store does not sell alone.",
     },
   ),
 ]);
@@ -393,37 +379,34 @@ const slotOptions = t.Array(slotOption, {
     "What the customer may put in the slot, each target once: a variant of a single product, a stock such as a gift box, or a collection. One variant or stock alone makes a fixed slot; more options, or a collection, let the customer choose.",
 });
 
-const slotCreate = t.ObjectClosed({
-  quantity: slotQuantity,
-  options: slotOptions,
-});
+const slotFields = { quantity: slotQuantity, options: slotOptions };
 
-export const optionOperations = t.CrudOperations(
-  "Option",
-  slotOption,
-  t.Edit({ priceDelta: t.Optional(priceDelta) }),
-  MAX_SLOT_OPTIONS,
-  `A slot keeps 1 to ${MAX_SLOT_OPTIONS} options, each target once. An update changes only priceDelta: to change what an option holds, delete it and create another.`,
-);
-export type optionOperations = UnwrapSchema<typeof optionOperations>;
+const slotWrite = t.ObjectClosed({ id: t.Optional(uuid), ...slotFields });
+export type slotWrite = UnwrapSchema<typeof slotWrite>;
 
-export const slotOperations = t.CrudOperations(
-  "Slot",
-  slotCreate,
-  t.Edit({
-    quantity: t.Optional(slotQuantity),
-    options: t.Optional(optionOperations),
+const slotIds = (slots: { id?: string }[]) =>
+  slots.flatMap(({ id }) => id ?? []);
+
+const bundleContents = t.Refine(
+  t.Array(slotWrite, {
+    minItems: 1,
+    maxItems: MAX_BUNDLE_SLOTS,
+    description:
+      "The whole content of the pack variant, its slots in display order: a slot or an option left out is removed. Send back each slot to keep with its id from get_product, and a new one without id. An option is recognized by what it holds, and a new one shows after the ones already there.",
   }),
-  MAX_BUNDLE_SLOTS,
-  "A pack variant keeps at least one slot.",
+  (slots) => !repeated(slotIds(slots)),
+  (slots) => `Slot ${repeated(slotIds(slots))} is sent twice: send it once.`,
 );
-export type slotOperations = UnwrapSchema<typeof slotOperations>;
 
 export const bundleVariantCreate = t.ObjectClosed({
   prices,
   sku: t.Optional(variantSku),
   names: textTranslations(nameLowerPatternWithNumber),
-  slots: t.Array(slotCreate, { minItems: 1, maxItems: MAX_BUNDLE_SLOTS }),
+  slots: t.Array(t.ObjectClosed(slotFields), {
+    minItems: 1,
+    maxItems: MAX_BUNDLE_SLOTS,
+    description: "In display order.",
+  }),
 });
 export type bundleVariantCreate = UnwrapSchema<typeof bundleVariantCreate>;
 
@@ -431,15 +414,7 @@ const bundleVariantEdit = t.Edit({
   prices: t.Optional(priceEdits),
   sku: t.Optional(variantSku),
   names: t.Optional(textEdits(nameLowerPatternWithNumber)),
-  slots: t.Optional(slotOperations),
-  slotIds: t.Optional(
-    t.Array(uuid, {
-      uniqueItems: true,
-      maxItems: MAX_BUNDLE_SLOTS,
-      description:
-        "The display order, replaced whole: every slot the variant keeps after slots.delete, each once. Slots created in the same edit go after them, in the order sent.",
-    }),
-  ),
+  slots: t.Optional(bundleContents),
 });
 
 export const bundleVariantOperations = t.CrudOperations(
@@ -457,7 +432,7 @@ export const variantOperations = t.CrudOperations(
   t.Union([variantCreate, bundleVariantCreate]),
   t.Union([variantEdit, bundleVariantEdit]),
   MAX_OPERATIONS,
-  "A single product's variants take attributeValueIds, stock and bundleOnly; a pack's take names and slots.",
+  "A single product's variants take attributeValueIds and stock; a pack's take names and slots.",
 );
 export type variantOperations = UnwrapSchema<typeof variantOperations>;
 
@@ -679,13 +654,6 @@ export const productListItem = t.ObjectClosed({
         "Highest price the price list of the store in storeId gives this product; null without storeId, or when the list prices none of its variants.",
     }),
   ),
-  bundleOnlyCount: t.Integer({
-    description: "Variants sold only inside packs.",
-  }),
-  unsoldCount: t.Integer({
-    description:
-      "Variants sold only inside packs that no published pack holds: nobody can buy them.",
-  }),
 });
 export type productListItem = UnwrapSchema<typeof productListItem>;
 
@@ -730,10 +698,9 @@ const variantResult = t.ObjectClosed({
     }),
   ),
   attributeValues: variantValues(translated),
-  bundleOnly,
   bundles: t.ArrayUnbounded(holder, {
     description:
-      "Packs holding this variant, in any status: those naming it in a slot, and those offering a collection of its product while the product is published. A bundleOnly variant that no PUBLISHED pack holds cannot be bought.",
+      "Packs holding this variant, in any status: those naming it in a slot, and those offering a collection of its product while the product is published. A variant without a price in a store is sold there only inside the packs listed here that it sells.",
   }),
 });
 
@@ -789,70 +756,79 @@ const shopPick = t.ObjectClosed({
   stockState,
 });
 
-const optionPrice = { priceDelta: t.Integer() };
+const adminSurcharge = {
+  surcharges: t.Record(t.String({ format: "uuid" }), t.Integer(), {
+    description:
+      "Added to the pack price for each item taken from this option, by store id; empty when it costs nothing more anywhere.",
+  }),
+};
+const shopSurcharge = {
+  surcharge: t.Integer({
+    description:
+      "Added to the pack price for each item taken from this option, in the store's currency.",
+  }),
+};
 
 const adminComponent = t.ObjectClosed({
   id: uuid,
   ...adminPick.properties,
-  ...optionPrice,
+  ...adminSurcharge,
 });
 const shopComponent = t.ObjectClosed({
   id: uuid,
   ...shopPick.properties,
-  ...optionPrice,
+  ...shopSurcharge,
 });
 
 const stockOption = t.ObjectClosed({
   id: uuid,
   inventoryId: uuid,
   inventoryName: t.String(),
-  ...optionPrice,
+  ...adminSurcharge,
   stockState,
 });
 
 const publicStockOption = t.ObjectClosed(
-  { id: uuid, name: t.String(), ...optionPrice, stockState },
+  { id: uuid, name: t.String(), ...shopSurcharge, stockState },
   {
     description:
       "A stock such as a gift box, by the name the order lines show.",
   },
 );
 
-const cheapestDescription =
-  "The price of the cheapest variant the customer may pick, over the whole collection";
-
-const adminCheapest = t.Record(t.String({ format: "uuid" }), t.Integer(), {
-  description: `${cheapestDescription}, by store id; a store missing here prices none of them.`,
-});
-const shopCheapest = t.Nullable(
-  t.Integer({
-    description: `${cheapestDescription}; null when none is eligible or priced in this store.`,
-  }),
-);
-
-const collectionOption = <
+const collectionFields = <
   T extends Text,
   P extends typeof adminPick | typeof shopPick,
-  C extends typeof adminCheapest | typeof shopCheapest,
 >(
   text: T,
   pick: P,
-  cheapest: C,
-) =>
-  t.ObjectClosed(
-    {
-      id: uuid,
-      collectionId: uuid,
-      collectionName: text,
-      ...optionPrice,
-      cheapestPrice: cheapest,
-      variants: t.Array(pick, {
-        maxItems: INLINE_PICKS,
-        description: `What the customer may pick: the variants of the published single products of the collection, bundle-only ones included, those in stock first, then in collection order, the first ${INLINE_PICKS} only: page through all of them with GET /products/{id}/picks/{optionId} (list_option_picks).`,
-      }),
-    },
-    { description: "Any variant of a collection." },
-  );
+) => ({
+  id: uuid,
+  collectionId: uuid,
+  collectionName: text,
+  variants: t.Array(pick, {
+    maxItems: INLINE_PICKS,
+    description: `What the customer may pick: the variants of the published single products of the collection, those in stock first, then in collection order, the first ${INLINE_PICKS} only: page through all of them with GET /products/{id}/picks/{optionId} (list_option_picks).`,
+  }),
+});
+
+const anyOfCollection = { description: "Any variant of a collection." };
+
+const adminCollection = t.ObjectClosed(
+  {
+    ...collectionFields(translated, adminPick),
+    ...adminSurcharge,
+    cheapestPrice: t.Record(t.String({ format: "uuid" }), t.Integer(), {
+      description:
+        "The price of the cheapest variant the customer may pick, over the whole collection, by store id; a store missing here prices none of them.",
+    }),
+  },
+  anyOfCollection,
+);
+const shopCollection = t.ObjectClosed(
+  { ...collectionFields(t.String(), shopPick), ...shopSurcharge },
+  anyOfCollection,
+);
 
 const picksPage = <P extends typeof adminPick | typeof shopPick>(pick: P) =>
   t.ObjectClosed({
@@ -941,13 +917,13 @@ const bundleSlots = <O extends Parameters<typeof t.ArrayUnbounded>[0]>(
     t.ObjectClosed({
       id: uuid,
       quantity: t.Integer(),
-      position: t.Integer(),
       options: t.ArrayUnbounded(options),
     }),
+    { description: "In display order." },
   );
 
 const fromPriceDescription =
-  "The lowest price the customer can pay: price plus, for each slot, its cheapest priceDelta times its quantity";
+  "The lowest price the customer can pay: price plus, for each slot, its cheapest surcharge times its quantity";
 const valueDescription =
   "What the contents cost bought apart: each component price times its slot quantity, the cheapest one a slot offers. Unknown when a slot has no component priced in the store. Read only";
 
@@ -975,13 +951,7 @@ const bundleVariantResult = t.ObjectClosed({
     description: `${valueDescription}, by store id, for each store that prices the pack and every one of its slots.`,
   }),
   names: translated,
-  slots: bundleSlots(
-    t.Union([
-      adminComponent,
-      stockOption,
-      collectionOption(translated, adminPick, adminCheapest),
-    ]),
-  ),
+  slots: bundleSlots(t.Union([adminComponent, stockOption, adminCollection])),
 });
 
 export const bundleResult = t.ObjectClosed({
@@ -1017,13 +987,8 @@ const shopPrices = {
 };
 
 export const publicListItem = t.ObjectClosed({
-  ...t.Omit(productListItem, [
-    ...STOCK_COUNTS,
-    "lowestStock",
-    "bundleOnlyCount",
-    "unsoldCount",
-    "carried",
-  ]).properties,
+  ...t.Omit(productListItem, [...STOCK_COUNTS, "lowestStock", "carried"])
+    .properties,
   stockState,
   ...shopPrices,
 });
@@ -1057,7 +1022,6 @@ export const publicSingleResult = t.ObjectClosed({
         "available",
         "stock",
         "attributeValues",
-        "bundleOnly",
         "bundles",
       ]).properties,
       ...shopVariantPrice,
@@ -1065,7 +1029,7 @@ export const publicSingleResult = t.ObjectClosed({
     }),
     {
       description:
-        "Variants this store sells on their own, at its prices. Empty when the product is sold only inside the packs in bundles.",
+        "Variants this store sells on their own, at its prices. A variant without a price here is left out; empty when the product is sold only inside the packs in bundles.",
     },
   ),
   bundles: t.ArrayUnbounded(
@@ -1099,11 +1063,7 @@ export const publicBundleResult = t.ObjectClosed({
       value: t.Nullable(t.Integer({ description: `${valueDescription}.` })),
       name: t.String(),
       slots: bundleSlots(
-        t.Union([
-          shopComponent,
-          publicStockOption,
-          collectionOption(t.String(), shopPick, shopCheapest),
-        ]),
+        t.Union([shopComponent, publicStockOption, shopCollection]),
       ),
     }),
     { description: "Pack variants this store sells, at its prices." },

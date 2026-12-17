@@ -61,6 +61,7 @@ import {
   priceListListingDrift,
   reservedDrift,
   storeStockDrift,
+  surchargeDrift,
   unusedPriceListDrift,
   usageDrift,
 } from "./drift";
@@ -1054,10 +1055,30 @@ export const createLinkedVariant = async (
   });
 };
 
+export const sentSlots = ({
+  slots,
+}: ProductModel.bundleResult["variants"][number]): ProductModel.slotWrite[] =>
+  slots.map(({ id, quantity, options }) => ({
+    id,
+    quantity,
+    options: options.map((option) => {
+      const surcharges = Object.entries(option.surcharges).map(
+        ([storeId, amount]) => ({ storeId, amount }),
+      );
+      if ("variantId" in option) {
+        return { variantId: option.variantId, surcharges };
+      }
+      return "inventoryId" in option
+        ? { inventoryId: option.inventoryId, surcharges }
+        : { collectionId: option.collectionId, surcharges };
+    }),
+  }));
+
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
   expect(await priceListListingDrift(testDb)).toEqual([]);
   expect(await unusedPriceListDrift(testDb)).toEqual([]);
+  expect(await surchargeDrift(testDb)).toEqual([]);
   expect(await levelDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);

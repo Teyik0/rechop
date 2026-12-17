@@ -45,6 +45,7 @@ import {
 } from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
 import { stockLocation } from "../locations/helpers/queries";
+import { sharedUpdates, storeLists } from "../price-lists/helpers/prices";
 import { lockPricedStores, storePricing } from "../price-lists/helpers/queries";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { referenced, uploadFileErrStatus } from "../shared";
@@ -78,6 +79,7 @@ import {
   bundlesOf,
   linkedProducts,
   lockSinglePatch,
+  packedProducts,
   packsHoldingStock,
 } from "./helpers/bundles";
 import { collectionPacks, offeredBy, offersMoved } from "./helpers/choice";
@@ -95,7 +97,6 @@ import { publicProduct } from "./helpers/public";
 import { productPurge, renamed } from "./helpers/purge";
 import type { ShopRef } from "./helpers/queries";
 import {
-  bundleOnlyCounts,
   bySlug,
   find,
   joinStock,
@@ -223,7 +224,6 @@ export const productService = {
             pieces: sql<
               number | null
             >`(select min(${pieces.total}) from ${pieces})`,
-            ...bundleOnlyCounts(!shelf),
             ...(live
               ? { ...shelfColumns, carried: sql<boolean | null>`null` }
               : storePrices(store)),
@@ -595,6 +595,7 @@ export const productService = {
       inventories = [],
       locationId: namedLocation,
     } = body;
+    const id = Bun.randomUUIDv7();
     const texts = createdTranslations(translations);
     const rejected = await withTenant(organizationId, async (tx) => {
       const category = await readCategory(tx, categoryId);
@@ -615,6 +616,11 @@ export const productService = {
           category,
           categoryChanged: true,
           requestedStatus,
+          inPack: (
+            await packedProducts(tx, [
+              { id, collections: { add: collectionIds } },
+            ])
+          ).has(id),
           vOps: { create: variants },
         });
       if (invalid) {
@@ -634,7 +640,6 @@ export const productService = {
       return uploadFileErrStatus(error);
     }
 
-    const id = Bun.randomUUIDv7();
     let freed: string[] = [];
     let choicePacks: string[] = [];
     const offered = collectionIds ?? [];
@@ -766,7 +771,7 @@ export const productService = {
     const linked = linkedBy(vOps);
     const texts = editedTranslations(current.translations, translations);
     const edited = translations && texts;
-    const { category, missing, packs } = await withTenant(
+    const { category, missing, packs, inPack, lists } = await withTenant(
       organizationId,
       async (tx) => {
         const read = categoryChanged
@@ -787,6 +792,8 @@ export const productService = {
             tx,
             current.variants.map((variant) => variant.id),
           ),
+          lists: await storeLists(tx),
+          inPack: (await packedProducts(tx, [{ id, collections }])).has(id),
         };
       },
     );
@@ -829,7 +836,8 @@ export const productService = {
       category,
       categoryChanged,
       requestedStatus,
-      vOps,
+      inPack,
+      vOps: vOps && { ...vOps, update: sharedUpdates(vOps.update, lists) },
     });
     const invalid = invalidChange ?? validateStock(current, stockOps, vOps);
     if (invalid) {

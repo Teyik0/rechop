@@ -9,11 +9,13 @@ export function validateChange({
   category,
   categoryChanged,
   requestedStatus,
+  inPack = false,
   vOps,
   label,
 }: {
   category: VariantCategory;
   categoryChanged: boolean;
+  inPack?: boolean;
   label?: string;
   product: {
     status: ProductModel.productStatus;
@@ -49,6 +51,7 @@ export function validateChange({
   }
   return validatePublish({
     variants,
+    inPack,
     categoryHasAttributes: category.attributes.length > 0,
     label,
   });

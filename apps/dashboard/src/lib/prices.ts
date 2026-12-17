@@ -77,8 +77,11 @@ export const pricesValid = (prices: Prices) => {
   return values.length > 0 && values.every(validAmount);
 };
 
-export const priceIn = (prices: Prices, { storeIds }: PriceList) =>
-  storeIds.flatMap((id) => prices[id] ?? [])[0];
+export const amountsIn = (prices: Prices, { storeIds }: PriceList) =>
+  new Set(storeIds.flatMap((id) => prices[id] ?? []));
+
+export const priceIn = (prices: Prices, list: PriceList) =>
+  [...amountsIn(prices, list)][0];
 
 export const withPrice = (
   prices: Prices,
