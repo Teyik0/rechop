@@ -31,6 +31,7 @@ import {
   LogOutIcon,
   MapPinIcon,
   MoonIcon,
+  PackageIcon,
   ReceiptTextIcon,
   SunIcon,
   TicketPercentIcon,
@@ -49,6 +50,7 @@ import { useTheme } from "./theme";
 const NAV = [
   { title: "Dashboard", to: "/", icon: ChartSplineIcon },
   { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
+  { title: "Parcels", to: "/parcels", icon: PackageIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
   { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
   { title: "Locations", to: "/locations", icon: MapPinIcon },

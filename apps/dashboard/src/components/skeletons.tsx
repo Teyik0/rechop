@@ -18,6 +18,24 @@ export function StatsSkeleton() {
   );
 }
 
+export function RowsSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="bg-card divide-y overflow-hidden rounded-xl border"
+    >
+      {ROWS.map((key) => (
+        <div className="flex items-center gap-3 px-4 py-3" key={key}>
+          <Skeleton className="size-9 shrink-0" />
+          <Skeleton className="h-4 flex-1" />
+          <Skeleton className="hidden h-4 w-24 sm:block" />
+          <Skeleton className="h-4 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function TableSkeleton() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-3">
@@ -25,16 +43,7 @@ export function TableSkeleton() {
         <Skeleton className="h-8 w-full sm:w-72" />
         <Skeleton className="h-8 w-48" />
       </div>
-      <div className="bg-card divide-y overflow-hidden rounded-xl border">
-        {ROWS.map((key) => (
-          <div className="flex items-center gap-3 px-4 py-3" key={key}>
-            <Skeleton className="size-9 shrink-0" />
-            <Skeleton className="h-4 flex-1" />
-            <Skeleton className="hidden h-4 w-24 sm:block" />
-            <Skeleton className="h-4 w-16" />
-          </div>
-        ))}
-      </div>
+      <RowsSkeleton />
     </div>
   );
 }

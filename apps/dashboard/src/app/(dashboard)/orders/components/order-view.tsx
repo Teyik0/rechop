@@ -20,7 +20,7 @@ import {
 } from "@rechop/ui/components/card";
 import { Link } from "@teyik0/furin/link";
 import { CheckIcon, ExternalLinkIcon, XIcon } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { ROW_LINK } from "../../../../components/row-link";
@@ -33,44 +33,23 @@ import {
 } from "../../../../lib/format";
 import { SHIPPING_STATUSES } from "../constants";
 import { Copyable } from "./copyable";
-import type { Refusal } from "./move-parcel";
 import { Parcels } from "./order-parcels";
 import { OrderStatusBadge, ShippingState } from "./order-status";
+import { ShippingAddress } from "./shipping-address";
+import { useOrder } from "./use-order";
 
 type Order = OrderModel.orderResult;
 
-const regions = new Intl.DisplayNames(["en"], { type: "region" });
-const COUNTRY_CODE = /^[A-Z]{2}$/u;
-const countryName = (code: string) =>
-  COUNTRY_CODE.test(code) ? regions.of(code) : code;
-
-const lastChange = ({ fulfillments, updatedAt }: Order) =>
-  Math.max(
-    ...[updatedAt, ...fulfillments.map((parcel) => parcel.updatedAt)].map(
-      (date) => new Date(date).getTime(),
-    ),
-  );
-
-const aboutOf = ({ fulfillments, number }: Order, fulfillmentId: string) =>
-  fulfillments.length > 1
-    ? `Parcel ${fulfillments.findIndex(({ id }) => id === fulfillmentId) + 1} of order #${number}`
-    : `Order #${number}`;
-
-function useLatestOrder(initial: Order) {
-  const [order, setOrder] = useState(initial);
-  const [loaded, setLoaded] = useState(initial);
-  if (initial !== loaded) {
-    setLoaded(initial);
-    if (lastChange(initial) >= lastChange(order)) {
-      setOrder(initial);
-    }
-  }
-  return [order, setOrder] as const;
-}
-
 export function OrderView({ initial }: { initial: Order }) {
-  const [order, setOrder] = useLatestOrder(initial);
-  const [pending, startTransition] = useTransition();
+  const { advance, order, pending, refused, setOrder, startTransition } =
+    useOrder(initial, {
+      reload: async (show) => {
+        const { data } = await api.orders({ id: initial.id }).get();
+        if (data) {
+          show(data);
+        }
+      },
+    });
   const next = OrderModel.NEXT_STATUSES[order.status];
 
   const updateStatus = (
@@ -87,40 +66,6 @@ export function OrderView({ initial }: { initial: Order }) {
       }
       setOrder(data);
       toast.success(done);
-    });
-
-  const refused = ({ status, value }: Refusal) => {
-    if (status === 404) {
-      toast.error(
-        "This parcel has changed since you opened it. Here is the order now.",
-      );
-    } else {
-      toastProblem(value);
-    }
-    startTransition(async () => {
-      const { data } = await api.orders({ id: order.id }).get();
-      if (data) {
-        setOrder(data);
-      }
-    });
-  };
-
-  const advance = (
-    fulfillmentId: string,
-    body: OrderModel.fulfillmentStep,
-    done: string,
-  ) =>
-    startTransition(async () => {
-      const { data, error } = await api
-        .orders({ id: order.id })
-        .fulfillments({ fulfillmentId })
-        .patch(body);
-      if (error) {
-        refused(error);
-        return;
-      }
-      setOrder(data);
-      toast.success(`${aboutOf(data, fulfillmentId)} ${done}`);
     });
 
   return (
@@ -218,28 +163,7 @@ export function OrderView({ initial }: { initial: Order }) {
               <CardTitle>Ship To</CardTitle>
             </CardHeader>
             <CardContent>
-              {order.shippingAddress ? (
-                <address className="leading-relaxed not-italic">
-                  {order.shippingAddress.name}
-                  <br />
-                  {order.shippingAddress.line1}
-                  {order.shippingAddress.line2 ? (
-                    <>
-                      <br />
-                      {order.shippingAddress.line2}
-                    </>
-                  ) : null}
-                  <br />
-                  {order.shippingAddress.postalCode}{" "}
-                  {order.shippingAddress.city}
-                  <br />
-                  <span className="text-muted-foreground">
-                    {countryName(order.shippingAddress.country)}
-                  </span>
-                </address>
-              ) : (
-                <span className="text-muted-foreground">No address</span>
-              )}
+              <ShippingAddress address={order.shippingAddress} />
             </CardContent>
           </Card>
 
