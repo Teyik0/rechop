@@ -12,12 +12,8 @@ import {
   DialogTrigger,
 } from "@rechop/ui/components/dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  MENU_CONTENT,
   MENU_ITEM,
 } from "@rechop/ui/components/dropdown-menu";
 import {
@@ -64,7 +60,6 @@ import {
   ArrowRightIcon,
   DropletIcon,
   HashIcon,
-  MapPinIcon,
   PencilIcon,
   PlusIcon,
   RulerIcon,
@@ -86,6 +81,7 @@ import {
   useQueryState,
 } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
+import { LocationFilter } from "../../../../components/location-filter";
 import { Stats } from "../../../../components/stats";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
@@ -899,52 +895,6 @@ function OwnerFilter({ facets, state: [current, update] }: StocksState) {
   );
 }
 
-function LocationFilter({
-  state: [current, update],
-}: Pick<StocksState, "state">) {
-  const { data: locations = [] } = useQuery(api.locations.get.live());
-  if (locations.length < 2 && !current.locationId) {
-    return null;
-  }
-  const picked = locations.find(({ id }) => id === current.locationId);
-  const text = current.locationId ? "Deleted Location" : "All Locations";
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            aria-label={`Location: ${picked?.name ?? text}`}
-            className="max-w-56"
-            variant="outline"
-          />
-        }
-      >
-        <MapPinIcon data-icon="inline-start" />
-        <span className="truncate">{picked?.name ?? text}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className={MENU_CONTENT}>
-        <FilterGroup>
-          <DropdownMenuRadioGroup
-            onValueChange={(value: string) =>
-              update({ locationId: value === "all" ? undefined : value })
-            }
-            value={current.locationId ?? "all"}
-          >
-            <DropdownMenuRadioItem className={MENU_ITEM} value="all">
-              All Locations
-            </DropdownMenuRadioItem>
-            {locations.map(({ id, name }) => (
-              <DropdownMenuRadioItem className={MENU_ITEM} key={id} value={id}>
-                <span className="truncate">{name}</span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </FilterGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 function EmptyText({
   listed: { locationId, name, owner, sale, state },
 }: {
@@ -974,7 +924,10 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
         placeholder="Search stocks…"
         value={current.name}
       />
-      <LocationFilter state={[current, update]} />
+      <LocationFilter
+        onChange={(locationId) => update({ locationId })}
+        value={current.locationId}
+      />
       <ToggleGroup
         aria-label="Level"
         className="bg-muted p-0.5"
