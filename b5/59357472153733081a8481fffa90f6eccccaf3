@@ -1,0 +1,85 @@
+apps/server/src/modules/mcp/instructions.ts
+  s_9bb739155ab4df::t_e051c8fc616121 15,19,34
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_9bb739155ab4df::t_7d352a93b4fd48 36,92-99,106,119,189
+  s_9bb739155ab4df::t_5aa83e595d4fba 54-58,100-105,107,123,186-188,190-192
+apps/server/src/modules/orders/model.ts
+  s_9bb739155ab4df::t_bea73dc3663424 8-13,106,152,260-277,394
+lint/derived-data-writers.grit
+  s_9bb739155ab4df::t_47a9c32a2f6b12 61-72
+apps/dashboard/src/app/(dashboard)/orders/[id]/page.tsx
+  s_9bb739155ab4df::t_13a145c1ed2d37 12-15,22-23
+  s_9bb739155ab4df::t_feef9fd7d70315 24
+apps/server/src/modules/orders/helpers/advance.ts
+  s_9bb739155ab4df::t_47a9c32a2f6b12 2-3,15,23-30,40
+  s_9bb739155ab4df::t_fcc9a78938317f 64-68
+apps/dashboard/src/app/(dashboard)/orders/components/move-parcel.tsx
+  s_9bb739155ab4df::t_09c3ca68ab5aea 142-143,213,217,223
+  s_9bb739155ab4df::t_13a145c1ed2d37 122
+  s_9bb739155ab4df::t_130813bd14ef51 139-141
+  s_9bb739155ab4df::t_7d352a93b4fd48 31,40-44,57,76,90,97,127
+  s_9bb739155ab4df::t_5aa83e595d4fba 1-30,32-39,45-56,58-75,77-89,91-96,98-121,123-126,128-138,144-212,214-216,218-222,224-262
+apps/server/src/modules/orders/errors.ts
+  s_9bb739155ab4df::t_7d352a93b4fd48 20
+  s_9bb739155ab4df::t_bea73dc3663424 3-4,19,42-95
+  s_9bb739155ab4df::t_1fc2175eb9af8f 96
+apps/server/tests/orders/moves.test.ts
+  s_9bb739155ab4df::t_80bc2393b8e31a 1-102,104-125,127-134,136-224,228-252,256-259,261-313,317-428,430-715,717,719-736,738-745,753,755,759-760,763-940
+  s_9bb739155ab4df::t_b5f7e21b7a7464 103,126,135,429,716,718
+  s_9bb739155ab4df::t_7d352a93b4fd48 225-227,253-255,260,314-316,737,746-752,754,756-758,761-762
+apps/server/src/modules/orders/index.ts
+  s_9bb739155ab4df::t_7d352a93b4fd48 226
+  s_9bb739155ab4df::t_47a9c32a2f6b12 107,215-225,227-242,245
+  s_9bb739155ab4df::t_45dcb62d5d04d7 243-244
+apps/server/src/modules/orders/helpers/parcels.ts
+  s_9bb739155ab4df::t_bea73dc3663424 77-93,101
+apps/dashboard/src/app/(dashboard)/orders/components/parcel-item.tsx
+  s_9bb739155ab4df::t_5aa83e595d4fba 1-22
+apps/server/tests/orders/fulfillments.test.ts
+  s_9bb739155ab4df::t_80bc2393b8e31a 9,23-32,34-36
+  s_9bb739155ab4df::t_1a3b758e7b7cb6 259-262
+  s_9bb739155ab4df::t_b5f7e21b7a7464 33,270
+apps/server/tests/mcp/routes.test.ts
+  s_9bb739155ab4df::t_e051c8fc616121 225,289-293
+  s_9bb739155ab4df::t_4f12f4fb7d65d2 294-295
+apps/dashboard/src/app/(dashboard)/orders/components/order-parcels.tsx
+  s_9bb739155ab4df::t_5aa83e595d4fba 13,21,25,27,31-32,45,55,60,94-95,123-133,135-139,178
+  s_9bb739155ab4df::t_7d352a93b4fd48 24,46,56,134
+apps/server/src/modules/orders/helpers/shipping.ts
+  s_9bb739155ab4df::t_02427cf7f03078 106-112,115-118,124,127-129
+  s_9bb739155ab4df::t_47a9c32a2f6b12 85-93,125-126
+AGENTS.md
+  s_9bb739155ab4df::t_e051c8fc616121 18
+  s_9bb739155ab4df::t_7d352a93b4fd48 15
+apps/server/src/modules/orders/service.ts
+  s_9bb739155ab4df::t_47a9c32a2f6b12 92,112,700,703,705,951-975
+  s_9bb739155ab4df::t_853836ba24db6a 976-977
+apps/server/src/modules/orders/constants.ts
+  s_9bb739155ab4df::t_bea73dc3663424 15
+apps/server/src/modules/orders/helpers/move.ts
+  s_9bb739155ab4df::t_bea73dc3663424 1-27,29-45,58-149,152,157,183-195
+  s_9bb739155ab4df::t_13a145c1ed2d37 28,46-57,150-151,153-156,158-182
+apps/server/tests/utils/parcels.ts
+  s_9bb739155ab4df::t_1a3b758e7b7cb6 1-35,37-40,42-43,65,70-111,117-132,136-189
+  s_9bb739155ab4df::t_b5f7e21b7a7464 41
+  s_9bb739155ab4df::t_80bc2393b8e31a 36,44-64,66-69,112-116,133-135
+apps/server/src/modules/orders/helpers/queries.ts
+  s_9bb739155ab4df::t_bea73dc3663424 72
+  s_9bb739155ab4df::t_47a9c32a2f6b12 19,223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b559357472153733081a8481fffa90f6eccccaf3",
+  "prompts": {},
+  "sessions": {
+    "s_9bb739155ab4df": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b3ae2b91-3b1d-4d31-9032-207354c60467",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
