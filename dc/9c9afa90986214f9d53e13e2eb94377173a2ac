@@ -1,0 +1,23 @@
+apps/storefront/src/app/account/page.tsx
+  s_74357b059b51fe::t_3890b84281ea96 7,20,36
+apps/storefront/src/lib/api.ts
+  s_74357b059b51fe::t_3890b84281ea96 1-6,14-20
+apps/storefront/src/app/checkout/page.tsx
+  s_74357b059b51fe::t_3890b84281ea96 4,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc9c9afa90986214f9d53e13e2eb94377173a2ac",
+  "prompts": {},
+  "sessions": {
+    "s_74357b059b51fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "213f3704-6036-495f-aadd-7614b1eca325",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
