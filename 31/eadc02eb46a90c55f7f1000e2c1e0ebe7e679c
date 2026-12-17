@@ -1,0 +1,21 @@
+package.json
+  s_2f02950da56498::t_76b77495061159 31
+bun.lock
+  s_2f02950da56498::t_f5621e4c74271c 179,976
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31eadc02eb46a90c55f7f1000e2c1e0ebe7e679c",
+  "prompts": {},
+  "sessions": {
+    "s_2f02950da56498": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d79de6e83ffesi0ac3wsFc8gbm",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
