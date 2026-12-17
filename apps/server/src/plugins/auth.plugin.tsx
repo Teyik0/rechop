@@ -93,7 +93,7 @@ const publicLink = async (url: string, request?: Request) => {
   const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
-const from = "Rechop <noreply@teyik0.dev>";
+const from = "Rechop <noreply@rechop.app>";
 
 export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>

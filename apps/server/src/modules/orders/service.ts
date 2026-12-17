@@ -1026,7 +1026,7 @@ export const orderService = {
     }
     if (shipped && resend) {
       await resend.emails.send({
-        from: "Spice World <orders@spiceworld.com>",
+        from: "Spice World <orders@rechop.app>",
         to: order.user.email as string,
         subject: `Votre commande #${order.number} a été expédiée`,
         html: `<p>Bonne nouvelle ! Votre commande a été expédiée.</p><p>Numéro de suivi : ${Bun.escapeHTML(shipping.trackingNumber)}</p>`,

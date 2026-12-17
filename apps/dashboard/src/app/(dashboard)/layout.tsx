@@ -33,15 +33,17 @@ export const route = defineRoute("/(dashboard)")
     if (!organization) {
       throw redirect("/select-organization");
     }
-    if (!session.user.twoFactorEnabled && path !== "/account") {
+    const locked = !session.user.twoFactorEnabled;
+    if (locked && path !== "/account") {
       throw redirect("/account?tab=security");
     }
-    if (locales.error) {
+    if (!locked && locales.error) {
       throw locales.error;
     }
-    if (stores.error) {
+    if (!locked && stores.error) {
       throw stores.error;
     }
+    const languages = locales.data ?? [];
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
     const chatOpen = String(cookie.chat_state?.value) === "true";
     return {
@@ -50,9 +52,9 @@ export const route = defineRoute("/(dashboard)")
       user: session.user,
       sidebarOpen,
       chatOpen,
-      locales: locales.data,
-      priceLists: priceGroups(stores.data),
-      locale: defaultLocaleOf(locales.data),
+      locales: languages,
+      priceLists: priceGroups(stores.data ?? []),
+      locale: locked ? "en" : defaultLocaleOf(languages),
     };
   })
   .layout(

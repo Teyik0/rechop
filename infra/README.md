@@ -54,7 +54,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 3. The server, and again after any change in this folder:
 
    ```bash
-   tar --create --exclude='deploy-production' --exclude='deploy-preview' infra |
+   COPYFILE_DISABLE=1 tar --create --exclude='deploy-production' --exclude='deploy-preview' infra |
      ssh root@<address> "tar --extract && TUNNEL_TOKEN='<token>' infra/setup.sh; code=\$?; rm -r infra; exit \$code"
    ```
 
@@ -77,7 +77,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    - Google OAuth: the redirect `https://app.<domain>/api/auth/callback/google`
    - Stripe: the webhook address and its new signing secret
    - Google Maps browser key: the shop domains
-   - Resend: the sender's domain, then `from` in `auth.plugin.tsx`
+   - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then `from` in `auth.plugin.tsx` and `orders/service.ts`
    - Passkeys are tied to the domain: accounts that have one must add it again
 
 6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall. To run the setup again, or when the tunnel is down, open it there for your address alone, then close it; the provider's web console works without it.
