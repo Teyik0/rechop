@@ -38,11 +38,14 @@ export const shownCurrencies = (
   );
 };
 
+export const limitsCurrencies = (amounts: DraftAmount[]) =>
+  amounts.some(({ value, minSubtotal }) => value || minSubtotal);
+
 export const missingCurrencies = (
   { amounts, storeIds }: Reach,
   stores: Store[],
 ) =>
-  amounts.length
+  limitsCurrencies(amounts)
     ? [...soldIn(stores, storeIds)].filter(
         (code) => !amounts.some((amount) => amount.currency === code),
       )
@@ -70,9 +73,10 @@ export const withAmount = (
 };
 
 export const withoutValues = (amounts: DraftAmount[]) =>
-  amounts.flatMap(({ currency: code, minSubtotal }) =>
-    minSubtotal === null ? [] : [{ currency: code, minSubtotal }],
-  );
+  amounts.map(({ currency: code, minSubtotal }) => ({
+    currency: code,
+    minSubtotal: minSubtotal ?? 0,
+  }));
 
 export const sentAmounts = (
   kind: DiscountModel.discountKind,
@@ -84,7 +88,7 @@ export const sentAmounts = (
     );
   }
   const minimums = withoutValues(amounts);
-  return minimums.some(({ minSubtotal }) => minSubtotal) ? minimums : [];
+  return limitsCurrencies(minimums) ? minimums : [];
 };
 
 export const amountBreak = (

@@ -10,14 +10,9 @@ import { ordersRouter } from "@rechop/server/modules/orders";
 import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import {
-  discountAmountTable,
-  discountStoreTable,
-  discountTable,
-  storeTable,
-} from "../../drizzle/schema";
+import { discountTable, storeTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createMember,
@@ -28,13 +23,13 @@ import {
   expectNoDrift,
   expectSingle,
   file,
+  inTurn,
   LOCALE,
   mockStripe,
   mockUtapi,
   named,
   ownStock,
   randomLowerString,
-  runBlocked,
   shippingAddress,
   translated,
 } from "../utils/helper";
@@ -70,9 +65,11 @@ const open = async (sold: currency, shopper?: string) => {
     cookie: shopper ?? (await createSessionCookie(testDb, "customer")),
     [PUBLIC_ORIGIN_HEADER]: originOf(host),
   };
+  const carts = treaty(cartRouter, { headers });
   return {
     id,
-    cart: treaty(cartRouter, { headers }).stores({ storeId: id }).cart,
+    cart: carts.stores({ storeId: id }).cart,
+    pay: carts.account.cart.checkout,
     orders: treaty(ordersRouter, { headers }).orders,
   };
 };
@@ -130,6 +127,15 @@ const ruleOf = (discount: DiscountModel.discountResult) => ({
   startsAt: discount.startsAt,
   endsAt: discount.endsAt,
 });
+
+const edit = async (
+  discount: DiscountModel.discountResult,
+  change: Partial<DiscountModel.patchBody>,
+) =>
+  await discounts({ id: discount.id }).patch(
+    { ...ruleOf(discount), ...change },
+    { headers: { "x-version": discount.version } },
+  );
 
 const apply = async (
   { cart }: Shop,
@@ -247,16 +253,12 @@ describe.concurrent("Discounts per store", () => {
     expect(inCart.error).toMatchObject(notInStore);
     expect(atCheckout.error).toMatchObject(notInStore);
 
-    const { error } = await discounts({ id: coded.id }).patch(
-      {
-        ...ruleOf(coded),
-        amounts: [
-          ...coded.amounts,
-          { currency: "CHF", value: 700, minSubtotal: 0 },
-        ],
-      },
-      { headers: { "x-version": coded.version } },
-    );
+    const { error } = await edit(coded, {
+      amounts: [
+        ...coded.amounts,
+        { currency: "CHF", value: 700, minSubtotal: 0 },
+      ],
+    });
     expect(error).toBeNull();
     const { data: opened } = await apply(francs, variantId, 1, coded.code);
     expect(opened).toMatchObject({ discountAmount: 700 });
@@ -329,10 +331,7 @@ describe.concurrent("Discounts per store", () => {
     const variantId = await sell([shop, elsewhere]);
     const { data: held } = await apply(shop, variantId, 3, code.code);
     expect(held).toMatchObject({ discountAmount: 500 });
-    const { data: moved } = await discounts({ id: code.id }).patch(
-      { ...ruleOf(code), storeIds: [elsewhere.id] },
-      { headers: { "x-version": code.version } },
-    );
+    const { data: moved } = await edit(code, { storeIds: [elsewhere.id] });
     expect(moved).toMatchObject({ storeIds: [elsewhere.id], version: 2 });
     const { data: cart } = await shop.cart.get(query);
     expect(cart).toMatchObject({
@@ -341,7 +340,13 @@ describe.concurrent("Discounts per store", () => {
         code: code.code,
         problem: "This discount code is not valid in this store",
       },
+      blockedBy: "This discount code is not valid in this store",
     });
+    const refused = await shop.pay.post({
+      shippingAddress,
+      locale: LOCALE,
+    });
+    expect(refused.error).toMatchObject(notInStore);
     const { data: freed } = await shop.cart.patch(
       { discountCode: null },
       query,
@@ -366,14 +371,10 @@ describe.concurrent("Discounts per store", () => {
       value: { code: "STORE_NOT_FOUND", field: "storeIds", ids: storeIds },
     });
     const saved = await offer(rule);
-    const listed = await discounts({ id: saved.id }).patch(
-      {
-        ...ruleOf(saved),
-        storeIds,
-        translations: { update: [{ locale: "it", name: "x" }] },
-      },
-      { headers: { "x-version": saved.version } },
-    );
+    const listed = await edit(saved, {
+      storeIds,
+      translations: { update: [{ locale: "it", name: "x" }] },
+    });
     expect(listed.error).toMatchObject({
       status: 422,
       value: {
@@ -394,20 +395,17 @@ describe.concurrent("Discounts per store", () => {
   test("a checkout that waits for an edit of its discount is asked to confirm the new total", async () => {
     const [shop, code] = await Promise.all([open("GBP"), offer(welcome)]);
     const variantId = await sell([shop]);
-    const outcome = await runBlocked(
+    const [edited, outcome] = await inTurn(
       testDb,
-      (tx) =>
-        tx
-          .update(discountTable)
-          .set({ version: 2 })
-          .where(eq(discountTable.id, code.id)),
+      discountTable,
+      code.id,
+      () =>
+        edit(code, {
+          amounts: [{ currency: "GBP", value: 300, minSubtotal: 0 }],
+        }),
       () => checkout(shop, variantId, 3, code.code),
-      (tx) =>
-        tx
-          .update(discountAmountTable)
-          .set({ value: 300 })
-          .where(eq(discountAmountTable.discountId, code.id)),
     );
+    expect(edited.error).toBeNull();
     expect(outcome.error).toMatchObject({
       status: 409,
       value: { code: "PRICE_CHANGED" },
@@ -421,34 +419,42 @@ describe.concurrent("Discounts per store", () => {
     });
   });
 
-  test("a discount limited to a store during its checkout is refused, not applied", async () => {
+  test("a discount limited to another store during a checkout is refused, not applied", async () => {
     const [shop, elsewhere, code] = await Promise.all([
       open("EUR"),
       open("EUR"),
       offer(welcome),
     ]);
     const variantId = await sell([shop]);
-    const outcome = await runBlocked(
+    const [edited, outcome] = await inTurn(
       testDb,
-      (tx) =>
-        tx
-          .update(discountTable)
-          .set({ version: 2 })
-          .where(eq(discountTable.id, code.id)),
+      discountTable,
+      code.id,
+      () => edit(code, { storeIds: [elsewhere.id] }),
       () => checkout(shop, variantId, 3, code.code),
-      (tx) =>
-        tx.insert(discountStoreTable).select(
-          tx
-            .select({
-              discountId: sql`${code.id}::uuid`.as("discountId"),
-              storeId: storeTable.id,
-              organizationId: storeTable.organizationId,
-            })
-            .from(storeTable)
-            .where(eq(storeTable.id, elsewhere.id)),
-        ),
     );
+    expect(edited.error).toBeNull();
     expect(outcome.error).toMatchObject(notInStore);
+  });
+
+  test("a checkout that waits for its store to change currency sells nothing at the old amount", async () => {
+    const [shop, elsewhere, code] = await Promise.all([
+      open("EUR"),
+      open("EUR"),
+      offer(welcome),
+    ]);
+    const variantId = await sell([shop, elsewhere]);
+    const [changed, outcome] = await inTurn(
+      testDb,
+      storeTable,
+      shop.id,
+      () => stores({ storeId: shop.id }).patch({ currency: "GBP", prices: {} }),
+      () => checkout(shop, variantId, 3, code.code),
+    );
+    expect(changed.error).toBeNull();
+    expect(outcome.error).toMatchObject({ status: 409 });
+    const { data: after } = await discounts({ id: code.id }).get();
+    expect(after).toMatchObject({ stats: { orders: 0 }, codes: [{ used: 0 }] });
   });
 
   test("a store that changes currency keeps no amount of the old one", async () => {

@@ -63,7 +63,6 @@
   "cart_discount_placeholder": "EPICES10…",
   "cart_discount_format": "3 à 32 lettres majuscules, chiffres, - ou _",
   "cart_discount_apply": "Appliquer",
-  "cart_discount_not_applicable": "Il ne s’applique pas à ce panier.",
   "cart_discount_missing_amount": "Ajoutez encore {amount} d’articles éligibles pour en profiter.",
   "cart_discount_missing_item": "Ajoutez un article éligible pour en profiter.",
   "cart_error_address_not_found": "Cette adresse est introuvable. Vérifiez le numéro, la rue, le code postal et la ville.",

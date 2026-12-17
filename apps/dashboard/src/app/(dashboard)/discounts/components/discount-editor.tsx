@@ -112,6 +112,7 @@ import type { DraftAmount } from "./amounts";
 import {
   amountBreak,
   amountsError,
+  limitsCurrencies,
   minimumText,
   sentAmounts,
   shownCurrencies,
@@ -166,7 +167,8 @@ const TARGET_TYPES = [
   ["inventory", "Stocks", "inventoryId"],
 ] as const;
 
-const VALUE_PLACEHOLDERS = { AMOUNT: "5.00", FIXED_PRICE: "20.00" } as const;
+const VALUE_PLACEHOLDERS: Partial<Record<DiscountModel.discountKind, string>> =
+  { AMOUNT: "5.00", FIXED_PRICE: "20.00" };
 
 const shopDayAfter = (days: number) => {
   const day = new Date(`${toShopInput(new Date()).slice(0, 10)}T00:00Z`);
@@ -1281,6 +1283,20 @@ type DiscountForm = ReturnType<typeof useDiscountForm>;
 const centsOf = (amount: number | null) =>
   amount === null ? null : Math.round(amount * 100);
 
+const moneyPlaceholder = (
+  kind: Fields["kind"],
+  field: "minSubtotal" | "value",
+  amounts: DraftAmount[],
+  index: number,
+) => {
+  if (field === "value") {
+    return (index === 0 && VALUE_PLACEHOLDERS[kind]) || "Not offered";
+  }
+  return !DiscountModel.hasValue(kind) && limitsCurrencies(amounts)
+    ? "Not offered"
+    : "0.00";
+};
+
 function MoneyInputs({
   amounts,
   field,
@@ -1299,7 +1315,10 @@ function MoneyInputs({
   title: string;
 }) {
   const wrong = amounts.find((amount) => amountBreak(kind, amount))?.currency;
-  const empty = field === "value" ? "None" : "0.00";
+  const focused =
+    invalid && (field === "value" || !DiscountModel.hasValue(kind))
+      ? (wrong ?? shown[0])
+      : undefined;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
       {shown.map((code, index) => {
@@ -1314,19 +1333,11 @@ function MoneyInputs({
             key={code}
             max={MAX_PRICE / 100}
             min={field === "value" ? 0.01 : 0}
-            name={
-              invalid && field === "value" && code === (wrong ?? shown[0])
-                ? "amounts"
-                : id
-            }
+            name={code === focused ? "amounts" : id}
             onChange={(next) =>
               onChange(withAmount(amounts, code, { [field]: centsOf(next) }))
             }
-            placeholder={
-              field === "value" && kind in VALUE_PLACEHOLDERS && index === 0
-                ? VALUE_PLACEHOLDERS[kind as keyof typeof VALUE_PLACEHOLDERS]
-                : empty
-            }
+            placeholder={moneyPlaceholder(kind, field, amounts, index)}
             step={0.01}
             suffix={currencySign(code)}
             value={cents === null ? null : cents / 100}

@@ -63,7 +63,6 @@
   "cart_discount_placeholder": "SPICES10…",
   "cart_discount_format": "3 to 32 capital letters, digits, - or _",
   "cart_discount_apply": "Apply",
-  "cart_discount_not_applicable": "It doesn’t apply to this cart.",
   "cart_discount_missing_amount": "Add {amount} more in eligible items to use it.",
   "cart_discount_missing_item": "Add an eligible item to use it.",
   "cart_error_address_not_found": "We can’t find this address. Check the number, street, postcode and city.",
