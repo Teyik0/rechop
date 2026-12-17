@@ -18,6 +18,7 @@ import {
   eq,
   gte,
   inArray,
+  isNull,
   lt,
   or,
   sql,
@@ -36,6 +37,7 @@ import {
 } from "../../../drizzle/schema";
 import { removeOrdered } from "../carts/helpers/ordered";
 import { customerOf } from "../customers/helpers/sheet";
+import { refundCancelledPayment } from "./helpers/cancelled";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
@@ -647,8 +649,32 @@ export const orderService = {
         (await refundStripePayment(stripePaymentIntentId)) === "succeeded"
       ) {
         await this.cancelPending(stripeSessionId, id, organizationId);
+        if (stripePaymentIntentId) {
+          await withTenant(organizationId, (tx) =>
+            tx
+              .update(orderTable)
+              .set({ stripePaymentIntentId })
+              .where(
+                and(
+                  eq(orderTable.id, id),
+                  eq(orderTable.status, "CANCELLED"),
+                  isNull(orderTable.stripePaymentIntentId),
+                ),
+              ),
+          );
+        }
       }
       return new PaymentAmountMismatch();
+    }
+    if (order.status === "CANCELLED" && stripePaymentIntentId) {
+      return (
+        (await refundCancelledPayment(
+          organizationId,
+          stripeSessionId,
+          id,
+          stripePaymentIntentId,
+        )) ?? order
+      );
     }
     return order;
   },

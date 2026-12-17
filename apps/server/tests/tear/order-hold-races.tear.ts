@@ -28,7 +28,7 @@ const webhookIp = () => {
   return `198.51.${Math.floor(current / 254) % 256}.${(current % 254) + 1}`;
 };
 
-await mockStripe();
+const stripe = await mockStripe();
 const shopperLastA = await createShopper(testDb);
 const shopperLastB = await createShopper(testDb);
 const shopperHold = await createShopper(testDb);
@@ -816,6 +816,16 @@ const checkCancel = (s: Snap) => {
       s.cancel.stock === 1,
       "cancel-webhook-stays-available",
       `cancel available after webhook ${s.cancel.stock}`,
+    );
+    const refunds = stripe.refund.mock.calls.filter(
+      ([params]) =>
+        (params as { payment_intent?: string } | undefined)?.payment_intent ===
+        `pi_${s.cancel.order?.id}`,
+    );
+    assert(
+      refunds.length === 1,
+      "cancel-webhook-refunded-once",
+      `refunds ${refunds.length}`,
     );
   }
 };
