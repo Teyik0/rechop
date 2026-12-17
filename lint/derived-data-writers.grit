@@ -24,6 +24,25 @@ or {
     $call <: not within JsFunctionDeclaration(id = `refreshListing`),
     register_diagnostic(span=$call, message="ProductListing and PriceListListing are derived: only refreshListing writes them")
   },
+  `$db.$write(shelfListingTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `refreshShelves`),
+      JsFunctionDeclaration(id = `clearShelf`)
+    },
+    register_diagnostic(span=$call, message="ShelfListing is derived: only refreshShelves writes it, and clearShelf empties a shelf no store sells from")
+  },
+  `$db.$write(shelfTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `openShelf`),
+      JsFunctionDeclaration(id = `restartShelves`),
+      JsFunctionDeclaration(id = `startShelf`),
+      JsFunctionDeclaration(id = `fillBatch`),
+      JsFunctionDeclaration(id = `clearShelf`)
+    },
+    register_diagnostic(span=$call, message="Shelf says how far ShelfListing is filled: only openShelf, restartShelves, startShelf, fillBatch and clearShelf write it")
+  },
   `$db.$write(inventoryLevelTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {

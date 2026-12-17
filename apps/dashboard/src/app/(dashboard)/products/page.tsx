@@ -1,10 +1,9 @@
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
-import { useQuery } from "@teyik0/furin/client";
 import type { ComponentProps } from "react";
 
 import { Page } from "../../../components/page";
-import { ListSkeleton } from "../../../components/skeletons";
+import { ListSkeleton, StatsSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
@@ -17,6 +16,7 @@ import {
 } from "./components/products-query";
 import { PAGE_SIZE, ProductsTable } from "./components/products-table";
 import { ProductsToolbar } from "./components/products-toolbar";
+import { useFacets } from "./components/use-facets";
 
 export const route = defineRoute("/(dashboard)/products/")
   .config({ mode: "ssr", query: productsQuery })
@@ -60,17 +60,13 @@ export const route = defineRoute("/(dashboard)/products/")
         storeId: listed.storeId,
         assortment: listed.assortment,
       };
-      const [products, categories, facets] = await Promise.all([
+      const [products, categories] = await Promise.all([
         api.products.get.live({
           query: { ...listed, locale, skip: 0, take: PAGE_SIZE },
           headers: { cookie },
         }),
         api.categories.get({
           query: { locale, take: 100 },
-          headers: { cookie },
-        }),
-        api.products.facets.get.live({
-          query: counted,
           headers: { cookie },
         }),
       ]);
@@ -80,13 +76,9 @@ export const route = defineRoute("/(dashboard)/products/")
       if (categories.error) {
         throw categories.error;
       }
-      if (facets.error) {
-        throw facets.error;
-      }
       return {
         categories: categories.data,
         counted,
-        facets: facets.data,
         listed,
         store,
         stores: stores.data,
@@ -110,25 +102,28 @@ export const route = defineRoute("/(dashboard)/products/")
 function ProductsList({
   categories,
   counted,
-  facets: loadedFacets,
   listed,
   stale,
   store,
   stores,
-}: Pick<
-  ComponentProps<typeof ProductsToolbar>,
-  "categories" | "facets" | "stores"
-> &
+}: Pick<ComponentProps<typeof ProductsToolbar>, "categories" | "stores"> &
   Pick<ComponentProps<typeof ProductsTable>, "stale" | "store"> & {
     counted: ProductModel.facetsQuery;
     listed: ProductsQuery;
   }) {
-  const { data: facets = loadedFacets } = useQuery(
-    api.products.facets.get.live({ query: counted }),
-  );
+  const { facets, failed, loading } = useFacets(counted);
   return (
     <>
-      <Stats items={statsOf(facets.stats)} />
+      {facets || failed ? (
+        <div
+          aria-busy={loading}
+          className="transition-opacity aria-busy:opacity-60"
+        >
+          <Stats items={statsOf(facets)} />
+        </div>
+      ) : (
+        <StatsSkeleton />
+      )}
       <ProductsToolbar
         categories={categories}
         facets={facets}
@@ -149,13 +144,26 @@ function ProductsList({
 const shareOf = (count: number, all: number) =>
   all ? `${Math.round((count / all) * 100)}%` : undefined;
 
-function statsOf({
-  all,
-  published,
-  draft,
-  low,
-  out,
-}: ProductModel.facets["stats"]): ComponentProps<typeof Stats>["items"] {
+const STATS = ["Products", "Drafts", "Low Stock", "Out of Stock"] as const;
+
+function statsOf(
+  facets: ProductModel.facets | undefined,
+): ComponentProps<typeof Stats>["items"] {
+  if (!facets) {
+    return STATS.map((label) => ({ label, value: "—" }));
+  }
+  const { all, published, draft, low, out } = facets.stats;
+  const stockOf = (
+    count: number,
+    tone: "warning" | "destructive",
+  ): Omit<ComponentProps<typeof Stats>["items"][number], "label"> =>
+    facets.preparing
+      ? { value: "—", hint: "recounting" }
+      : {
+          value: formatCount(count),
+          hint: shareOf(count, all),
+          tone: count ? tone : undefined,
+        };
   return [
     {
       label: "Products",
@@ -163,17 +171,7 @@ function statsOf({
       hint: `${formatCount(published)} published`,
     },
     { label: "Drafts", value: formatCount(draft) },
-    {
-      label: "Low Stock",
-      value: formatCount(low),
-      hint: shareOf(low, all),
-      tone: low ? "warning" : undefined,
-    },
-    {
-      label: "Out of Stock",
-      value: formatCount(out),
-      hint: shareOf(out, all),
-      tone: out ? "destructive" : undefined,
-    },
+    { label: "Low Stock", ...stockOf(low, "warning") },
+    { label: "Out of Stock", ...stockOf(out, "destructive") },
   ];
 }

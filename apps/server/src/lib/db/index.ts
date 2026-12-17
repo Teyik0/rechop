@@ -15,7 +15,10 @@ export const db = drizzle({
   client: instrument(
     new SQL({
       url: env.DATABASE_URL,
-      connection: { statement_timeout: "8s" },
+      connection: {
+        statement_timeout: "8s",
+        idle_in_transaction_session_timeout: "30s",
+      },
     }),
   ),
   relations,

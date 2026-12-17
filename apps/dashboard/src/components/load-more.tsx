@@ -17,7 +17,7 @@ export function LoadMore({
   hasNext: boolean;
   isFetching: boolean;
   loaded: number;
-  total: number;
+  total: number | undefined;
 }) {
   const sentinel = useRef<HTMLDivElement>(null);
 
@@ -42,7 +42,8 @@ export function LoadMore({
       ref={sentinel}
     >
       {isFetching ? <Spinner /> : null}
-      Showing {formatCount(loaded)} of {formatCount(total)}
+      Showing {formatCount(loaded)}
+      {total === undefined ? null : ` of ${formatCount(total)}`}
       {error ? (
         <Button onClick={fetchNext} size="xs" variant="outline">
           Couldn’t load more. Retry

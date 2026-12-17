@@ -13,6 +13,18 @@ export const LISTED = [
   "stockRatio",
 ] as const;
 
+export const SHELF_LISTED = [
+  "stockState",
+  "stockDimension",
+  "totalStock",
+  "stockRatio",
+] as const;
+
+export const SHELF_BATCH = 500;
+export const SHELF_START = "00000000-0000-0000-0000-000000000000";
+export const SHELF_PAUSE_MS = 50;
+export const SHELF_WAIT_MS = 300;
+
 export const PRICE_LISTED = ["variantCount", "priceMin", "priceMax"] as const;
 export const SEARCH_WORDS = /\s+/u;
 
