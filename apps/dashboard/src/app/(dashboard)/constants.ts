@@ -1,14 +1,12 @@
+import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
-import type * as ProductModel from "@rechop/server/modules/products/model";
 
 export const RECENT_ORDERS = { take: 5 };
 
 export const LOW_STOCK = {
-  stock: "low",
-  sortBy: "level",
-  sortDir: "asc",
+  state: "low",
   take: 5,
-} satisfies Omit<ProductModel.getQuery, "locale">;
+} satisfies InventoryModel.getQuery;
 
 export const hourIn = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
@@ -31,6 +29,9 @@ export const GREETINGS = [
 
 export const ROW =
   "hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative flex items-center gap-3 px-4";
+
+export const VIEW_ALL =
+  "text-muted-foreground hover:text-foreground focus-visible:text-foreground ml-auto inline-flex items-center gap-1 text-xs focus-visible:underline focus-visible:outline-none";
 
 export const ICON_TONE = {
   neutral: "bg-muted text-muted-foreground",
