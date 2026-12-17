@@ -179,28 +179,20 @@ describe.concurrent("Moving a parcel to another location", () => {
     expect(data).toBeNull();
     expect(error).toMatchObject({
       status: 409,
-      value: {
-        code: "LOCATION_LACKS_STOCK",
-        missing: expect.arrayContaining([
-          expect.objectContaining({
-            inventoryId: pepper.inventoryId,
-            dimension: "COUNT",
-            name: expect.any(String),
-            needed: 3,
-            available: 1,
-          }),
-          expect.objectContaining({
-            inventoryId: salt.inventoryId,
-            needed: 2,
-            available: 0,
-          }),
-        ]),
-      },
+      value: { code: "LOCATION_LACKS_STOCK" },
     });
-    const refused = error?.value;
-    expect(refused && "missing" in refused ? refused.missing : []).toHaveLength(
-      2,
-    );
+    const missing =
+      error && "missing" in error.value ? error.value.missing : [];
+    expect(missing.toSorted((a, b) => b.needed - a.needed)).toMatchObject([
+      {
+        inventoryId: pepper.inventoryId,
+        dimension: "COUNT",
+        name: expect.any(String),
+        needed: 3,
+        available: 1,
+      },
+      { inventoryId: salt.inventoryId, needed: 2, available: 0 },
+    ]);
     expect(await read(order)).toEqual(order);
     expect(await levelsOf(pepper.inventoryId)).toMatchObject({
       [shop.near.id]: { onHand: 4, reserved: 3 },
