@@ -1,0 +1,33 @@
+apps/server/tests/orders/moves.test.ts
+  s_9bb739155ab4df::t_4bcfa1a24d8171 7,582,781-800
+  s_9bb739155ab4df::t_5af3862c0e69ea 605
+  s_9bb739155ab4df::t_6ca94b9411d56b 801-802
+apps/server/tests/utils/helper.ts
+  s_9bb739155ab4df::t_4bcfa1a24d8171 1480
+apps/dashboard/src/app/(dashboard)/orders/components/move-parcel.tsx
+  s_9bb739155ab4df::t_3e224c988bd114 27-28,60-62,64,66-69,80,95,103,123,131,164-166,223-225
+  s_9bb739155ab4df::t_4bcfa1a24d8171 167-179,181-222
+apps/server/src/modules/mcp/instructions.ts
+  s_9bb739155ab4df::t_3e224c988bd114 15,19,34
+apps/server/src/modules/orders/model.ts
+  s_9bb739155ab4df::t_3e224c988bd114 263
+  s_9bb739155ab4df::t_21d0ab90801b2b 7
+apps/server/src/modules/orders/helpers/advance.ts
+  s_9bb739155ab4df::t_3e224c988bd114 31-42,78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfe9cc6787038b1d99c6f69c7cdf1f605132075b",
+  "prompts": {},
+  "sessions": {
+    "s_9bb739155ab4df": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b3ae2b91-3b1d-4d31-9032-207354c60467",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
