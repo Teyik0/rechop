@@ -971,7 +971,7 @@ export const orderService = {
     if (moved instanceof Error) {
       return moved;
     }
-    await purge(moved.restocked);
+    await purge(organizationId, moved.restocked);
     return moved.order;
   },
 
