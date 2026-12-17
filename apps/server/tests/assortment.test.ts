@@ -199,7 +199,7 @@ describe.concurrent("Store assortment", () => {
     const { data: facets } = await products.facets.get({
       query: { locale: LOCALE, storeId: store.id, assortment: "out" },
     });
-    expect(facets?.status.ALL).toBe(1);
+    expect(facets?.status.ALL).toEqual({ count: 1, more: false });
 
     const { data: back } = await stores({ storeId: store.id }).patch({
       products: { add: [removed.id] },

@@ -20,6 +20,7 @@ import {
   createTestCategory,
   createTestStock,
   createTestVariant,
+  exactly,
   expectDefined,
   expectNoDrift,
   file,
@@ -413,12 +414,14 @@ describe.concurrent("Packs", () => {
       }),
     ]);
 
-    expect(all.data?.kind).toEqual({ ALL: 1, SINGLE: 0, BUNDLE: 1 });
+    expect(all.data?.kind).toEqual(exactly({ ALL: 1, SINGLE: 0, BUNDLE: 1 }));
     expect(singles.data).toMatchObject({
-      kind: { ALL: 1, SINGLE: 0, BUNDLE: 1 },
-      status: { ALL: 0 },
+      kind: exactly({ ALL: 1, SINGLE: 0, BUNDLE: 1 }),
+      status: exactly({ ALL: 0 }),
     });
-    expect(published.data?.kind).toEqual({ ALL: 0, SINGLE: 0, BUNDLE: 0 });
+    expect(published.data?.kind).toEqual(
+      exactly({ ALL: 0, SINGLE: 0, BUNDLE: 0 }),
+    );
   });
 
   it("lists only the asked products, with the pieces of a pack's smallest variant", async () => {

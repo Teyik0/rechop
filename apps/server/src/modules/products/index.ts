@@ -76,7 +76,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "product_facets",
         description:
-          "Summarize product counts for the filters. Use for catalog aggregates, not to list products. With storeId, low and out count the products that store sells and is short of at the locations it sells from; without it, every location.",
+          "Summarize product counts for the filters. Use for catalog aggregates, not to list products. Each counter is exact up to 10,000: when more is true there are more than count, so say more than 10,000. With storeId, low and out count the products that store sells and is short of at the locations it sells from; without it, every location.",
       },
     },
     async ({ query, organizationId }) =>

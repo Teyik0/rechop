@@ -7,6 +7,7 @@ export const RECENT_ORDERS = { status: PAID_STATUSES, take: 5 };
 
 export const LOW_STOCK = {
   state: "low",
+  sortBy: "level",
   take: 5,
 } satisfies InventoryModel.getQuery;
 

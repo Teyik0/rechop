@@ -141,8 +141,10 @@ function ProductsList({
   );
 }
 
-const shareOf = (count: number, all: number) =>
-  all ? `${Math.round((count / all) * 100)}%` : undefined;
+const shareOf = (part: ProductModel.counted, all: ProductModel.counted) =>
+  all.count && !all.more
+    ? `${Math.round((part.count / all.count) * 100)}%`
+    : undefined;
 
 const STATS = ["Products", "Drafts", "Low Stock", "Out of Stock"] as const;
 
@@ -154,15 +156,15 @@ function statsOf(
   }
   const { all, published, draft, low, out } = facets.stats;
   const stockOf = (
-    count: number,
+    found: ProductModel.counted,
     tone: "warning" | "destructive",
   ): Omit<ComponentProps<typeof Stats>["items"][number], "label"> =>
     facets.preparing
       ? { value: "—", hint: "recounting" }
       : {
-          value: formatCount(count),
-          hint: shareOf(count, all),
-          tone: count ? tone : undefined,
+          value: formatCount(found),
+          hint: shareOf(found, all),
+          tone: found.count ? tone : undefined,
         };
   return [
     {

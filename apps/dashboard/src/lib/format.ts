@@ -2,6 +2,7 @@ import type { inventoryResult } from "@rechop/server/modules/inventories/model";
 import { STOCK_UNITS } from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 import type { amounts } from "@rechop/server/modules/price-lists/model";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 
 type Currency = amounts[number]["currency"];
 const cached = (options: Intl.NumberFormatOptions) => {
@@ -120,7 +121,11 @@ export const changeOf = (current: number, previous: number) => {
     ? { hint: `−${change}`, tone: "destructive" as const }
     : { hint: `+${change}`, tone: "success" as const };
 };
-export const formatCount = (n: number) => count.format(n);
+export type Counted = number | ProductModel.counted;
+export const formatCount = (n: Counted) =>
+  typeof n === "number"
+    ? count.format(n)
+    : `${count.format(n.count)}${n.more ? "+" : ""}`;
 
 const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
 type Dimension = keyof typeof STOCK_UNITS;

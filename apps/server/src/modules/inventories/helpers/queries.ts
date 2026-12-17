@@ -43,10 +43,12 @@ interface Figures {
 export interface StockView extends Figures {
   held?: SQL;
   join?: SQL;
+  level: SQL<number>;
 }
 
 const everywhere: StockView = {
   left: available,
+  level: sql`${inventoryTable.level}`,
   reserved: sql`${inventoryTable.reserved}`,
   urgency: sql`${inventoryTable.urgency}`,
 };
@@ -57,6 +59,7 @@ const urgencyHere = sql<number>`case
   when ${leftHere} < coalesce(${inventoryTable.minPerUnit}, 1) then 0
   when ${leftHere} <= ${inventoryTable.lowStockAt} or ${leftHere} < coalesce(${inventoryTable.maxPerUnit}, 0) then 1
   else 2 end`;
+const ratioHere = sql<number>`${leftHere}::float8 / greatest(${inventoryTable.lowStockAt}, ${inventoryTable.maxPerUnit} - 1, 1)`;
 const heldHere = isNotNull(levelHere.inventoryId);
 const heldNowhere = notExists(
   new QueryBuilder()
@@ -84,6 +87,7 @@ export async function viewOf(
       eq(levelHere.locationId, locationId),
     ),
     left: leftHere,
+    level: ratioHere,
     reserved: sql`coalesce(${levelHere.reserved}, 0)`,
     urgency: urgencyHere,
   };
@@ -190,20 +194,34 @@ const stocks = (tx: Pick<Tx, "select">, figures: Figures) =>
 export async function listStocks(
   tx: Pick<Tx, "select">,
   view: StockView,
-  { skip, take, where }: { skip: number; take: number; where?: SQL },
+  {
+    skip = 0,
+    take = 25,
+    sortBy,
+    where,
+  }: Pick<InventoryModel.getQuery, "skip" | "take" | "sortBy"> & {
+    where?: SQL;
+  },
 ) {
+  const byLevel = sortBy === "level";
   const picked = tx
     .select({
       id: inventoryTable.id,
       left: view.left.as("left"),
       reserved: view.reserved.as("reserved"),
       urgency: view.urgency.as("urgency"),
+      level: view.level.as("level"),
     })
     .from(inventoryTable)
     .$dynamic();
   const page = (view.join ? picked.leftJoin(levelHere, view.join) : picked)
     .where(and(view.held, where))
-    .orderBy(view.urgency, asc(inventoryTable.name), asc(inventoryTable.id))
+    .orderBy(
+      view.urgency,
+      ...(byLevel ? [view.level] : []),
+      asc(inventoryTable.name),
+      asc(inventoryTable.id),
+    )
     .limit(take)
     .offset(skip)
     .as("page");
@@ -215,6 +233,7 @@ export async function listStocks(
     .innerJoin(page, eq(page.id, inventoryTable.id))
     .orderBy(
       page.urgency,
+      ...(byLevel ? [page.level] : []),
       asc(inventoryTable.name),
       asc(inventoryTable.id),
     )) as InventoryModel.inventoryResult[];
