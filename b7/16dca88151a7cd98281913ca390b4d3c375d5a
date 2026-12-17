@@ -1,0 +1,17 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b716dca88151a7cd98281913ca390b4d3c375d5a",
+  "prompts": {},
+  "sessions": {
+    "s_1fe835d660ad35": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8568ec1a-f487-4c7f-9472-74a6ae136fb7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
