@@ -9,14 +9,18 @@ import { OrderView } from "../components/order-view";
 export const route = defineRoute("/(dashboard)/orders/$id/")
   .config({ mode: "ssr", params: t.Object({ id: uuid }) })
   .loader(async ({ headers: { cookie }, params }) => {
-    const { data, error } = await api
-      .orders(params)
-      .get({ headers: { cookie } });
+    const [{ data, error }, locations] = await Promise.all([
+      api.orders(params).get({ headers: { cookie } }),
+      api.locations.get.live({ headers: { cookie } }),
+    ]);
     if (error) {
       if (error.status === 404) {
         notFound();
       }
       throw error;
+    }
+    if (locations.error) {
+      throw locations.error;
     }
     return { order: data };
   })

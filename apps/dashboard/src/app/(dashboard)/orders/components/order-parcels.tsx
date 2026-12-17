@@ -10,6 +10,7 @@ import {
 import { Input } from "@rechop/ui/components/input";
 import { Label } from "@rechop/ui/components/label";
 import { Spinner } from "@rechop/ui/components/spinner";
+import { useQuery } from "@teyik0/furin/client";
 import {
   CheckIcon,
   MapPinIcon,
@@ -17,11 +18,17 @@ import {
   TruckIcon,
 } from "lucide-react";
 
+import { api } from "../../../../lib/api";
 import { formatDateTime } from "../../../../lib/format";
 import { Copyable } from "./copyable";
+import type { Refusal } from "./move-parcel";
+import { MoveParcel } from "./move-parcel";
 import { ParcelState } from "./order-status";
+import { ParcelItem } from "./parcel-item";
 
 type Parcel = OrderModel.orderResult["fulfillments"][number];
+
+const MOVABLE: OrderModel.FulfillmentStatus[] = ["PENDING", "PREPARED"];
 
 const reachedAt = ({ deliveredAt, preparedAt, shippedAt }: Parcel) => {
   if (deliveredAt) {
@@ -35,6 +42,8 @@ const reachedAt = ({ deliveredAt, preparedAt, shippedAt }: Parcel) => {
 
 export function Parcels({
   onAdvance,
+  onMoved,
+  onRefused,
   order,
   pending,
 }: {
@@ -43,9 +52,12 @@ export function Parcels({
     body: OrderModel.fulfillmentStep,
     done: string,
   ) => void;
+  onMoved: (order: OrderModel.orderResult) => void;
+  onRefused: (error: Refusal) => void;
   order: OrderModel.orderResult;
   pending: boolean;
 }) {
+  const { data: locations = [] } = useQuery(api.locations.get.live());
   const several = order.fulfillments.length > 1;
   return (
     <section aria-label="Parcels" className="flex flex-col gap-4">
@@ -53,9 +65,6 @@ export function Parcels({
         const title = several
           ? `Parcel ${index + 1} of ${order.fulfillments.length}`
           : "Parcel";
-        const about = several
-          ? `Parcel ${index + 1} of order #${order.number}`
-          : `Order #${order.number}`;
         const reached = reachedAt(parcel);
         return (
           <Card key={parcel.id} size="sm">
@@ -82,27 +91,8 @@ export function Parcels({
             <CardContent className="flex flex-col gap-3">
               <ul className="flex flex-col gap-1">
                 {parcel.items.map((item) => (
-                  <li
-                    className="flex items-baseline gap-2"
-                    key={item.orderItemId}
-                  >
-                    <span className="min-w-8 shrink-0 text-right font-medium tabular-nums">
-                      {item.quantity === null ? "Part" : `${item.quantity} ×`}
-                    </span>
-                    <span className="min-w-0">
-                      {item.productName}
-                      {item.variantName ? (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {item.variantName}
-                        </span>
-                      ) : null}
-                      {item.variantSku ? (
-                        <span className="text-muted-foreground ml-2 font-mono text-[11px]">
-                          {item.variantSku}
-                        </span>
-                      ) : null}
-                    </span>
+                  <li key={item.orderItemId}>
+                    <ParcelItem item={item} />
                   </li>
                 ))}
               </ul>
@@ -130,13 +120,23 @@ export function Parcels({
                 </p>
               ) : null}
               {order.status === "PAID" ? (
-                <NextStep
-                  onAdvance={(body, done) =>
-                    onAdvance(parcel.id, body, `${about} ${done}`)
-                  }
-                  parcel={parcel}
-                  pending={pending}
-                />
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <NextStep
+                    onAdvance={(body, done) => onAdvance(parcel.id, body, done)}
+                    parcel={parcel}
+                    pending={pending}
+                  />
+                  {locations.length > 1 && MOVABLE.includes(parcel.status) ? (
+                    <MoveParcel
+                      disabled={pending}
+                      locations={locations}
+                      onMoved={onMoved}
+                      onRefused={onRefused}
+                      order={order}
+                      parcel={parcel}
+                    />
+                  ) : null}
+                </div>
               ) : null}
             </CardContent>
           </Card>
@@ -175,7 +175,7 @@ function NextStep({
     const field = `tracking-${parcel.id}`;
     return (
       <form
-        className="flex max-w-md flex-col gap-2"
+        className="flex max-w-md flex-1 flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           const trackingNumber = String(

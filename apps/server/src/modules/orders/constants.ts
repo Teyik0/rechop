@@ -12,6 +12,7 @@ export const SHIPPING_COST = 500;
 export const MAX_QUANTITY = 10_000;
 export const MAX_CHOICES = 20;
 export const MAX_CHOICE_QUANTITY = 100;
+export const MAX_CHECKOUT_ITEMS = 100;
 
 export const PERIODS = {
   "1d": "1 day",

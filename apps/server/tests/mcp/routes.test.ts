@@ -222,6 +222,7 @@ describe.concurrent("MCP", () => {
       "list_product_comments",
       "list_products",
       "list_stores",
+      "move_fulfillment",
       "order_facets",
       "product_facets",
       "remove_language",
@@ -283,6 +284,13 @@ describe.concurrent("MCP", () => {
       inputSchema: {
         properties: { status: { anyOf: [{}, {}, {}] } },
         required: ["id", "fulfillmentId", "status"],
+      },
+    });
+    expect(tools.get("move_fulfillment")).toMatchObject({
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      inputSchema: {
+        properties: { items: { type: "array" } },
+        required: ["id", "fulfillmentId", "locationId"],
       },
     });
     expect(tools.get("update_category")).not.toMatchObject({
