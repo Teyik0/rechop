@@ -1,4 +1,3 @@
-import type * as FulfillmentModel from "@rechop/server/modules/fulfillments/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Button } from "@rechop/ui/components/button";
 import {
@@ -41,7 +40,7 @@ export function Parcels({
 }: {
   onAdvance: (
     id: string,
-    body: FulfillmentModel.patchBody,
+    body: OrderModel.fulfillmentStep,
     done: string,
   ) => void;
   order: OrderModel.orderResult;
@@ -152,7 +151,7 @@ function NextStep({
   parcel,
   pending,
 }: {
-  onAdvance: (body: FulfillmentModel.patchBody, done: string) => void;
+  onAdvance: (body: OrderModel.fulfillmentStep, done: string) => void;
   parcel: Parcel;
   pending: boolean;
 }) {

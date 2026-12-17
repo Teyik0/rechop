@@ -3,26 +3,20 @@ import type { SQLWrapper } from "drizzle-orm";
 import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
+import type { orderItemTable } from "../../../../drizzle/schema";
 import {
   imageTable,
   orderDiscountTable,
-  orderItemInventoryTable,
-  orderItemTable,
   orderTable,
   productTranslationTable,
   userTable,
 } from "../../../../drizzle/schema";
-import { contentsOf } from "../../fulfillments/helpers/contents";
-import {
-  parcelOptions,
-  shippingOf,
-  shownShipping,
-  stockColumns,
-} from "../../fulfillments/helpers/queries";
 import { defaultLocale } from "../../locales/helpers/queries";
 import { likePattern } from "../../shared";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
+import { contentsOf } from "./contents";
+import { shippingOf, shownShipping, withParcels } from "./shipping";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -54,11 +48,29 @@ const lineExtras = {
       .limit(1)}`,
 };
 
+const stockColumns = {
+  columns: {
+    fulfillmentId: true as const,
+    inventoryId: true as const,
+    quantity: true as const,
+  },
+};
+
 const findOptions = {
   columns: { organizationId: false as const, stripeCouponId: false as const },
   extras: { shipping: shownShipping },
   with: {
-    fulfillments: { ...parcelOptions, orderBy: { id: "asc" as const } },
+    fulfillments: {
+      columns: {
+        orderId: false as const,
+        locationId: false as const,
+        organizationId: false as const,
+      },
+      with: {
+        location: { columns: { id: true as const, name: true as const } },
+      },
+      orderBy: { id: "asc" as const },
+    },
     discounts: {
       columns: { orderId: false as const, organizationId: false as const },
       orderBy: { name: "asc" as const },
@@ -179,23 +191,14 @@ export const listConditions = (
     period,
     inventoryId,
     discountId,
+    locationId,
     q,
-  }: OrderModel.facetsQuery & Omit<Partial<OrderScope>, "organizationId">,
-  progress: SQLWrapper = shippingOf(orderTable),
+  }: OrderModel.facetsQuery,
+  progress: SQLWrapper = shippingOf(orderTable, {
+    inventoryId,
+    locationId,
+  }),
 ) => ({
-  inventoryId: inventoryId
-    ? inArray(
-        orderTable.id,
-        new QueryBuilder()
-          .select({ id: orderItemTable.orderId })
-          .from(orderItemInventoryTable)
-          .innerJoin(
-            orderItemTable,
-            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
-          )
-          .where(eq(orderItemInventoryTable.inventoryId, inventoryId)),
-      )
-    : undefined,
   discountId: discountId
     ? inArray(
         orderTable.id,
@@ -205,6 +208,10 @@ export const listConditions = (
           .where(eq(orderDiscountTable.discountId, discountId)),
       )
     : undefined,
+  parcels:
+    inventoryId || locationId || shipping
+      ? withParcels({ inventoryId, locationId, shipping })
+      : undefined,
   storeId: storeId ? eq(orderTable.storeId, storeId) : undefined,
   userId: userId ? eq(orderTable.userId, userId) : undefined,
   status: orderStatus && inArray(orderTable.status, orderStatus),

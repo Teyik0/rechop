@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
@@ -57,7 +56,6 @@ const SHORT_OR_REPRICED = /^(?:INSUFFICIENT_STOCK|PRICE_CHANGED)$/u;
 
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(ordersRouter, { headers });
-const { fulfillments } = treaty(fulfillmentRouter, { headers });
 const catalog = treaty(productsRouter, { headers });
 
 describe.concurrent("Order checkout amounts and stock", () => {
@@ -348,9 +346,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
       if (status === "PREPARED") {
         const [parcel] = order.fulfillments;
         expectDefined(parcel);
-        const prepared = await fulfillments({ id: parcel.id }).patch({
-          status,
-        });
+        const prepared = await admin
+          .orders({ id: order.id })
+          .fulfillments({ fulfillmentId: parcel.id })
+          .patch({
+            status,
+          });
         expect(prepared.error).toBeNull();
       }
       expect(
@@ -551,17 +552,23 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const [parcel] = shipped.fulfillments;
     expectDefined(parcel);
     const { result, stale } = await recordPurges(() =>
-      fulfillments({ id: parcel.id }).patch({ status: "PREPARED" }),
+      admin
+        .orders({ id: shipped.id })
+        .fulfillments({ fulfillmentId: parcel.id })
+        .patch({ status: "PREPARED" }),
     );
     expect(result.error).toBeNull();
     expect(stale).toEqual([]);
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 2 });
     expect(await stockOf(variant.id)).toBe(5);
 
-    const shipping = await fulfillments({ id: parcel.id }).patch({
-      status: "SHIPPED",
-      trackingNumber: "6A123",
-    });
+    const shipping = await admin
+      .orders({ id: shipped.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "SHIPPED",
+        trackingNumber: "6A123",
+      });
     expect(shipping.error).toBeNull();
     const refundedFirst = await admin
       .orders({ id: refunded.id })

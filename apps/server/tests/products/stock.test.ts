@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { MAX_STOCK } from "@rechop/server/modules/inventories/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
@@ -56,7 +55,6 @@ await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
 const ordersApi = treaty(ordersRouter, { headers });
-const { fulfillments } = treaty(fulfillmentRouter, { headers });
 
 const g = 1000;
 const image = `${import.meta.dir}/../public/cumin.webp`;
@@ -1234,17 +1232,23 @@ describe.concurrent("Product stock", () => {
       const { data: order } = await ordersApi.orders({ id: orderId }).get();
       const [parcel] = order?.fulfillments ?? [];
       expectDefined(parcel);
-      const prepared = await fulfillments({ id: parcel.id }).patch({
-        status: "PREPARED",
-      });
+      const prepared = await ordersApi
+        .orders({ id: orderId })
+        .fulfillments({ fulfillmentId: parcel.id })
+        .patch({
+          status: "PREPARED",
+        });
       expect(prepared.error).toBeNull();
       const unshipped = await patch(product, replaced(product));
       expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
-      const shipped = await fulfillments({ id: parcel.id }).patch({
-        status: "SHIPPED",
-        trackingNumber: "6A123",
-      });
+      const shipped = await ordersApi
+        .orders({ id: orderId })
+        .fulfillments({ fulfillmentId: parcel.id })
+        .patch({
+          status: "SHIPPED",
+          trackingNumber: "6A123",
+        });
       expect(shipped.error).toBeNull();
       const { status } = await patch(product, replaced(product));
       expect(status).toBe(200);

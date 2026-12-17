@@ -6,7 +6,6 @@ import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { mcpPlugin, routeTools } from "@rechop/server/modules/mcp/tools";
@@ -54,7 +53,6 @@ const api = new Elysia()
   .use(productsRouter)
   .use(storeRouter)
   .use(ordersRouter)
-  .use(fulfillmentRouter)
   .use(discountRouter)
   .use(cartRouter)
   .use(echoRouter);
@@ -210,7 +208,6 @@ describe.concurrent("MCP", () => {
       "delete_product",
       "discount_facets",
       "echo",
-      "fulfillment_facets",
       "get_category",
       "get_discount",
       "get_order",
@@ -219,7 +216,6 @@ describe.concurrent("MCP", () => {
       "list_categories",
       "list_discount_codes",
       "list_discounts",
-      "list_fulfillments",
       "list_languages",
       "list_option_picks",
       "list_orders",
@@ -286,7 +282,7 @@ describe.concurrent("MCP", () => {
     expect(tools.get("update_fulfillment")).toMatchObject({
       inputSchema: {
         properties: { status: { anyOf: [{}, {}, {}] } },
-        required: ["id", "status"],
+        required: ["id", "fulfillmentId", "status"],
       },
     });
     expect(tools.get("update_category")).not.toMatchObject({
@@ -422,11 +418,13 @@ describe.concurrent("MCP", () => {
           },
         }),
         callTool(token, "update_fulfillment", {
-          id: order.fulfillmentId,
+          id: order.id,
+          fulfillmentId: order.fulfillmentId,
           status: "SHIPPED",
         }),
         callTool(token, "update_fulfillment", {
-          id: order.fulfillmentId,
+          id: order.id,
+          fulfillmentId: order.fulfillmentId,
           status: "SHIPPED",
           trackingNumber: "TRACK-42",
         }),
@@ -460,7 +458,11 @@ describe.concurrent("MCP", () => {
     });
     expect(shipped).toMatchObject({
       isError: false,
-      body: { status: "SHIPPED", trackingNumber: "TRACK-42" },
+      body: {
+        id: order.id,
+        shipping: "SHIPPED",
+        fulfillments: [{ status: "SHIPPED", trackingNumber: "TRACK-42" }],
+      },
     });
     expect(recategorized).toMatchObject({
       isError: false,

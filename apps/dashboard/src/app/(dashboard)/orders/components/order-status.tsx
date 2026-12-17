@@ -1,4 +1,3 @@
-import type * as FulfillmentModel from "@rechop/server/modules/fulfillments/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
 
@@ -17,7 +16,7 @@ const DOT = {
   SHIPPED: "bg-primary",
   DELIVERED: "bg-success",
   CANCELLED: "bg-destructive",
-} satisfies Record<FulfillmentModel.FulfillmentStatus, string>;
+} satisfies Record<OrderModel.FulfillmentStatus, string>;
 
 export function OrderStatusBadge({
   status,
@@ -40,7 +39,7 @@ export const isOverdue = (date: Date | string | null) =>
 export function ParcelState({
   status,
 }: {
-  status: FulfillmentModel.FulfillmentStatus;
+  status: OrderModel.FulfillmentStatus;
 }) {
   return (
     <span className="text-muted-foreground inline-flex items-center gap-1.5 text-sm whitespace-nowrap">

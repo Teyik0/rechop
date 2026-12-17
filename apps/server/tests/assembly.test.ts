@@ -5,7 +5,6 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
@@ -37,7 +36,6 @@ const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(inventoryRouter, { headers });
 const productsApi = treaty(productsRouter, { headers });
 const ordersApi = treaty(ordersRouter, { headers });
-const { fulfillments } = treaty(fulfillmentRouter, { headers });
 const discountsApi = treaty(discountRouter, { headers });
 const cumin = `${import.meta.dir}/public/cumin.webp`;
 
@@ -595,9 +593,12 @@ describe.concurrent("Checkout of ready-made packs", () => {
 
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
-    const { error: prepared } = await fulfillments({ id: parcel.id }).patch({
-      status: "PREPARED",
-    });
+    const { error: prepared } = await ordersApi
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
     expect(prepared).toBeNull();
     expect(await inventory(ready.id)).toEqual({ onHand: 0, reserved: 0 });
     expect(await inventory(box.spiceA.inventoryId)).toEqual({

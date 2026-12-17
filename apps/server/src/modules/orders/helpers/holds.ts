@@ -7,14 +7,9 @@ import {
   orderTable,
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
-import {
-  cancelParcels,
-  lockParcels,
-  ofOrders,
-  shiftStock,
-} from "../../fulfillments/helpers/stock";
 import { HOLD_REPLACEABLE_AFTER } from "../constants";
 import { moveUses } from "./discounts";
+import { cancelParcels, lockParcels, ofOrders, shiftStock } from "./parcels";
 import { now } from "./queries";
 
 export interface Holder {

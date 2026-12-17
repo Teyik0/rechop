@@ -2,11 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
-import type { FulfillmentStatus } from "@rechop/server/modules/fulfillments/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
-import type { OrderStatus } from "@rechop/server/modules/orders/model";
+import type {
+  FulfillmentStatus,
+  OrderStatus,
+} from "@rechop/server/modules/orders/model";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { eq } from "drizzle-orm";
 
@@ -34,7 +35,6 @@ import {
 
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(ordersRouter, { headers });
-const { fulfillments } = treaty(fulfillmentRouter, { headers });
 const user = treaty(ordersRouter, {
   headers: {
     cookie: await createSessionCookie(testDb, "customer"),
@@ -79,9 +79,12 @@ describe.concurrent("orders routes", () => {
     );
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
-    const { data: prepared } = await fulfillments({ id: parcel.id }).patch({
-      status: "PREPARED",
-    });
+    const { data: prepared } = await admin
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
     expectDefined(prepared);
     const { data: seen } = await admin.orders({ id: order.id }).get();
     expectDefined(seen);
@@ -95,14 +98,11 @@ describe.concurrent("orders routes", () => {
       fulfillments: staff.fulfillments.map((placed) => ({
         ...placed,
         status: "PREPARED",
-        updatedAt: prepared.updatedAt,
-        preparedAt: prepared.preparedAt,
+        updatedAt: expect.any(Date),
+        preparedAt: expect.any(Date),
       })),
     });
-    const { number, parcels, order: summary, ...shown } = prepared;
-    expect(seen.fulfillments).toEqual([shown]);
-    expect({ number, parcels }).toEqual({ number: 1, parcels: 1 });
-    expect(summary).toMatchObject({ id: order.id, shipping: "PREPARED" });
+    expect(prepared).toEqual(seen);
   });
 
   test.each([
@@ -737,11 +737,7 @@ describe.concurrent("orders routes", () => {
       status: "CANCELLED",
     });
     expect([cancelled.status, refused.status]).toEqual([200, 409]);
-    for (const list of [
-      "/orders/facets",
-      "/fulfillments/facets",
-      "/products/facets",
-    ]) {
+    for (const list of ["/orders/facets", "/products/facets"]) {
       expect(cancelled.response.headers.get("x-furin-queries")).toContain(list);
     }
     expect(refused.response.headers.get("x-furin-queries")).toBeNull();

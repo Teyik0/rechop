@@ -4,7 +4,6 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import {
@@ -60,7 +59,6 @@ const { inventories } = treaty(inventoryRouter, member);
 const { locations } = treaty(locationRouter, member);
 const pools = treaty(stockPoolRouter, member)["stock-pools"];
 const admin = treaty(ordersRouter, member);
-const { fulfillments } = treaty(fulfillmentRouter, member);
 const anyone = treaty(storeRouter);
 
 let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -1718,9 +1716,12 @@ describe.concurrent("Stock locations", () => {
     expectDefined(parcel);
     expect(
       (
-        await fulfillments({ id: parcel.id }).patch({
-          status: "PREPARED",
-        })
+        await admin
+          .orders({ id: split })
+          .fulfillments({ fulfillmentId: parcel.id })
+          .patch({
+            status: "PREPARED",
+          })
       ).error,
     ).toBeNull();
     expect(await held()).toEqual([

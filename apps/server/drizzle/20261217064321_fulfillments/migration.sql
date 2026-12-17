@@ -89,7 +89,7 @@ ALTER TABLE "Order" DROP COLUMN "deliveredAt";--> statement-breakpoint
 ALTER TABLE "OrderItemInventory" ADD CONSTRAINT "OrderItemInventory_orderItemId_inventoryId_fulfillmentId_key" UNIQUE("orderItemId","inventoryId","fulfillmentId");--> statement-breakpoint
 CREATE UNIQUE INDEX "Fulfillment_id_organizationId_key" ON "Fulfillment" ("id","organizationId");--> statement-breakpoint
 CREATE UNIQUE INDEX "Fulfillment_orderId_locationId_pending_key" ON "Fulfillment" ("orderId","locationId") WHERE "status" = 'PENDING';--> statement-breakpoint
-CREATE INDEX "Fulfillment_organizationId_locationId_status_createdAt_idx" ON "Fulfillment" ("organizationId","locationId","status","createdAt");--> statement-breakpoint
+CREATE INDEX "Fulfillment_organizationId_locationId_status_orderId_idx" ON "Fulfillment" ("organizationId","locationId","status","orderId");--> statement-breakpoint
 CREATE INDEX "OrderItemInventory_fulfillmentId_idx" ON "OrderItemInventory" ("fulfillmentId");--> statement-breakpoint
 ALTER TABLE "Fulfillment" ADD CONSTRAINT "Fulfillment_orderId_fkey" FOREIGN KEY ("orderId","organizationId") REFERENCES "Order"("id","organizationId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "Fulfillment" ADD CONSTRAINT "Fulfillment_locationId_fkey" FOREIGN KEY ("locationId","organizationId") REFERENCES "Location"("id","organizationId") ON DELETE RESTRICT;--> statement-breakpoint

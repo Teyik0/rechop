@@ -1,5 +1,3 @@
-import type * as FulfillmentModel from "@rechop/server/modules/fulfillments/model";
-import type { ShippingStatus } from "@rechop/server/modules/fulfillments/model";
 import * as OrderModel from "@rechop/server/modules/orders/model";
 import {
   AlertDialog,
@@ -86,29 +84,20 @@ export function OrderView({ initial }: { initial: Order }) {
     });
 
   const advance = (
-    id: string,
-    body: FulfillmentModel.patchBody,
+    fulfillmentId: string,
+    body: OrderModel.fulfillmentStep,
     done: string,
   ) =>
     startTransition(async () => {
-      const { data, error } = await api.fulfillments({ id }).patch(body);
+      const { data, error } = await api
+        .orders({ id: order.id })
+        .fulfillments({ fulfillmentId })
+        .patch(body);
       if (error) {
         toastProblem(error.value);
         return;
       }
-      const {
-        number,
-        parcels,
-        order: { shipping },
-        ...moved
-      } = data;
-      setOrder((shown) => ({
-        ...shown,
-        shipping,
-        fulfillments: shown.fulfillments.map((parcel) =>
-          parcel.id === id ? moved : parcel,
-        ),
-      }));
+      setOrder(data);
       toast.success(done);
     });
 
@@ -282,7 +271,9 @@ interface Step {
 const latest = (dates: Date[]) =>
   new Date(Math.max(...dates.map((date) => new Date(date).getTime())));
 
-type ActiveParcel = Order["fulfillments"][number] & { status: ShippingStatus };
+type ActiveParcel = Order["fulfillments"][number] & {
+  status: OrderModel.ShippingStatus;
+};
 
 const stepsOf = (order: Order): Step[] => {
   if (order.status === "PENDING") {

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { eq } from "drizzle-orm";
@@ -25,7 +24,6 @@ import { recordPurges } from "../utils/vercel";
 
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(ordersRouter, { headers });
-const { fulfillments } = treaty(fulfillmentRouter, { headers });
 
 describe.concurrent("order refunds", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -81,14 +79,20 @@ describe.concurrent("order refunds", () => {
     const { order, variant } = await paidOrder();
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
-    const prepared = await fulfillments({ id: parcel.id }).patch({
-      status: "PREPARED",
-    });
+    const prepared = await admin
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
     expect(prepared.error).toBeNull();
-    const shipped = await fulfillments({ id: parcel.id }).patch({
-      status: "SHIPPED",
-      trackingNumber: "6A123",
-    });
+    const shipped = await admin
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "SHIPPED",
+        trackingNumber: "6A123",
+      });
     expect(shipped.error).toBeNull();
     expect((await refund(order.id)).data).toMatchObject({
       status: "REFUNDED",
@@ -102,9 +106,12 @@ describe.concurrent("order refunds", () => {
     const { order, variant } = await paidOrder();
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
-    const prepared = await fulfillments({ id: parcel.id }).patch({
-      status: "PREPARED",
-    });
+    const prepared = await admin
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
     expect(prepared.error).toBeNull();
     expect((await refund(order.id)).data).toMatchObject({
       status: "REFUNDED",

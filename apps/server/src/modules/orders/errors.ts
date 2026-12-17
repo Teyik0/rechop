@@ -1,10 +1,39 @@
 import { HTTPError } from "elysia";
 
+import { PREVIOUS_STEP } from "./constants";
+import type * as OrderModel from "./model";
+
 export class OrderNotFound extends HTTPError.id(
   "ORDER_NOT_FOUND",
   "Not Found",
 ) {
   override readonly detail = "Order not found";
+}
+
+export class FulfillmentNotFound extends HTTPError.id(
+  "FULFILLMENT_NOT_FOUND",
+  "Not Found",
+) {
+  override readonly detail = "This order has no such fulfillment";
+}
+
+export class OrderNotPaid extends HTTPError.id("ORDER_NOT_PAID", "Conflict") {
+  override readonly detail =
+    "Only a paid order is prepared and shipped: this one is unpaid, cancelled or refunded";
+}
+
+export class InvalidFulfillmentTransition extends HTTPError.id(
+  "INVALID_FULFILLMENT_TRANSITION",
+  "Conflict",
+) {
+  constructor(
+    from: OrderModel.FulfillmentStatus,
+    to: OrderModel.fulfillmentStep["status"],
+  ) {
+    super(
+      `A ${from} fulfillment cannot become ${to}: only a ${PREVIOUS_STEP[to]} one can`,
+    );
+  }
 }
 
 export class AddressNotFound extends HTTPError.id(

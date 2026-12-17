@@ -2,8 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
-import type * as FulfillmentModel from "@rechop/server/modules/fulfillments/model";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
 import {
@@ -11,12 +9,13 @@ import {
   stockPoolRouter,
 } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 
-import { inventoryTable } from "../drizzle/schema";
-import { priced, spiceWorldStoreId, testDb } from "./setup";
-import { lastEmailTo, sentEmails } from "./utils/auth-services";
+import { inventoryTable } from "../../drizzle/schema";
+import { priced, spiceWorldStoreId, testDb } from "../setup";
+import { lastEmailTo, sentEmails } from "../utils/auth-services";
 import {
   createLinkedVariant,
   createSession,
@@ -37,12 +36,11 @@ import {
   randomLowerString,
   shippingAddress,
   translated,
-} from "./utils/helper";
-import { serveDomains } from "./utils/stores";
+} from "../utils/helper";
+import { serveDomains } from "../utils/stores";
 
 await mockUtapi();
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
-const { fulfillments } = treaty(fulfillmentRouter, member);
 const { inventories } = treaty(inventoryRouter, member);
 const { locations } = treaty(locationRouter, member);
 const { locales } = treaty(localeRouter, member);
@@ -149,16 +147,19 @@ const levelsOf = async (inventoryId: string) => {
 
 type Order = Awaited<ReturnType<Awaited<ReturnType<typeof openShop>>["place"]>>;
 
-const parcelAt = (order: Order, location: { id: string }) => {
-  const parcel = order.fulfillments.find(
+const parcelAt = (order: Order | null, location: { id: string }) => {
+  const parcel = order?.fulfillments.find(
     (one) => one.location?.id === location.id,
   );
   expectDefined(parcel);
   return parcel;
 };
 
-const advance = (id: string, body: FulfillmentModel.patchBody) =>
-  fulfillments({ id }).patch(body);
+const advance = (
+  { id }: { id: string },
+  fulfillmentId: string,
+  body: OrderModel.fulfillmentStep,
+) => orders({ id }).fulfillments({ fulfillmentId }).patch(body);
 
 const SHIPPED = { status: "SHIPPED", trackingNumber: "6A123" } as const;
 
@@ -182,7 +183,7 @@ const splitOrder = async () => {
   };
 };
 
-describe.concurrent("Fulfillments", () => {
+describe.concurrent("Parcels of an order", () => {
   test("an order served by one location is one parcel, prepared then shipped then delivered", async () => {
     const shop = await openShop();
     const pepper = await shop.stockAt({ near: 5 });
@@ -209,39 +210,47 @@ describe.concurrent("Fulfillments", () => {
       [shop.near.id]: { onHand: 5, reserved: 2 },
     });
 
-    const prepared = await advance(parcel.id, { status: "PREPARED" });
-    expect(prepared.data).toMatchObject({
-      status: "PREPARED",
-      preparedAt: expect.any(Date),
-      shippedAt: null,
-      number: 1,
-      parcels: 1,
-      order: {
-        id: order.id,
-        storeId: shop.store.id,
-        shipping: "PREPARED",
-        shipTo: { name: shippingAddress.name, city: shippingAddress.city },
-      },
+    const prepared = await advance(order, parcel.id, { status: "PREPARED" });
+    expect(prepared.data).toEqual({
+      ...order,
+      shipping: "PREPARED",
+      fulfillments: [
+        {
+          ...parcel,
+          status: "PREPARED",
+          preparedAt: expect.any(Date),
+          updatedAt: expect.any(Date),
+        },
+      ],
     });
     expect(await levelsOf(pepper.inventoryId)).toMatchObject({
       [shop.near.id]: { onHand: 3, reserved: 0 },
     });
 
-    const shipped = await advance(parcel.id, SHIPPED);
+    const shipped = await advance(order, parcel.id, SHIPPED);
     expect(shipped.data).toMatchObject({
-      status: "SHIPPED",
-      trackingNumber: "6A123",
-      preparedAt: prepared.data?.preparedAt,
-      shippedAt: expect.any(Date),
-      deliveredAt: null,
+      shipping: "SHIPPED",
+      fulfillments: [
+        {
+          status: "SHIPPED",
+          trackingNumber: "6A123",
+          preparedAt: prepared.data?.fulfillments[0]?.preparedAt,
+          shippedAt: expect.any(Date),
+          deliveredAt: null,
+        },
+      ],
     });
-    const delivered = await advance(parcel.id, { status: "DELIVERED" });
+    const delivered = await advance(order, parcel.id, { status: "DELIVERED" });
     expect(delivered.data).toMatchObject({
-      status: "DELIVERED",
-      trackingNumber: "6A123",
-      shippedAt: shipped.data?.shippedAt,
-      deliveredAt: expect.any(Date),
-      order: { shipping: "DELIVERED" },
+      shipping: "DELIVERED",
+      fulfillments: [
+        {
+          status: "DELIVERED",
+          trackingNumber: "6A123",
+          shippedAt: shipped.data?.fulfillments[0]?.shippedAt,
+          deliveredAt: expect.any(Date),
+        },
+      ],
     });
     expect(await levelsOf(pepper.inventoryId)).toMatchObject({
       [shop.near.id]: { onHand: 3, reserved: 0 },
@@ -256,7 +265,7 @@ describe.concurrent("Fulfillments", () => {
     expect(farParcel.items).toMatchObject([{ quantity: 1 }]);
 
     expect(
-      (await advance(nearParcel.id, { status: "PREPARED" })).data?.order,
+      (await advance(order, nearParcel.id, { status: "PREPARED" })).data,
     ).toMatchObject({ shipping: "PENDING" });
     expect(await levelsOf(pepper.inventoryId)).toMatchObject({
       [near.id]: { onHand: 1, reserved: 0 },
@@ -264,13 +273,13 @@ describe.concurrent("Fulfillments", () => {
     expect(await levelsOf(salt.inventoryId)).toMatchObject({
       [far.id]: { onHand: 3, reserved: 1 },
     });
-    expect((await advance(nearParcel.id, SHIPPED)).data?.order).toMatchObject({
+    expect((await advance(order, nearParcel.id, SHIPPED)).data).toMatchObject({
       shipping: "PENDING",
     });
     expect(
-      (await advance(farParcel.id, { status: "PREPARED" })).data,
-    ).toMatchObject({ parcels: 2, order: { shipping: "PREPARED" } });
-    expect((await advance(farParcel.id, SHIPPED)).data?.order).toMatchObject({
+      (await advance(order, farParcel.id, { status: "PREPARED" })).data,
+    ).toMatchObject({ shipping: "PREPARED" });
+    expect((await advance(order, farParcel.id, SHIPPED)).data).toMatchObject({
       shipping: "SHIPPED",
     });
 
@@ -314,8 +323,8 @@ describe.concurrent("Fulfillments", () => {
     expect(alone.fulfillments).toHaveLength(1);
     expect(parcel.items).toMatchObject([{ quantity: 2 }]);
     expect(
-      (await advance(parcel.id, { status: "PREPARED" })).data,
-    ).toMatchObject({ status: "PREPARED" });
+      (await advance(alone, parcel.id, { status: "PREPARED" })).data,
+    ).toMatchObject({ shipping: "PREPARED" });
     await expectNoDrift(testDb);
   });
 
@@ -330,7 +339,7 @@ describe.concurrent("Fulfillments", () => {
       translations: translated(`coffret ${randomLowerString(8)}`),
       status: "PUBLISHED",
       images: [
-        { position: 0, file: file(`${import.meta.dir}/public/cumin.webp`) },
+        { position: 0, file: file(`${import.meta.dir}/../public/cumin.webp`) },
       ],
       variants: [
         {
@@ -390,7 +399,7 @@ describe.concurrent("Fulfillments", () => {
       );
       for (const step of steps.slice(0, taken)) {
         // biome-ignore lint/performance/noAwaitInLoops: a parcel takes its steps one after the other
-        expect((await advance(nearParcel.id, step)).error).toBeNull();
+        expect((await advance(order, nearParcel.id, step)).error).toBeNull();
       }
       const { data: refunded, error } = await orders({
         id: order.id,
@@ -409,7 +418,7 @@ describe.concurrent("Fulfillments", () => {
       expect(await levelsOf(salt.inventoryId)).toMatchObject({
         [far.id]: { onHand: 3, reserved: 0 },
       });
-      const { error: late } = await advance(nearParcel.id, {
+      const { error: late } = await advance(order, nearParcel.id, {
         status: "DELIVERED",
       });
       expect(late).toMatchObject({
@@ -426,7 +435,7 @@ describe.concurrent("Fulfillments", () => {
       testDb,
       inventoryTable,
       pepper.inventoryId,
-      () => advance(nearParcel.id, { status: "PREPARED" }),
+      () => advance(order, nearParcel.id, { status: "PREPARED" }),
       () => orders({ id: order.id }).status.patch({ status: "REFUNDED" }),
     );
     expect(refunded.error).toBeNull();
@@ -447,9 +456,11 @@ describe.concurrent("Fulfillments", () => {
   });
 
   test("a parcel takes each step once under concurrent requests", async () => {
-    const { near, pepper, nearParcel } = await splitOrder();
+    const { near, order, pepper, nearParcel } = await splitOrder();
     const prepared = await Promise.all(
-      [1, 2, 3].map(() => advance(nearParcel.id, { status: "PREPARED" })),
+      [1, 2, 3].map(() =>
+        advance(order, nearParcel.id, { status: "PREPARED" }),
+      ),
     );
     expect(prepared.map(({ status }) => status).toSorted()).toEqual([
       200, 409, 409,
@@ -459,27 +470,21 @@ describe.concurrent("Fulfillments", () => {
     });
     const shipped = await Promise.all(
       ["A", "B", "C"].map((trackingNumber) =>
-        advance(nearParcel.id, { status: "SHIPPED", trackingNumber }),
+        advance(order, nearParcel.id, { status: "SHIPPED", trackingNumber }),
       ),
     );
     expect(shipped.map(({ status }) => status).toSorted()).toEqual([
       200, 409, 409,
     ]);
-    const { data: page } = await fulfillments.get({
-      query: { locationId: near.id },
-    });
-    expect(page).toMatchObject([
-      {
-        trackingNumber: shipped.find(({ data }) => data)?.data?.trackingNumber,
-      },
-    ]);
+    const { data: kept } = await orders({ id: order.id }).get();
+    expect(kept).toEqual(shipped.find(({ error }) => !error)?.data as Order);
   });
 
   test("both parcels of an order can be prepared at the same time", async () => {
     const { order, nearParcel, farParcel } = await splitOrder();
     const results = await Promise.all(
       [nearParcel, farParcel].map(({ id }) =>
-        advance(id, { status: "PREPARED" }),
+        advance(order, id, { status: "PREPARED" }),
       ),
     );
     expect(results.map(({ status }) => status)).toEqual([200, 200]);
@@ -505,7 +510,7 @@ describe.concurrent("Fulfillments", () => {
         "PAID",
         { shipping: from },
       );
-      const { error } = await advance(order.fulfillmentId, to);
+      const { error } = await advance(order, order.fulfillmentId, to);
       expect(error).toMatchObject({
         status: 409,
         value: { code: "INVALID_FULFILLMENT_TRANSITION" },
@@ -525,7 +530,7 @@ describe.concurrent("Fulfillments", () => {
         await createTestUser(testDb),
         status,
       );
-      const { error } = await advance(order.fulfillmentId, {
+      const { error } = await advance(order, order.fulfillmentId, {
         status: "PREPARED",
       });
       expect(error).toMatchObject({
@@ -535,8 +540,15 @@ describe.concurrent("Fulfillments", () => {
     },
   );
 
-  test("rejects the bodies that do not match a step, and an unknown parcel", async () => {
+  test("rejects the bodies that do not match a step, an unknown parcel and the parcel of another order", async () => {
     const id = Bun.randomUUIDv7();
+    const [order, other] = await Promise.all(
+      [1, 2].map(async () =>
+        createTestOrder(testDb, await createTestUser(testDb), "PAID"),
+      ),
+    );
+    expectDefined(order);
+    expectDefined(other);
     const results = await Promise.all(
       [
         {},
@@ -546,14 +558,22 @@ describe.concurrent("Fulfillments", () => {
         { status: "SHIPPED", trackingNumber: "" },
         { status: "DELIVERED", trackingNumber: "X" },
         { status: "PREPARED", locationId: id },
-      ].map((body) => fulfillments({ id }).patch(body as never)),
+      ].map((body) => advance(order, order.fulfillmentId, body as never)),
     );
     expect(results.map(({ status }) => status)).toEqual(new Array(7).fill(422));
-    const { error } = await advance(id, { status: "PREPARED" });
-    expect(error).toMatchObject({
-      status: 404,
-      value: { code: "FULFILLMENT_NOT_FOUND" },
-    });
+    const missing = await Promise.all([
+      advance({ id }, order.fulfillmentId, { status: "PREPARED" }),
+      advance(order, id, { status: "PREPARED" }),
+      advance(order, other.fulfillmentId, { status: "PREPARED" }),
+    ]);
+    expect(missing.map(({ error }) => error)).toMatchObject([
+      { status: 404, value: { code: "ORDER_NOT_FOUND" } },
+      { status: 404, value: { code: "FULFILLMENT_NOT_FOUND" } },
+      { status: 404, value: { code: "FULFILLMENT_NOT_FOUND" } },
+    ]);
+    expect((await orders({ id: other.id }).get()).data?.shipping).toBe(
+      "PENDING",
+    );
   });
 
   test("emails the customer once per parcel, with its contents and its own tracking number", async () => {
@@ -564,28 +584,29 @@ describe.concurrent("Fulfillments", () => {
         ({ to, subject }) =>
           to.includes(email) && subject.includes(`#${order.number}`),
       );
-    await advance(nearParcel.id, { status: "PREPARED" });
-    await advance(farParcel.id, { status: "PREPARED" });
+    await advance(order, nearParcel.id, { status: "PREPARED" });
+    await advance(order, farParcel.id, { status: "PREPARED" });
     expect(about()).toEqual([]);
 
-    const { data: first } = await advance(nearParcel.id, {
+    const { error } = await advance(order, nearParcel.id, {
       status: "SHIPPED",
       trackingNumber: "TRACK-NEAR",
     });
-    expectDefined(first);
+    expect(error).toBeNull();
+    const number = order.fulfillments.indexOf(nearParcel) + 1;
     const sent = lastEmailTo(email);
     expect(sent?.subject).toBe(
-      `Votre commande #${order.number} : colis ${first.number} sur 2 expédié`,
+      `Votre commande #${order.number} : colis ${number} sur 2 expédié`,
     );
     expect(sent?.html).toContain("TRACK-NEAR");
     expect(sent?.html).toContain(nearParcel.items[0]?.productName as string);
-    expect(sent?.html).not.toContain(first.location?.name as string);
+    expect(sent?.html).not.toContain(nearParcel.location?.name as string);
 
-    await advance(farParcel.id, {
+    await advance(order, farParcel.id, {
       status: "SHIPPED",
       trackingNumber: "TRACK-FAR",
     });
-    await advance(farParcel.id, { status: "DELIVERED" });
+    await advance(order, farParcel.id, { status: "DELIVERED" });
     expect(about()).toHaveLength(2);
     expect(lastEmailTo(email)?.html).toContain("TRACK-FAR");
     expect(lastEmailTo(email)?.html).not.toContain("TRACK-NEAR");
@@ -594,90 +615,147 @@ describe.concurrent("Fulfillments", () => {
   test("writes the email in the language of the order", async () => {
     expect((await locales.post({ code: "en" })).error).toBeNull();
     const userId = await createTestUser(testDb);
-    const { number, fulfillmentId } = await createTestOrder(
-      testDb,
-      userId,
-      "PAID",
-      { locale: "en", shipping: "PREPARED" },
-    );
-    const { data, error } = await advance(fulfillmentId, {
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      locale: "en",
+      shipping: "PREPARED",
+    });
+    const { data, error } = await advance(order, order.fulfillmentId, {
       status: "SHIPPED",
       trackingNumber: "TRACK-EN",
     });
     expect(error).toBeNull();
-    expect(data?.status).toBe("SHIPPED");
+    expect(data?.shipping).toBe("SHIPPED");
     const sent = sentEmails.find(({ subject }) =>
-      subject.includes(`#${number} has shipped`),
+      subject.includes(`#${order.number} has shipped`),
     );
     expect(sent?.html).toContain("Good news! Your order is on its way.");
     expect(sent?.html).toContain("TRACK-EN");
   });
 
-  test("lists and counts the parcels of one location or one store, paid orders only", async () => {
-    const {
-      far,
-      near,
-      order,
-      store,
-      customer,
-      nearParcel,
-      farParcel,
-      place,
-      stockAt,
-    } = await splitOrder();
+  test("lists and counts the orders of one location by its own parcels, and of one store", async () => {
+    const { far, near, order, store, farParcel, place, stockAt } =
+      await splitOrder();
     const pepper = await stockAt({ near: 5 });
     const later = await place([{ variantId: pepper.id, quantity: 1 }]);
-    await place([{ variantId: pepper.id, quantity: 1 }], false);
-    await advance(farParcel.id, { status: "PREPARED" });
+    const unpaid = await place([{ variantId: pepper.id, quantity: 1 }], false);
+    await advance(order, farParcel.id, { status: "PREPARED" });
 
-    const ids = async (query: FulfillmentModel.getQuery) => {
-      const { data, error } = await fulfillments.get({ query });
+    const ids = async (query: OrderModel.getQuery) => {
+      const { data, error } = await orders.get({ query });
       expect(error).toBeNull();
       return data?.map(({ id }) => id);
     };
-    const laterId = later.fulfillments[0]?.id as string;
     const storeId = store.id;
-    const number = `${order.number}`;
+    const atNear = { locationId: near.id };
+    const atFar = { locationId: far.id };
     expect(
       await Promise.all([
-        ids({ locationId: near.id }),
-        ids({ locationId: near.id, sortDir: "asc" }),
-        ids({ locationId: near.id, take: 1, skip: 1 }),
-        ids({ locationId: far.id }),
-        ids({ locationId: far.id, status: ["PENDING"] }),
-        ids({ storeId, status: ["PREPARED", "SHIPPED"] }),
-        ids({ storeId, locationId: near.id, q: number }),
-        ids({ storeId: spiceWorldStoreId, locationId: near.id }),
+        ids(atNear),
+        ids({ ...atNear, shipping: ["PENDING"], sortDir: "asc" }),
+        ids({ ...atNear, shipping: ["PENDING"], take: 1, skip: 1 }),
+        ids({ ...atNear, shipping: ["PREPARED"] }),
+        ids(atFar),
+        ids({ ...atFar, shipping: ["PENDING"] }),
+        ids({ ...atFar, shipping: ["PREPARED"] }),
+        ids({ storeId, shipping: ["PENDING"] }),
+        ids({ storeId, shipping: ["PREPARED"] }),
+        ids({ storeId, ...atNear, q: `${order.number}` }),
+        ids({ storeId: spiceWorldStoreId, ...atNear }),
       ]),
     ).toEqual([
-      [laterId, nearParcel.id],
-      [nearParcel.id, laterId],
-      [nearParcel.id],
-      [farParcel.id],
+      [unpaid.id, later.id, order.id],
+      [order.id, later.id],
+      [order.id],
       [],
-      [farParcel.id],
-      [nearParcel.id],
+      [order.id],
+      [],
+      [order.id],
+      [later.id, order.id],
+      [],
+      [order.id],
       [],
     ]);
-    const [whole, atNear] = await Promise.all([
-      fulfillments.facets.get({ query: { storeId } }),
-      fulfillments.facets.get({ query: { locationId: near.id } }),
-    ]);
-    const none = { SHIPPED: 0, DELIVERED: 0, CANCELLED: 0 };
-    expect(whole.data).toEqual({
-      status: { ...none, PENDING: 2, PREPARED: 1 },
-      oldestToPrepare: order.paidAt,
+    const [whole, nearby, away] = await Promise.all(
+      [{ storeId }, atNear, atFar].map(async (query) => {
+        const { data } = await orders.facets.get({ query });
+        return data;
+      }),
+    );
+    const none = { PENDING: 0, PREPARED: 0, SHIPPED: 0, DELIVERED: 0 };
+    for (const facets of [whole, nearby]) {
+      expect(facets).toMatchObject({
+        status: { PENDING: 1, PAID: 2 },
+        shipping: { ...none, PENDING: 2 },
+        toPrepare: 2,
+        toShip: 0,
+        oldestToPrepare: order.paidAt,
+      });
+    }
+    expect(away).toMatchObject({
+      status: { PENDING: 0, PAID: 1 },
+      shipping: { ...none, PREPARED: 1 },
+      toPrepare: 0,
+      toShip: 1,
+      oldestToPrepare: null,
     });
-    expect(atNear.data?.status).toEqual({ ...none, PENDING: 2, PREPARED: 0 });
 
     await orders({ id: order.id }).status.patch({ status: "REFUNDED" });
-    expect(await ids({ locationId: far.id, status: ["CANCELLED"] })).toEqual([
-      farParcel.id,
-    ]);
-    expect(customer.userId).toBe(order.user.id);
+    expect(await ids({ ...atFar, status: ["REFUNDED"] })).toEqual([order.id]);
+    expect(await ids({ ...atFar, shipping: ["PREPARED"] })).toEqual([]);
   });
 
-  test("keeps the parcels to the members, each merchant to its own", async () => {
+  test("follows the parcel that holds a stock, not the other parcels of its order", async () => {
+    const { far, near, order, pepper, salt, nearParcel } = await splitOrder();
+    await advance(order, nearParcel.id, { status: "PREPARED" });
+    const found = async (query: OrderModel.facetsQuery) => {
+      const [{ data }, { data: facets }] = await Promise.all([
+        orders.get({ query }),
+        orders.facets.get({ query }),
+      ]);
+      return [
+        data?.map(({ id }) => id),
+        facets?.status.PAID,
+        facets?.toPrepare,
+        facets?.toShip,
+      ];
+    };
+    const { inventoryId } = pepper;
+    expect(
+      await Promise.all([
+        found({ inventoryId }),
+        found({ inventoryId, shipping: ["PENDING"] }),
+        found({ inventoryId, shipping: ["PREPARED"] }),
+        found({ inventoryId: salt.inventoryId, shipping: ["PENDING"] }),
+        found({ inventoryId, locationId: near.id }),
+        found({ inventoryId, locationId: far.id }),
+      ]),
+    ).toEqual([
+      [[order.id], 1, 0, 1],
+      [[], 0, 0, 1],
+      [[order.id], 1, 0, 1],
+      [[order.id], 1, 1, 0],
+      [[order.id], 1, 0, 1],
+      [[], 0, 0, 0],
+    ]);
+  });
+
+  test("never tells a customer where an order leaves from, even through a filter", async () => {
+    const { customer, far, near, order } = await splitOrder();
+    const lists = await Promise.all(
+      [near.id, far.id, Bun.randomUUIDv7()].map((locationId) =>
+        customer.orders.get({ query: { locationId } }),
+      ),
+    );
+    for (const { data } of lists) {
+      expect(data?.map(({ id }) => id)).toEqual([order.id]);
+      expect(data?.[0]?.fulfillments.map(({ location }) => location)).toEqual([
+        null,
+        null,
+      ]);
+    }
+  });
+
+  test("keeps the steps of a parcel to the members, each merchant to its own", async () => {
     const order = await createTestOrder(
       testDb,
       await createTestUser(testDb),
@@ -687,33 +765,19 @@ describe.concurrent("Fulfillments", () => {
       createSession(testDb, "customer"),
       createSession(testDb, "member", { organization: "own" }),
     ]);
-    const asCustomer = treaty(fulfillmentRouter, {
-      headers: { cookie: customer.cookie },
-    }).fulfillments;
-    const refused = await Promise.all([
-      asCustomer.get({ query: {} }),
-      asCustomer.facets.get({ query: {} }),
-      asCustomer({ id: order.fulfillmentId }).patch({ status: "PREPARED" }),
-    ]);
-    expect(refused.map(({ status }) => status)).toEqual([403, 403, 403]);
-
-    const theirs = treaty(fulfillmentRouter, {
-      headers: { cookie: other.cookie },
-    }).fulfillments;
-    const [listed, counted, moved] = await Promise.all([
-      theirs.get({ query: {} }),
-      theirs.facets.get({ query: {} }),
-      theirs({ id: order.fulfillmentId }).patch({ status: "PREPARED" }),
-    ]);
-    expect(listed.data).toEqual([]);
-    expect(counted.data).toMatchObject({
-      status: { PENDING: 0 },
-      oldestToPrepare: null,
-    });
-    expect(moved.error).toMatchObject({
+    const prepare = ({ cookie }: { cookie: string }) =>
+      treaty(ordersRouter, { headers: { cookie } })
+        .orders({ id: order.id })
+        .fulfillments({ fulfillmentId: order.fulfillmentId })
+        .patch({ status: "PREPARED" });
+    expect((await prepare(customer)).status).toBe(403);
+    expect((await prepare(other)).error).toMatchObject({
       status: 404,
-      value: { code: "FULFILLMENT_NOT_FOUND" },
+      value: { code: "ORDER_NOT_FOUND" },
     });
+    expect((await orders({ id: order.id }).get()).data?.shipping).toBe(
+      "PENDING",
+    );
   });
 
   test("reports the lists to refetch only when a step succeeds", async () => {
@@ -722,15 +786,14 @@ describe.concurrent("Fulfillments", () => {
       await createTestUser(testDb),
       "PAID",
     );
-    const prepared = await advance(order.fulfillmentId, { status: "PREPARED" });
-    const refused = await advance(order.fulfillmentId, { status: "PREPARED" });
+    const prepared = await advance(order, order.fulfillmentId, {
+      status: "PREPARED",
+    });
+    const refused = await advance(order, order.fulfillmentId, {
+      status: "PREPARED",
+    });
     const refetched = prepared.response.headers.get("x-furin-queries");
-    for (const list of [
-      "/fulfillments",
-      "/fulfillments/facets",
-      "/orders/facets",
-      "/inventories/facets",
-    ]) {
+    for (const list of ["/orders", "/orders/facets", "/inventories/facets"]) {
       expect(refetched).toContain(list);
     }
     expect(refused.status).toBe(409);

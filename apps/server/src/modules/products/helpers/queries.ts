@@ -26,6 +26,7 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  shelfListingTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import {
@@ -175,33 +176,37 @@ type SortKey =
   | NonNullable<ProductModel.publicQuery["sortBy"]>
   | "position";
 
-const {
+const stockKeys = ({
   stockState,
   stockDimension,
   totalStock,
-  stockRatio: ratio,
-} = productListingTable;
+  stockRatio,
+}: typeof productListingTable | typeof shelfListingTable) => ({
+  stock: [stockState, stockDimension, totalStock, productTable.id],
+  level: [stockRatio, productTable.id],
+});
 const sortKeys = {
   name: [productTranslationTable.name, productTable.id],
   createdAt: [productTable.createdAt, productTable.id],
   updatedAt: [productTable.updatedAt, productTable.id],
   priceMin: [priceListListingTable.priceMin, productTable.id],
   priceMax: [priceListListingTable.priceMax, productTable.id],
-  stock: [stockState, stockDimension, totalStock, productTable.id],
-  level: [ratio, productTable.id],
+  ...stockKeys(productListingTable),
   position: [collectionProductTable.position],
 } satisfies Record<SortKey, unknown[]>;
+
+const shelfKeys = { ...sortKeys, ...stockKeys(shelfListingTable) };
 
 const PRICE_SORTS = new Set<SortKey>(["priceMin", "priceMax"]);
 
 export const listingOrder = (
   sort: SortKey,
   sortDir?: "asc" | "desc",
-  unpriced = false,
+  { unpriced = false, pooled = false } = {},
 ) => {
   const direction = sortDir === "desc" ? desc : asc;
   const nullable = sort === "level" || (unpriced && PRICE_SORTS.has(sort));
-  return sortKeys[sort].map((key, index) =>
+  return (pooled ? shelfKeys : sortKeys)[sort].map((key, index) =>
     nullable && index === 0
       ? sql`${direction(key)} nulls last`
       : direction(key),
@@ -210,6 +215,9 @@ export const listingOrder = (
 
 export const sortsByPrice = (sort?: SortKey) =>
   sort !== undefined && PRICE_SORTS.has(sort);
+
+export const sortsByStock = (sort?: SortKey) =>
+  sort === "stock" || sort === "level";
 
 export type StoreShelf = Pick<
   StorePricing,
@@ -282,6 +290,26 @@ export function joinStore<T extends PgSelect>(
     );
   } else if (store) {
     select.leftJoin(priceListListingTable, shelved(store));
+  }
+}
+
+export const stockedIn = (store: StoreShelf) =>
+  and(
+    eq(shelfListingTable.productId, productTable.id),
+    eq(shelfListingTable.stockPoolId, store.stockPoolId),
+    eq(shelfListingTable.priceListId, store.priceListId),
+    carries(store, shelfListingTable.productId),
+  );
+
+export function joinStock<T extends PgSelect>(
+  select: T,
+  stock: ProductModel.getQuery["stock"],
+  store: StoreShelf | undefined,
+) {
+  if (stock && stock !== "untracked" && store) {
+    select.innerJoin(shelfListingTable, stockedIn(store));
+  } else if (stock) {
+    select.innerJoin(productListingTable, listedProduct);
   }
 }
 
@@ -365,7 +393,11 @@ export const listingFilters = ({
     ids?.length ? inArray(productTable.id, ids) : undefined,
     stock === "untracked"
       ? eq(productListingTable.stockCount, 0)
-      : stock && eq(productListingTable.stockState, stock),
+      : stock &&
+          eq(
+            (store ? shelfListingTable : productListingTable).stockState,
+            stock,
+          ),
     untranslated
       ? notExists(
           new QueryBuilder()

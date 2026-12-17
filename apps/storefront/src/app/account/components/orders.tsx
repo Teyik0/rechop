@@ -1,5 +1,5 @@
-import type { FulfillmentStatus } from "@rechop/server/modules/fulfillments/model";
 import type {
+  FulfillmentStatus,
   orderResult,
   OrderStatus,
 } from "@rechop/server/modules/orders/model";

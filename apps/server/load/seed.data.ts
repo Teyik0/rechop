@@ -57,6 +57,7 @@ import {
   productTranslationTable,
   productVariantTable,
   sessionTable,
+  shelfTable,
   stockPoolLocationTable,
   stockPoolTable,
   storeLocaleTable,
@@ -73,7 +74,6 @@ import { env } from "../src/lib/env";
 import type { Selection } from "../src/modules/carts/helpers/choices";
 import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
 import { writeCartSelections } from "../src/modules/carts/helpers/selections";
-import { splitParcels } from "../src/modules/fulfillments/helpers/split";
 import { LANGUAGES } from "../src/modules/locales/model";
 import { FIRST_ORDER_NUMBER } from "../src/modules/orders/constants";
 import type { Plans } from "../src/modules/orders/helpers/bundles";
@@ -90,6 +90,7 @@ import {
   readLines,
   readStock,
 } from "../src/modules/orders/helpers/cart";
+import { splitParcels } from "../src/modules/orders/helpers/split";
 import { InsufficientStock } from "../src/modules/products/errors";
 import { refreshBundleStock } from "../src/modules/products/helpers/bundle-stock";
 import {
@@ -679,6 +680,11 @@ async function seedStore(tx: Tx) {
   await tx.insert(priceListTable).values({
     id: PRICING.priceListId,
     currency: PRICING.currency,
+  });
+  await tx.insert(shelfTable).values({
+    stockPoolId: STOCK.poolId,
+    priceListId: PRICING.priceListId,
+    ready: true,
   });
   await tx.insert(storeTable).values({
     id,

@@ -1,4 +1,3 @@
-import * as FulfillmentModel from "@rechop/server/modules/fulfillments/model";
 import * as OrderModel from "@rechop/server/modules/orders/model";
 
 import type { SortOption } from "../../../components/filters";
@@ -23,7 +22,7 @@ export const STATUS = {
   REFUNDED: "Refunded",
 } satisfies Record<OrderModel.OrderStatus, string>;
 
-export const SHIPPING_STATUSES = FulfillmentModel.ShippingStatus.anyOf.map(
+export const SHIPPING_STATUSES = OrderModel.ShippingStatus.anyOf.map(
   ({ const: s }) => s,
 );
 
@@ -32,7 +31,7 @@ export const SHIPPING = {
   PREPARED: "To Ship",
   SHIPPED: "Shipped",
   DELIVERED: "Delivered",
-} satisfies Record<FulfillmentModel.ShippingStatus, string>;
+} satisfies Record<OrderModel.ShippingStatus, string>;
 
 export const PERIODS = {
   "1d": "Last 24 Hours",

@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import { discountRouter } from "@rechop/server/modules/discounts";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import * as authPlugin from "@rechop/server/plugins/auth.plugin";
@@ -32,7 +31,6 @@ await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const productsApi = treaty(productsRouter, { headers });
 const ordersApi = treaty(ordersRouter, { headers });
-const { fulfillments } = treaty(fulfillmentRouter, { headers });
 const discountsApi = treaty(discountRouter, { headers });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
@@ -330,13 +328,16 @@ describe.concurrent("Checkout of a pack", () => {
     );
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
-    const { data, error } = await fulfillments({ id: parcel.id }).patch({
-      status: "PREPARED",
-    });
+    const { data, error } = await ordersApi
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
     expect(error).toBeNull();
     expect(data).toMatchObject({
-      status: "PREPARED",
-      order: { shipping: "PREPARED" },
+      shipping: "PREPARED",
+      fulfillments: [{ status: "PREPARED" }],
     });
     expect(await inventory(a.inventoryId)).toEqual({ onHand: 8, reserved: 0 });
     expect(await inventory(b.inventoryId)).toEqual({ onHand: 7, reserved: 0 });

@@ -4,7 +4,6 @@ import { basename } from "node:path";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
-import type { FulfillmentStatus } from "@rechop/server/modules/fulfillments/model";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import type { productsRouter } from "@rechop/server/modules/products";
@@ -43,6 +42,7 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  shelfTable,
   stockPoolTable,
   storeLocaleTable,
   storeTable,
@@ -62,6 +62,7 @@ import {
   orderNumberDrift,
   priceListListingDrift,
   reservedDrift,
+  storeStockDrift,
   unusedPriceListDrift,
   usageDrift,
 } from "./drift";
@@ -1059,6 +1060,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await cartKeyDrift(testDb)).toEqual([]);
   expect(await orderDiscountDrift(testDb)).toEqual([]);
   expect(await orderNumberDrift(testDb)).toEqual([]);
+  expect(await storeStockDrift(testDb)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */
@@ -1095,6 +1097,8 @@ export const merchantStoreId = async (tx: TenantTx) => {
   const handle = `shop-${randomLowerString(12)}`;
   const priceListId = Bun.randomUUIDv7();
   await tx.insert(priceListTable).values({ id: priceListId, currency: "EUR" });
+  const stockPoolId = await tenantPool(tx);
+  await tx.insert(shelfTable).values({ stockPoolId, priceListId, ready: true });
   const [created] = await tx
     .insert(storeTable)
     .values({
@@ -1103,7 +1107,7 @@ export const merchantStoreId = async (tx: TenantTx) => {
       name: `Shop ${handle}`,
       priceListId,
       currency: "EUR",
-      stockPoolId: await tenantPool(tx),
+      stockPoolId,
     })
     .returning({ id: storeTable.id });
   expectDefined(created);
@@ -1131,7 +1135,7 @@ const insertParcel = async (
     inventoryId: string;
     orderId: string;
     orderItemId: string;
-    status?: FulfillmentStatus;
+    status?: OrderModel.FulfillmentStatus;
   },
 ) => {
   const fulfillmentId = Bun.randomUUIDv7();
@@ -1160,7 +1164,7 @@ export const createTestOrder = async (
     shipping = PARCEL_OF[status],
     ...values
   }: Partial<typeof orderTable.$inferInsert> & {
-    shipping?: FulfillmentStatus;
+    shipping?: OrderModel.FulfillmentStatus;
   } = {},
   stock = 10,
 ) => {

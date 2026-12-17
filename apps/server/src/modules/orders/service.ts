@@ -39,14 +39,6 @@ import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
-import { shippingPerOrder } from "../fulfillments/helpers/queries";
-import { splitParcels } from "../fulfillments/helpers/split";
-import {
-  lockUnshipped,
-  putBack,
-  shiftStock,
-} from "../fulfillments/helpers/stock";
-import type { ShippingStatus } from "../fulfillments/model";
 import { availableLocale } from "../locales/helpers/queries";
 import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
@@ -71,6 +63,7 @@ import {
   RefundPending,
   StripeUnavailable,
 } from "./errors";
+import { advanceFulfillment } from "./helpers/advance";
 import {
   insertOrderRows,
   lockPicked,
@@ -97,6 +90,7 @@ import {
   stockIn,
 } from "./helpers/holds";
 import { nextOrderNumber } from "./helpers/number";
+import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
 import type { OrderScope } from "./helpers/queries";
 import {
   find,
@@ -112,6 +106,9 @@ import {
   zone,
 } from "./helpers/queries";
 import { largestFirst } from "./helpers/sales";
+import { readStoreName, sendShipped } from "./helpers/shipped-email";
+import { shippingPerOrder } from "./helpers/shipping";
+import { splitParcels } from "./helpers/split";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import { paidAmount, refundedOrders } from "./metrics";
@@ -685,32 +682,42 @@ export const orderService = {
     organizationId,
     q,
     userId,
+    storeId,
+    locationId,
     inventoryId,
     discountId,
     ...filters
   }: OrderModel.facetsQuery & { organizationId: string }) {
     const { totalAmount, createdAt } = orderTable;
+    const progress = shippingPerOrder({ inventoryId, locationId });
     const {
       status: byStatus,
       shipping: byShipping,
       period,
-    } = listConditions(filters, shippingPerOrder.shipping);
+    } = listConditions(filters, progress.shipping);
     const is = (orderStatus: OrderModel.OrderStatus) =>
       eq(orderTable.status, orderStatus);
-    const ships = (shipping: ShippingStatus) =>
+    const ships = (shipping: OrderModel.ShippingStatus) =>
       listConditions(
         { status: filters.status, shipping: [shipping] },
-        shippingPerOrder.shipping,
+        progress.shipping,
       ).shipping;
-    const paidAnd = (shipping: ShippingStatus) =>
-      and(paidStatus, eq(shippingPerOrder.shipping, shipping));
+    const paidAnd = (shipping: OrderModel.ShippingStatus) =>
+      and(paidStatus, eq(progress.shipping, shipping));
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
       sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)`.mapWith(
         Number,
       );
-    const searched = listFilter({ q, userId, inventoryId, discountId });
+    const searched = listFilter({
+      q,
+      userId,
+      storeId,
+      locationId,
+      inventoryId,
+      discountId,
+    });
     const days = OrderModel.REVENUE_DAYS["30d"];
     const recent = gte(createdAt, sinceShopDay(days - 1));
     const previous = and(
@@ -745,10 +752,7 @@ export const orderService = {
               inTransit: counted(paidAnd("SHIPPED")),
             })
             .from(orderTable)
-            .leftJoin(
-              shippingPerOrder,
-              eq(shippingPerOrder.orderId, orderTable.id),
-            )
+            .leftJoin(progress, eq(progress.orderId, orderTable.id))
             .where(searched),
           tx
             .select({
@@ -908,6 +912,41 @@ export const orderService = {
     return refund === "pending" || refund === "requires_action"
       ? new RefundPending()
       : new RefundFailed();
+  },
+
+  async updateFulfillment({
+    id,
+    fulfillmentId,
+    organizationId,
+    step,
+  }: OrderModel.fulfillmentParams & {
+    organizationId: string;
+    step: OrderModel.fulfillmentStep;
+  }) {
+    const advanced = await withTenant(organizationId, async (tx) => {
+      const refused = await advanceFulfillment(tx, { id, fulfillmentId }, step);
+      if (refused) {
+        return refused;
+      }
+      const order = await find({ id }, tx);
+      return order
+        ? {
+            order,
+            storeName:
+              step.status === "SHIPPED"
+                ? await readStoreName(tx, order.storeId)
+                : undefined,
+          }
+        : new OrderNotFound();
+    });
+    if (advanced instanceof Error) {
+      return advanced;
+    }
+    const { order, storeName } = advanced;
+    if (storeName) {
+      await sendShipped(order, fulfillmentId, storeName);
+    }
+    return order;
   },
 
   async handleOrderRefunded(stripePaymentIntentId: string, known?: string) {

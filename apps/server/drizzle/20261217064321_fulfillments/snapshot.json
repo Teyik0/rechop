@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "f7890688-dc0b-45b4-8809-7ba6914f6117",
+  "id": "06d1c4ca-9707-4449-afae-94e536ac82e6",
   "prevIds": [
-    "61a4aeff-11d4-486e-908b-f54c098d2977"
+    "4d669731-e1d2-4bee-8845-cfa7e07181c8"
   ],
   "footprints": [
     {
@@ -350,13 +350,13 @@
         "index",
         "public",
         "Fulfillment",
-        "Fulfillment_organizationId_locationId_status_createdAt_idx"
+        "Fulfillment_organizationId_locationId_status_orderId_idx"
       ],
       "writes": [
-        "s|idx|public.Fulfillment_organizationId_locationId_status_createdAt_idx",
-        "n|idx|public.Fulfillment_organizationId_locationId_status_createdAt_idx",
-        "e|idx|public.Fulfillment_organizationId_locationId_status_createdAt_idx",
-        "n|rel|public.Fulfillment_organizationId_locationId_status_createdAt_idx"
+        "s|idx|public.Fulfillment_organizationId_locationId_status_orderId_idx",
+        "n|idx|public.Fulfillment_organizationId_locationId_status_orderId_idx",
+        "e|idx|public.Fulfillment_organizationId_locationId_status_orderId_idx",
+        "n|rel|public.Fulfillment_organizationId_locationId_status_orderId_idx"
       ],
       "reads": [
         "n|tbl|public.Fulfillment",
@@ -364,7 +364,7 @@
         "n|col|public.Fulfillment.organizationId",
         "n|col|public.Fulfillment.locationId",
         "n|col|public.Fulfillment.status",
-        "n|col|public.Fulfillment.createdAt"
+        "n|col|public.Fulfillment.orderId"
       ]
     },
     {
@@ -813,7 +813,7 @@
       "row": {
         "schema": "public",
         "table": "Fulfillment",
-        "name": "Fulfillment_organizationId_locationId_status_createdAt_idx",
+        "name": "Fulfillment_organizationId_locationId_status_orderId_idx",
         "nameExplicit": true,
         "columns": [
           {
@@ -838,7 +838,7 @@
             "opclass": null
           },
           {
-            "value": "createdAt",
+            "value": "orderId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,

@@ -83,7 +83,10 @@ export class StockPoolInUse extends HTTPError.id(
   "STOCK_POOL_IN_USE",
   "Conflict",
 ) {
-  static readonly constraints = ["23001:Store_stockPoolId_fkey"];
+  static readonly constraints = [
+    "23001:Store_stockPoolId_fkey",
+    "23001:Store_shelf_fkey",
+  ];
   override readonly detail =
     "Stores sell from this stock pool: move them to another pool first (update_store)";
 }

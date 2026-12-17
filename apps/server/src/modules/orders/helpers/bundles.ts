@@ -15,11 +15,11 @@ import {
   productTranslationTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
-import type { splitParcels } from "../../fulfillments/helpers/split";
 import type { languageCode } from "../../locales/model";
 import { isChoiceSlot } from "../../products/helpers/slots";
 import { variantLabel } from "../../products/helpers/variants";
 import type { CartLine } from "./cart";
+import type { splitParcels } from "./split";
 
 const componentTranslation = alias(
   productTranslationTable,

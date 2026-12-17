@@ -1,3 +1,4 @@
+import type * as InventoryModel from "../../inventories/model";
 import type { languageCode } from "../../locales/model";
 import { resolveProduct, resolveText } from "../../locales/resolve";
 import type * as PriceListModel from "../../price-lists/model";
@@ -11,7 +12,7 @@ export interface ShopPrices {
 export interface Shelf {
   priceMax: number | null;
   priceMin: number | null;
-  stockState: ProductModel.productListItem["stockState"];
+  stockState: InventoryModel.stockState;
   variantCount: number;
 }
 
@@ -31,12 +32,13 @@ export const publicItem = ({
   bundleOnlyCount: _bundleOnly,
   unsoldCount: _unsold,
   carried: _carried,
+  stockState,
   priceMin = null,
   priceMax = null,
   ...item
-}: ProductModel.productListItem &
-  Partial<Shelf>): ProductModel.publicListItem => ({
+}: ProductModel.productListItem): ProductModel.publicListItem => ({
   ...item,
+  stockState: stockState ?? EMPTY_SHELF.stockState,
   priceMin,
   priceMax,
 });

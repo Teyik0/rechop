@@ -5,7 +5,6 @@ import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -418,9 +417,6 @@ describe.concurrent("Sales isolation", () => {
       variantId,
     });
     const spiceWorld = treaty(ordersRouter, { headers: { cookie: ours } });
-    const { fulfillments: parcels } = treaty(fulfillmentRouter, {
-      headers: { cookie: ours },
-    });
     const merchant = treaty(ordersRouter, { headers: { cookie } });
     const placed = spiceWorld.orders({ id: order.id });
     const [one, list, facets, cancelled, prepared, listed, own] =
@@ -429,17 +425,16 @@ describe.concurrent("Sales isolation", () => {
         spiceWorld.orders.get({ query: { userId } }),
         spiceWorld.orders.facets.get({ query: { userId } }),
         placed.status.patch({ status: "CANCELLED" }),
-        parcels({ id: order.fulfillmentId }).patch({ status: "PREPARED" }),
-        parcels.get({ query: { storeId: order.storeId } }),
+        placed
+          .fulfillments({ fulfillmentId: order.fulfillmentId })
+          .patch({ status: "PREPARED" }),
+        spiceWorld.orders.get({ query: { storeId: order.storeId } }),
         merchant.orders.get({ query: { userId } }),
       ]);
     const notFound = { status: 404, value: { code: "ORDER_NOT_FOUND" } };
     expect(one.error).toMatchObject(notFound);
     expect(cancelled.error).toMatchObject(notFound);
-    expect(prepared.error).toMatchObject({
-      status: 404,
-      value: { code: "FULFILLMENT_NOT_FOUND" },
-    });
+    expect(prepared.error).toMatchObject(notFound);
     expect(listed.data).toEqual([]);
     expect(list.data).toEqual([]);
     expect(facets.data?.status).toMatchObject({ PENDING: 0 });

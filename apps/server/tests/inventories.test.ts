@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
 import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
@@ -44,7 +44,7 @@ await mockStripe();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(inventoryRouter, { headers });
 const productsApi = treaty(productsRouter, { headers });
-const { fulfillments } = treaty(fulfillmentRouter, { headers });
+const ordersApi = treaty(ordersRouter, { headers });
 const image = `${import.meta.dir}/public/cumin.webp`;
 
 describe.concurrent("Inventory routes", () => {
@@ -842,9 +842,12 @@ describe.concurrent("Inventory routes", () => {
     );
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
-    const prepared = await fulfillments({ id: parcel.id }).patch({
-      status: "PREPARED",
-    });
+    const prepared = await ordersApi
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
     expect(prepared.error).toBeNull();
     await productsApi.products({ id: variant.productId }).delete();
     const one = api.inventories({ id: stock.id });
@@ -853,10 +856,13 @@ describe.concurrent("Inventory routes", () => {
     expect(unshipped.status).toBe(409);
     expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
-    const shipped = await fulfillments({ id: parcel.id }).patch({
-      status: "SHIPPED",
-      trackingNumber: "6A123",
-    });
+    const shipped = await ordersApi
+      .orders({ id: order.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "SHIPPED",
+        trackingNumber: "6A123",
+      });
     expect(shipped.error).toBeNull();
     expect((await one.delete()).status).toBe(200);
   });

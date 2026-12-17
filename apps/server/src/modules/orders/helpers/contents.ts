@@ -1,4 +1,4 @@
-import type * as FulfillmentModel from "../model";
+import type * as OrderModel from "../model";
 
 interface Line {
   id: string;
@@ -90,7 +90,7 @@ export function contentsOf(lines: Line[]) {
         );
   });
   const perParcel = Map.groupBy(held, ({ parcel }) => parcel);
-  return (parcel: string): FulfillmentModel.content[] =>
+  return (parcel: string): OrderModel.parcelItem[] =>
     (perParcel.get(parcel) ?? []).map(({ line, quantity }) => ({
       orderItemId: line.id,
       productName: line.productName,
