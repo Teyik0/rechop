@@ -11,12 +11,44 @@ env:
   BUN_VERSION: 1.4.5
   STAGE: pr-${{ github.event.number }}
   DOMAIN: ${{ vars.DOMAIN }}
-  NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
   NEON_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}
 
 jobs:
-  deploy:
+  # Apart from the deploy, so the packages it runs are gone before a secret is read.
+  build:
     if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build
+        env:
+          API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+        run: bun run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: preview-build
+          path: |
+            apps/server/dist/server
+            apps/dashboard/.furin/build/bun
+            apps/storefront/.furin/build/bun
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: Preview
@@ -43,19 +75,10 @@ jobs:
         with:
           command: check ${{ env.STAGE }}
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - run: bun install --frozen-lockfile
-
-      - name: Build
-        env:
-          API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
-        run: bun run build
-
       - name: Create anonymized PR database
         shell: bash # -eo pipefail: fail on the first Neon API error instead of polling blindly
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }} # reaches production: only before the packages are installed
         run: |
           neon() { curl -sSf -H "Authorization: Bearer $NEON_API_KEY" -H 'Content-Type: application/json' "$@"; }
           drop() {
@@ -83,6 +106,19 @@ jobs:
           url=$(neon "$NEON_API/connection_uri?branch_id=$id&database_name=neondb&role_name=neondb_owner" | jq -r .uri)
           echo "::add-mask::$url"
           echo "PR_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: preview-build
+          path: apps
+
+      - run: chmod +x apps/server/dist/server # artifacts lose it
 
       - name: Migrate PR database
         working-directory: apps/server
@@ -162,6 +198,8 @@ jobs:
 
       - name: Delete PR database
         if: always()
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           neon() { curl -sSf -H "Authorization: Bearer $NEON_API_KEY" "$@"; }
           neon "$NEON_API/branches" | jq -r --arg n "$STAGE" '.branches[] | select(.name == $n) | .id' \
