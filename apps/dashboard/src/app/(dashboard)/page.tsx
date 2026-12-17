@@ -481,7 +481,7 @@ function LowStockList({ items }: { items: InventoryModel.inventoryResult[] }) {
       })}
     </ul>
   ) : (
-    <Quiet>Every stock is above its alert level.</Quiet>
+    <Quiet>No low stocks right now.</Quiet>
   );
 }
 
