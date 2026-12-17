@@ -5,7 +5,7 @@ One Debian server runs production and the pull request previews: plain Bun proce
 ```
 Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── dashboard ─┐
                                      ├─ shop.sock ──── storefront ┼── api-1.sock, api-2.sock ── Neon
-                                     ├─ gateway ────── app-pr-N, shop-pr-N, api-pr-N
+                                     ├─ gateway ────── dashboard-pr-N, spice-world-pr-N, api-pr-N
                                      └─ ssh ────────── rechop-deploy, for the CI
 ```
 
@@ -13,7 +13,7 @@ Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── d
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `setup.sh`       | Prepares the server. Can be run again, which restarts the tunnel: a few seconds without traffic                         |
 | `deploy.ts`      | `rechop-deploy` on the server: starts a release next to the old one, moves the links once it answers, stops the old one |
-| `gateway.ts`     | Sends `app-pr-80.<domain>` to the dashboard of `pr-80`, and so on                                                       |
+| `gateway.ts`     | Sends `dashboard-pr-80.<domain>` to the dashboard of `pr-80`, and so on                                                 |
 | `pack.sh`        | Puts the three builds and their settings in the archive `rechop-deploy up` reads                                        |
 | `systemd/`       | The units: one instance per process                                                                                     |
 | `server.test.ts` | Runs on a real server in CI (job `Deploy to a server`)                                                                  |
@@ -74,8 +74,8 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    Restrict `Production` to the branch `main`: its SSH key reaches production. Then delete the repository secrets of the same names: every branch can read those.
 
 5. Before the domain serves merchants:
-   - `DATABASE_URL=<production url of the owner role> bun load/serve-domain.ts <store> shop.<domain>` from `apps/server`
-   - Google OAuth: the redirect `https://app.<domain>/api/auth/callback/google`
+   - `DATABASE_URL=<production url of the owner role> bun load/serve-domain.ts spice-world spice-world.<domain>` from `apps/server`
+   - Google OAuth: the redirect `https://dashboard.<domain>/api/auth/callback/google`
    - Stripe: the webhook address and its new signing secret
    - Google Maps browser key: the shop domains
    - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then `from` in `auth.plugin.tsx` and `orders/service.ts`
@@ -85,8 +85,8 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
 ## To know
 
-- **Cloudflare keeps the shop's public pages.** The rule `rechop-shop-cache` in `sst.config.ts` covers `shop.<domain>` and only keeps what the storefront declares public: carts and accounts are `no-store`. Each write empties the shop's pages through `cacheTagPurger` (`apps/storefront/src/lib/edge.ts`), and each deploy empties everything. The free plan gives back five purges a minute after the first 25: past that, changes leave together and may show up to 12 seconds later, and a purge that keeps failing is logged while pages expire by themselves. Previews are not cached. A merchant's own domain on this zone must be added to the rule.
+- **Cloudflare keeps the shop's public pages.** The rule `rechop-shop-cache` in `sst.config.ts` covers `spice-world.<domain>` and only keeps what the storefront declares public: carts and accounts are `no-store`. Each write empties the shop's pages through `cacheTagPurger` (`apps/storefront/src/lib/edge.ts`), and each deploy empties everything. The free plan gives back five purges a minute after the first 25: past that, changes leave together and may show up to 12 seconds later, and a purge that keeps failing is logged while pages expire by themselves. Previews are not cached. A merchant's own domain on this zone must be added to the rule.
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
-- **`*.<domain>` belongs to the previews.** A store uses `shop.<domain>` or its own domain, not another subdomain of this one.
+- **`*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, not another subdomain of this one.

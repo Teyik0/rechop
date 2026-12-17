@@ -1,5 +1,10 @@
-const PREVIEW = /^(?<name>app|shop|api)-(?<stage>pr-\d+)\./u;
+const PREVIEW = /^(?<name>dashboard|spice-world|api)-(?<stage>pr-\d+)\./u;
 const LINKS = "/var/lib/rechop";
+const SOCKETS = {
+  api: "api-1",
+  dashboard: "app",
+  "spice-world": "shop",
+} as const;
 
 const address = { unix: Bun.env.SOCKET_PATH as string };
 Object.assign(address, { idleTimeout: 120 });
@@ -11,7 +16,7 @@ Bun.serve({
     if (!target) {
       return new Response("Not Found", { status: 404 });
     }
-    const name = target.name === "api" ? "api-1" : target.name;
+    const name = SOCKETS[target.name as keyof typeof SOCKETS];
     return fetch(request, {
       decompress: false,
       keepalive: false,
