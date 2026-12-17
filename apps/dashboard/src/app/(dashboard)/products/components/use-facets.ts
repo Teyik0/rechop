@@ -15,10 +15,14 @@ export function useFacets(query: ProductModel.facetsQuery) {
     of: ProductModel.facets;
   }>();
   const latest = recount && recount.of === data ? recount.facets : data;
-  const [shown, setShown] = useState(latest);
-  if (latest && latest !== shown) {
-    setShown(latest);
+  const [shown, setShown] = useState({
+    facets: latest,
+    storeId: query.storeId,
+  });
+  if (latest && latest !== shown.facets) {
+    setShown({ facets: latest, storeId: query.storeId });
   }
+  const [stalled, setStalled] = useState(false);
   const preparing = latest?.preparing ?? false;
 
   useEffect(() => {
@@ -26,20 +30,30 @@ export function useFacets(query: ProductModel.facetsQuery) {
       return;
     }
     const timer = setInterval(async () => {
-      const { data: facets } = await api.products.facets.get({ query });
-      if (facets) {
-        setRecount({ facets, of: data });
+      const { data: facets, error: pollError } = await api.products.facets.get({
+        query,
+      });
+      setStalled(Boolean(pollError));
+      if (pollError) {
+        return;
       }
-      if (facets && !facets.preparing) {
+      setRecount({ facets, of: data });
+      if (!facets.preparing) {
         await refresh();
       }
     }, RECOUNT_EVERY_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      setStalled(false);
+    };
   }, [data, preparing, query, refresh]);
 
   return {
-    facets: latest ?? (error ? undefined : shown),
+    facets:
+      latest ??
+      (error || shown.storeId !== query.storeId ? undefined : shown.facets),
     failed: Boolean(error),
     loading: !(latest || error),
+    stalled,
   };
 }

@@ -164,7 +164,7 @@ async function fillStep(organizationId: string) {
     return true;
   }
   const starting = next.sold && !next.filledTo;
-  return await withTenant(organizationId, async (tx) => {
+  const held = await withTenant(organizationId, async (tx) => {
     if (!starting) {
       await lockPool(tx, next.stockPoolId);
     }
@@ -180,18 +180,25 @@ async function fillStep(organizationId: string) {
       .select(progress(tx))
       .from(shelfTable)
       .where(isShelf(next));
-    const filling = shelf?.sold && !shelf.ready;
-    if (starting) {
-      if (filling && !shelf.filledTo) {
-        await startShelf(tx, next);
-      }
-    } else if (shelf && !shelf.sold) {
+    if (
+      shelf?.sold !== next.sold ||
+      Boolean(shelf.filledTo) !== Boolean(next.filledTo)
+    ) {
+      return true;
+    }
+    if (!shelf.sold) {
       await clearShelf(tx, next);
-    } else if (filling && shelf.filledTo && !shelf.pending) {
-      await fillBatch(tx, next, shelf.filledTo);
+    } else if (!(shelf.ready || shelf.pending)) {
+      await (shelf.filledTo
+        ? fillBatch(tx, next, shelf.filledTo)
+        : startShelf(tx, next));
     }
     return true;
   });
+  if (!held) {
+    await Bun.sleep(SHELF_PAUSE_MS);
+  }
+  return true;
 }
 
 const running = new Map<string, Promise<void>>();

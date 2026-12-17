@@ -254,6 +254,12 @@ export function ProductsTable({
 }) {
   const total = facets?.status[query.status ?? "ALL"];
   const alerts = facets?.preparing ? undefined : facets?.stock;
+  const reordering =
+    facets?.preparing &&
+    (query.stock === "low" ||
+      query.stock === "out" ||
+      query.sortBy === "stock" ||
+      query.sortBy === "level");
   const [current, update] = useProductsQuery();
   const sorting = {
     sortBy: current.sortBy ?? "name",
@@ -594,7 +600,12 @@ export function ProductsTable({
           </TableBody>
         </Table>
       </div>
-      <LoadMore {...infinite} loaded={products.length} total={total} />
+      <LoadMore
+        {...infinite}
+        hasNext={infinite.hasNext && !reordering}
+        loaded={products.length}
+        total={total}
+      />
     </div>
   );
 }

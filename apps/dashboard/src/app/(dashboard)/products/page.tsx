@@ -80,6 +80,7 @@ export const route = defineRoute("/(dashboard)/products/")
         categories: categories.data,
         counted,
         listed,
+        products: products.data,
         store,
         stores: stores.data,
       };
@@ -111,7 +112,7 @@ function ProductsList({
     counted: ProductModel.facetsQuery;
     listed: ProductsQuery;
   }) {
-  const { facets, failed, loading } = useFacets(counted);
+  const { facets, failed, loading, stalled } = useFacets(counted);
   return (
     <>
       {facets || failed ? (
@@ -127,6 +128,7 @@ function ProductsList({
       <ProductsToolbar
         categories={categories}
         facets={facets}
+        stalled={stalled}
         store={store}
         stores={stores}
       />

@@ -83,11 +83,13 @@ function StorePicker({
 export function ProductsToolbar({
   categories,
   facets,
+  stalled,
   store,
   stores,
 }: {
   categories: { id: string; name: string }[];
   facets: ProductModel.facets | undefined;
+  stalled: boolean;
   store?: { id: string; name: string };
   stores: { id: string; name: string }[];
 }) {
@@ -281,7 +283,12 @@ export function ProductsToolbar({
             </span>{" "}
             products
             {facets.preparing ? (
-              <span role="status"> · Recounting low and out of stock…</span>
+              <span role="status">
+                {" · "}
+                {stalled
+                  ? "Couldn’t recount low and out of stock. Retrying…"
+                  : "Recounting low and out of stock…"}
+              </span>
             ) : null}
             {alerts.map(([stock, text, tone]) =>
               facets.stock[stock] && !facets.preparing ? (

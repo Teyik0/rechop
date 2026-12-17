@@ -11,7 +11,7 @@ import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import {
   productTable,
@@ -33,6 +33,7 @@ import {
   randomLowerString,
   runBlocked,
   translated,
+  waitFor,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -754,7 +755,9 @@ describe.concurrent("Stock of a store on the products list", () => {
             .transfers.post({ from, to, quantity: 4 }),
         ),
       ]);
-      expect(outcomes[0]?.error).toBeNull();
+      expect(outcomes.map(({ error }) => error)).toEqual(
+        outcomes.map(() => null),
+      );
     }
     const shown = await m.shelf(store.id);
     expect(
@@ -781,9 +784,14 @@ describe.concurrent("Stock of a store on the products list", () => {
         m
           .stores({ storeId: store.id })
           .patch({ prices: { copyFrom: other.id } }),
-      async () => {
+      async (tx) => {
         racing.push(Promise.resolve(pool.patch({ locations: [m.lyon.id] })));
-        await Bun.sleep(300);
+        await waitFor(async () => {
+          const [queued] = await tx.execute(
+            sql`select 1 from pg_stat_activity as behind, unnest(pg_blocking_pids(behind.pid)) as ahead where pg_backend_pid() = any(pg_blocking_pids(ahead))`,
+          );
+          expect(queued).toBeDefined();
+        });
       },
     );
     const [moved] = await Promise.all(racing);
