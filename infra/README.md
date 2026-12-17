@@ -55,12 +55,12 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
    ```bash
    COPYFILE_DISABLE=1 tar --create --exclude='deploy-production' --exclude='deploy-preview' infra |
-     ssh root@<address> "tar --extract && TUNNEL_TOKEN='<token>' infra/setup.sh; code=\$?; rm -r infra; exit \$code"
+     ssh root@<address> "cd \$(mktemp -d) && tar --extract && TUNNEL_TOKEN='<token>' infra/setup.sh"
    ```
 
    Leave `TUNNEL_TOKEN` and the keys out later: the server keeps them.
 
-4. GitHub. Two repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. Then, for each of the environments `Production` and `Preview`:
+4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. `GOOGLE_MAPS_KEY` is one too: browsers see this key, and as a secret the workflows would not find it. Then, for each of the environments `Production` and `Preview`:
 
    | Name                                                             | Value                                                                                       |
    | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -73,7 +73,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    Restrict `Production` to the branch `main`: its SSH key reaches production. Then delete the repository secrets of the same names: every branch can read those.
 
 5. Before the domain serves merchants:
-   - `bun load/serve-domain.ts <store> shop.<domain>` from `apps/server`, on the production database
+   - `DATABASE_URL=<production url of the owner role> bun load/serve-domain.ts <store> shop.<domain>` from `apps/server`
    - Google OAuth: the redirect `https://app.<domain>/api/auth/callback/google`
    - Stripe: the webhook address and its new signing secret
    - Google Maps browser key: the shop domains
@@ -85,5 +85,6 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 ## To know
 
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
+- **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
 - **`*.<domain>` belongs to the previews.** A store uses `shop.<domain>` or its own domain, not another subdomain of this one.

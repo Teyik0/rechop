@@ -8,6 +8,7 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
 } from "node:fs/promises";
 
 import { $ } from "bun";
@@ -95,6 +96,22 @@ const proxySecret = async () => {
   return secret;
 };
 
+const assetList = (release: string) => `${home(release)}/assets.json`;
+
+const listAssets = async (release: string) => {
+  const assets = await Promise.all(
+    Object.values(FOLDERS).map((folder) =>
+      Array.fromAsync(
+        new Bun.Glob(`${folder}/client/**`).scan({
+          cwd: home(release),
+          dot: true,
+        }),
+      ),
+    ),
+  );
+  await Bun.write(assetList(release), JSON.stringify(assets.flat()));
+};
+
 const unpack = async (release: string) => {
   const folder = home(release);
   await mkdir(folder, { recursive: true });
@@ -165,7 +182,12 @@ const configure = async (release: string, given: Settings) => {
 };
 
 const keepOldAssets = async (from: string, to: string) => {
-  const oldest = Date.now() - ASSETS_MS;
+  const retired = new Date();
+  const oldest = retired.getTime() - ASSETS_MS;
+  const own = (await Bun.file(assetList(from)).json()) as string[];
+  await Promise.all(
+    own.map((path) => utimes(`${home(from)}/${path}`, retired, retired)),
+  );
   await Promise.all(
     Object.values(FOLDERS).map((folder) =>
       cp(`${home(from)}/${folder}/client`, `${home(to)}/${folder}/client`, {
@@ -220,6 +242,16 @@ const point = async (name: string, to: string | undefined) => {
   await rename(next, link(name));
 };
 
+const pointAll = async (moves: (readonly [string, string | undefined])[]) => {
+  const settled = await Promise.allSettled(
+    moves.map(([name, to]) => point(name, to)),
+  );
+  const failed = settled.find((move) => move.status === "rejected");
+  if (failed?.status === "rejected") {
+    throw failed.reason;
+  }
+};
+
 const stop = async (ids: string[]) => {
   if (ids.length > 0) {
     await $`systemctl disable --now --quiet ${ids.map(unit)}`;
@@ -241,7 +273,10 @@ const activate = async (release: string) => {
       async (name) => [name, await target(name)] as const,
     ),
   );
-  const move = (name: string) => point(name, socket(instance(release, name)));
+  const move = (group: readonly string[]) =>
+    pointAll(
+      group.map((name) => [name, socket(instance(release, name))] as const),
+    );
   try {
     await $`systemctl enable --now --quiet ${started.map(unit)}`;
     await Promise.all([
@@ -251,8 +286,8 @@ const activate = async (release: string) => {
       ),
     ]);
     await mkdir(`${LINKS}/${stage}`, { recursive: true });
-    await Promise.all(apis.map(move));
-    await Promise.all(FRONTS.map(move));
+    await move(apis);
+    await move(FRONTS);
   } catch (error) {
     await Promise.allSettled(before.map(([name, to]) => point(name, to)));
     await stop(started);
@@ -286,10 +321,21 @@ const up = async () => {
   const interrupted = (await names(`${RELEASES}/${stage}`)).filter(
     (name) => name > (previous ?? ""),
   );
+  if (previous && interrupted.length > 0) {
+    const serving = new Set(await instances(`${stage}-${previous}`));
+    await pointAll(
+      [...apis, ...FRONTS].flatMap((name) => {
+        const id = instance(previous, name);
+        return serving.has(id) ? [[name, socket(id)] as const] : [];
+      }),
+    );
+  }
   await Promise.all(interrupted.map(remove));
   const release = `${Date.now().toString(36)}-${commit.slice(0, 8)}`;
   try {
-    await configure(release, await unpack(release));
+    const settings = await unpack(release);
+    await listAssets(release);
+    await configure(release, settings);
     if (previous) {
       await keepOldAssets(previous, release);
     }
@@ -313,6 +359,7 @@ const rollback = async () => {
   if (!(current && previous)) {
     throw new Refused(`${stage} has no release before ${current ?? "any"}`);
   }
+  await keepOldAssets(current, previous);
   await activate(previous);
   await remove(current);
   console.log(`✓ ${stage} runs ${previous} again`);

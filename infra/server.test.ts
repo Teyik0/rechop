@@ -1,5 +1,12 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { mkdtemp, readlink, rm } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readlink,
+  rm,
+  symlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 import { $ } from "bun";
@@ -90,9 +97,12 @@ const statusesDuring = async (
     await visit();
   };
   const visitors = Array.from({ length: VISITORS }, visit);
-  await work;
-  over.abort();
-  await Promise.all(visitors);
+  try {
+    await work;
+  } finally {
+    over.abort();
+    await Promise.all(visitors);
+  }
   return Object.fromEntries(seen);
 };
 
@@ -131,6 +141,7 @@ describe("preview", () => {
       const page = await (await preview("app-pr-1", "/signin")).text();
       const asset = ASSET.exec(page)?.[0] as string;
       const before = await release("pr-1");
+      await $`find /opt/rechop/releases/pr-1 -name ${asset.split("/").at(-1)} -exec touch --date=${"8 days ago"} {} +`;
       const next = await changed(
         (folder) =>
           $`find ${folder}/dashboard/client -name ${asset.split("/").at(-1)} -delete`,
@@ -166,6 +177,26 @@ describe("preview", () => {
       expect(await release("pr-1")).toBe(before);
       expect(await active("rechop-preview@pr-1-")).toHaveLength(3);
       expect((await preview("api-pr-1", "/health")).status).toBe(200);
+    },
+    SLOW,
+  );
+
+  test(
+    "serves the running release again when a deploy stopped halfway",
+    async () => {
+      const running = await release("pr-1");
+      const halfway = "/opt/rechop/releases/pr-1/zzzzzzzz-halfway";
+      const api = `${LINKS}/pr-1/api-1.sock`;
+      await mkdir(halfway);
+      await rm(api);
+      await symlink("/run/rechop/pr-1-zzzzzzzz-halfway-api-1/http.sock", api);
+      expect((await preview("api-pr-1", "/health")).status).toBe(502);
+      expect(await deploy("preview", ["up", "pr-1", COMMIT])).toMatchObject({
+        code: 1,
+      });
+      expect(await release("pr-1")).toBe(running);
+      expect((await preview("api-pr-1", "/health")).status).toBe(200);
+      expect(await readdir("/opt/rechop/releases/pr-1")).toHaveLength(1);
     },
     SLOW,
   );
@@ -270,7 +301,11 @@ describe("production", () => {
     "goes back to the release before, without an error",
     async () => {
       const first = await release("production");
-      await deploy("production", ["up", "production", COMMIT], archive);
+      const next = await changed((folder) =>
+        Bun.write(`${folder}/storefront/client/only-next.js`, ""),
+      );
+      await deploy("production", ["up", "production", COMMIT], next);
+      await next.delete();
       expect(await release("production")).not.toBe(first);
       let result = { code: -1, output: "" };
       const statuses = await statusesDuring(
@@ -282,6 +317,10 @@ describe("production", () => {
       expect(result).toMatchObject({ code: 0 });
       expect(Object.keys(statuses)).toEqual(["200"]);
       expect(await release("production")).toBe(first);
+      const kept = `/opt/rechop/releases/production/${first
+        .slice("production-".length)
+        .replace("-app", "")}/storefront/client/only-next.js`;
+      expect(await Bun.file(kept).exists()).toBe(true);
       expect(await active("rechop-production@")).toHaveLength(4);
       expect(
         await deploy("production", ["rollback", "production"]),

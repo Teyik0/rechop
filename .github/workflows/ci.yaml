@@ -140,12 +140,12 @@ jobs:
         working-directory: apps/server
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
-          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
-          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          UPLOADTHING_TOKEN: dummy
+          BETTER_AUTH_SECRET: a-secret-used-by-no-real-account
           BETTER_AUTH_URL: http://localhost:3000
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GOOGLE_CLIENT_ID: dummy
+          GOOGLE_CLIENT_SECRET: dummy
+          RESEND_API_KEY: re_dummy
           # Dummy: tests/setup.ts overrides the Stripe secret keys.
           STRIPE_PUBLISHABLE_KEY: pk_test_dummy
         # Two workers per 4-vCPU runner leave Postgres two cores; three shards keep the wall time.
