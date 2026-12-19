@@ -4,6 +4,7 @@
     "src/**/*",
     "tests/**/*",
     "load/**/*",
+    "build.ts",
     "drizzle.config.ts",
     "drizzle/**/*",
     "sst-env.d.ts"

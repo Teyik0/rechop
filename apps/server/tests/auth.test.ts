@@ -189,8 +189,8 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
       ).toMatchObject({ identifier, value: "token", expiresAt });
     });
 
-    test("rejects a duplicate email", () => {
-      expect(
+    test("rejects a duplicate email", async () => {
+      await expect(
         auth.api.createUser({
           body: {
             email: normalUser.user.email,
