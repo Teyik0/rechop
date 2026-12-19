@@ -1,0 +1,49 @@
+.github/workflows/ci.yaml
+  s_a9a776b439cbfa::t_9ea8f276aa1f03 7
+.github/workflows/preview.yaml
+  s_a9a776b439cbfa::t_19ccd426290334 11
+.github/workflows/production.yaml
+  s_a9a776b439cbfa::t_8161b2f224beeb 18
+.gitignore
+  s_a9a776b439cbfa::t_25d7c18104e732 63
+apps/server/build.ts
+  s_a9a776b439cbfa::t_9940e250da1f4c 1-31
+apps/server/package.json
+  s_a9a776b439cbfa::t_e7fef2c2bd49a5 13
+apps/server/src/index.ts
+  s_a9a776b439cbfa::t_e8e6f39136fc70 42-46,62-64
+apps/server/src/lib/env.ts
+  s_a9a776b439cbfa::t_b3f7e8b15a9ab6 85
+apps/server/tests/auth.test.ts
+  s_a9a776b439cbfa::t_ae027ccb4e680c 192-193
+apps/server/tests/categories/images.test.ts
+  s_a9a776b439cbfa::t_8369c25d2eb1f9 43
+apps/server/tests/orders/discount-stores.test.ts
+  s_a9a776b439cbfa::t_144cd1892d5aed 482
+apps/server/tests/orders/promotions.test.ts
+  s_a9a776b439cbfa::t_01e73d7ad990d4 836
+apps/server/tsconfig.json
+  s_a9a776b439cbfa::t_958e629b874e54 7
+bun.lock
+  s_a9a776b439cbfa::t_ec9f332a077ced 14,986,1170
+infra/setup.sh
+  s_a9a776b439cbfa::t_4c13f81a90101f 7
+package.json
+  s_a9a776b439cbfa::t_873d7323c67953 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de1e03b9d594805c53c20d0807db4e58ddfbb27e",
+  "prompts": {},
+  "sessions": {
+    "s_a9a776b439cbfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07451fd9-e3bb-4373-9b84-ebfe38268036",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
