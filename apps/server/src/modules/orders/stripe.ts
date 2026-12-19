@@ -2,7 +2,8 @@ import { log } from "evlog";
 import Stripe from "stripe";
 
 import { stripeClient } from "../../lib/stripe";
-import { STRIPE_LOCALES } from "./constants";
+import type { languageCode } from "../locales/model";
+import { SHIPPING_LABEL, STRIPE_LOCALES } from "./constants";
 import type { CartLine } from "./helpers/cart";
 
 export interface CheckoutItem {
@@ -148,6 +149,7 @@ export const stripeItems = (
     shippingAmount: number;
   },
   covers: { productId: string | null; url: string }[],
+  locale: languageCode,
 ) => [
   ...lines.map(({ productId, productName, unitPrice, quantity }) => ({
     name: productName,
@@ -161,7 +163,7 @@ export const stripeItems = (
   ...(shippingAmount
     ? [
         {
-          name: "Livraison",
+          name: SHIPPING_LABEL[locale] ?? "Shipping",
           priceInCents: shippingAmount,
           currency,
           quantity: 1,

@@ -18,7 +18,7 @@ import { readOffers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
 import { ChoiceIncomplete, ChoiceUnavailable } from "../../orders/errors";
 import type { Plan } from "../../orders/helpers/bundles";
-import type { CartItem } from "../../orders/helpers/cart";
+import type { CartItem, ShippedPricing } from "../../orders/helpers/cart";
 import {
   checkLines,
   quoteLines,
@@ -28,10 +28,11 @@ import {
 } from "../../orders/helpers/cart";
 import { heldBy, replaceable } from "../../orders/helpers/holds";
 import type * as OrderModel from "../../orders/model";
-import { storePricing } from "../../price-lists/helpers/queries";
 import type { StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import type { StoreNotFound } from "../../stores/errors";
+import type { Destination } from "../../stores/helpers/shipping";
+import { shippedPricing } from "../../stores/helpers/shipping";
 import type * as CartModel from "../model";
 
 export const liveVariants = (tx: Tx, variantIds: string[]) =>
@@ -51,6 +52,8 @@ export interface CartKey {
   storeId: string;
   userId: string;
 }
+
+export type CartQuery = CartModel.cartQuery & Pick<Destination, "near">;
 
 export const ofCart = (
   table:
@@ -141,7 +144,7 @@ export async function checkItems(
   tx: Tx,
   items: (CartItem & { selections?: OrderModel.choice[] })[],
   locale: languageCode,
-  pricing: StorePricing,
+  pricing: ShippedPricing,
   cart: CartKey,
 ) {
   const read = await readLines(
@@ -221,8 +224,12 @@ export async function readPricedCart(
   tx: Tx,
   cart: CartKey,
   locale: languageCode,
+  destination: Destination,
 ): Promise<CartModel.cart | StoreNotFound> {
-  const pricing = await storePricing(tx, cart.storeId);
+  const pricing = await shippedPricing(tx, cart.storeId, {
+    ...destination,
+    userId: cart.userId,
+  });
   if (pricing instanceof Error) {
     return pricing;
   }
@@ -266,7 +273,7 @@ export async function priceItems(
   tx: Tx,
   held: PricedItem[],
   locale: languageCode,
-  pricing: StorePricing,
+  pricing: ShippedPricing,
   applied?: Applied,
 ): Promise<CartModel.cart> {
   const items = keyed(held);
@@ -352,10 +359,11 @@ export async function priceItems(
     currency: pricing.currency,
     subtotalAmount: totals.subtotalAmount,
     discountAmount: totals.discountAmount,
+    shipping: pricing.rate,
     shippingAmount: totals.shippingAmount,
     totalAmount: totals.totalAmount,
     blockedBy: items.length
-      ? (reasonOf(issue) ?? reasonOf(blocking) ?? reasonOf(refusal(totals)))
+      ? (reasonOf(issue) ?? reasonOf(refusal(totals, pricing, blocking)))
       : "The cart is empty",
   };
 }

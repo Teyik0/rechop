@@ -56,8 +56,6 @@
   "catalog_related": "From the same family",
   "catalog_stock_in": "In stock — ships within 48 h",
   "catalog_stock_low": "Low stock — ships within 48 h",
-  "catalog_reassurance_shipping": "Free shipping",
-  "catalog_reassurance_shipping_detail": "over {amount}",
   "catalog_reassurance_returns": "Returns",
   "catalog_reassurance_returns_detail": "30 days",
   "catalog_reassurance_packed": "Packed",

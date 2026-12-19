@@ -35,6 +35,7 @@ import {
   expectNoDrift,
   expectSingle,
   file,
+  FR_SHIPPING,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -177,6 +178,7 @@ const openShop = async (
     locales: [LOCALE],
     defaultLocale: LOCALE,
     currency: "EUR",
+    shipping: FR_SHIPPING,
     ...(!ownPrices && { prices: { shareWith: spiceWorldStoreId } }),
     ...(stockPoolId && { stockPoolId }),
   });

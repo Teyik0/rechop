@@ -5,7 +5,7 @@ import { ghost, solid } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
 export const route = defineRoute("/checkout/success/")
-  .config({ mode: "ssg" })
+  .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({
     meta: [
       { title: m.checkout_success_meta_title() },

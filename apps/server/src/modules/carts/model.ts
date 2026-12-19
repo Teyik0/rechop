@@ -1,6 +1,11 @@
 import type { UnwrapSchema } from "elysia";
 
-import { discountCode, promotionStatus } from "../discounts/model";
+import {
+  discountCode,
+  discountKind,
+  promotionStatus,
+} from "../discounts/model";
+import { localeCode } from "../locales/model";
 import { MAX_QUANTITY } from "../orders/constants";
 import {
   cartItem,
@@ -10,6 +15,7 @@ import {
 } from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid } from "../shared";
+import { country, shippingRate } from "../stores/model";
 
 const quantity = t.Integer({ minimum: 1, maximum: MAX_QUANTITY });
 
@@ -61,6 +67,12 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
+export const cartQuery = t.ObjectClosed({
+  locale: localeCode,
+  country: t.Optional(country),
+});
+export type cartQuery = UnwrapSchema<typeof cartQuery>;
+
 export const itemsBody = t.ObjectClosed({ items: checkoutItems });
 export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
@@ -93,6 +105,7 @@ export const promotion = t.ObjectClosed(
   {
     discountId: uuid,
     name: t.String(),
+    kind: discountKind,
     code: t.Nullable(t.String()),
     status: promotionStatus,
     amount: t.Integer({
@@ -174,6 +187,10 @@ export const cart = t.ObjectClosed({
   }),
   subtotalAmount: t.Integer(),
   discountAmount: t.Integer(),
+  shipping: t.Nullable(shippingRate, {
+    description:
+      "The country the cart is priced for and its rate before any free shipping; null when the store does not ship there. Without a country in the request: the one of the customer's last order, then the one they connect from, then the cheapest.",
+  }),
   shippingAmount: t.Integer(),
   totalAmount: t.Integer(),
   blockedBy: t.Nullable(t.String()),

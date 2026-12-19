@@ -1,9 +1,6 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
-const regions = new Intl.DisplayNames(["en"], { type: "region" });
-const COUNTRY_CODE = /^[A-Z]{2}$/u;
-const countryName = (code: string) =>
-  COUNTRY_CODE.test(code) ? regions.of(code) : code;
+import { countryName } from "../../../../lib/format";
 
 export function ShippingAddress({
   address,
@@ -23,6 +20,7 @@ export function ShippingAddress({
       ) : null}
       <br />
       {address.postalCode} {address.city}
+      {address.region ? `, ${address.region}` : null}
       <br />
       <span className="text-muted-foreground">
         {countryName(address.country)}

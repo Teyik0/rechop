@@ -22,13 +22,16 @@ import type { currency, StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import { readyStocksOf } from "../../products/helpers/ready";
 import { variantLabel } from "../../products/helpers/variants";
+import { CountryNotShipped } from "../../stores/errors";
 import { carries } from "../../stores/helpers/assortment";
+import type * as StoreModel from "../../stores/model";
 import { CARD_MINIMUM } from "../constants";
 import {
   ChoiceIncomplete,
   ChoiceOutOfStock,
   ChoiceUnavailable,
   OrderAmountTooLarge,
+  OrderAmountTooSmall,
   PriceChanged,
   VariantNotAvailable,
 } from "../errors";
@@ -54,6 +57,11 @@ export type CartLine = Omit<
   stock: { inventoryId: string; quantityPerUnit: number }[];
   ready: { inventoryId: string; quantity: number } | null;
 };
+
+export interface ShippedPricing extends StorePricing {
+  country?: StoreModel.country;
+  rate: StoreModel.shippingRate | null;
+}
 
 export interface CartItem {
   key: string;
@@ -128,14 +136,21 @@ export async function readLines(
   tx: Tx,
   items: CartItem[],
   locale: languageCode,
-  store: StorePricing,
+  store: ShippedPricing,
   held?: Map<string, number>,
 ) {
-  const { priceListId, currency: sold, stockPoolId: pool } = store;
+  const {
+    priceListId,
+    currency: sold,
+    stockPoolId: pool,
+    country,
+    rate,
+  } = store;
+  const sale = { currency: sold, country, rate };
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
   if (!variantIds.length) {
     return {
-      currency: sold,
+      ...sale,
       rows: [],
       links: [],
       linksOf: new Map<string, StockLink[]>(),
@@ -173,7 +188,7 @@ export async function readLines(
   ];
   const ready = withHeld(await readyStocksOf(tx, packs, pool));
   return {
-    currency: sold,
+    ...sale,
     rows: await readCart(tx, variantIds, locale, store),
     links,
     linksOf: Map.groupBy(links, (link) => link.variantId),
@@ -465,8 +480,13 @@ function codeProblem(cart: Applied, code: Offer) {
   }
 }
 
-function priceLines(lines: CartLine[], gifts: Gifts, offers: Offers) {
-  const cart = applyOffers(lines, offers.list, gifts);
+function priceLines(
+  lines: CartLine[],
+  gifts: Gifts,
+  offers: Offers,
+  shippingRate: number,
+) {
+  const cart = applyOffers(lines, offers.list, gifts, shippingRate);
   const { code } = offers;
   return {
     cart,
@@ -480,22 +500,28 @@ function priceLines(lines: CartLine[], gifts: Gifts, offers: Offers) {
   };
 }
 
-export function refusal(
-  { subtotalAmount, shippingAmount, totalAmount }: Totals<CartLine>,
-  problem?: DiscountNotApplicable,
-) {
-  if (subtotalAmount + shippingAmount > MAX_PRICE) {
-    return new OrderAmountTooLarge();
-  }
-  if (problem) {
-    return problem;
-  }
-  if (totalAmount > 0 && totalAmount < CARD_MINIMUM) {
-    return new DiscountNotApplicable(
-      "The promotions bring the total under the 0.50 card payment minimum",
-    );
-  }
-}
+export const amountTooLarge = ({
+  subtotalAmount,
+  shippingAmount,
+}: Pick<Totals<CartLine>, "subtotalAmount" | "shippingAmount">) =>
+  subtotalAmount + shippingAmount > MAX_PRICE
+    ? new OrderAmountTooLarge()
+    : undefined;
+
+const amountTooSmall = ({ totalAmount }: Totals<CartLine>) =>
+  totalAmount > 0 && totalAmount < CARD_MINIMUM
+    ? new OrderAmountTooSmall()
+    : undefined;
+
+export const refusal = <Problem extends Error>(
+  totals: Totals<CartLine>,
+  { country, rate }: Pick<ShippedPricing, "country" | "rate">,
+  problem?: Problem,
+) =>
+  problem ??
+  (rate ? undefined : new CountryNotShipped(country)) ??
+  amountTooLarge(totals) ??
+  amountTooSmall(totals);
 
 export const unseenTotal = (
   { totalAmount, currency: sold }: { totalAmount: number; currency: currency },
@@ -511,7 +537,7 @@ export const readOffered = (
   items: CartItem[],
   offers: Offers,
   locale: languageCode,
-  pricing: StorePricing,
+  pricing: ShippedPricing,
   held?: Map<string, number>,
 ) =>
   readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing, held);
@@ -531,6 +557,7 @@ export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
       sellable,
       new Map([...gifts, ...unsoldGifts(read, offers.list)]),
       offers,
+      read.rate?.amount ?? 0,
     ),
   };
 }
@@ -539,7 +566,7 @@ export function priceCart(items: CartItem[], read: ReadLines, offers: Offers) {
   const { issue, cart, code } = quoteLines(items, read, offers);
   return (
     issue ??
-    refusal(cart, code?.problem) ?? {
+    refusal(cart, read, code?.problem) ?? {
       ...cart,
       code: code?.applied ? code.offer : null,
     }

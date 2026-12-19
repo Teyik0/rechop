@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "cart_meta_title": "Panier — Spice World",
-  "cart_meta_description": "Votre panier Spice World : livraison offerte au-delà de {amount}.",
+  "cart_meta_description": "Votre panier Spice World : articles, code promo et livraison.",
   "cart_eyebrow_account": "Votre sélection",
   "cart_eyebrow_guest": "Panier sur cet appareil",
   "cart_title": "Panier",
@@ -54,7 +54,7 @@
   "cart_shipping": "Livraison",
   "cart_shipping_free": "Offerte",
   "cart_total_incl_tax": "Total TTC",
-  "cart_shipping_progress": "Livraison offerte au-delà de {threshold} : plus que {#b}{remaining}{/b}.",
+  "cart_shipping_progress": "Plus que {#b}{remaining}{/b} pour la livraison offerte.",
   "cart_shipping_reached": "Livraison offerte, expédiée sous 48 h.",
   "cart_shipping_progress_label": "Progression vers la livraison offerte",
   "cart_discount_remove": "Retirer{#sr} le code {code}{/sr}",
@@ -118,5 +118,10 @@
       }
     }
   ],
-  "cart_line_chosen": "choisi"
+  "cart_line_chosen": "choisi",
+  "cart_shipping_country": "Pays de livraison",
+  "cart_blocked_shipping": "Cette boutique ne livre pas ce panier pour le moment.",
+  "cart_shipping_none": "Indisponible",
+  "cart_error_country_not_shipped": "Cette boutique ne livre pas dans ce pays.",
+  "cart_error_order_amount_too_small": "Un paiement par carte est d’au moins 1,00. Ajoutez un article."
 }

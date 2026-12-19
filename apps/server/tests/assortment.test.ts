@@ -19,6 +19,7 @@ import {
   expectNoDrift,
   expectSingle,
   file,
+  FR_SHIPPING,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -81,6 +82,7 @@ const openShop = async () => {
     locales: [LOCALE],
     defaultLocale: LOCALE,
     currency: "EUR",
+    shipping: FR_SHIPPING,
     prices: { shareWith: spiceWorldStoreId },
   });
   expect(error).toBeNull();

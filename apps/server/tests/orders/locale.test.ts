@@ -11,6 +11,8 @@ import { and, eq } from "drizzle-orm";
 import {
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  discountTable,
+  discountTranslationTable,
   localeTable,
   orderTable,
   productTranslationTable,
@@ -125,6 +127,19 @@ describe.concurrent("checkout locale", () => {
       ])
       .onConflictDoNothing();
     await serveLocales(testDb, spiceWorldStoreId, [ENABLED]);
+    const offers = await testDb.db
+      .select({
+        discountId: discountTable.id,
+        organizationId: discountTable.organizationId,
+      })
+      .from(discountTable);
+    await testDb.db.insert(discountTranslationTable).values(
+      offers.map((offer) => ({
+        ...offer,
+        locale: ENABLED,
+        name: "Free shipping",
+      })),
+    );
   });
 
   afterAll(() => {

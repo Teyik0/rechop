@@ -1,10 +1,12 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
+import type { country } from "@rechop/server/modules/stores/model";
 import {
   Combobox,
   ComboboxContent,
   ComboboxItem,
   ComboboxList,
 } from "@rechop/ui/components/combobox";
+import { useLocale } from "@teyik0/furin";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { FormField } from "../../../components/form";
@@ -22,6 +24,7 @@ interface Hit {
 const ADDRESS_TYPES = ["street_address", "premise", "subpremise", "route"];
 
 export function Street({
+  country: shipped,
   errors,
   invalid,
   mapsKey,
@@ -31,6 +34,7 @@ export function Street({
   onPick,
   value,
 }: {
+  country: country;
   errors: ({ message?: string } | undefined)[];
   invalid: boolean;
   mapsKey: string | null;
@@ -41,12 +45,19 @@ export function Street({
   value: string;
 }) {
   const id = useId();
+  const locale = useLocale();
   const [hits, setHits] = useState<Hit[]>([]);
   const [open, setOpen] = useState(false);
   const session = useRef<google.maps.places.AutocompleteSessionToken>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      latest.current += 1;
+      clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const suggest = async (input: string) => {
     latest.current += 1;
@@ -56,16 +67,16 @@ export function Street({
       return;
     }
     try {
-      const places = await loadPlaces(mapsKey);
+      const places = await loadPlaces(mapsKey, locale);
       session.current ??= new places.AutocompleteSessionToken();
       const { suggestions } =
         await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
           input,
           sessionToken: session.current,
           includedPrimaryTypes: ADDRESS_TYPES,
-          includedRegionCodes: ["fr"],
-          language: "fr",
-          region: "fr",
+          includedRegionCodes: [shipped.toLowerCase()],
+          language: locale,
+          region: shipped.toLowerCase(),
         });
       if (call === latest.current) {
         setHits(

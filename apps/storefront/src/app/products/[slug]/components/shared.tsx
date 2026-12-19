@@ -1,7 +1,7 @@
 import type { stockState } from "@rechop/server/modules/inventories/model";
-import type { hostResult } from "@rechop/server/modules/stores/model";
 
-import { freeShippingAbove } from "../../../../lib/format";
+import type { ShippingOffer } from "../../../../lib/shipping";
+import { shippingPromise } from "../../../../lib/shipping";
 import { m } from "../../../../paraglide/messages";
 
 export const columns =
@@ -17,7 +17,6 @@ const STOCK = {
 } as const;
 
 const REASSURANCE = [
-  [m.catalog_reassurance_shipping, m.catalog_reassurance_shipping_detail],
   [m.catalog_reassurance_returns, m.catalog_reassurance_returns_detail],
   [m.catalog_reassurance_packed, m.catalog_reassurance_packed_detail],
 ] as const;
@@ -32,25 +31,26 @@ export function StockLine({ state }: { state: stockState }) {
   );
 }
 
-export function Reassurance({
-  currency,
-}: {
-  currency: hostResult["currency"];
-}) {
+export function Reassurance({ shipping }: { shipping: ShippingOffer }) {
   return (
     <ul className="text-mute grid gap-1.5 text-[13px]">
-      {REASSURANCE.map(([title, detail]) => {
-        const label = title();
-        return (
+      {[
+        shippingPromise(shipping) ?? [],
+        REASSURANCE.map(([title, detail]) => ({
+          title: title(),
+          detail: detail(),
+        })),
+      ]
+        .flat()
+        .map(({ title, detail }) => (
           <li
             className="border-line flex justify-between gap-3 border-b pb-1.5"
-            key={label}
+            key={title}
           >
-            <span>{label}</span>
-            <span>{detail({ amount: freeShippingAbove(currency) })}</span>
+            <span>{title}</span>
+            <span>{detail}</span>
           </li>
-        );
-      })}
+        ))}
     </ul>
   );
 }

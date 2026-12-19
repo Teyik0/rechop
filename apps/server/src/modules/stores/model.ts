@@ -1,10 +1,11 @@
 import type { UnwrapSchema } from "elysia";
 
 import { localeCode, MAX_LOCALES } from "../locales/model";
-import { currency } from "../price-lists/model";
-import { t, uuid } from "../shared";
+import { amount, currency } from "../price-lists/model";
+import { repeated, t, uuid } from "../shared";
 import {
   ASSORTMENTS,
+  COUNTRIES,
   MAX_ASSORTMENT_EDITS,
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
@@ -50,11 +51,70 @@ export const locales = t.Array(servedLocale, {
   maxItems: MAX_LOCALES,
 });
 
+export const country = t.UnionEnum(COUNTRIES, {
+  description: "ISO 3166-1 alpha-2 code, such as FR or GB.",
+});
+export type country = UnwrapSchema<typeof country>;
+
+export const shippingRate = t.ObjectClosed({ country, amount });
+export type shippingRate = UnwrapSchema<typeof shippingRate>;
+
+const shipping = t.Array(shippingRate, {
+  maxItems: COUNTRIES.length,
+  description:
+    "The countries the store ships to, each with its flat rate per order, whatever the number of parcels. Empty: the store ships nowhere, so it sells nothing.",
+});
+
+const repeatedCountry = (countries: country[]) => {
+  const twice = repeated(countries);
+  return twice ? `Country ${twice} is sent more than once: send it once.` : "";
+};
+
+const shippingRates = t.Refine(
+  shipping,
+  (rates) => !repeatedCountry(rates.map((rate) => rate.country)),
+  (rates) => repeatedCountry(rates.map((rate) => rate.country)),
+);
+
+export interface shippingEdits {
+  create?: shippingRate[];
+  delete?: country[];
+  update?: shippingRate[];
+}
+
+const rateEdits = t.Operations(
+  {
+    create: t.OptionalArray(shippingRate, COUNTRIES.length),
+    update: t.OptionalArray(shippingRate, COUNTRIES.length),
+    delete: t.OptionalArray(country, COUNTRIES.length),
+  },
+  (sent) => {
+    const {
+      create = [],
+      update = [],
+      delete: removed = [],
+    } = sent as shippingEdits;
+    return repeatedCountry([
+      ...[...create, ...update].map((rate) => rate.country),
+      ...removed,
+    ]);
+  },
+  "Each country at most once across create, update and delete: create the rate of a country the store does not ship to yet, update or delete one it has.",
+);
+
 export const hostResult = t.ObjectClosed({
   id: uuid,
   name: storeName,
   currency,
   locales,
+  shipping,
+  freeShippingFrom: t.Nullable(
+    t.Integer({
+      minimum: 0,
+      description:
+        "The cart amount, after discounts, from which an automatic discount ships every order for free; null without one.",
+    }),
+  ),
 });
 export type hostResult = UnwrapSchema<typeof hostResult>;
 
@@ -78,6 +138,7 @@ export const storeResult = t.ObjectClosed({
       "The stock pool the store sells from: what it can sell of a stock is what the pool's locations hold, and an order ships from the first that holds all of it, otherwise from a few of them, the pool's order deciding a tie.",
   }),
   locales,
+  shipping,
   domains: t.ArrayUnbounded(host),
   createdAt: t.Date(),
   updatedAt: t.Date(),
@@ -131,6 +192,7 @@ export const postBody = t.Refine(
     prices: t.Optional(storePrices),
     assortment: t.Optional(assortment),
     stockPoolId: t.Optional(uuid),
+    shipping: t.Optional(shippingRates),
   }),
   ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
   () => "defaultLocale must be one of locales.",
@@ -146,5 +208,6 @@ export const patchBody = t.ObjectClosed({
   assortment: t.Optional(assortment),
   stockPoolId: t.Optional(uuid),
   products: t.Optional(t.References("Product", MAX_ASSORTMENT_EDITS)),
+  shipping: t.Optional(rateEdits),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;

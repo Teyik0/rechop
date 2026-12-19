@@ -307,9 +307,11 @@ describe.concurrent("orders routes", () => {
         { name: "x".repeat(201) },
         { line1: "" },
         { line2: "x".repeat(201) },
-        { postalCode: "7501" },
-        { postalCode: "750011" },
+        { postalCode: "" },
         { postalCode: "75O11" },
+        { postalCode: "750011" },
+        { postalCode: "7".repeat(21) },
+        { region: "x".repeat(201) },
       ].map((field) =>
         user.orders.checkout.post({
           items,
@@ -319,7 +321,7 @@ describe.concurrent("orders routes", () => {
       ),
     );
     expect(results.map(({ status }) => status)).toEqual([
-      422, 422, 422, 422, 422, 422,
+      422, 422, 422, 422, 422, 422, 422, 422,
     ]);
   });
 

@@ -26,6 +26,7 @@ import {
   expectDefined,
   expectSingle,
   file,
+  FR_SHIPPING,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -260,6 +261,7 @@ describe.concurrent("Sales isolation", () => {
     }).stores.post({
       name: `Shop ${handle}`,
       currency: "EUR",
+      shipping: FR_SHIPPING,
       prices: { shareWith: spiceWorldStoreId },
       handle,
       locales: [LOCALE],
@@ -335,6 +337,7 @@ describe.concurrent("Sales isolation", () => {
     }).stores.post({
       name: `Shop ${handle}`,
       currency: "EUR",
+      shipping: FR_SHIPPING,
       prices: { shareWith: spiceWorldStoreId },
       handle,
       locales: [LOCALE],

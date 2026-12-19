@@ -1,0 +1,319 @@
+import { COUNTRIES } from "@rechop/server/modules/stores/constants";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
+import { Button } from "@rechop/ui/components/button";
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
+} from "@rechop/ui/components/combobox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@rechop/ui/components/dialog";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@rechop/ui/components/field";
+import {
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "@rechop/ui/components/form";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@rechop/ui/components/input-group";
+import type { ReactElement } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { toastProblem } from "../../../../components/toaster";
+import { api } from "../../../../lib/api";
+import {
+  countryName,
+  currencySign,
+  formatList,
+  formatPrice,
+} from "../../../../lib/format";
+import { validAmount } from "../../../../lib/prices";
+
+type Store = StoreModel.storeListItem;
+interface Group {
+  amount: number;
+  countries: StoreModel.country[];
+}
+
+const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
+  countryName(a).localeCompare(countryName(b)),
+);
+
+const editsOf = (
+  { shipping }: Store,
+  group: Group | undefined,
+  { amount, countries }: Group,
+): StoreModel.shippingEdits => {
+  const held = new Map(shipping.map((rate) => [rate.country, rate.amount]));
+  const rates = countries.map((country) => ({ country, amount }));
+  return {
+    create: rates.filter(({ country }) => !held.has(country)),
+    update: rates.filter(
+      ({ country }) => held.has(country) && held.get(country) !== amount,
+    ),
+    delete: (group?.countries ?? []).filter(
+      (country) => !countries.includes(country),
+    ),
+  };
+};
+
+const save = async (store: Store, shipping: StoreModel.shippingEdits) => {
+  const { error } = await api.stores({ storeId: store.id }).patch({ shipping });
+  if (error) {
+    toastProblem(error.value);
+    return false;
+  }
+  toast.success("Shipping rates saved.");
+  return true;
+};
+
+export function RateDialog({
+  group,
+  store,
+  trigger,
+}: {
+  group?: Group;
+  store: Store;
+  trigger: ReactElement;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog onOpenChange={setOpen} open={open}>
+      <DialogTrigger render={trigger} />
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+        <RateForm group={group} onDone={() => setOpen(false)} store={store} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Countries({
+  invalid,
+  onChange,
+  store,
+  value,
+}: {
+  invalid: boolean;
+  onChange: (countries: StoreModel.country[]) => void;
+  store: Store;
+  value: StoreModel.country[];
+}) {
+  const anchor = useComboboxAnchor();
+  const held = new Map(
+    store.shipping.map(({ amount, country }) => [country, amount]),
+  );
+  return (
+    <Combobox
+      items={BY_NAME}
+      itemToStringLabel={countryName}
+      multiple
+      onValueChange={onChange}
+      value={value}
+    >
+      <ComboboxChips ref={anchor}>
+        <ComboboxValue>
+          {value.map((country) => (
+            <ComboboxChip key={country}>{countryName(country)}</ComboboxChip>
+          ))}
+        </ComboboxValue>
+        <ComboboxChipsInput
+          aria-invalid={invalid}
+          autoComplete="off"
+          id="countries"
+          placeholder={value.length ? undefined : "Search a country…"}
+        />
+      </ComboboxChips>
+      <ComboboxContent anchor={anchor}>
+        <ComboboxEmpty>No country found.</ComboboxEmpty>
+        <ComboboxList>
+          {(country: StoreModel.country) => {
+            const amount = held.get(country);
+            return (
+              <ComboboxItem key={country} value={country}>
+                {countryName(country)}
+                {amount === undefined ? null : (
+                  <span className="text-muted-foreground ml-auto tabular-nums">
+                    {formatPrice(amount, store.currency)}
+                  </span>
+                )}
+              </ComboboxItem>
+            );
+          }}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+function RateForm({
+  group,
+  onDone,
+  store,
+}: {
+  group?: Group;
+  onDone: () => void;
+  store: Store;
+}) {
+  const form = useAppForm({
+    defaultValues: {
+      amount: group ? group.amount / 100 : Number.NaN,
+      countries: group?.countries ?? [],
+    },
+    onSubmit: async ({ value }) => {
+      const saved = await save(
+        store,
+        editsOf(store, group, {
+          amount: Math.round(value.amount * 100),
+          countries: value.countries,
+        }),
+      );
+      if (saved) {
+        onDone();
+      }
+    },
+  });
+  return (
+    <form action={submitOnce(form)} className="grid gap-6" noValidate>
+      <DialogHeader>
+        <DialogTitle>{group ? "Edit Rate" : "Add Countries"}</DialogTitle>
+        <DialogDescription>
+          One flat rate for all of these countries, paid once per order whatever
+          its weight or its number of parcels. 0 ships for free.
+        </DialogDescription>
+      </DialogHeader>
+      <FieldGroup>
+        <form.Field
+          name="countries"
+          validators={{
+            onSubmit: ({ value }) =>
+              value.length ? undefined : "Pick at least one country",
+          }}
+        >
+          {(field) => {
+            const invalid = !field.state.meta.isValid;
+            const moved = field.state.value.filter(
+              (country) =>
+                !group?.countries.includes(country) &&
+                store.shipping.some((rate) => rate.country === country),
+            );
+            return (
+              <Field data-invalid={invalid}>
+                <FieldLabel htmlFor="countries">Countries</FieldLabel>
+                <Countries
+                  invalid={invalid}
+                  onChange={field.handleChange}
+                  store={store}
+                  value={field.state.value}
+                />
+                {moved.length ? (
+                  <FieldDescription>
+                    Replaces the current rate of{" "}
+                    {formatList(moved.map(countryName))}.
+                  </FieldDescription>
+                ) : null}
+                <FieldError
+                  errors={field.state.meta.errors.map((message) => ({
+                    message,
+                  }))}
+                />
+              </Field>
+            );
+          }}
+        </form.Field>
+        <form.Field
+          name="amount"
+          validators={{
+            onSubmit: ({ value }) =>
+              validAmount(Math.round(value * 100))
+                ? undefined
+                : "Enter a price, or 0 to ship for free",
+          }}
+        >
+          {(field) => {
+            const invalid = !field.state.meta.isValid;
+            return (
+              <Field data-invalid={invalid}>
+                <FieldLabel htmlFor="amount">Rate</FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    aria-invalid={invalid}
+                    autoComplete="off"
+                    className="tabular-nums"
+                    id="amount"
+                    inputMode="decimal"
+                    min={0}
+                    onChange={(event) =>
+                      field.handleChange(event.target.valueAsNumber)
+                    }
+                    placeholder="4.90"
+                    step={0.01}
+                    type="number"
+                    value={
+                      Number.isNaN(field.state.value) ? "" : field.state.value
+                    }
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupText>
+                      {currencySign(store.currency)}
+                    </InputGroupText>
+                  </InputGroupAddon>
+                </InputGroup>
+                <FieldError
+                  errors={field.state.meta.errors.map((message) => ({
+                    message,
+                  }))}
+                />
+              </Field>
+            );
+          }}
+        </form.Field>
+      </FieldGroup>
+      <DialogFooter>
+        {group ? (
+          <ConfirmDelete
+            className="sm:mr-auto"
+            description={`${store.name} stops shipping to ${formatList(group.countries.map(countryName))}. Orders already placed are kept.`}
+            kind="Rate"
+            name="this rate"
+            onConfirm={async () => {
+              if (await save(store, { delete: group.countries })) {
+                onDone();
+              }
+            }}
+          />
+        ) : null}
+        <DialogClose render={<Button type="button" variant="outline" />}>
+          Cancel
+        </DialogClose>
+        <SubmitButton>{group ? "Save Rate" : "Add Countries"}</SubmitButton>
+      </DialogFooter>
+    </form>
+  );
+}
