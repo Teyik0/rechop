@@ -1,0 +1,336 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d359c9ce-332d-47dc-888d-e71fa05a06a8",
+  "prevIds": [
+    "a57af41a-d900-43c1-8117-b20ed4eb6cc5"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShippingRate"
+      ],
+      "writes": [
+        "s|tbl|public.ShippingRate",
+        "n|tbl|public.ShippingRate",
+        "e|tbl|public.ShippingRate",
+        "n|rel|public.ShippingRate",
+        "n|type|public.ShippingRate",
+        "n|rel|public.ShippingRate_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.Currency"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Store",
+        "Store_id_currency_key"
+      ],
+      "writes": [
+        "s|idx|public.Store_id_currency_key",
+        "n|idx|public.Store_id_currency_key",
+        "e|idx|public.Store_id_currency_key",
+        "n|rel|public.Store_id_currency_key"
+      ],
+      "reads": [
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Store.id",
+        "n|col|public.Store.currency"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShippingRate"
+      ],
+      "writes": [
+        "s|fk|public.ShippingRate.ShippingRate_storeId_fkey",
+        "n|fk|public.ShippingRate.ShippingRate_storeId_fkey",
+        "e|fk|public.ShippingRate.ShippingRate_storeId_fkey",
+        "n|con|public.ShippingRate.ShippingRate_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ShippingRate",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.ShippingRate.storeId",
+        "n|col|public.ShippingRate.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShippingRate"
+      ],
+      "writes": [
+        "s|fk|public.ShippingRate.ShippingRate_currency_fkey",
+        "n|fk|public.ShippingRate.ShippingRate_currency_fkey",
+        "e|fk|public.ShippingRate.ShippingRate_currency_fkey",
+        "n|con|public.ShippingRate.ShippingRate_currency_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ShippingRate",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.ShippingRate.storeId",
+        "n|col|public.ShippingRate.currency",
+        "n|col|public.Store.id",
+        "n|col|public.Store.currency",
+        "e|uniqueness|public.Store.currency.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShippingRate"
+      ],
+      "writes": [
+        "s|pol|public.ShippingRate.tenant",
+        "n|pol|public.ShippingRate.tenant",
+        "e|pol|public.ShippingRate.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.ShippingRate",
+        "n|sch|public",
+        "e|rls|public.ShippingRate"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ShippingRate",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "country",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "currency",
+        "type": "Currency",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "amount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_id_currency_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "currency",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "ShippingRate_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "ShippingRate_currency_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "currency"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "currency"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "ShippingRate_pkey",
+        "columns": [
+          "storeId",
+          "country"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "ShippingRate_country_check",
+        "value": "\"country\" ~ '^[A-Z]{2}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "ShippingRate_amount_check",
+        "value": "\"amount\" between 0 and 99999999",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"ShippingRate\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

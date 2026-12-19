@@ -37,6 +37,7 @@ export interface Promotion {
   amount: number;
   code: string | null;
   discountId: string;
+  kind: DiscountModel.discountKind;
   missingAmount: number | null;
   missingQuantity: number | null;
   name: string;
@@ -301,6 +302,7 @@ function stack(
   chosen: Offer[],
   verdicts: Map<string, Verdict>,
   lines: CartLine[],
+  shippingRate: number,
 ) {
   const grantedTo = (offer: Offer) => {
     const verdict = verdicts.get(offer.discountId);
@@ -376,11 +378,9 @@ function stack(
       grantedTo(offer) &&
       standard(offer, left).ok,
   );
-  const totals = sumLines(priced, Boolean(shipper));
-  const shipped = new Map(
-    shipper ? [[shipper.discountId, sumLines(priced).shippingAmount]] : [],
-  );
-  return { totals, applied, shipped, dropped };
+  const totals = sumLines(priced, shipper ? 0 : shippingRate);
+  const shipped = new Map(shipper ? [[shipper.discountId, shippingRate]] : []);
+  return { totals, applied, shipped, dropped, left };
 }
 
 const EXHAUSTIVE_UP_TO = 6;
@@ -401,11 +401,20 @@ function subsets(offers: Offer[]) {
 }
 
 function candidates(offers: Offer[]) {
-  const together = offers.filter(({ combinable }) => combinable);
-  const alone = offers
-    .filter(({ combinable }) => !combinable)
-    .map((offer) => [offer]);
-  return [...subsets(together), ...alone, []];
+  const { shipping = [], goods = [] } = Object.groupBy(offers, (offer) =>
+    classOf(offer) === "shipping" ? "shipping" : "goods",
+  );
+  const groups = [
+    ...subsets(goods.filter(({ combinable }) => combinable)),
+    ...goods.filter(({ combinable }) => !combinable).map((offer) => [offer]),
+    [],
+  ];
+  const automaticFirst = shipping.toSorted(
+    (a, b) => Number(a.codeId !== null) - Number(b.codeId !== null),
+  );
+  return shipping.length
+    ? groups.flatMap((group) => [[...group, ...automaticFirst], group])
+    : groups;
 }
 
 const payable = ({ totals }: ReturnType<typeof stack>) =>
@@ -425,6 +434,7 @@ const promotionOf = (
 ): Promotion => ({
   discountId: offer.discountId,
   name: offer.name,
+  kind: offer.kind,
   code: offer.code,
   amount,
   shippingAmount,
@@ -437,6 +447,7 @@ export function applyOffers(
   lines: CartLine[],
   offers: Offer[],
   gifts: Map<string, CartLine | Error>,
+  shippingRate: number,
 ) {
   const verdicts = new Map(
     offers.map((offer) => [
@@ -447,14 +458,19 @@ export function applyOffers(
   const qualified = offers.filter(
     ({ discountId }) => verdicts.get(discountId)?.ok,
   );
-  const [result = stack([], verdicts, lines)] = candidates(qualified)
-    .map((group) => stack(group, verdicts, lines))
+  const [result = stack([], verdicts, lines, shippingRate)] = candidates(
+    qualified,
+  )
+    .map((group) => stack(group, verdicts, lines, shippingRate))
     .filter(payable)
     .toSorted((a, b) => a.totals.totalAmount - b.totals.totalAmount);
+  const settled = (offer: Offer) =>
+    classOf(offer) === "shipping" && !result.shipped.size
+      ? standard(offer, result.left)
+      : (result.dropped.get(offer.discountId) ??
+        (verdicts.get(offer.discountId) as Verdict));
   const promotions = offers.flatMap((offer) => {
-    const verdict =
-      result.dropped.get(offer.discountId) ??
-      (verdicts.get(offer.discountId) as Verdict);
+    const verdict = settled(offer);
     if (!verdict.ok && verdict.status === "none") {
       return [];
     }
@@ -470,21 +486,18 @@ export function applyOffers(
     if (!verdict.ok) {
       return verdict;
     }
-    const single = stack([offer], verdicts, lines);
-    if (
-      !(
-        single.applied.get(offer.discountId) ||
-        single.shipped.get(offer.discountId)
-      ) ||
-      single.totals.totalAmount > sumLines(lines).totalAmount
-    ) {
+    const single = stack([offer], verdicts, lines, shippingRate);
+    if (!(
+      single.applied.get(offer.discountId) ||
+      single.shipped.get(offer.discountId)
+    )) {
       return refused("none", "This code takes nothing off this cart");
     }
     return payable(single)
       ? verdict
       : refused(
           "none",
-          "This code brings the total under the 0.50 card payment minimum",
+          "This code brings the total under the 1.00 card payment minimum",
         );
   };
   return {

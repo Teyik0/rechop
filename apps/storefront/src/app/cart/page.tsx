@@ -1,5 +1,6 @@
 import type { cart as Cart } from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
 import type { appItem } from "@rechop/server/modules/users/model";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
@@ -20,7 +21,14 @@ import {
   withGuestCart,
   withQuantity,
 } from "../../lib/cart";
-import { formatPrice, freeShippingAbove } from "../../lib/format";
+import { formatPrice } from "../../lib/format";
+import {
+  chosenCountry,
+  countriesOf,
+  COUNTRY_COOKIE,
+  rememberCountry,
+  visitorHeaders,
+} from "../../lib/shipping";
 import { ghost, solid, textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Line } from "./components/line";
@@ -28,7 +36,7 @@ import { CheckoutLink, Summary } from "./components/summary";
 
 export const route = defineRoute("/cart/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, site }) => {
+  .loader(async ({ cookie: cookies, headers, locale, site }) => {
     const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
       if (error.status === 404) {
@@ -36,13 +44,14 @@ export const route = defineRoute("/cart/")
       }
       throw error;
     }
-    const cookie = { cookie: headers.cookie ?? "" };
+    const visitor = visitorHeaders(headers);
+    const country = chosenCountry(store, cookies[COUNTRY_COOKIE]?.value);
     const account = (async () => {
       const [cart, apps] = await Promise.all([
         api
           .stores({ storeId: store.id })
-          .cart.get({ headers: cookie, query: { locale } }),
-        api.account.apps.get({ headers: cookie }),
+          .cart.get({ headers: visitor, query: { country, locale } }),
+        api.account.apps.get({ headers: visitor }),
       ]);
       if (cart.error?.status === 401) {
         return null;
@@ -55,21 +64,23 @@ export const route = defineRoute("/cart/")
       }
       return { apps: apps.data, cart: cart.data };
     })();
-    return defer({ account, currency: store.currency, storeId: store.id });
+    return defer({
+      account,
+      countries: countriesOf(store),
+      country,
+      currency: store.currency,
+      freeFrom: store.freeShippingFrom,
+      storeId: store.id,
+    });
   })
-  .head(({ currency }) => ({
+  .head(() => ({
     meta: [
       { title: m.cart_meta_title() },
-      {
-        name: "description",
-        content: m.cart_meta_description({
-          amount: freeShippingAbove(currency),
-        }),
-      },
+      { name: "description", content: m.cart_meta_description() },
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ account, currency, locale, storeId }) => (
+  .page((data) => (
     <div className="min-h-svh">
       <Await
         errorElement={
@@ -80,14 +91,17 @@ export const route = defineRoute("/cart/")
           </Pending>
         }
         fallback={<Pending />}
-        resolve={account}
+        resolve={data.account}
       >
         {(resolved) => (
           <Basket
             account={resolved}
-            currency={currency}
-            locale={locale}
-            storeId={storeId}
+            countries={data.countries}
+            currency={data.currency}
+            freeFrom={data.freeFrom}
+            locale={data.locale}
+            remembered={data.country}
+            storeId={data.storeId}
           />
         )}
       </Await>
@@ -98,6 +112,7 @@ const empty = (currency: Cart["currency"]): Cart => ({
   lines: [],
   discount: null,
   promotions: [],
+  shipping: null,
   currency,
   subtotalAmount: 0,
   discountAmount: 0,
@@ -108,17 +123,24 @@ const empty = (currency: Cart["currency"]): Cart => ({
 
 function Basket({
   account,
+  countries,
   currency,
+  freeFrom,
   locale,
+  remembered,
   storeId,
 }: {
   account: { apps: appItem[]; cart: Cart } | null;
+  countries: StoreModel.country[];
   currency: Cart["currency"];
+  freeFrom: number | null;
   locale: languageCode;
+  remembered: StoreModel.country | undefined;
   storeId: string;
 }) {
   const signedIn = Boolean(account);
   const [cart, setCart] = useState(account?.cart);
+  const [country, setCountry] = useState(remembered);
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
 
@@ -130,7 +152,7 @@ function Basket({
       const read = latest;
       start(async () => {
         const { data, error: failure } = await shop.cart.get({
-          query: { locale },
+          query: { country, locale },
         });
         if (read !== latest) {
           return;
@@ -155,7 +177,7 @@ function Basket({
           }
           const { data, error: failure } = await shop.cart.quote.post(
             { items },
-            { query: { locale } },
+            { query: { country, locale } },
           );
           if (failure) {
             setError(cartError());
@@ -177,7 +199,7 @@ function Basket({
     sync();
     window.addEventListener(CART_CHANGE, sync);
     return () => window.removeEventListener(CART_CHANGE, sync);
-  }, [currency, locale, signedIn, storeId]);
+  }, [country, currency, locale, signedIn, storeId]);
 
   const update = (line: Cart["lines"][number], quantity: number) =>
     start(async () => {
@@ -282,7 +304,13 @@ function Basket({
         </div>
         <Summary
           cart={cart}
+          countries={countries}
+          freeFrom={freeFrom}
           locale={locale}
+          onCountry={(picked) => {
+            rememberCountry(picked);
+            setCountry(picked);
+          }}
           pending={pending}
           signedIn={signedIn}
           storeId={storeId}

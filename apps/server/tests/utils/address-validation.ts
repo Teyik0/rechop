@@ -4,6 +4,8 @@ export const UNKNOWN_STREET = "1 Rue Introuvable";
 export const DOUBTFUL_STREET = "2 Rue Incertaine";
 export const OUTAGE_STREET = "3 Rue en Panne";
 
+const REGION = /^[A-Z]{2}$/u;
+
 const VERDICTS: Record<string, object> = {
   [UNKNOWN_STREET]: {
     validationGranularity: "OTHER",
@@ -31,7 +33,7 @@ globalThis.fetch = Object.assign(
       init?.method !== "POST" ||
       new Headers(init.headers).get("x-goog-api-key") !==
         Bun.env.GOOGLE_ADDRESS_KEY ||
-      address.regionCode !== "FR" ||
+      !REGION.test(address.regionCode) ||
       !address.addressLines.length
     ) {
       return Promise.resolve(new Response(null, { status: 400 }));

@@ -4,7 +4,6 @@ import type {
   publicProductResult,
   publicSingleResult,
 } from "@rechop/server/modules/products/model";
-import type { hostResult } from "@rechop/server/modules/stores/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -14,6 +13,8 @@ import { AddToCart } from "../../../components/add-to-cart";
 import { ProductCard } from "../../../components/product-card";
 import { api } from "../../../lib/api";
 import { formatDate, formatPrice } from "../../../lib/format";
+import type { ShippingOffer } from "../../../lib/shipping";
+import { shippingOf } from "../../../lib/shipping";
 import { chip } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { Gallery } from "./components/gallery";
@@ -59,6 +60,7 @@ export const route = defineRoute("/products/$slug/")
         parts,
         product,
         currency: store.currency,
+        shipping: shippingOf(store),
         storeId: store.id,
         storeName: store.name,
       };
@@ -86,6 +88,7 @@ export const route = defineRoute("/products/$slug/")
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
       currency: store.currency,
+      shipping: shippingOf(store),
       storeId: store.id,
       storeName: store.name,
     };
@@ -132,16 +135,17 @@ export const route = defineRoute("/products/$slug/")
         locale={data.locale}
         pack={data.product}
         parts={data.parts}
+        shipping={data.shipping}
         storeId={data.storeId}
       />
     ) : (
       <>
         <ProductView
           comments={data.comments}
-          currency={data.currency}
           key={data.product.id}
           locale={data.locale}
           product={data.product}
+          shipping={data.shipping}
           storeId={data.storeId}
         />
         {data.related.length ? (
@@ -206,15 +210,15 @@ const has =
 
 function ProductView({
   comments,
-  currency,
   locale,
   product,
+  shipping,
   storeId,
 }: {
   comments: commentsResult;
-  currency: hostResult["currency"];
   locale: languageCode;
   product: publicSingleResult;
+  shipping: ShippingOffer;
   storeId: string;
 }) {
   const [variant, setVariant] = useState(
@@ -355,7 +359,7 @@ function ProductView({
             </p>
           ) : null}
           {variant ? <StockLine state={variant.stockState} /> : null}
-          <Reassurance currency={currency} />
+          <Reassurance shipping={shipping} />
         </div>
       </section>
 

@@ -28,11 +28,15 @@ export const addressValidation = {
     line2,
     postalCode,
     city,
+    region,
+    country,
   }: {
     line1: string;
     line2?: string;
     postalCode: string;
     city: string;
+    region?: string;
+    country: string;
   }): Promise<"ACCEPT" | "CONFIRM" | "FIX" | null> {
     if (!env.GOOGLE_ADDRESS_KEY) {
       return null;
@@ -49,8 +53,9 @@ export const addressValidation = {
           },
           body: JSON.stringify({
             address: {
-              regionCode: "FR",
+              regionCode: country,
               postalCode,
+              administrativeArea: region,
               locality: city,
               addressLines: [line1, line2].filter(Boolean),
             },

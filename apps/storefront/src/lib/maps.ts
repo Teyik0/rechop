@@ -18,9 +18,9 @@ async function importPlaces() {
   }
 }
 
-export function loadPlaces(key: string) {
+export function loadPlaces(key: string, language: string) {
   if (!places) {
-    setOptions({ key, v: "weekly", language: "fr", region: "FR" });
+    setOptions({ key, v: "weekly", language });
     places = importPlaces();
   }
   return places;
@@ -38,5 +38,6 @@ export async function readAddress(
     line1: [part("street_number"), part("route")].filter(Boolean).join(" "),
     postalCode: part("postal_code"),
     city: part("locality") || part("postal_town"),
+    region: part("administrative_area_level_1"),
   };
 }

@@ -5,6 +5,7 @@ import { localeCode } from "../locales/model";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
 import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
+import { country } from "../stores/model";
 import {
   MAX_CHECKOUT_ITEMS,
   MAX_CHOICE_QUANTITY,
@@ -63,8 +64,9 @@ export const shippingAddress = t.ObjectClosed({
   line1: addressLine,
   line2: t.Optional(addressLine),
   city: addressLine,
-  postalCode: t.String({ pattern: "^\\d{5}$" }),
-  country: t.Literal("FR"),
+  postalCode: t.String({ pattern: "\\S", maxLength: 16 }),
+  region: t.Optional(addressLine),
+  country,
 });
 
 export const choice = t.ObjectClosed({
@@ -382,6 +384,7 @@ export const orderResult = t.ObjectClosed({
       line2: t.Optional(t.String()),
       city: t.String(),
       postalCode: t.String(),
+      region: t.Optional(t.String()),
       country: t.String(),
     }),
   ),

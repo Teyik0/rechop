@@ -262,7 +262,8 @@ function OrderDetail({ order }: { order: orderResult }) {
                   </>
                 ) : null}
                 <br />
-                {address.postalCode} {address.city},{" "}
+                {address.postalCode} {address.city}
+                {address.region ? `, ${address.region}` : null},{" "}
                 {new Intl.DisplayNames([locale], { type: "region" }).of(
                   address.country,
                 )}

@@ -44,6 +44,7 @@ import {
   productTranslationTable,
   productVariantTable,
   shelfTable,
+  shippingRateTable,
   stockPoolTable,
   storeLocaleTable,
   storeTable,
@@ -1113,6 +1114,8 @@ export const shippingAddress = {
   country: "FR" as const,
 };
 
+export const FR_SHIPPING = [{ country: "FR" as const, amount: 500 }];
+
 export const merchantStoreId = async (tx: TenantTx) => {
   const [store] = await tx
     .select({ id: storeTable.id })
@@ -1143,6 +1146,13 @@ export const merchantStoreId = async (tx: TenantTx) => {
   await tx
     .insert(storeLocaleTable)
     .values({ storeId: created.id, locale: LOCALE, isDefault: true });
+  await tx.insert(shippingRateTable).values(
+    FR_SHIPPING.map((rate) => ({
+      storeId: created.id,
+      currency: "EUR" as const,
+      ...rate,
+    })),
+  );
   return created.id;
 };
 
@@ -1424,7 +1434,11 @@ export const createShop = async (
   {
     currency = "EUR",
     prices,
-  }: Pick<Partial<StoreModel.postBody>, "currency" | "prices"> = {},
+    shipping = FR_SHIPPING,
+  }: Pick<
+    Partial<StoreModel.postBody>,
+    "currency" | "prices" | "shipping"
+  > = {},
 ) => {
   const { storeRouter } = await import("@rechop/server/modules/stores");
   const handle = `shop-${randomLowerString(10)}`;
@@ -1436,6 +1450,7 @@ export const createShop = async (
     locales: [LOCALE],
     defaultLocale: LOCALE,
     currency,
+    shipping,
     ...(prices && { prices }),
   });
   expect(error).toBeNull();

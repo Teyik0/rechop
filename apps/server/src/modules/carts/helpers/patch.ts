@@ -4,9 +4,10 @@ import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
 import { configKey } from "../../orders/helpers/bundles";
-import { refusal } from "../../orders/helpers/cart";
+import { amountTooLarge } from "../../orders/helpers/cart";
 import { sumLines } from "../../orders/helpers/totals";
-import { storePricing } from "../../price-lists/helpers/queries";
+import type { Destination } from "../../stores/helpers/shipping";
+import { shippedPricing } from "../../stores/helpers/shipping";
 import {
   CartLineNotFound,
   CartVariantNotFound,
@@ -23,6 +24,7 @@ export async function patchedItems(
   cart: CartKey,
   items: CartModel.patchBody["items"],
   locale: languageCode,
+  destination: Destination,
 ) {
   const added = items?.add ?? [];
   const set = items?.set ?? [];
@@ -83,7 +85,7 @@ export async function patchedItems(
   if (!touched.size) {
     return result;
   }
-  const pricing = await storePricing(tx, cart.storeId);
+  const pricing = await shippedPricing(tx, cart.storeId, destination);
   if (pricing instanceof Error) {
     return pricing;
   }
@@ -95,7 +97,12 @@ export async function patchedItems(
     .find(Boolean);
   return (
     issue ??
-    refusal(sumLines(lines.filter(({ key }) => !issues.has(key)))) ??
+    amountTooLarge(
+      sumLines(
+        lines.filter(({ key }) => !issues.has(key)),
+        pricing.rate?.amount ?? 0,
+      ),
+    ) ??
     result
   );
 }

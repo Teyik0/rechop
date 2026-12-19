@@ -55,13 +55,15 @@ interface OfferQuery {
 
 const anyAmount = alias(discountAmountTable, "anyAmount");
 
-const amountIn = ({ currency }: StorePricing) =>
+type Seller = Pick<StorePricing, "id" | "currency">;
+
+const amountIn = ({ currency }: Seller) =>
   and(
     eq(discountAmountTable.discountId, discountTable.id),
     eq(discountAmountTable.currency, currency),
   );
 
-const offeredIn = (tx: Tx, store: StorePricing) => {
+const offeredIn = (tx: Tx, store: Seller) => {
   const stores = (only?: SQL) =>
     tx
       .select({ id: discountStoreTable.storeId })
@@ -85,6 +87,28 @@ const offeredIn = (tx: Tx, store: StorePricing) => {
     ),
   );
 };
+
+export async function freeShippingFrom(tx: Tx, store: Seller) {
+  const from = sql<number>`coalesce(${discountAmountTable.minSubtotal}, 0)`;
+  const [offer] = await tx
+    .select({ from })
+    .from(discountTable)
+    .leftJoin(discountAmountTable, amountIn(store))
+    .where(
+      and(
+        eq(discountTable.kind, "FREE_SHIPPING"),
+        eq(discountTable.automatic, true),
+        eq(discountTable.appliesTo, "ORDER"),
+        eq(discountTable.minQuantity, 1),
+        eq(discountTable.oncePerCustomer, false),
+        liveAt(sql`clock_timestamp()`),
+        offeredIn(tx, store),
+      ),
+    )
+    .orderBy(asc(from))
+    .limit(1);
+  return offer?.from ?? null;
+}
 
 const ruleColumns = (tx: Tx, locale: languageCode) => ({
   discountId: discountTable.id,

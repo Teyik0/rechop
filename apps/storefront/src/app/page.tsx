@@ -4,7 +4,7 @@ import { Link } from "@teyik0/furin/link";
 
 import { ProductCard } from "../components/product-card";
 import { api } from "../lib/api";
-import { freeShippingAbove } from "../lib/format";
+import { shippingOf, shippingPromise } from "../lib/shipping";
 import { btn } from "../lib/styles";
 import { m } from "../paraglide/messages";
 
@@ -37,6 +37,7 @@ export const route = defineRoute("/")
     return {
       categories: categories.data,
       currency: store.currency,
+      shipping: shippingOf(store),
       products: products.data,
     };
   })
@@ -46,7 +47,7 @@ export const route = defineRoute("/")
       { name: "description", content: m.home_meta_description() },
     ],
   }))
-  .page(({ categories, currency, products }) => (
+  .page(({ categories, currency, products, shipping }) => (
     <>
       <section className="fog px-gutter text-soft bg-(image:--spot-hero) pt-[130px] pb-10 text-center sm:pt-[150px]">
         <p className="text-label uppercase opacity-80">
@@ -176,24 +177,28 @@ export const route = defineRoute("/")
         aria-label={m.home_promises()}
         className="mx-gutter border-line mt-24 grid grid-cols-2 border-y md:grid-cols-4"
       >
-        {PROMISES.map(([title, detail]) => {
-          const label = title();
-          return (
+        {[
+          shippingPromise(shipping) ?? [],
+          PROMISES.map(([title, detail]) => ({
+            title: title(),
+            detail: detail(),
+          })),
+        ]
+          .flat()
+          .map(({ title, detail }) => (
             <li
               className="text-mute grid gap-1 py-[22px] pr-4 text-sm/[1.6]"
-              key={label}
+              key={title}
             >
-              <span className="text-ink text-label uppercase">{label}</span>
-              <span>{detail({ amount: freeShippingAbove(currency) })}</span>
+              <span className="text-ink text-label uppercase">{title}</span>
+              <span>{detail}</span>
             </li>
-          );
-        })}
+          ))}
       </ul>
     </>
   ));
 
 const PROMISES = [
-  [m.home_promise_shipping, m.home_promise_shipping_detail],
   [m.home_promise_dispatch, m.home_promise_dispatch_detail],
   [m.home_promise_payment, m.home_promise_payment_detail],
   [m.home_promise_returns, m.home_promise_returns_detail],

@@ -2,6 +2,7 @@ import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
 import type { languageCode } from "../locales/model";
+import type { country } from "./model";
 
 const quoted = (values: string[]) =>
   values.map((value) => `"${value}"`).join(", ");
@@ -106,6 +107,56 @@ export class StoreCurrencyMismatch extends HTTPError.id(
   static readonly constraints = ["23503:Store_currency_fkey"];
   override readonly detail =
     "A store sells in the currency of its prices: share or copy the prices of a store in the same currency, or send prices: {} with the new currency to start from empty prices.";
+}
+
+export class ShippingRateUnknown extends unresolved("SHIPPING_RATE_NOT_FOUND") {
+  constructor(countries: country[]) {
+    super(
+      "shipping",
+      `The store does not ship to ${countries.join(", ")}: create the rate first.`,
+      { ids: countries },
+    );
+  }
+}
+
+const shippingConflict = <const Code extends string>(
+  code: Code,
+  explain: (countries: string) => string,
+) =>
+  class extends HTTPError.id(code, "Conflict") {
+    readonly countries: country[];
+
+    constructor(countries: country[]) {
+      super(explain(countries.join(", ")));
+      this.countries = countries;
+    }
+
+    override extension() {
+      return { countries: this.countries };
+    }
+  };
+
+export class ShippingRateExists extends shippingConflict(
+  "SHIPPING_RATE_EXISTS",
+  (countries) =>
+    `The store already ships to ${countries}: update the rate instead.`,
+) {}
+
+export class ShippingCurrencyMismatch extends shippingConflict(
+  "SHIPPING_CURRENCY_MISMATCH",
+  (countries) =>
+    `The shipping rates of ${countries} are in the store's current currency: update or delete each of them in the same call.`,
+) {}
+
+export class CountryNotShipped extends unresolved("COUNTRY_NOT_SHIPPED") {
+  constructor(to?: country) {
+    super(
+      "shippingAddress.country",
+      to
+        ? `This store does not ship to ${to}.`
+        : "This store does not ship anywhere yet.",
+    );
+  }
 }
 
 export class StorePricesSellPublished extends HTTPError.id(

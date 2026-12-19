@@ -6,6 +6,7 @@ export const tag = {
   product: (id: string) => `product:${id}`,
   category: (id: string) => `category:${id}`,
   collection: (id: string) => `collection:${id}`,
+  discounts: (organizationId: string) => `org:${organizationId}:discounts`,
   store: (id: string) => `store:${id}`,
   storeLocale: (id: string, code: string) => `store:${id}:locale:${code}`,
   host: (host: string) => `host:${host}`,

@@ -377,6 +377,13 @@ const storesText = (storeIds: string[] | null, stores: Store[]) => {
   return names.length ? `only in ${formatList(names)}` : "in no store yet";
 };
 
+const combinableText = ({ kind, combinable }: Fields) => {
+  if (kind === "FREE_SHIPPING") {
+    return "adds to the other promotions";
+  }
+  return combinable ? "combines with other combinable promotions" : undefined;
+};
+
 function summaryOf(value: Fields, stores: Store[]) {
   const amount = hasOffer(value) ? valueText(value) : "A discount";
   const minimums = minimumText(value.amounts);
@@ -390,7 +397,7 @@ function summaryOf(value: Fields, stores: Store[]) {
       ? `from ${formatCount(value.minQuantity)} eligible items`
       : undefined,
     minimums ? `from ${minimums} of eligible items` : "no minimum",
-    value.combinable ? "combines with other combinable promotions" : undefined,
+    combinableText(value),
     value.kind === "BUY_GET" && value.gift ? "added as a gift" : undefined,
     value.oncePerCustomer ? "once per customer" : undefined,
     value.endsAt ? `until ${value.endsAt.replace("T", " ")}` : "no end date",
@@ -1654,7 +1661,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
     name: "fill_discount_form",
     starter: DISCOUNT_STARTER,
     description:
-      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). kind PERCENT takes percent 1 to 100; AMOUNT takes a value, and FIXED_PRICE the price of each group of minQuantity items (2 or more), per currency in amounts; FREE_SHIPPING takes neither; minQuantity is the number of eligible items needed. kind BUY_GET: percent off (100 = free) getQuantity GET items for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER; it needs GET targets; gift: true adds its single GET variant to the cart, with percent 100. amounts is the whole list, one entry per currency the stores sell in (list_stores), in cents: value, for AMOUNT and FIXED_PRICE only, and minSubtotal, the eligible items needed, not the whole cart, 0 for none. Never convert or guess an amount: ask for the missing currencies. storeIds: the only stores that offer it, null for every store, new ones included. targets only with appliesTo ITEMS, except the GET targets of a BUY_GET; FIXED_PRICE is always ITEMS. codes exists only on a new discount.",
+      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). kind PERCENT takes percent 1 to 100; AMOUNT takes a value, and FIXED_PRICE the price of each group of minQuantity items (2 or more), per currency in amounts; FREE_SHIPPING takes neither and always adds to the other promotions, whatever combinable says; minQuantity is the number of eligible items needed. kind BUY_GET: percent off (100 = free) getQuantity GET items for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER; it needs GET targets; gift: true adds its single GET variant to the cart, with percent 100. amounts is the whole list, one entry per currency the stores sell in (list_stores), in cents: value, for AMOUNT and FIXED_PRICE only, and minSubtotal, the eligible items needed, not the whole cart, 0 for none. Never convert or guess an amount: ask for the missing currencies. storeIds: the only stores that offer it, null for every store, new ones included. targets only with appliesTo ITEMS, except the GET targets of a BUY_GET; FIXED_PRICE is always ITEMS. codes exists only on a new discount.",
     schema: saved ? savedFields : newFields,
     clears: CHAT_CLEARS,
     toForm,
@@ -1823,16 +1830,26 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                   ) : null
                 }
               </form.Subscribe>
-              <form.AppField name="combinable">
-                {(field) => (
-                  <field.CheckboxField
-                    label={label(
-                      "Combines with other combinable promotions",
-                      "combinable",
-                    )}
-                  />
-                )}
-              </form.AppField>
+              <form.Subscribe selector={(state) => state.values.kind}>
+                {(kind) =>
+                  kind === "FREE_SHIPPING" ? (
+                    <p className="text-muted-foreground text-sm">
+                      Free shipping always adds to the other promotions.
+                    </p>
+                  ) : (
+                    <form.AppField name="combinable">
+                      {(field) => (
+                        <field.CheckboxField
+                          label={label(
+                            "Combines with other combinable promotions",
+                            "combinable",
+                          )}
+                        />
+                      )}
+                    </form.AppField>
+                  )
+                }
+              </form.Subscribe>
               <form.AppField name="oncePerCustomer">
                 {(field) => (
                   <field.CheckboxField

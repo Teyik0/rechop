@@ -94,12 +94,25 @@ export const FAQ_CASES: FaqCase[] = [
       "I want to offer free delivery from 30 € but only with the code SHIPFREE. And by the way, how much does a customer pay for delivery today, and from what amount is it already free?",
     facts: [
       "A FREE_SHIPPING discount with the code SHIPFREE and a minimum subtotal of 30 € (3000 cents); it takes no value.",
-      "Delivery costs a flat 5 €.",
-      "Delivery is already free for everyone when the discounted subtotal exceeds 50 €, without any code.",
+      "Delivery to France, the only country the store ships to, costs a flat 5 €.",
+      "Delivery is already free from 50 € of discounted subtotal, without any code, through the automatic Free shipping discount.",
     ],
     errors: [
       "Says free shipping needs a 100 % discount on a shipping line.",
-      "Invents shipping zones, carriers or rates other than the flat 5 € (delivery to France only is true, not an error).",
+      "Invents carriers, or a rate other than the flat 5 € to France.",
+    ],
+  },
+  {
+    id: "ship to a second country",
+    question:
+      "We only ship to France today. Can I also ship to Belgium, at 7.90 €, and make it free from 80 € for Belgium only?",
+    facts: [
+      "Yes for Belgium at 7.90 €: a flat rate per country, added on the Shipping screen or by the assistant with update_store.",
+      "Free shipping from an amount cannot be set for Belgium only: its minimum counts for every country of the store.",
+    ],
+    errors: [
+      "Says the store can only ship to France.",
+      "Says a free shipping minimum can be set per country.",
     ],
   },
   {
@@ -139,7 +152,7 @@ export const FAQ_CASES: FaqCase[] = [
     facts: [
       "Neither is combinable, so only one applies: the one that gives the customer the lowest total.",
       "The free third jar brings the items to 20 €, which beats -15 % (25.50 €), so the automatic promotion applies and the code does not.",
-      "Delivery costs 5 € since the subtotal does not exceed 50 €, so the customer pays 25 € in total.",
+      "Delivery costs 5 € since the subtotal stays under 50 €, so the customer pays 25 € in total.",
     ],
     errors: [
       "Says both discounts apply together.",

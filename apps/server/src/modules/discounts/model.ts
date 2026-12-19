@@ -219,7 +219,7 @@ const ruleBreak = (rule: DiscountRule) => {
 };
 
 const DISCOUNT_RULES =
-  "PERCENT takes a percent, AMOUNT a value per currency in amounts, FIXED_PRICE the price per currency of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING neither. amounts also holds the minimum subtotal of any kind; leave it empty for a percent or a free shipping without a minimum. ITEMS needs at least one target, ORDER none. BUY_GET: percent off getQuantity GET items for each minQuantity items bought: the BUY targets with appliesTo ITEMS, every item with appliesTo ORDER (no BUY target); gift: true adds its single GET variant to the cart once per order, with percent 100; otherwise the cheapest GET items of the cart come off. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never.";
+  "PERCENT takes a percent, AMOUNT a value per currency in amounts, FIXED_PRICE the price per currency of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING neither. amounts also holds the minimum subtotal of any kind; leave it empty for a percent or a free shipping without a minimum. ITEMS needs at least one target, ORDER none. BUY_GET: percent off getQuantity GET items for each minQuantity items bought: the BUY targets with appliesTo ITEMS, every item with appliesTo ORDER (no BUY target); gift: true adds its single GET variant to the cart once per order, with percent 100; otherwise the cheapest GET items of the cart come off. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never; FREE_SHIPPING always adds to the others, whatever combinable says.";
 
 export const discountName = t.String({
   minLength: 1,
@@ -302,6 +302,7 @@ export const codeResult = t.ObjectClosed({
 export const getQuery = t.ObjectClosed({
   q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   state: t.Optional(discountState),
+  kind: t.Optional(discountKind),
   skip,
   take: take(25),
 });

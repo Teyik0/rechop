@@ -179,6 +179,14 @@ export class OrderAmountTooLarge extends HTTPError.id(
     "A single payment cannot exceed 999,999.99: split the order";
 }
 
+export class OrderAmountTooSmall extends HTTPError.id(
+  "ORDER_AMOUNT_TOO_SMALL",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "A card payment is at least 1.00 in the store's currency: add an item";
+}
+
 export class NoPaymentToRefund extends HTTPError.id(
   "NO_PAYMENT_TO_REFUND",
   "Conflict",

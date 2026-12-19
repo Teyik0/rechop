@@ -1,18 +1,21 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { orderResult } from "@rechop/server/modules/orders/model";
 import { shippingAddress } from "@rechop/server/modules/orders/model";
+import type { country } from "@rechop/server/modules/stores/model";
 import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
+import { CountrySelect } from "../../../components/country-select";
 import { SubmitButton, useAppForm } from "../../../components/form";
 import { api } from "../../../lib/api";
 import { cartError, codeOf } from "../../../lib/cart";
-import { textLink } from "../../../lib/styles";
+import { countryName } from "../../../lib/format";
+import { field as input, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
@@ -34,19 +37,47 @@ const addressForm = (locale: Locale) =>
         error: m.checkout_postal_code_error({}, { locale }),
       },
       city: { ...city, error: m.checkout_city_error({}, { locale }) },
+      region: t.String({
+        maxLength: 200,
+        error: m.checkout_line2_error({}, { locale }),
+      }),
     }),
   );
 
 const NOT_CART = ["ADDRESS_NOT_FOUND", "STRIPE_UNAVAILABLE"];
 
+const WITH_REGION = new Set<country>([
+  "AR",
+  "AU",
+  "BR",
+  "CA",
+  "CN",
+  "ES",
+  "IE",
+  "IN",
+  "IT",
+  "JP",
+  "MX",
+  "MY",
+  "US",
+]);
+
 export function AddressForm({
+  countries,
+  country: shipped,
   mapsKey,
   name: fullName,
-  saved,
+  onCountry,
+  pricing,
+  saved: last,
   expected,
 }: {
+  countries: country[];
+  country: country;
   mapsKey: string | null;
   name?: string;
+  onCountry: (country: country) => void;
+  pricing: boolean;
   saved: orderResult["shippingAddress"];
   expected: { total: number; currency: orderResult["currency"] };
 }) {
@@ -56,25 +87,30 @@ export function AddressForm({
   const locale = useLocale();
   const uiLocale = getLocale();
   const schema = useMemo(() => addressForm(uiLocale), [uiLocale]);
+  const countryId = useId();
+  const withRegion = WITH_REGION.has(shipped);
+  const [saved] = useState(last?.country === shipped ? last : null);
   const form = useAppForm({
     defaultValues: {
-      name: saved?.name ?? fullName ?? "",
+      name: last?.name ?? fullName ?? "",
       line1: saved?.line1 ?? "",
       line2: saved?.line2 ?? "",
       postalCode: saved?.postalCode ?? "",
       city: saved?.city ?? "",
+      region: saved?.region ?? "",
     },
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
-      const { line2, ...address } = value;
-      const typed = JSON.stringify(value);
+      const { line2, region, ...address } = value;
+      const typed = JSON.stringify([shipped, value]);
       setFailure(undefined);
       const { data, error } = await api.account.cart.checkout.post({
         shippingAddress: {
           ...address,
           ...(line2 ? { line2 } : {}),
-          country: "FR",
+          ...(withRegion && region ? { region } : {}),
+          country: shipped,
         },
         locale,
         expected,
@@ -107,6 +143,23 @@ export function AddressForm({
       className="grid max-w-[560px] gap-5"
       noValidate
     >
+      {countries.length > 1 ? (
+        <div className="grid content-start gap-1.5">
+          <label className="text-label uppercase" htmlFor={countryId}>
+            {m.checkout_country_label()}
+          </label>
+          <CountrySelect
+            autoComplete="shipping country"
+            className={`${input} w-full`}
+            countries={countries}
+            disabled={leaving}
+            id={countryId}
+            name="country"
+            onCountry={onCountry}
+            value={shipped}
+          />
+        </div>
+      ) : null}
       <form.AppField name="name">
         {(field) => (
           <field.TextField
@@ -118,6 +171,7 @@ export function AddressForm({
       <form.AppField name="line1">
         {(field) => (
           <Street
+            country={shipped}
             errors={field.state.meta.errors}
             invalid={field.state.meta.isTouched && !field.state.meta.isValid}
             mapsKey={mapsKey}
@@ -128,6 +182,7 @@ export function AddressForm({
               form.setFieldValue("line1", picked.line1);
               form.setFieldValue("postalCode", picked.postalCode);
               form.setFieldValue("city", picked.city);
+              form.setFieldValue("region", picked.region);
             }}
             value={field.state.value}
           />
@@ -147,9 +202,9 @@ export function AddressForm({
           {(field) => (
             <field.TextField
               autoComplete="shipping postal-code"
-              inputMode="numeric"
+              inputMode={shipped === "FR" ? "numeric" : undefined}
               label={m.checkout_postal_code_label()}
-              maxLength={5}
+              maxLength={16}
             />
           )}
         </form.AppField>
@@ -162,7 +217,22 @@ export function AddressForm({
           )}
         </form.AppField>
       </div>
-      <p className="text-mute text-[13px]">{m.checkout_delivery_note()}</p>
+      {withRegion ? (
+        <form.AppField name="region">
+          {(field) => (
+            <field.TextField
+              autoComplete="shipping address-level1"
+              label={m.checkout_region_label()}
+            />
+          )}
+        </form.AppField>
+      ) : null}
+      <p className="text-mute text-[13px]">
+        {countries.length > 1
+          ? null
+          : `${m.checkout_delivery_only({ country: countryName(shipped) })} `}
+        {m.checkout_delivery_note()}
+      </p>
       {failure ? (
         <p className="text-ember text-[13px]" role="alert">
           {failure.error}{" "}
@@ -174,7 +244,9 @@ export function AddressForm({
         </p>
       ) : null}
       <form.Subscribe
-        selector={({ values }) => JSON.stringify(values) === doubtful}
+        selector={({ values }) =>
+          JSON.stringify([shipped, values]) === doubtful
+        }
       >
         {(confirming) => (
           <>
@@ -193,7 +265,7 @@ export function AddressForm({
                 />
               </p>
             ) : null}
-            <SubmitButton disabled={leaving}>
+            <SubmitButton disabled={leaving || pricing}>
               <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
               {(leaving && m.checkout_redirecting()) ||
                 (confirming ? m.checkout_confirm_and_pay() : m.checkout_pay())}

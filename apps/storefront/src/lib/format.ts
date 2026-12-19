@@ -1,4 +1,3 @@
-import { FREE_SHIPPING_ABOVE } from "@rechop/server/modules/orders/constants";
 import type { hostResult } from "@rechop/server/modules/stores/model";
 import { getLocale } from "@teyik0/furin";
 
@@ -60,7 +59,10 @@ const round = perLocale(
   () => new Map<hostResult["currency"], Intl.NumberFormat>(),
 );
 
-export const freeShippingAbove = (currency: hostResult["currency"]) => {
+export const formatRoundPrice = (
+  cents: number,
+  currency: hostResult["currency"],
+) => {
   const formats = round();
   let format = formats.get(currency);
   if (!format) {
@@ -71,5 +73,11 @@ export const freeShippingAbove = (currency: hostResult["currency"]) => {
     });
     formats.set(currency, format);
   }
-  return format.format(FREE_SHIPPING_ABOVE / 100);
+  return format.format(cents / 100);
 };
+
+const regions = perLocale(
+  (locale) => new Intl.DisplayNames([locale], { type: "region" }),
+);
+
+export const countryName = (code: string) => regions().of(code) ?? code;

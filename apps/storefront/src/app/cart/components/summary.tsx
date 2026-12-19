@@ -1,15 +1,16 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { cart as Cart } from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
-import { FREE_SHIPPING_ABOVE } from "@rechop/server/modules/orders/constants";
+import type { country } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useActionState } from "react";
 
+import { CountrySelect } from "../../../components/country-select";
 import { api } from "../../../lib/api";
 import { CART_CHANGE, cartError, codeOf } from "../../../lib/cart";
-import { formatPrice, freeShippingAbove } from "../../../lib/format";
+import { countryName, formatPrice } from "../../../lib/format";
 import { btn, field } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
@@ -26,6 +27,9 @@ const codeOutranked = (cart: Cart) =>
 const blocker = (cart: Cart) => {
   if (cart.lines.some(({ issue }) => issue)) {
     return m.cart_blocked_issues();
+  }
+  if (!cart.shipping) {
+    return m.cart_blocked_shipping();
   }
   if (cart.discount?.problem && !codeOutranked(cart)) {
     return cart.discount.missing === null
@@ -72,18 +76,25 @@ export function CheckoutLink({
 
 export function Summary({
   cart,
+  countries,
+  freeFrom,
   locale,
+  onCountry,
   pending,
   signedIn,
   storeId,
 }: {
   cart: Cart;
+  countries: country[];
+  freeFrom: number | null;
   locale: languageCode;
+  onCountry: (country: country) => void;
   pending: boolean;
   signedIn: boolean;
   storeId: string;
 }) {
   const blocked = blocker(cart);
+  const next = nextFreeShipping(cart, freeFrom);
   return (
     <aside
       aria-labelledby="recap"
@@ -92,8 +103,11 @@ export function Summary({
       <h2 className="text-label text-pebble uppercase" id="recap">
         {m.cart_summary_title()}
       </h2>
-      <Shipping cart={cart} />
-      <Promotions currency={cart.currency} promotions={cart.promotions} />
+      <Shipping cart={cart} missing={next?.missingAmount} />
+      <Promotions
+        currency={cart.currency}
+        promotions={cart.promotions.filter((promotion) => promotion !== next)}
+      />
       {signedIn ? (
         <Discount
           currency={cart.currency}
@@ -108,6 +122,23 @@ export function Summary({
           {m.cart_discount_signed_out()}
         </p>
       )}
+      {cart.shipping && countries.length > 1 ? (
+        <div className="grid gap-1.5">
+          <label
+            className="text-label text-pebble uppercase"
+            htmlFor="livraison-pays"
+          >
+            {m.cart_shipping_country()}
+          </label>
+          <CountrySelect
+            className={`${field} text-ink w-full`}
+            countries={countries}
+            id="livraison-pays"
+            onCountry={onCountry}
+            value={cart.shipping.country}
+          />
+        </div>
+      ) : null}
       <Totals cart={cart} />
       {signedIn ? (
         <div className="grid gap-2.5">
@@ -163,12 +194,15 @@ export function Totals({ cart }: { cart: Cart }) {
           </dd>
         </>
       ) : null}
-      <dt>{m.cart_shipping()}</dt>
-      <dd className="text-right">
-        {cart.shippingAmount
-          ? formatPrice(cart.shippingAmount, cart.currency)
-          : m.cart_shipping_free()}
-      </dd>
+      <dt>
+        {m.cart_shipping()}{" "}
+        {cart.shipping ? (
+          <span className="text-pebble">
+            {countryName(cart.shipping.country)}
+          </span>
+        ) : null}
+      </dt>
+      <dd className="text-right">{shippingText(cart)}</dd>
       <dt className="text-label text-pebble mt-3 self-end uppercase">
         {m.cart_total_incl_tax()}
       </dt>
@@ -179,23 +213,44 @@ export function Totals({ cart }: { cart: Cart }) {
   );
 }
 
-function Shipping({ cart }: { cart: Cart }) {
+function shippingText({ currency, shipping, shippingAmount }: Cart) {
+  if (!shipping) {
+    return m.cart_shipping_none();
+  }
+  return shippingAmount
+    ? formatPrice(shippingAmount, currency)
+    : m.cart_shipping_free();
+}
+
+const nextFreeShipping = (
+  { discountAmount, promotions, shipping, subtotalAmount }: Cart,
+  freeFrom: number | null,
+) =>
+  shipping && freeFrom !== null
+    ? promotions.find(
+        ({ code, kind, missingAmount, missingQuantity, status }) =>
+          kind === "FREE_SHIPPING" &&
+          status === "almost" &&
+          code === null &&
+          !missingQuantity &&
+          missingAmount === freeFrom - (subtotalAmount - discountAmount),
+      )
+    : undefined;
+
+function Shipping({ cart, missing }: { cart: Cart; missing?: number | null }) {
+  if (!(cart.shipping && (missing || !cart.shippingAmount))) {
+    return null;
+  }
   const amount = cart.subtotalAmount - cart.discountAmount;
-  const progress = cart.shippingAmount
-    ? Math.min(99, Math.floor((amount / FREE_SHIPPING_ABOVE) * 100))
+  const progress = missing
+    ? Math.min(99, Math.floor((amount / (amount + missing)) * 100))
     : 100;
   return (
     <div className="grid gap-2">
       <p className="text-[13px]">
-        {cart.shippingAmount ? (
+        {missing ? (
           <ParaglideMessage
-            inputs={{
-              remaining: formatPrice(
-                FREE_SHIPPING_ABOVE - amount + 1,
-                cart.currency,
-              ),
-              threshold: freeShippingAbove(cart.currency),
-            }}
+            inputs={{ remaining: formatPrice(missing, cart.currency) }}
             markup={{
               b: ({ children }) => (
                 <b className="font-medium tabular-nums">{children}</b>

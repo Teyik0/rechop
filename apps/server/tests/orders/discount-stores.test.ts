@@ -23,6 +23,7 @@ import {
   expectNoDrift,
   expectSingle,
   file,
+  FR_SHIPPING,
   inTurn,
   LOCALE,
   mockStripe,
@@ -448,7 +449,12 @@ describe.concurrent("Discounts per store", () => {
       testDb,
       storeTable,
       shop.id,
-      () => stores({ storeId: shop.id }).patch({ currency: "GBP", prices: {} }),
+      () =>
+        stores({ storeId: shop.id }).patch({
+          currency: "GBP",
+          prices: {},
+          shipping: { update: FR_SHIPPING },
+        }),
       () => checkout(shop, variantId, 3, code.code),
     );
     expect(changed.error).toBeNull();
@@ -462,6 +468,7 @@ describe.concurrent("Discounts per store", () => {
     const { error } = await stores({ storeId: shop.id }).patch({
       currency: "CHF",
       prices: {},
+      shipping: { update: FR_SHIPPING },
     });
     expect(error).toBeNull();
     const variantId = await sell([shop]);
