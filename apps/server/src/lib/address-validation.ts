@@ -8,13 +8,12 @@ interface Verdict {
   validationGranularity?: string;
 }
 
-const outcomeOf = ({
-  possibleNextAction,
-  validationGranularity,
-  addressComplete,
-}: Verdict) => {
+const outcomeOf = (
+  { possibleNextAction, validationGranularity, addressComplete }: Verdict,
+  country: string,
+) => {
   if (possibleNextAction === "FIX" || validationGranularity === "OTHER") {
-    return "FIX";
+    return country === "FR" ? "FIX" : "CONFIRM";
   }
   if (possibleNextAction?.startsWith("CONFIRM") || !addressComplete) {
     return "CONFIRM";
@@ -54,7 +53,7 @@ export const addressValidation = {
           body: JSON.stringify({
             address: {
               regionCode: country,
-              postalCode,
+              postalCode: postalCode || undefined,
               administrativeArea: region,
               locality: city,
               addressLines: [line1, line2].filter(Boolean),
@@ -73,7 +72,7 @@ export const addressValidation = {
         result?: { verdict?: Verdict };
       };
       const verdict = result?.verdict ?? {};
-      const outcome = outcomeOf(verdict);
+      const outcome = outcomeOf(verdict, country);
       log.set({
         addressValidation: {
           outcome,

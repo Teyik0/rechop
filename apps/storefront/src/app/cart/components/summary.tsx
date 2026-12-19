@@ -122,7 +122,7 @@ export function Summary({
           {m.cart_discount_signed_out()}
         </p>
       )}
-      {cart.shipping && countries.length > 1 ? (
+      {countries.length > (cart.shipping ? 1 : 0) ? (
         <div className="grid gap-1.5">
           <label
             className="text-label text-pebble uppercase"
@@ -135,7 +135,7 @@ export function Summary({
             countries={countries}
             id="livraison-pays"
             onCountry={onCountry}
-            value={cart.shipping.country}
+            value={cart.shipping?.country ?? ""}
           />
         </div>
       ) : null}

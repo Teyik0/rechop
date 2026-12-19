@@ -23,6 +23,11 @@ export function CountrySelect({
       }}
       {...props}
     >
+      {props.value ? null : (
+        <option disabled value="">
+          —
+        </option>
+      )}
       {countries
         .map((code) => ({ code, name: countryName(code) }))
         .toSorted((a, b) => a.name.localeCompare(b.name, locale))

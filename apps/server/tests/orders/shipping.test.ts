@@ -17,6 +17,7 @@ import { eq } from "drizzle-orm";
 
 import { shippingRateTable, storeTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import { IRISH_STREET, UNKNOWN_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
   createShop,
@@ -364,6 +365,52 @@ describe.concurrent("Shipping per store and country", () => {
     expect(await pay("FR")).toMatchObject({ status: 201 });
   });
 
+  test("a country shipped for free promises no free shipping to reach", async () => {
+    const shop = await open([
+      { country: "FR", amount: 0 },
+      { country: "BE", amount: 790 },
+    ]);
+    const [{ variantId }, { cart }] = await Promise.all([
+      sell(shop.id, 2000),
+      shop.customer(),
+    ]);
+    await cart.patch(
+      { items: { add: [{ variantId, quantity: 1 }] } },
+      { query },
+    );
+    const hints = async (country: StoreModel.country) => {
+      const { data } = await cart.get({ query: { ...query, country } });
+      return data?.promotions.filter(({ kind }) => kind === "FREE_SHIPPING");
+    };
+    expect(await hints("FR")).toEqual([]);
+    expect(await hints("BE")).toEqual([
+      expect.objectContaining({ status: "almost" }),
+    ]);
+  });
+
+  test("an address abroad that Google cannot place ships once confirmed", async () => {
+    const shop = await open([{ country: "HK", amount: 2000 }]);
+    const [{ variantId }, { orders }] = await Promise.all([
+      sell(shop.id, 1000),
+      shop.customer(),
+    ]);
+    const buy = (addressConfirmed: boolean) =>
+      orders.checkout.post({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress: {
+          name: "Wing Chan",
+          line1: UNKNOWN_STREET,
+          city: "Hong Kong",
+          postalCode: "",
+          country: "HK",
+        },
+        addressConfirmed,
+        locale: LOCALE,
+      });
+    expect(await buy(false)).toMatchObject(refused(409, "ADDRESS_UNCONFIRMED"));
+    expect(await buy(true)).toMatchObject({ status: 201 });
+  });
+
   test("a region reaches the order and the postal code of any country is accepted", async () => {
     const shop = await open([{ country: "IE", amount: 900 }]);
     const [{ variantId }, { orders }] = await Promise.all([
@@ -372,7 +419,7 @@ describe.concurrent("Shipping per store and country", () => {
     ]);
     const address = {
       name: "Aoife Byrne",
-      line1: "1 Main Street",
+      line1: IRISH_STREET,
       city: "Dublin",
       region: "County Dublin",
       postalCode: "D02 AF30",

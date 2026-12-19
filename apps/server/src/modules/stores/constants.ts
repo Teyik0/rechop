@@ -27,6 +27,24 @@ export const ASSORTMENTS = ["ALL", "SELECTED"] as const;
 
 export const MAX_ASSORTMENT_EDITS = 1000;
 
+const WITHOUT_POSTAL_CODE = new Set(
+  (
+    "AE AG AO AW BF BI BJ BO BS BW BZ CD CF CG CI CK CM DJ DM ER FJ GD GH GM " +
+    "GQ GY HK JM KI KM KN KP ML MO MR MW NR NU QA RW SB SC SL SO SR ST SY TG TK TL " +
+    "TO TV UG VU YE ZW"
+  ).split(" "),
+);
+
+export const hasPostalCode = (country: string) =>
+  !WITHOUT_POSTAL_CODE.has(country);
+
+export const postalCodePattern = (country: string) => {
+  if (country === "FR") {
+    return String.raw`^\d{5}$`;
+  }
+  return hasPostalCode(country) ? String.raw`\S` : "";
+};
+
 export const COUNTRIES = [
   "AD",
   "AE",

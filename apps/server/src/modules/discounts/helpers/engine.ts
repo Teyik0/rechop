@@ -110,6 +110,9 @@ const granted = (
 
 const noun = ({ code }: Offer) => (code ? "code" : "promotion");
 
+const takesNothing = (offer: Offer) =>
+  refused("none", `This ${noun(offer)} takes nothing off this cart`);
+
 const nothingEligible = (offer: Offer) =>
   refused(
     "none",
@@ -452,7 +455,9 @@ export function applyOffers(
   const verdicts = new Map(
     offers.map((offer) => [
       offer.discountId,
-      evaluate(offer, lines, gifts.get(giftKey(offer.discountId))),
+      classOf(offer) === "shipping" && !shippingRate
+        ? takesNothing(offer)
+        : evaluate(offer, lines, gifts.get(giftKey(offer.discountId))),
     ]),
   );
   const qualified = offers.filter(
@@ -465,7 +470,7 @@ export function applyOffers(
     .filter(payable)
     .toSorted((a, b) => a.totals.totalAmount - b.totals.totalAmount);
   const settled = (offer: Offer) =>
-    classOf(offer) === "shipping" && !result.shipped.size
+    classOf(offer) === "shipping" && shippingRate && !result.shipped.size
       ? standard(offer, result.left)
       : (result.dropped.get(offer.discountId) ??
         (verdicts.get(offer.discountId) as Verdict));
@@ -491,7 +496,7 @@ export function applyOffers(
       single.applied.get(offer.discountId) ||
       single.shipped.get(offer.discountId)
     )) {
-      return refused("none", "This code takes nothing off this cart");
+      return takesNothing(offer);
     }
     return payable(single)
       ? verdict

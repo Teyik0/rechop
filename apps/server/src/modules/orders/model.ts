@@ -5,6 +5,7 @@ import { localeCode } from "../locales/model";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
 import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
+import { postalCodePattern } from "../stores/constants";
 import { country } from "../stores/model";
 import {
   MAX_CHECKOUT_ITEMS,
@@ -59,15 +60,26 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 
 const addressLine = t.String({ minLength: 1, maxLength: 200 });
 
-export const shippingAddress = t.ObjectClosed({
+const address = t.ObjectClosed({
   name: addressLine,
   line1: addressLine,
   line2: t.Optional(addressLine),
   city: addressLine,
-  postalCode: t.String({ pattern: "\\S", maxLength: 16 }),
+  postalCode: t.String({
+    maxLength: 16,
+    description:
+      "Five digits in France; empty only for a country without postal codes, such as AE or HK.",
+  }),
   region: t.Optional(addressLine),
   country,
 });
+
+export const shippingAddress = t.Refine(
+  address,
+  ({ country: to, postalCode }) =>
+    new RegExp(postalCodePattern(to), "u").test(postalCode),
+  ({ country: to }) => `This postal code is not one of ${to}.`,
+);
 
 export const choice = t.ObjectClosed({
   optionId: uuid,

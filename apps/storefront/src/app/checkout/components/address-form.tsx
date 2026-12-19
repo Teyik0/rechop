@@ -1,6 +1,10 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { orderResult } from "@rechop/server/modules/orders/model";
 import { shippingAddress } from "@rechop/server/modules/orders/model";
+import {
+  hasPostalCode,
+  postalCodePattern,
+} from "@rechop/server/modules/stores/constants";
 import type { country } from "@rechop/server/modules/stores/model";
 import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
@@ -23,7 +27,7 @@ import { Street } from "./street";
 
 const { city, line1, name, postalCode } = shippingAddress.properties;
 
-const addressForm = (locale: Locale) =>
+const addressForm = (locale: Locale, shipped: country) =>
   standardSchema(
     t.Object({
       name: { ...name, error: m.checkout_name_error({}, { locale }) },
@@ -34,6 +38,7 @@ const addressForm = (locale: Locale) =>
       }),
       postalCode: {
         ...postalCode,
+        pattern: postalCodePattern(shipped),
         error: m.checkout_postal_code_error({}, { locale }),
       },
       city: { ...city, error: m.checkout_city_error({}, { locale }) },
@@ -86,8 +91,12 @@ export function AddressForm({
   const [doubtful, setDoubtful] = useState<string>();
   const locale = useLocale();
   const uiLocale = getLocale();
-  const schema = useMemo(() => addressForm(uiLocale), [uiLocale]);
+  const schema = useMemo(
+    () => addressForm(uiLocale, shipped),
+    [shipped, uiLocale],
+  );
   const countryId = useId();
+  const withPostalCode = hasPostalCode(shipped);
   const withRegion = WITH_REGION.has(shipped);
   const [saved] = useState(last?.country === shipped ? last : null);
   const form = useAppForm({
@@ -102,12 +111,13 @@ export function AddressForm({
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
-      const { line2, region, ...address } = value;
+      const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
       setFailure(undefined);
       const { data, error } = await api.account.cart.checkout.post({
         shippingAddress: {
           ...address,
+          postalCode: withPostalCode ? typedCode : "",
           ...(line2 ? { line2 } : {}),
           ...(withRegion && region ? { region } : {}),
           country: shipped,
@@ -197,17 +207,21 @@ export function AddressForm({
           />
         )}
       </form.AppField>
-      <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
-        <form.AppField name="postalCode">
-          {(field) => (
-            <field.TextField
-              autoComplete="shipping postal-code"
-              inputMode={shipped === "FR" ? "numeric" : undefined}
-              label={m.checkout_postal_code_label()}
-              maxLength={16}
-            />
-          )}
-        </form.AppField>
+      <div
+        className={`grid gap-5 ${withPostalCode ? "sm:grid-cols-[12rem_minmax(0,1fr)]" : ""}`}
+      >
+        {withPostalCode ? (
+          <form.AppField name="postalCode">
+            {(field) => (
+              <field.TextField
+                autoComplete="shipping postal-code"
+                inputMode={shipped === "FR" ? "numeric" : undefined}
+                label={m.checkout_postal_code_label()}
+                maxLength={16}
+              />
+            )}
+          </form.AppField>
+        ) : null}
         <form.AppField name="city">
           {(field) => (
             <field.TextField
