@@ -39,7 +39,10 @@ const addressForm = (locale: Locale, shipped: country) =>
       postalCode: {
         ...postalCode,
         pattern: postalCodePattern(shipped),
-        error: m.checkout_postal_code_error({}, { locale }),
+        error:
+          shipped === "FR"
+            ? m.checkout_postal_code_error_fr({}, { locale })
+            : m.checkout_postal_code_error({}, { locale }),
       },
       city: { ...city, error: m.checkout_city_error({}, { locale }) },
       region: t.String({
@@ -184,6 +187,7 @@ export function AddressForm({
             country={shipped}
             errors={field.state.meta.errors}
             invalid={field.state.meta.isTouched && !field.state.meta.isValid}
+            key={shipped}
             mapsKey={mapsKey}
             name={field.name}
             onBlur={field.handleBlur}

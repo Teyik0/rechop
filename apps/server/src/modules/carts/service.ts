@@ -109,11 +109,7 @@ export const cartService = {
       [CartFull],
       withTenant(organizationId, async (tx) => {
         const cart = { storeId, userId };
-        const patched = await patchedItems(tx, cart, items, locale, {
-          country,
-          near,
-          userId,
-        });
+        const patched = await patchedItems(tx, cart, items, locale);
         if (patched instanceof Error) {
           return patched;
         }

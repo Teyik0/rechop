@@ -34,7 +34,6 @@ const freeShippingIn = (
       (amount) => amount.currency === currency,
     );
     const offered =
-      discount.automatic &&
       (!discount.storeIds || discount.storeIds.includes(id)) &&
       (minimum || !discount.amounts.length);
     return offered

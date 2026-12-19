@@ -25,6 +25,7 @@
   "checkout_line2_error": "200 characters maximum.",
   "checkout_postal_code_label": "Postal code",
   "checkout_postal_code_error": "Enter the postal code.",
+  "checkout_postal_code_error_fr": "Enter a 5-digit postal code.",
   "checkout_city_label": "City",
   "checkout_city_error": "Enter the city.",
   "checkout_delivery_note": "Ships within 48 h.",

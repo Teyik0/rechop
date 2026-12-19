@@ -107,7 +107,7 @@ export function RateDialog({
   return (
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger render={trigger} />
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <RateForm group={group} onDone={() => setOpen(false)} store={store} />
       </DialogContent>
     </Dialog>

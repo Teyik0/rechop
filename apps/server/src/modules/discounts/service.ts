@@ -53,6 +53,7 @@ export const discountService = {
     q,
     state: wanted,
     kind,
+    automatic,
     skip,
     take,
   }: DiscountModel.getQuery & { organizationId: string }) {
@@ -92,6 +93,9 @@ export const discountService = {
               searched(q),
               wanted && eq(state, wanted),
               kind && eq(discountTable.kind, kind),
+              automatic === undefined
+                ? undefined
+                : eq(discountTable.automatic, automatic),
             ),
           )
           .orderBy(desc(discountTable.createdAt), desc(discountTable.id))

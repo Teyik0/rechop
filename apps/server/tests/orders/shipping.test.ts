@@ -9,6 +9,7 @@ import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { ordersRouter } from "@rechop/server/modules/orders";
+import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
 import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -363,6 +364,24 @@ describe.concurrent("Shipping per store and country", () => {
       { query },
     );
     expect(await pay("FR")).toMatchObject({ status: 201 });
+  });
+
+  test("a cart free of shipping holds items up to the highest amount", async () => {
+    const shop = await open([{ country: "FR", amount: 500 }]);
+    const [{ variantId }, { cart }] = await Promise.all([
+      sell(shop.id, MAX_PRICE),
+      shop.customer(),
+    ]);
+    const { data, error } = await cart.patch(
+      { items: { add: [{ variantId, quantity: 1 }] } },
+      { query },
+    );
+    expect(error).toBeNull();
+    expect(data).toMatchObject({
+      shippingAmount: 0,
+      totalAmount: MAX_PRICE,
+      blockedBy: null,
+    });
   });
 
   test("a country shipped for free promises no free shipping to reach", async () => {

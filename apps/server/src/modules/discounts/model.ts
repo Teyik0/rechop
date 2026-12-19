@@ -303,6 +303,7 @@ export const getQuery = t.ObjectClosed({
   q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   state: t.Optional(discountState),
   kind: t.Optional(discountKind),
+  automatic: t.Optional(t.Boolean()),
   skip,
   take: take(25),
 });

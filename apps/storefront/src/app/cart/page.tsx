@@ -140,12 +140,13 @@ function Basket({
 }) {
   const signedIn = Boolean(account);
   const [cart, setCart] = useState(account?.cart);
-  const [country, setCountry] = useState(remembered);
+  const [picked, setPicked] = useState({ country: remembered });
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
 
   useEffect(() => {
     const shop = api.stores({ storeId });
+    const { country } = picked;
     let latest = 0;
     const syncAccount = () => {
       latest += 1;
@@ -198,8 +199,11 @@ function Basket({
     const sync = signedIn ? syncAccount : syncGuest;
     sync();
     window.addEventListener(CART_CHANGE, sync);
-    return () => window.removeEventListener(CART_CHANGE, sync);
-  }, [country, currency, locale, signedIn, storeId]);
+    return () => {
+      latest += 1;
+      window.removeEventListener(CART_CHANGE, sync);
+    };
+  }, [currency, locale, picked, signedIn, storeId]);
 
   const update = (line: Cart["lines"][number], quantity: number) =>
     start(async () => {
@@ -307,9 +311,9 @@ function Basket({
           countries={countries}
           freeFrom={freeFrom}
           locale={locale}
-          onCountry={(picked) => {
-            rememberCountry(picked);
-            setCountry(picked);
+          onCountry={(country) => {
+            rememberCountry(country);
+            setPicked({ country });
           }}
           pending={pending}
           signedIn={signedIn}

@@ -25,6 +25,7 @@
   "checkout_line2_error": "200 caractères maximum.",
   "checkout_postal_code_label": "Code postal",
   "checkout_postal_code_error": "Indiquez le code postal.",
+  "checkout_postal_code_error_fr": "Indiquez un code postal à 5 chiffres.",
   "checkout_city_label": "Ville",
   "checkout_city_error": "Indiquez la ville.",
   "checkout_delivery_note": "Expédiée sous 48 h.",

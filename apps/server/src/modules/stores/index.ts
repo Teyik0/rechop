@@ -78,6 +78,7 @@ const adminRouter = new Elysia({
       },
     },
     async ({ params, body, invalidate, organizationId }) => {
+      invalidate("/stores");
       invalidate("/products");
       invalidate("/products/facets");
       invalidate("/stores/:storeId/products");

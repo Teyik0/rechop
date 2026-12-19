@@ -6,8 +6,7 @@ import { MAX_QUANTITY } from "../../orders/constants";
 import { configKey } from "../../orders/helpers/bundles";
 import { amountTooLarge } from "../../orders/helpers/cart";
 import { sumLines } from "../../orders/helpers/totals";
-import type { Destination } from "../../stores/helpers/shipping";
-import { shippedPricing } from "../../stores/helpers/shipping";
+import { storePricing } from "../../price-lists/helpers/queries";
 import {
   CartLineNotFound,
   CartVariantNotFound,
@@ -24,7 +23,6 @@ export async function patchedItems(
   cart: CartKey,
   items: CartModel.patchBody["items"],
   locale: languageCode,
-  destination: Destination,
 ) {
   const added = items?.add ?? [];
   const set = items?.set ?? [];
@@ -85,12 +83,18 @@ export async function patchedItems(
   if (!touched.size) {
     return result;
   }
-  const pricing = await shippedPricing(tx, cart.storeId, destination);
+  const pricing = await storePricing(tx, cart.storeId);
   if (pricing instanceof Error) {
     return pricing;
   }
   const priced = keyed(next);
-  const { lines, issues } = await checkItems(tx, priced, locale, pricing, cart);
+  const { lines, issues } = await checkItems(
+    tx,
+    priced,
+    locale,
+    { ...pricing, rate: null },
+    cart,
+  );
   const issue = priced
     .filter((_, index) => touched.has(next[index] as (typeof next)[number]))
     .map(({ key }) => issues.get(key))
@@ -100,7 +104,7 @@ export async function patchedItems(
     amountTooLarge(
       sumLines(
         lines.filter(({ key }) => !issues.has(key)),
-        pricing.rate?.amount ?? 0,
+        0,
       ),
     ) ??
     result

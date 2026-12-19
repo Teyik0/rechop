@@ -12,6 +12,7 @@ import {
   lockPool,
   unknownPools,
 } from "../locations/helpers/queries";
+import { storePricing } from "../price-lists/helpers/queries";
 import {
   fillShelves,
   lockReshelved,
@@ -280,17 +281,22 @@ export const storeService = {
     if (!shop) {
       return new StoreNotFound();
     }
-    const { id, name, currency, locales, organizationId } = shop;
+    const { id, name, locales, organizationId } = shop;
     return await withTenant(
       organizationId,
-      async (tx) => ({
-        id,
-        name,
-        currency,
-        locales,
-        shipping: ratesOf(await readRates(tx, [id]), id),
-        freeShippingFrom: await freeShippingFrom(tx, { id, currency }),
-      }),
+      async (tx) => {
+        const store = await storePricing(tx, id);
+        return store instanceof Error
+          ? store
+          : {
+              id,
+              name,
+              currency: store.currency,
+              locales,
+              shipping: ratesOf(await readRates(tx, [id]), id),
+              freeShippingFrom: await freeShippingFrom(tx, store),
+            };
+      },
       SNAPSHOT,
     );
   },

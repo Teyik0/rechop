@@ -51,7 +51,13 @@ export function Street({
   const session = useRef<google.maps.places.AutocompleteSessionToken>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      latest.current += 1;
+      clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const suggest = async (input: string) => {
     latest.current += 1;
