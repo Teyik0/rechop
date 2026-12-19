@@ -8,7 +8,7 @@ concurrency:
   group: preview-${{ github.event.number }}
 
 env:
-  BUN_VERSION: 1.4.5
+  BUN_VERSION: 1.5.0
   STAGE: pr-${{ github.event.number }}
   DOMAIN: ${{ vars.DOMAIN }}
   NEON_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}

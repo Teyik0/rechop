@@ -833,7 +833,7 @@ describe.concurrent("Promotions", () => {
       });
     expect(switched.status).toBe(422);
     const coded = await withCode(rule);
-    expect(
+    await expect(
       (async () =>
         await testDb.db
           .update(discountTable)
