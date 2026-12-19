@@ -1,0 +1,57 @@
+apps/storefront/src/app/checkout/components/street.tsx
+  s_d475b8ccafe8ea::t_edf02e15692630 54-60
+apps/dashboard/src/app/(dashboard)/shipping/components/rate-dialog.tsx
+  s_d475b8ccafe8ea::t_edf02e15692630 110
+apps/server/src/modules/stores/index.ts
+  s_d475b8ccafe8ea::t_edf02e15692630 81
+apps/storefront/src/app/(auth)/consent/page.tsx
+  s_d475b8ccafe8ea::t_edf02e15692630 17-18
+apps/server/src/modules/carts/service.ts
+  s_d475b8ccafe8ea::t_25fe103f799392 112
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_d475b8ccafe8ea::t_edf02e15692630 42-45,190
+apps/storefront/messages/en/checkout.json
+  s_d475b8ccafe8ea::t_edf02e15692630 28
+apps/server/tests/discounts.test.ts
+  s_d475b8ccafe8ea::t_b128a024b53402 103-106
+apps/storefront/messages/fr/checkout.json
+  s_d475b8ccafe8ea::t_edf02e15692630 28
+apps/server/src/modules/stores/service.ts
+  s_d475b8ccafe8ea::t_edf02e15692630 284,287-299
+  s_d475b8ccafe8ea::t_b128a024b53402 15
+apps/storefront/src/app/cart/page.tsx
+  s_d475b8ccafe8ea::t_edf02e15692630 143,149,202-206,314-316
+apps/server/src/modules/discounts/service.ts
+  s_d475b8ccafe8ea::t_edf02e15692630 96-98
+  s_d475b8ccafe8ea::t_25fe103f799392 56
+apps/server/src/modules/carts/helpers/patch.ts
+  s_d475b8ccafe8ea::t_edf02e15692630 9,86,107
+  s_d475b8ccafe8ea::t_0193d5dbe74f58 91-97
+apps/dashboard/src/app/(dashboard)/shipping/constants.ts
+  s_d475b8ccafe8ea::t_edf02e15692630 2
+apps/server/src/modules/discounts/model.ts
+  s_d475b8ccafe8ea::t_edf02e15692630 306
+apps/storefront/src/app/checkout/success/page.tsx
+  s_d475b8ccafe8ea::t_edf02e15692630 8
+apps/server/src/modules/stores/constants.ts
+  s_d475b8ccafe8ea::t_edf02e15692630 32-33
+apps/server/tests/orders/shipping.test.ts
+  s_d475b8ccafe8ea::t_25fe103f799392 12,369-384
+  s_d475b8ccafe8ea::t_7596c72dc95791 385-386
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c74ebeb027d4eb8f35bb195c235ad343551f1d9d",
+  "prompts": {},
+  "sessions": {
+    "s_d475b8ccafe8ea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "442f4c4d-569b-40c5-a2fa-b8a9759637e6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
