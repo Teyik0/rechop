@@ -20,6 +20,7 @@ import {
   oauthClientResourceTable,
   oauthClientTable,
   oauthConsentTable,
+  oauthRefreshTokenTable,
   oauthResourceTable,
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
@@ -662,7 +663,7 @@ describe.concurrent("shop MCP", () => {
     ]);
     const organizationId = String(owner.organizationId);
     await auth.api.addMember({
-      body: { userId: colleague.userId, organizationId, role: "admin" },
+      body: { userId: colleague.userId, organizationId, role: "member" },
     });
     const clientId = await registerClient();
     const { oauthQuery, pageUrl, verifier } = await authorize(
@@ -704,6 +705,103 @@ describe.concurrent("shop MCP", () => {
     expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
       expect.objectContaining({ org: organizationId }),
     );
+  });
+
+  test("a member who leaves takes their agents' access to the organization, not their shopping agent", async () => {
+    const [owner, colleague] = await Promise.all([
+      createSession(testDb, "member", { organization: "own" }),
+      createSession(testDb, "customer", { twoFactor: true }),
+    ]);
+    const organizationId = String(owner.organizationId);
+    await auth.api.addMember({
+      body: { userId: colleague.userId, organizationId, role: "member" },
+    });
+    await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: { cookie: colleague.cookie },
+    });
+    const connect = async (
+      scope: string,
+      resource: string,
+      cookie = colleague.cookie,
+    ) => {
+      const clientId = await registerClient();
+      const { oauthQuery, verifier } = await authorize(cookie, clientId, {
+        scope,
+        resource,
+      });
+      const consented = await consent(cookie, oauthQuery, resource);
+      const { url } = (await consented.json()) as { url: string };
+      return await exchange(clientId, url, verifier, resource);
+    };
+    const agent = await connect("mcp:read offline_access", mcpResourceUrl);
+    const clientId = await registerClient();
+    const { oauthQuery, verifier } = await authorize(
+      colleague.cookie,
+      clientId,
+      { scope: "mcp:read", resource: mcpResourceUrl },
+    );
+    const { url: unused } = (await (
+      await consent(colleague.cookie, oauthQuery, mcpResourceUrl)
+    ).json()) as { url: string };
+    await connect("shop:read offline_access", shopMcpResourceUrl);
+    const shopClientId = await registerClient();
+    const shopCode = await authorize(colleague.cookie, shopClientId, {
+      scope: "shop:read",
+      resource: shopMcpResourceUrl,
+    });
+    const { url: unusedShop } = (await (
+      await consent(colleague.cookie, shopCode.oauthQuery, shopMcpResourceUrl)
+    ).json()) as { url: string };
+    const stored = async () => {
+      const [consents, refreshTokens] = await Promise.all([
+        testDb.db
+          .select({ organization: oauthConsentTable.referenceId })
+          .from(oauthConsentTable)
+          .where(eq(oauthConsentTable.userId, colleague.userId)),
+        testDb.db
+          .select({ organization: oauthRefreshTokenTable.referenceId })
+          .from(oauthRefreshTokenTable)
+          .where(eq(oauthRefreshTokenTable.userId, colleague.userId)),
+      ]);
+      return {
+        consents: consents
+          .map(({ organization }) => organization ?? "")
+          .toSorted(),
+        refreshTokens: refreshTokens
+          .map(({ organization }) => organization ?? "")
+          .toSorted(),
+      };
+    };
+    expect(await stored()).toEqual({
+      consents: ["", "", organizationId, organizationId],
+      refreshTokens: ["", organizationId],
+    });
+    expect((await rpc(mcpResourceUrl, agent, "tools/list")).status).toBe(200);
+
+    await auth.api.leaveOrganization({
+      body: { organizationId },
+      headers: { cookie: colleague.cookie },
+    });
+
+    expect(await stored()).toEqual({
+      consents: ["", ""],
+      refreshTokens: [""],
+    });
+    expect((await rpc(mcpResourceUrl, agent, "tools/list")).status).not.toBe(
+      200,
+    );
+    expect(
+      await exchange(clientId, unused, verifier, mcpResourceUrl),
+    ).toBeUndefined();
+    expect(
+      await exchange(
+        shopClientId,
+        unusedShop,
+        shopCode.verifier,
+        shopMcpResourceUrl,
+      ),
+    ).toBeDefined();
   });
 
   test("asks a read-only agent to step up before changing the cart", async () => {

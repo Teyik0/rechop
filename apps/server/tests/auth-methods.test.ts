@@ -304,7 +304,7 @@ describe.concurrent("session freshness", () => {
     ]);
     const organizationId = String(owner.organizationId);
     await auth.api.addMember({
-      body: { userId: colleague.userId, organizationId, role: "admin" },
+      body: { userId: colleague.userId, organizationId, role: "member" },
     });
     await testDb.db
       .update(userTable)
@@ -337,7 +337,7 @@ describe.concurrent("session freshness", () => {
     ]);
     const organizationId = String(owner.organizationId);
     await auth.api.addMember({
-      body: { userId: colleague.userId, organizationId, role: "admin" },
+      body: { userId: colleague.userId, organizationId, role: "member" },
     });
     await testDb.db
       .update(userTable)

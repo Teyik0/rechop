@@ -57,6 +57,7 @@
       "dependencies": {
         "@better-auth/api-key": "catalog:",
         "@better-auth/cimd": "catalog:",
+        "@better-auth/core": "catalog:",
         "@better-auth/drizzle-adapter": "catalog:",
         "@better-auth/i18n": "catalog:",
         "@better-auth/mcp": "catalog:",
@@ -169,6 +170,7 @@
   "catalog": {
     "@better-auth/api-key": "1.7.29",
     "@better-auth/cimd": "1.7.29",
+    "@better-auth/core": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
     "@better-auth/i18n": "1.7.29",
     "@better-auth/mcp": "1.7.29",

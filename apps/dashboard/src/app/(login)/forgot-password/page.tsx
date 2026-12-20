@@ -1,12 +1,17 @@
 import { ForgotPasswordForm } from "@rechop/ui/components/forgot-password-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
+import { t } from "elysia";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
+import { invitationToReturnTo } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(login)/forgot-password/")
-  .config({ mode: "ssg" })
+  .config({
+    mode: "ssg",
+    query: t.Object({ returnTo: t.Optional(t.String()) }),
+  })
   .head(() => ({ meta: [{ title: "Forgot Password — Rechop" }] }))
   .page(() => (
     <>
@@ -15,9 +20,13 @@ export const route = defineRoute("/(login)/forgot-password/")
       </AuthHeading>
       <ForgotPasswordForm
         action={async ({ email }) => {
+          const invitation = invitationToReturnTo();
+          const query = invitation
+            ? `?${new URLSearchParams({ returnTo: invitation })}`
+            : "";
           const { error } = await authClient.requestPasswordReset({
             email,
-            redirectTo: `${window.location.origin}/reset-password`,
+            redirectTo: `${window.location.origin}/reset-password${query}`,
           });
           return error
             ? error.message || "Request failed. Try again."

@@ -73,6 +73,11 @@
     "masking_value": "NULL"
   },
   {
+    "table_name": "invitation",
+    "column_name": "email",
+    "masking_function": "pg_catalog.concat(anon.dummy_uuidv4(), '@example.com')"
+  },
+  {
     "table_name": "verification",
     "column_name": "value",
     "masking_function": "anon.dummy_uuidv4()"

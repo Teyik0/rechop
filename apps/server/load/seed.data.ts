@@ -12,6 +12,7 @@ import {
   is,
   like,
   lt,
+  ne,
   not,
   notExists,
   or,
@@ -731,7 +732,42 @@ async function seedStore(tx: Tx) {
   ]);
 }
 
-async function seedUsers(tx: Tx, organizationId: string) {
+async function replaceAdmin(tx: Tx, organizationId: string) {
+  const adminId = crypto.randomUUID();
+  await tx
+    .update(userTable)
+    .set({ email: `previous@${SEED_DOMAIN}` })
+    .where(eq(userTable.email, ADMIN.email));
+  await tx.insert(userTable).values({
+    id: adminId,
+    name: "Admin Seed",
+    email: ADMIN.email,
+    emailVerified: true,
+    role: "admin",
+  });
+  await tx.insert(accountTable).values({
+    id: crypto.randomUUID(),
+    userId: adminId,
+    accountId: adminId,
+    providerId: "credential",
+    password: await hashPassword(ADMIN.password),
+    createdAt: new Date(),
+  });
+  await tx.insert(memberTable).values({
+    id: crypto.randomUUID(),
+    organizationId,
+    userId: adminId,
+    role: "owner",
+    createdAt: new Date(),
+  });
+  await tx
+    .delete(userTable)
+    .where(
+      and(like(userTable.email, `%@${SEED_DOMAIN}`), ne(userTable.id, adminId)),
+    );
+}
+
+async function seedUsers(tx: Tx) {
   const customers = Array.from({ length: NUM_CUSTOMERS }, (_, i) => {
     const first = FIRST_NAMES[i % FIRST_NAMES.length] as string;
     const last = LAST_NAMES[
@@ -752,29 +788,6 @@ async function seedUsers(tx: Tx, organizationId: string) {
         country: "FR",
       },
     };
-  });
-  const adminId = nextId();
-  await tx.insert(userTable).values({
-    id: adminId,
-    name: "Admin Seed",
-    email: ADMIN.email,
-    emailVerified: true,
-    role: "admin",
-  });
-  await tx.insert(accountTable).values({
-    id: nextId(),
-    userId: adminId,
-    accountId: adminId,
-    providerId: "credential",
-    password: await hashPassword(ADMIN.password),
-    createdAt: new Date(),
-  });
-  await tx.insert(memberTable).values({
-    id: nextId(),
-    organizationId,
-    userId: adminId,
-    role: "owner",
-    createdAt: new Date(),
   });
   await seedStore(tx);
   await step(
@@ -2237,8 +2250,7 @@ async function main() {
         sql`, `,
       )} restart identity cascade`,
     );
-    await tx.delete(userTable).where(like(userTable.email, `%@${SEED_DOMAIN}`));
-    const organizationId = await seedOrganization(tx);
+    await replaceAdmin(tx, await seedOrganization(tx));
     await tx.insert(localeTable).values(
       LOCALES.map((code) => ({
         code,
@@ -2249,7 +2261,7 @@ async function main() {
     );
     const { categories, combos } = await seedCategories(tx);
     console.log(`✓ ${categories.length} categories with attributes`);
-    const customers = await seedUsers(tx, organizationId);
+    const customers = await seedUsers(tx);
     await seedProducts(tx, categories);
     console.log("Variants, stocks and orders...");
     await seedCatalog(tx, combos, customers);

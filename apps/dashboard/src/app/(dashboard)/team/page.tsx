@@ -1,0 +1,52 @@
+import { Await, defer, defineRoute } from "@teyik0/furin";
+
+import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
+import { api } from "../../../lib/api";
+import { ApiKeysCard } from "./components/api-keys-card";
+import { InvitationsCard } from "./components/invitations-card";
+import { MembersCard } from "./components/members-card";
+
+export const route = defineRoute("/(dashboard)/team/")
+  .config({ mode: "ssr" })
+  .loader(({ headers: { cookie } }) => {
+    const team = (async () => {
+      const { data, error } = await api.organization.team.get({
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
+    return defer({ team });
+  })
+  .head(() => ({ meta: [{ title: "Team — Rechop" }] }))
+  .page(({ organization, team }) => (
+    <Page title="Team">
+      <Await fallback={<ListSkeleton />} resolve={team}>
+        {({ apiKeys, invitations, me, members }) => (
+          <div className="grid max-w-4xl gap-4">
+            <MembersCard
+              apiKeys={apiKeys}
+              me={me}
+              members={members}
+              organization={organization}
+            />
+            {me.role === "owner" ? (
+              <InvitationsCard
+                invitations={invitations}
+                organizationId={organization.id}
+              />
+            ) : null}
+            <ApiKeysCard
+              apiKeys={apiKeys}
+              canManage={me.role === "owner"}
+              key={organization.id}
+              organizationName={organization.name}
+            />
+          </div>
+        )}
+      </Await>
+    </Page>
+  ));

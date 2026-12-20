@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
 
+import type { memberRole } from "../../../../drizzle/schema";
 import { apikeyTable } from "../../../../drizzle/schema";
 import type * as OrganizationModel from "../model";
 
 export interface MemberRole {
   organizationId: string;
-  role: string;
+  role: (typeof memberRole.enumValues)[number];
 }
 
 export interface Member extends MemberRole {

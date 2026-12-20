@@ -40,7 +40,7 @@ import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
-import { scopeLabels } from "./apps-card";
+import { scopeLabels } from "../../account/components/apps-card";
 
 const ACCESS = [
   { value: "mcp:read", label: "Read only" },
@@ -138,8 +138,7 @@ export function ApiKeysCard({
 
   return (
     <SettingsCard
-      className="@3xl/main:col-span-2"
-      description={`Lets an agent with a shell, such as Claude Code, call the API for ${organizationName} as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories. A key stops working if you leave the organization.${canManage ? "" : " Only owners and admins can create, roll or delete keys."}`}
+      description={`Lets an agent with a shell, such as Claude Code, call the API for ${organizationName} as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories. A key is deleted when its creator leaves the team.${canManage ? "" : " Only owners can create, roll or delete keys."}`}
       footer={
         canManage ? (
           <>

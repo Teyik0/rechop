@@ -1,31 +1,63 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
-import { db } from "@rechop/server/lib/db";
+import { catchConstraints, db } from "@rechop/server/lib/db";
 import { API_KEY_PREFIX, auth } from "@rechop/server/plugins/auth.plugin";
 import { generateRandomString } from "better-auth/crypto";
-import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, or } from "drizzle-orm";
 
 import {
   apikeyTable,
+  invitationTable,
+  memberTable,
   organizationTable,
   userTable,
 } from "../../../drizzle/schema";
-import { canManageKeys } from "./access";
 import { DAY } from "./constants";
 import {
   ApiKeyNotFound,
   ApiKeyRoleRequired,
-  OrganizationNotFound,
+  InvitationNotFound,
 } from "./errors";
 import type { Member, MemberRole } from "./helpers/api-keys";
 import { creatorId, grantedScopes, scopesOf } from "./helpers/api-keys";
+import { provesInvitation } from "./helpers/invitations";
 import type * as OrganizationModel from "./model";
 
 export const organizationService = {
-  async apiKeys({ organizationId, role }: MemberRole) {
-    const organization = db
-      .select({ id: organizationTable.id, name: organizationTable.name })
-      .from(organizationTable)
-      .where(eq(organizationTable.id, organizationId));
+  async team({ organizationId, role, userId }: Member) {
+    const members = db
+      .select({
+        id: memberTable.id,
+        userId: userTable.id,
+        name: userTable.name,
+        email: userTable.email,
+        image: userTable.image,
+        role: memberTable.role,
+        twoFactorEnabled: userTable.twoFactorEnabled,
+        lastActiveAt: memberTable.lastActiveAt,
+      })
+      .from(memberTable)
+      .innerJoin(userTable, eq(userTable.id, memberTable.userId))
+      .where(eq(memberTable.organizationId, organizationId))
+      .orderBy(
+        asc(memberTable.role),
+        asc(memberTable.createdAt),
+        asc(memberTable.id),
+      );
+    const pendingInvitations = db
+      .select({
+        id: invitationTable.id,
+        email: invitationTable.email,
+        role: invitationTable.role,
+        expiresAt: invitationTable.expiresAt,
+      })
+      .from(invitationTable)
+      .where(
+        and(
+          eq(invitationTable.organizationId, organizationId),
+          eq(invitationTable.status, "pending"),
+        ),
+      )
+      .orderBy(desc(invitationTable.createdAt), desc(invitationTable.id));
     const keys = db
       .select({
         id: apikeyTable.id,
@@ -42,46 +74,87 @@ export const organizationService = {
       .leftJoin(userTable, eq(userTable.id, creatorId))
       .where(eq(apikeyTable.referenceId, organizationId))
       .orderBy(desc(apikeyTable.createdAt), desc(apikeyTable.id));
-    const [[found], rows] = await Promise.all([organization, keys]);
-    if (!found) {
-      return new OrganizationNotFound();
-    }
+    const [people, pending, rows] = await Promise.all([
+      members,
+      role === "owner" ? pendingInvitations : [],
+      keys,
+    ]);
     return {
-      organization: found,
-      canManage: canManageKeys(role, "create"),
-      keys: rows.map(({ permissions, creatorId: id, creatorName, ...key }) => ({
-        ...key,
-        scopes: scopesOf(permissions),
-        createdBy: id && creatorName ? { id, name: creatorName } : null,
+      me: { id: userId, role },
+      members: people.map((member) => ({
+        ...member,
+        twoFactorEnabled: member.twoFactorEnabled === true,
       })),
+      invitations: pending,
+      apiKeys: rows.map(
+        ({ permissions, creatorId: id, creatorName, ...key }) => ({
+          ...key,
+          scopes: scopesOf(permissions),
+          createdBy: id && creatorName ? { id, name: creatorName } : null,
+        }),
+      ),
     };
+  },
+
+  async invitation(id: string, proof: string) {
+    const [found] = await db
+      .select({
+        id: invitationTable.id,
+        email: invitationTable.email,
+        role: invitationTable.role,
+        organization: organizationTable.name,
+        inviter: userTable.name,
+        expiresAt: invitationTable.expiresAt,
+      })
+      .from(invitationTable)
+      .innerJoin(
+        organizationTable,
+        eq(organizationTable.id, invitationTable.organizationId),
+      )
+      .innerJoin(userTable, eq(userTable.id, invitationTable.inviterId))
+      .where(
+        and(eq(invitationTable.id, id), eq(invitationTable.status, "pending")),
+      );
+    if (!(found && provesInvitation(id, found.email, proof))) {
+      return new InvitationNotFound();
+    }
+    const { email } = found;
+    const accounts = await db.$count(userTable, eq(userTable.email, email));
+    return { ...found, hasAccount: accounts > 0 };
   },
 
   async createApiKey(
     { organizationId, role, userId }: Member,
     { name, scopes, expiresInDays }: OrganizationModel.createApiKeyBody,
   ) {
-    if (!canManageKeys(role, "create")) {
+    if (role !== "owner") {
       return new ApiKeyRoleRequired();
     }
     const granted = grantedScopes(scopes);
-    const { id, key, expiresAt } = await auth.api.createApiKey({
-      body: {
-        name,
-        userId,
-        organizationId,
-        expiresIn: expiresInDays * DAY,
-        metadata: { createdBy: userId },
-        permissions: {
-          mcp: granted.map((scope) => scope.replace("mcp:", "")),
+    const created = await catchConstraints(
+      [ApiKeyRoleRequired],
+      auth.api.createApiKey({
+        body: {
+          name,
+          userId,
+          organizationId,
+          expiresIn: expiresInDays * DAY,
+          metadata: { createdBy: userId },
+          permissions: {
+            mcp: granted.map((scope) => scope.replace("mcp:", "")),
+          },
         },
-      },
-    });
+      }),
+    );
+    if (created instanceof ApiKeyRoleRequired) {
+      return created;
+    }
+    const { id, key, expiresAt } = created;
     return { id, key, scopes: granted, expiresAt };
   },
 
   async rollApiKey({ organizationId, role }: MemberRole, id: string) {
-    if (!canManageKeys(role, "update")) {
+    if (role !== "owner") {
       return new ApiKeyRoleRequired();
     }
     const key = `${API_KEY_PREFIX}${generateRandomString(64, "a-z", "A-Z")}`;
@@ -107,7 +180,7 @@ export const organizationService = {
   },
 
   async deleteApiKey({ organizationId, role }: MemberRole, id: string) {
-    if (!canManageKeys(role, "delete")) {
+    if (role !== "owner") {
       return new ApiKeyRoleRequired();
     }
     const [deleted] = await db

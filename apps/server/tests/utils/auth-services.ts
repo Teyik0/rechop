@@ -1,5 +1,7 @@
 export const COMPROMISED_PASSWORD = "compromised-password-42";
 
+export const UNREACHABLE_DOMAIN = "unreachable.example.com";
+
 export const sentEmails: { to: string[]; subject: string; html: string }[] = [];
 
 const sha1 = (text: string) =>
@@ -18,7 +20,11 @@ globalThis.fetch = Object.assign(
       );
     }
     if (url.host === "api.resend.com" && url.pathname === "/emails") {
-      sentEmails.push(JSON.parse(String(init?.body)));
+      const sent = JSON.parse(String(init?.body));
+      if (sent.to[0].endsWith(`@${UNREACHABLE_DOMAIN}`)) {
+        return Response.json({ message: "Down" }, { status: 500 });
+      }
+      sentEmails.push(sent);
       return Response.json({ id: crypto.randomUUID() });
     }
     return await realFetch(input, init);
