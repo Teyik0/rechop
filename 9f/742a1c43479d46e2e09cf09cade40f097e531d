@@ -1,0 +1,21 @@
+sst.config.ts
+  s_2c122d26e9c64a::t_4c4710f9cf6060 76-94,96-97,99-121
+infra/README.md
+  s_2c122d26e9c64a::t_4c4710f9cf6060 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f742a1c43479d46e2e09cf09cade40f097e531d",
+  "prompts": {},
+  "sessions": {
+    "s_2c122d26e9c64a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec37184c-cde8-4e01-8991-0e2eef8eaa85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
