@@ -121,7 +121,7 @@ jobs:
           name: preview-build
           path: apps
 
-      - run: chmod +x apps/server/dist/server # artifacts lose it
+      - run: chmod +x apps/server/dist/server apps/{dashboard,storefront}/.furin/build/bun/server # artifacts lose it
 
       - name: Migrate PR database
         working-directory: apps/server

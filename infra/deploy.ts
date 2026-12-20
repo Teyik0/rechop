@@ -167,7 +167,7 @@ const configure = async (release: string, given: Settings) => {
         NODE_ENV: "production",
         API_URL: "http://api.internal",
         API_SOCKETS: apis.map(link).join(","),
-        COMMAND: `/usr/local/bin/bun ${home(release)}/${FOLDERS[name]}/server.js`,
+        COMMAND: `${home(release)}/${FOLDERS[name]}/server`,
       },
     })),
   ];
