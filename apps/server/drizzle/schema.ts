@@ -36,6 +36,7 @@ import {
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
   NUMERIC_HOST,
+  PREVIEW_MARK,
   RESERVED_HANDLES,
   STORE_HANDLE,
   STORE_HOST,
@@ -1731,7 +1732,7 @@ export const storeTable = pgTable(
       "Store_handle_check",
       sql`${table.handle} ~ ${sql.raw(`'${STORE_HANDLE.source}'`)} and ${table.handle} not in (${sql.raw(
         RESERVED_HANDLES.map((handle) => `'${handle}'`).join(", "),
-      )})`,
+      )}) and position(${sql.raw(`'${PREVIEW_MARK}'`)} in ${table.handle}) = 0`,
     ),
     check(
       "Store_name_check",

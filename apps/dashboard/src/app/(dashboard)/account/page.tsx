@@ -157,8 +157,9 @@ export const route = defineRoute("/(dashboard)/account/")
                       className="border-warning/30 bg-warning/5 rounded-xl border p-3.5 text-sm"
                       role="status"
                     >
-                      Two-factor authentication is required for members. Set it
-                      up below to access the back office.
+                      Two-factor authentication protects your store: every
+                      member sets it up before entering the back office. Set it
+                      up below.
                     </p>
                   )}
                   <ToggleGroup

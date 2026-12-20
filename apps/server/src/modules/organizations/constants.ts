@@ -7,6 +7,9 @@ export const INVITATION_DAYS = 7;
 export const INVITATIONS_PER_MINUTE = 10;
 export const INVITATION_PATH = "/invitation";
 
+export const SIGN_UP_WINDOW = 10 * 60;
+export const SIGN_UPS_PER_WINDOW = 3;
+
 export const LOGIN_METHOD_COOKIE = "better-auth.last_used_login_method";
 export const CONFIRMED_LOGIN_METHODS = new Set(["email", "passkey"]);
 

@@ -47,6 +47,13 @@ export async function storeShop(storeId: string) {
   return store;
 }
 
+export async function storeHandleFree(handle: string) {
+  const [row] = await db.execute<{ free: boolean }>(
+    sql`select store_handle_free(${handle}) as free`,
+  );
+  return row?.free === true;
+}
+
 export async function referencedImageKeys(keys: string[]) {
   const rows = await db.execute<{ key: string }>(
     sql`select referenced_image_keys as key from referenced_image_keys(${pgArray(keys)}::text[])`,

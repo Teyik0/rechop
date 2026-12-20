@@ -52,16 +52,12 @@ export const authClient = createIsomorphicFn()
   )
   .client(() => createAuthClient({ plugins }))();
 
-export const requireMember = async () => {
+export const landingPath = async () => {
   const { data, error } = await authClient.getSession({
     query: { disableCookieCache: true },
   });
-  if (error) {
-    return "We couldn’t check your account. Try again.";
+  if (error || !data) {
+    return { error: "We couldn’t check your account. Try again." };
   }
-  if (data?.session.activeOrganizationId) {
-    return;
-  }
-  await authClient.signOut();
-  return "This account is not a member of any organization.";
+  return { path: data.session.activeOrganizationId ? "/" : "/welcome" };
 };

@@ -18,6 +18,37 @@ export const organizationRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
+  .post(
+    "/",
+    {
+      access: "login",
+      body: OrganizationModel.openBody,
+      response: { 201: OrganizationModel.opened },
+      detail: {
+        description:
+          "Open a merchant account: an organization owned by the caller, its language, a main stock and its first store, with no address to sell from. One team per account.",
+      },
+    },
+    async ({ body, request, user }) =>
+      await organizationService.open({ ...body, request, user }),
+  )
+  .get(
+    "/handles/:handle",
+    {
+      access: "login",
+      params: OrganizationModel.handleParams,
+      response: {
+        200: t.ObjectClosed({
+          handle: OrganizationModel.handleParams.properties.handle,
+        }),
+      },
+      detail: {
+        description:
+          "Check that a store handle is free: 409 when a store has it, 422 when the platform reserves it.",
+      },
+    },
+    async ({ params }) => await organizationService.handle(params.handle),
+  )
   .get(
     "/team",
     {

@@ -1,0 +1,425 @@
+import { describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { env } from "@rechop/server/lib/env";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { organizationRouter } from "@rechop/server/modules/organizations";
+import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
+import { authHandler } from "@rechop/server/plugins/auth.plugin";
+import { and, eq } from "drizzle-orm";
+
+import {
+  localeTable,
+  locationTable,
+  memberTable,
+  orderTable,
+  organizationTable,
+  sessionTable,
+  stockPoolLocationTable,
+  stockPoolTable,
+  storeTable,
+} from "../drizzle/schema";
+import { spiceWorldStoreId, testDb } from "./setup";
+import { lastEmailTo } from "./utils/auth-services";
+import {
+  createSession,
+  createTestCategory,
+  enableTwoFactor,
+  expectDefined,
+  expectSingle,
+  file,
+  LOCALE,
+  mockStripe,
+  mockUtapi,
+  ownStock,
+  randomLowerString,
+  shippingAddress,
+  shopOrigin,
+  translated,
+} from "./utils/helper";
+
+const password = "a-long-unique-test-passphrase";
+const APPROVAL_LINK = /href="(?<link>[^"]*verify-email[^"]*)"/u;
+
+let caller = 0;
+const newCallerAddress = () => {
+  caller += 1;
+  return `198.19.${Math.floor(caller / 250)}.${(caller % 250) + 1}`;
+};
+
+const cookiesOf = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((one) => one.split(";")[0])
+    .join("; ");
+
+const post = async (path: string, body: object, ip = newCallerAddress()) => {
+  const response = await authHandler(
+    new Request(`${env.BETTER_AUTH_URL}/api/auth${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: env.DASHBOARD_URL,
+        "cf-connecting-ip": ip,
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+  return { status: response.status, cookie: cookiesOf(response) };
+};
+
+const organizationAs = (cookie: string) =>
+  treaty(organizationRouter, { headers: { cookie } }).organization;
+
+const newHandle = () => `boutique-${randomLowerString(10)}`;
+
+const store = (handle = newHandle()) => ({
+  name: "Épices du Sud",
+  handle,
+  currency: "EUR" as const,
+  locale: LOCALE,
+});
+
+const signUp = async () => {
+  const email = `${randomLowerString()}@example.com`;
+  expect(
+    (await post("/sign-up/email", { email, password, name: "Marchand" }))
+      .status,
+  ).toBe(200);
+  const link = lastEmailTo(email)?.html.match(APPROVAL_LINK)?.groups?.link;
+  expectDefined(link);
+  const mailbox = cookiesOf(
+    await authHandler(
+      new Request(link.replaceAll("&amp;", "&"), {
+        headers: { "cf-connecting-ip": newCallerAddress() },
+      }),
+    ),
+  );
+  const { cookie } = await post("/sign-in/email", { email, password });
+  return { email, mailbox, cookie };
+};
+
+const openStore = async () => {
+  const merchant = await signUp();
+  const { data, error } = await organizationAs(merchant.cookie).post(store());
+  expect(error).toBeNull();
+  expectDefined(data);
+  const [owner] = await testDb.db
+    .select({ userId: memberTable.userId })
+    .from(memberTable)
+    .where(eq(memberTable.organizationId, data.organizationId));
+  expectDefined(owner);
+  return { ...merchant, ...data, userId: owner.userId };
+};
+
+await mockStripe();
+await mockUtapi();
+const image = `${import.meta.dir}/public/cumin.webp`;
+
+describe.concurrent("merchant signup", () => {
+  test("a stranger signs up, confirms the mailbox and opens a store with no address", async () => {
+    const { email, mailbox, cookie } = await signUp();
+    const body = store();
+
+    const unconfirmed = await organizationAs(mailbox).post(body);
+    expect(unconfirmed.error).toMatchObject({
+      status: 403,
+      value: { code: "SIGN_IN_CONFIRMATION_REQUIRED" },
+    });
+
+    const { data, error, status } = await organizationAs(cookie).post(body);
+    expect(error).toBeNull();
+    expect(status).toBe(201);
+    expectDefined(data);
+    const { organizationId } = data;
+    expect(data.store).toMatchObject({
+      name: "Épices du Sud",
+      handle: body.handle,
+      currency: "EUR",
+      assortment: "ALL",
+      locales: [{ code: LOCALE, isDefault: true }],
+      shipping: [],
+      domains: [],
+      sharesPricesWith: [],
+    });
+    const [organization] = await testDb.db
+      .select()
+      .from(organizationTable)
+      .where(eq(organizationTable.id, organizationId));
+    expect(organization).toMatchObject({ name: "Épices du Sud" });
+    expect(
+      await testDb.db
+        .select({ role: memberTable.role })
+        .from(memberTable)
+        .where(eq(memberTable.organizationId, organizationId)),
+    ).toEqual([{ role: "owner" }]);
+    expect(
+      await testDb.db
+        .select({
+          code: localeTable.code,
+          enabled: localeTable.enabled,
+          isDefault: localeTable.isDefault,
+        })
+        .from(localeTable)
+        .where(eq(localeTable.organizationId, organizationId)),
+    ).toEqual([{ code: LOCALE, enabled: true, isDefault: true }]);
+    const [pool] = await testDb.db
+      .select({ id: stockPoolTable.id, name: stockPoolTable.name })
+      .from(stockPoolTable)
+      .where(eq(stockPoolTable.organizationId, organizationId));
+    expect(pool).toMatchObject({ name: "Principal" });
+    expect(data.store.stockPoolId).toBe(String(pool?.id));
+    expect(
+      await testDb.db
+        .select({ name: locationTable.name })
+        .from(stockPoolLocationTable)
+        .innerJoin(
+          locationTable,
+          eq(locationTable.id, stockPoolLocationTable.locationId),
+        )
+        .where(eq(stockPoolLocationTable.stockPoolId, String(pool?.id))),
+    ).toEqual([{ name: "Principal" }]);
+    const [owner] = await testDb.db
+      .select({ userId: memberTable.userId })
+      .from(memberTable)
+      .where(eq(memberTable.organizationId, organizationId));
+    expect(
+      await testDb.db.$count(
+        sessionTable,
+        and(
+          eq(sessionTable.userId, String(owner?.userId)),
+          eq(sessionTable.activeOrganizationId, organizationId),
+        ),
+      ),
+    ).toBe(1);
+    expect(lastEmailTo(email)?.subject).toBe(
+      "Rechop - Épices du Sud est créée",
+    );
+    expect((await organizationAs(cookie).team.get()).error).toMatchObject({
+      status: 403,
+      value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
+    });
+  });
+
+  test("keeps one team per account", async () => {
+    const merchant = await openStore();
+    const again = await organizationAs(merchant.cookie).post(store());
+    expect(again.error).toMatchObject({
+      status: 409,
+      value: { code: "ALREADY_MERCHANT" },
+    });
+    const spiceWorld = await createSession(testDb, "member");
+    const member = await organizationAs(spiceWorld.cookie).post(store());
+    expect(member.error).toMatchObject({
+      status: 409,
+      value: { code: "ALREADY_MERCHANT" },
+    });
+    expect(
+      await testDb.db.$count(
+        memberTable,
+        eq(memberTable.userId, merchant.userId),
+      ),
+    ).toBe(1);
+  });
+
+  test("checks the handle, and refuses a taken or reserved one without creating anything", async () => {
+    const [merchant, stranger] = await Promise.all([openStore(), signUp()]);
+    const { handles } = organizationAs(stranger.cookie);
+    const fresh = newHandle();
+    expect((await handles({ handle: fresh }).get()).data).toEqual({
+      handle: fresh,
+    });
+    expect(
+      (await handles({ handle: merchant.store.handle }).get()).error,
+    ).toMatchObject({ status: 409, value: { code: "STORE_HANDLE_TAKEN" } });
+    const reserved = await Promise.all(
+      ["ssh", "www", "mon-pr-shop", "dashboard"].map(
+        async (handle) => (await handles({ handle }).get()).error,
+      ),
+    );
+    for (const error of reserved) {
+      expect(error).toMatchObject({
+        status: 422,
+        value: { code: "STORE_HANDLE_RESERVED" },
+      });
+    }
+
+    const taken = await organizationAs(stranger.cookie).post(
+      store(merchant.store.handle),
+    );
+    expect(taken.error).toMatchObject({
+      status: 409,
+      value: { code: "STORE_HANDLE_TAKEN" },
+    });
+    const preview = await organizationAs(stranger.cookie).post(
+      store("ma-boutique-pr-12"),
+    );
+    expect(preview.error).toMatchObject({
+      status: 422,
+      value: { code: "STORE_HANDLE_RESERVED" },
+    });
+    const [user] = await testDb.db.query.user.findMany({
+      where: { email: stranger.email },
+    });
+    expectDefined(user);
+    expect(
+      await testDb.db.$count(memberTable, eq(memberTable.userId, user.id)),
+    ).toBe(0);
+
+    const spiceWorld = await createSession(testDb, "member");
+    const { error } = await treaty(storeRouter, {
+      headers: { cookie: spiceWorld.cookie },
+    }).stores.post({
+      name: "SSH",
+      handle: "ssh",
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+      currency: "EUR",
+    });
+    expect(error).toMatchObject({
+      status: 422,
+      value: { code: "STORE_HANDLE_RESERVED" },
+    });
+  });
+
+  test("a storefront customer opens a store with the same account", async () => {
+    const customer = await createSession(testDb, "customer", {
+      twoFactor: false,
+    });
+    const { data, error } = await organizationAs(customer.cookie).post(store());
+    expect(error).toBeNull();
+    expect(
+      await testDb.db.$count(
+        memberTable,
+        and(
+          eq(memberTable.userId, customer.userId),
+          eq(memberTable.organizationId, String(data?.organizationId)),
+          eq(memberTable.role, "owner"),
+        ),
+      ),
+    ).toBe(1);
+  });
+
+  test("opens no sales channel, even with a product, a price and a shipping rate", async () => {
+    const merchant = await openStore();
+    await enableTwoFactor(testDb, merchant.userId);
+    const owner = { headers: { cookie: merchant.cookie } };
+    const storeId = merchant.store.id;
+    const category = await createTestCategory({
+      testDb,
+      organizationId: merchant.organizationId,
+    });
+    const created = await treaty(productsRouter, owner).products.post({
+      translations: translated(`poivre ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      categoryId: category.id,
+      images: [{ position: 0, file: file(image) }],
+      ...ownStock([
+        {
+          prices: [{ storeId, amount: 900 }],
+          inventory: { quantity: 10, lowStockAt: 0 },
+          attributeValueIds: [],
+        },
+      ]),
+    });
+    expect(created.error).toBeNull();
+    expectSingle(created.data);
+    const [variant] = created.data.variants;
+    expectDefined(variant);
+    const rated = await treaty(storeRouter, owner)
+      .stores({ storeId })
+      .patch({ shipping: { create: [{ country: "FR", amount: 500 }] } });
+    expect(rated.error).toBeNull();
+
+    const shopper = await createSession(testDb, "customer");
+    const query = { locale: LOCALE };
+    const attempts = await Promise.all(
+      [
+        shopOrigin,
+        `http://${merchant.store.handle}.localhost:4172`,
+        env.DASHBOARD_URL,
+      ].map(async (origin) => {
+        const { cart, checkout } = treaty(cartRouter, {
+          headers: { cookie: shopper.cookie, [PUBLIC_ORIGIN_HEADER]: origin },
+        }).stores({ storeId });
+        const added = await cart.patch(
+          { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+          { query },
+        );
+        const paid = await checkout.post({ shippingAddress }, { query });
+        return [added.error, paid.error];
+      }),
+    );
+    for (const error of attempts.flat()) {
+      expect(error).toMatchObject({
+        status: 403,
+        value: { code: "SHOP_ORIGIN_REQUIRED" },
+      });
+    }
+    expect(
+      await testDb.db.$count(orderTable, eq(orderTable.storeId, storeId)),
+    ).toBe(0);
+    const served = await treaty(storeRouter)
+      .stores.host({ host: `${merchant.store.handle}.rechop.app` })
+      .get();
+    expect(served.error?.status).toBe(404);
+  });
+
+  test("the new merchant sees only its own store and catalog, and Spice World not theirs", async () => {
+    const merchant = await openStore();
+    await enableTwoFactor(testDb, merchant.userId);
+    const mine = await treaty(storeRouter, {
+      headers: { cookie: merchant.cookie },
+    }).stores.get();
+    expect(mine.data?.map(({ id }) => id)).toEqual([merchant.store.id]);
+    const products = await treaty(productsRouter, {
+      headers: { cookie: merchant.cookie },
+    }).products.get({ query: { locale: LOCALE } });
+    expect(products.error).toBeNull();
+    expect(products.data).toEqual([]);
+
+    const spiceWorld = await createSession(testDb, "member");
+    const theirs = await treaty(storeRouter, {
+      headers: { cookie: spiceWorld.cookie },
+    }).stores.get();
+    expect(theirs.data?.map(({ id }) => id)).toContain(spiceWorldStoreId);
+    expect(theirs.data?.map(({ id }) => id)).not.toContain(merchant.store.id);
+    const other = await treaty(storeRouter, {
+      headers: { cookie: spiceWorld.cookie },
+    })
+      .stores({ storeId: merchant.store.id })
+      .get();
+    expect(other.error?.status).toBe(404);
+    expect(
+      await testDb.db.$count(
+        storeTable,
+        eq(storeTable.organizationId, merchant.organizationId),
+      ),
+    ).toBe(1);
+  });
+
+  test("limits sign-ups to three per address in ten minutes", async () => {
+    const ip = newCallerAddress();
+    const statuses = await Promise.all(
+      Array.from(
+        { length: 4 },
+        async () =>
+          (
+            await post(
+              "/sign-up/email",
+              {
+                email: `${randomLowerString()}@example.com`,
+                password,
+                name: "Robot",
+              },
+              ip,
+            )
+          ).status,
+      ),
+    );
+    statuses.sort();
+    expect(statuses).toEqual([200, 200, 200, 429]);
+  });
+});
