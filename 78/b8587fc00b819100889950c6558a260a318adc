@@ -1,0 +1,25 @@
+apps/server/drizzle/20261220175812_store_dashboard_handle/migration.sql
+  s_2c122d26e9c64a::t_06ed2f06af0c2d 1
+sst.config.ts
+  s_2c122d26e9c64a::t_8c323c9e888d3d 83-84
+apps/server/src/modules/stores/constants.ts
+  s_2c122d26e9c64a::t_f2f4bb01ecda1c 5
+apps/server/drizzle/20261220175812_store_dashboard_handle/snapshot.json
+  s_2c122d26e9c64a::t_06ed2f06af0c2d 1-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78b8587fc00b819100889950c6558a260a318adc",
+  "prompts": {},
+  "sessions": {
+    "s_2c122d26e9c64a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec37184c-cde8-4e01-8991-0e2eef8eaa85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
