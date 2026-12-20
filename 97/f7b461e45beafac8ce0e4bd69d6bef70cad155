@@ -1,0 +1,51 @@
+AGENTS.md
+  s_8b7d616b457cf4::t_8079e56213d212 72-73
+apps/server/src/lib/hosts/sites.ts
+  s_8b7d616b457cf4::t_4fde3c46baf68b 39-53
+apps/server/src/modules/stores/helpers/sites.ts
+  s_8b7d616b457cf4::t_7a0891762881b7 23-24,26
+  s_8b7d616b457cf4::t_e86c92645545f1 47,51-53
+apps/server/tests/mcp/routes.test.ts
+  s_8b7d616b457cf4::t_6030b6d4a8ae8a 257
+apps/server/src/lib/dns/index.ts
+  s_8b7d616b457cf4::t_96afa609881a3a 1,18,35
+  s_8b7d616b457cf4::t_0cb2f2917cca5a 19-34
+  s_8b7d616b457cf4::t_4fde3c46baf68b 5-7,10
+apps/server/src/modules/stores/service.ts
+  s_8b7d616b457cf4::t_96afa609881a3a 3,352
+  s_8b7d616b457cf4::t_b30b32cd43e784 66,70,201,246
+  s_8b7d616b457cf4::t_4fde3c46baf68b 366-369
+apps/server/src/index.ts
+  s_8b7d616b457cf4::t_4fde3c46baf68b 27
+apps/server/src/modules/stores/helpers/site-writes.ts
+  s_8b7d616b457cf4::t_7a0891762881b7 2,18-24
+  s_8b7d616b457cf4::t_4fde3c46baf68b 70-80,82,86,89-90
+  s_8b7d616b457cf4::t_b30b32cd43e784 6-7,9,17,26-36,81
+  s_8b7d616b457cf4::t_a201869ab11562 25
+apps/server/src/modules/stores/plugin.ts
+  s_8b7d616b457cf4::t_4fde3c46baf68b 2,25-26,34-35
+apps/server/drizzle/20261220224048_store_sites/migration.sql
+  s_8b7d616b457cf4::t_7a0891762881b7 28,33-40
+apps/server/src/modules/stores/index.ts
+  s_8b7d616b457cf4::t_7a0891762881b7 42,97
+apps/server/tests/sites.test.ts
+  s_8b7d616b457cf4::t_805dddd178bb1e 1,4,7-8,12,20,23-26,30-47,50-59,63-65,67,75-76,79,81,85,91,105,111-118,121-123,126-127,130-133,138,141,143,145-146,151-156,159,162-164,167,173,180,182-184,186,192,230-231,234-235,245-254,258-262,267-270,272,274-276,278-280,282-283,289,291,302-303,305,307,309,314
+  s_8b7d616b457cf4::t_6030b6d4a8ae8a 107-110
+  s_8b7d616b457cf4::t_a05d26eaf1df35 255-257,263-266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "97f7b461e45beafac8ce0e4bd69d6bef70cad155",
+  "prompts": {},
+  "sessions": {
+    "s_8b7d616b457cf4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7138b212-5e53-4b87-a8b0-5ad820086261",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
