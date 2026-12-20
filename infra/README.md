@@ -1,6 +1,6 @@
 # Server
 
-One Debian server runs production and the pull request previews: plain Bun processes under systemd, no container. Cloudflare Tunnel is the only way in, and the processes talk over Unix sockets, so the apps open no port.
+One Debian server runs production and the pull request previews: one executable per app, compiled by Bun, under systemd and without a container. Cloudflare Tunnel is the only way in, and the processes talk over Unix sockets, so the apps open no port.
 
 ```
 Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── dashboard ─┐
