@@ -1,0 +1,25 @@
+apps/server/tests/orders/shipping.test.ts
+  s_d475b8ccafe8ea::t_623cf9a46e0e3a 433-453
+apps/server/src/modules/orders/service.ts
+  s_d475b8ccafe8ea::t_c735669a5922e0 51,153
+  s_d475b8ccafe8ea::t_623cf9a46e0e3a 151-152
+apps/server/src/modules/stores/helpers/shipping.ts
+  s_d475b8ccafe8ea::t_c735669a5922e0 9,95-104
+  s_d475b8ccafe8ea::t_0ecf3488af3810 105-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ad82bd82597e8c6d95334454425bce7610b2208",
+  "prompts": {},
+  "sessions": {
+    "s_d475b8ccafe8ea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "442f4c4d-569b-40c5-a2fa-b8a9759637e6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
