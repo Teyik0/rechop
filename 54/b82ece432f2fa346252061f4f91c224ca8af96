@@ -1,0 +1,61 @@
+apps/server/drizzle/20261220222531_custom_domains/snapshot.json
+  s_8b7d616b457cf4::t_160346ce5fa486 1-256
+apps/server/drizzle/20261220222531_custom_domains/migration.sql
+  s_8b7d616b457cf4::t_160346ce5fa486 1-5,14-15
+  s_8b7d616b457cf4::t_43d68e9fa9c544 36-37,39,41-42,49,51-56,58,60-66
+  s_8b7d616b457cf4::t_f7ce04325f5e7d 33-34,40,43-48,50,57,59
+  s_8b7d616b457cf4::t_5c1a12078a7b40 6-13,16-32,35,38,67-68
+apps/server/src/lib/db/index.ts
+  s_8b7d616b457cf4::t_57a5966ace7a9b 71,76
+apps/server/src/modules/stores/constants.ts
+  s_8b7d616b457cf4::t_b27bffe3a8fc2a 11-16
+apps/server/src/modules/stores/errors.ts
+  s_8b7d616b457cf4::t_e7a0a5f69e3c12 251-259
+  s_8b7d616b457cf4::t_b27bffe3a8fc2a 5-6,183-193,197-250
+  s_8b7d616b457cf4::t_54b4e309b71bc5 194-196
+apps/server/drizzle/schema.ts
+  s_8b7d616b457cf4::t_3603da557bcc16 1962,1965-1966,1970-1973,1979-1988
+apps/server/src/lib/edge/index.ts
+  s_8b7d616b457cf4::t_076a21392635d3 1-50,52-115
+  s_8b7d616b457cf4::t_d462b7ab7fb0ac 51
+apps/server/src/modules/stores/service.ts
+  s_8b7d616b457cf4::t_8d9e47b4a1b490 2-10,13-17,32,34-38,40,48,60,73-78,81-122,227-228,252-256,261,268-270,303-315,318,340-344,361,397,408-487
+  s_8b7d616b457cf4::t_d462b7ab7fb0ac 353-360
+apps/server/src/modules/stores/helpers/queries.ts
+  s_8b7d616b457cf4::t_9c0071014495b6 3,15-16,85,138
+  s_8b7d616b457cf4::t_2fd0a8c7ab7d97 12,86,90,111-121,132-137,139-142
+lint/derived-data-writers.grit
+  s_8b7d616b457cf4::t_48ec08b50fbf59 134-139,141
+apps/server/src/modules/stores/model.ts
+  s_8b7d616b457cf4::t_1383ce1b412f27 11,106-133,136-139,175,245-252
+apps/server/src/modules/stores/helpers/writes.ts
+  s_8b7d616b457cf4::t_d462b7ab7fb0ac 175
+  s_8b7d616b457cf4::t_59f47645460fea 64-66,69,95
+  s_8b7d616b457cf4::t_12abb0850b8654 4,13-15,17,23,27,33-63,67-68,70-79,83-84,92,94,96-98,101-128,132,135-137,141-174,176-198
+  s_8b7d616b457cf4::t_61e5117902431e 199
+apps/server/src/lib/hosts/index.ts
+  s_8b7d616b457cf4::t_e7a0a5f69e3c12 134-138,144-147
+  s_8b7d616b457cf4::t_57a5966ace7a9b 9-10,32-34,118,121-125,148
+apps/server/src/modules/stores/helpers/domains.ts
+  s_8b7d616b457cf4::t_ae9862b9b50624 3,7,10,53-88
+  s_8b7d616b457cf4::t_54b4e309b71bc5 1-2,4-6,8-9,11-52
+apps/server/src/lib/env.ts
+  s_8b7d616b457cf4::t_d462b7ab7fb0ac 54-60
+  s_8b7d616b457cf4::t_076a21392635d3 50-52,61-62,64,92-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "54b82ece432f2fa346252061f4f91c224ca8af96",
+  "prompts": {},
+  "sessions": {
+    "s_8b7d616b457cf4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7138b212-5e53-4b87-a8b0-5ad820086261",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
