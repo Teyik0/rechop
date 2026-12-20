@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
+import { setTenant } from "@rechop/server/lib/db/tenant";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
@@ -17,7 +19,11 @@ import { Elysia, t } from "elysia";
 
 import { testDb } from "../../server/tests/setup";
 import { asker, judge, trials } from "../../server/tests/utils/chat";
-import { createMember } from "../../server/tests/utils/helper";
+import {
+  createMember,
+  LOCALE,
+  merchantStoreId,
+} from "../../server/tests/utils/helper";
 import { FAQ_CASES } from "./faq-cases";
 
 const api = new Elysia()
@@ -31,7 +37,24 @@ const api = new Elysia()
   .use(userRouter)
   .use(storeRouter)
   .use(cartRouter);
-const ask = asker(api, await createMember(testDb));
+const merchant = await createMember(testDb);
+await testDb.db.transaction(async (tx) => {
+  await setTenant(tx, merchant.organizationId);
+  await merchantStoreId(tx);
+});
+const { error: refused } = await treaty(discountRouter, {
+  headers: { cookie: merchant.cookie },
+}).discounts.post({
+  kind: "FREE_SHIPPING",
+  appliesTo: "ORDER",
+  automatic: true,
+  amounts: [{ currency: "EUR", minSubtotal: 5000 }],
+  translations: [{ locale: LOCALE, name: "Livraison offerte" }],
+});
+if (refused) {
+  throw new Error("The merchant has no free shipping", { cause: refused });
+}
+const ask = asker(api, merchant);
 const writeTools = new Set(
   routeTools(api, "admin")
     .filter(({ scope }) => scope === "mcp:write")

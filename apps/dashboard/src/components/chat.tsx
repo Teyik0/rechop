@@ -87,6 +87,8 @@ type Approval = Extract<
   { kind: "server-tool-approval" }
 >;
 
+const DOCKED_FROM = 1280;
+
 export const chatStorage = localStoragePersistence({ keyPrefix: "chat:" });
 
 const normalizeLegacyChartInput = (input: unknown) => {
@@ -135,7 +137,7 @@ export function ChatProvider({
   useEffect(() => {
     cookieStore.set({
       name: "chat_state",
-      value: String(open && matchMedia("(min-width: 48rem)").matches),
+      value: String(open && window.innerWidth >= DOCKED_FROM),
       path: "/",
       expires: Date.now() + 31_536_000_000,
     });
@@ -306,7 +308,7 @@ function ChatStarters({
 
 export function ChatPanel({ userId }: { userId: string }) {
   const { open, setOpen, tools, starters, asked, ask } = use(ChatContext);
-  const isMobile = useIsMobile();
+  const overlaid = useIsMobile(DOCKED_FROM);
   const {
     messages,
     sendMessage,
@@ -580,11 +582,11 @@ export function ChatPanel({ userId }: { userId: string }) {
     </>
   );
 
-  return isMobile ? (
+  return overlaid ? (
     <Sheet onOpenChange={setOpen} open>
       <SheetContent
         aria-label="Assistant"
-        className="bg-background w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none"
+        className="bg-background gap-0 data-[side=right]:w-full"
         showCloseButton={false}
       >
         {panel}
@@ -593,7 +595,7 @@ export function ChatPanel({ userId }: { userId: string }) {
   ) : (
     <aside
       aria-label="Assistant"
-      className="bg-background sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-96 shrink-0 flex-col rounded-xl shadow-sm md:flex"
+      className="bg-background sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-96 shrink-0 flex-col rounded-xl shadow-sm xl:flex"
     >
       {panel}
     </aside>

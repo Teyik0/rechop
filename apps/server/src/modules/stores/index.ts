@@ -39,7 +39,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "list_stores",
         description:
-          "List the organization's stores with the languages each one serves (its default first), its currency and the stores it shares its prices with, its assortment mode, the stock pool it sells from and the domains the platform serves it on.",
+          "List the organization's stores with the languages each one serves (its default first), its currency and the stores it shares its prices with, its assortment mode, the stock pool it sells from, the countries it ships to with the rate of each (shipping) and the domains the platform serves it on.",
       },
     },
     async ({ organizationId }) => await storeService.list({ organizationId }),
@@ -74,10 +74,11 @@ const adminRouter = new Elysia({
       mcp: {
         name: "update_store",
         description:
-          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices), and what it sells among the products its prices cover. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store\'s (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. stockPoolId (from list_stock_pools) sets the stock pool the store sells from: its stock is what the locations of that pool hold. The default language cannot be removed: make another one the default in the same call. Example: { prices: { copyFrom: "<this store id>" } }.',
+          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices), and what it sells among the products its prices cover. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store\'s (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. stockPoolId (from list_stock_pools) sets the stock pool the store sells from: its stock is what the locations of that pool hold. shipping: { create: [{ country, amount }], update: [{ country, amount }], delete: [country] } sets the countries the store ships to, by ISO code such as FR, each with a flat rate per order in the smallest unit of the currency of the store; a new currency needs every rate kept updated in the same call. Free shipping above an amount is not a rate but an automatic FREE_SHIPPING discount (create_discount). The default language cannot be removed: make another one the default in the same call. Example: { prices: { copyFrom: "<this store id>" } }.',
       },
     },
     async ({ params, body, invalidate, organizationId }) => {
+      invalidate("/stores");
       invalidate("/products");
       invalidate("/products/facets");
       invalidate("/stores/:storeId/products");

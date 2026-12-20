@@ -56,8 +56,6 @@
   "catalog_related": "Dans la même famille",
   "catalog_stock_in": "En stock — expédié sous 48 h",
   "catalog_stock_low": "Stock limité — expédié sous 48 h",
-  "catalog_reassurance_shipping": "Livraison offerte",
-  "catalog_reassurance_shipping_detail": "au-delà de {amount}",
   "catalog_reassurance_returns": "Retours",
   "catalog_reassurance_returns_detail": "30 jours",
   "catalog_reassurance_packed": "Conditionné",

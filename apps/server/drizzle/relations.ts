@@ -24,6 +24,7 @@ const tables = {
   price: schema.priceTable,
   bundleOptionPrice: schema.bundleOptionPriceTable,
   store: schema.storeTable,
+  shippingRate: schema.shippingRateTable,
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
   fulfillment: schema.fulfillmentTable,

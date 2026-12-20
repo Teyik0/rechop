@@ -4,7 +4,7 @@ import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
 import { configKey } from "../../orders/helpers/bundles";
-import { refusal } from "../../orders/helpers/cart";
+import { amountTooLarge } from "../../orders/helpers/cart";
 import { sumLines } from "../../orders/helpers/totals";
 import { storePricing } from "../../price-lists/helpers/queries";
 import {
@@ -88,14 +88,25 @@ export async function patchedItems(
     return pricing;
   }
   const priced = keyed(next);
-  const { lines, issues } = await checkItems(tx, priced, locale, pricing, cart);
+  const { lines, issues } = await checkItems(
+    tx,
+    priced,
+    locale,
+    { ...pricing, rate: null },
+    cart,
+  );
   const issue = priced
     .filter((_, index) => touched.has(next[index] as (typeof next)[number]))
     .map(({ key }) => issues.get(key))
     .find(Boolean);
   return (
     issue ??
-    refusal(sumLines(lines.filter(({ key }) => !issues.has(key)))) ??
+    amountTooLarge(
+      sumLines(
+        lines.filter(({ key }) => !issues.has(key)),
+        0,
+      ),
+    ) ??
     result
   );
 }

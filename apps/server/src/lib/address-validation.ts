@@ -8,13 +8,12 @@ interface Verdict {
   validationGranularity?: string;
 }
 
-const outcomeOf = ({
-  possibleNextAction,
-  validationGranularity,
-  addressComplete,
-}: Verdict) => {
+const outcomeOf = (
+  { possibleNextAction, validationGranularity, addressComplete }: Verdict,
+  country: string,
+) => {
   if (possibleNextAction === "FIX" || validationGranularity === "OTHER") {
-    return "FIX";
+    return country === "FR" ? "FIX" : "CONFIRM";
   }
   if (possibleNextAction?.startsWith("CONFIRM") || !addressComplete) {
     return "CONFIRM";
@@ -28,11 +27,15 @@ export const addressValidation = {
     line2,
     postalCode,
     city,
+    region,
+    country,
   }: {
     line1: string;
     line2?: string;
     postalCode: string;
     city: string;
+    region?: string;
+    country: string;
   }): Promise<"ACCEPT" | "CONFIRM" | "FIX" | null> {
     if (!env.GOOGLE_ADDRESS_KEY) {
       return null;
@@ -49,8 +52,9 @@ export const addressValidation = {
           },
           body: JSON.stringify({
             address: {
-              regionCode: "FR",
-              postalCode,
+              regionCode: country,
+              postalCode: postalCode || undefined,
+              administrativeArea: region,
               locality: city,
               addressLines: [line1, line2].filter(Boolean),
             },
@@ -68,7 +72,7 @@ export const addressValidation = {
         result?: { verdict?: Verdict };
       };
       const verdict = result?.verdict ?? {};
-      const outcome = outcomeOf(verdict);
+      const outcome = outcomeOf(verdict, country);
       log.set({
         addressValidation: {
           outcome,

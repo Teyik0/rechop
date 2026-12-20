@@ -15,6 +15,7 @@ import { ProductCard } from "../../../../components/product-card";
 import { Quantity } from "../../../../components/quantity";
 import { api } from "../../../../lib/api";
 import { formatPrice } from "../../../../lib/format";
+import type { ShippingOffer } from "../../../../lib/shipping";
 import { chip, ghost, shot, solid } from "../../../../lib/styles";
 import { m } from "../../../../paraglide/messages";
 import { Gallery } from "./gallery";
@@ -104,12 +105,14 @@ export function PackView({
   locale,
   pack,
   parts,
+  shipping,
   storeId,
 }: {
   currency: hostResult["currency"];
   locale: languageCode;
   pack: Pack;
   parts: publicListItem[];
+  shipping: ShippingOffer;
   storeId: string;
 }) {
   const [variant, setVariant] = useState(
@@ -211,7 +214,7 @@ export function PackView({
             </a>
           ) : null}
           {variant ? <StockLine state={variant.stockState} /> : null}
-          <Reassurance currency={currency} />
+          <Reassurance shipping={shipping} />
         </div>
       </section>
       {variant?.choice ? (

@@ -100,6 +100,8 @@ describe.concurrent("Stores", () => {
       name: french.name,
       currency: "EUR",
       locales: [{ code: LOCALE, isDefault: true }],
+      shipping: [],
+      freeShippingFrom: 5000,
     });
     expect(second.data).toEqual({
       id: bilingual.id,
@@ -109,6 +111,8 @@ describe.concurrent("Stores", () => {
         { code: LOCALE, isDefault: true },
         { code: ENGLISH, isDefault: false },
       ],
+      shipping: [],
+      freeShippingFrom: 5000,
     });
 
     const [frenchOnly, englishToo] = await Promise.all([

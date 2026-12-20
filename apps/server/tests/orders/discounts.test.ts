@@ -32,6 +32,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  FR_SHIPPING,
   insertVariant,
   LOCALE,
   mockStripe,
@@ -74,7 +75,7 @@ describe.concurrent("Checkout with a discount code", () => {
     expectDefined(data);
     const [first] = data.codes;
     expectDefined(first);
-    return { ...data, code: first.code };
+    return { ...data, code: first.code, codeId: first.id };
   };
 
   const checkout = (
@@ -257,7 +258,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const shopper = await createShopper(testDb);
     const [byProduct, byCategory, byCollection, outside] = await Promise.all(
       Array.from({ length: 4 }, () =>
-        createTestVariant(testDb, { price: 1000 }),
+        createTestVariant(testDb, { price: 2000 }),
       ),
     );
     expectDefined(byProduct);
@@ -268,7 +269,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const byStock = await createLinkedVariant(
       testDb,
       [{ inventoryId: shared.id, quantityPerUnit: 1 }],
-      1000,
+      2000,
     );
     const [category] = await testDb.db
       .select({ id: productTable.categoryId })
@@ -318,10 +319,10 @@ describe.concurrent("Checkout with a discount code", () => {
         ]),
       ),
     ).toEqual({
-      [byProduct.id]: 100,
-      [byCategory.id]: 100,
-      [byCollection.id]: 100,
-      [byStock.id]: 100,
+      [byProduct.id]: 200,
+      [byCategory.id]: 200,
+      [byCollection.id]: 200,
+      [byStock.id]: 200,
       [outside.id]: 0,
     });
   });
@@ -354,27 +355,21 @@ describe.concurrent("Checkout with a discount code", () => {
 
   test("refuses a code that takes nothing off the cart or leaves less than the card minimum, and never burns its use", async () => {
     const shopper = await createShopper(testDb);
-    const [free, cheap, threshold] = await Promise.all([
-      createTestVariant(testDb, { price: 5200 }),
-      createTestVariant(testDb, { price: 1, stock: 100 }),
-      createTestVariant(testDb, { price: 5100 }),
-    ]);
-    const [shipping, percent, small] = await Promise.all([
+    const cheap = await createTestVariant(testDb, { price: 1, stock: 100 });
+    const [shipping, percent] = await Promise.all([
       createDiscount({
         kind: "FREE_SHIPPING",
         appliesTo: "ORDER",
         oncePerCustomer: true,
       }),
       createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
-      createDiscount({ kind: "PERCENT", percent: 5, appliesTo: "ORDER" }),
     ]);
     const outcomes = await Promise.all([
-      checkout(shopper, shipping.code, { variantId: free.id, quantity: 1 }),
       checkout(shopper, percent.code, { variantId: cheap.id, quantity: 1 }),
-      checkout(shopper, small.code, { variantId: threshold.id, quantity: 1 }),
+      checkout(shopper, shipping.code, { variantId: cheap.id, quantity: 99 }),
     ]);
     expect(outcomes).toMatchObject(
-      Array.from({ length: 3 }, () => refused("DISCOUNT_NOT_APPLICABLE")),
+      Array.from({ length: 2 }, () => refused("DISCOUNT_NOT_APPLICABLE")),
     );
     expect(
       await testDb.db.$count(orderTable, eq(orderTable.userId, shopper.userId)),
@@ -382,15 +377,38 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(
       await checkout(shopper, shipping.code, {
         variantId: cheap.id,
-        quantity: 1,
-      }),
-    ).toMatchObject(refused("DISCOUNT_NOT_APPLICABLE"));
-    expect(
-      await checkout(shopper, shipping.code, {
-        variantId: cheap.id,
-        quantity: 50,
+        quantity: 100,
       }),
     ).toMatchObject({ status: 201 });
+    await expectNoDrift(testDb);
+  });
+
+  test("a code the automatic free shipping already beats stays out of the order, unused", async () => {
+    const [first, second] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
+    ]);
+    const variant = await createTestVariant(testDb, { price: 5100 });
+    const item = { variantId: variant.id, quantity: 1 };
+    const [shipping, small] = await Promise.all([
+      createDiscount({ kind: "FREE_SHIPPING", appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 5, appliesTo: "ORDER" }),
+    ]);
+    const orders = await Promise.all([
+      placed(first, shipping.code, item),
+      placed(second, small.code, item),
+    ]);
+    for (const order of orders) {
+      expect(order).toMatchObject({
+        discountCode: null,
+        discountAmount: 0,
+        shippingAmount: 0,
+        totalAmount: 5100,
+      });
+    }
+    expect(
+      await Promise.all([usedOf(shipping.codeId), usedOf(small.codeId)]),
+    ).toEqual([0, 0]);
     await expectNoDrift(testDb);
   });
 
@@ -793,6 +811,7 @@ describe.concurrent("Checkout with a discount code", () => {
       locales: [LOCALE],
       defaultLocale: LOCALE,
       currency: "EUR",
+      shipping: FR_SHIPPING,
       prices: { shareWith: spiceWorldStoreId },
     });
     expect(storeError).toBeNull();

@@ -1,14 +1,13 @@
 import type Stripe from "stripe";
 
+import type { languageCode } from "../locales/model";
 import type * as OrderModel from "./model";
 
 export const FIRST_ORDER_NUMBER = 1001;
 export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
 export const HOLD_REPLACEABLE_AFTER = "30 seconds";
 export const STALE_BATCH = 20;
-export const CARD_MINIMUM = 50;
-export const FREE_SHIPPING_ABOVE = 5000;
-export const SHIPPING_COST = 500;
+export const CARD_MINIMUM = 100;
 export const MAX_QUANTITY = 10_000;
 export const MAX_CHOICES = 20;
 export const MAX_CHOICE_QUANTITY = 100;
@@ -58,6 +57,11 @@ export const STRIPE_LOCALES: ReadonlySet<string> =
     "vi",
     "zh",
   ]);
+
+export const SHIPPING_LABEL: { [code in languageCode]?: string } = {
+  en: "Shipping",
+  fr: "Livraison",
+};
 
 export const STOCK_CHANGES = {
   reserve: { onHand: 0, reserved: 1 },

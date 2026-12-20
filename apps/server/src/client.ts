@@ -60,6 +60,7 @@ export const apiFetch = (sockets: readonly string[] = []): typeof fetch => {
 };
 
 export const EDGE_IP_HEADER = "cf-connecting-ip";
+export const EDGE_COUNTRY_HEADER = "cf-ipcountry";
 export const PUBLIC_ORIGIN_HEADER = "x-public-origin";
 export const SHOPPER_IP_HEADER = "x-shopper-ip";
 export const PROXY_SECRET_HEADER = "x-proxy-secret";

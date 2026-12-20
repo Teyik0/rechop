@@ -46,6 +46,11 @@ export const formatPercent = (ratio: number) => share.format(ratio);
 const list = new Intl.ListFormat("en");
 export const formatList = (items: string[]) => list.format(items);
 
+const regions = new Intl.DisplayNames(["en"], { type: "region" });
+const COUNTRY_CODE = /^[A-Z]{2}$/u;
+export const countryName = (code: string) =>
+  (COUNTRY_CODE.test(code) ? regions.of(code) : undefined) ?? code;
+
 export const label = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase();
 

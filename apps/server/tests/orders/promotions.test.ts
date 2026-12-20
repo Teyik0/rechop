@@ -83,7 +83,12 @@ const set = async (
     );
   expect(error).toBeNull();
   expectDefined(data);
-  return data;
+  return {
+    ...data,
+    promotions: data.promotions.filter(
+      ({ name }) => name !== "Livraison offerte",
+    ),
+  };
 };
 
 const checkout = async (api: Shop) => {
@@ -833,7 +838,7 @@ describe.concurrent("Promotions", () => {
       });
     expect(switched.status).toBe(422);
     const coded = await withCode(rule);
-    expect(
+    await expect(
       (async () =>
         await testDb.db
           .update(discountTable)

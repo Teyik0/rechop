@@ -4,14 +4,14 @@ import { and, eq, inArray } from "drizzle-orm";
 import { cartItemTable, cartTable } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
-import type * as LocaleModel from "../locales/model";
 import { replaceable } from "../orders/helpers/holds";
 import { orderService } from "../orders/service";
 import { storePricing } from "../price-lists/helpers/queries";
+import { shippedPricing } from "../stores/helpers/shipping";
 import { CartEmpty, CartFull } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
 import { patchedItems } from "./helpers/patch";
-import type { CartKey } from "./helpers/queries";
+import type { CartKey, CartQuery } from "./helpers/queries";
 import {
   liveVariants,
   lockCart,
@@ -30,10 +30,16 @@ export const cartService = {
     storeId,
     userId,
     locale,
-  }: LocaleModel.localeQuery & CartKey & { organizationId: string }) {
+    country,
+    near,
+  }: CartQuery & CartKey & { organizationId: string }) {
     return await withTenant(
       organizationId,
-      async (tx) => await readPricedCart(tx, { storeId, userId }, locale),
+      async (tx) =>
+        await readPricedCart(tx, { storeId, userId }, locale, {
+          country,
+          near,
+        }),
       SNAPSHOT,
     );
   },
@@ -43,12 +49,14 @@ export const cartService = {
     storeId,
     items,
     locale,
+    country,
+    near,
   }: CartModel.itemsBody &
-    LocaleModel.localeQuery & { organizationId: string; storeId: string }) {
+    CartQuery & { organizationId: string; storeId: string }) {
     return await withTenant(
       organizationId,
       async (tx) => {
-        const pricing = await storePricing(tx, storeId);
+        const pricing = await shippedPricing(tx, storeId, { country, near });
         if (pricing instanceof Error) {
           return pricing;
         }
@@ -82,8 +90,10 @@ export const cartService = {
     items,
     discountCode,
     locale,
+    country,
+    near,
   }: CartModel.patchBody &
-    LocaleModel.localeQuery &
+    CartQuery &
     CartKey & {
       organizationId: string;
       ip?: string | null;
@@ -150,7 +160,7 @@ export const cartService = {
             .set({ discountCodeId: discount?.code?.codeId ?? null })
             .where(ofCart(cartTable, cart));
         }
-        return await readPricedCart(tx, cart, locale);
+        return await readPricedCart(tx, cart, locale, { country, near });
       }),
     );
   },
@@ -161,9 +171,9 @@ export const cartService = {
     userId,
     items,
     locale,
-  }: CartModel.itemsBody &
-    LocaleModel.localeQuery &
-    CartKey & { organizationId: string }) {
+    country,
+    near,
+  }: CartModel.itemsBody & CartQuery & CartKey & { organizationId: string }) {
     return await catchConstraints(
       [CartFull],
       withTenant(organizationId, async (tx) => {
@@ -201,7 +211,10 @@ export const cartService = {
         await writeCartSelections(tx, {
           set: { cart, combine: "max", lines: kept },
         });
-        const merged = await readPricedCart(tx, cart, locale);
+        const merged = await readPricedCart(tx, cart, locale, {
+          country,
+          near,
+        });
         if (merged instanceof Error) {
           return merged;
         }

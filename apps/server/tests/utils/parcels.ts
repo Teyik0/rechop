@@ -20,6 +20,7 @@ import {
   createTestVariant,
   expectDefined,
   file,
+  FR_SHIPPING,
   LOCALE,
   named,
   payOrder,
@@ -79,6 +80,7 @@ export const openShop = async () => {
     locales: [LOCALE],
     defaultLocale: LOCALE,
     currency: "EUR",
+    shipping: FR_SHIPPING,
     prices: { shareWith: spiceWorldStoreId },
     stockPoolId: pool.id,
   });

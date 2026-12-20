@@ -42,13 +42,13 @@ import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
 import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
-import { storePricing } from "../price-lists/helpers/queries";
 import type { StorePricing } from "../price-lists/model";
 import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
 import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
+import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
 import { CHECKOUT_HOLD_MS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
@@ -148,7 +148,9 @@ export const orderService = {
   }) {
     const unavailable = await withTenant(
       organizationId,
-      (tx) => availableLocale(tx, locale),
+      async (tx) =>
+        (await availableLocale(tx, locale)) ??
+        (await countryRefusal(tx, storeId, shippingAddress)),
       SNAPSHOT,
     );
     if (unavailable) {
@@ -188,7 +190,7 @@ export const orderService = {
       const quoted = await withTenant(
         organizationId,
         async (tx) => {
-          const pricing = await storePricing(tx, storeId);
+          const pricing = await shippedPricing(tx, storeId, shippingAddress);
           if (pricing instanceof Error) {
             return pricing;
           }
@@ -262,6 +264,7 @@ export const orderService = {
             ]),
           SNAPSHOT,
         ),
+        locale,
       ),
       metadata: { orderId },
       expiresAt,
@@ -293,7 +296,12 @@ export const orderService = {
           [DiscountExhausted, DiscountHeld],
           withTenant(organizationId, async (tx) => {
             const replaced = await lockReplaced(tx, closed);
-            const pricing = await storePricing(tx, storeId, true);
+            const pricing = await shippedPricing(
+              tx,
+              storeId,
+              shippingAddress,
+              true,
+            );
             if (pricing instanceof Error) {
               return pricing;
             }
