@@ -87,12 +87,15 @@ export const openShop = async () => {
   expectDefined(store);
   await serveDomains(testDb, store.id, { add: [`${handle}.example.com`] });
   const shopper = await createShopper(testDb);
-  const customer = shopper.shopAt(originOf(`${handle}.example.com`));
+  const customer = await shopper.shopAt(
+    originOf(`${handle}.example.com`),
+    store.id,
+  );
   const place = async (
     items: { quantity: number; variantId: string }[],
     paid = true,
   ) => {
-    const { data, error } = await customer.orders.checkout.post({
+    const { data, error } = await customer.order({
       items,
       shippingAddress,
       locale: LOCALE,

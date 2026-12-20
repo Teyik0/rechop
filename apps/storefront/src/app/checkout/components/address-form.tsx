@@ -78,6 +78,7 @@ export function AddressForm({
   onCountry,
   pricing,
   saved: last,
+  storeId,
   expected,
 }: {
   countries: country[];
@@ -87,6 +88,7 @@ export function AddressForm({
   onCountry: (country: country) => void;
   pricing: boolean;
   saved: orderResult["shippingAddress"];
+  storeId: string;
   expected: { total: number; currency: orderResult["currency"] };
 }) {
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
@@ -117,18 +119,20 @@ export function AddressForm({
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
       setFailure(undefined);
-      const { data, error } = await api.account.cart.checkout.post({
-        shippingAddress: {
-          ...address,
-          postalCode: withPostalCode ? typedCode : "",
-          ...(line2 ? { line2 } : {}),
-          ...(withRegion && region ? { region } : {}),
-          country: shipped,
+      const { data, error } = await api.stores({ storeId }).checkout.post(
+        {
+          shippingAddress: {
+            ...address,
+            postalCode: withPostalCode ? typedCode : "",
+            ...(line2 ? { line2 } : {}),
+            ...(withRegion && region ? { region } : {}),
+            country: shipped,
+          },
+          expected,
+          ...(doubtful === typed && { addressConfirmed: true }),
         },
-        locale,
-        expected,
-        ...(doubtful === typed && { addressConfirmed: true }),
-      });
+        { query: { locale } },
+      );
       if (error) {
         const code = codeOf(error.value);
         if (code === "ADDRESS_UNCONFIRMED") {

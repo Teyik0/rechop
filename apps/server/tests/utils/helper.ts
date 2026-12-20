@@ -4,6 +4,8 @@ import { basename } from "node:path";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
+import type * as CartModel from "@rechop/server/modules/carts/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import type { productsRouter } from "@rechop/server/modules/products";
@@ -335,16 +337,67 @@ export const createMember = async (testDb: TestDatabase) => {
   return { cookie, organizationId, user };
 };
 
+type PlacedOrder = OrderModel.checkoutBody &
+  CartModel.itemsBody & { discountCode?: string; locale?: languageCode };
+
+export const shopperAt = async (
+  headers: Record<string, string>,
+  storeId: string,
+) => {
+  const [{ cartRouter }, { storeOrdersRouter }] = await Promise.all([
+    import("@rechop/server/modules/carts"),
+    import("@rechop/server/modules/orders"),
+  ]);
+  const { cart, checkout } = treaty<typeof cartRouter>(cartRouter, {
+    headers,
+  }).stores({ storeId });
+  const { orders } = treaty<typeof storeOrdersRouter>(storeOrdersRouter, {
+    headers,
+  }).stores({ storeId });
+  const replaceCartAndPay = async ({
+    items,
+    discountCode,
+    locale = LOCALE,
+    ...body
+  }: PlacedOrder) => {
+    const query = { locale };
+    const held = await cart.get({ query });
+    if (held.error) {
+      return held;
+    }
+    const filled = await cart.patch(
+      {
+        items: {
+          remove: held.data.lines.flatMap(({ id }) => id ?? []),
+          add: items,
+        },
+        discountCode: discountCode ?? null,
+      },
+      { query },
+    );
+    return filled.error ? filled : await checkout.post(body, { query });
+  };
+  let last: Promise<unknown> = Promise.resolve();
+  const placeAfter = async (previous: typeof last, body: PlacedOrder) => {
+    await Promise.allSettled([previous]);
+    return await replaceCartAndPay(body);
+  };
+  const order = (body: PlacedOrder) => {
+    const placed = placeAfter(last, body);
+    last = placed;
+    return placed;
+  };
+  return { cart, checkout, order, orders };
+};
+
 export const createShopper = async (testDb: TestDatabase) => {
-  const { ordersRouter } = await import("@rechop/server/modules/orders");
+  const { spiceWorldStoreId } = await import("../setup");
   const { userId, cookie } = await createSession(testDb, "customer");
-  const shopAt = (origin: string) => ({
+  const shopAt = async (origin: string, storeId: string) => ({
     userId,
-    orders: treaty(ordersRouter, {
-      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: origin },
-    }).orders,
+    ...(await shopperAt({ cookie, [PUBLIC_ORIGIN_HEADER]: origin }, storeId)),
   });
-  return { ...shopAt(shopOrigin), shopAt };
+  return { ...(await shopAt(shopOrigin, spiceWorldStoreId)), shopAt };
 };
 
 export type Shopper = Awaited<ReturnType<typeof createShopper>>;
@@ -981,10 +1034,16 @@ export const createSharedVariants = async (
   });
 };
 
-export const seenByStaff = <Order extends { fulfillments: object[] }>(
-  order: Order,
-): Order => ({
+export const seenByStaff = (
+  order: OrderModel.shopperOrder,
+  userId: string,
+): OrderModel.orderResult => ({
   ...order,
+  userId,
+  user: { id: userId, name: expect.any(String), email: expect.any(String) },
+  metadata: null,
+  stripeSessionId: expect.any(String),
+  stripePaymentIntentId: null,
   fulfillments: order.fulfillments.map((parcel) => ({
     ...parcel,
     location: { id: expect.any(String), name: expect.any(String) },
@@ -1458,11 +1517,17 @@ export const createShop = async (
   return data;
 };
 
-export const payOrder = async (order: {
-  id: string;
-  stripeSessionId: string | null;
-  totalAmount: number;
-}) => {
+export const sessionOf = async ({ db }: TestDatabase, orderId: string) => {
+  const order = await db.query.order.findFirst({
+    columns: { stripeSessionId: true },
+    where: { id: orderId },
+  });
+  expectDefined(order);
+  return order.stripeSessionId;
+};
+
+export const payOrder = async (order: { id: string; totalAmount: number }) => {
+  const { testDb } = await import("../setup");
   const [{ stripeClient }, { auth }] = await Promise.all([
     import("@rechop/server/lib/stripe"),
     import("@rechop/server/plugins/auth.plugin"),
@@ -1474,7 +1539,7 @@ export const payOrder = async (order: {
     data: {
       object: {
         mode: "payment",
-        id: order.stripeSessionId,
+        id: await sessionOf(testDb, order.id),
         metadata: { orderId: order.id },
         payment_status: "paid",
         payment_intent: `pi_${order.id}`,

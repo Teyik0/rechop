@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
@@ -29,6 +29,8 @@ import {
   createTestVariant,
   expectDefined,
   LOCALE,
+  mockStripe,
+  shippingAddress,
 } from "../utils/helper";
 import { serveDomains, SHOP_HOSTS } from "../utils/stores";
 
@@ -41,6 +43,9 @@ const app = aiRouter(
     .use(cartRouter),
 );
 
+const stripe = await mockStripe();
+afterAll(() => stripe.restore());
+
 await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
 
 const shopMcpResourceUrls = SHOP_HOSTS.map(shopMcpResource);
@@ -48,6 +53,7 @@ const [shopMcpResourceUrl, otherShopMcpResourceUrl] = shopMcpResourceUrls;
 expectDefined(shopMcpResourceUrl);
 expectDefined(otherShopMcpResourceUrl);
 const REDIRECT_URI = "http://localhost/cb";
+const HTTPS_URL = /^https:/u;
 const ENGLISH = "en" as const;
 const ENGLISH_SHOP_HOST = "localhost:4174";
 
@@ -324,6 +330,7 @@ describe.concurrent("shop MCP", () => {
       },
     });
     expect(result.tools.map(({ name }) => name).sort()).toEqual([
+      "checkout_cart",
       "get_cart",
       "get_product",
       "get_product_by_slug",
@@ -365,13 +372,89 @@ describe.concurrent("shop MCP", () => {
       lines: [{ variantId: variant.id, quantity: 2, addedBy: clientId }],
     });
 
-    const shopper = treaty(cartRouter, { headers: { cookie } });
+    const shopper = treaty(cartRouter, {
+      headers: {
+        cookie,
+        [PUBLIC_ORIGIN_HEADER]: new URL(shopMcpResourceUrl).origin,
+      },
+    });
     const { data } = await shopper
       .stores({ storeId: spiceWorldStoreId })
       .cart.get({
         query: { locale: LOCALE },
       });
     expect(data).toMatchObject({ lines: [{ addedBy: clientId }] });
+  });
+
+  test("lets an agent check out the cart, and leaves the payment to the customer", async () => {
+    const [{ cookie, token }, variant] = await Promise.all([
+      connectCustomer(),
+      createTestVariant(testDb, { price: 800 }),
+    ]);
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const response = await rpc(shopMcpResourceUrl, token, "tools/call", {
+        name,
+        arguments: { locale: LOCALE, ...args },
+      });
+      const { result } = (await response.json()) as {
+        result: { isError: boolean; content: [{ text: string }] };
+      };
+      return {
+        isError: result.isError,
+        body: JSON.parse(result.content[0].text),
+      };
+    };
+    const fill = () =>
+      call("update_cart", {
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
+      });
+    expect(await call("checkout_cart", { shippingAddress })).toMatchObject({
+      isError: true,
+      body: { code: "CART_EMPTY" },
+    });
+    expect((await fill()).isError).toBe(false);
+    expect(await call("checkout_cart", {})).toMatchObject({
+      isError: true,
+      body: { code: "SHIPPING_ADDRESS_REQUIRED" },
+    });
+
+    const first = await call("checkout_cart", { shippingAddress });
+    expect(first).toMatchObject({
+      isError: false,
+      body: {
+        checkoutUrl: expect.stringMatching(HTTPS_URL),
+        order: { status: "PENDING", shippingAddress },
+      },
+    });
+    const session = await auth.api.getSession({ headers: { cookie } });
+    expectDefined(session);
+    const shop = new URL(shopMcpResourceUrl).origin;
+    expect(stripe.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customer_email: session.user.email,
+        success_url: `${shop}/${LOCALE}/checkout/success`,
+        cancel_url: `${shop}/${LOCALE}/cart`,
+        metadata: expect.objectContaining({ orderId: first.body.order.id }),
+      }),
+    );
+
+    const again = await call("checkout_cart", {});
+    expect(again).toMatchObject({
+      isError: false,
+      body: { order: { status: "PENDING", shippingAddress } },
+    });
+  });
+
+  test("keeps the checkout from an agent that may only read", async () => {
+    const { token } = await connectCustomer("shop:read");
+    const refused = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "checkout_cart",
+      arguments: { locale: LOCALE, shippingAddress },
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get("www-authenticate")).toContain(
+      'error="insufficient_scope"',
+    );
   });
 
   test("serves each shop its own languages, on its own domain", async () => {

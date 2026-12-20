@@ -94,6 +94,14 @@ export class LocationLacksStock extends HTTPError.id(
   }
 }
 
+export class ShippingAddressRequired extends HTTPError.id(
+  "SHIPPING_ADDRESS_REQUIRED",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "This customer has no earlier order in this store: send the shippingAddress";
+}
+
 export class AddressNotFound extends HTTPError.id(
   "ADDRESS_NOT_FOUND",
   "Unprocessable Content",

@@ -3,14 +3,13 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import { userRouter } from "@rechop/server/modules/users";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 
 import { memberTable, userTable } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { spiceWorldStoreId, testDb } from "./setup";
 import { COMPROMISED_PASSWORD, lastEmailTo } from "./utils/auth-services";
 import {
   createSession,
@@ -19,6 +18,7 @@ import {
   mockStripe,
   randomLowerString,
   shopOrigin,
+  shopperAt,
   verifyEmail,
 } from "./utils/helper";
 
@@ -499,11 +499,12 @@ describe.concurrent("session freshness", () => {
 
   test("a banned customer loses access at once", async () => {
     const cookie = await createSessionCookie(testDb, "customer");
-    const api = treaty(ordersRouter, {
-      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-    });
+    const { orders } = await shopperAt(
+      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
     const query = { take: 1 };
-    expect((await api.orders.get({ query })).status).toBe(200);
+    expect((await orders.get({ query })).status).toBe(200);
     const session = await auth.api.getSession({ headers: { cookie } });
     expectDefined(session);
 
@@ -513,6 +514,6 @@ describe.concurrent("session freshness", () => {
       headers: { cookie: staff.cookie },
     });
 
-    expect((await api.orders.get({ query })).status).toBe(401);
+    expect((await orders.get({ query })).status).toBe(401);
   });
 });

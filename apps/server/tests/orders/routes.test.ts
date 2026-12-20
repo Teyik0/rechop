@@ -8,19 +8,20 @@ import type {
   FulfillmentStatus,
   OrderStatus,
 } from "@rechop/server/modules/orders/model";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { eq } from "drizzle-orm";
 
 import { imageTable, productTable } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   DOUBTFUL_STREET,
   OUTAGE_STREET,
   UNKNOWN_STREET,
 } from "../utils/address-validation";
 import {
+  createSession,
   createSessionCookie,
   createSharedVariants,
+  createShopper,
   createTestOrder,
   createTestUser,
   createTestVariant,
@@ -28,19 +29,16 @@ import {
   expectNoDrift,
   LOCALE,
   mockStripe,
+  payOrder,
   seenByStaff,
   shippingAddress,
   shopOrigin,
+  shopperAt,
 } from "../utils/helper";
 
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(ordersRouter, { headers });
-const user = treaty(ordersRouter, {
-  headers: {
-    cookie: await createSessionCookie(testDb, "customer"),
-    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-  },
-});
+const inFrench = { query: { locale: LOCALE } };
 
 describe.concurrent("orders routes", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -54,8 +52,11 @@ describe.concurrent("orders routes", () => {
   });
 
   test("returns the same order from checkout, getById, list and patch", async () => {
-    const variant = await createTestVariant(testDb);
-    const { data, status } = await user.orders.checkout.post({
+    const [variant, user] = await Promise.all([
+      createTestVariant(testDb),
+      createShopper(testDb),
+    ]);
+    const { data, status } = await user.order({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,
@@ -63,20 +64,22 @@ describe.concurrent("orders routes", () => {
     expect(status).toBe(201);
     expectDefined(data);
     const { order } = data;
+    const unpaid = await user.orders.get({ query: {} });
+    expect(unpaid.data).toEqual([]);
 
-    const [byId, list] = await Promise.all([
-      user.orders({ id: order.id }).get(),
-      user.orders.get({ query: { take: 100 } }),
+    const placedByStaff = await admin.orders({ id: order.id }).get();
+    expect(placedByStaff.data).toEqual(seenByStaff(order, user.userId));
+    await payOrder(order);
+    const paid = await user.orders.get({ query: {} });
+    expect(paid.data).toEqual([
+      {
+        ...order,
+        status: "PAID",
+        shipping: "PENDING",
+        paidAt: expect.any(Date),
+        updatedAt: expect.any(Date),
+      },
     ]);
-    expect(byId.data).toEqual(order);
-    expect(list.data).toContainEqual(order);
-
-    await orderService.handleOrderPaid(
-      order.stripeSessionId,
-      order.id,
-      null,
-      order.totalAmount,
-    );
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
     const { data: prepared } = await admin
@@ -88,7 +91,10 @@ describe.concurrent("orders routes", () => {
     expectDefined(prepared);
     const { data: seen } = await admin.orders({ id: order.id }).get();
     expectDefined(seen);
-    const staff = seenByStaff(order);
+    const staff = {
+      ...seenByStaff(order, user.userId),
+      stripePaymentIntentId: `pi_${order.id}`,
+    };
     expect(seen).toEqual({
       ...staff,
       status: "PAID",
@@ -145,15 +151,68 @@ describe.concurrent("orders routes", () => {
     },
   );
 
-  test("hides the orders of other users, except from admins", async () => {
-    const order = await createTestOrder(testDb, await createTestUser(testDb));
-    const hidden = await user.orders({ id: order.id }).get();
-    expect(hidden.error).toMatchObject({
-      status: 404,
-      value: { code: "ORDER_NOT_FOUND" },
+  test("keeps the merchant's orders to its members, even the customer's own", async () => {
+    const { userId, cookie } = await createSession(testDb, "customer");
+    const order = await createTestOrder(testDb, userId, "PAID");
+    const { orders } = treaty(ordersRouter, {
+      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
     });
+    const refused = await Promise.all([
+      orders.get({ query: {} }),
+      orders({ id: order.id }).get(),
+      orders.facets.get({ query: {} }),
+    ]);
+    expect(refused.map(({ status }) => status)).toEqual([403, 403, 403]);
     const visible = await admin.orders({ id: order.id }).get();
     expect(visible.data).toMatchObject({ id: order.id });
+  });
+
+  test("shows a customer their paid and refunded orders of the store, and nothing the merchant keeps", async () => {
+    const [shopper, other] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
+    ]);
+    const [paid, refunded] = await Promise.all([
+      createTestOrder(testDb, shopper.userId, "PAID"),
+      createTestOrder(testDb, shopper.userId, "REFUNDED"),
+      createTestOrder(testDb, shopper.userId, "PENDING"),
+      createTestOrder(testDb, shopper.userId, "CANCELLED"),
+      createTestOrder(testDb, other.userId, "PAID"),
+    ]);
+    const { data, response } = await shopper.orders.get({ query: {} });
+    expectDefined(data);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(data.map(({ id }) => id).sort()).toEqual(
+      [paid.id, refunded.id].sort(),
+    );
+    const [first] = data;
+    expectDefined(first);
+    for (const kept of [
+      "metadata",
+      "stripePaymentIntentId",
+      "stripeSessionId",
+      "user",
+      "userId",
+    ]) {
+      expect(first).not.toHaveProperty(kept);
+    }
+    expect(first.fulfillments[0]).not.toHaveProperty("location");
+    const page = await shopper.orders.get({ query: { skip: 1, take: 1 } });
+    expect(page.data).toEqual(data.slice(1));
+  });
+
+  test("shows a member who buys only their own orders", async () => {
+    const { cookie, userId } = await createSession(testDb);
+    const [own] = await Promise.all([
+      createTestOrder(testDb, userId, "PAID"),
+      createTestOrder(testDb, await createTestUser(testDb), "PAID"),
+    ]);
+    const { orders } = await shopperAt(
+      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
+    const { data } = await orders.get({ query: {} });
+    expect(data?.map(({ id }) => id)).toEqual([own.id]);
   });
 
   test("filters and pages the list", async () => {
@@ -191,7 +250,8 @@ describe.concurrent("orders routes", () => {
     expectDefined(small);
     expectDefined(large);
     const checkout = async (variantId: string) => {
-      const { data } = await user.orders.checkout.post({
+      const user = await createShopper(testDb);
+      const { data } = await user.order({
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,
@@ -204,12 +264,7 @@ describe.concurrent("orders routes", () => {
       checkout(large.id),
       createTestOrder(testDb, await createTestUser(testDb)),
     ]);
-    await orderService.handleOrderPaid(
-      second.stripeSessionId,
-      second.id,
-      null,
-      second.totalAmount,
-    );
+    await payOrder(second);
     const query = { inventoryId: small.inventoryId };
     const [all, paid, facets] = await Promise.all([
       admin.orders.get({ query: { ...query, take: 10 } }),
@@ -228,13 +283,12 @@ describe.concurrent("orders routes", () => {
     });
   });
 
-  test("filters the list by user for admins, and keeps customers to their own orders", async () => {
+  test("filters the list and the facets by user", async () => {
     const userId = await createTestUser(testDb);
     const order = await createTestOrder(testDb, userId);
     const query = { take: 10, userId };
-    const [byAdmin, byCustomer, facets] = await Promise.all([
+    const [byAdmin, facets] = await Promise.all([
       admin.orders.get({ query }),
-      user.orders.get({ query }),
       admin.orders.facets.get({ query: { userId } }),
     ]);
     expect(byAdmin.data).toMatchObject([{ id: order.id }]);
@@ -244,9 +298,6 @@ describe.concurrent("orders routes", () => {
       CANCELLED: 0,
       REFUNDED: 0,
     });
-    expect(byCustomer.data).not.toContainEqual(
-      expect.objectContaining({ id: order.id }),
-    );
   });
 
   test("returns ORDER_NOT_FOUND for a missing order", async () => {
@@ -265,12 +316,22 @@ describe.concurrent("orders routes", () => {
   });
 
   test("returns the typed problem for insufficient stock", async () => {
-    const variant = await createTestVariant(testDb, { stock: 1 });
-    const { error } = await user.orders.checkout.post({
-      items: [{ variantId: variant.id, quantity: 2 }],
+    const [variant, user, other] = await Promise.all([
+      createTestVariant(testDb, { stock: 2 }),
+      createShopper(testDb),
+      createShopper(testDb),
+    ]);
+    const filled = await user.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
+      inFrench,
+    );
+    expect(filled.error).toBeNull();
+    const taken = await other.order({
+      items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
-      locale: LOCALE,
     });
+    expect(taken.error).toBeNull();
+    const { error } = await user.checkout.post({ shippingAddress }, inFrench);
     expect(error).toMatchObject({
       status: 409,
       value: { code: "INSUFFICIENT_STOCK" },
@@ -278,30 +339,27 @@ describe.concurrent("orders routes", () => {
   });
 
   test("rejects invalid carts", async () => {
-    const { id: variantId } = await createTestVariant(testDb);
+    const [{ id: variantId }, user] = await Promise.all([
+      createTestVariant(testDb),
+      createShopper(testDb),
+    ]);
     const results = await Promise.all(
       [
-        [],
         [{ variantId, quantity: 0 }],
         [{ variantId, quantity: 1.5 }],
         [{ variantId: "nope", quantity: 1 }],
-        [
-          { variantId, quantity: 1 },
-          { variantId, quantity: 2 },
-        ],
-      ].map((items) =>
-        user.orders.checkout.post({ items, shippingAddress, locale: LOCALE }),
-      ),
+      ].map((add) => user.cart.patch({ items: { add } }, inFrench)),
     );
-    expect(results.map(({ status }) => status)).toEqual([
-      422, 422, 422, 422, 422,
-    ]);
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
+    const empty = await user.checkout.post({ shippingAddress }, inFrench);
+    expect(empty.error).toMatchObject({
+      status: 409,
+      value: { code: "CART_EMPTY" },
+    });
   });
 
   test("rejects a shipping address with an empty or oversized line", async () => {
-    const items = [
-      { variantId: (await createTestVariant(testDb)).id, quantity: 1 },
-    ];
+    const user = await createShopper(testDb);
     const results = await Promise.all(
       [
         { name: "x".repeat(201) },
@@ -313,11 +371,10 @@ describe.concurrent("orders routes", () => {
         { postalCode: "7".repeat(21) },
         { region: "x".repeat(201) },
       ].map((field) =>
-        user.orders.checkout.post({
-          items,
-          shippingAddress: { ...shippingAddress, ...field },
-          locale: LOCALE,
-        }),
+        user.checkout.post(
+          { shippingAddress: { ...shippingAddress, ...field } },
+          inFrench,
+        ),
       ),
     );
     expect(results.map(({ status }) => status)).toEqual([
@@ -356,7 +413,10 @@ describe.concurrent("orders routes", () => {
   });
 
   test("shows the first product image on the Stripe checkout", async () => {
-    const variant = await createTestVariant(testDb);
+    const [variant, user] = await Promise.all([
+      createTestVariant(testDb),
+      createShopper(testDb),
+    ]);
     const image = (position: number) => {
       const key = `${crypto.randomUUID()}-${position}`;
       return {
@@ -373,7 +433,7 @@ describe.concurrent("orders routes", () => {
     };
     const [second, first] = [image(1), image(0)];
     await testDb.db.insert(imageTable).values([second, first]);
-    const { error } = await user.orders.checkout.post({
+    const { error } = await user.order({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,
@@ -459,14 +519,6 @@ describe.concurrent("orders routes", () => {
     );
     expect(byEmailAndStatus.data).toMatchObject([{ id: refunded.id }]);
     expect(byName.data).toHaveLength(2);
-  });
-
-  test("searches only the orders of the customer", async () => {
-    const order = await createTestOrder(testDb, await createTestUser(testDb));
-    const { data } = await user.orders.get({
-      query: { take: 10, q: `${order.number}` },
-    });
-    expect(data).toEqual([]);
   });
 
   test("sums the orders of the search into status counts, revenue and work to do", async () => {
@@ -647,11 +699,6 @@ describe.concurrent("orders routes", () => {
     expect(results.map(({ status }) => status)).toEqual(new Array(6).fill(422));
   });
 
-  test("keeps the facets to admins", async () => {
-    const { status } = await user.orders.facets.get({ query: {} });
-    expect(status).toBe(403);
-  });
-
   test("rejects an empty or oversized search", async () => {
     const results = await Promise.all(
       ["", "x".repeat(101)].map((q) =>
@@ -670,10 +717,13 @@ describe.concurrent("orders routes", () => {
   });
 
   test("only ships to France", async () => {
-    const { id: variantId } = await createTestVariant(testDb);
+    const [{ id: variantId }, user] = await Promise.all([
+      createTestVariant(testDb),
+      createShopper(testDb),
+    ]);
     const results = await Promise.all(
       ["fr", "BE", "FRA"].map((country) =>
-        user.orders.checkout.post({
+        user.order({
           items: [{ variantId, quantity: 1 }],
           shippingAddress: { ...shippingAddress, country: country as "FR" },
           locale: LOCALE,
@@ -684,9 +734,12 @@ describe.concurrent("orders routes", () => {
   });
 
   test("refuses an address that does not exist and asks to confirm a doubtful one", async () => {
-    const { id: variantId } = await createTestVariant(testDb, { stock: 5 });
+    const [{ id: variantId }, user] = await Promise.all([
+      createTestVariant(testDb, { stock: 5 }),
+      createShopper(testDb),
+    ]);
     const checkout = (line1: string, addressConfirmed?: boolean) =>
-      user.orders.checkout.post({
+      user.order({
         items: [{ variantId, quantity: 1 }],
         shippingAddress: { ...shippingAddress, line1 },
         locale: LOCALE,
@@ -746,10 +799,16 @@ describe.concurrent("orders routes", () => {
   });
 
   test("requires a session", async () => {
-    const { status } = await treaty(ordersRouter).orders.get({
-      query: { take: 10 },
-    });
-    expect(status).toBe(401);
+    const guest = await shopperAt(
+      { [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
+    const refused = await Promise.all([
+      treaty(ordersRouter).orders.get({ query: { take: 10 } }),
+      guest.orders.get({ query: {} }),
+      guest.checkout.post({ shippingAddress }, inFrench),
+    ]);
+    expect(refused.map(({ status }) => status)).toEqual([401, 401, 401]);
   });
 });
 

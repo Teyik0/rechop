@@ -35,6 +35,7 @@ import {
   mockStripe,
   mockUtapi,
   randomLowerString,
+  sessionOf,
   shippingAddress,
   translated,
 } from "./utils/helper";
@@ -713,8 +714,8 @@ describe.concurrent("Inventory routes", () => {
     };
     const [, drawn] = await Promise.all([create("idle"), create("drawn")]);
     const product = await productDrawing(drawn.id);
-    const { orders } = await createShopper(testDb);
-    const checkout = await orders.checkout.post({
+    const shopper = await createShopper(testDb);
+    const checkout = await shopper.order({
       items: [{ variantId: product.variants[0]?.id ?? "", quantity: 2 }],
       shippingAddress,
       locale: LOCALE,
@@ -878,8 +879,8 @@ describe.concurrent("Inventory routes", () => {
     const variant = await createLinkedVariant(testDb, [
       { inventoryId: stock.id, quantityPerUnit: 1 },
     ]);
-    const { orders } = await createShopper(testDb);
-    const { data: checkout } = await orders.checkout.post({
+    const shopper = await createShopper(testDb);
+    const { data: checkout } = await shopper.order({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
       locale: LOCALE,
@@ -892,7 +893,10 @@ describe.concurrent("Inventory routes", () => {
     expect(reserved.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
     const { order } = checkout;
-    await orderService.cancelPending(order.stripeSessionId, order.id);
+    await orderService.cancelPending(
+      await sessionOf(testDb, order.id),
+      order.id,
+    );
     expect((await one.get()).data?.quantity).toBe(10);
     await productsApi.products({ id: variant.productId }).delete();
     expect((await one.delete()).status).toBe(200);
@@ -903,8 +907,8 @@ describe.concurrent("Inventory routes", () => {
     const variant = await createLinkedVariant(testDb, [
       { inventoryId: stock.id, quantityPerUnit: 1 },
     ]);
-    const { orders } = await createShopper(testDb);
-    const { data: checkout } = await orders.checkout.post({
+    const shopper = await createShopper(testDb);
+    const { data: checkout } = await shopper.order({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
       locale: LOCALE,
@@ -912,7 +916,7 @@ describe.concurrent("Inventory routes", () => {
     expectDefined(checkout);
     const { order } = checkout;
     await orderService.handleOrderPaid(
-      order.stripeSessionId,
+      await sessionOf(testDb, order.id),
       order.id,
       null,
       order.totalAmount,

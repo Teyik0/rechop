@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { originOf } from "@rechop/server/lib/hosts/origins";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
@@ -34,10 +36,13 @@ import {
   ownStock,
   randomLowerString,
   shippingAddress,
+  shopOrigin,
+  shopperAt,
   stockOf,
   translated,
 } from "../utils/helper";
 import { recordPurges } from "../utils/storefront";
+import { serveDomains } from "../utils/stores";
 
 await mockUtapi();
 const image = `${import.meta.dir}/../public/cumin.webp`;
@@ -117,9 +122,9 @@ describe.concurrent("Sales isolation", () => {
       foreignProduct(),
       createSessionCookie(testDb, "customer"),
     ]);
-    const { cart } = treaty(cartRouter, { headers: { cookie } }).stores({
-      storeId: spiceWorldStoreId,
-    });
+    const { cart } = treaty(cartRouter, {
+      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+    }).stores({ storeId: spiceWorldStoreId });
     const add = (id: string) =>
       cart.patch({ items: { add: [{ variantId: id, quantity: 1 }] } }, query);
     const quote = (id: string) =>
@@ -211,16 +216,16 @@ describe.concurrent("Sales isolation", () => {
   });
 
   test("numbers each store's orders on its own, without a gap under concurrent checkouts", async () => {
-    const [shopper, variant, { variantId, organizationId }, userId] =
+    const [shoppers, variant, { variantId, organizationId }, userId] =
       await Promise.all([
-        createShopper(testDb),
+        Promise.all(Array.from({ length: 6 }, () => createShopper(testDb))),
         createTestVariant(testDb, { stock: 10 }),
         foreignProduct(),
         createTestUser(testDb),
       ]);
     const placed = await Promise.all(
-      Array.from({ length: 6 }, () =>
-        shopper.orders.checkout.post({
+      shoppers.map((shopper) =>
+        shopper.order({
           items: [{ variantId: variant.id, quantity: 1 }],
           shippingAddress,
           locale: LOCALE,
@@ -278,24 +283,38 @@ describe.concurrent("Sales isolation", () => {
         variantId,
       }),
     ]);
-    const [list, one, otherStore, otherMerchant, nowhere] = await Promise.all([
-      shopper.orders.get({ query: {} }),
-      shopper.orders({ id: ours.id }).get(),
-      shopper.orders({ id: sister.id }).get(),
-      shopper.orders({ id: theirs.id }).get(),
-      treaty(ordersRouter, { headers: { cookie } }).orders.get({ query: {} }),
+    const host = `${handle}.example.com`;
+    await serveDomains(testDb, store.id, { add: [host] });
+    const listed = (orders: { id: string; storeId: string }[] | null) =>
+      orders?.map(({ id, storeId }) => ({ id, storeId }));
+    const [sisterShop, crossed, direct] = await Promise.all([
+      shopper.shopAt(originOf(host), store.id),
+      shopper.shopAt(shopOrigin, store.id),
+      shopperAt({ cookie }, spiceWorldStoreId),
     ]);
-    expect(list.data?.map(({ id, storeId }) => ({ id, storeId }))).toEqual([
+    const [here, there] = await Promise.all([
+      shopper.orders.get({ query: {} }),
+      sisterShop.orders.get({ query: {} }),
+    ]);
+    expect(theirs.status).toBe("PENDING");
+    expect(listed(here.data)).toEqual([
       { id: ours.id, storeId: spiceWorldStoreId },
     ]);
-    expect(one.data).toMatchObject({ id: ours.id, number: ours.number });
-    const notFound = { status: 404, value: { code: "ORDER_NOT_FOUND" } };
-    expect(otherStore.error).toMatchObject(notFound);
-    expect(otherMerchant.error).toMatchObject(notFound);
-    expect(nowhere.error).toMatchObject({
-      status: 403,
-      value: { code: "SHOP_ORIGIN_REQUIRED" },
-    });
+    expect(listed(there.data)).toEqual([{ id: sister.id, storeId: store.id }]);
+    const refusals = await Promise.all(
+      [crossed, direct].flatMap(({ cart, checkout, orders }) => [
+        orders.get({ query: {} }),
+        cart.get(query),
+        cart.patch({ discountCode: null }, query),
+        checkout.post({ shippingAddress }, query),
+      ]),
+    );
+    expect(refusals.map(({ error }) => error)).toMatchObject(
+      new Array(8).fill({
+        status: 403,
+        value: { code: "SHOP_ORIGIN_REQUIRED" },
+      }),
+    );
   });
 
   test("lets two merchants hand out the same discount code, once each", async () => {
@@ -345,9 +364,15 @@ describe.concurrent("Sales isolation", () => {
     });
     expect(refused).toBeNull();
     expectDefined(store);
-    const shop = treaty(cartRouter, { headers: { cookie } });
-    const here = shop.stores({ storeId: spiceWorldStoreId }).cart;
-    const there = shop.stores({ storeId: store.id }).cart;
+    const host = `${handle}.example.com`;
+    await serveDomains(testDb, store.id, { add: [host] });
+    const [{ cart: here }, { cart: there }] = await Promise.all([
+      shopperAt(
+        { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+        spiceWorldStoreId,
+      ),
+      shopperAt({ cookie, [PUBLIC_ORIGIN_HEADER]: originOf(host) }, store.id),
+    ]);
     const [added, alsoAdded] = await Promise.all([
       here.patch(
         { items: { add: [{ variantId: first.id, quantity: 1 }] } },
@@ -504,7 +529,7 @@ describe.concurrent("Sales isolation", () => {
     expect(coded.error).toBeNull();
     expectDefined(automatic.data);
     const { cart } = treaty(cartRouter, {
-      headers: { cookie: shopper },
+      headers: { cookie: shopper, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
     }).stores({ storeId: spiceWorldStoreId });
     const items = [{ variantId: variant.id, quantity: 1 }];
     const [quoted, redeemed] = await Promise.all([

@@ -371,8 +371,8 @@ describe.concurrent("Discount routes", () => {
     expectDefined(used);
     expectDefined(unused);
     const variant = await createTestVariant(testDb);
-    const { orders } = await createShopper(testDb);
-    const order = await orders.checkout.post({
+    const shopper = await createShopper(testDb);
+    const order = await shopper.order({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,
@@ -459,8 +459,8 @@ describe.concurrent("Discount routes", () => {
     });
     const { data: ended } = await api.discounts({ id: created.id }).get();
     expect(ended).toMatchObject({ version: 1, targets: [], state: "ended" });
-    const { orders } = await createShopper(testDb);
-    const order = await orders.checkout.post({
+    const shopper = await createShopper(testDb);
+    const order = await shopper.order({
       items: [{ variantId: (await createTestVariant(testDb)).id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,

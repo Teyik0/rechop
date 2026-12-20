@@ -529,6 +529,7 @@ export interface Delegation {
   agent: { id: string; via: "api-key" | "chat" | "mcp" };
   apiKeyScopes?: ReadonlySet<string>;
   organizationId?: string;
+  origin?: string;
   storeId?: string;
   user: User;
 }

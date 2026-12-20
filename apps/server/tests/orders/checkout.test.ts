@@ -47,6 +47,7 @@ import {
   placeStock,
   runBlocked,
   seenByStaff,
+  sessionOf,
   shippingAddress,
   stockOf as helperStockOf,
 } from "../utils/helper";
@@ -60,12 +61,10 @@ const catalog = treaty(productsRouter, { headers });
 
 describe.concurrent("Order checkout amounts and stock", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
-  let shopper: Awaited<ReturnType<typeof createShopper>>;
 
   beforeAll(async () => {
     expect(Bun.env.NODE_ENV).not.toBe("production");
     stripe = await mockStripe();
-    shopper = await createShopper(testDb);
   });
 
   afterAll(() => {
@@ -75,8 +74,30 @@ describe.concurrent("Order checkout amounts and stock", () => {
   const createVariant = (price: number, stock = 10) =>
     createTestVariant(testDb, { price, stock });
 
-  const tryCheckout = (items: { variantId: string; quantity: number }[]) =>
-    shopper.orders.checkout.post({ items, shippingAddress, locale: LOCALE });
+  const tryCheckout = async (
+    items: { variantId: string; quantity: number }[],
+  ) => {
+    const { order } = await createShopper(testDb);
+    return await order({ items, shippingAddress });
+  };
+
+  const checkoutTogether = async (
+    ...carts: { variantId: string; quantity: number }[][]
+  ) => {
+    const query = { query: { locale: LOCALE } };
+    const buyers = await Promise.all(
+      carts.map(async (add) => {
+        const buyer = await createShopper(testDb);
+        const { error } = await buyer.cart.patch({ items: { add } }, query);
+        expect(error).toBeNull();
+        return buyer;
+      }),
+    );
+    return () =>
+      Promise.all(
+        buyers.map(({ checkout: pay }) => pay.post({ shippingAddress }, query)),
+      );
+  };
 
   const checkout = async (...args: Parameters<typeof tryCheckout>) => {
     const { data } = await tryCheckout(...args);
@@ -130,8 +151,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
     ]);
     expect([await stockOf(a.id), await stockOf(b.id)]).toEqual([7, 9]);
     await Promise.all(
-      Array.from({ length: 3 }, () =>
-        orderService.cancelPending(order.stripeSessionId, order.id),
+      Array.from({ length: 3 }, async () =>
+        orderService.cancelPending(await sessionOf(testDb, order.id), order.id),
       ),
     );
     expect([await stockOf(a.id), await stockOf(b.id)]).toEqual([10, 10]);
@@ -141,12 +162,15 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
     await orderService.handleOrderPaid(
-      order.stripeSessionId,
+      await sessionOf(testDb, order.id),
       order.id,
       `pi_${order.id}`,
       order.totalAmount,
     );
-    await orderService.cancelPending(order.stripeSessionId, order.id);
+    await orderService.cancelPending(
+      await sessionOf(testDb, order.id),
+      order.id,
+    );
     expect(await stockOf(variant.id)).toBe(7);
   });
 
@@ -156,8 +180,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
       createShopper(testDb),
     ]);
     const variant = await createVariant(1000, 1);
-    const buy = ({ orders }: typeof back) =>
-      orders.checkout.post({
+    const buy = ({ order }: typeof back) =>
+      order({
         items: [{ variantId: variant.id, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,
@@ -183,11 +207,13 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const { data: again } = await buy(back);
     expectDefined(again);
     expect(await statusOf(left.order.id)).toBe("CANCELLED");
-    expect(stripe.statuses.get(left.order.stripeSessionId)).toBe("expired");
+    expect(stripe.statuses.get(await sessionOf(testDb, left.order.id))).toBe(
+      "expired",
+    );
     expect(await stockOf(variant.id)).toBe(0);
 
     await leave(again.order.id);
-    stripe.statuses.set(again.order.stripeSessionId, "complete");
+    stripe.statuses.set(await sessionOf(testDb, again.order.id), "complete");
     expect(await buy(back)).toMatchObject(short);
     expect(await statusOf(again.order.id)).toBe("PENDING");
     expect(await stockOf(variant.id)).toBe(0);
@@ -204,8 +230,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
       where: { productId: variant.productId, locale: LOCALE },
     });
     expectDefined(product);
-    const buy = ({ orders }: typeof back, quantity = 1) =>
-      orders.checkout.post({
+    const buy = ({ order }: typeof back, quantity = 1) =>
+      order({
         items: [{ variantId: variant.id, quantity }],
         shippingAddress,
         locale: LOCALE,
@@ -230,7 +256,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
       error: { value: { code: "STRIPE_UNAVAILABLE" } },
     });
     expect(await statusOfLeft()).toBe("PENDING");
-    expect(stripe.statuses.get(left.order.stripeSessionId)).toBe("open");
+    expect(stripe.statuses.get(await sessionOf(testDb, left.order.id))).toBe(
+      "open",
+    );
 
     stripe.beforeCreate.set(product.name, async () => {
       stripe.beforeCreate.delete(product.name);
@@ -249,9 +277,14 @@ describe.concurrent("Order checkout amounts and stock", () => {
       .status.patch({ status: "CANCELLED" });
     expect(error).toBeNull();
     expect(data).toMatchObject({ id: order.id, status: "CANCELLED" });
-    expect(stripe.expire).toHaveBeenCalledWith(order.stripeSessionId);
+    expect(stripe.expire).toHaveBeenCalledWith(
+      await sessionOf(testDb, order.id),
+    );
     // The webhook triggered by the expiration must not restore stock again
-    await orderService.cancelPending(order.stripeSessionId, order.id);
+    await orderService.cancelPending(
+      await sessionOf(testDb, order.id),
+      order.id,
+    );
     expect(await stockOf(variant.id)).toBe(10);
   });
 
@@ -271,20 +304,22 @@ describe.concurrent("Order checkout amounts and stock", () => {
   test("admin cancel of an already expired session does not expire it again", async () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
-    stripe.statuses.set(order.stripeSessionId, "expired");
+    stripe.statuses.set(await sessionOf(testDb, order.id), "expired");
     const { data, error } = await admin
       .orders({ id: order.id })
       .status.patch({ status: "CANCELLED" });
     expect(error).toBeNull();
     expect(data).toMatchObject({ status: "CANCELLED" });
-    expect(stripe.expire).not.toHaveBeenCalledWith(order.stripeSessionId);
+    expect(stripe.expire).not.toHaveBeenCalledWith(
+      await sessionOf(testDb, order.id),
+    );
     expect(await stockOf(variant.id)).toBe(10);
   });
 
   test("admin cancel is refused once the session is completed", async () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
-    stripe.statuses.set(order.stripeSessionId, "complete");
+    stripe.statuses.set(await sessionOf(testDb, order.id), "complete");
     expect(
       await admin
         .orders({ id: order.id })
@@ -302,8 +337,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
   test("admin cancel is refused when the session completes before it expires", async () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
-    stripe.beforeExpire.set(order.stripeSessionId, async () =>
-      stripe.statuses.set(order.stripeSessionId, "complete"),
+    const session = await sessionOf(testDb, order.id);
+    stripe.beforeExpire.set(session, async () =>
+      stripe.statuses.set(session, "complete"),
     );
     expect(
       await admin
@@ -319,8 +355,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
   test("admin cancel succeeds when the session expires before it is expired", async () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
-    stripe.beforeExpire.set(order.stripeSessionId, async () =>
-      stripe.statuses.set(order.stripeSessionId, "expired"),
+    const session = await sessionOf(testDb, order.id);
+    stripe.beforeExpire.set(session, async () =>
+      stripe.statuses.set(session, "expired"),
     );
     const { data, error } = await admin
       .orders({ id: order.id })
@@ -338,7 +375,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         { variantId: variant.id, quantity: 3 },
       ]);
       await orderService.handleOrderPaid(
-        order.stripeSessionId,
+        await sessionOf(testDb, order.id),
         order.id,
         null,
         order.totalAmount,
@@ -365,20 +402,29 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(
         await testDb.db.query.order.findFirst({ where: { id: order.id } }),
       ).toMatchObject({ status: "PAID" });
-      expect(stripe.expire).not.toHaveBeenCalledWith(order.stripeSessionId);
+      expect(stripe.expire).not.toHaveBeenCalledWith(
+        await sessionOf(testDb, order.id),
+      );
       expect(await stockOf(variant.id)).toBe(7);
     },
   );
 
   test("stores the items, the customer and the address with the order", async () => {
-    const variant = await createVariant(1000);
-    const { order } = await checkout([{ variantId: variant.id, quantity: 2 }]);
+    const [variant, shopper] = await Promise.all([
+      createVariant(1000),
+      createShopper(testDb),
+    ]);
+    const { data } = await shopper.order({
+      items: [{ variantId: variant.id, quantity: 2 }],
+      shippingAddress,
+    });
+    expectDefined(data);
+    const { order } = data;
     expect(order).toMatchObject({
       status: "PENDING",
       shipping: null,
       fulfillments: [{ status: "PENDING", items: [{ quantity: 2 }] }],
       shippingAddress,
-      user: { id: shopper.userId },
       items: [
         {
           variantId: variant.id,
@@ -390,7 +436,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     });
     const { data: read, error } = await admin.orders({ id: order.id }).get();
     expect(error).toBeNull();
-    expect(read).toEqual(seenByStaff(order));
+    expect(read).toEqual(seenByStaff(order, shopper.userId));
     // Stored as a JSON object, not as a JSON string
     const [row] = await testDb.db
       .select({ city: sql<string>`${orderTable.shippingAddress} ->> 'city'` })
@@ -431,26 +477,39 @@ describe.concurrent("Order checkout amounts and stock", () => {
   test("refuses insufficient stock and unavailable variants, and reserves nothing", async () => {
     const [enough, low, draft, archived] = await Promise.all([
       createVariant(1000, 5),
-      createVariant(1500, 1),
-      createTestVariant(testDb, { status: "DRAFT" }),
-      createTestVariant(testDb, { status: "ARCHIVED" }),
+      createVariant(1500, 3),
+      createVariant(1000),
+      createVariant(1000),
     ]);
-    const results = await Promise.all([
-      tryCheckout([
+    const pay = await checkoutTogether(
+      ...[low, draft, archived].map(({ id }) => [
         { variantId: enough.id, quantity: 3 },
-        { variantId: low.id, quantity: 3 },
+        { variantId: id, quantity: 3 },
       ]),
-      ...[crypto.randomUUID(), draft.id, archived.id].map((variantId) =>
-        tryCheckout([
-          { variantId: enough.id, quantity: 3 },
-          { variantId, quantity: 1 },
-        ]),
-      ),
-    ]);
-    expect(results).toMatchObject(
+    );
+    await checkout([{ variantId: low.id, quantity: 2 }]);
+    const hidden = await Promise.all(
+      (
+        [
+          ["DRAFT", draft],
+          ["ARCHIVED", archived],
+        ] as const
+      ).map(async ([status, { productId }]) => {
+        const { data: current } = await catalog
+          .products({ id: productId })
+          .get({ query: { locale: LOCALE } });
+        return await catalog
+          .products({ id: productId })
+          .patch(
+            { status },
+            { headers: { "x-version": current?.version ?? 0 } },
+          );
+      }),
+    );
+    expect(hidden.map(({ error }) => error)).toEqual([null, null]);
+    expect(await pay()).toMatchObject(
       [
         "INSUFFICIENT_STOCK",
-        "VARIANT_NOT_AVAILABLE",
         "VARIANT_NOT_AVAILABLE",
         "VARIANT_NOT_AVAILABLE",
       ].map((code) => ({ status: 409, error: { value: { code } } })),
@@ -460,11 +519,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
   test("never oversells a variant to concurrent checkouts", async () => {
     const variant = await createVariant(1000, 5);
-    const results = await Promise.all(
-      Array.from({ length: 4 }, () =>
-        tryCheckout([{ variantId: variant.id, quantity: 2 }]),
-      ),
+    const pay = await checkoutTogether(
+      ...Array.from({ length: 4 }, () => [
+        { variantId: variant.id, quantity: 2 },
+      ]),
     );
+    const results = await pay();
     expect(results.map(({ status }) => Number(status)).sort()).toEqual([
       201, 201, 409, 409,
     ]);
@@ -473,12 +533,13 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
   test("does not deadlock on carts listing the same variants in another order", async () => {
     const [a, b] = await Promise.all([createVariant(1000), createVariant(500)]);
-    const results = await Promise.all(
-      Array.from({ length: 6 }, (_, i) => {
+    const pay = await checkoutTogether(
+      ...Array.from({ length: 6 }, (_, i) => {
         const items = [a, b].map(({ id }) => ({ variantId: id, quantity: 1 }));
-        return tryCheckout(i % 2 ? items : items.reverse());
+        return i % 2 ? items : items.reverse();
       }),
     );
+    const results = await pay();
     expect(results.map(({ status }) => Number(status))).toEqual(
       Array.from({ length: 6 }, () => 201),
     );
@@ -515,7 +576,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     ).toMatchObject({ status: 404, code: "ORDER_NOT_FOUND" });
     expect(
       await orderService.handleOrderPaid(
-        order.stripeSessionId,
+        await sessionOf(testDb, order.id),
         order.id,
         "pi_paid",
         order.totalAmount,
@@ -539,7 +600,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const paid = async (quantity: number) => {
       const { order } = await checkout([{ variantId: variant.id, quantity }]);
       await orderService.handleOrderPaid(
-        order.stripeSessionId,
+        await sessionOf(testDb, order.id),
         order.id,
         `pi_${order.id}`,
         order.totalAmount,
@@ -619,6 +680,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
     "settles an order past its expiry whose %s webhook was lost when the stock runs short",
     async (session, settled, bought) => {
       const variant = await createVariant(1000, 1);
+      const pay = await checkoutTogether([
+        { variantId: variant.id, quantity: 1 },
+      ]);
       const { order } = await checkout([
         { variantId: variant.id, quantity: 1 },
       ]);
@@ -626,11 +690,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
         .update(orderTable)
         .set({ expiresAt: new Date(Date.now() - 1000) })
         .where(eq(orderTable.id, order.id));
-      stripe.statuses.set(order.stripeSessionId, session);
-      const result = await tryCheckout([
-        { variantId: variant.id, quantity: 1 },
-      ]);
-      expect(Number(result.status)).toBe(bought);
+      stripe.statuses.set(await sessionOf(testDb, order.id), session);
+      const [result] = await pay();
+      expect(Number(result?.status)).toBe(bought);
       expect(
         await testDb.db.query.order.findFirst({ where: { id: order.id } }),
       ).toMatchObject({ status: settled });
@@ -661,7 +723,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
       await refreshListing(tx, [variant.productId]);
     });
     expect(await stockOf(variant.id)).toBe(7);
-    await orderService.cancelPending(order.stripeSessionId, order.id);
+    await orderService.cancelPending(
+      await sessionOf(testDb, order.id),
+      order.id,
+    );
     expect(await stockOf(variant.id)).toBe(10);
   });
 
@@ -722,7 +787,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
           columns: { stockState: true, totalStock: true },
         });
       expect(await product()).toEqual({ stockState: "out", totalStock: 0 });
-      await orderService.cancelPending(order.stripeSessionId, order.id);
+      await orderService.cancelPending(
+        await sessionOf(testDb, order.id),
+        order.id,
+      );
       expect(await product()).toEqual({
         stockState: "in",
         totalStock: 700 * g,
@@ -742,7 +810,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
         await refreshPerUnit(tx, [small.inventoryId]);
         await refreshListing(tx, [small.productId]);
       });
-      await orderService.cancelPending(order.stripeSessionId, order.id);
+      await orderService.cancelPending(
+        await sessionOf(testDb, order.id),
+        order.id,
+      );
       expect(await stockOf(small.id)).toBe(1000 * g);
     });
 
@@ -750,15 +821,16 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const [small, large] = await sachets(500 * g);
       expectDefined(small);
       expectDefined(large);
-      const results = await Promise.all(
-        Array.from({ length: 4 }, (_, i) => {
+      const pay = await checkoutTogether(
+        ...Array.from({ length: 4 }, (_, i) => {
           const items = [small, large].map(({ id }) => ({
             variantId: id,
             quantity: 1,
           }));
-          return tryCheckout(i % 2 ? items : items.reverse());
+          return i % 2 ? items : items.reverse();
         }),
       );
+      const results = await pay();
       expect(results.map(({ status }) => Number(status)).sort()).toEqual([
         201, 409, 409, 409,
       ]);
@@ -808,7 +880,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
         await quantityOf(powder.id),
         await quantityOf(sachet.id),
       ]).toEqual([850 * g, 0]);
-      await orderService.cancelPending(order.stripeSessionId, order.id);
+      await orderService.cancelPending(
+        await sessionOf(testDb, order.id),
+        order.id,
+      );
       expect([
         await quantityOf(powder.id),
         await quantityOf(sachet.id),
@@ -827,17 +902,21 @@ describe.concurrent("Order checkout amounts and stock", () => {
         { variantId: variant.id, quantity: 3 },
       ]);
       expect(await quantityOf(bulk.id)).toBe(997_000_000_000);
-      await orderService.cancelPending(order.stripeSessionId, order.id);
+      await orderService.cancelPending(
+        await sessionOf(testDb, order.id),
+        order.id,
+      );
       expect(await quantityOf(bulk.id)).toBe(1_000_000_000_000);
     });
 
     test("never oversells the scarcest stock of a kit to concurrent checkouts", async () => {
       const { variant, powder, sachet } = await kit(2);
-      const results = await Promise.all(
-        Array.from({ length: 5 }, () =>
-          tryCheckout([{ variantId: variant.id, quantity: 1 }]),
-        ),
+      const pay = await checkoutTogether(
+        ...Array.from({ length: 5 }, () => [
+          { variantId: variant.id, quantity: 1 },
+        ]),
       );
+      const results = await pay();
       expect(results.map(({ status }) => Number(status)).sort()).toEqual([
         201, 201, 409, 409, 409,
       ]);
@@ -853,7 +932,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
         { variantId: variant.id, quantity: 50 },
       ]);
       expect(order.items).toHaveLength(1);
-      await orderService.cancelPending(order.stripeSessionId, order.id);
+      await orderService.cancelPending(
+        await sessionOf(testDb, order.id),
+        order.id,
+      );
       expect(
         await testDb.db.query.productListing.findFirst({
           where: { productId: variant.productId },
@@ -867,14 +949,15 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const bundle = await createLinkedVariant(testDb, [
         { inventoryId: component.inventoryId, quantityPerUnit: 2 },
       ]);
-      const purges = await recordPurges(() =>
-        Promise.all(
-          Array.from({ length: 6 }, (_, i) =>
-            checkout([
-              { variantId: i % 2 ? bundle.id : component.id, quantity: 1 },
-            ]),
-          ),
+      const purges = await recordPurges(
+        await checkoutTogether(
+          ...Array.from({ length: 6 }, (_, i) => [
+            { variantId: i % 2 ? bundle.id : component.id, quantity: 1 },
+          ]),
         ),
+      );
+      expect(purges.result.map(({ status }) => Number(status))).toEqual(
+        new Array(6).fill(201),
       );
       expect(await stockOf(component.id)).toBe(0);
       const products = await testDb.db.query.productListing.findMany({
@@ -918,12 +1001,14 @@ describe.concurrent("Order checkout amounts and stock", () => {
         }),
       ),
     );
-    await Promise.all(
-      Array.from({ length: 24 }, (_, i) =>
-        checkout([
-          { variantId: variants[i % variants.length]?.id ?? "", quantity: 1 },
-        ]),
-      ),
+    const pay = await checkoutTogether(
+      ...Array.from({ length: 24 }, (_, i) => [
+        { variantId: variants[i % variants.length]?.id ?? "", quantity: 1 },
+      ]),
+    );
+    const results = await pay();
+    expect(results.map(({ status }) => Number(status))).toEqual(
+      new Array(24).fill(201),
     );
     const stored = await testDb.db.query.productListing.findFirst({
       where: { productId: product.id },
@@ -997,13 +1082,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
         [100, 200, 300, 400, 500],
         [1, 2, 3, 4, 5],
       );
-      const results = await Promise.all(
-        variants.flatMap(({ id }) =>
-          Array.from({ length: 3 }, () =>
-            tryCheckout([{ variantId: id, quantity: 1 }]),
-          ),
+      const pay = await checkoutTogether(
+        ...variants.flatMap(({ id }) =>
+          Array.from({ length: 3 }, () => [{ variantId: id, quantity: 1 }]),
         ),
       );
+      const results = await pay();
       expect(results.filter(({ status }) => status === 201)).toHaveLength(12);
       expect(await listing(product.id)).toEqual({
         stockState: "low",
@@ -1026,11 +1110,17 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expectDefined(one);
       expectDefined(two);
       expectDefined(four);
-      const [, , { order }] = await Promise.all([
-        checkout([{ variantId: one.id, quantity: 1 }]),
-        checkout([{ variantId: one.id, quantity: 1 }]),
-        checkout([{ variantId: two.id, quantity: 1 }]),
+      const pay = await checkoutTogether(
+        [{ variantId: one.id, quantity: 1 }],
+        [{ variantId: one.id, quantity: 1 }],
+        [{ variantId: two.id, quantity: 1 }],
+      );
+      const placed = await pay();
+      expect(placed.map(({ status }) => Number(status))).toEqual([
+        201, 201, 201,
       ]);
+      const order = placed[2]?.data?.order;
+      expectDefined(order);
       const states = async () =>
         await Promise.all(
           [one, two, four].map(({ productId }) => listing(productId)),
@@ -1040,7 +1130,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
         { stockState: "in", totalStock: null, priceMin: 1000, priceMax: 1000 },
         { stockState: "out", totalStock: null, priceMin: 1000, priceMax: 1000 },
       ]);
-      await orderService.cancelPending(order.stripeSessionId, order.id);
+      await orderService.cancelPending(
+        await sessionOf(testDb, order.id),
+        order.id,
+      );
       expect(await states()).toMatchObject([
         { stockState: "in" },
         { stockState: "in" },
@@ -1062,7 +1155,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const attempts = variants.flatMap((variant) =>
         Array.from({ length: 2 }, () => variant),
       );
-      const [patched, ...results] = await Promise.all([
+      const pay = await checkoutTogether(
+        ...attempts.map(({ id }) => [{ variantId: id, quantity: 1 }]),
+      );
+      const [patched, results] = await Promise.all([
         catalog.products({ id: product.id }).patch(
           {
             variants: {
@@ -1074,9 +1170,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           },
           { headers: { "x-version": current.version } },
         ),
-        ...attempts.map(({ id }) =>
-          tryCheckout([{ variantId: id, quantity: 1 }]),
-        ),
+        pay(),
       ]);
       expect(patched).toMatchObject({ error: null, data: { id: product.id } });
       const sold = new Map<string, number>();
@@ -1121,11 +1215,17 @@ describe.concurrent("Order checkout amounts and stock", () => {
         priceMin: 100,
         priceMax: 900,
       });
+      const [session, pay] = await Promise.all([
+        sessionOf(testDb, first.id),
+        checkoutTogether(
+          [{ variantId: dear.id, quantity: 1 }],
+          [{ variantId: dear.id, quantity: 1 }],
+        ),
+      ]);
       await Promise.all([
-        orderService.cancelPending(first.stripeSessionId, first.id),
-        orderService.cancelPending(first.stripeSessionId, first.id),
-        tryCheckout([{ variantId: dear.id, quantity: 1 }]),
-        tryCheckout([{ variantId: dear.id, quantity: 1 }]),
+        orderService.cancelPending(session, first.id),
+        orderService.cancelPending(session, first.id),
+        pay(),
       ]);
       expect(await listing(product.id)).toEqual({
         stockState: "low",
@@ -1147,11 +1247,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
         variantId: id,
         quantity: 1,
       }));
-      const results = await Promise.all(
-        Array.from({ length: 10 }, (_, i) =>
-          tryCheckout(i % 2 ? items : items.toReversed()),
+      const pay = await checkoutTogether(
+        ...Array.from({ length: 10 }, (_, i) =>
+          i % 2 ? items : items.toReversed(),
         ),
       );
+      const results = await pay();
       expect(results.map(({ status }) => Number(status))).toEqual(
         Array.from({ length: 10 }, () => 201),
       );
@@ -1168,11 +1269,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
       });
       expectDefined(small);
       expectDefined(large);
-      const results = await Promise.all(
-        Array.from({ length: 4 }, () =>
-          tryCheckout([{ variantId: small.id, quantity: 1 }]),
-        ),
+      const pay = await checkoutTogether(
+        ...Array.from({ length: 4 }, () => [
+          { variantId: small.id, quantity: 1 },
+        ]),
       );
+      const results = await pay();
       expect(results.filter(({ status }) => status === 201)).toHaveLength(4);
       expect(await listing(small.productId)).toEqual({
         stockState: "low",
@@ -1229,14 +1331,15 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const races = await Promise.all(
         Array.from({ length: RACES }, async () => {
           const { productId, variantId } = await labelled();
-          const [bought] = await Promise.all([
-            tryCheckout([{ variantId, quantity: 1 }]),
+          const pay = await checkoutTogether([{ variantId, quantity: 1 }]);
+          const [[bought]] = await Promise.all([
+            pay(),
             catalog.products({ id: productId }).delete(),
           ]);
           const kept = await testDb.db.query.product.findFirst({
             where: { id: productId },
           });
-          return bought.error !== null || kept !== undefined;
+          return bought?.error !== null || kept !== undefined;
         }),
       );
       expect(races).toEqual(Array.from({ length: RACES }, () => true));
@@ -1247,8 +1350,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
         Array.from({ length: RACES }, async () => {
           const { productId, variantId, values } = await labelled();
           const version = await versionOf(productId);
-          const [bought, relabeled] = await Promise.all([
-            tryCheckout([{ variantId, quantity: 1 }]),
+          const pay = await checkoutTogether([{ variantId, quantity: 1 }]);
+          const [[bought], relabeled] = await Promise.all([
+            pay(),
             catalog.products({ id: productId }).patch(
               {
                 variants: {
@@ -1261,7 +1365,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
             ),
           ]);
           return (
-            bought.error !== null ||
+            bought?.error !== null ||
             relabeled.error !== null ||
             bought.data?.order.items[0]?.variantName === values[1]?.value
           );
@@ -1309,12 +1413,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
         ),
       );
       const version = await versionOf(component.productId);
+      const pay = await checkoutTogether(
+        ...bundles.map(({ id }) => [{ variantId: id, quantity: 1 }]),
+      );
       const [bought, patched] = await Promise.all([
-        Promise.all(
-          bundles.map((bundle) =>
-            tryCheckout([{ variantId: bundle.id, quantity: 1 }]),
-          ),
-        ),
+        pay(),
         catalog.products({ id: component.productId }).patch(
           {
             inventories: {

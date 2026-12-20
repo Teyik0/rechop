@@ -43,7 +43,7 @@ export class ShopOriginRequired extends HTTPError.id(
   "Forbidden",
 ) {
   override readonly detail =
-    "This request must come from the domain of a store";
+    "This request must come from a domain of this store";
 }
 
 export class StoreLocaleIsDefault extends HTTPError.id(

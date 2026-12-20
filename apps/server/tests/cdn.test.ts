@@ -38,6 +38,7 @@ import {
   named,
   ownStock,
   randomLowerString,
+  sessionOf,
   shippingAddress,
   translated,
 } from "./utils/helper";
@@ -812,7 +813,7 @@ describe.concurrent("storefront purges", () => {
 
   describe("purges after a stock move", () => {
     const buy = (variantId: string) =>
-      shopper.orders.checkout.post({
+      shopper.order({
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,
@@ -847,12 +848,13 @@ describe.concurrent("storefront purges", () => {
       const { data: bought } = await buy(variant.id);
       expectDefined(bought);
       const { order } = bought;
+      const sessionId = await sessionOf(testDb, order.id);
       const [first, again] = [
         await recordPurges(() =>
-          orderService.cancelPending(order.stripeSessionId, order.id),
+          orderService.cancelPending(sessionId, order.id),
         ),
         await recordPurges(() =>
-          orderService.cancelPending(order.stripeSessionId, order.id),
+          orderService.cancelPending(sessionId, order.id),
         ),
       ];
       expect(first.stale).toEqual([

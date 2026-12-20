@@ -3,8 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { cartRouter } from "@rechop/server/modules/carts";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
@@ -30,6 +28,7 @@ import {
   runBlocked,
   sentSlots,
   shippingAddress,
+  shopperAt,
   translated,
 } from "./utils/helper";
 import { serveDomains, shopPriceListId } from "./utils/stores";
@@ -216,9 +215,11 @@ describe.concurrent("Pack prices per store", () => {
           ],
         },
       ];
-      const { data: cart, error } = await treaty(cartRouter, { headers })
-        .stores({ storeId: shop.id })
-        .cart.patch({ items: { add: items } }, query);
+      const shopper = await shopperAt(headers, shop.id);
+      const { data: cart, error } = await shopper.cart.patch(
+        { items: { add: items } },
+        query,
+      );
       expect(error).toBeNull();
       expect(cart).toMatchObject({
         currency: shop.currency,
@@ -230,19 +231,16 @@ describe.concurrent("Pack prices per store", () => {
           },
         ],
       });
-      const { orders } = treaty(ordersRouter, { headers });
-      const { data: placed, error: refused } = await orders.checkout.post({
-        items,
-        shippingAddress,
-        locale: LOCALE,
-        expected: { total: cart?.totalAmount ?? 0, currency: shop.currency },
-      });
+      const { data: placed, error: refused } = await shopper.checkout.post(
+        {
+          shippingAddress,
+          expected: { total: cart?.totalAmount ?? 0, currency: shop.currency },
+        },
+        query,
+      );
       expect(refused).toBeNull();
-      const { data: order } = await orders({
-        id: placed?.order.id ?? "",
-      }).get();
-      const [line] = order?.items ?? [];
-      expect(order).toMatchObject({ currency: shop.currency });
+      const [line] = placed?.order.items ?? [];
+      expect(placed?.order).toMatchObject({ currency: shop.currency });
       expect(line).toMatchObject({ unitPrice: total, totalPrice: total * 2 });
       return line?.children.map(({ allocatedAmount }) => allocatedAmount);
     };

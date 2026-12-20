@@ -40,6 +40,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
+import type { languageCode } from "../locales/model";
 import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
 import type { StorePricing } from "../price-lists/model";
@@ -93,7 +94,6 @@ import {
 import { moveParcel } from "./helpers/move";
 import { nextOrderNumber } from "./helpers/number";
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
-import type { OrderScope } from "./helpers/queries";
 import {
   find,
   findMany,
@@ -131,6 +131,7 @@ export const orderService = {
     organizationId,
     storeId,
     userId,
+    email,
     ip,
     locale,
     items,
@@ -139,12 +140,17 @@ export const orderService = {
     discountCode,
     origin,
     expected,
-  }: OrderModel.checkoutBody & {
+  }: Pick<OrderModel.checkoutBody, "addressConfirmed" | "expected"> & {
+    discountCode?: string;
+    email: string;
+    ip?: string | null;
+    items: OrderModel.cartItem[];
+    locale: languageCode;
     organizationId: string;
+    origin: string;
+    shippingAddress: OrderModel.shippingAddress;
     storeId: string;
     userId: string;
-    ip?: string | null;
-    origin: string;
   }) {
     const unavailable = await withTenant(
       organizationId,
@@ -267,6 +273,7 @@ export const orderService = {
         locale,
       ),
       metadata: { orderId },
+      email,
       expiresAt,
       origin,
       locale,
@@ -679,7 +686,7 @@ export const orderService = {
     sortDir = "desc",
     organizationId,
     ...filters
-  }: OrderModel.getQuery & OrderScope) {
+  }: OrderModel.getQuery & { organizationId: string }) {
     const direction = sortDir === "asc" ? asc : desc;
     return await withTenant(
       organizationId,
@@ -883,16 +890,8 @@ export const orderService = {
   async getById({
     id,
     organizationId,
-    storeId,
-    userId,
-  }: uuidGuard & OrderScope) {
-    return (
-      (await findOwnOrder(organizationId, {
-        id,
-        ...(storeId && { storeId }),
-        ...(userId && { userId }),
-      })) ?? new OrderNotFound()
-    );
+  }: uuidGuard & { organizationId: string }) {
+    return (await findOwnOrder(organizationId, { id })) ?? new OrderNotFound();
   },
 
   async updateStatus({

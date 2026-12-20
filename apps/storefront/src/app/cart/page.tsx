@@ -7,7 +7,7 @@ import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 
-import { api } from "../../lib/api";
+import { api, shopHeaders } from "../../lib/api";
 import {
   CART_CHANGE,
   cartError,
@@ -48,9 +48,10 @@ export const route = defineRoute("/cart/")
     const country = chosenCountry(store, cookies[COUNTRY_COOKIE]?.value);
     const account = (async () => {
       const [cart, apps] = await Promise.all([
-        api
-          .stores({ storeId: store.id })
-          .cart.get({ headers: visitor, query: { country, locale } }),
+        api.stores({ storeId: store.id }).cart.get({
+          headers: { ...visitor, ...shopHeaders(site) },
+          query: { country, locale },
+        }),
         api.account.apps.get({ headers: visitor }),
       ]);
       if (cart.error?.status === 401) {

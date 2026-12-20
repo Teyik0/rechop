@@ -25,7 +25,6 @@ const app = new Elysia()
   .all("/shop/mcp", proxy)
   .all("/.well-known/*", proxy)
   .use(oauthPages({ signin: "/sign-in", consent: "/consent" }))
-  .get("/checkout/cancel", ({ redirect }) => redirect("/cart"))
   .use(revalidateRoute(env.PROXY_SECRET, revalidateTag))
   .use(
     await furin({

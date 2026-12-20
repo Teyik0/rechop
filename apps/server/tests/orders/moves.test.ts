@@ -731,11 +731,12 @@ describe.concurrent("Moving a parcel to another location", () => {
       parcelAt(split.data, shop.near).id,
       parcelAt(split.data, away).id,
     ]);
-    const { data: own } = await shop.customer.orders({ id: order.id }).get();
-    expect(own?.fulfillments).toMatchObject([
-      { status: "SHIPPED", location: null },
-      { status: "PENDING", location: null },
-      { status: "PENDING", location: null },
+    const { data: own } = await shop.customer.orders.get();
+    expect(own?.map(({ id }) => id)).toEqual([order.id]);
+    expect(own?.[0]?.fulfillments.map(({ status }) => status)).toEqual([
+      "SHIPPED",
+      "PENDING",
+      "PENDING",
     ]);
     await bring(order, parcelAt(split.data, away).id, "SHIPPED");
     const { data: last } = await move(
@@ -847,7 +848,7 @@ describe.concurrent("Moving a parcel to another location", () => {
       pepper.inventoryId,
       () => move(order, parcel.id, { locationId: shop.near.id }),
       () =>
-        shop.customer.orders.checkout.post({
+        shop.customer.order({
           items: [{ variantId: pepper.id, quantity: 1 }],
           shippingAddress,
           locale: LOCALE,

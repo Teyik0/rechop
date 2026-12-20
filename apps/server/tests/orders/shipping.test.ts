@@ -6,9 +6,7 @@ import {
   PUBLIC_ORIGIN_HEADER,
 } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
 import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -22,6 +20,7 @@ import { IRISH_STREET, UNKNOWN_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
   createShop,
+  createShopper,
   createTestCategory,
   expectDefined,
   expectNoDrift,
@@ -35,6 +34,7 @@ import {
   randomLowerString,
   runBlocked,
   shippingAddress,
+  shopperAt,
   translated,
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
@@ -82,19 +82,19 @@ const open = async (
       cookie: await createSessionCookie(testDb, "customer"),
       [PUBLIC_ORIGIN_HEADER]: originOf(host),
     };
-    const { orders } = treaty(ordersRouter, { headers: signedIn });
-    const carts = treaty(cartRouter, { headers: signedIn });
+    const shopper = await shopperAt(signedIn, id);
     return {
-      cart: carts.stores({ storeId: id }).cart,
+      ...shopper,
       pay: (country: StoreModel.country, expected?: number) =>
-        carts.account.cart.checkout.post({
-          shippingAddress: { ...shippingAddress, country },
-          locale: LOCALE,
-          ...(expected !== undefined && {
-            expected: { total: expected, currency: sold },
-          }),
-        }),
-      orders,
+        shopper.checkout.post(
+          {
+            shippingAddress: { ...shippingAddress, country },
+            ...(expected !== undefined && {
+              expected: { total: expected, currency: sold },
+            }),
+          },
+          { query },
+        ),
     };
   };
   return { id, host, customer };
@@ -209,6 +209,41 @@ describe.concurrent("Shipping per store and country", () => {
     );
     const { data } = await shopper.orders.get({ query: {} });
     expect(data).toEqual([]);
+  });
+
+  test("ships to the customer's last address in the store when none is given, never to one of a sister store", async () => {
+    const [shop, sister] = await Promise.all([open(), open()]);
+    const shopper = await createShopper(testDb);
+    const [here, there, { variantId }, sold] = await Promise.all([
+      shopper.shopAt(originOf(shop.host), shop.id),
+      shopper.shopAt(originOf(sister.host), sister.id),
+      sell(shop.id, 1000),
+      sell(sister.id, 1000),
+    ]);
+    const items = [{ variantId, quantity: 1 }];
+    const brussels = {
+      ...shippingAddress,
+      city: "Bruxelles",
+      country: "BE" as const,
+      postalCode: "1000",
+    };
+    const away = { items: [{ variantId: sold.variantId, quantity: 1 }] };
+    expect(
+      (await there.order({ ...away, shippingAddress: brussels })).error,
+    ).toBeNull();
+    expect(await here.order({ items })).toMatchObject(
+      refused(422, "SHIPPING_ADDRESS_REQUIRED"),
+    );
+    const first = await here.order({ items, shippingAddress });
+    expect(first.error).toBeNull();
+    expect(
+      (await there.order({ ...away, shippingAddress: brussels })).error,
+    ).toBeNull();
+    const again = await here.order({ items });
+    expect(again.data?.order).toMatchObject({
+      shippingAddress,
+      shippingAmount: 490,
+    });
   });
 
   test("prices a cart for the last address, then the country of the visitor, then the cheapest one", async () => {
@@ -409,12 +444,12 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("an address abroad that Google cannot place ships once confirmed", async () => {
     const shop = await open([{ country: "HK", amount: 2000 }]);
-    const [{ variantId }, { orders }] = await Promise.all([
+    const [{ variantId }, { order }] = await Promise.all([
       sell(shop.id, 1000),
       shop.customer(),
     ]);
     const buy = (addressConfirmed: boolean) =>
-      orders.checkout.post({
+      order({
         items: [{ variantId, quantity: 1 }],
         shippingAddress: {
           name: "Wing Chan",
@@ -432,12 +467,12 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("a country the store does not ship to is refused before its address is checked", async () => {
     const shop = await open();
-    const [{ variantId }, { orders }] = await Promise.all([
+    const [{ variantId }, { order }] = await Promise.all([
       sell(shop.id, 1000),
       shop.customer(),
     ]);
     expect(
-      await orders.checkout.post({
+      await order({
         items: [{ variantId, quantity: 1 }],
         shippingAddress: {
           name: "Wing Chan",
@@ -453,7 +488,7 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("a region reaches the order and the postal code of any country is accepted", async () => {
     const shop = await open([{ country: "IE", amount: 900 }]);
-    const [{ variantId }, { orders }] = await Promise.all([
+    const [{ variantId }, { order }] = await Promise.all([
       sell(shop.id, 1000),
       shop.customer(),
     ]);
@@ -465,7 +500,7 @@ describe.concurrent("Shipping per store and country", () => {
       postalCode: "D02 AF30",
       country: "IE" as const,
     };
-    const { data, error } = await orders.checkout.post({
+    const { data, error } = await order({
       items: [{ variantId, quantity: 1 }],
       shippingAddress: address,
       locale: LOCALE,

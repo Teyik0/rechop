@@ -10,7 +10,6 @@ import {
   visitorHeaders,
 } from "../../lib/shipping";
 import { m } from "../../paraglide/messages";
-import { LISTED } from "../account/components/orders";
 import { Checkout } from "./components/checkout";
 
 export const route = defineRoute("/checkout/")
@@ -24,9 +23,11 @@ export const route = defineRoute("/checkout/")
       throw error;
     }
     const visitor = visitorHeaders(headers);
+    const shop = api.stores({ storeId: store.id });
+    const asShopper = { ...visitor, ...shopHeaders(site) };
     const [cart, session] = await Promise.all([
-      api.stores({ storeId: store.id }).cart.get({
-        headers: visitor,
+      shop.cart.get({
+        headers: asShopper,
         query: {
           country: chosenCountry(store, cookie[COUNTRY_COOKIE]?.value),
           locale,
@@ -46,9 +47,9 @@ export const route = defineRoute("/checkout/")
     if (cart.data.blockedBy) {
       throw redirect(`/${locale}/cart`);
     }
-    const last = await api.orders.get({
-      query: { status: LISTED, take: 1, userId: session.data?.user.id ?? "" },
-      headers: { ...visitor, ...shopHeaders(site) },
+    const last = await shop.orders.get({
+      query: { take: 1 },
+      headers: asShopper,
     });
     if (last.error) {
       log.warn("The last address could not be read", {

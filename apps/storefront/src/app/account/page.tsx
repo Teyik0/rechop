@@ -1,6 +1,6 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
-import { defer, defineRoute } from "@teyik0/furin";
+import { defer, defineRoute, notFound } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useActionState, useEffect, useState } from "react";
@@ -11,7 +11,7 @@ import { formatMonth } from "../../lib/format";
 import { btn } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Assistants } from "./components/assistants";
-import { LISTED, Orders, PAGE } from "./components/orders";
+import { Orders, PAGE } from "./components/orders";
 import { Profile } from "./components/profile";
 import { Deferred, Failure, Section } from "./components/row";
 import { Security } from "./components/security";
@@ -20,10 +20,20 @@ export const route = defineRoute("/account/")
   .config({ mode: "ssr" })
   .loader(async ({ headers, locale, redirect, site }) => {
     const cookie = { cookie: headers.cookie ?? "" };
-    const session = await authClient.getSession({
-      query: { disableCookieCache: true },
-      fetchOptions: { headers: cookie },
-    });
+    const [session, store] = await Promise.all([
+      authClient.getSession({
+        query: { disableCookieCache: true },
+        fetchOptions: { headers: cookie },
+      }),
+      api.stores.host({ host: site }).get(),
+    ]);
+    if (store.error) {
+      if (store.error.status === 404) {
+        notFound();
+      }
+      throw store.error;
+    }
+    const { id: storeId } = store.data;
     if (session.error) {
       throw new Error(session.error.message);
     }
@@ -32,8 +42,8 @@ export const route = defineRoute("/account/")
     }
     const { user } = session.data;
     const orders = (async () => {
-      const { data, error } = await api.orders.get({
-        query: { status: LISTED, take: PAGE, userId: user.id },
+      const { data, error } = await api.stores({ storeId }).orders.get({
+        query: { take: PAGE },
         headers: { ...cookie, ...shopHeaders(site) },
       });
       if (error) {
@@ -79,6 +89,7 @@ export const route = defineRoute("/account/")
       mcpUrl: shopMcpResource(site),
       orders,
       security,
+      storeId,
       user,
     });
   })
@@ -89,66 +100,77 @@ export const route = defineRoute("/account/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ apps, current, hasPassword, mcpUrl, orders, security, user }) => (
-    <>
-      <Hero
-        aside={<SignOut />}
-        title={
-          <ParaglideMessage
-            inputs={{ name: user.name }}
-            markup={{ em: ({ children }) => <em>{children}</em> }}
-            message={m.account_greeting}
-          />
-        }
-      >
-        <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
-          <span>
-            {m.account_customer_since({ month: formatMonth(user.createdAt) })}
-          </span>
-          <span
-            className="text-sm font-normal tracking-normal normal-case"
-            translate="no"
-          >
-            {user.email}
-          </span>
-        </p>
-      </Hero>
-      <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
-        <Rail />
-        <div className="grid gap-22">
-          <Section id="orders" title={m.account_section_orders()}>
-            <Deferred resolve={orders}>
-              {(list) => <Orders orders={list} userId={user.id} />}
-            </Deferred>
-          </Section>
-          <Section id="profile" title={m.account_section_profile()}>
-            <Profile
-              email={user.email}
-              emailVerified={user.emailVerified}
-              hasPassword={hasPassword}
-              name={user.name}
+  .page(
+    ({
+      apps,
+      current,
+      hasPassword,
+      mcpUrl,
+      orders,
+      security,
+      storeId,
+      user,
+    }) => (
+      <>
+        <Hero
+          aside={<SignOut />}
+          title={
+            <ParaglideMessage
+              inputs={{ name: user.name }}
+              markup={{ em: ({ children }) => <em>{children}</em> }}
+              message={m.account_greeting}
             />
-          </Section>
-          <Section id="security" title={m.account_section_security()}>
-            <Deferred resolve={security}>
-              {({ passkeys, sessions }) => (
-                <Security
-                  current={current}
-                  passkeys={passkeys}
-                  sessions={sessions}
-                />
-              )}
-            </Deferred>
-          </Section>
-          <Section id="assistants" title={m.account_section_assistants()}>
-            <Deferred resolve={apps}>
-              {(list) => <Assistants apps={list} mcpUrl={mcpUrl} />}
-            </Deferred>
-          </Section>
+          }
+        >
+          <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
+            <span>
+              {m.account_customer_since({ month: formatMonth(user.createdAt) })}
+            </span>
+            <span
+              className="text-sm font-normal tracking-normal normal-case"
+              translate="no"
+            >
+              {user.email}
+            </span>
+          </p>
+        </Hero>
+        <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
+          <Rail />
+          <div className="grid gap-22">
+            <Section id="orders" title={m.account_section_orders()}>
+              <Deferred resolve={orders}>
+                {(list) => <Orders orders={list} storeId={storeId} />}
+              </Deferred>
+            </Section>
+            <Section id="profile" title={m.account_section_profile()}>
+              <Profile
+                email={user.email}
+                emailVerified={user.emailVerified}
+                hasPassword={hasPassword}
+                name={user.name}
+              />
+            </Section>
+            <Section id="security" title={m.account_section_security()}>
+              <Deferred resolve={security}>
+                {({ passkeys, sessions }) => (
+                  <Security
+                    current={current}
+                    passkeys={passkeys}
+                    sessions={sessions}
+                  />
+                )}
+              </Deferred>
+            </Section>
+            <Section id="assistants" title={m.account_section_assistants()}>
+              <Deferred resolve={apps}>
+                {(list) => <Assistants apps={list} mcpUrl={mcpUrl} />}
+              </Deferred>
+            </Section>
+          </div>
         </div>
-      </div>
-    </>
-  ));
+      </>
+    ),
+  );
 
 const SECTIONS = [
   ["orders", m.account_section_orders],

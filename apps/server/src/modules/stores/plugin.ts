@@ -1,5 +1,8 @@
 import { storeOfOrigin } from "@rechop/server/lib/hosts";
-import { requestOrigin } from "@rechop/server/plugins/auth.plugin";
+import {
+  delegatedUsers,
+  requestOrigin,
+} from "@rechop/server/plugins/auth.plugin";
 import { Elysia } from "elysia";
 
 import { localeCode } from "../locales/model";
@@ -36,16 +39,15 @@ export const storePlugin = new Elysia({
         : new StoreLocaleNotServed();
     },
   },
-  shopperStore: {
-    async derive({ request }) {
-      return { shopper: await storeOfOrigin(await requestOrigin(request)) };
-    },
-  },
-  originStore: {
-    async derive({ request }) {
-      const origin = await requestOrigin(request);
+  shopper: {
+    params: storeParams,
+    async derive({ params, request }) {
+      const origin =
+        delegatedUsers.get(request)?.origin ?? (await requestOrigin(request));
       const shop = await storeOfOrigin(origin);
-      return shop ? { shop: { ...shop, origin } } : new ShopOriginRequired();
+      return shop?.id === params.storeId
+        ? { origin }
+        : new ShopOriginRequired();
     },
   },
 });

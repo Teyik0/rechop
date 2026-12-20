@@ -7,12 +7,7 @@ import {
 } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { MAX_QUANTITY } from "../orders/constants";
-import {
-  cartItem,
-  checkoutBody as orderCheckoutBody,
-  checkoutItems,
-  distinctChoices,
-} from "../orders/model";
+import { cartItem, checkoutItems, distinctChoices } from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid } from "../shared";
 import { country, shippingRate } from "../stores/model";
@@ -75,13 +70,6 @@ export type cartQuery = UnwrapSchema<typeof cartQuery>;
 
 export const itemsBody = t.ObjectClosed({ items: checkoutItems });
 export type itemsBody = UnwrapSchema<typeof itemsBody>;
-
-export const checkoutBody = t.Pick(
-  orderCheckoutBody,
-  ["shippingAddress", "addressConfirmed", "locale", "expected"],
-  { additionalProperties: false },
-);
-export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
 export const LineIssue = t.Union([
   t.Literal("UNAVAILABLE"),

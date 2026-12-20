@@ -209,15 +209,14 @@ describe.concurrent("Variants sold only inside packs", () => {
     expectDefined(cheap);
     const box = await pack([small.id, large.id, cheap.id]);
     const buyer = await createShopper(testDb);
-    const { data: order, error } = await buyer.orders.checkout.post({
+    const { data: order, error } = await buyer.order({
       items: [{ variantId: box.variant.id, quantity: 2 }],
       shippingAddress,
       locale: LOCALE,
     });
     expect(error).toBeNull();
     expectDefined(order);
-    const { data: placed } = await buyer.orders({ id: order.order.id }).get();
-    const [line] = placed?.items ?? [];
+    const [line] = order.order.items;
     expect(line?.totalPrice).toBe(3000);
     expect(
       line?.children.map(({ variantId, unitPrice, allocatedAmount }) => ({
@@ -256,16 +255,15 @@ describe.concurrent("Variants sold only inside packs", () => {
         );
       expect(sold).toBeNull();
       const buyer = await createShopper(testDb);
-      const { data: order, error } = await buyer.orders.checkout.post({
+      const { data: order, error } = await buyer.order({
         items: [{ variantId: draft.variant.id, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,
       });
       expect(error).toBeNull();
       expectDefined(order);
-      const { data: placed } = await buyer.orders({ id: order.order.id }).get();
       expect(
-        placed?.items[0]?.children.map(
+        order.order.items[0]?.children.map(
           ({ allocatedAmount }) => allocatedAmount,
         ),
       ).toEqual([500, 1000, 0]);

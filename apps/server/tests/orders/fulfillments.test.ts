@@ -150,14 +150,17 @@ describe.concurrent("Parcels of an order", () => {
       shipping: "SHIPPED",
     });
 
-    const { data: own } = await customer.orders({ id: order.id }).get();
-    expect(own).toMatchObject({
-      shipping: "SHIPPED",
-      fulfillments: [
-        { location: null, status: "SHIPPED", trackingNumber: "6A123" },
-        { location: null, status: "SHIPPED", trackingNumber: "6A123" },
-      ],
-    });
+    const { data: own } = await customer.orders.get();
+    expect(own).toMatchObject([
+      {
+        id: order.id,
+        shipping: "SHIPPED",
+        fulfillments: [
+          { status: "SHIPPED", trackingNumber: "6A123" },
+          { status: "SHIPPED", trackingNumber: "6A123" },
+        ],
+      },
+    ]);
   });
 
   test("a line split between two locations is shared out between the parcels", async () => {
@@ -651,19 +654,18 @@ describe.concurrent("Parcels of an order", () => {
   });
 
   test("never tells a customer where an order leaves from, even through a filter", async () => {
-    const { customer, far, near, order } = await splitOrder();
-    const lists = await Promise.all(
-      [near.id, far.id, Bun.randomUUIDv7()].map((locationId) =>
-        customer.orders.get({ query: { locationId } }),
-      ),
-    );
-    for (const { data } of lists) {
-      expect(data?.map(({ id }) => id)).toEqual([order.id]);
-      expect(data?.[0]?.fulfillments.map(({ location }) => location)).toEqual([
-        null,
-        null,
-      ]);
+    const { customer, near, order } = await splitOrder();
+    const query = { locationId: near.id, take: 10 };
+    const [listed, filtered] = await Promise.all([
+      customer.orders.get(),
+      customer.orders.get({ query }),
+    ]);
+    expect(listed.data?.map(({ id }) => id)).toEqual([order.id]);
+    expect(listed.data?.[0]?.fulfillments).toHaveLength(2);
+    for (const parcel of listed.data?.[0]?.fulfillments ?? []) {
+      expect(parcel).not.toHaveProperty("location");
     }
+    expect(filtered.status).toBe(422);
   });
 
   test("keeps the steps of a parcel to the members, each merchant to its own", async () => {
