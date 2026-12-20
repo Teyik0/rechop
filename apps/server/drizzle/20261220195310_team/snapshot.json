@@ -1,0 +1,152 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "3a84992e-d524-45e7-b29e-0a33a0714b70",
+  "prevIds": [
+    "d1308349-58e6-401a-a2a3-fda80ddce0c4"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "MemberRole"
+      ],
+      "writes": [
+        "s|enum|public.MemberRole",
+        "n|enum|public.MemberRole",
+        "e|enum|public.MemberRole",
+        "n|type|public.MemberRole"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invitation",
+        "role"
+      ],
+      "writes": [
+        "s|colprop|public.invitation.role.notNull",
+        "s|colprop|public.invitation.role.type",
+        "s|colprop|public.invitation.role.default"
+      ],
+      "reads": [
+        "n|tbl|public.invitation",
+        "n|sch|public",
+        "n|col|public.invitation.role",
+        "n|enum|public.MemberRole"
+      ],
+      "sqlHash": "33e77bf177feb078"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "member",
+        "role"
+      ],
+      "writes": [
+        "s|colprop|public.member.role.type",
+        "s|colprop|public.member.role.default"
+      ],
+      "reads": [
+        "n|tbl|public.member",
+        "n|sch|public",
+        "n|col|public.member.role",
+        "n|enum|public.MemberRole"
+      ],
+      "sqlHash": "01e90b0a9aefa308"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "invitation",
+        "invitation_pending_key"
+      ],
+      "writes": [
+        "s|idx|public.invitation_pending_key",
+        "n|idx|public.invitation_pending_key",
+        "e|idx|public.invitation_pending_key",
+        "n|rel|public.invitation_pending_key"
+      ],
+      "reads": [
+        "n|tbl|public.invitation",
+        "n|sch|public",
+        "n|col|public.invitation.organizationId",
+        "n|col|public.invitation.email"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "MemberRole",
+        "values": [
+          "owner",
+          "member"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invitation",
+        "name": "invitation_pending_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"status\" = 'pending'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"invitation\",\"role\"]",
+      "set": {
+        "type": "MemberRole",
+        "typeSchema": "public",
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"member\",\"role\"]",
+      "set": {
+        "type": "MemberRole",
+        "typeSchema": "public"
+      }
+    }
+  ]
+}

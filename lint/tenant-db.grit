@@ -5,6 +5,7 @@ pattern platform_table() {
     `accountTable`,
     `apikeyTable`,
     `discountAttemptTable`,
+    `invitationTable`,
     `memberTable`,
     `oauthAccessTokenTable`,
     `oauthClientTable`,
@@ -13,6 +14,7 @@ pattern platform_table() {
     `organizationTable`,
     `passkeyTable`,
     `sessionTable`,
+    `twoFactorTable`,
     `userTable`
   }
 }
@@ -42,6 +44,7 @@ or {
   },
   `db.$counter($table)` as $call where {
     $counter <: r"\$count",
+    $table <: not r"(?s).*,.*",
     $table <: not platform_table(),
     register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
   },

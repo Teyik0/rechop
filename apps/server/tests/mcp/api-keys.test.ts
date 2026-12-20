@@ -6,9 +6,9 @@ import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
 import { accountRouter, userRouter } from "@rechop/server/modules/users";
 import { auth } from "@rechop/server/plugins/auth.plugin";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { memberTable, userTable } from "../../drizzle/schema";
+import { userTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSession,
@@ -51,11 +51,13 @@ const createKey = async (
 };
 
 const listKeys = async (cookie: string) => {
-  const { data, error } = await keys(cookie).get();
+  const { data, error } = await treaty(organizationRouter, {
+    headers: { cookie },
+  }).organization.team.get();
   if (error) {
     throw new Error(JSON.stringify(error.value));
   }
-  return data.keys;
+  return data.apiKeys;
 };
 
 const authRequest = (cookie: string, path: string, body: unknown) =>
@@ -147,56 +149,35 @@ describe.concurrent("API keys", () => {
     });
   });
 
-  test("an admin manages the keys, a plain member only reads them", async () => {
-    const [owner, admin, member] = await Promise.all([
+  test("an owner manages the keys, a member only reads them", async () => {
+    const [owner, member] = await Promise.all([
       createKey(),
-      createSession(testDb, "customer", { twoFactor: true }),
       createSession(testDb, "customer", { twoFactor: true }),
     ]);
     const { organizationId } = owner;
-    await Promise.all(
-      (
-        [
-          [admin, "admin"],
-          [member, "member"],
-        ] as const
-      ).map(async ([colleague, role]) => {
-        await auth.api.addMember({
-          body: { userId: colleague.userId, organizationId, role },
-        });
-        await auth.api.setActiveOrganization({
-          body: { organizationId },
-          headers: new Headers({ cookie: colleague.cookie }),
-        });
-      }),
-    );
-    const body = {
-      name: "agent",
-      scopes: ["mcp:read" as const],
-      expiresInDays: 30,
-    };
+    await auth.api.addMember({
+      body: { userId: member.userId, organizationId, role: "member" },
+    });
+    await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: new Headers({ cookie: member.cookie }),
+    });
     const asMember = keys(member.cookie);
 
     const [listed, created, rolled, deleted] = await Promise.all([
-      asMember.get(),
-      asMember.post(body),
+      listKeys(member.cookie),
+      asMember.post({ name: "agent", scopes: ["mcp:read"], expiresInDays: 30 }),
       asMember({ id: owner.id }).roll.post(),
       asMember({ id: owner.id }).delete(),
     ]);
-    const byAdmin = await keys(admin.cookie).post(body);
 
-    expect(listed.data).toMatchObject({
-      organization: { id: organizationId },
-      canManage: false,
-    });
-    expect(listed.data?.keys.map(({ id }) => id)).toEqual([owner.id]);
+    expect(listed.map(({ id }) => id)).toEqual([owner.id]);
     for (const { error } of [created, rolled, deleted]) {
       expect(error).toMatchObject({
         status: 403,
         value: { code: "API_KEY_ROLE_REQUIRED" },
       });
     }
-    expect(byAdmin.data?.key).toMatch(API_KEY);
     expect((await listUsers(owner.key)).status).toBe(200);
   });
 
@@ -217,10 +198,6 @@ describe.concurrent("API keys", () => {
       }),
     ]);
     expect(other.map(({ id }) => id)).toEqual([theirs.id]);
-    expect((await keys(mine.cookie).get()).data).toMatchObject({
-      organization: { id: mine.organizationId },
-      canManage: true,
-    });
   });
 
   test("a read-only key reads but cannot write", async () => {
@@ -286,30 +263,14 @@ describe.concurrent("API keys", () => {
     ]);
   });
 
-  test("stops a key once its creator loses two-factor or leaves the organization", async () => {
-    const [lost, left] = await Promise.all([createKey(), createKey()]);
-    await Promise.all([
-      testDb.db
-        .update(userTable)
-        .set({ twoFactorEnabled: false })
-        .where(eq(userTable.id, lost.userId)),
-      testDb.db
-        .delete(memberTable)
-        .where(
-          and(
-            eq(memberTable.userId, left.userId),
-            eq(memberTable.organizationId, left.organizationId),
-          ),
-        ),
-    ]);
+  test("stops a key once its creator loses two-factor", async () => {
+    const created = await createKey();
+    await testDb.db
+      .update(userTable)
+      .set({ twoFactorEnabled: false })
+      .where(eq(userTable.id, created.userId));
 
-    const [withLost, withLeft] = await Promise.all([
-      addImage(lost),
-      addImage(left),
-    ]);
-
-    expect(withLost.status).toBe(401);
-    expect(withLeft.status).toBe(401);
+    expect((await addImage(created)).status).toBe(401);
   });
 
   test("is accepted on member routes only, not on account or key routes", async () => {
@@ -323,7 +284,7 @@ describe.concurrent("API keys", () => {
         }),
       ),
       organizationRouter.handle(
-        new Request("http://localhost/organization/api-keys", {
+        new Request("http://localhost/organization/team", {
           headers: { "x-api-key": key },
         }),
       ),

@@ -43,6 +43,7 @@ export const instrumentation = opentelemetry({
   }),
   spanProcessors: spanProcessor ? [spanProcessor] : [],
   metricReader,
+  spanUrlRedaction: { sensitiveQueryParams: ["proof"] },
 });
 
 export const meter = api.getMeter(SERVICE_NAME);

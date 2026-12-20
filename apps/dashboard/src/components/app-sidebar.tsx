@@ -36,6 +36,7 @@ import {
   SunIcon,
   TicketPercentIcon,
   TruckIcon,
+  UserCogIcon,
   UsersIcon,
   WarehouseIcon,
 } from "lucide-react";
@@ -58,6 +59,7 @@ const NAV = [
   { title: "Shipping", to: "/shipping", icon: TruckIcon },
   { title: "Discounts", to: "/discounts", icon: TicketPercentIcon },
   { title: "Users", to: "/users", icon: UsersIcon },
+  { title: "Team", to: "/team", icon: UserCogIcon },
 ] as const;
 
 export function AppSidebar({

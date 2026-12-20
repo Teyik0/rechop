@@ -2,3 +2,33 @@ export const DAY = 24 * 60 * 60;
 
 export const API_KEY_DEFAULT_DAYS = 30;
 export const API_KEY_MAX_DAYS = 90;
+
+export const INVITATION_DAYS = 7;
+export const INVITATIONS_PER_MINUTE = 10;
+export const INVITATION_PATH = "/invitation";
+
+export const LOGIN_METHOD_COOKIE = "better-auth.last_used_login_method";
+export const CONFIRMED_LOGIN_METHODS = new Set(["email", "passkey"]);
+
+export const CLOSED_ORGANIZATION_PATHS = [
+  "/organization/check-slug",
+  "/organization/create",
+  "/organization/delete",
+  "/organization/get-active-member",
+  "/organization/get-active-member-role",
+  "/organization/get-full-organization",
+  "/organization/get-invitation",
+  "/organization/get-organization",
+  "/organization/has-permission",
+  "/organization/list-invitations",
+  "/organization/list-members",
+  "/organization/list-user-invitations",
+  "/organization/reject-invitation",
+  "/organization/update",
+];
+
+export const WITHOUT_TWO_FACTOR = new Set([
+  "/organization/leave",
+  "/organization/list",
+  "/organization/set-active",
+]);

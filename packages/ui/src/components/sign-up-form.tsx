@@ -25,14 +25,21 @@ interface SignUpFormProps {
   action: (
     values: UnwrapSchema<ReturnType<typeof signUpBody>>,
   ) => Promise<string | undefined>;
+  fixedEmail?: string;
   locale?: Locale;
+  submitLabel?: string;
 }
 
-export function SignUpForm({ action, locale = "en" }: SignUpFormProps) {
+export function SignUpForm({
+  action,
+  fixedEmail,
+  locale = "en",
+  submitLabel,
+}: SignUpFormProps) {
   const m = authMessages[locale];
   const [{ error }, onSubmit] = useActionResult(action);
   const form = useAppForm({
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", email: fixedEmail ?? "", password: "" },
     validators: { onSubmit: validators[locale] },
     onSubmit,
     onSubmitInvalid: focusFirstError,
@@ -56,6 +63,7 @@ export function SignUpForm({ action, locale = "en" }: SignUpFormProps) {
               autoComplete="email"
               label={m.email}
               placeholder={m.emailPlaceholder}
+              readOnly={fixedEmail !== undefined}
               spellCheck={false}
               type="email"
             />
@@ -72,7 +80,7 @@ export function SignUpForm({ action, locale = "en" }: SignUpFormProps) {
           )}
         </form.AppField>
         {error ? <FieldError>{error}</FieldError> : null}
-        <SubmitButton>{m.signUp}</SubmitButton>
+        <SubmitButton>{submitLabel ?? m.signUp}</SubmitButton>
       </FieldGroup>
     </form>
   );

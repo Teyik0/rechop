@@ -11,12 +11,13 @@ export class ApiKeyRoleRequired extends HTTPError.id(
   "API_KEY_ROLE_REQUIRED",
   "Forbidden",
 ) {
-  override readonly detail = "Only owners and admins manage API keys";
+  static readonly constraints = ["23514:access_member_check"];
+  override readonly detail = "Only owners manage API keys";
 }
 
-export class OrganizationNotFound extends HTTPError.id(
-  "ORGANIZATION_NOT_FOUND",
+export class InvitationNotFound extends HTTPError.id(
+  "INVITATION_NOT_FOUND",
   "Not Found",
 ) {
-  override readonly detail = "The active organization no longer exists";
+  override readonly detail = "This invitation no longer works";
 }

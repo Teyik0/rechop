@@ -339,7 +339,7 @@ export function TwoFactorCard({
           {enabled ? "On" : "Off"}
         </Badge>
       }
-      description="Required for admins. Signing in with your password also asks for a code from your authenticator app."
+      description="Required for everyone on the team. Signing in with your password also asks for a code from your authenticator app."
       footer={
         enabled ? (
           <>

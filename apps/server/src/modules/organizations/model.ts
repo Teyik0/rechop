@@ -41,9 +41,48 @@ export const apiKeyItem = t.ObjectClosed({
 });
 export type apiKeyItem = UnwrapSchema<typeof apiKeyItem>;
 
-export const apiKeyList = t.ObjectClosed({
-  organization: t.ObjectClosed({ id: t.String(), name: t.String() }),
-  canManage: t.Boolean(),
-  keys: t.ArrayUnbounded(apiKeyItem),
+export const memberRole = t.Union([t.Literal("owner"), t.Literal("member")]);
+export type memberRole = UnwrapSchema<typeof memberRole>;
+
+export const teamMember = t.ObjectClosed({
+  id: t.String(),
+  userId: t.String(),
+  name: t.String(),
+  email: t.String(),
+  image: t.Nullable(t.String()),
+  role: memberRole,
+  twoFactorEnabled: t.Boolean(),
+  lastActiveAt: t.Nullable(t.Date()),
 });
-export type apiKeyList = UnwrapSchema<typeof apiKeyList>;
+export type teamMember = UnwrapSchema<typeof teamMember>;
+
+export const teamInvitation = t.ObjectClosed({
+  id: t.String(),
+  email: t.String(),
+  role: memberRole,
+  expiresAt: t.Date(),
+});
+export type teamInvitation = UnwrapSchema<typeof teamInvitation>;
+
+export const team = t.ObjectClosed({
+  me: t.ObjectClosed({ id: t.String(), role: memberRole }),
+  members: t.ArrayUnbounded(teamMember),
+  invitations: t.ArrayUnbounded(teamInvitation),
+  apiKeys: t.ArrayUnbounded(apiKeyItem),
+});
+export type team = UnwrapSchema<typeof team>;
+
+export const invitationQuery = t.ObjectClosed({
+  proof: t.String({ minLength: 1, maxLength: 100 }),
+});
+
+export const invitation = t.ObjectClosed({
+  id: t.String(),
+  email: t.String(),
+  role: memberRole,
+  organization: t.String(),
+  inviter: t.String(),
+  expiresAt: t.Date(),
+  hasAccount: t.Boolean(),
+});
+export type invitation = UnwrapSchema<typeof invitation>;

@@ -2,7 +2,7 @@ import { CheckIcon, CircleIcon } from "lucide-react";
 
 import type { authClient } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
-import { RoleBadge, UserAvatar } from "../../users/components/user-ui";
+import { UserAvatar } from "../../users/components/user-ui";
 
 export function AccountRail({
   checks,
@@ -22,9 +22,8 @@ export function AccountRail({
           user={{ ...me, image: me.image ?? null }}
         />
         <div className="grid gap-0.5">
-          <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <h1 className="text-lg font-semibold tracking-tight">
             {me.name || me.email}
-            <RoleBadge role={me.role ?? "user"} />
           </h1>
           <p className="text-muted-foreground truncate text-sm">{me.email}</p>
           <p className="text-muted-foreground text-sm" suppressHydrationWarning>

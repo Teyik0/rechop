@@ -1,12 +1,14 @@
 import { apiKey } from "@better-auth/api-key";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { getCurrentAuthEndpointContext } from "@better-auth/core/context";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { i18n, locales } from "@better-auth/i18n";
 import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { stripe } from "@better-auth/stripe";
 import ChangeEmailVerification from "@rechop/emails/src/change-email-verification";
+import Invitation from "@rechop/emails/src/invitation";
 import MagicLink from "@rechop/emails/src/magic-link";
 import OneTimeCode from "@rechop/emails/src/one-time-code";
 import PasswordReset from "@rechop/emails/src/password-reset";
@@ -64,8 +66,25 @@ import {
 import {
   API_KEY_DEFAULT_DAYS,
   API_KEY_MAX_DAYS,
+  CLOSED_ORGANIZATION_PATHS,
+  CONFIRMED_LOGIN_METHODS,
   DAY,
+  INVITATION_DAYS,
+  INVITATIONS_PER_MINUTE,
+  LOGIN_METHOD_COOKIE,
+  WITHOUT_TWO_FACTOR,
 } from "../modules/organizations/constants";
+import {
+  dropExpiredInvitation,
+  invitationLink,
+  opensInvitation,
+} from "../modules/organizations/helpers/invitations";
+import { organizationOnlyOwnedBy } from "../modules/organizations/helpers/owners";
+import {
+  dropOutdatedSession,
+  hasUnconfirmedPassword,
+  keepOnlySession,
+} from "../modules/organizations/helpers/sign-ins";
 import { loggerPlugin } from "./logger.plugin";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -115,6 +134,76 @@ const grantsShopOnly = async (body?: {
   return resources.length > 0 && stores.every(Boolean) && !grantsAdmin(scopes);
 };
 
+interface TeamBody {
+  invitationId?: unknown;
+  proof?: unknown;
+  resend?: unknown;
+  role?: unknown;
+}
+
+const checkTeamCall = (
+  user: Pick<UserRow, "twoFactorEnabled">,
+  path: string,
+  { resend: again, role }: TeamBody,
+) => {
+  if (!(user.twoFactorEnabled || WITHOUT_TWO_FACTOR.has(path))) {
+    throw new APIError("FORBIDDEN", {
+      code: "TWO_FACTOR_SETUP_REQUIRED",
+      message: "Members must enable two-factor authentication.",
+    });
+  }
+  if (
+    role !== undefined &&
+    !(typeof role === "string" && Object.hasOwn(memberRoles, role))
+  ) {
+    throw new APIError("BAD_REQUEST", {
+      code: "ROLE_NOT_FOUND",
+      message: "A role is owner or member.",
+    });
+  }
+  if (again) {
+    throw new APIError("BAD_REQUEST", {
+      code: "RESEND_NOT_SUPPORTED",
+      message: "Invite the address again: the new link replaces the old one.",
+    });
+  }
+};
+
+const checkAcceptance = async (
+  { email }: Pick<UserRow, "email">,
+  { invitationId, proof }: TeamBody,
+) => {
+  if (!(await opensInvitation(String(invitationId), email, String(proof)))) {
+    throw new APIError("BAD_REQUEST", {
+      code: "INVITATION_NOT_FOUND",
+      message: "Open the link of the invitation email to join.",
+    });
+  }
+};
+
+const dropUnconfirmedSignIns = async ({ user }: { user: { id: string } }) => {
+  const ctx = getCurrentAuthEndpointContext();
+  const session = ctx.context.session?.session;
+  const loginMethod = ctx.getCookie?.(LOGIN_METHOD_COOKIE);
+  if (
+    session &&
+    !CONFIRMED_LOGIN_METHODS.has(loginMethod ?? "") &&
+    (await hasUnconfirmedPassword(user.id))
+  ) {
+    await keepOnlySession(user.id, session.id);
+  }
+};
+
+const refuseOnlyOwner = async (userId: unknown) => {
+  const organizationName = await organizationOnlyOwnedBy(String(userId));
+  if (organizationName) {
+    throw new APIError("CONFLICT", {
+      code: "LAST_OWNER",
+      message: `This user is the only owner of ${organizationName}. Name another owner first.`,
+    });
+  }
+};
+
 const lastActiveOrganization = async (userId: string) => {
   const [last] = await db
     .select({ id: memberTable.organizationId })
@@ -157,6 +246,7 @@ export const auth = betterAuth({
     "/api-key/get",
     "/api-key/list",
     "/api-key/delete",
+    ...CLOSED_ORGANIZATION_PATHS,
   ],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -166,6 +256,18 @@ export const auth = betterAuth({
         });
         if (!(session && isActive(session.user))) {
           throw new APIError("UNAUTHORIZED");
+        }
+        await (ctx.path === "/organization/accept-invitation"
+          ? checkAcceptance(session.user, { ...ctx.body })
+          : checkTeamCall(session.user, ctx.path, { ...ctx.body }));
+        return;
+      }
+      if (ctx.path === "/admin/remove-user") {
+        const session = await getSessionFromCtx<UserRow>(ctx, {
+          disableCookieCache: true,
+        });
+        if (session?.user.role?.split(",").includes("admin")) {
+          await refuseOnlyOwner(ctx.body?.userId);
         }
         return;
       }
@@ -217,6 +319,21 @@ export const auth = betterAuth({
     ipAddress: { ipAddressHeaders: [EDGE_IP_HEADER] },
   },
   databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) =>
+          ctx?.path === "/sign-up/email" &&
+          typeof ctx.body?.invitationId === "string" &&
+          typeof ctx.body.proof === "string" &&
+          (await opensInvitation(
+            ctx.body.invitationId,
+            user.email,
+            ctx.body.proof,
+          ))
+            ? { data: { ...user, emailVerified: true } }
+            : undefined,
+      },
+    },
     session: {
       create: {
         before: async (session) => ({
@@ -225,7 +342,12 @@ export const auth = betterAuth({
             activeOrganizationId: await lastActiveOrganization(session.userId),
           },
         }),
-        after: markOrganizationUsed,
+        after: async (session, ctx) => {
+          if (await dropOutdatedSession(session, ctx?.path)) {
+            throw new APIError("UNAUTHORIZED");
+          }
+          await markOrganizationUsed(session);
+        },
       },
       update: {
         after: markOrganizationUsed,
@@ -246,6 +368,10 @@ export const auth = betterAuth({
       "/sign-in/email": {
         window: 10,
         max: 3,
+      },
+      "/organization/invite-member": {
+        window: 60,
+        max: INVITATIONS_PER_MINUTE,
       },
       "/**": (request, rule) => (calledByFront(request) ? false : rule),
     },
@@ -282,6 +408,13 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }, request?) => {
+      if (
+        user.emailVerified &&
+        request &&
+        new URL(request.url).pathname.endsWith("/sign-up/email")
+      ) {
+        return;
+      }
       const { error } = await resend.emails.send({
         from,
         to: [user.email],
@@ -371,6 +504,40 @@ export const auth = betterAuth({
       roles: memberRoles,
       allowUserToCreateOrganization: false,
       disableOrganizationDeletion: true,
+      invitationExpiresIn: INVITATION_DAYS * DAY,
+      cancelPendingInvitationsOnReInvite: true,
+      organizationHooks: {
+        beforeAcceptInvitation: dropUnconfirmedSignIns,
+        beforeCreateInvitation: dropExpiredInvitation,
+        afterCreateInvitation: async ({
+          invitation: { email, id, role },
+          inviter,
+          organization: { name },
+        }) => {
+          const { error } = await resend.emails.send({
+            from,
+            to: [email],
+            subject: `${inviter.name} vous invite à rejoindre ${name} sur Rechop`,
+            react: (
+              <Invitation
+                email={email}
+                expiresInDays={INVITATION_DAYS}
+                inviter={inviter.name}
+                link={invitationLink(id, email)}
+                organization={name}
+                owner={role === "owner"}
+              />
+            ),
+          });
+          if (error) {
+            throw new APIError("FAILED_DEPENDENCY", {
+              code: "INVITATION_NOT_SENT",
+              message:
+                "The email could not be sent. Send the invitation again.",
+            });
+          }
+        },
+      },
     }),
     twoFactor({ issuer: "Rechop", allowPasswordless: true }),
     passkey({ rpName: "Rechop" }),
@@ -387,7 +554,12 @@ export const auth = betterAuth({
       rateLimit: { timeWindow: 60_000, maxRequests: 120 },
     }),
     haveIBeenPwned(),
-    lastLoginMethod({ storeInDatabase: true }),
+    lastLoginMethod({
+      cookieName: LOGIN_METHOD_COOKIE,
+      customResolveMethod: ({ path }) =>
+        path === "/verify-email" ? "magic-link" : null,
+      storeInDatabase: true,
+    }),
     emailOTP({
       disableSignUp: true,
       sendVerificationOTP: async ({ email, otp, type }) => {

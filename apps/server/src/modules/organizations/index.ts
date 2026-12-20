@@ -7,7 +7,7 @@ import { t } from "../shared";
 import * as OrganizationModel from "./model";
 import { organizationService } from "./service";
 
-const keyParams = t.Object({ id: t.String({ minLength: 1 }) });
+const idParams = t.Object({ id: t.String({ minLength: 1 }) });
 
 export const organizationRouter = new Elysia({
   normalize: false,
@@ -19,13 +19,23 @@ export const organizationRouter = new Elysia({
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .get(
-    "/api-keys",
+    "/team",
     {
       member: "session",
-      response: { 200: OrganizationModel.apiKeyList },
+      response: { 200: OrganizationModel.team },
     },
-    async ({ organizationId, role }) =>
-      await organizationService.apiKeys({ organizationId, role }),
+    async ({ organizationId, role, user }) =>
+      await organizationService.team({ organizationId, role, userId: user.id }),
+  )
+  .get(
+    "/invitations/:id",
+    {
+      params: idParams,
+      query: OrganizationModel.invitationQuery,
+      response: { 200: OrganizationModel.invitation },
+    },
+    async ({ params, query }) =>
+      await organizationService.invitation(params.id, query.proof),
   )
   .post(
     "/api-keys",
@@ -44,7 +54,7 @@ export const organizationRouter = new Elysia({
     "/api-keys/:id/roll",
     {
       member: "session",
-      params: keyParams,
+      params: idParams,
       response: { 200: t.Object({ id: t.String(), key: t.String() }) },
     },
     async ({ organizationId, params, role }) =>
@@ -54,7 +64,7 @@ export const organizationRouter = new Elysia({
     "/api-keys/:id",
     {
       member: "session",
-      params: keyParams,
+      params: idParams,
       response: { 200: t.Object({ id: t.String() }) },
     },
     async ({ organizationId, params, role }) =>

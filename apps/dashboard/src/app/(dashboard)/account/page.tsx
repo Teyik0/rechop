@@ -13,7 +13,6 @@ import { useOptimistic, useTransition } from "react";
 import { Page } from "../../../components/page";
 import { api, authClient } from "../../../lib/api";
 import { AccountRail } from "./components/account-rail";
-import { ApiKeysCard } from "./components/api-keys-card";
 import { AppsCard } from "./components/apps-card";
 import { ConnectCard } from "./components/connect-card";
 import { PasskeysCard } from "./components/passkeys-card";
@@ -51,7 +50,6 @@ export const route = defineRoute("/(dashboard)/account/")
           authClient.passkey.listUserPasskeys({ fetchOptions }),
           api.account.sessions.get({ headers: fetchOptions.headers }),
           api.account.apps.get({ headers: fetchOptions.headers }),
-          api.organization["api-keys"].get({ headers: fetchOptions.headers }),
         ]);
         return { results };
       } catch (error) {
@@ -70,7 +68,7 @@ export const route = defineRoute("/(dashboard)/account/")
       if ("error" in settled) {
         throw settled.error;
       }
-      const [accounts, passkeys, sessions, apps, apiKeys] = settled.results;
+      const [accounts, passkeys, sessions, apps] = settled.results;
       if (accounts.error) {
         throw new Error(accounts.error.message);
       }
@@ -83,12 +81,8 @@ export const route = defineRoute("/(dashboard)/account/")
       if (apps.error) {
         throw apps.error;
       }
-      if (apiKeys.error && apiKeys.error.status !== 403) {
-        throw apiKeys.error;
-      }
       return {
         accounts: accounts.data,
-        apiKeys: apiKeys.error ? null : apiKeys.data,
         apps: apps.data,
         passkeys: passkeys.data,
         sessions: sessions.data,
@@ -125,7 +119,7 @@ export const route = defineRoute("/(dashboard)/account/")
     return (
       <Page title="Account">
         <Await fallback={<AccountSkeleton />} resolve={lists}>
-          {({ accounts, apiKeys, apps, passkeys, sessions }) => {
+          {({ accounts, apps, passkeys, sessions }) => {
             const hasPassword = accounts.some(
               ({ providerId }) => providerId === "credential",
             );
@@ -231,14 +225,6 @@ export const route = defineRoute("/(dashboard)/account/")
                         />
                         <ConnectCard mcpUrl={mcpUrl} />
                         <AppsCard apps={apps} />
-                        {apiKeys ? (
-                          <ApiKeysCard
-                            apiKeys={apiKeys.keys}
-                            canManage={apiKeys.canManage}
-                            key={apiKeys.organization.id}
-                            organizationName={apiKeys.organization.name}
-                          />
-                        ) : null}
                       </>
                     ) : null}
                   </div>

@@ -166,6 +166,7 @@ export const stockDimension = pgEnum("StockDimension", [
 export const stockState = pgEnum("StockState", ["out", "low", "in"]);
 export const currency = pgEnum("Currency", CURRENCIES);
 export const assortment = pgEnum("Assortment", ASSORTMENTS);
+export const memberRole = pgEnum("MemberRole", ["owner", "member"]);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -1544,7 +1545,7 @@ export const memberTable = pgTable(
     userId: text()
       .notNull()
       .references(() => userTable.id, { onDelete: "cascade" }),
-    role: text().default("member").notNull(),
+    role: memberRole().default("member").notNull(),
     createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
     lastActiveAt: timestamp({ precision: 3, withTimezone: true }),
   },
@@ -1990,7 +1991,7 @@ export const invitationTable = pgTable(
       .notNull()
       .references(() => organizationTable.id, { onDelete: "cascade" }),
     email: text().notNull(),
-    role: text(),
+    role: memberRole().notNull(),
     status: text().default("pending").notNull(),
     expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
     createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
@@ -2001,6 +2002,9 @@ export const invitationTable = pgTable(
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
     index("invitation_email_idx").on(table.email),
+    uniqueIndex("invitation_pending_key")
+      .on(table.organizationId, table.email)
+      .where(sql`${table.status} = 'pending'`),
   ],
 );
 
