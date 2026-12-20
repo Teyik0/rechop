@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "19746911-211b-4c4f-a8eb-f1a7fe703493",
+  "id": "d1308349-58e6-401a-a2a3-fda80ddce0c4",
   "prevIds": [
-    "a57af41a-d900-43c1-8117-b20ed4eb6cc5"
+    "d359c9ce-332d-47dc-888d-e71fa05a06a8"
   ],
   "footprints": [
     {
@@ -23,7 +23,7 @@
         "n|col|public.Store.handle",
         "e|col|public.Store.handle"
       ],
-      "sqlHash": "1a904a867d40cdcc"
+      "sqlHash": "03b42b8b9f0a37c0"
     }
   ],
   "deltas": [
@@ -31,7 +31,7 @@
       "op": "alter",
       "key": "checks\u0000[\"public\",\"Store\",\"Store_handle_check\"]",
       "set": {
-        "value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and \"handle\" not in ('api', 'dashboard', 'www')"
+        "value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and \"handle\" not in ('api', 'app', 'dashboard', 'www')"
       }
     }
   ]

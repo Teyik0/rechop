@@ -80,6 +80,8 @@ function cloudflareTunnel() {
       ingresses: [
         { hostname: `dashboard.${domain}`, service: `${sockets}/app.sock` },
         { hostname: `spice-world.${domain}`, service: `${sockets}/shop.sock` },
+        { hostname: `app.${domain}`, service: `${sockets}/app.sock` },
+        { hostname: `shop.${domain}`, service: `${sockets}/shop.sock` },
         { hostname: `ssh.${domain}`, service: "ssh://localhost:22" },
         {
           hostname: `*.${domain}`,

@@ -1,0 +1,1 @@
+ALTER TABLE "Store" DROP CONSTRAINT "Store_handle_check", ADD CONSTRAINT "Store_handle_check" CHECK ("handle" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and "handle" not in ('api', 'app', 'dashboard', 'www'));

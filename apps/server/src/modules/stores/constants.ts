@@ -2,7 +2,7 @@ const LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
 
 export const STORE_HANDLE = new RegExp(`^${LABEL}$`, "u");
 
-export const RESERVED_HANDLES = ["api", "dashboard", "www"] as const;
+export const RESERVED_HANDLES = ["api", "app", "dashboard", "www"] as const;
 
 export const MAX_STORE_NAME = 100;
 
