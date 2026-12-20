@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
 import { cartRouter } from "@rechop/server/modules/carts";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -42,6 +43,7 @@ import {
 
 const password = "a-long-unique-test-passphrase";
 const APPROVAL_LINK = /href="(?<link>[^"]*verify-email[^"]*)"/u;
+const RESET_LINK = /reset-password\/(?<token>[^?"&/]+)/u;
 
 let caller = 0;
 const newCallerAddress = () => {
@@ -69,6 +71,16 @@ const post = async (path: string, body: object, ip = newCallerAddress()) => {
   );
   return { status: response.status, cookie: cookiesOf(response) };
 };
+
+const sessionOf = async (cookie: string) =>
+  await (
+    await authHandler(
+      new Request(
+        `${env.BETTER_AUTH_URL}/api/auth/get-session?disableCookieCache=true`,
+        { headers: { cookie } },
+      ),
+    )
+  ).json();
 
 const organizationAs = (cookie: string) =>
   treaty(organizationRouter, { headers: { cookie } }).organization;
@@ -186,14 +198,12 @@ describe.concurrent("merchant signup", () => {
       .from(memberTable)
       .where(eq(memberTable.organizationId, organizationId));
     expect(
-      await testDb.db.$count(
-        sessionTable,
-        and(
-          eq(sessionTable.userId, String(owner?.userId)),
-          eq(sessionTable.activeOrganizationId, organizationId),
-        ),
-      ),
-    ).toBe(1);
+      await testDb.db
+        .select({ activeOrganizationId: sessionTable.activeOrganizationId })
+        .from(sessionTable)
+        .where(eq(sessionTable.userId, String(owner?.userId))),
+    ).toEqual([{ activeOrganizationId: organizationId }]);
+    expect(await sessionOf(mailbox)).toBeNull();
     expect(lastEmailTo(email)?.subject).toBe(
       "Rechop - Épices du Sud est créée",
     );
@@ -201,6 +211,33 @@ describe.concurrent("merchant signup", () => {
       status: 403,
       value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
     });
+  });
+
+  test("a session opened before a password reset no longer reaches the account", async () => {
+    const { email, cookie } = await signUp();
+    expect(
+      (
+        await post("/request-password-reset", {
+          email,
+          redirectTo: `${env.DASHBOARD_URL}/reset-password`,
+        })
+      ).status,
+    ).toBe(200);
+    const token = lastEmailTo(email)?.html.match(RESET_LINK)?.groups?.token;
+    expectDefined(token);
+    expect(
+      (
+        await post("/reset-password", {
+          token,
+          newPassword: "another-long-test-passphrase",
+        })
+      ).status,
+    ).toBe(200);
+
+    expect(await sessionOf(cookie)).toBeNull();
+    expect((await organizationAs(cookie).post(store())).error?.status).toBe(
+      401,
+    );
   });
 
   test("keeps one team per account", async () => {
@@ -235,7 +272,7 @@ describe.concurrent("merchant signup", () => {
       (await handles({ handle: merchant.store.handle }).get()).error,
     ).toMatchObject({ status: 409, value: { code: "STORE_HANDLE_TAKEN" } });
     const reserved = await Promise.all(
-      ["ssh", "www", "mon-pr-shop", "dashboard"].map(
+      ["ssh", "shop", "www", "mon-pr-shop", "dashboard"].map(
         async (handle) => (await handles({ handle }).get()).error,
       ),
     );
@@ -379,6 +416,15 @@ describe.concurrent("merchant signup", () => {
     }).products.get({ query: { locale: LOCALE } });
     expect(products.error).toBeNull();
     expect(products.data).toEqual([]);
+    const orders = await treaty(ordersRouter, {
+      headers: { cookie: merchant.cookie },
+    }).orders.get({ query: {} });
+    expect(orders.error).toBeNull();
+    expect(orders.data).toEqual([]);
+    const team = await organizationAs(merchant.cookie).team.get();
+    expect(team.data?.members.map(({ email }) => email)).toEqual([
+      merchant.email,
+    ]);
 
     const spiceWorld = await createSession(testDb, "member");
     const theirs = await treaty(storeRouter, {
@@ -392,6 +438,11 @@ describe.concurrent("merchant signup", () => {
       .stores({ storeId: merchant.store.id })
       .get();
     expect(other.error?.status).toBe(404);
+    const theirTeam = await organizationAs(spiceWorld.cookie).team.get();
+    expect(theirTeam.error).toBeNull();
+    expect(theirTeam.data?.members.map(({ email }) => email)).not.toContain(
+      merchant.email,
+    );
     expect(
       await testDb.db.$count(
         storeTable,

@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 import {
   localeTable,
@@ -53,6 +53,11 @@ export async function addOrganization(
     .update(sessionTable)
     .set({ activeOrganizationId: id })
     .where(eq(sessionTable.id, sessionId));
+  await tx
+    .delete(sessionTable)
+    .where(
+      and(eq(sessionTable.userId, userId), ne(sessionTable.id, sessionId)),
+    );
   return id;
 }
 

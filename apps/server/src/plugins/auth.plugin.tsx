@@ -385,6 +385,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }, request?) => {
       const { error } = await resend.emails.send({
         from,

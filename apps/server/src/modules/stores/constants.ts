@@ -6,6 +6,7 @@ export const RESERVED_HANDLES = [
   "api",
   "app",
   "dashboard",
+  "shop",
   "ssh",
   "www",
 ] as const;

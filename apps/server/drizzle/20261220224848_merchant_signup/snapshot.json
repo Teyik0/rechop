@@ -31,7 +31,7 @@
       "op": "alter",
       "key": "checks\u0000[\"public\",\"Store\",\"Store_handle_check\"]",
       "set": {
-        "value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and \"handle\" not in ('api', 'app', 'dashboard', 'ssh', 'www') and position('-pr-' in \"handle\") = 0"
+        "value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and \"handle\" not in ('api', 'app', 'dashboard', 'shop', 'ssh', 'www') and position('-pr-' in \"handle\") = 0"
       }
     }
   ]

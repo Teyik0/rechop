@@ -14,7 +14,7 @@ import {
   useAppForm,
 } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
-import { useRouter } from "@teyik0/furin/link";
+import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { useRef, useState } from "react";
 
@@ -209,6 +209,14 @@ export function OpenStore({
                 autoComplete="current-password"
                 description={`Confirm it’s you, ${email}, before your store opens.`}
                 label="Password"
+                labelEnd={
+                  <Link
+                    className="text-muted-foreground hover:text-foreground ml-auto text-sm underline-offset-4 hover:underline"
+                    to="/forgot-password"
+                  >
+                    Forgot your password?
+                  </Link>
+                }
                 type="password"
               />
             )}
