@@ -1,0 +1,28 @@
+apps/server/src/lib/brand.ts
+  s_99a765d41e0f35::t_c2044513e5946d 2-6,29,33
+packages/emails/src/order-confirmed.tsx
+  s_99a765d41e0f35::t_e86401701c2c8e 126-138
+apps/server/tests/brand.test.ts
+  s_99a765d41e0f35::t_2e7b94d3ce52d7 3,5,7,11,16,18,33,36-41,111-135,172-176,198-203
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_99a765d41e0f35::t_e86401701c2c8e 41-50
+  s_99a765d41e0f35::t_c2044513e5946d 2-5,33
+packages/emails/src/_components/brand.ts
+  s_99a765d41e0f35::t_c2044513e5946d 37-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d1fbef261cc3f403abec0b8ce768a91bec2ffcb",
+  "prompts": {},
+  "sessions": {
+    "s_99a765d41e0f35": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ef4fcbe9-17c2-4764-b8b8-8071608f3545",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
