@@ -1,0 +1,43 @@
+.github/workflows/preview.yaml
+  s_a9a776b439cbfa::t_a6df7ff35ebede 124
+apps/dashboard/furin.config.ts
+  s_a9a776b439cbfa::t_ae2e48207a5156 7
+apps/dashboard/package.json
+  s_a9a776b439cbfa::t_8c150d15ec2e75 8
+apps/storefront/furin.config.ts
+  s_a9a776b439cbfa::t_293728d959be2e 7
+apps/storefront/package.json
+  s_a9a776b439cbfa::t_ee6e35024243a9 11
+bun.lock
+  s_12791f3a1f83a6::t_a83191e34f5385 179,976
+infra/README.md
+  s_a9a776b439cbfa::t_295f1f925ad1fa 3
+infra/deploy.ts
+  s_a9a776b439cbfa::t_e4ac5fc4f8e031 170
+package.json
+  s_a9a776b439cbfa::t_93998bf2c8a783 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ba6bdc36d0216bf988cf83eb43440d5a94c20eb1",
+  "prompts": {},
+  "sessions": {
+    "s_12791f3a1f83a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b47dff10-a48c-476a-9fa0-e35c9e8cb4d2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_a9a776b439cbfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07451fd9-e3bb-4373-9b84-ebfe38268036",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
