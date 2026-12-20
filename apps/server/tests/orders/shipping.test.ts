@@ -430,6 +430,27 @@ describe.concurrent("Shipping per store and country", () => {
     expect(await buy(true)).toMatchObject({ status: 201 });
   });
 
+  test("a country the store does not ship to is refused before its address is checked", async () => {
+    const shop = await open();
+    const [{ variantId }, { orders }] = await Promise.all([
+      sell(shop.id, 1000),
+      shop.customer(),
+    ]);
+    expect(
+      await orders.checkout.post({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress: {
+          name: "Wing Chan",
+          line1: UNKNOWN_STREET,
+          city: "Hong Kong",
+          postalCode: "",
+          country: "HK",
+        },
+        locale: LOCALE,
+      }),
+    ).toMatchObject(refused(422, "COUNTRY_NOT_SHIPPED"));
+  });
+
   test("a region reaches the order and the postal code of any country is accepted", async () => {
     const shop = await open([{ country: "IE", amount: 900 }]);
     const [{ variantId }, { orders }] = await Promise.all([

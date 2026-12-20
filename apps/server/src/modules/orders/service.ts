@@ -48,7 +48,7 @@ import { InsufficientStock } from "../products/errors";
 import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
-import { shippedPricing } from "../stores/helpers/shipping";
+import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
 import { CHECKOUT_HOLD_MS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
@@ -148,7 +148,9 @@ export const orderService = {
   }) {
     const unavailable = await withTenant(
       organizationId,
-      (tx) => availableLocale(tx, locale),
+      async (tx) =>
+        (await availableLocale(tx, locale)) ??
+        (await countryRefusal(tx, storeId, shippingAddress)),
       SNAPSHOT,
     );
     if (unavailable) {

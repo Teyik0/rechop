@@ -6,6 +6,7 @@ import { orderTable, shippingRateTable } from "../../../../drizzle/schema";
 import { storePricing } from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
 import {
+  CountryNotShipped,
   ShippingCurrencyMismatch,
   ShippingRateExists,
   ShippingRateUnknown,
@@ -89,6 +90,18 @@ export async function shippedPricing(
         country: destination.country,
         rate: await rateTo(tx, storeId, destination),
       };
+}
+
+export async function countryRefusal(
+  tx: Pick<Tx, "select">,
+  storeId: string,
+  destination: Destination,
+) {
+  const pricing = await shippedPricing(tx, storeId, destination);
+  if (pricing instanceof Error) {
+    return pricing;
+  }
+  return pricing.rate ? undefined : new CountryNotShipped(destination.country);
 }
 
 export function planRates(
