@@ -76,7 +76,7 @@ describe.concurrent("api proxy", () => {
   test("hands the API the shopper address only with the proxy secret", async () => {
     expect(
       await forward(
-        "http://localhost:4172/api/orders/checkout",
+        "http://localhost:4172/api/stores/1/checkout",
         {
           "x-forwarded-for": "198.51.100.1, 203.0.113.7",
           "cf-connecting-ip": "203.0.113.7",
@@ -98,7 +98,7 @@ describe.concurrent("api proxy", () => {
 
   test("drops a shopper address the client sends itself", async () => {
     expect(
-      await forward("http://localhost:4172/api/orders/checkout", {
+      await forward("http://localhost:4172/api/stores/1/checkout", {
         [SHOPPER_IP_HEADER]: "198.51.100.1",
         [PROXY_SECRET_HEADER]: secret,
       }),
@@ -106,7 +106,7 @@ describe.concurrent("api proxy", () => {
   });
 
   test("trusts a shopper address only under the secret, else keys on the caller", () => {
-    const request = new Request("http://localhost:3001/orders/checkout", {
+    const request = new Request("http://localhost:3001/stores/1/checkout", {
       headers: {
         "x-forwarded-for": "198.51.100.2",
         "cf-connecting-ip": "192.0.2.9",
@@ -120,7 +120,7 @@ describe.concurrent("api proxy", () => {
   });
 
   test("keys a direct connection on its socket, whatever address it sends", () => {
-    const request = new Request("http://localhost:3001/orders/checkout", {
+    const request = new Request("http://localhost:3001/stores/1/checkout", {
       headers: {
         "x-forwarded-for": "192.0.2.9",
         "cf-connecting-ip": "192.0.2.9",
@@ -179,7 +179,7 @@ describe.concurrent("api sockets", () => {
       return unix;
     });
     await expect(
-      apiFetch(sockets)("http://localhost:3001/orders/checkout", {
+      apiFetch(sockets)("http://localhost:3001/stores/1/checkout", {
         method: "POST",
         body: "{}",
       }),

@@ -1,6 +1,5 @@
 import type { UnwrapSchema } from "elysia";
 
-import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
@@ -80,6 +79,7 @@ export const shippingAddress = t.Refine(
     new RegExp(postalCodePattern(to), "u").test(postalCode),
   ({ country: to }) => `This postal code is not one of ${to}.`,
 );
+export type shippingAddress = UnwrapSchema<typeof shippingAddress>;
 
 export const choice = t.ObjectClosed({
   optionId: uuid,
@@ -127,11 +127,13 @@ export const checkoutItems = t.Refine(
 );
 
 export const checkoutBody = t.ObjectClosed({
-  items: checkoutItems,
-  shippingAddress,
-  addressConfirmed: t.Optional(t.Boolean()),
-  discountCode: t.Optional(discountCode),
-  locale: localeCode,
+  shippingAddress: t.Optional(shippingAddress),
+  addressConfirmed: t.Optional(
+    t.Boolean({
+      description:
+        "true once the customer confirmed an address refused with ADDRESS_UNCONFIRMED.",
+    }),
+  ),
   expected: t.Optional(
     t.ObjectClosed(
       {
@@ -304,13 +306,9 @@ const parcelItem = t.ObjectClosed({
 });
 export type parcelItem = UnwrapSchema<typeof parcelItem>;
 
-const fulfillment = t.ObjectClosed({
+const parcel = {
   id: uuid,
   status: FulfillmentStatus,
-  location: t.Nullable(t.ObjectClosed({ id: uuid, name: t.String() }), {
-    description:
-      "Where the parcel is prepared and leaves from; null for a customer reading their own order.",
-  }),
   trackingNumber: t.Nullable(t.String()),
   items: t.ArrayUnbounded(parcelItem, {
     description:
@@ -321,6 +319,14 @@ const fulfillment = t.ObjectClosed({
   deliveredAt: t.Nullable(t.Date()),
   createdAt: t.Date(),
   updatedAt: t.Date(),
+};
+
+const fulfillment = t.ObjectClosed({
+  ...parcel,
+  location: t.ObjectClosed(
+    { id: uuid, name: t.String() },
+    { description: "Where the parcel is prepared and leaves from." },
+  ),
 });
 
 const orderLine = {
@@ -343,6 +349,11 @@ const orderLine = {
   createdAt: t.Date(),
   updatedAt: t.Date(),
 };
+
+const PARCELS =
+  "The parcels of the order, the shipped ones first in the order they left, so the place of a shipped parcel in this list, the number its customer was emailed, never changes.";
+
+const PREPARED_PARCELS = `${PARCELS} One per stock location at checkout; move_fulfillment can give a location a second one. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel.`;
 
 export const orderResult = t.ObjectClosed({
   id: uuid,
@@ -406,8 +417,7 @@ export const orderResult = t.ObjectClosed({
       "How far a paid order is, read from its least advanced parcel: PENDING while one is still to prepare, PREPARED, SHIPPED, then DELIVERED once all are. Null for an order that is not PAID.",
   }),
   fulfillments: t.ArrayUnbounded(fulfillment, {
-    description:
-      "The parcels of the order, the shipped ones first in the order they left, so the place of a shipped parcel in this list, the number its customer was emailed, never changes. One per stock location at checkout; move_fulfillment can give a location a second one. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel.",
+    description: PREPARED_PARCELS,
   }),
   subtotalAmount: t.Integer(),
   taxAmount: t.Integer(),
@@ -439,7 +449,30 @@ export type orderResult = UnwrapSchema<typeof orderResult>;
 
 export const listResult = t.Array(orderResult, { maxItems: TAKE_MAX });
 
+export const shopperOrder = t.ObjectClosed({
+  ...t.Omit(orderResult, [
+    "userId",
+    "user",
+    "metadata",
+    "stripeSessionId",
+    "stripePaymentIntentId",
+  ]).properties,
+  fulfillments: t.ArrayUnbounded(t.ObjectClosed(parcel), {
+    description: PARCELS,
+  }),
+});
+export type shopperOrder = UnwrapSchema<typeof shopperOrder>;
+
+export const shopperQuery = t.ObjectClosed({ skip, take: take(25) });
+export type shopperQuery = UnwrapSchema<typeof shopperQuery>;
+
+export const shopperOrders = t.Array(shopperOrder, { maxItems: TAKE_MAX });
+
 export const checkoutResult = t.ObjectClosed({
-  order: orderResult,
-  checkoutUrl: t.Nullable(t.String()),
+  order: shopperOrder,
+  checkoutUrl: t.Nullable(
+    t.String({
+      description: "The Stripe page where the customer pays the order.",
+    }),
+  ),
 });

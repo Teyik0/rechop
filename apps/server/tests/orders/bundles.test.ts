@@ -21,8 +21,8 @@ import {
   mockUtapi,
   named,
   randomLowerString,
-  seenByStaff,
   sentSlots,
+  sessionOf,
   shippingAddress,
   stockOf,
   translated,
@@ -65,12 +65,8 @@ const send = async (type: string, session: Record<string, unknown>) => {
   return response.status;
 };
 
-const sessionOf = (order: {
-  id: string;
-  stripeSessionId: string;
-  totalAmount: number;
-}) => ({
-  id: order.stripeSessionId,
+const paidSession = async (order: { id: string; totalAmount: number }) => ({
+  id: await sessionOf(testDb, order.id),
   metadata: { orderId: order.id },
   payment_status: "paid",
   payment_intent: `pi_${order.id}`,
@@ -123,7 +119,7 @@ describe.concurrent("Checkout of a pack", () => {
     discountCode?: string,
   ) => {
     const shopper = await createShopper(testDb);
-    const { data, error } = await shopper.orders.checkout.post({
+    const { data, error } = await shopper.order({
       items,
       shippingAddress,
       locale: LOCALE,
@@ -169,7 +165,7 @@ describe.concurrent("Checkout of a pack", () => {
     expect(await inventory(box.id)).toEqual({ onHand: 5, reserved: 2 });
 
     const { data: read } = await ordersApi.orders({ id: order.id }).get();
-    expect(read?.items).toEqual(seenByStaff(order).items);
+    expect(read?.items).toEqual(order.items);
     await expectNoDrift(testDb);
   });
 
@@ -313,7 +309,9 @@ describe.concurrent("Checkout of a pack", () => {
     const { b, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 3 }]);
     expect(await stockOf(testDb, b.id)).toBe(5);
-    expect(await send("checkout.session.expired", sessionOf(order))).toBe(200);
+    expect(
+      await send("checkout.session.expired", await paidSession(order)),
+    ).toBe(200);
     expect(await stockOf(testDb, b.id)).toBe(8);
     expect(await inventory(box.id)).toEqual({ onHand: 5, reserved: 0 });
     await expectNoDrift(testDb);
@@ -322,9 +320,9 @@ describe.concurrent("Checkout of a pack", () => {
   test("takes the stock of a prepared pack order off the shelf", async () => {
     const { a, b, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 1 }]);
-    expect(await send("checkout.session.completed", sessionOf(order))).toBe(
-      200,
-    );
+    expect(
+      await send("checkout.session.completed", await paidSession(order)),
+    ).toBe(200);
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
     const { data, error } = await ordersApi

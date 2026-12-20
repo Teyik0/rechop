@@ -4,7 +4,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { cartItemTable, cartTable } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
+import type { languageCode } from "../locales/model";
+import { ShippingAddressRequired } from "../orders/errors";
 import { replaceable } from "../orders/helpers/holds";
+import { lastAddress } from "../orders/helpers/queries";
+import type * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
 import { storePricing } from "../price-lists/helpers/queries";
 import { shippedPricing } from "../stores/helpers/shipping";
@@ -236,45 +240,44 @@ export const cartService = {
     organizationId,
     storeId,
     userId,
-    ip,
     shippingAddress,
-    addressConfirmed,
-    origin,
-    locale,
-    expected,
-  }: CartModel.checkoutBody &
+    ...order
+  }: OrderModel.checkoutBody &
     CartKey & {
-      organizationId: string;
+      email: string;
       ip?: string | null;
+      locale: languageCode;
+      organizationId: string;
       origin: string;
     }) {
-    const { items, discountCode } = await withTenant(
+    const { items, discountCode, address } = await withTenant(
       organizationId,
       async (tx) => ({
         items: await readItems(tx, { storeId, userId }),
         discountCode: await readCode(tx, { storeId, userId }),
+        address:
+          shippingAddress ?? (await lastAddress(tx, { storeId, userId })),
       }),
       SNAPSHOT,
     );
     if (!items.length) {
       return new CartEmpty();
     }
+    if (!address) {
+      return new ShippingAddressRequired();
+    }
     return await orderService.createCheckout({
+      ...order,
       organizationId,
       storeId,
       userId,
-      ip,
-      shippingAddress,
-      addressConfirmed,
+      shippingAddress: address,
       items: items.map(({ variantId, quantity, selections }) => ({
         variantId,
         quantity,
         ...(selections.length && { selections }),
       })),
       discountCode,
-      origin,
-      locale,
-      expected,
     });
   },
 };

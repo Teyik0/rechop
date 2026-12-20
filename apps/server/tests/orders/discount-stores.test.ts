@@ -3,10 +3,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -32,6 +30,7 @@ import {
   ownStock,
   randomLowerString,
   shippingAddress,
+  shopperAt,
   translated,
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
@@ -66,13 +65,7 @@ const open = async (sold: currency, shopper?: string) => {
     cookie: shopper ?? (await createSessionCookie(testDb, "customer")),
     [PUBLIC_ORIGIN_HEADER]: originOf(host),
   };
-  const carts = treaty(cartRouter, { headers });
-  return {
-    id,
-    cart: carts.stores({ storeId: id }).cart,
-    pay: carts.account.cart.checkout,
-    orders: treaty(ordersRouter, { headers }).orders,
-  };
+  return { id, ...(await shopperAt(headers, id)) };
 };
 type Shop = Awaited<ReturnType<typeof open>>;
 
@@ -153,12 +146,12 @@ const apply = async (
   );
 
 const checkout = (
-  { orders }: Shop,
+  { order }: Shop,
   variantId: string,
   quantity: number,
   discountCode: string,
 ) =>
-  orders.checkout.post({
+  order({
     items: [{ variantId, quantity }],
     shippingAddress,
     locale: LOCALE,
@@ -343,10 +336,7 @@ describe.concurrent("Discounts per store", () => {
       },
       blockedBy: "This discount code is not valid in this store",
     });
-    const refused = await shop.pay.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const refused = await shop.checkout.post({ shippingAddress }, query);
     expect(refused.error).toMatchObject(notInStore);
     const { data: freed } = await shop.cart.patch(
       { discountCode: null },

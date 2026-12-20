@@ -27,6 +27,7 @@ import {
   named,
   randomLowerString,
   sentSlots,
+  sessionOf,
   shippingAddress,
   shopOrigin,
   translated,
@@ -471,7 +472,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
 
   const checkout = async (variantId: string, quantity: number) => {
     const shopper = await createShopper(testDb);
-    return await shopper.orders.checkout.post({
+    return await shopper.order({
       items: [{ variantId, quantity }],
       shippingAddress,
       locale: LOCALE,
@@ -486,11 +487,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
       },
     });
 
-  const pay = async (order: {
-    id: string;
-    stripeSessionId: string;
-    totalAmount: number;
-  }) => {
+  const pay = async (order: { id: string; totalAmount: number }) => {
     const payload = JSON.stringify({
       id: `evt_${crypto.randomUUID()}`,
       object: "event",
@@ -498,7 +495,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
       data: {
         object: {
           mode: "payment",
-          id: order.stripeSessionId,
+          id: await sessionOf(testDb, order.id),
           metadata: { orderId: order.id },
           payment_status: "paid",
           payment_intent: `pi_${order.id}`,
@@ -576,10 +573,9 @@ describe.concurrent("Checkout of ready-made packs", () => {
         { query: { locale: LOCALE } },
       );
     expect(added).toBeNull();
-    const { data, error } = await cart.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const { data, error } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(data);
     const { order } = data;
@@ -643,10 +639,9 @@ describe.concurrent("Checkout of ready-made packs", () => {
         { query: { locale: LOCALE } },
       );
     expect(added).toBeNull();
-    const { data, error } = await cart.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const { data, error } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expect(data?.order.items).toEqual(
       expect.arrayContaining([

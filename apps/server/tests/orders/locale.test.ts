@@ -5,7 +5,6 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { localeRouter } from "@rechop/server/modules/locales";
 import type { languageCode } from "@rechop/server/modules/locales/model";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import { and, eq } from "drizzle-orm";
 
 import {
@@ -20,7 +19,9 @@ import {
 import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
+  createShopper,
   createTestCategory,
+  createTestOrder,
   createTestVariant,
   expectDefined,
   LOCALE,
@@ -39,12 +40,7 @@ const admin = treaty(localeRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 
-const user = treaty(ordersRouter, {
-  headers: {
-    cookie: await createSessionCookie(testDb, "customer"),
-    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-  },
-});
+const user = await createShopper(testDb);
 const shopper = treaty(cartRouter, {
   headers: {
     cookie: await createSessionCookie(testDb, "customer"),
@@ -146,11 +142,11 @@ describe.concurrent("checkout locale", () => {
     stripe.restore();
   });
 
-  test("rejects a language that does not exist or is disabled", async () => {
+  test("rejects a language the store does not serve", async () => {
     const { id: variantId } = await createTestVariant(testDb);
     const results = await Promise.all(
       (["nl", DISABLED] as const).map((locale) =>
-        user.orders.checkout.post({
+        user.order({
           items: [{ variantId, quantity: 1 }],
           shippingAddress,
           locale,
@@ -160,19 +156,14 @@ describe.concurrent("checkout locale", () => {
     for (const { error } of results) {
       expect(error).toMatchObject({
         status: 404,
-        value: { code: "LOCALE_NOT_AVAILABLE" },
+        value: { code: "STORE_LOCALE_NOT_SERVED" },
       });
     }
   });
 
   test("keeps a language orders were placed in", async () => {
     const { variant } = await translatedVariant(RETIRED);
-    const { status } = await user.orders.checkout.post({
-      items: [{ variantId: variant.id, quantity: 1 }],
-      shippingAddress,
-      locale: RETIRED,
-    });
-    expect(status).toBe(201);
+    await createTestOrder(testDb, user.userId, "PAID", { locale: RETIRED });
     const offline = await admin.locales({ code: RETIRED }).patch({
       enabled: false,
     });
@@ -196,14 +187,12 @@ describe.concurrent("checkout locale", () => {
   });
 
   test("rejects a code that is not a supported language", async () => {
-    const { id: variantId } = await createTestVariant(testDb);
     const results = await Promise.all(
       ["FR", "fra", "zz", ""].map((locale) =>
-        user.orders.checkout.post({
-          items: [{ variantId, quantity: 1 }],
-          shippingAddress,
-          locale: locale as never,
-        }),
+        user.checkout.post(
+          { shippingAddress },
+          { query: { locale: locale as languageCode } },
+        ),
       ),
     );
     expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
@@ -212,7 +201,7 @@ describe.concurrent("checkout locale", () => {
   test("snapshots the names in the checkout language and links the default slug", async () => {
     const { variant, fr, en, label } = await translatedVariant();
     const checkout = (locale: languageCode) =>
-      user.orders.checkout.post({
+      user.order({
         items: [{ variantId: variant.id, quantity: 1 }],
         shippingAddress,
         locale,
@@ -292,10 +281,9 @@ describe.concurrent("checkout locale", () => {
       status: 404,
       value: { code: "STORE_LOCALE_NOT_SERVED" },
     });
-    const placed = await shopper.account.cart.checkout.post({
-      shippingAddress,
-      locale: ENABLED,
-    });
+    const placed = await shopper
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: ENABLED } });
     expect(placed.data?.order).toMatchObject({
       locale: ENABLED,
       items: [{ productName: en.name, variantName: label("en") }],

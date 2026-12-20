@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { cartRouter } from "@rechop/server/modules/carts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import {
@@ -45,6 +44,7 @@ import {
   race,
   randomLowerString,
   shippingAddress,
+  shopperAt,
   translated,
 } from "./utils/helper";
 import { recordPurges } from "./utils/storefront";
@@ -194,8 +194,7 @@ const openShop = async (
     id: store.id,
     stockPoolId: store.stockPoolId,
     shop: anyone.stores({ storeId: store.id }),
-    cart: treaty(cartRouter, { headers }).stores({ storeId: store.id }).cart,
-    orders: treaty(ordersRouter, { headers }).orders,
+    ...(await shopperAt(headers, store.id)),
   };
 };
 
@@ -233,9 +232,9 @@ const transfer = (
 ) => inventories({ id: inventoryId }).transfers.post({ from, to, quantity });
 
 const buyAll = (
-  { orders }: Shop,
+  { order }: Shop,
   items: { quantity: number; variantId: string }[],
-) => orders.checkout.post({ items, shippingAddress, locale: LOCALE });
+) => order({ items, shippingAddress, locale: LOCALE });
 
 const buy = (shop: Shop, variantId: string, quantity: number) =>
   buyAll(shop, [{ variantId, quantity }]);
@@ -879,13 +878,8 @@ describe.concurrent("Stock locations", () => {
         items: [{ quantity: 3 }],
       },
     ]);
-    const { data: own } = await local.orders({ id: bought.order.id }).get();
-    const { data: all } = await local.orders.get();
-    expect(
-      [bought.order, own, ...(all ?? [])].map((order) =>
-        order?.fulfillments.map(({ location }) => location),
-      ),
-    ).toEqual([[null], [null], [null]]);
+    expect(bought.order.fulfillments).toHaveLength(1);
+    expect(bought.order.fulfillments[0]).not.toHaveProperty("location");
     expect(await levelsOf(product.inventoryId)).toMatchObject({
       [main.id]: { onHand: 7, reserved: 0 },
       [place.id]: { onHand: 3, reserved: 3 },
@@ -1265,11 +1259,11 @@ describe.concurrent("Stock locations", () => {
     const { data: order } = await admin.orders({ id: placed.order.id }).get();
     expectDefined(order);
     const itemOf = (variantId: string) =>
-      order.items.find((item) => item.variantId === variantId)?.id;
+      order.items.find((item) => item.variantId === variantId)?.id ?? null;
     expect(
       Object.fromEntries(
         order.fulfillments.map(({ location, items: held }) => [
-          location?.id,
+          location.id,
           held.map(({ orderItemId, quantity }) => [orderItemId, quantity]),
         ]),
       ),

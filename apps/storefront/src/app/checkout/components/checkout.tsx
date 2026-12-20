@@ -90,6 +90,7 @@ export function Checkout({
             onCountry={shipTo}
             pricing={pending}
             saved={saved}
+            storeId={storeId}
           />
         ) : null}
       </div>

@@ -92,7 +92,7 @@
   "account_device_unknown": "Appareil inconnu",
   "account_devices_sign_out_others": "Déconnecter les autres appareils",
   "account_assistants_title": "Accès autorisés",
-  "account_assistants_hint": "Les assistants IA que vous avez autorisés à consulter le catalogue et à préparer votre panier. Ils ne peuvent jamais payer à votre place.",
+  "account_assistants_hint": "Les assistants IA que vous avez autorisés à consulter le catalogue, à remplir votre panier et à préparer vos commandes. Ils ne peuvent jamais payer à votre place.",
   "account_assistant": "Assistant",
   "account_assistant_read": "Autorisé le {date} · Lecture seule",
   "account_assistant_write": "Autorisé le {date} · Lecture et modifications",
@@ -110,5 +110,5 @@
   "account_connect_prompt_copy_failed": "Copie impossible. Sélectionnez le prompt ci-dessous pour le copier.",
   "account_connect_prompt_label": "Prompt de configuration",
   "account_connect_prompt_copy": "Copier le prompt",
-  "account_connect_prompt_text": "Connecte-toi à mon compte sur cette boutique via son serveur MCP : {url}\n\n1. Ajoute-le comme serveur MCP HTTP distant nommé « {name} », avec la commande de l’outil dans lequel tu tournes :\n   - Claude Code : claude mcp add --transport http {name} {url}\n   - Codex : codex mcp add {name} --url {url}\n   - Autre client MCP : ajoute cette URL à sa configuration MCP.\n2. Connecte-toi en OAuth (pas de clé d’API, j’autorise l’accès dans mon navigateur) :\n   - Codex : lance codex mcp login {name} et attends que j’aie validé.\n   - Claude Code : dis-moi de lancer /mcp, de choisir « {name} » puis Authenticate (redémarre d’abord Claude Code s’il n’apparaît pas).\n3. Une fois connecté, liste les outils disponibles et attends mes instructions. Tu peux parcourir le catalogue et préparer mon panier, jamais payer."
+  "account_connect_prompt_text": "Connecte-toi à mon compte sur cette boutique via son serveur MCP : {url}\n\n1. Ajoute-le comme serveur MCP HTTP distant nommé « {name} », avec la commande de l’outil dans lequel tu tournes :\n   - Claude Code : claude mcp add --transport http {name} {url}\n   - Codex : codex mcp add {name} --url {url}\n   - Autre client MCP : ajoute cette URL à sa configuration MCP.\n2. Connecte-toi en OAuth (pas de clé d’API, j’autorise l’accès dans mon navigateur) :\n   - Codex : lance codex mcp login {name} et attends que j’aie validé.\n   - Claude Code : dis-moi de lancer /mcp, de choisir « {name} » puis Authenticate (redémarre d’abord Claude Code s’il n’apparaît pas).\n3. Une fois connecté, liste les outils disponibles et attends mes instructions. Tu peux parcourir le catalogue, remplir mon panier et préparer ma commande : tu me donnes le lien de paiement, tu ne paies jamais."
 }

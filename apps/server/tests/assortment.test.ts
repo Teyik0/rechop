@@ -3,10 +3,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { cartRouter } from "@rechop/server/modules/carts";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { discountRouter } from "@rechop/server/modules/discounts";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 
@@ -27,6 +25,7 @@ import {
   ownStock,
   randomLowerString,
   shippingAddress,
+  shopperAt,
   translated,
 } from "./utils/helper";
 import { serveDomains } from "./utils/stores";
@@ -96,8 +95,7 @@ const openShop = async () => {
   return {
     id: store.id,
     shop: anyone.stores({ storeId: store.id }),
-    cart: treaty(cartRouter, { headers }).stores({ storeId: store.id }).cart,
-    orders: treaty(ordersRouter, { headers }).orders,
+    ...(await shopperAt(headers, store.id)),
   };
 };
 
@@ -162,7 +160,7 @@ describe.concurrent("Store assortment", () => {
       status: 409,
       value: { code: "VARIANT_NOT_AVAILABLE" },
     });
-    const refused = await store.orders.checkout.post({
+    const refused = await store.order({
       items: [{ variantId: removed.variant.id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,
@@ -171,7 +169,7 @@ describe.concurrent("Store assortment", () => {
       status: 409,
       value: { code: "VARIANT_NOT_AVAILABLE" },
     });
-    const sold = await other.orders.checkout.post({
+    const sold = await other.order({
       items: [{ variantId: removed.variant.id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,
@@ -315,7 +313,7 @@ describe.concurrent("Store assortment", () => {
     });
     const [variant] = pack.variants;
     expectDefined(variant);
-    const { error: bought } = await store.orders.checkout.post({
+    const { error: bought } = await store.order({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,
@@ -575,7 +573,7 @@ describe.concurrent("Store assortment", () => {
       stores({ storeId: store.id }).patch({
         products: { remove: [product.id] },
       }),
-      store.orders.checkout.post({
+      store.order({
         items: [{ variantId: product.variant.id, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,
@@ -588,7 +586,7 @@ describe.concurrent("Store assortment", () => {
         code: "VARIANT_NOT_AVAILABLE",
       });
     }
-    const after = await store.orders.checkout.post({
+    const after = await store.order({
       items: [{ variantId: product.variant.id, quantity: 1 }],
       shippingAddress,
       locale: LOCALE,

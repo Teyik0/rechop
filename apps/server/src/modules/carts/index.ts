@@ -30,6 +30,7 @@ const storeCartRouter = new Elysia({
     "/",
     {
       access: "login",
+      shopper: true,
       storeLocale: true,
       query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
@@ -55,6 +56,7 @@ const storeCartRouter = new Elysia({
     "/",
     {
       access: "login",
+      shopper: true,
       body: CartModel.patchBody,
       storeLocale: true,
       query: CartModel.cartQuery,
@@ -87,6 +89,7 @@ const storeCartRouter = new Elysia({
     "/merge",
     {
       access: "login",
+      shopper: true,
       body: CartModel.itemsBody,
       storeLocale: true,
       query: CartModel.cartQuery,
@@ -121,40 +124,50 @@ const storeCartRouter = new Elysia({
       }),
   );
 
-const accountCartRouter = new Elysia({
+const checkoutRouter = new Elysia({
   normalize: false,
-  name: "account-cart",
-  prefix: "/account/cart",
+  name: "checkout",
+  prefix: "/stores/:storeId/checkout",
   tags: ["Cart"],
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(storePlugin)
+  .use(mcpPlugin)
   .post(
-    "/checkout",
+    "/",
     {
       access: "login",
-      originStore: true,
-      body: CartModel.checkoutBody,
+      shopper: true,
+      storeLocale: true,
+      body: OrderModel.checkoutBody,
       response: { 201: OrderModel.checkoutResult },
+      mcp: {
+        name: "checkout_cart",
+        audience: ["shop"],
+        description:
+          "Order the user's cart and return checkoutUrl, the Stripe page where they pay: give them that link, you never pay. The stock is held until order.expiresAt; a new call replaces the earlier unpaid order and its link, once it is 30 seconds old; sooner, both links work, so tell them to pay only the latest one. Without shippingAddress, the order ships to the address of their last order in this store: read order.shippingAddress back to them with the total. SHIPPING_ADDRESS_REQUIRED: they have no earlier order, ask for the address. ADDRESS_UNCONFIRMED: read the address back, and send addressConfirmed only once they confirm it.",
+      },
     },
-    async ({ body, user, request, server, shop }) =>
+    async ({ body, origin, query, request, server, shop, user }) =>
       await cartService.checkout({
         ...body,
+        ...query,
         organizationId: shop.organizationId,
         storeId: shop.id,
         userId: user.id,
+        email: user.email,
+        origin,
         ip: shopperIp(
           request,
           server,
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
-        origin: shop.origin,
       }),
   );
 
 export const cartRouter = new Elysia({ normalize: false, name: "cart" })
   .use(storeCartRouter)
-  .use(accountCartRouter);
+  .use(checkoutRouter);

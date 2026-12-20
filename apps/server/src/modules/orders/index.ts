@@ -1,5 +1,3 @@
-import { env } from "@rechop/server/lib/env";
-import { shopperIp } from "@rechop/server/lib/shopper-ip";
 import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
@@ -8,33 +6,42 @@ import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
-import { ShopOriginRequired } from "../stores/errors";
 import { storePlugin } from "../stores/plugin";
 import { forShopper } from "./helpers/queries";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
-const visibility = ({
-  organizationId,
-  user,
-  shopper,
-}: {
-  organizationId: string | null;
-  user: { id: string };
-  shopper: { id: string; organizationId: string } | undefined;
-}) => {
-  if (organizationId) {
-    return { organizationId };
-  }
-  return shopper
-    ? {
-        organizationId: shopper.organizationId,
-        storeId: shopper.id,
+export const storeOrdersRouter = new Elysia({
+  normalize: false,
+  name: "store-orders",
+  prefix: "/stores/:storeId/orders",
+  tags: ["Orders"],
+})
+  .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
+  .use(betterAuthPlugin)
+  .use(storePlugin)
+  .get(
+    "/",
+    {
+      access: "login",
+      liveStore: true,
+      shopper: true,
+      query: OrderModel.shopperQuery,
+      response: { 200: OrderModel.shopperOrders },
+    },
+    async ({ query, set, shop, user }) => {
+      set.headers["cache-control"] = "private, no-store";
+      const orders = await orderService.get({
+        ...query,
+        status: ["PAID", "REFUNDED"],
+        organizationId: shop.organizationId,
+        storeId: shop.id,
         userId: user.id,
-        locationId: undefined,
-      }
-    : new ShopOriginRequired();
-};
+      });
+      return orders.map(forShopper);
+    },
+  );
 
 export const ordersRouter = new Elysia({
   normalize: false,
@@ -45,39 +52,12 @@ export const ordersRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
-  .use(storePlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)
-  .post(
-    "/checkout",
-    {
-      access: "login",
-      originStore: true,
-      body: OrderModel.checkoutBody,
-      response: {
-        201: OrderModel.checkoutResult,
-      },
-    },
-    async ({ body, user, request, server, shop }) =>
-      await orderService.createCheckout({
-        ...body,
-        organizationId: shop.organizationId,
-        storeId: shop.id,
-        userId: user.id,
-        ip: shopperIp(
-          request,
-          server,
-          env.PROXY_SECRET,
-          env.BEHIND_EDGE === "1",
-        ),
-        origin: shop.origin,
-      }),
-  )
   .get(
     "/",
     {
-      access: "login",
-      shopperStore: true,
+      member: true,
       query: OrderModel.getQuery,
       response: { 200: OrderModel.listResult },
       mcp: {
@@ -86,14 +66,8 @@ export const ordersRouter = new Elysia({
           'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }.',
       },
     },
-    async ({ query, organizationId, user, shopper }) => {
-      const scope = visibility({ organizationId, user, shopper });
-      if (scope instanceof Error) {
-        return scope;
-      }
-      const orders = await orderService.get({ ...query, ...scope });
-      return organizationId ? orders : orders.map(forShopper);
-    },
+    async ({ query, organizationId }) =>
+      await orderService.get({ ...query, organizationId }),
   )
   .get(
     "/facets",
@@ -129,8 +103,7 @@ export const ordersRouter = new Elysia({
   .get(
     "/:id",
     {
-      access: "login",
-      shopperStore: true,
+      member: true,
       response: { 200: OrderModel.orderResult },
       mcp: {
         name: "get_order",
@@ -138,16 +111,8 @@ export const ordersRouter = new Elysia({
           "Return one order by id, with its parcels (fulfillments): what each holds, where it leaves from, its status and tracking number. Use after list_orders.",
       },
     },
-    async ({ params, organizationId, user, shopper }) => {
-      const scope = visibility({ organizationId, user, shopper });
-      if (scope instanceof Error) {
-        return scope;
-      }
-      const order = await orderService.getById({ ...params, ...scope });
-      return organizationId || order instanceof Error
-        ? order
-        : forShopper(order);
-    },
+    async ({ params, organizationId }) =>
+      await orderService.getById({ ...params, organizationId }),
   )
   .patch(
     "/:id/status",

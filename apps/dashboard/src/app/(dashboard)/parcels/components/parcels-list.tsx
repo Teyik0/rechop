@@ -215,8 +215,7 @@ const shownOf = (order: Order, step: Step, locationId: string | undefined) => {
     return [];
   }
   return order.fulfillments.flatMap((parcel, index) =>
-    !locationId ||
-    (parcel.location?.id === locationId && parcel.status === step)
+    !locationId || (parcel.location.id === locationId && parcel.status === step)
       ? [{ parcel, place: index + 1 }]
       : [],
   );
@@ -309,7 +308,7 @@ function OrderParcels({
                   </span>
                 ) : null}
                 {!locationId && locations.length > 1 ? (
-                  <span>{parcel.location?.name}</span>
+                  <span>{parcel.location.name}</span>
                 ) : null}
                 {several && !locationId ? (
                   <ParcelState status={parcel.status} />

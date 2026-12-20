@@ -110,10 +110,9 @@ describe.concurrent("Cart-wide promotions", () => {
         { variantId: grinder.id, giftOf: gift.data.id, discountAmount: 1200 },
       ],
     });
-    const { data: placed, error } = await shopper.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const { data: placed, error } = await shopper
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(placed);
     expect(placed.order).toMatchObject({

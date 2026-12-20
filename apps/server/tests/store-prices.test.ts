@@ -4,7 +4,6 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as PriceListModel from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
@@ -33,6 +32,7 @@ import {
   runBlocked,
   shippingAddress,
   shopOrigin,
+  shopperAt,
   translated,
 } from "./utils/helper";
 import { serveDomains, shopPriceListId } from "./utils/stores";
@@ -805,9 +805,11 @@ describe.concurrent("Store prices", () => {
       [PUBLIC_ORIGIN_HEADER]: originOf(host),
     };
     const items = [{ variantId: variant.id, quantity: 1 }];
-    const { data: cart, error } = await treaty(cartRouter, { headers })
-      .stores({ storeId: store.id })
-      .cart.patch({ items: { add: items } }, query);
+    const shopper = await shopperAt(headers, store.id);
+    const { data: cart, error } = await shopper.cart.patch(
+      { items: { add: items } },
+      query,
+    );
     expect(error).toBeNull();
     expect(cart).toMatchObject({
       currency: "USD",
@@ -815,20 +817,24 @@ describe.concurrent("Store prices", () => {
       subtotalAmount: 700,
     });
 
-    const { orders } = treaty(ordersRouter, { headers });
-    const order = { items, shippingAddress, locale: LOCALE };
-    const euros = await orders.checkout.post({
-      ...order,
-      expected: { total: cart?.totalAmount ?? 0, currency: "EUR" },
-    });
+    const euros = await shopper.checkout.post(
+      {
+        shippingAddress,
+        expected: { total: cart?.totalAmount ?? 0, currency: "EUR" },
+      },
+      query,
+    );
     expect(euros.error).toMatchObject({
       status: 409,
       value: { code: "PRICE_CHANGED" },
     });
-    const { data: placed, error: refused } = await orders.checkout.post({
-      ...order,
-      expected: { total: cart?.totalAmount ?? 0, currency: "USD" },
-    });
+    const { data: placed, error: refused } = await shopper.checkout.post(
+      {
+        shippingAddress,
+        expected: { total: cart?.totalAmount ?? 0, currency: "USD" },
+      },
+      query,
+    );
     expect(refused).toBeNull();
     expect(placed?.order).toMatchObject({
       storeId: store.id,
@@ -889,7 +895,7 @@ describe.concurrent("Store prices", () => {
     const shopper = await createShopper(testDb);
     const results = await Promise.all(
       [unpriced, delisted].map(({ variant }) =>
-        shopper.orders.checkout.post({
+        shopper.order({
           items: [{ variantId: variant.id, quantity: 1 }],
           shippingAddress,
           locale: LOCALE,
@@ -1135,7 +1141,7 @@ describe.concurrent("Store prices", () => {
     const [emptied, ...outcomes] = await Promise.all([
       stores({ storeId: own.id }).patch({ prices: {} }),
       ...made.map(({ variant }, index) =>
-        shoppers[index]?.orders.checkout.post({
+        shoppers[index]?.order({
           items: [{ variantId: variant.id, quantity: 10 }],
           shippingAddress,
           locale: LOCALE,

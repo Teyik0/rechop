@@ -344,6 +344,7 @@ describe.concurrent("MCP", () => {
       list_product_comments: "shop:read",
       get_cart: "shop:read",
       update_cart: "shop:write",
+      checkout_cart: "shop:write",
     });
   });
 

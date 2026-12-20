@@ -1,7 +1,6 @@
 import type {
   FulfillmentStatus,
-  orderResult,
-  OrderStatus,
+  shopperOrder,
 } from "@rechop/server/modules/orders/model";
 import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
@@ -14,8 +13,6 @@ import { m } from "../../../paraglide/messages";
 import { Failure } from "./row";
 
 export const PAGE = 25;
-
-export const LISTED: OrderStatus[] = ["PAID", "REFUNDED"];
 
 const STATUS = {
   PENDING: [m.account_status_pending, "text-mute"],
@@ -54,25 +51,25 @@ const PARCEL = {
 
 export function Orders({
   orders,
-  userId,
+  storeId,
 }: {
-  orders: orderResult[];
-  userId: string;
+  orders: shopperOrder[];
+  storeId: string;
 }) {
   const [{ error, more, older }, loadOlder, pending] = useActionState<{
     error?: string;
     more: boolean;
-    older: orderResult[];
+    older: shopperOrder[];
   }>(
     async (previous) => {
-      const { data, error: failure } = await api.orders.get({
-        query: {
-          skip: orders.length + previous.older.length,
-          status: LISTED,
-          take: PAGE,
-          userId,
-        },
-      });
+      const { data, error: failure } = await api
+        .stores({ storeId })
+        .orders.get({
+          query: {
+            skip: orders.length + previous.older.length,
+            take: PAGE,
+          },
+        });
       if (failure) {
         return { ...previous, error: m.account_orders_load_failed() };
       }
@@ -114,7 +111,7 @@ export function Orders({
   );
 }
 
-function Order({ order }: { order: orderResult }) {
+function Order({ order }: { order: shopperOrder }) {
   const [label, tone] = order.shipping
     ? SHIPPING[order.shipping]
     : STATUS[order.status];
@@ -170,7 +167,7 @@ function Order({ order }: { order: orderResult }) {
   );
 }
 
-function OrderDetail({ order }: { order: orderResult }) {
+function OrderDetail({ order }: { order: shopperOrder }) {
   const address = order.shippingAddress;
   const locale = useLocale();
   return (
@@ -292,7 +289,7 @@ function OrderDetail({ order }: { order: orderResult }) {
   );
 }
 
-function Steps({ order }: { order: orderResult }) {
+function Steps({ order }: { order: shopperOrder }) {
   const reached = order.shipping ? PROGRESS.indexOf(order.shipping) : -1;
   const steps = [
     { label: m.account_step_paid, date: order.paidAt, done: reached >= 0 },
@@ -328,7 +325,7 @@ const latest = (dates: Date[]) =>
     ? new Date(Math.max(...dates.map((date) => new Date(date).getTime())))
     : null;
 
-function Parcels({ order: { fulfillments } }: { order: orderResult }) {
+function Parcels({ order: { fulfillments } }: { order: shopperOrder }) {
   const [only, ...others] = fulfillments;
   if (!others.length) {
     return only?.trackingNumber ? (

@@ -25,6 +25,7 @@ import {
   named,
   randomLowerString,
   sentSlots,
+  sessionOf,
   shippingAddress,
   shopOrigin,
   translated,
@@ -575,10 +576,9 @@ describe.concurrent("cart choices", () => {
       },
     ]);
     expect(merged.data?.lines).toHaveLength(1);
-    const refused = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const refused = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(refused.error).toMatchObject({
       status: 409,
       value: { code: "CHOICE_INCOMPLETE", ids: [setup.variant.id] },
@@ -930,10 +930,9 @@ describe.concurrent("cart choices", () => {
         { items: { add: [chosen(setup, { a: 1, b: 1 }, setup.m1.id, 2)] } },
         query,
       );
-    const { data, error } = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const { data, error } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(data);
     expect(data.order).toMatchObject({
@@ -965,7 +964,7 @@ describe.concurrent("cart choices", () => {
     const { orderService } =
       await import("@rechop/server/modules/orders/service");
     await orderService.handleOrderPaid(
-      data.order.stripeSessionId,
+      await sessionOf(testDb, data.order.id),
       data.order.id,
       `pi_${data.order.id}`,
       data.order.totalAmount,
@@ -1070,10 +1069,9 @@ describe.concurrent("cart choices", () => {
       .stores({ storeId: spiceWorldStoreId })
       .cart.get(query);
     expect(data?.lines).toMatchObject([{ issue: "INSUFFICIENT_STOCK" }]);
-    const refused = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const refused = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(refused.error).toMatchObject({
       status: 409,
       value: { code: "INSUFFICIENT_STOCK" },
@@ -1131,10 +1129,9 @@ describe.concurrent("cart choices", () => {
       { issue: "CHOICE_UNAVAILABLE" },
       { issue: "CHOICE_UNAVAILABLE" },
     ]);
-    const refused = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const refused = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(refused.error).toMatchObject({
       status: 409,
       value: { code: "CHOICE_UNAVAILABLE" },

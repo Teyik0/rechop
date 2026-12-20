@@ -27,7 +27,7 @@ export async function createStripeCheckout({
   items,
   metadata,
   expiresAt,
-  customerEmail,
+  email,
   discount,
   origin,
   locale,
@@ -35,7 +35,7 @@ export async function createStripeCheckout({
   items: CheckoutItem[];
   metadata: Record<string, string>;
   expiresAt: Date;
-  customerEmail?: string;
+  email: string;
   discount?: { name: string; amount: number };
   origin: string;
   locale: string;
@@ -68,11 +68,11 @@ export async function createStripeCheckout({
       })),
       mode: "payment",
       expires_at: Math.floor(expiresAt.getTime() / 1000),
-      success_url: new URL("/checkout/success", origin).href,
-      cancel_url: new URL("/checkout/cancel", origin).href,
+      success_url: new URL(`/${locale}/checkout/success`, origin).href,
+      cancel_url: new URL(`/${locale}/cart`, origin).href,
       metadata,
+      customer_email: email,
       ...(coupon && { discounts: [{ coupon: coupon.id }] }),
-      ...(customerEmail && { customer_email: customerEmail }),
     });
     return {
       id: session.id,

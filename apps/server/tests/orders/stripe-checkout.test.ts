@@ -2,21 +2,20 @@ import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
-import { ordersRouter } from "@rechop/server/modules/orders";
 import * as stripeCheckoutModule from "@rechop/server/modules/orders/stripe";
 import { productsRouter } from "@rechop/server/modules/products";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 
-import { priced, testDb } from "../setup";
+import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createSetupProduct,
   expectDefined,
   expectNoDrift,
   file,
-  LOCALE,
   mockUtapi,
   shopOrigin,
+  shopperAt,
   verifyEmail,
 } from "../utils/helper";
 
@@ -26,10 +25,9 @@ await mockUtapi();
 const productsApi = treaty(productsRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
-const ordersApi = treaty(ordersRouter);
 
 describe("Stripe Checkout", () => {
-  let userCookie: string;
+  let shopper: Awaited<ReturnType<typeof shopperAt>>;
   let createStripeCheckoutMock: ReturnType<typeof spyOn>;
 
   beforeAll(async () => {
@@ -67,7 +65,13 @@ describe("Stripe Checkout", () => {
       returnHeaders: true,
     });
     const setCookie = signInResp.headers.get("set-cookie");
-    userCookie = setCookie?.split(";")[0] || "";
+    shopper = await shopperAt(
+      {
+        cookie: setCookie?.split(";")[0] || "",
+        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+      },
+      spiceWorldStoreId,
+    );
   });
 
   afterAll(() => {
@@ -75,7 +79,7 @@ describe("Stripe Checkout", () => {
     createStripeCheckoutMock?.mockRestore();
   });
 
-  describe("POST /orders/checkout", () => {
+  describe("POST /stores/:storeId/checkout", () => {
     it("should succeed checkout validation without polarProductId requirement", async () => {
       const setupProduct = createSetupProduct(testDb, productsApi);
 
@@ -106,30 +110,16 @@ describe("Stripe Checkout", () => {
 
       // With Stripe, checkout should work without polarProductId
       // Validation should pass (checkout flow uses inline Stripe checkout)
-      const { status } = await ordersApi.orders.checkout.post(
-        {
-          items: [
-            {
-              variantId: variant.id,
-              quantity: 1,
-            },
-          ],
-          shippingAddress: {
-            name: "Test User",
-            line1: "123 Test Street",
-            city: "Test City",
-            postalCode: "12345",
-            country: "FR",
-          },
-          locale: LOCALE,
+      const { status } = await shopper.order({
+        items: [{ variantId: variant.id, quantity: 1 }],
+        shippingAddress: {
+          name: "Test User",
+          line1: "123 Test Street",
+          city: "Test City",
+          postalCode: "12345",
+          country: "FR",
         },
-        {
-          headers: {
-            cookie: userCookie,
-            [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-          },
-        },
-      );
+      });
 
       // Should pass validation with Stripe (no polarProductId requirement)
       expect(status).toBe(201);
@@ -164,30 +154,16 @@ describe("Stripe Checkout", () => {
       expect(published).toBe(200);
 
       // Checkout should create a Stripe session
-      const { data, status } = await ordersApi.orders.checkout.post(
-        {
-          items: [
-            {
-              variantId: variant.id,
-              quantity: 1,
-            },
-          ],
-          shippingAddress: {
-            name: "Test User",
-            line1: "123 Test Street",
-            city: "Test City",
-            postalCode: "12345",
-            country: "FR",
-          },
-          locale: LOCALE,
+      const { data, status } = await shopper.order({
+        items: [{ variantId: variant.id, quantity: 1 }],
+        shippingAddress: {
+          name: "Test User",
+          line1: "123 Test Street",
+          city: "Test City",
+          postalCode: "12345",
+          country: "FR",
         },
-        {
-          headers: {
-            cookie: userCookie,
-            [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-          },
-        },
-      );
+      });
 
       expect(status).toBe(201);
       expectDefined(data);

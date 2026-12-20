@@ -8,7 +8,6 @@ import Stripe from "stripe";
 
 import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
-import type { Shopper } from "../utils/helper";
 import {
   createSessionCookie,
   createShopper,
@@ -17,6 +16,7 @@ import {
   expectNoDrift,
   LOCALE,
   mockStripe,
+  payOrder,
   shippingAddress,
   stockOf,
 } from "../utils/helper";
@@ -27,11 +27,9 @@ const admin = treaty(ordersRouter, { headers });
 
 describe.concurrent("order refunds", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
-  let shopper: Shopper;
 
   beforeAll(async () => {
     stripe = await mockStripe();
-    shopper = await createShopper(testDb);
   });
 
   afterAll(() => {
@@ -39,22 +37,19 @@ describe.concurrent("order refunds", () => {
   });
 
   const paidOrder = async (quantity = 3) => {
-    const variant = await createTestVariant(testDb, { stock: 10 });
-    const { data } = await shopper.orders.checkout.post({
+    const [variant, shopper] = await Promise.all([
+      createTestVariant(testDb, { stock: 10 }),
+      createShopper(testDb),
+    ]);
+    const { data } = await shopper.order({
       items: [{ variantId: variant.id, quantity }],
       shippingAddress,
       locale: LOCALE,
     });
     expectDefined(data);
     const { order } = data;
-    const paymentIntentId = `pi_${order.id}`;
-    await orderService.handleOrderPaid(
-      order.stripeSessionId,
-      order.id,
-      paymentIntentId,
-      order.totalAmount,
-    );
-    return { order, paymentIntentId, variant };
+    await payOrder(order);
+    return { order, paymentIntentId: `pi_${order.id}`, variant };
   };
 
   const refund = (id: string) =>

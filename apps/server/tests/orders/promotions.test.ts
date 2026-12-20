@@ -25,6 +25,7 @@ import {
   mockStripe,
   named,
   randomLowerString,
+  sessionOf,
   shippingAddress,
   shopOrigin,
   stockOf,
@@ -92,10 +93,9 @@ const set = async (
 };
 
 const checkout = async (api: Shop) => {
-  const { data, error } = await api.account.cart.checkout.post({
-    shippingAddress,
-    locale: LOCALE,
-  });
+  const { data, error } = await api
+    .stores({ storeId: spiceWorldStoreId })
+    .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
   expect(error).toBeNull();
   expectDefined(data);
   return data.order;
@@ -684,7 +684,7 @@ describe.concurrent("Promotions", () => {
     expect(order).toMatchObject({ discountAmount: 600 });
     expect(
       await orderService.handleOrderPaid(
-        order.stripeSessionId,
+        await sessionOf(testDb, order.id),
         order.id,
         `pi_${crypto.randomUUID()}`,
         order.totalAmount,
@@ -854,17 +854,25 @@ describe.concurrent("Promotions", () => {
     const [spice] = await variants(1000);
     expectDefined(spice);
     const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
-    const stale = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-      expected: { total: cart.totalAmount + 100, currency: cart.currency },
-    });
+    const stale = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post(
+        {
+          shippingAddress,
+          expected: { total: cart.totalAmount + 100, currency: cart.currency },
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(stale.error?.value).toMatchObject({ code: "PRICE_CHANGED" });
-    const { data, error } = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-      expected: { total: cart.totalAmount, currency: cart.currency },
-    });
+    const { data, error } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post(
+        {
+          shippingAddress,
+          expected: { total: cart.totalAmount, currency: cart.currency },
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expect(data?.order.totalAmount).toBe(cart.totalAmount);
     await expectNoDrift(testDb);

@@ -1,17 +1,15 @@
 import { describe, expect, test } from "bun:test";
 
-import { treaty } from "@elysia/eden";
 import {
   PROXY_SECRET_HEADER,
   PUBLIC_ORIGIN_HEADER,
   SHOPPER_IP_HEADER,
 } from "@rechop/server/client";
 
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
-const { ordersRouter } = await import("@rechop/server/modules/orders");
 const {
   createSession,
   createTestVariant,
@@ -19,19 +17,20 @@ const {
   randomLowerString,
   shippingAddress,
   shopOrigin,
+  shopperAt,
 } = await import("../utils/helper");
 
 const shopperFrom = async (ip: string) => {
   const { cookie } = await createSession(testDb, "customer");
-  const { orders } = treaty(ordersRouter, {
-    headers: {
+  return await shopperAt(
+    {
       cookie,
       [PUBLIC_ORIGIN_HEADER]: shopOrigin,
       [SHOPPER_IP_HEADER]: ip,
       [PROXY_SECRET_HEADER]: PROXY_SECRET,
     },
-  });
-  return { orders };
+    spiceWorldStoreId,
+  );
 };
 
 describe.concurrent("Checkout code attempts", () => {
@@ -41,8 +40,8 @@ describe.concurrent("Checkout code attempts", () => {
       Array.from({ length: 4 }, () => shopperFrom(ip)),
     );
     const variant = await createTestVariant(testDb, { price: 1000 });
-    const attempt = ({ orders }: (typeof shoppers)[number]) =>
-      orders.checkout.post({
+    const attempt = ({ order }: (typeof shoppers)[number]) =>
+      order({
         items: [{ variantId: variant.id, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,

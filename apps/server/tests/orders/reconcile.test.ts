@@ -5,7 +5,6 @@ import { eq, inArray } from "drizzle-orm";
 
 import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
-import type { Shopper } from "../utils/helper";
 import {
   createShopper,
   createTestVariant,
@@ -13,17 +12,16 @@ import {
   expectNoDrift,
   LOCALE,
   mockStripe,
+  sessionOf,
   shippingAddress,
   stockOf,
 } from "../utils/helper";
 
 describe("Expired checkout reconciliation", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
-  let shopper: Shopper;
 
   beforeAll(async () => {
     stripe = await mockStripe();
-    shopper = await createShopper(testDb);
   });
 
   afterAll(() => {
@@ -31,10 +29,10 @@ describe("Expired checkout reconciliation", () => {
   });
 
   const checkout = async (variantId: string) => {
-    const { data } = await shopper.orders.checkout.post({
+    const { order } = await createShopper(testDb);
+    const { data } = await order({
       items: [{ variantId, quantity: 1 }],
       shippingAddress,
-      locale: LOCALE,
     });
     expectDefined(data);
     return data.order;
@@ -45,6 +43,13 @@ describe("Expired checkout reconciliation", () => {
       price: 1000,
       stock: STALE_BATCH + 1,
     });
+    const query = { query: { locale: LOCALE } };
+    const { cart, checkout: pay } = await createShopper(testDb);
+    const { error } = await cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      query,
+    );
+    expect(error).toBeNull();
     const [expired, ...open] = await Promise.all(
       Array.from(
         { length: STALE_BATCH + 1 },
@@ -65,13 +70,9 @@ describe("Expired checkout reconciliation", () => {
       .update(orderTable)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(orderTable.id, expired.id));
-    stripe.statuses.set(expired.stripeSessionId, "expired");
+    stripe.statuses.set(await sessionOf(testDb, expired.id), "expired");
     const settle = async (passes: number): Promise<string | undefined> => {
-      const { data } = await shopper.orders.checkout.post({
-        items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress,
-        locale: LOCALE,
-      });
+      const { data } = await pay.post({ shippingAddress }, query);
       const order = await testDb.db.query.order.findFirst({
         where: { id: expired.id },
       });

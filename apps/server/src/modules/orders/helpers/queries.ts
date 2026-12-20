@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
@@ -13,6 +13,7 @@ import {
 } from "../../../../drizzle/schema";
 import { defaultLocale } from "../../locales/helpers/queries";
 import { likePattern } from "../../shared";
+import { COUNTRIES } from "../../stores/constants";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
@@ -115,22 +116,32 @@ const findOptions = {
   },
 };
 
-export const forShopper = <
-  Order extends Pick<OrderModel.orderResult, "fulfillments">,
->(
-  order: Order,
-): Order => ({
+export const forShopper = ({
+  fulfillments,
+  metadata,
+  stripePaymentIntentId,
+  stripeSessionId,
+  user,
+  userId,
+  ...order
+}: OrderModel.orderResult): OrderModel.shopperOrder => ({
   ...order,
-  fulfillments: order.fulfillments.map((parcel) => ({
-    ...parcel,
-    location: null,
-  })),
+  fulfillments: fulfillments.map(({ location, ...parcel }) => parcel),
 });
 
-export interface OrderScope {
-  organizationId: string;
-  storeId?: string;
-  userId?: string;
+export async function lastAddress(
+  tx: Tx,
+  { storeId, userId }: { storeId: string; userId: string },
+) {
+  const [order] = await tx
+    .select({ shippingAddress: orderTable.shippingAddress })
+    .from(orderTable)
+    .where(and(eq(orderTable.storeId, storeId), eq(orderTable.userId, userId)))
+    .orderBy(desc(orderTable.createdAt))
+    .limit(1);
+  const address = order?.shippingAddress;
+  const country = COUNTRIES.find((code) => code === address?.country);
+  return address && country && { ...address, country };
 }
 
 type Where = NonNullable<
@@ -166,9 +177,7 @@ const toOrder = ({
 
 export async function find(
   where: ({ id: string } | { stripePaymentIntentId: string }) & {
-    storeId?: string;
     stripeSessionId?: string;
-    userId?: string;
   },
   tx: Tx,
 ) {

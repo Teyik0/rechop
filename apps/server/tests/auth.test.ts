@@ -394,11 +394,8 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         expect(status).toBe(200);
       });
 
-      test("normal user can only view their own orders", async () => {
-        await Promise.all([
-          createTestOrder(testDb, normalUser.user.id),
-          createTestOrder(testDb, adminUser.user.id),
-        ]);
+      test("normal user cannot view the merchant's orders, even their own", async () => {
+        await createTestOrder(testDb, normalUser.user.id, "PAID");
         const { data, status } = await ordersApi.orders.get({
           query: { take: 10 },
           headers: {
@@ -407,12 +404,8 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
           },
         });
 
-        expectDefined(data);
-        expect(status).toBe(200);
-        expect(data.length).toBeGreaterThanOrEqual(1);
-        for (const order of data) {
-          expect(order.userId).toBe(normalUser.user.id);
-        }
+        expect(data).toBeNull();
+        expect(status).toBe(403);
       });
 
       test("unauthenticated user cannot access orders", async () => {

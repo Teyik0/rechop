@@ -23,6 +23,7 @@ import {
   mockStripe,
   named,
   randomLowerString,
+  sessionOf,
   shippingAddress,
   shopOrigin,
 } from "../utils/helper";
@@ -400,10 +401,9 @@ describe.concurrent("cart", () => {
       },
       { query: { locale: LOCALE } },
     );
-    const { data: placed } = await other.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const { data: placed } = await other
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expectDefined(placed);
     const { data } = await api
       .stores({ storeId: spiceWorldStoreId })
@@ -784,10 +784,9 @@ describe.concurrent("cart", () => {
       },
       { query: { locale: LOCALE } },
     );
-    const first = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const first = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expectDefined(first.data);
     const { data: held } = await api
       .stores({ storeId: spiceWorldStoreId })
@@ -814,10 +813,9 @@ describe.concurrent("cart", () => {
       .stores({ storeId: spiceWorldStoreId })
       .cart.patch({ discountCode: code }, { query: { locale: LOCALE } });
     expect(reapplied.error).toBeNull();
-    const second = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const second = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(second.error).toBeNull();
     expect(second.data?.order).toMatchObject({
       discountCode: code,
@@ -835,10 +833,12 @@ describe.concurrent("cart", () => {
       { query: { locale: LOCALE } },
     );
     const address = { ...shippingAddress, line1: DOUBTFUL_STREET };
-    const asked = await api.account.cart.checkout.post({
-      locale: LOCALE,
-      shippingAddress: address,
-    });
+    const asked = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post(
+        { shippingAddress: address },
+        { query: { locale: LOCALE } },
+      );
     expect(asked.error).toMatchObject({
       status: 409,
       value: { code: "ADDRESS_UNCONFIRMED" },
@@ -849,11 +849,12 @@ describe.concurrent("cart", () => {
         query: { locale: LOCALE },
       });
     expect(kept?.lines).toHaveLength(1);
-    const placed = await api.account.cart.checkout.post({
-      locale: LOCALE,
-      shippingAddress: address,
-      addressConfirmed: true,
-    });
+    const placed = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post(
+        { shippingAddress: address, addressConfirmed: true },
+        { query: { locale: LOCALE } },
+      );
     expect(placed.status).toBe(201);
   });
 
@@ -868,8 +869,11 @@ describe.concurrent("cart", () => {
       );
     const cartOf = async ({ stores }: typeof back) =>
       (await stores({ storeId: spiceWorldStoreId }).cart.get(query)).data;
-    const checkout = ({ account }: typeof back) =>
-      account.cart.checkout.post({ locale: LOCALE, shippingAddress });
+    const checkout = ({ stores }: typeof back) =>
+      stores({ storeId: spiceWorldStoreId }).checkout.post(
+        { shippingAddress },
+        query,
+      );
     await Promise.all([fill(back), fill(other)]);
     const { data: left } = await checkout(back);
     expectDefined(left);
@@ -893,7 +897,7 @@ describe.concurrent("cart", () => {
     const { data: again, error } = await checkout(back);
     expect(error).toBeNull();
     expectDefined(again);
-    expect(stripe.statuses.get(left.order.stripeSessionId ?? "")).toBe(
+    expect(stripe.statuses.get(await sessionOf(testDb, left.order.id))).toBe(
       "expired",
     );
     expect((await checkout(other)).error).toMatchObject({
@@ -916,30 +920,22 @@ describe.concurrent("cart", () => {
       },
       { query: { locale: LOCALE } },
     );
-    const { error } = await api.account.cart.checkout.post({
-      locale: LOCALE,
-      shippingAddress,
-    });
+    const { error } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expect(stripe.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        success_url: `${shop}/checkout/success`,
-        cancel_url: `${shop}/checkout/cancel`,
+        success_url: `${shop}/${LOCALE}/checkout/success`,
+        cancel_url: `${shop}/${LOCALE}/cart`,
       }),
     );
     const direct = treaty(cartRouter, {
       headers: { cookie: await createSessionCookie(testDb, "customer") },
     });
-    await direct.stores({ storeId: spiceWorldStoreId }).cart.patch(
-      {
-        items: { add: [{ variantId: variant.id, quantity: 1 }] },
-      },
-      { query: { locale: LOCALE } },
-    );
-    const refused = await direct.account.cart.checkout.post({
-      locale: LOCALE,
-      shippingAddress,
-    });
+    const refused = await direct
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(refused.error).toMatchObject({
       status: 403,
       value: { code: "SHOP_ORIGIN_REQUIRED" },
@@ -963,10 +959,9 @@ describe.concurrent("cart", () => {
         { query: { locale: LOCALE } },
       );
     await serveDomains(testDb, spiceWorldStoreId, { remove: [host] });
-    const { error } = await api.account.cart.checkout.post({
-      locale: LOCALE,
-      shippingAddress,
-    });
+    const { error } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(error).toMatchObject({
       status: 403,
       value: { code: "SHOP_ORIGIN_REQUIRED" },
@@ -984,10 +979,9 @@ describe.concurrent("cart", () => {
       amounts: [{ currency: "EUR", value: 500, minSubtotal: 0 }],
       appliesTo: "ORDER",
     });
-    const empty = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const empty = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(empty.error).toMatchObject({
       status: 409,
       value: { code: "CART_EMPTY" },
@@ -1012,10 +1006,9 @@ describe.concurrent("cart", () => {
       .cart.get({
         query: { locale: LOCALE },
       });
-    const { data, error } = await api.account.cart.checkout.post({
-      shippingAddress,
-      locale: LOCALE,
-    });
+    const { data, error } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(data);
     expect(data.order).toMatchObject({
@@ -1031,7 +1024,7 @@ describe.concurrent("cart", () => {
       { query: { locale: LOCALE } },
     );
     await orderService.handleOrderPaid(
-      data.order.stripeSessionId,
+      await sessionOf(testDb, data.order.id),
       data.order.id,
       `pi_${data.order.id}`,
       data.order.totalAmount,

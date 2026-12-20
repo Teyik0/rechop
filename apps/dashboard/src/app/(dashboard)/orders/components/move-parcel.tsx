@@ -111,7 +111,7 @@ function MoveForm({
   const nameOf = (id: string) =>
     locations.find((location) => location.id === id)?.name ??
     "the new location";
-  const here = parcel.location?.name ?? "this location";
+  const here = parcel.location.name;
   const several = parcel.items.length > 1;
   const form = useAppForm({
     defaultValues: {
@@ -168,7 +168,7 @@ function MoveForm({
               {(field) => (
                 <field.SelectField
                   items={locations.flatMap(({ id, name }) =>
-                    id === parcel.location?.id
+                    id === parcel.location.id
                       ? []
                       : [{ label: name, value: id }],
                   )}

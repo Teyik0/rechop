@@ -27,6 +27,7 @@ import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
   createSessionCookie,
+  createShop,
   createShopper,
   createTestStock,
   createTestVariant,
@@ -39,6 +40,7 @@ import {
   named,
   randomLowerString,
   runBlocked,
+  sessionOf,
   shippingAddress,
   waitFor,
 } from "../utils/helper";
@@ -79,16 +81,33 @@ describe.concurrent("Checkout with a discount code", () => {
   };
 
   const checkout = (
-    { orders }: Shopper,
+    { order }: Pick<Shopper, "order">,
     discountCode: string | undefined,
     ...items: { variantId: string; quantity: number }[]
   ) =>
-    orders.checkout.post({
+    order({
       items,
       shippingAddress,
       locale: LOCALE,
       discountCode,
     });
+
+  const query = { query: { locale: LOCALE } };
+
+  const fill = async (
+    { cart }: Pick<Shopper, "cart">,
+    discountCode: string,
+    item: { variantId: string; quantity: number },
+  ) => {
+    const { error } = await cart.patch(
+      { items: { add: [item] }, discountCode },
+      query,
+    );
+    expect(error).toBeNull();
+  };
+
+  const payCart = ({ checkout: pay }: Pick<Shopper, "checkout">) =>
+    pay.post({ shippingAddress }, query);
 
   const refused = (problem: string) => ({
     error: { value: { code: problem } },
@@ -551,8 +570,8 @@ describe.concurrent("Checkout with a discount code", () => {
     const item = { variantId: variant.id, quantity: 1 };
     const first = await placed(shopper, discount.code, item);
     await Promise.all(
-      Array.from({ length: 3 }, () =>
-        orderService.cancelPending(first.stripeSessionId, first.id),
+      Array.from({ length: 3 }, async () =>
+        orderService.cancelPending(await sessionOf(testDb, first.id), first.id),
       ),
     );
     expect(await usedOf(first.discountCodeId as string)).toBe(0);
@@ -563,7 +582,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const second = await placed(shopper, discount.code, item);
     const paymentIntent = `pi_${crypto.randomUUID()}`;
     await orderService.handleOrderPaid(
-      second.stripeSessionId,
+      await sessionOf(testDb, second.id),
       second.id,
       paymentIntent,
       second.totalAmount,
@@ -576,13 +595,27 @@ describe.concurrent("Checkout with a discount code", () => {
     await expectNoDrift(testDb);
   });
 
-  test("once per customer holds across every code of the discount, even concurrently", async () => {
-    const shopper = await createShopper(testDb);
-    const variants = await Promise.all(
-      Array.from({ length: 4 }, () =>
-        createTestVariant(testDb, { price: 1000 }),
-      ),
-    );
+  test("once per customer holds across every code and store of the discount, even concurrently", async () => {
+    const itemsOf = async () => {
+      const variants = await Promise.all(
+        Array.from({ length: 4 }, () =>
+          createTestVariant(testDb, { price: 1000 }),
+        ),
+      );
+      return variants.map(({ id }) => ({ variantId: id, quantity: 1 }));
+    };
+    const [shopper, items, ...sisters] = await Promise.all([
+      createShopper(testDb),
+      itemsOf(),
+      ...Array.from({ length: 3 }, async () => {
+        const { handle, id } = await createShop(member.headers.cookie, {
+          prices: { shareWith: spiceWorldStoreId },
+        });
+        const host = `${handle}.example.com`;
+        await serveDomains(testDb, id, { add: [host] });
+        return { id, origin: originOf(host) };
+      }),
+    ]);
     const discount = await createDiscount({
       kind: "PERCENT",
       percent: 10,
@@ -595,24 +628,28 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(addError).toBeNull();
     expectDefined(added);
     expect(added.codes).toHaveLength(4);
-    const outcomes = await Promise.all(
-      added.codes.map(({ code: discountCode }, i) =>
-        checkout(shopper, discountCode, {
-          variantId: variants[i]?.id as string,
-          quantity: 1,
-        }),
-      ),
+    const carts = [
+      shopper,
+      ...(await Promise.all(
+        sisters.map(({ id, origin }) => shopper.shopAt(origin, id)),
+      )),
+    ];
+    await Promise.all(
+      items.map(async (item, i) => {
+        const [shop, held] = [carts[i], added.codes[i]];
+        expectDefined(shop);
+        expectDefined(held);
+        await fill(shop, held.code, item);
+      }),
     );
+    const outcomes = await Promise.all(carts.map(payCart));
     expect(outcomes.filter(({ error }) => !error)).toHaveLength(1);
     expect(outcomes.filter(({ error }) => error)).toMatchObject(
       Array.from({ length: 3 }, () => refused("DISCOUNT_ALREADY_USED")),
     );
     const otherShopper = await createShopper(testDb);
     expect(
-      await checkout(otherShopper, discount.code, {
-        variantId: variants[0]?.id as string,
-        quantity: 1,
-      }),
+      await checkout(otherShopper, discount.code, ...items.slice(0, 1)),
     ).toMatchObject({ status: 201 });
   });
 
@@ -647,10 +684,12 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(await statusOf(left.id)).toBe("PENDING");
     await abandon(left.id);
     const back = await placed(shopper, discount.code, item);
-    expect(stripe.statuses.get(left.stripeSessionId)).toBe("expired");
+    expect(stripe.statuses.get(await sessionOf(testDb, left.id))).toBe(
+      "expired",
+    );
     expect(await statusOf(left.id)).toBe("CANCELLED");
     expect(await usedOf(back.discountCodeId as string)).toBe(1);
-    stripe.statuses.set(back.stripeSessionId, "complete");
+    stripe.statuses.set(await sessionOf(testDb, back.id), "complete");
     await abandon(back.id);
     expect(await checkout(shopper, discount.code, item)).toMatchObject(
       refused("DISCOUNT_EXHAUSTED"),
@@ -678,7 +717,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const left = await placed(back, discount.code, item);
     await abandon(left.id);
 
-    stripe.beforeExpire.set(left.stripeSessionId, async () => {
+    stripe.beforeExpire.set(await sessionOf(testDb, left.id), async () => {
       expect(await checkout(other, undefined, also)).toMatchObject({
         status: 201,
       });
@@ -686,7 +725,9 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(await checkout(back, undefined, item, also)).toMatchObject(
       refused("INSUFFICIENT_STOCK"),
     );
-    expect(stripe.statuses.get(left.stripeSessionId)).toBe("expired");
+    expect(stripe.statuses.get(await sessionOf(testDb, left.id))).toBe(
+      "expired",
+    );
     expect(await statusOf(left.id)).toBe("PENDING");
     expect(await checkout(other, undefined, item)).toMatchObject(
       refused("INSUFFICIENT_STOCK"),
@@ -818,7 +859,7 @@ describe.concurrent("Checkout with a discount code", () => {
     expectDefined(store);
     const host = `${handle}.example.com`;
     await serveDomains(testDb, store.id, { add: [host] });
-    const elsewhere = { ...shopper, ...shopper.shopAt(originOf(host)) };
+    const elsewhere = await shopper.shopAt(originOf(host), store.id);
     const holdAndRetry = async (oncePerCustomer: boolean) => {
       const discount = await createDiscount({
         kind: "PERCENT",
@@ -903,13 +944,14 @@ describe.concurrent("Checkout with a discount code", () => {
       codes: { code: code(), usageLimit: 1 },
     });
     const item = { variantId: variant.id, quantity: 1 };
+    await fill(otherShopper, discount.code, item);
     const abandoned = await placed(shopper, discount.code, item);
-    stripe.statuses.set(abandoned.stripeSessionId, "expired");
+    stripe.statuses.set(await sessionOf(testDb, abandoned.id), "expired");
     await testDb.db
       .update(orderTable)
       .set({ expiresAt: sql`now() - interval '1 minute'` })
       .where(eq(orderTable.id, abandoned.id));
-    await placed(otherShopper, discount.code, item);
+    expect(await payCart(otherShopper)).toMatchObject({ status: 201 });
     await expectNoDrift(testDb);
   });
 
@@ -925,8 +967,9 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
     });
     const item = { variantId: variant.id, quantity: 1 };
+    await fill(shopper, discount.code, item);
     const outcomes = await Promise.all(
-      Array.from({ length: 4 }, () => checkout(shopper, discount.code, item)),
+      Array.from({ length: 4 }, () => payCart(shopper)),
     );
     const held = outcomes.flatMap((outcome) =>
       outcome.data ? [outcome.data.order] : [],
@@ -963,18 +1006,22 @@ describe.concurrent("Checkout with a discount code", () => {
         codes: { code: code(), usageLimit: 1 },
       });
       const item = { variantId: variant.id, quantity: 1 };
+      await fill(otherShopper, discount.code, item);
       const [unrelated, holder] = await Promise.all([
         placed(shopper, undefined, item),
         placed(shopper, discount.code, item),
       ]);
-      for (const order of [unrelated, holder]) {
-        stripe.statuses.set(order.stripeSessionId, "expired");
+      const sessions = await Promise.all(
+        [unrelated, holder].map(({ id }) => sessionOf(testDb, id)),
+      );
+      for (const session of sessions) {
+        stripe.statuses.set(session, "expired");
       }
       await testDb.db
         .update(orderTable)
         .set({ expiresAt: sql`now() - interval '1 minute'` })
         .where(inArray(orderTable.id, [unrelated.id, holder.id]));
-      await placed(otherShopper, discount.code, item);
+      expect(await payCart(otherShopper)).toMatchObject({ status: 201 });
       expect(await statusOf(holder.id)).toBe("CANCELLED");
       expect(await statusOf(unrelated.id)).toBe("PENDING");
       await expectNoDrift(testDb);
@@ -1053,9 +1100,9 @@ describe.concurrent("Checkout with a discount code", () => {
       quantity: 1,
     });
     const paymentIntent = `pi_${crypto.randomUUID()}`;
-    const pay = (amount: number) =>
+    const pay = async (amount: number) =>
       orderService.handleOrderPaid(
-        order.stripeSessionId,
+        await sessionOf(testDb, order.id),
         order.id,
         paymentIntent,
         amount,
@@ -1083,7 +1130,7 @@ describe.concurrent("Checkout with a discount code", () => {
 
     expect(
       await orderService.handleOrderPaid(
-        order.stripeSessionId,
+        await sessionOf(testDb, order.id),
         order.id,
         paymentIntent,
         order.totalAmount + 300,

@@ -120,10 +120,15 @@ export const chatAgent = (api: AnyElysia) => {
   });
 };
 
+interface Shop {
+  origin?: string;
+  storeId?: string;
+}
+
 const SERVERS = {
   admin: {
     path: "/mcp",
-    served: (resource: string): { storeId?: string } | undefined =>
+    served: (resource: string): Shop | undefined =>
       resource === mcpResourceUrl ? {} : undefined,
     readScope: "mcp:read",
     scopes: MCP_SCOPES,
@@ -138,7 +143,7 @@ const SERVERS = {
     path: SHOP_MCP_PATH,
     served: async (resource: string) => {
       const store = await storeOfShopMcp(resource);
-      return store && { storeId: store.id };
+      return store && { storeId: store.id, origin: new URL(resource).origin };
     },
     readScope: "shop:read",
     scopes: SHOP_SCOPES,
@@ -149,9 +154,8 @@ const SERVERS = {
   },
 } satisfies Record<Audience, unknown>;
 
-interface Served {
+interface Served extends Shop {
   resource: string;
-  storeId?: string;
 }
 
 const servedResource = async (
@@ -178,7 +182,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
     { legacy: "reject", onerror: (error) => log.error(error) },
   );
 
-  return async (call: Request, { resource, storeId }: Served) => {
+  return async (call: Request, { resource, origin, storeId }: Served) => {
     const context = await auth.$context;
     return await requireMcpAuth(
       {
@@ -225,7 +229,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
         delegatedUsers.set(request, {
           agent: { id: clientId, via: "mcp" },
           ...(organizationId && { organizationId }),
-          ...(storeId && { storeId }),
+          ...(storeId && { origin, storeId }),
           user: delegate(user),
         });
         return await handler.fetch(request, {
