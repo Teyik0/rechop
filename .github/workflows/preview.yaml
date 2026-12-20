@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: Preview
-      url: https://app-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
+      url: https://dashboard-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
     permissions:
       contents: read
       pull-requests: write # preview URLs comment
@@ -143,16 +143,16 @@ jobs:
 
       - name: Serve the PR storefront domain
         working-directory: apps/server
-        run: DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "shop-$STAGE.$DOMAIN"
+        run: DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "spice-world-$STAGE.$DOMAIN"
 
       - name: Pack the release
         run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
           DATABASE_URL: ${{ env.PR_APP_DATABASE_URL }}
-          DASHBOARD_URL: https://app-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
+          DASHBOARD_URL: https://dashboard-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
           # Auth is served through the dashboard's /api; Google only knows the production URL.
-          BETTER_AUTH_URL: https://app-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
-          BETTER_AUTH_PRODUCTION_URL: https://app.${{ vars.DOMAIN }}
+          BETTER_AUTH_URL: https://dashboard-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
+          BETTER_AUTH_PRODUCTION_URL: https://dashboard.${{ vars.DOMAIN }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }} # never the production one
@@ -176,15 +176,15 @@ jobs:
       - name: Check the preview from the Internet
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
-            "https://app-$STAGE.$DOMAIN/signin" "https://shop-$STAGE.$DOMAIN/fr" "https://api-$STAGE.$DOMAIN/health"
+            "https://dashboard-$STAGE.$DOMAIN/signin" "https://spice-world-$STAGE.$DOMAIN/fr" "https://api-$STAGE.$DOMAIN/health"
 
       - name: Comment preview URLs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh pr comment ${{ github.event.number }} --edit-last --create-if-none --body "### Preview \`${COMMIT::7}\`
-          - Dashboard: https://app-$STAGE.$DOMAIN
-          - Storefront: https://shop-$STAGE.$DOMAIN
+          - Dashboard: https://dashboard-$STAGE.$DOMAIN
+          - Storefront: https://spice-world-$STAGE.$DOMAIN
           - API: https://api-$STAGE.$DOMAIN"
 
   remove:

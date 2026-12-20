@@ -390,8 +390,8 @@ describe.concurrent("Stores", () => {
         prices: { shareWith: spiceWorldStoreId },
       }),
       stores.post({
-        name: "Api",
-        handle: "api",
+        name: "Dashboard",
+        handle: "dashboard",
         locales: [LOCALE],
         defaultLocale: LOCALE,
         currency: "EUR",

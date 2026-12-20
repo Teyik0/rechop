@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: Production
-      url: https://app.${{ vars.DOMAIN }}
+      url: https://dashboard.${{ vars.DOMAIN }}
     permissions:
       contents: read
     steps:
@@ -106,8 +106,8 @@ jobs:
         run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
           DATABASE_URL: ${{ env.APP_DATABASE_URL }}
-          DASHBOARD_URL: https://app.${{ vars.DOMAIN }}
-          BETTER_AUTH_URL: https://app.${{ vars.DOMAIN }}
+          DASHBOARD_URL: https://dashboard.${{ vars.DOMAIN }}
+          BETTER_AUTH_URL: https://dashboard.${{ vars.DOMAIN }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
@@ -135,4 +135,4 @@ jobs:
       - name: Check production from the Internet
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
-            "https://app.$DOMAIN/signin" "https://shop.$DOMAIN/fr"
+            "https://dashboard.$DOMAIN/signin" "https://spice-world.$DOMAIN/fr"
