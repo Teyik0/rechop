@@ -1,0 +1,22 @@
+apps/server/drizzle/20261220195310_team/migration.sql
+  s_4aa72fd8af6ffb::t_ce0a46e0d95e3a 1-2,4
+  s_4aa72fd8af6ffb::t_8c13d51c3d366a 3,5-100
+apps/server/drizzle/20261220195310_team/snapshot.json
+  s_4aa72fd8af6ffb::t_ce0a46e0d95e3a 1-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ff1231d7a874ec066de12d4780cef8a90ec3eab",
+  "prompts": {},
+  "sessions": {
+    "s_4aa72fd8af6ffb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b79e24ad-e6a6-44ec-93d8-67477d4232d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
