@@ -1,0 +1,61 @@
+apps/server/src/modules/stores/service.ts
+  s_8b7d616b457cf4::t_8d9e47b4a1b490 3,5-6,9-13,29-32,64-70,177,201,205,210-212,261-262,280,327-336
+  s_8b7d616b457cf4::t_e25e32e4833080 337-368
+apps/server/src/modules/stores/constants.ts
+  s_8b7d616b457cf4::t_b27bffe3a8fc2a 11-14
+apps/server/src/modules/stores/helpers/queries.ts
+  s_8b7d616b457cf4::t_9c0071014495b6 3
+  s_8b7d616b457cf4::t_6376dec64f9f86 9,14,69,88-96,120-130
+apps/server/src/modules/stores/errors.ts
+  s_8b7d616b457cf4::t_b27bffe3a8fc2a 5-6,183-193,197-236
+  s_8b7d616b457cf4::t_54b4e309b71bc5 194-196
+apps/server/src/modules/stores/model.ts
+  s_8b7d616b457cf4::t_1383ce1b412f27 106-125,127,165,167,170,172
+  s_8b7d616b457cf4::t_9e039b93db6476 12,126,166,168-169,171,173,243
+apps/server/drizzle/20261220224048_store_sites/migration.sql
+  s_8b7d616b457cf4::t_61f7608601c959 1-37
+apps/server/drizzle/20261220224048_store_sites/snapshot.json
+  s_8b7d616b457cf4::t_e9717c65077834 1-270
+apps/server/drizzle/relations.ts
+  s_8b7d616b457cf4::t_355a261350dbe2 28
+apps/server/drizzle/schema.ts
+  s_8b7d616b457cf4::t_16dca286025510 1986-2015
+apps/server/src/index.ts
+  s_8b7d616b457cf4::t_cd4abbef1280e5 27,72
+apps/server/src/lib/db/index.ts
+  s_8b7d616b457cf4::t_3dd188d6618992 79-85
+apps/server/src/lib/dns/index.ts
+  s_8b7d616b457cf4::t_bc82451f6a3fbe 1-30
+apps/server/src/lib/hosts/sites.ts
+  s_8b7d616b457cf4::t_530ebbb097aa00 1-41
+apps/server/src/modules/mcp/instructions.ts
+  s_8b7d616b457cf4::t_3f6e7d23cc391a 8
+apps/server/src/modules/stores/helpers/site-writes.ts
+  s_8b7d616b457cf4::t_431ec6f65fa5f7 1-62
+apps/server/src/modules/stores/helpers/sites.ts
+  s_8b7d616b457cf4::t_3008e914bd27d8 1-57
+apps/server/src/modules/stores/index.ts
+  s_8b7d616b457cf4::t_333f837e49eb5f 77,88-104
+apps/server/src/plugins/cors.plugin.ts
+  s_8b7d616b457cf4::t_95a1d38b666c80 3-6,16-48
+apps/server/tests/mcp/routes.test.ts
+  s_8b7d616b457cf4::t_0c09bd6b03b381 240,256-259
+apps/server/tests/sites.test.ts
+  s_8b7d616b457cf4::t_50d2df8adb6f6d 1-276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be3d0d66f58d2b4d5313f11730e0f3b870fa51f2",
+  "prompts": {},
+  "sessions": {
+    "s_8b7d616b457cf4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7138b212-5e53-4b87-a8b0-5ad820086261",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
