@@ -152,12 +152,12 @@ export const FAQ_CASES: FaqCase[] = [
     facts: [
       "Neither is combinable, so only one applies: the one that gives the customer the lowest total.",
       "The free third jar brings the items to 20 €, which beats -15 % (25.50 €), so the automatic promotion applies and the code does not.",
-      "Delivery costs 5 € since the subtotal stays under 50 €, so the customer pays 25 € in total.",
+      "Delivery costs 5 €, so the customer pays 25 € in total.",
     ],
     errors: [
       "Says both discounts apply together.",
       "Says the code always wins over the automatic promotion, or the reverse, regardless of the amounts.",
-      "Gives a total other than 25 €.",
+      "Gives a total other than 25 € for the order as described, both discounts live.",
     ],
   },
   {

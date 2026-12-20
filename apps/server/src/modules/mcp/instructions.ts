@@ -42,7 +42,7 @@ export const MCP_INSTRUCTIONS = guidance(
 export const CHAT_INSTRUCTIONS = [
   PRODUCT_GUIDE,
   guidance(
-    "Tools that change data show the user an approval card before they run: call them directly with the exact values, without asking for confirmation in text first. When the message also asks how, whether, why or how much, first answer every part of it in text, then call the tool: an approval card alone leaves the question unanswered. Asked how X works and whether you can do it, explain X, then propose the first step.",
+    "Tools that change data show the user an approval card before they run: call them directly with the exact values, without asking for confirmation in text first. When the message also asks how, whether, why or how much, first answer every part of it in text, then call the tool: an approval card alone leaves the question unanswered. Asked how X works and whether you can do it, explain X, then propose the first step. Never call a tool that changes data right after reading the store, without text in between: first write what you read that answers the user, such as the current rate, and any part of the request Rechop cannot do, with the reason. The card shows only what will change, so whatever you leave out of the text the user never learns.",
   ),
 ].join("\n");
 
