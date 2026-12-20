@@ -254,7 +254,7 @@ describe.concurrent("MCP", () => {
       inputSchema: { required: ["id", "codeId"] },
     });
     expect(tools.get("verify_store_site")).toMatchObject({
-      annotations: { readOnlyHint: false, destructiveHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true },
       inputSchema: { required: ["storeId", "host"] },
     });
     expect(tools.get("get_order")).toMatchObject({

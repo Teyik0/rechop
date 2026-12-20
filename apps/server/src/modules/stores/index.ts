@@ -39,7 +39,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "list_stores",
         description:
-          "List the organization's stores with the languages each one serves (its default first), its currency and the stores it shares its prices with, its assortment mode, the stock pool it sells from, the countries it ships to with the rate of each (shipping) and the domains the platform serves it on.",
+          "List the organization's stores with the languages each one serves (its default first), its currency and the stores it shares its prices with, its assortment mode, the stock pool it sells from, the countries it ships to with the rate of each (shipping), the domains the platform serves it on, and the merchant's own sites with whether each is proven.",
       },
     },
     async ({ organizationId }) => await storeService.list({ organizationId }),
@@ -94,6 +94,7 @@ const adminRouter = new Elysia({
       response: { 200: StoreModel.storeResult },
       mcp: {
         name: "verify_store_site",
+        destructive: true,
         description:
           "Prove a site the store lists (sites in update_store) by reading its TXT record over public DNS: once proven, the site may call the store's public routes from a browser. Without the record yet, answers SITE_NOT_PROVEN with the record to add; a DNS change can take up to an hour to show. Proving a domain another store had proven takes it from that store.",
       },

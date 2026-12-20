@@ -1,15 +1,38 @@
 import type { Tx } from "@rechop/server/lib/db";
+import { pgArray } from "@rechop/server/lib/db";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { storeSiteTable } from "../../../../drizzle/schema";
+import type { References } from "../../shared";
+import { planSites } from "./sites";
 
-export const heldSites = async (tx: Tx, storeId: string) =>
+const heldSites = async (tx: Tx, storeId: string) =>
   (
     await tx
       .select({ host: storeSiteTable.host })
       .from(storeSiteTable)
       .where(eq(storeSiteTable.storeId, storeId))
   ).map(({ host }) => host);
+
+const servedHosts = async (tx: Tx, hosts: readonly string[]) =>
+  hosts.length === 0
+    ? []
+    : (
+        await tx.execute<{ host: string }>(
+          sql`select requested as host from unnest(${pgArray(hosts)}::text[]) requested where exists (select from host_store(requested))`,
+        )
+      ).map(({ host }) => host);
+
+export const planStoreSites = async (
+  tx: Tx,
+  storeId: string,
+  sites: References,
+) =>
+  planSites(
+    await heldSites(tx, storeId),
+    sites,
+    await servedHosts(tx, sites.add ?? []),
+  );
 
 export async function claimSites(
   tx: Tx,
@@ -44,19 +67,25 @@ export async function removeSites(
 }
 
 export async function proveSite(tx: Tx, storeId: string, host: string) {
+  const claim = and(
+    eq(storeSiteTable.storeId, storeId),
+    eq(storeSiteTable.host, host),
+    isNull(storeSiteTable.verifiedAt),
+  );
+  const [claimed] = await tx
+    .select({ host: storeSiteTable.host })
+    .from(storeSiteTable)
+    .where(claim)
+    .for("no key update");
+  if (!claimed) {
+    return;
+  }
   const released = await tx.execute<{ storeId: string }>(
     sql`select * from release_site(${host}, ${storeId})`,
   );
-  const [proven] = await tx
+  await tx
     .update(storeSiteTable)
     .set({ verifiedAt: sql`now()` })
-    .where(
-      and(
-        eq(storeSiteTable.storeId, storeId),
-        eq(storeSiteTable.host, host),
-        isNull(storeSiteTable.verifiedAt),
-      ),
-    )
-    .returning({ host: storeSiteTable.host });
-  return proven && { released: released.map((row) => row.storeId) };
+    .where(claim);
+  return released.map((row) => row.storeId);
 }

@@ -1,6 +1,6 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
-import { publicDns } from "@rechop/server/lib/dns";
+import { txtRecords } from "@rechop/server/lib/dns";
 import { storeOfHost } from "@rechop/server/lib/hosts";
 import { forgetSites } from "@rechop/server/lib/hosts/sites";
 import { and, eq } from "drizzle-orm";
@@ -63,11 +63,11 @@ import {
 } from "./helpers/shipping";
 import {
   claimSites,
-  heldSites,
+  planStoreSites,
   proveSite,
   removeSites,
 } from "./helpers/site-writes";
-import { planSites, proofOf } from "./helpers/sites";
+import { proofOf } from "./helpers/sites";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -198,7 +198,7 @@ export const storeService = {
             shipping,
             sold !== store.currency,
           );
-          const sitePlan = planSites(await heldSites(tx, storeId), sites);
+          const sitePlan = await planStoreSites(tx, storeId, sites);
           const problem = patchProblem([
             ...pricesProblems(sold, store, prices, source),
             ...rates.problems,
@@ -243,6 +243,7 @@ export const storeService = {
             reshelved ||
             rates.replaced.length + rates.written.length > 0 ||
             sold !== store.currency;
+
           await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
           await dropRates(tx, storeId, rates.replaced);
           if (changed) {
@@ -348,7 +349,7 @@ export const storeService = {
       const proof = proofOf(organizationId, host);
       let found: string[];
       try {
-        found = await publicDns.txt(proof.name);
+        found = await txtRecords(proof.name);
       } catch {
         return new DnsUnavailable();
       }
@@ -362,7 +363,10 @@ export const storeService = {
       if (proven instanceof Error) {
         return proven;
       }
-      forgetSites([storeId, ...(proven?.released ?? [])]);
+      if (!proven) {
+        return new SiteNotFound();
+      }
+      forgetSites([storeId, ...proven]);
     }
     return await this.get({ organizationId, storeId });
   },

@@ -1,4 +1,5 @@
 import { storeOfOrigin } from "@rechop/server/lib/hosts";
+import { openToSite } from "@rechop/server/lib/hosts/sites";
 import {
   delegatedUsers,
   requestOrigin,
@@ -21,7 +22,8 @@ export const storePlugin = new Elysia({
 }).macro({
   liveStore: {
     params: storeParams,
-    async derive({ params }) {
+    async derive({ params, request, set }) {
+      await openToSite(params.storeId, request, set.headers);
       const shop = await liveShop(params.storeId);
       return shop ? { shop } : new StoreNotFound();
     },
@@ -29,7 +31,8 @@ export const storePlugin = new Elysia({
   storeLocale: {
     params: storeParams,
     query: t.Object({ locale: localeCode }),
-    async derive({ params, query }) {
+    async derive({ params, query, request, set }) {
+      await openToSite(params.storeId, request, set.headers);
       const shop = await liveShop(params.storeId);
       if (!shop) {
         return new StoreNotFound();

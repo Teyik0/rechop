@@ -25,13 +25,19 @@ CREATE FUNCTION store_site(store uuid, requested text)
 REVOKE EXECUTE ON FUNCTION store_site(uuid, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION store_site(uuid, text) TO rechop_app;--> statement-breakpoint
 -- The latest proof wins: a domain proven by one store leaves the store, of any merchant, that held it.
+-- Only the claimant's merchant can call it for its own claim, and it locks that claim first.
 CREATE FUNCTION release_site(requested text, claimant uuid)
   RETURNS TABLE ("storeId" uuid, "organizationId" text)
   LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp
   AS $$
-    DELETE FROM "StoreSite"
-    WHERE "host" = requested AND "verifiedAt" IS NOT NULL AND "storeId" <> claimant
-    RETURNING "storeId", "organizationId"
+    DELETE FROM "StoreSite" held
+    WHERE held."host" = requested AND held."verifiedAt" IS NOT NULL AND held."storeId" <> claimant
+      AND EXISTS (
+        SELECT 1 FROM "StoreSite" claim
+        WHERE claim."storeId" = claimant AND claim."host" = requested
+          AND claim."organizationId" = current_setting('app.organization_id', true)
+      )
+    RETURNING held."storeId", held."organizationId"
   $$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION release_site(text, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION release_site(text, uuid) TO rechop_app;

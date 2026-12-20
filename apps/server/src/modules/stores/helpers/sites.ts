@@ -20,7 +20,10 @@ const platformDomain =
 const LOOPBACK = new RegExp(`^${LOOPBACK_NAME}$`, "u");
 const NUMERIC = new RegExp(NUMERIC_HOST, "u");
 
+const MAX_PROVEN_HOST = 253 - `${PROOF_LABEL}.`.length;
+
 const claimable = (host: string) =>
+  host.length <= MAX_PROVEN_HOST &&
   host.includes(".") &&
   !host.includes(":") &&
   !LOOPBACK.test(host) &&
@@ -41,10 +44,13 @@ export const proofOf = (
 export function planSites(
   held: string[],
   { add = [], remove = [] }: References,
+  served: string[],
 ) {
   const dropped = remove.filter((host) => held.includes(host));
   const claimed = add.filter((host) => !held.includes(host));
-  const refused = claimed.filter((host) => !claimable(host));
+  const refused = claimed.filter(
+    (host) => !claimable(host) || served.includes(host),
+  );
   return {
     problems: refused.length > 0 ? [new SiteNotAllowed(refused)] : [],
     claimed,

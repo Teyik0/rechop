@@ -2,9 +2,6 @@ import { HOST_TTL_MS } from "../../modules/stores/constants";
 import { isStoreSite } from "../db";
 
 const MAX_KNOWN = 10_000;
-const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-
-export const STORE_PATH = new RegExp(`/stores/(?<storeId>${UUID})(?:/|$)`, "u");
 
 const known = new Map<string, { expires: number; proven: boolean }>();
 let generation = 0;
@@ -39,3 +36,18 @@ export const forgetSites = (storeIds: readonly string[]) => {
     }
   }
 };
+
+export async function openToSite(
+  storeId: string,
+  request: Request,
+  headers: Record<string, unknown>,
+) {
+  const origin = request.headers.get("origin");
+  if (origin && (await isSiteOf(storeId, origin))) {
+    Reflect.deleteProperty(headers, "access-control-allow-credentials");
+    Object.assign(headers, {
+      "access-control-allow-origin": origin,
+      vary: "Origin",
+    });
+  }
+}
