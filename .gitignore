@@ -60,7 +60,7 @@ yarn.lock
 
 # Temp folder
 **/tmp
-**/tsconfig.tsbuildinfo
+**/*.tsbuildinfo
 # next-agents-md
 .next-docs/
 

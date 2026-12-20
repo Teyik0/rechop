@@ -39,7 +39,11 @@ const SILENCE_SECONDS = 120;
 
 setFileTypeDetector(fileTypeFromBlob);
 
-const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
+export const api = new Elysia({
+  name: "api",
+  normalize: false,
+  allowUnsafeValidationDetails: true,
+})
   .use(localeRouter)
   .use(categoryRouter)
   .use(collectionRouter)
@@ -55,7 +59,9 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(storeRouter)
   .use(cartRouter);
 
-const app = new Elysia({
+export const app = new Elysia({
+  name: "app",
+  precompile: true,
   normalize: false,
   allowUnsafeValidationDetails: true,
   serve: { idleTimeout: SILENCE_SECONDS },
