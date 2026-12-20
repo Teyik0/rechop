@@ -1,0 +1,187 @@
+apps/server/tests/utils/parcels.ts
+  s_8397437e85f93a::t_d0c6fe85d3929b 90-93
+  s_8397437e85f93a::t_e8728a1a6a519f 98
+apps/server/src/modules/stores/errors.ts
+  s_8397437e85f93a::t_b8a48324689f71 46
+apps/storefront/src/app/account/components/orders.tsx
+  s_8397437e85f93a::t_6fa97f64100a66 3,54,56-57,62,65-72,114,170,292,328
+apps/storefront/src/app/account/page.tsx
+  s_8397437e85f93a::t_d4d999c6e3d623 3,14,23-36,45-46,92,103-121,123-131
+  s_8397437e85f93a::t_258f2c586604c4 132-169,171-173
+apps/server/tests/orders/checkout.test.ts
+  s_8397437e85f93a::t_e8566683236414 77-78,1354
+  s_8397437e85f93a::t_ee02e8a5d01d92 79-100,154-155,165,170-173,183-184,210-212,216,233-234,259-261,280-282,284-287,307,313-315,322,340-342,358-360,378,405-407,413-422,439,480-482,484-485,487,489-510,522-525,527,536-537,539,542,579,603,683-685,693-695,726-729,790-793,813-816,824-825,830,833,883-886,905-908,914-917,919,935-938,952-956,959-961,1004-1011,1085-1087,1090,1113-1120,1122-1123,1133-1136,1158-1161,1218,1418
+  s_8397437e85f93a::t_528caeecc7c80b 50,1173,1219-1224,1226-1228,1250-1252,1255,1272-1275,1277,1334-1336,1342,1353,1355,1368,1416-1417,1420
+apps/server/tests/mcp/shop.test.ts
+  s_8397437e85f93a::t_1d6f0602eca789 1,32-33,46-48,56,333,389-449,458
+  s_8397437e85f93a::t_1fdf869a8b8df5 450-457
+  s_8397437e85f93a::t_860cd822ca7a6e 375-380
+  s_8397437e85f93a::t_03278c9ff85fd9 459
+apps/server/src/modules/orders/errors.ts
+  s_8397437e85f93a::t_b8a48324689f71 97-104
+apps/server/tests/discounts.test.ts
+  s_8397437e85f93a::t_d0c6fe85d3929b 374-375,462-463
+apps/storefront/messages/en/auth.json
+  s_8397437e85f93a::t_427b05b39cc3e6 25
+apps/server/src/modules/orders/model.ts
+  s_8397437e85f93a::t_427b05b39cc3e6 354,356-357,420
+  s_8397437e85f93a::t_9fd646810f676a 82
+  s_8397437e85f93a::t_b8a48324689f71 130-136,309,322-329,353,355,452-470,472-477
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_8397437e85f93a::t_d4d999c6e3d623 81,91,122-132,134-135
+apps/storefront/messages/fr/account.json
+  s_8397437e85f93a::t_427b05b39cc3e6 95,113
+apps/server/tests/auth-methods.test.ts
+  s_8397437e85f93a::t_860cd822ca7a6e 12,21,502
+  s_8397437e85f93a::t_2c7ea94da216bd 503-505,507,517
+apps/server/tests/orders/discount-stores.test.ts
+  s_8397437e85f93a::t_e8728a1a6a519f 149
+  s_8397437e85f93a::t_72747663537100 33,68,154,339
+apps/server/tests/store-prices.test.ts
+  s_8397437e85f93a::t_d0c6fe85d3929b 820-826,831-832
+  s_8397437e85f93a::t_f152bcabeba979 35,808-812,833-837,898,1144
+apps/dashboard/src/app/(dashboard)/parcels/components/parcels-list.tsx
+  s_8397437e85f93a::t_40b6b74a955522 311
+  s_8397437e85f93a::t_5fc484bfa618cd 218
+apps/server/tests/orders/discounts.test.ts
+  s_8397437e85f93a::t_e8728a1a6a519f 84
+  s_8397437e85f93a::t_46368d3d6c6f63 598-603,605,634-639
+  s_8397437e85f93a::t_e4d4acd9f59e64 95-104,106-107,1018
+  s_8397437e85f93a::t_5ab99a8018bd82 1009
+  s_8397437e85f93a::t_427b05b39cc3e6 105,573,604,606-618,631-633,640-641,970
+  s_8397437e85f93a::t_72f42160d49bb2 30,43,88,108-111,574,585,642-643,645,652,687-689,692,720,728-730,862,947,949,954,972,1014-1017,1024,1103,1105,1133
+apps/storefront/messages/en/account.json
+  s_8397437e85f93a::t_427b05b39cc3e6 95,113
+apps/server/tests/pack-prices.test.ts
+  s_8397437e85f93a::t_d0c6fe85d3929b 219,234-238
+  s_8397437e85f93a::t_d3ba70b58b1dd6 31,218,220-222,239-240,242-243
+apps/server/src/plugins/auth.plugin.tsx
+  s_8397437e85f93a::t_b8a48324689f71 532
+apps/server/tests/carts/cart.test.ts
+  s_8397437e85f93a::t_e8566683236414 852
+  s_8397437e85f93a::t_ee02e8a5d01d92 872,876,930,1009
+  s_8397437e85f93a::t_d55f0efa468d18 26,404-406,787-789,816-818,836-841,853-857,873-875,900,923-925,929,936-938,962-964,982-984,1010-1011,1027
+apps/server/tests/products/pack-only.test.ts
+  s_8397437e85f93a::t_e8728a1a6a519f 212,258
+  s_8397437e85f93a::t_d0c6fe85d3929b 219,266
+apps/server/tests/orders/isolation.test.ts
+  s_8397437e85f93a::t_67c3ed1bda0e70 286-295,297,299-300,303-317,367-371
+  s_8397437e85f93a::t_3179e9d3d7945f 4-5,39-40,45,125-127,219,221,227-228,372-375,532
+apps/server/src/modules/orders/stripe.ts
+  s_8397437e85f93a::t_b8a48324689f71 30,38,71-72,74
+apps/server/src/modules/mcp/index.ts
+  s_8397437e85f93a::t_b8a48324689f71 123-127,131,146,157,185,232
+apps/dashboard/src/app/(dashboard)/orders/components/move-parcel.tsx
+  s_8397437e85f93a::t_40b6b74a955522 114,171
+apps/server/src/modules/orders/helpers/queries.ts
+  s_8397437e85f93a::t_9fd646810f676a 3,119-127,129,132-141
+  s_8397437e85f93a::t_4bbb01ca2d36f9 16,142-144
+apps/server/tests/orders/discount-attempts.test.ts
+  s_8397437e85f93a::t_d0c6fe85d3929b 9,20,25-26,32-33,43
+  s_8397437e85f93a::t_e8728a1a6a519f 44
+apps/server/src/modules/orders/service.ts
+  s_8397437e85f93a::t_9fd646810f676a 43,134,143-148,150-151,276,893
+  s_8397437e85f93a::t_22cf7823a3040f 689
+  s_8397437e85f93a::t_57cf56efd0c996 894
+apps/server/tests/utils/helper.ts
+  s_8397437e85f93a::t_5471040b44de47 381-384,386-387
+  s_8397437e85f93a::t_e8728a1a6a519f 340-350,357-380,385,388-392,394,396,398
+  s_8397437e85f93a::t_6dfb33b356150e 7-8,1037,1521-1530
+  s_8397437e85f93a::t_331e20ae0cab82 351-356
+  s_8397437e85f93a::t_4bbb01ca2d36f9 1038-1039
+  s_8397437e85f93a::t_e8566683236414 1040,1042-1046
+  s_8397437e85f93a::t_543ebae14266dc 400,1520,1542
+apps/server/tests/mcp/routes.test.ts
+  s_8397437e85f93a::t_1fdf869a8b8df5 347
+apps/storefront/src/app/checkout/page.tsx
+  s_8397437e85f93a::t_6fa97f64100a66 26-27,29-30,50-52
+apps/storefront/src/app/checkout/components/checkout.tsx
+  s_8397437e85f93a::t_035010fd24f23f 93
+apps/server/tests/orders/routes.test.ts
+  s_8397437e85f93a::t_67c3ed1bda0e70 14,21,24,32,36,55-58,67-81,94-97,154-158,160-165,170-217,253,267,286,290,319-325,327-330,333,342-345,353,355-358,362,374-375,377,416-419,720-723,737-740,802-808,810-811
+  s_8397437e85f93a::t_e8728a1a6a519f 59,254,436,726,742
+  s_8397437e85f93a::t_5471040b44de47 41,326,334,351,354,376,809
+apps/server/tests/orders/shipping.test.ts
+  s_8397437e85f93a::t_e8728a1a6a519f 447,452,470
+  s_8397437e85f93a::t_d0c6fe85d3929b 85,87,89-90,92
+  s_8397437e85f93a::t_427b05b39cc3e6 214-224,226-239,241
+  s_8397437e85f93a::t_17af0d51c31a64 94,225,240
+  s_8397437e85f93a::t_4bbb01ca2d36f9 91
+  s_8397437e85f93a::t_fb4d19ec2ec56a 23,37,93,95-97,242-248,475,491,503
+apps/server/src/modules/mcp/instructions.ts
+  s_8397437e85f93a::t_9fd646810f676a 56
+apps/server/tests/orders/reconcile.test.ts
+  s_8397437e85f93a::t_0e3080e94e203f 46-48
+  s_8397437e85f93a::t_86739dad580f07 15,32-33,49-52,73,75
+apps/server/tests/orders/fulfillments.test.ts
+  s_8397437e85f93a::t_0e3080e94e203f 153-163,657,659-666,668
+  s_8397437e85f93a::t_c320aeba14ab76 658
+apps/storefront/src/app/cart/page.tsx
+  s_8397437e85f93a::t_d4d999c6e3d623 10,51-54
+apps/server/tests/auth.test.ts
+  s_8397437e85f93a::t_860cd822ca7a6e 397-398,407-408
+apps/server/tests/orders/refund.test.ts
+  s_8397437e85f93a::t_e8728a1a6a519f 40
+  s_8397437e85f93a::t_778eb70381c143 19,41-44,51-52
+apps/server/src/index.ts
+  s_8397437e85f93a::t_9fd646810f676a 22,54
+apps/storefront/messages/fr/auth.json
+  s_8397437e85f93a::t_427b05b39cc3e6 25
+apps/server/src/modules/orders/index.ts
+  s_8397437e85f93a::t_9fd646810f676a 14,16-17,24-25,28-31,33-37,41-56,60,69-70,106,114-115
+apps/server/tests/client.test.ts
+  s_8397437e85f93a::t_0e3080e94e203f 79,101,109,123,182
+apps/server/src/modules/stores/plugin.ts
+  s_8397437e85f93a::t_b8a48324689f71 2-5,42-46,48-50
+apps/server/tests/orders/stripe-checkout.test.ts
+  s_8397437e85f93a::t_e8566683236414 9,18,30,68-74,82,113-120,122,157-164,166
+apps/dashboard/src/app/(login)/consent/constants.ts
+  s_8397437e85f93a::t_427b05b39cc3e6 6
+apps/server/tests/orders/moves.test.ts
+  s_8397437e85f93a::t_e8728a1a6a519f 851
+  s_8397437e85f93a::t_4bbb01ca2d36f9 734-739
+apps/server/src/modules/carts/service.ts
+  s_8397437e85f93a::t_9fd646810f676a 7-8,10-11,244-245,247,249-250,253,258-259,266-268,270,274
+apps/server/src/modules/carts/index.ts
+  s_8397437e85f93a::t_b8a48324689f71 33,59,92,127,129-130,137,139,142-144,146-149,151,153,156,160-161,173
+  s_8397437e85f93a::t_427b05b39cc3e6 150
+apps/server/tests/orders/cart-wide-promotions.test.ts
+  s_8397437e85f93a::t_e8566683236414 113
+  s_8397437e85f93a::t_6594646ef58ae8 114-115
+apps/server/src/modules/carts/model.ts
+  s_8397437e85f93a::t_0476cb2bf178e4 10
+apps/server/tests/assembly.test.ts
+  s_8397437e85f93a::t_37472b9e6ef792 30,475,490,498,576-578,642-644
+apps/server/tests/assortment.test.ts
+  s_8397437e85f93a::t_2644dfcb102b0b 28,98,163,172,316,576,589
+apps/server/tests/carts/choices.test.ts
+  s_8397437e85f93a::t_e3bd998e5eb1b7 28,579-581,933-935,967,1072-1074,1132-1134
+apps/server/tests/cdn.test.ts
+  s_8397437e85f93a::t_71366bb7620a96 41,816,851,854,857
+apps/server/tests/inventories.test.ts
+  s_8397437e85f93a::t_35d7df1c8dc6fe 38,717-718,882-883,896-899,910-911,919
+apps/server/tests/locations.test.ts
+  s_8397437e85f93a::t_5eec4ae56e317f 47,197,235,237,881-882,1262,1266
+apps/server/tests/orders/bundles.test.ts
+  s_8397437e85f93a::t_600cd486c95d6f 25,68-69,122,168,312-314,323-325
+apps/server/tests/orders/locale.test.ts
+  s_8397437e85f93a::t_e6664b80321d69 22,24,43,145,149,159,166,192-195,204,284-286
+apps/server/tests/orders/promotions.test.ts
+  s_8397437e85f93a::t_4fca64c357ee89 28,96-98,687,857-865,867-875
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f78e20a7bc456052f0ce4e1fd0eed50a398da52",
+  "prompts": {},
+  "sessions": {
+    "s_8397437e85f93a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5e56af10-1162-4992-8ce7-aa137f696ab4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
