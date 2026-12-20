@@ -480,12 +480,11 @@ describe.concurrent("Parcels of an order", () => {
   });
 
   test("emails the customer once per parcel, with its contents and its own tracking number", async () => {
-    const { order, nearParcel, farParcel } = await splitOrder();
+    const { order, nearParcel, farParcel, store } = await splitOrder();
     const { email } = order.user;
     const about = () =>
       sentEmails.filter(
-        ({ to, subject }) =>
-          to.includes(email) && subject.includes(`#${order.number}`),
+        ({ to, subject }) => to.includes(email) && subject.endsWith("expédié"),
       );
     await advance(order, nearParcel.id, { status: "PREPARED" });
     await advance(order, farParcel.id, { status: "PREPARED" });
@@ -499,7 +498,7 @@ describe.concurrent("Parcels of an order", () => {
     const number = order.fulfillments.indexOf(nearParcel) + 1;
     const sent = lastEmailTo(email);
     expect(sent?.subject).toBe(
-      `Votre commande #${order.number} : colis ${number} sur 2 expédié`,
+      `${store.name} - Votre commande #${order.number} : colis ${number} sur 2 expédié`,
     );
     expect(sent?.html).toContain("TRACK-NEAR");
     expect(sent?.html).toContain(nearParcel.items[0]?.productName as string);

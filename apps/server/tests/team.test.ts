@@ -306,7 +306,7 @@ describe.concurrent("team", () => {
       });
     }
     expect(lastEmailTo(other)?.subject).toBe(
-      "Rechop - Confirmez votre adresse e-mail",
+      "Rechop - Confirm your email address",
     );
   });
 
@@ -944,7 +944,7 @@ describe.concurrent("changing address", () => {
     );
 
     expect(lastEmailTo(newEmail)?.subject).toBe(
-      "Rechop - Confirmez votre adresse e-mail",
+      "Rechop - Confirm your email address",
     );
   });
 });
