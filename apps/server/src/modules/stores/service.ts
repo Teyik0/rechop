@@ -1,16 +1,18 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
-import { catchConstraints, withTenant } from "@rechop/server/lib/db";
+import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { storeOfHost } from "@rechop/server/lib/hosts";
 import { eq } from "drizzle-orm";
 import { status } from "elysia";
 
 import { storeLocaleTable, storeTable } from "../../../drizzle/schema";
+import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
 import {
   firstPool,
   lockPool,
   unknownPools,
 } from "../locations/helpers/queries";
+import { storePricing } from "../price-lists/helpers/queries";
 import {
   fillShelves,
   lockReshelved,
@@ -42,6 +44,13 @@ import {
   readStores,
   servedLocales,
 } from "./helpers/queries";
+import {
+  addRates,
+  dropRates,
+  planRates,
+  ratesOf,
+  readRates,
+} from "./helpers/shipping";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -71,6 +80,7 @@ export const storeService = {
     prices,
     assortment,
     stockPoolId,
+    shipping = [],
   }: StoreModel.postBody & { organizationId: string }) {
     const store = await settleCopy(
       catchConstraints(
@@ -122,6 +132,7 @@ export const storeService = {
               isDefault: locale === defaultLocale,
             })),
           );
+          await addRates(tx, id, currency, shipping);
           const created = await readStore(tx, organizationId, id);
           return created as StoreModel.storeResult;
         }),
@@ -145,6 +156,7 @@ export const storeService = {
     assortment,
     stockPoolId,
     products = {},
+    shipping = {},
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
     const outcome = await settleCopy(
@@ -163,8 +175,14 @@ export const storeService = {
             ...locales,
             defaultLocale,
           });
+          const rates = planRates(
+            ratesOf(await readRates(tx, [storeId]), storeId),
+            shipping,
+            sold !== store.currency,
+          );
           const problem = patchProblem([
             ...pricesProblems(sold, store, prices, source),
+            ...rates.problems,
             ...problems,
             ...(await unknownPools(tx, stockPoolId)),
             ...(await unknownProducts(tx, products)),
@@ -202,8 +220,10 @@ export const storeService = {
             reset ||
             assorted ||
             reshelved ||
+            rates.replaced.length + rates.written.length > 0 ||
             sold !== store.currency;
           await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
+          await dropRates(tx, storeId, rates.replaced);
           if (changed) {
             await tx
               .update(storeTable)
@@ -216,6 +236,7 @@ export const storeService = {
               })
               .where(eq(storeTable.id, storeId));
           }
+          await addRates(tx, storeId, sold, rates.written);
           if (released) {
             await dropPriceList(tx, released);
           }
@@ -257,13 +278,26 @@ export const storeService = {
   async byHost({ host }: StoreModel.hostParams) {
     const served = await storeOfHost(host);
     const shop = served && (await liveShop(served.id));
-    return shop
-      ? {
-          id: shop.id,
-          name: shop.name,
-          currency: shop.currency,
-          locales: shop.locales,
-        }
-      : new StoreNotFound();
+    if (!shop) {
+      return new StoreNotFound();
+    }
+    const { id, name, locales, organizationId } = shop;
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const store = await storePricing(tx, id);
+        return store instanceof Error
+          ? store
+          : {
+              id,
+              name,
+              currency: store.currency,
+              locales,
+              shipping: ratesOf(await readRates(tx, [id]), id),
+              freeShippingFrom: await freeShippingFrom(tx, store),
+            };
+      },
+      SNAPSHOT,
+    );
   },
 };

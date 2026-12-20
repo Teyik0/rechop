@@ -24,10 +24,11 @@
   "checkout_line2_placeholder": "Building, floor, door code…",
   "checkout_line2_error": "200 characters maximum.",
   "checkout_postal_code_label": "Postal code",
-  "checkout_postal_code_error": "Enter a 5-digit postal code.",
+  "checkout_postal_code_error": "Enter the postal code.",
+  "checkout_postal_code_error_fr": "Enter a 5-digit postal code.",
   "checkout_city_label": "City",
   "checkout_city_error": "Enter the city.",
-  "checkout_delivery_note": "Delivery within France only, shipped within 48 h.",
+  "checkout_delivery_note": "Ships within 48 h.",
   "checkout_fix_cart": "Fix the cart",
   "checkout_address_unconfirmed": "{#b}We couldn’t verify this address.{/b} Correct it if needed, or confirm that it is accurate.",
   "checkout_redirecting": "Redirecting to Stripe…",
@@ -39,5 +40,8 @@
   "checkout_success_title": "Thank you, your spices are on their way.",
   "checkout_success_detail": "A confirmation email is on its way. We ship your order within 48 h from Paris.",
   "checkout_success_track": "Track my order",
-  "checkout_success_continue": "Continue shopping"
+  "checkout_success_continue": "Continue shopping",
+  "checkout_country_label": "Country",
+  "checkout_region_label": "State, province or region (if needed)",
+  "checkout_delivery_only": "Delivery only to: {country}."
 }

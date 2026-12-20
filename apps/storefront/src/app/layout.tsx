@@ -6,8 +6,9 @@ import { Link } from "@teyik0/furin/link";
 import { CartLink } from "../components/cart-link";
 import { languageOf, Languages } from "../components/languages";
 import { api } from "../lib/api";
-import { freeShippingAbove } from "../lib/format";
 import { shopLocales } from "../lib/locales";
+import type { ShippingOffer } from "../lib/shipping";
+import { shippingOf, shippingPromise } from "../lib/shipping";
 import { m } from "../paraglide/messages";
 
 export const route = defineRootRoute()
@@ -21,13 +22,13 @@ export const route = defineRootRoute()
       throw error;
     }
     return {
-      currency: store.currency,
       languages: shopLocales(store.locales).locales.map(languageOf),
+      shipping: shippingOf(store),
       storeId: store.id,
       storeName: store.name,
     };
   })
-  .layout(({ children, currency, languages, locale, storeId, storeName }) => (
+  .layout(({ children, languages, locale, shipping, storeId, storeName }) => (
     <html
       className="scroll-smooth scheme-light motion-reduce:scroll-auto"
       lang={locale}
@@ -66,7 +67,7 @@ export const route = defineRootRoute()
         </a>
         <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
           <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
-            {m.common_shipping_banner({ amount: freeShippingAbove(currency) })}
+            <Banner shipping={shipping} />
           </p>
           <nav
             aria-label={m.common_main_nav()}
@@ -110,6 +111,15 @@ export const route = defineRootRoute()
       </body>
     </html>
   ));
+
+function Banner({ shipping }: { shipping: ShippingOffer }) {
+  const promise = shippingPromise(shipping);
+  return promise
+    ? m.common_shipping_banner({
+        promise: `${promise.title} ${promise.detail}`,
+      })
+    : m.home_promise_dispatch();
+}
 
 const FONTS =
   "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format(woff2);font-weight:300 600;font-display:swap}:root{--clouds:url(/public/img/clouds.webp);--grain:url(/public/img/grain.webp)}";

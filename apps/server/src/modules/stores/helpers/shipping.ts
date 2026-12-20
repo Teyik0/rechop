@@ -1,0 +1,171 @@
+import type { Tx } from "@rechop/server/lib/db";
+import type { SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+
+import { orderTable, shippingRateTable } from "../../../../drizzle/schema";
+import { storePricing } from "../../price-lists/helpers/queries";
+import type { currency } from "../../price-lists/model";
+import {
+  CountryNotShipped,
+  ShippingCurrencyMismatch,
+  ShippingRateExists,
+  ShippingRateUnknown,
+} from "../errors";
+import type * as StoreModel from "../model";
+
+export interface Destination {
+  country?: StoreModel.country;
+  near?: string | null;
+  userId?: string;
+}
+
+const rateColumns = {
+  country: shippingRateTable.country,
+  amount: shippingRateTable.amount,
+};
+
+export async function readRates(tx: Pick<Tx, "select">, storeIds: string[]) {
+  const rates = await tx
+    .select({ storeId: shippingRateTable.storeId, ...rateColumns })
+    .from(shippingRateTable)
+    .where(inArray(shippingRateTable.storeId, storeIds))
+    .orderBy(asc(shippingRateTable.country));
+  return Map.groupBy(rates, ({ storeId }) => storeId);
+}
+
+export const ratesOf = (
+  rates: Awaited<ReturnType<typeof readRates>>,
+  storeId: string,
+): StoreModel.shippingRate[] =>
+  (rates.get(storeId) ?? []).map(({ country, amount }) => ({
+    country,
+    amount,
+  }));
+
+async function rateTo(
+  tx: Pick<Tx, "select">,
+  storeId: string,
+  { country, near, userId }: Destination,
+) {
+  const first = (guess: SQL) =>
+    desc(sql`coalesce(${shippingRateTable.country} = ${guess}, false)`);
+  const lastAddress = sql`(${tx
+    .select({ country: sql`${orderTable.shippingAddress} ->> 'country'` })
+    .from(orderTable)
+    .where(
+      and(eq(orderTable.userId, userId ?? ""), eq(orderTable.storeId, storeId)),
+    )
+    .orderBy(desc(orderTable.createdAt))
+    .limit(1)})`;
+  const [rate] = await tx
+    .select(rateColumns)
+    .from(shippingRateTable)
+    .where(
+      and(
+        eq(shippingRateTable.storeId, storeId),
+        country ? eq(shippingRateTable.country, country) : undefined,
+      ),
+    )
+    .orderBy(
+      ...(userId && !country ? [first(lastAddress)] : []),
+      ...(near && !country ? [first(sql`${near}`)] : []),
+      asc(shippingRateTable.amount),
+      asc(shippingRateTable.country),
+    )
+    .limit(1);
+  return rate ?? null;
+}
+
+export async function shippedPricing(
+  tx: Pick<Tx, "select">,
+  storeId: string,
+  destination: Destination,
+  locked = false,
+) {
+  const store = await storePricing(tx, storeId, locked);
+  return store instanceof Error
+    ? store
+    : {
+        ...store,
+        country: destination.country,
+        rate: await rateTo(tx, storeId, destination),
+      };
+}
+
+export async function countryRefusal(
+  tx: Pick<Tx, "select">,
+  storeId: string,
+  destination: Destination,
+) {
+  const pricing = await shippedPricing(tx, storeId, destination);
+  if (pricing instanceof Error) {
+    return pricing;
+  }
+  return pricing.rate ? undefined : new CountryNotShipped(destination.country);
+}
+
+export function planRates(
+  current: StoreModel.shippingRate[],
+  { create = [], update = [], delete: removed = [] }: StoreModel.shippingEdits,
+  revalued: boolean,
+) {
+  const held = new Map(current.map((rate) => [rate.country, rate.amount]));
+  const taken = create.flatMap(({ country }) =>
+    held.has(country) ? [country] : [],
+  );
+  const unknown = [...update.map(({ country }) => country), ...removed].filter(
+    (country) => !held.has(country),
+  );
+  const edited = new Set([...update.map(({ country }) => country), ...removed]);
+  const kept = revalued
+    ? [...held.keys()].filter((country) => !edited.has(country))
+    : [];
+  const written = [
+    ...create,
+    ...update.filter(
+      ({ country, amount }) => revalued || held.get(country) !== amount,
+    ),
+  ];
+  return {
+    problems: [
+      ...(unknown.length ? [new ShippingRateUnknown(unknown)] : []),
+      ...(taken.length ? [new ShippingRateExists(taken)] : []),
+      ...(kept.length ? [new ShippingCurrencyMismatch(kept)] : []),
+    ],
+    replaced: [
+      ...removed,
+      ...written.flatMap(({ country }) => (held.has(country) ? [country] : [])),
+    ],
+    written,
+  };
+}
+
+export async function dropRates(
+  tx: Pick<Tx, "delete">,
+  storeId: string,
+  countries: StoreModel.country[],
+) {
+  if (countries.length) {
+    await tx
+      .delete(shippingRateTable)
+      .where(
+        and(
+          eq(shippingRateTable.storeId, storeId),
+          inArray(shippingRateTable.country, countries),
+        ),
+      );
+  }
+}
+
+export async function addRates(
+  tx: Pick<Tx, "insert">,
+  storeId: string,
+  sold: currency,
+  rates: StoreModel.shippingRate[],
+) {
+  if (rates.length) {
+    await tx
+      .insert(shippingRateTable)
+      .values(rates.map((rate) => ({ storeId, currency: sold, ...rate })));
+  }
+}

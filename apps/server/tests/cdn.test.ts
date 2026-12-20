@@ -5,6 +5,8 @@ import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import type * as CategoryModel from "@rechop/server/modules/categories/model";
 import { collectionRouter } from "@rechop/server/modules/collections";
+import { discountRouter } from "@rechop/server/modules/discounts";
+import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { orderService } from "@rechop/server/modules/orders/service";
@@ -50,6 +52,7 @@ const org = testDb.shopOrganizationId;
 const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
 const { collections } = treaty(collectionRouter, admin);
+const { discounts } = treaty(discountRouter, admin);
 const { locales } = treaty(localeRouter, admin);
 const { inventories } = treaty(inventoryRouter, admin);
 const image = file(`${import.meta.dir}/public/cumin.webp`);
@@ -196,6 +199,12 @@ describe.concurrent("storefront purges", () => {
     const page = [`store:${opened.id}`];
     const dropped = { stale: [], gone: page };
     expect(await edit({ name: "Renamed" })).toEqual({ stale: page, gone: [] });
+    expect(
+      await edit({ shipping: { create: [{ country: "BE", amount: 700 }] } }),
+    ).toEqual({ stale: page, gone: [] });
+    expect(
+      await edit({ shipping: { update: [{ country: "BE", amount: 700 }] } }),
+    ).toEqual({ stale: [], gone: [] });
     expect(await edit({ products: { remove: [product.id] } })).toEqual(dropped);
     expect(await edit({ products: { remove: [product.id] } })).toEqual({
       stale: [],
@@ -742,6 +751,44 @@ describe.concurrent("storefront purges", () => {
     for (const { gone } of [created, patched, deleted]) {
       expect(gone).toEqual([]);
     }
+  });
+
+  test("every write of an automatic discount refreshes the shops, a code's never does", async () => {
+    const rule = {
+      kind: "FREE_SHIPPING",
+      appliesTo: "ORDER",
+      amounts: [{ currency: "EUR", minSubtotal: 7000 }],
+    } satisfies Omit<DiscountModel.postBody, "translations">;
+    const writes = async (
+      body: { automatic: true } | { codes: { code: string } },
+    ) => {
+      const created = await recordPurges(() =>
+        discounts.post({ ...rule, ...body, translations: named("shipping") }),
+      );
+      expectDefined(created.result.data);
+      const { id, version } = created.result.data;
+      const patched = await recordPurges(() =>
+        discounts({ id }).patch(
+          {
+            ...rule,
+            storeIds: null,
+            oncePerCustomer: false,
+            active: false,
+            startsAt: new Date(),
+            endsAt: null,
+          },
+          at(version),
+        ),
+      );
+      expect(patched.result.error).toBeNull();
+      const deleted = await recordPurges(() => discounts({ id }).delete());
+      return [created, patched, deleted].map(({ stale }) => stale);
+    };
+    const page = [`org:${org}:discounts`];
+    expect(await writes({ automatic: true })).toEqual([page, page, page]);
+    expect(
+      await writes({ codes: { code: randomLowerString(10).toUpperCase() } }),
+    ).toEqual([[], [], []]);
   });
 
   test("disabling a language drops its pages", async () => {

@@ -6,13 +6,15 @@ import type { languageCode } from "@rechop/server/modules/locales/model";
 import { LANGUAGES } from "@rechop/server/modules/locales/model";
 import { eq } from "drizzle-orm";
 
-import { localeTable } from "../drizzle/schema";
+import { discountTable, localeTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { createSessionCookie, expectDefined, LOCALE } from "./utils/helper";
 
 const api = treaty(localeRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
+
+await testDb.db.delete(discountTable);
 
 const NOT_ADDED = "ar";
 const unusedCodes = (Object.keys(LANGUAGES) as languageCode[]).filter(

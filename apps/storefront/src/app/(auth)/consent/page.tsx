@@ -14,7 +14,8 @@ import { AGENT_PERKS, SCOPES } from "./constants";
 
 export const route = defineRoute("/(auth)/consent/")
   .config({
-    mode: "ssg",
+    mode: "isr",
+    revalidate: 3600,
     query: t.Object({
       client_id: t.Optional(t.String()),
       redirect_uri: t.Optional(t.String()),

@@ -28,6 +28,7 @@ import { LOCALE_CODE } from "../src/modules/locales/model";
 import { MAX_LOCATION_NAME } from "../src/modules/locations/constants";
 import type { orderResult } from "../src/modules/orders/model";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
+import type { COUNTRIES } from "../src/modules/stores/constants";
 import {
   ASSORTMENTS,
   LOOPBACK_IP,
@@ -1723,6 +1724,7 @@ export const storeTable = pgTable(
       table.id,
       table.organizationId,
     ),
+    uniqueIndex("Store_id_currency_key").on(table.id, table.currency),
     index("Store_organizationId_idx").on(table.organizationId),
     check(
       "Store_handle_check",
@@ -1733,6 +1735,39 @@ export const storeTable = pgTable(
     check(
       "Store_name_check",
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_STORE_NAME))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const shippingRateTable = pgTable(
+  "ShippingRate",
+  {
+    storeId: uuid().notNull(),
+    country: text().$type<(typeof COUNTRIES)[number]>().notNull(),
+    organizationId: tenant(),
+    currency: currency().notNull(),
+    amount: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.storeId, table.country],
+      name: "ShippingRate_pkey",
+    }),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "ShippingRate_storeId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.storeId, table.currency],
+      foreignColumns: [storeTable.id, storeTable.currency],
+      name: "ShippingRate_currency_fkey",
+    }).onDelete("cascade"),
+    check("ShippingRate_country_check", sql`${table.country} ~ '^[A-Z]{2}$'`),
+    check(
+      "ShippingRate_amount_check",
+      sql`${table.amount} between 0 and ${sql.raw(String(MAX_PRICE))}`,
     ),
     tenantRows(table),
   ],

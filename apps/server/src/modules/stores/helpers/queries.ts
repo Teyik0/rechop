@@ -9,6 +9,7 @@ import {
   storeTable,
 } from "../../../../drizzle/schema";
 import type * as StoreModel from "../model";
+import { ratesOf, readRates } from "./shipping";
 
 const storeColumns = {
   id: storeTable.id,
@@ -63,7 +64,8 @@ export async function readStores(
   if (ids.length === 0) {
     return [];
   }
-  const [locales, domains] = await Promise.all([
+  const [rates, locales, domains] = await Promise.all([
+    readRates(tx, ids),
     tx
       .select({
         storeId: storeLocaleTable.storeId,
@@ -100,6 +102,7 @@ export async function readStores(
     locales: locales.flatMap(({ storeId: owner, ...locale }) =>
       owner === store.id ? [locale] : [],
     ),
+    shipping: ratesOf(rates, store.id),
     domains: domains.flatMap(({ storeId: owner, host }) =>
       owner === store.id ? [host] : [],
     ),

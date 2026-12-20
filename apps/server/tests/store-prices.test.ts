@@ -496,21 +496,35 @@ describe.concurrent("Store prices", () => {
       });
     }
 
+    const kept = await stores({ storeId: store.id }).patch({
+      currency: "USD",
+      prices: { shareWith: dollars.id },
+    });
+    expect(kept.error).toMatchObject({
+      status: 409,
+      value: { code: "SHIPPING_CURRENCY_MISMATCH", countries: ["FR"] },
+    });
     const { data: moved, error } = await stores({ storeId: store.id }).patch({
       currency: "USD",
       prices: { shareWith: dollars.id },
+      shipping: { update: [{ country: "FR", amount: 500 }] },
     });
     expect(error).toBeNull();
     expect(moved).toMatchObject({
       currency: "USD",
+      shipping: [{ country: "FR", amount: 500 }],
       sharesPricesWith: [dollars.id],
     });
 
     const { data: alone, error: emptied } = await stores({
       storeId: dollars.id,
-    }).patch({ currency: "CHF", prices: {} });
+    }).patch({ currency: "CHF", prices: {}, shipping: { delete: ["FR"] } });
     expect(emptied).toBeNull();
-    expect(alone).toMatchObject({ currency: "CHF", sharesPricesWith: [] });
+    expect(alone).toMatchObject({
+      currency: "CHF",
+      sharesPricesWith: [],
+      shipping: [],
+    });
     await expectNoDrift(testDb);
   });
 

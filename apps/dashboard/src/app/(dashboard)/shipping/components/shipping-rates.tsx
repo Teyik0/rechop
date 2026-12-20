@@ -1,0 +1,180 @@
+import type * as DiscountModel from "@rechop/server/modules/discounts/model";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
+import { useQuery } from "@teyik0/furin/client";
+import { Link } from "@teyik0/furin/link";
+import { PencilIcon, PlusIcon } from "lucide-react";
+
+import { SettingsCard } from "../../../../components/settings-card";
+import { api } from "../../../../lib/api";
+import { countryName, formatList, formatPrice } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
+import { LIVE_FREE_SHIPPING } from "../constants";
+import { RateDialog } from "./rate-dialog";
+
+type Store = StoreModel.storeListItem;
+
+const groupsOf = ({ shipping }: Store) =>
+  [...Map.groupBy(shipping, ({ amount }) => amount)]
+    .map(([amount, rates]) => ({
+      amount,
+      countries: rates
+        .map(({ country }) => country)
+        .toSorted((a, b) => countryName(a).localeCompare(countryName(b))),
+    }))
+    .toSorted((a, b) => a.amount - b.amount);
+
+const freeShippingIn = (
+  { currency, id }: Store,
+  discounts: DiscountModel.discountRow[],
+) =>
+  discounts.flatMap((discount) => {
+    const minimum = discount.amounts.find(
+      (amount) => amount.currency === currency,
+    );
+    const offered =
+      (!discount.storeIds || discount.storeIds.includes(id)) &&
+      (minimum || !discount.amounts.length);
+    return offered
+      ? [{ discount, minSubtotal: minimum?.minSubtotal ?? 0 }]
+      : [];
+  });
+
+function FreeShipping({
+  discounts,
+  store,
+}: {
+  discounts: DiscountModel.discountRow[];
+  store: Store;
+}) {
+  const { inDefault } = useLocales();
+  const offers = freeShippingIn(store, discounts);
+  if (!offers.length) {
+    return (
+      <>
+        <span>No automatic free shipping</span>
+        <Link
+          className="text-foreground underline underline-offset-4"
+          to="/discounts/new"
+        >
+          Create a discount
+        </Link>
+      </>
+    );
+  }
+  return (
+    <ul className="grid gap-1">
+      {offers.map(({ discount, minSubtotal }) => (
+        <li key={discount.id}>
+          {minSubtotal
+            ? `Free from ${formatPrice(minSubtotal, store.currency)}`
+            : "Free without a minimum"}
+          {" · "}
+          <Link
+            className="text-foreground underline underline-offset-4"
+            params={{ id: discount.id }}
+            to="/discounts/:id"
+          >
+            {inDefault(discount.name)}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StoreRates({
+  alone,
+  discounts,
+  store,
+}: {
+  alone: boolean;
+  discounts: DiscountModel.discountRow[];
+  store: Store;
+}) {
+  const groups = groupsOf(store);
+  return (
+    <SettingsCard
+      action={
+        <div className="flex items-center gap-2">
+          {groups.length ? null : (
+            <Badge variant="destructive">Ships nowhere</Badge>
+          )}
+          <RateDialog
+            store={store}
+            trigger={
+              <Button size="sm" type="button" variant="outline">
+                <PlusIcon data-icon="inline-start" />
+                Add Countries
+              </Button>
+            }
+          />
+        </div>
+      }
+      description={
+        groups.length
+          ? `Paid once per order, in ${store.currency}.`
+          : "This store sells nothing until it ships to a country."
+      }
+      footer={<FreeShipping discounts={discounts} store={store} />}
+      title={alone ? "Rates" : store.name}
+    >
+      {groups.length ? (
+        <ul className="divide-y border-t">
+          {groups.map(({ amount, countries }) => (
+            <li className="flex items-center gap-4 px-4 py-3" key={amount}>
+              <span className="min-w-0 flex-1 text-sm text-pretty">
+                {formatList(countries.map(countryName))}
+              </span>
+              <span className="text-sm font-medium tabular-nums">
+                {amount ? formatPrice(amount, store.currency) : "Free"}
+              </span>
+              <RateDialog
+                group={{ amount, countries }}
+                store={store}
+                trigger={
+                  <Button
+                    aria-label={`Edit the rate of ${formatList(countries.map(countryName))}`}
+                    size="icon-sm"
+                    title="Edit"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <PencilIcon />
+                  </Button>
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </SettingsCard>
+  );
+}
+
+export function ShippingRates() {
+  const { data: stores = [] } = useQuery(api.stores.get.live());
+  const { data: discounts = [] } = useQuery(
+    api.discounts.get.live({ query: LIVE_FREE_SHIPPING }),
+  );
+  return (
+    <>
+      <p className="text-muted-foreground max-w-prose text-sm text-pretty">
+        Where {stores.length > 1 ? "each store ships" : "your store ships"}, and
+        what a customer pays for it. A country without a rate cannot be ordered
+        from.
+      </p>
+      <div className="grid max-w-3xl gap-4">
+        {stores.map((store) => (
+          <StoreRates
+            alone={stores.length === 1}
+            discounts={discounts}
+            key={store.id}
+            store={store}
+          />
+        ))}
+      </div>
+    </>
+  );
+}

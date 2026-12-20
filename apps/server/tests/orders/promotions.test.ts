@@ -83,7 +83,12 @@ const set = async (
     );
   expect(error).toBeNull();
   expectDefined(data);
-  return data;
+  return {
+    ...data,
+    promotions: data.promotions.filter(
+      ({ name }) => name !== "Livraison offerte",
+    ),
+  };
 };
 
 const checkout = async (api: Shop) => {

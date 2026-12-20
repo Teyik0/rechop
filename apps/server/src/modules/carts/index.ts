@@ -1,3 +1,4 @@
+import { EDGE_COUNTRY_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
 import { shopperIp } from "@rechop/server/lib/shopper-ip";
 import {
@@ -30,18 +31,20 @@ const storeCartRouter = new Elysia({
     {
       access: "login",
       storeLocale: true,
+      query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
       mcp: {
         name: "get_cart",
         audience: ["shop"],
         description:
-          "Return the user's cart priced now: lines with their id, the choices of a pack with choices (selections, each surcharge included in unitPrice) and their issue (UNAVAILABLE, INSUFFICIENT_STOCK, CHOICE_INCOMPLETE when the pack changed and the line must be chosen again, CHOICE_UNAVAILABLE when a chosen item is no longer for sale or out of stock) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the amount of eligible items still missing (0: add any eligible item), totals, all in the smallest unit of the cart's currency, and blockedBy, the reason checkout would refuse (null when ready).",
+          "Return the user's cart priced now: lines with their id, the choices of a pack with choices (selections, each surcharge included in unitPrice) and their issue (UNAVAILABLE, INSUFFICIENT_STOCK, CHOICE_INCOMPLETE when the pack changed and the line must be chosen again, CHOICE_UNAVAILABLE when a chosen item is no longer for sale or out of stock) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the amount of eligible items still missing (0: add any eligible item), totals, all in the smallest unit of the cart's currency, shipping (the country the cart is priced for and its rate; pass country, an ISO code such as FR, for another one) and blockedBy, the reason checkout would refuse (null when ready).",
       },
     },
-    async ({ query, set, shop, user }) => {
+    async ({ query, request, set, shop, user }) => {
       set.headers["cache-control"] = "private, no-store";
       return await cartService.get({
         ...query,
+        near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
         userId: user.id,
@@ -54,6 +57,7 @@ const storeCartRouter = new Elysia({
       access: "login",
       body: CartModel.patchBody,
       storeLocale: true,
+      query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
       mcp: {
         name: "update_cart",
@@ -66,6 +70,7 @@ const storeCartRouter = new Elysia({
       await cartService.patch({
         ...body,
         ...query,
+        near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
         userId: user.id,
@@ -84,12 +89,14 @@ const storeCartRouter = new Elysia({
       access: "login",
       body: CartModel.itemsBody,
       storeLocale: true,
+      query: CartModel.cartQuery,
       response: { 200: CartModel.mergeResult },
     },
-    async ({ body, query, shop, user }) =>
+    async ({ body, query, request, shop, user }) =>
       await cartService.merge({
         ...body,
         ...query,
+        near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
         userId: user.id,
@@ -101,12 +108,14 @@ const storeCartRouter = new Elysia({
       access: "optional",
       body: CartModel.itemsBody,
       storeLocale: true,
+      query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
     },
-    async ({ body, query, shop }) =>
+    async ({ body, query, request, shop }) =>
       await cartService.quote({
         ...body,
         ...query,
+        near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
       }),

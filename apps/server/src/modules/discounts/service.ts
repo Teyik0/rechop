@@ -1,3 +1,4 @@
+import { purge, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import { and, count, desc, eq, exists, gt, inArray, sql } from "drizzle-orm";
@@ -51,6 +52,8 @@ export const discountService = {
     organizationId,
     q,
     state: wanted,
+    kind,
+    automatic,
     skip,
     take,
   }: DiscountModel.getQuery & { organizationId: string }) {
@@ -85,7 +88,16 @@ export const discountService = {
           })
           .from(discountTable)
           .crossJoinLateral(codes)
-          .where(and(searched(q), wanted && eq(state, wanted)))
+          .where(
+            and(
+              searched(q),
+              wanted && eq(state, wanted),
+              kind && eq(discountTable.kind, kind),
+              automatic === undefined
+                ? undefined
+                : eq(discountTable.automatic, automatic),
+            ),
+          )
           .orderBy(desc(discountTable.createdAt), desc(discountTable.id))
           .limit(take ?? 25)
           .offset(skip ?? 0);
@@ -273,6 +285,9 @@ export const discountService = {
     if (created instanceof Error) {
       return created;
     }
+    if (created.automatic) {
+      await purge(organizationId, { stale: [tag.discounts(organizationId)] });
+    }
     return status("Created", created);
   },
 
@@ -289,7 +304,7 @@ export const discountService = {
   }: DiscountModel.patchBody &
     uuidGuard &
     ExpectedVersion & { organizationId: string }) {
-    return await catchConstraints(
+    const patched = await catchConstraints(
       writeFailures,
       withTenant(organizationId, async (tx) => {
         const names = await reviewNames(tx, id, translations);
@@ -335,19 +350,30 @@ export const discountService = {
         return (await find(id, tx)) as DiscountModel.discountResult;
       }),
     );
+    if (!(patched instanceof Error) && patched.automatic) {
+      await purge(organizationId, { stale: [tag.discounts(organizationId)] });
+    }
+    return patched;
   },
 
   async delete({ organizationId, id }: uuidGuard & { organizationId: string }) {
-    return await catchConstraints(
+    const deleted = await catchConstraints(
       [DiscountInUse],
       withTenant(organizationId, async (tx) => {
-        const [deleted] = await tx
+        const [discount] = await tx
           .delete(discountTable)
           .where(eq(discountTable.id, id))
-          .returning({ id: discountTable.id });
-        return deleted ? status("OK") : new DiscountNotFound();
+          .returning({ automatic: discountTable.automatic });
+        return discount ?? new DiscountNotFound();
       }),
     );
+    if (deleted instanceof Error) {
+      return deleted;
+    }
+    if (deleted.automatic) {
+      await purge(organizationId, { stale: [tag.discounts(organizationId)] });
+    }
+    return status("OK");
   },
 
   async addCodes({

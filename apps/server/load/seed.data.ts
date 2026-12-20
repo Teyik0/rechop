@@ -39,6 +39,9 @@ import {
   collectionProductTable,
   collectionTable,
   collectionTranslationTable,
+  discountAmountTable,
+  discountTable,
+  discountTranslationTable,
   fulfillmentTable,
   imageTable,
   inventoryLevelTable,
@@ -59,6 +62,7 @@ import {
   productVariantTable,
   sessionTable,
   shelfTable,
+  shippingRateTable,
   stockPoolLocationTable,
   stockPoolTable,
   storeLocaleTable,
@@ -165,6 +169,8 @@ const PRICING = {
   priceListId: "00000000-0000-7000-8000-ffffffffffff",
   currency: "EUR",
 } as const;
+const SHIPPING = { country: "FR", amount: 500 } as const;
+const FREE_SHIPPING_FROM = 5000;
 type Text = Record<(typeof LOCALES)[number], string>;
 const texts = (en: string, fr: string) => {
   const french = words(fr);
@@ -703,6 +709,26 @@ async function seedStore(tx: Tx) {
     })),
   );
   await addDomains(tx, id, [STOREFRONT_HOST]);
+  await tx
+    .insert(shippingRateTable)
+    .values({ storeId: id, currency: PRICING.currency, ...SHIPPING });
+  const discountId = nextId();
+  await tx.insert(discountTable).values({
+    id: discountId,
+    kind: "FREE_SHIPPING",
+    appliesTo: "ORDER",
+    automatic: true,
+    combinable: true,
+  });
+  await tx.insert(discountAmountTable).values({
+    discountId,
+    currency: PRICING.currency,
+    minSubtotal: FREE_SHIPPING_FROM,
+  });
+  await tx.insert(discountTranslationTable).values([
+    { discountId, locale: "en", name: "Free shipping" },
+    { discountId, locale: "fr", name: "Livraison offerte" },
+  ]);
 }
 
 async function seedUsers(tx: Tx, organizationId: string) {
@@ -873,6 +899,8 @@ async function seedLines(
   ].flatMap((variantId) => stockRows.get(variantId) ?? []);
   return {
     currency: PRICING.currency,
+    country: SHIPPING.country,
+    rate: SHIPPING,
     rows: keyed.flatMap(({ variantId }) => cartRows.get(variantId) ?? []),
     links,
     linksOf: Map.groupBy(links, (link) => link.variantId),
@@ -1115,6 +1143,7 @@ async function seedCarts(
       id: storeId,
       assortment: "ALL",
       stockPoolId: STOCK.poolId,
+      rate: SHIPPING,
     },
   );
   const stocked = carts.map(({ userId, lines }) => ({

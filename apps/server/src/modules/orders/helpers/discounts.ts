@@ -22,7 +22,9 @@ const COUPON_NAME_LENGTH = 40;
 
 export const couponName = (promotions: Promotion[]) =>
   promotions
-    .filter(({ status }) => status === "applied")
+    .filter(
+      ({ kind, status }) => kind !== "FREE_SHIPPING" && status === "applied",
+    )
     .map(({ code, name }) => code ?? name)
     .join(" + ")
     .slice(0, COUPON_NAME_LENGTH);

@@ -100,6 +100,10 @@ describe.concurrent("Discount routes", () => {
         targets: [],
       }),
     ]);
+    const { data: automatic } = await api.discounts.get({
+      query: { q: first, automatic: true },
+    });
+    expect(automatic).toEqual([]);
   });
 
   test.each([

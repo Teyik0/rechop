@@ -88,8 +88,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
   test.each([
     { price: 1099, quantity: 2, shipping: 500 },
-    { price: 2500, quantity: 2, shipping: 500 },
-    { price: 5001, quantity: 1, shipping: 0 },
+    { price: 4999, quantity: 1, shipping: 500 },
+    { price: 2500, quantity: 2, shipping: 0 },
   ])(
     "stores cents and charges the same total on Stripe: %o",
     async ({ price, quantity, shipping }) => {

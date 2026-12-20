@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "common_skip_to_content": "Skip to content",
-  "common_shipping_banner": "Free shipping over {amount} — Ships within 48\u00a0h",
+  "common_shipping_banner": "{promise} — Ships within 48 h",
   "common_main_nav": "Main",
   "common_nav_catalog": "Shop",
   "common_nav_account": "Account",
@@ -9,5 +9,10 @@
   "common_footer_tagline": "Exceptional spices, packed in Paris.",
   "common_languages": "Languages",
   "common_service_unavailable": "Service unavailable. Try again in a moment.",
-  "common_nav_packs": "Gift boxes"
+  "common_nav_packs": "Gift boxes",
+  "common_shipping": "Shipping",
+  "common_shipping_from": "from {amount}",
+  "common_shipping_free": "Free shipping",
+  "common_shipping_free_from": "on orders from {amount}",
+  "common_shipping_free_always": "on every order"
 }
