@@ -1,0 +1,37 @@
+apps/server/src/modules/organizations/helpers/sign-ins.ts
+  s_4aa72fd8af6ffb::t_12839aadd54193 1-41
+AGENTS.md
+  s_4aa72fd8af6ffb::t_2fecd9030a1630 23
+apps/server/drizzle/20261220181535_team/migration.sql
+  s_4aa72fd8af6ffb::t_12839aadd54193 57,60,84
+lint/tenant-db.grit
+  s_4aa72fd8af6ffb::t_12839aadd54193 17
+apps/server/tests/team.test.ts
+  s_4aa72fd8af6ffb::t_12839aadd54193 44-49,73,318-370,815-817
+apps/server/src/plugins/auth.plugin.tsx
+  s_4aa72fd8af6ffb::t_cc518efc5fc659 170-171,176,178,185-187,552
+  s_4aa72fd8af6ffb::t_2fecd9030a1630 143,145,172,257,260
+  s_4aa72fd8af6ffb::t_aa21811cf14233 142,148,157,163,173,254-256,258-259
+  s_4aa72fd8af6ffb::t_12839aadd54193 69,73,82-85,168-169,174,184,267,549-551,553-554
+  s_4aa72fd8af6ffb::t_42c4b75b0c69bf 183,188
+apps/server/load/seed.data.ts
+  s_4aa72fd8af6ffb::t_12839aadd54193 735-770,2253,2264
+apps/server/src/modules/organizations/constants.ts
+  s_4aa72fd8af6ffb::t_12839aadd54193 10-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09f395de730537e7da062ddfbc8cb31261fc5f8b",
+  "prompts": {},
+  "sessions": {
+    "s_4aa72fd8af6ffb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b79e24ad-e6a6-44ec-93d8-67477d4232d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
