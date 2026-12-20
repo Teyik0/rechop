@@ -1,0 +1,65 @@
+apps/server/src/modules/stores/helpers/queries.ts
+  s_43130040e6a219::t_12feee0d982c7b 3,108
+  s_43130040e6a219::t_64b24787b86c12 107,109-112
+apps/server/drizzle/schema.ts
+  s_43130040e6a219::t_cb6de0241a3fac 39
+  s_43130040e6a219::t_a2da384974abb2 1735
+.github/workflows/ci.yaml
+  s_43130040e6a219::t_b8ac78b93491cd 238-240
+apps/server/src/lib/hosts/origins.ts
+  s_43130040e6a219::t_ca9fed291c3c38 12-13,15-18,20-22
+  s_43130040e6a219::t_38e5726552f56d 14,19
+apps/server/src/modules/stores/constants.ts
+  s_43130040e6a219::t_a2da384974abb2 5-13
+infra/systemd/rechop-tunnel.service
+  s_43130040e6a219::t_c2af543a7126b0 12
+infra/systemd/rechop-gateway.service
+  s_43130040e6a219::t_c2af543a7126b0 2,6-7
+apps/server/drizzle/20261220223142_store_handle_hosts/snapshot.json
+  s_43130040e6a219::t_cb6de0241a3fac 1-38
+lint/derived-data-writers.grit
+  s_43130040e6a219::t_38e5726552f56d 134,137
+apps/server/drizzle/20261220223142_store_handle_hosts/migration.sql
+  s_43130040e6a219::t_3201b2b10c7a8e 1-15
+apps/server/src/lib/hosts/index.ts
+  s_43130040e6a219::t_ca9fed291c3c38 4,9,12-13,16,80
+  s_43130040e6a219::t_12feee0d982c7b 14-15
+.github/workflows/preview.yaml
+  s_43130040e6a219::t_b8ac78b93491cd 144-145,147
+infra/server.test.ts
+  s_43130040e6a219::t_79216bb03a52df 111,120,126-128,264-271,345-346
+apps/server/src/modules/stores/service.ts
+  s_43130040e6a219::t_12feee0d982c7b 5,90
+  s_43130040e6a219::t_64b24787b86c12 3-4,6-7,58,142,151
+infra/gateway.ts
+  s_43130040e6a219::t_c2af543a7126b0 1,3-10,23-25,28
+apps/server/src/modules/stores/helpers/writes.ts
+  s_43130040e6a219::t_64b24787b86c12 41-48,53
+apps/server/src/lib/db/index.ts
+  s_43130040e6a219::t_ca9fed291c3c38 71,75-76
+apps/server/src/lib/cdn/index.ts
+  s_43130040e6a219::t_12feee0d982c7b 4,10,88-98,100-103
+.github/workflows/production.yaml
+  s_43130040e6a219::t_b8ac78b93491cd 95-98
+infra/setup.sh
+  s_43130040e6a219::t_c2af543a7126b0 35
+apps/server/load/serve-handles.ts
+  s_43130040e6a219::t_c5308929d0023d 20-22,27-29
+  s_43130040e6a219::t_e4579086d50d8c 1-19,23-26,30-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5e93dac08dccc084b95fc1a49fad9cedf3e5860",
+  "prompts": {},
+  "sessions": {
+    "s_43130040e6a219": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc89a93e-1964-4a62-8627-d9b052715a9b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
