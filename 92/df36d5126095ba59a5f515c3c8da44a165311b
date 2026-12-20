@@ -1,0 +1,19 @@
+apps/server/tests/mcp/shop.test.ts
+  s_4aa72fd8af6ffb::t_d4298716ec0930 668-670,672,676,686-687
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92df36d5126095ba59a5f515c3c8da44a165311b",
+  "prompts": {},
+  "sessions": {
+    "s_4aa72fd8af6ffb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b79e24ad-e6a6-44ec-93d8-67477d4232d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
