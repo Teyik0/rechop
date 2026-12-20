@@ -1,0 +1,27 @@
+apps/server/src/modules/mcp/instructions.ts
+  s_d475b8ccafe8ea::t_3fcdb49b1ee014 45
+apps/dashboard/tests/faq.eval.ts
+  s_d475b8ccafe8ea::t_530d7943c33ac6 40-42,44,46-53,56-57
+  s_d475b8ccafe8ea::t_ed397074a6b478 43
+  s_d475b8ccafe8ea::t_d14d62e91c88b6 45,54-55
+  s_d475b8ccafe8ea::t_4274cc08ae7377 3-4,22-26
+apps/dashboard/tests/faq-cases.ts
+  s_d475b8ccafe8ea::t_3dac3ec69983ec 160
+  s_d475b8ccafe8ea::t_94aae992aafb71 155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d02d95ae3d205e1e2cf80c51baad4006ac38d936",
+  "prompts": {},
+  "sessions": {
+    "s_d475b8ccafe8ea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "442f4c4d-569b-40c5-a2fa-b8a9759637e6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
