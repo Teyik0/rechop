@@ -1,0 +1,19 @@
+.github/neon/masking-rules.json
+  s_4aa72fd8af6ffb::t_afd9d296c1ff95 75-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37b8052d1696d1772c0809d6ea67d7cf68b68c74",
+  "prompts": {},
+  "sessions": {
+    "s_4aa72fd8af6ffb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b79e24ad-e6a6-44ec-93d8-67477d4232d8",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
