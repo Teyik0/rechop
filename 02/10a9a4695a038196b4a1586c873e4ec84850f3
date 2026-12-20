@@ -1,0 +1,102 @@
+apps/dashboard/src/lib/sign-in.ts
+  s_43130040e6a219::t_e14740e038d274 3,43-45,47
+apps/dashboard/src/app/(login)/signup/constants.ts
+  s_43130040e6a219::t_7e254ced29be41 1
+apps/server/src/modules/stores/constants.ts
+  s_43130040e6a219::t_c41d59c51f59fd 5-13
+apps/server/drizzle/schema.ts
+  s_43130040e6a219::t_c41d59c51f59fd 39,1735
+apps/dashboard/src/app/(login)/signup/page.tsx
+  s_43130040e6a219::t_dfc27357a55464 1-20,22-62
+  s_43130040e6a219::t_a9714fd2740a76 21
+apps/server/src/modules/organizations/constants.ts
+  s_43130040e6a219::t_f9f1d65349d816 10-12
+apps/dashboard/src/lib/api.ts
+  s_43130040e6a219::t_e14740e038d274 55,59-60,62
+apps/server/drizzle/20261220224848_merchant_signup/snapshot.json
+  s_43130040e6a219::t_c41d59c51f59fd 1-38
+packages/emails/src/welcome.tsx
+  s_43130040e6a219::t_bf3cbca6a42508 1-37,41-60
+  s_43130040e6a219::t_57d659c5eb25a7 38-40
+apps/dashboard/src/app/(login)/signup/verification/page.tsx
+  s_43130040e6a219::t_85ea1c3b6270a1 1-81
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_43130040e6a219::t_c72e079982a8b0 64-65,67-69,168,204
+  s_43130040e6a219::t_0e8432b7ecfee3 56
+  s_43130040e6a219::t_57d659c5eb25a7 119-121,189-191,194-196
+  s_43130040e6a219::t_2a911365e79642 1-55,57-63,66,70-118,122-167,169-188,192-193,197-203,205-222
+apps/dashboard/src/app/(login)/select-organization/page.tsx
+  s_43130040e6a219::t_5a2b583cdc35ab 54-56
+apps/server/src/modules/stores/service.ts
+  s_43130040e6a219::t_3caf41cee82aca 7,25,70,75-77
+  s_43130040e6a219::t_57d659c5eb25a7 10
+apps/server/src/modules/stores/helpers/create.ts
+  s_43130040e6a219::t_3caf41cee82aca 1-80
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_43130040e6a219::t_c05271d813d19f 132-142
+  s_43130040e6a219::t_57d659c5eb25a7 150-156,158,168-180,182-184,187-188,191,193-195,197,202-246
+  s_43130040e6a219::t_4834ce798731b8 31-32,121-131,143-149,247
+apps/server/src/lib/db/index.ts
+  s_43130040e6a219::t_82a7364b6c7d12 50-56
+apps/server/drizzle/20261220224848_merchant_signup/migration.sql
+  s_43130040e6a219::t_f63f4d25d6331d 1-6
+apps/server/src/modules/organizations/index.ts
+  s_43130040e6a219::t_58882a096d9c9a 21-40,44-51
+  s_43130040e6a219::t_57d659c5eb25a7 41-43
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_43130040e6a219::t_5a2b583cdc35ab 160-162
+apps/server/src/modules/organizations/service.ts
+  s_43130040e6a219::t_58882a096d9c9a 2-3,7,16-19,22,26,31-37,41-104
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_43130040e6a219::t_e14740e038d274 31,34-35
+  s_43130040e6a219::t_fbab2e429f6812 36
+apps/dashboard/src/app/(dashboard)/components/open-your-store.tsx
+  s_43130040e6a219::t_52b77ce1da72aa 1-100
+apps/server/src/modules/organizations/helpers/open.ts
+  s_43130040e6a219::t_bf3cbca6a42508 1-12,14-33,39-66
+  s_43130040e6a219::t_115dca8e6d7ea7 13
+  s_43130040e6a219::t_57d659c5eb25a7 34-38
+apps/server/src/modules/organizations/model.ts
+  s_43130040e6a219::t_8379d46b00e348 3-4,6,92-107
+apps/server/src/modules/organizations/helpers/welcome-email.tsx
+  s_43130040e6a219::t_bf3cbca6a42508 1-15,20-21
+  s_43130040e6a219::t_57d659c5eb25a7 16-19
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_43130040e6a219::t_e14740e038d274 7,21-23,26
+apps/server/src/plugins/auth.plugin.tsx
+  s_43130040e6a219::t_f9f1d65349d816 75-76,374-376
+  s_43130040e6a219::t_d3efcd52e65149 377
+apps/server/src/modules/organizations/errors.ts
+  s_43130040e6a219::t_8379d46b00e348 24-39
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_43130040e6a219::t_5a2b583cdc35ab 3,33-41
+apps/server/tests/signup.test.ts
+  s_43130040e6a219::t_115dca8e6d7ea7 172,183
+  s_43130040e6a219::t_4681242a4b0dab 237-243,256,259,338-356,405-422
+  s_43130040e6a219::t_058c01a73afb65 184-196,229
+  s_43130040e6a219::t_252b6d3384083b 381
+  s_43130040e6a219::t_fb458bce4e1d68 32
+  s_43130040e6a219::t_57d659c5eb25a7 197-199
+  s_43130040e6a219::t_67955220f08656 35,118-119,318
+  s_43130040e6a219::t_b42d9dee3fb36d 1-31,33-34,36-117,120-171,173-182,200-228,230-236,244-255,257-258,260-317,319-337,357-380,382-404,423-425
+apps/dashboard/src/app/(login)/welcome/page.tsx
+  s_43130040e6a219::t_ada5f17a4c0954 1-69
+apps/dashboard/src/app/(login)/welcome/constants.ts
+  s_43130040e6a219::t_70684ac348e31a 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0210a9a4695a038196b4a1586c873e4ec84850f3",
+  "prompts": {},
+  "sessions": {
+    "s_43130040e6a219": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc89a93e-1964-4a62-8627-d9b052715a9b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
