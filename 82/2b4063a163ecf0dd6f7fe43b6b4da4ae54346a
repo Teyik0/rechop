@@ -1,0 +1,19 @@
+package.json
+  s_a9a776b439cbfa::t_e441b23c4d46d0 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "822b4063a163ecf0dd6f7fe43b6b4da4ae54346a",
+  "prompts": {},
+  "sessions": {
+    "s_a9a776b439cbfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07451fd9-e3bb-4373-9b84-ebfe38268036",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
