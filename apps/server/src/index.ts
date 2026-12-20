@@ -24,7 +24,7 @@ import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { accountRouter, userRouter } from "@rechop/server/modules/users";
-import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
+import { corsPlugin, siteCorsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
@@ -69,6 +69,7 @@ export const app = new Elysia({
 })
   .use(instrumentation)
   .use(loggerPlugin)
+  .use(siteCorsPlugin)
   .use(corsPlugin)
   .mount(authHandler)
   .use(openApiConfig)

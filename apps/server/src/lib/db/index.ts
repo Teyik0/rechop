@@ -76,6 +76,13 @@ export async function hostStore(host: string) {
   return store;
 }
 
+export async function isStoreSite(storeId: string, host: string) {
+  const [site] = await db.execute<{ proven: boolean }>(
+    sql`select store_site(${storeId}, ${host}) as proven`,
+  );
+  return site?.proven === true;
+}
+
 export const rowColumn = <TColumn extends AnyColumn>(
   row: "old" | "new" | "excluded",
   column: TColumn,

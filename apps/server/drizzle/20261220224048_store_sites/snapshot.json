@@ -1,0 +1,270 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "952263fc-223b-49e8-8112-e3765b643c41",
+  "prevIds": [
+    "3a84992e-d524-45e7-b29e-0a33a0714b70"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreSite"
+      ],
+      "writes": [
+        "s|tbl|public.StoreSite",
+        "n|tbl|public.StoreSite",
+        "e|tbl|public.StoreSite",
+        "n|rel|public.StoreSite",
+        "n|type|public.StoreSite",
+        "n|rel|public.StoreSite_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StoreSite",
+        "StoreSite_host_key"
+      ],
+      "writes": [
+        "s|idx|public.StoreSite_host_key",
+        "n|idx|public.StoreSite_host_key",
+        "e|idx|public.StoreSite_host_key",
+        "n|rel|public.StoreSite_host_key"
+      ],
+      "reads": [
+        "n|tbl|public.StoreSite",
+        "n|sch|public",
+        "n|col|public.StoreSite.host"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreSite"
+      ],
+      "writes": [
+        "s|fk|public.StoreSite.StoreSite_storeId_fkey",
+        "n|fk|public.StoreSite.StoreSite_storeId_fkey",
+        "e|fk|public.StoreSite.StoreSite_storeId_fkey",
+        "n|con|public.StoreSite.StoreSite_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreSite",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.StoreSite.storeId",
+        "n|col|public.StoreSite.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreSite"
+      ],
+      "writes": [
+        "s|pol|public.StoreSite.tenant",
+        "n|pol|public.StoreSite.tenant",
+        "e|pol|public.StoreSite.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.StoreSite",
+        "n|sch|public",
+        "e|rls|public.StoreSite"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "StoreSite",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "host",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "verifiedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "StoreSite_host_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "host",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"verifiedAt\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "StoreSite_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "StoreSite_pkey",
+        "columns": [
+          "storeId",
+          "host"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "StoreSite_host_check",
+        "value": "\"host\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$' and char_length(\"host\") <= 251",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreSite",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"StoreSite\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

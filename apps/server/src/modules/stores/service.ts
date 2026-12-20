@@ -1,10 +1,16 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import { publicDns } from "@rechop/server/lib/dns";
 import { storeOfHost } from "@rechop/server/lib/hosts";
-import { eq } from "drizzle-orm";
+import { forgetSites } from "@rechop/server/lib/hosts/sites";
+import { and, eq } from "drizzle-orm";
 import { status } from "elysia";
 
-import { storeLocaleTable, storeTable } from "../../../drizzle/schema";
+import {
+  storeLocaleTable,
+  storeSiteTable,
+  storeTable,
+} from "../../../drizzle/schema";
 import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
 import {
@@ -20,6 +26,10 @@ import {
   openShelf,
 } from "../products/helpers/shelf-fill";
 import {
+  DnsUnavailable,
+  SiteNotFound,
+  SiteNotProven,
+  SiteTaken,
   StoreCurrencyMismatch,
   StoreHandleReserved,
   StoreHandleTaken,
@@ -51,6 +61,13 @@ import {
   ratesOf,
   readRates,
 } from "./helpers/shipping";
+import {
+  claimSites,
+  heldSites,
+  proveSite,
+  removeSites,
+} from "./helpers/site-writes";
+import { planSites, proofOf } from "./helpers/sites";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -157,6 +174,7 @@ export const storeService = {
     stockPoolId,
     products = {},
     shipping = {},
+    sites = {},
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
     const outcome = await settleCopy(
@@ -180,15 +198,18 @@ export const storeService = {
             shipping,
             sold !== store.currency,
           );
+          const sitePlan = planSites(await heldSites(tx, storeId), sites);
           const problem = patchProblem([
             ...pricesProblems(sold, store, prices, source),
             ...rates.problems,
+            ...sitePlan.problems,
             ...problems,
             ...(await unknownPools(tx, stockPoolId)),
             ...(await unknownProducts(tx, products)),
           ]);
-          if (problem) {
-            return problem;
+          const refused = problem ?? sitePlan.overLimit;
+          if (refused) {
+            return refused;
           }
           const lists = await lockPrices(tx, store, prices, source);
           const pool = await lockPool(tx, stockPoolId ?? store.stockPoolId);
@@ -237,6 +258,8 @@ export const storeService = {
               .where(eq(storeTable.id, storeId));
           }
           await addRates(tx, storeId, sold, rates.written);
+          await removeSites(tx, storeId, sitePlan.dropped);
+          await claimSites(tx, storeId, sitePlan.claimed);
           if (released) {
             await dropPriceList(tx, released);
           }
@@ -254,6 +277,7 @@ export const storeService = {
     if (outcome instanceof Error) {
       return outcome;
     }
+    forgetSites([storeId]);
     const { changed, reshelved, resold, removed, store } = outcome;
     if (changed) {
       const pages = [tag.store(storeId)];
@@ -299,5 +323,47 @@ export const storeService = {
       },
       SNAPSHOT,
     );
+  },
+
+  async verifySite({
+    organizationId,
+    storeId,
+    host,
+  }: StoreModel.siteParams & { organizationId: string }) {
+    const [site] = await withTenant(organizationId, (tx) =>
+      tx
+        .select({ verifiedAt: storeSiteTable.verifiedAt })
+        .from(storeSiteTable)
+        .where(
+          and(
+            eq(storeSiteTable.storeId, storeId),
+            eq(storeSiteTable.host, host),
+          ),
+        ),
+    );
+    if (!site) {
+      return new SiteNotFound();
+    }
+    if (!site.verifiedAt) {
+      const proof = proofOf(organizationId, host);
+      let found: string[];
+      try {
+        found = await publicDns.txt(proof.name);
+      } catch {
+        return new DnsUnavailable();
+      }
+      if (!found.includes(proof.value)) {
+        return new SiteNotProven(proof);
+      }
+      const proven = await catchConstraints(
+        [SiteTaken],
+        withTenant(organizationId, (tx) => proveSite(tx, storeId, host)),
+      );
+      if (proven instanceof Error) {
+        return proven;
+      }
+      forgetSites([storeId, ...(proven?.released ?? [])]);
+    }
+    return await this.get({ organizationId, storeId });
   },
 };

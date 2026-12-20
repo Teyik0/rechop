@@ -9,6 +9,7 @@ import {
   MAX_ASSORTMENT_EDITS,
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
+  MAX_STORE_SITES,
   STORE_HANDLE,
   STORE_HOST,
 } from "./constants";
@@ -102,6 +103,28 @@ const rateEdits = t.Operations(
   "Each country at most once across create, update and delete: create the rate of a country the store does not ship to yet, update or delete one it has.",
 );
 
+export const siteProof = t.ObjectClosed({
+  name: t.String({ description: "The TXT record's name: _rechop.<domain>." }),
+  value: t.String({ description: "Its value, exactly." }),
+});
+export type siteProof = UnwrapSchema<typeof siteProof>;
+
+export const storeSite = t.ObjectClosed({
+  host,
+  verified: t.Boolean({
+    description:
+      "Proven by its TXT record: the site may then call the store's public routes from a browser (CORS).",
+  }),
+  proof: t.Nullable(siteProof, {
+    description:
+      "While the domain is not proven: the TXT record to add at its DNS host, then verify_store_site. Null once proven.",
+  }),
+});
+export type storeSite = UnwrapSchema<typeof storeSite>;
+
+export const siteParams = t.Object({ storeId: uuid, host });
+export type siteParams = UnwrapSchema<typeof siteParams>;
+
 export const hostResult = t.ObjectClosed({
   id: uuid,
   name: storeName,
@@ -139,7 +162,15 @@ export const storeResult = t.ObjectClosed({
   }),
   locales,
   shipping,
-  domains: t.ArrayUnbounded(host),
+  domains: t.ArrayUnbounded(host, {
+    description:
+      "The domains the platform serves the store on, with its own storefront.",
+  }),
+  sites: t.Array(storeSite, {
+    maxItems: MAX_STORE_SITES,
+    description:
+      "The merchant's own websites, hosted elsewhere, that may call the store's public routes from a browser once their domain is proven.",
+  }),
   createdAt: t.Date(),
   updatedAt: t.Date(),
 });
@@ -209,5 +240,6 @@ export const patchBody = t.ObjectClosed({
   stockPoolId: t.Optional(uuid),
   products: t.Optional(t.References("Product", MAX_ASSORTMENT_EDITS)),
   shipping: t.Optional(rateEdits),
+  sites: t.Optional(t.References("Site", MAX_STORE_SITES, host)),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;
