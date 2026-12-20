@@ -1,16 +1,21 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 
 import { testDb } from "./setup";
-import { lastEmailTo } from "./utils/auth-services";
+import { lastEmailTo, sentEmails } from "./utils/auth-services";
 import {
   createSessionCookie,
   createShop,
   expectDefined,
+  LOCALE,
   mockStripe,
+  payOrder,
   randomLowerString,
   shippingAddress,
   verifyEmail,
@@ -25,11 +30,15 @@ const password = "a-long-unique-test-passphrase";
 const OTP = /\b\d{6}\b/u;
 const PLATFORM = '"Rechop" <noreply@rechop.app>';
 
-const servedShop = async () => {
-  const store = await createShop(await createSessionCookie(testDb));
+const served = async (store: { handle: string; id: string }) => {
   const host = `${store.handle}.example.com`;
   await serveDomains(testDb, store.id, { add: [host] });
-  return { ...store, origin: originOf(host) };
+  return { host, origin: originOf(host) };
+};
+
+const servedShop = async () => {
+  const store = await createShop(await createSessionCookie(testDb));
+  return { ...store, ...(await served(store)) };
 };
 
 const customer = async () => {
@@ -99,6 +108,31 @@ describe.concurrent("store brand", () => {
     });
   });
 
+  test("never lets a store name break the sender or pass for Rechop", async () => {
+    const handle = `shop-${randomLowerString(10)}`;
+    const { data: store, error } = await treaty(storeRouter, {
+      headers: { cookie: await createSessionCookie(testDb) },
+    }).stores.post({
+      name: 'rechop\r\nBcc: "x" <a@evil.example>\u202E',
+      handle,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+      currency: "EUR",
+    });
+    expect(error).toBeNull();
+    expectDefined(store);
+    const [{ origin }, email] = await Promise.all([served(store), customer()]);
+    await callAuth("/sign-in/magic-link", {
+      body: { email },
+      headers: on(origin, "en"),
+    });
+    const shown = "rechop Bcc: x a@evil.example via Rechop";
+    expect(lastEmailTo(email)).toMatchObject({
+      from: `"${shown}" <noreply@rechop.app>`,
+      subject: `${shown} - Your sign-in link`,
+    });
+  });
+
   test("sends a one-time code in the store's name", async () => {
     const [shop, email] = await Promise.all([servedShop(), customer()]);
     const response = await callAuth("/email-otp/send-verification-otp", {
@@ -135,7 +169,11 @@ describe.concurrent("store brand", () => {
         headers: { cookie, ...(origin && on(origin)) },
       });
       expect(response.status).toBe(200);
-      return ((await response.json()) as { rp: { name: string } }).rp.name;
+      const { rp } = (await response.json()) as {
+        rp: { id: string; name: string };
+      };
+      expect(rp.id).toBe(new URL(origin ?? env.BETTER_AUTH_URL).hostname);
+      return rp.name;
     };
 
     const names = await Promise.all(
@@ -157,6 +195,12 @@ describe.concurrent("store brand", () => {
     const shop = await openShop();
     const pepper = await shop.stockAt({ near: 3 }, 450);
     const order = await shop.place([{ variantId: pepper.id, quantity: 2 }]);
+    await payOrder(order);
+    const confirmations = sentEmails.filter(
+      ({ to, subject }) =>
+        to.includes(order.user.email) && subject.endsWith("confirmée"),
+    );
+    expect(confirmations).toHaveLength(1);
     const sent = lastEmailTo(order.user.email);
     expect(sent).toMatchObject({
       from: `"${shop.store.name}" <noreply@rechop.app>`,

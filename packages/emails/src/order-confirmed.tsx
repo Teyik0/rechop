@@ -123,19 +123,19 @@ function OrderConfirmed({
           <Hr className={divider} />
           <Text className={title}>{texts.address}</Text>
           <Text className={`mt-1 ${paragraph}`}>
-            {[
-              shippingAddress.name,
-              shippingAddress.line1,
-              shippingAddress.line2,
-              `${shippingAddress.postalCode} ${shippingAddress.city}`,
-              shippingAddress.region,
-              new Intl.DisplayNames([brand.language], { type: "region" }).of(
-                shippingAddress.country,
-              ),
-            ]
-              .filter(Boolean)
-              .map((line) => (
-                <span key={line}>
+            {Object.entries({
+              name: shippingAddress.name,
+              line1: shippingAddress.line1,
+              line2: shippingAddress.line2,
+              city: `${shippingAddress.postalCode} ${shippingAddress.city}`,
+              region: shippingAddress.region,
+              country: new Intl.DisplayNames([brand.language], {
+                type: "region",
+              }).of(shippingAddress.country),
+            })
+              .filter(([, line]) => line)
+              .map(([field, line]) => (
+                <span key={field}>
                   {line}
                   <br />
                 </span>

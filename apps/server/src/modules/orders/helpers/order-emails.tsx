@@ -1,5 +1,8 @@
 import type { Brand } from "@rechop/emails/src/_components/brand";
-import { languageOf } from "@rechop/emails/src/_components/brand";
+import {
+  languageOf,
+  storeBrandName,
+} from "@rechop/emails/src/_components/brand";
 import OrderConfirmed, {
   confirmedSubject,
 } from "@rechop/emails/src/order-confirmed";
@@ -27,7 +30,7 @@ export const readStoreName = async (tx: Tx, storeId: string) => {
 
 const brandOf = (order: OrderModel.orderResult, storeName: string): Brand => ({
   language: languageOf(order.locale),
-  name: storeName,
+  name: storeBrandName(storeName),
 });
 
 async function send(
@@ -35,12 +38,16 @@ async function send(
   { name }: Brand,
   email: { react: ReactNode; subject: string },
 ) {
-  const { error } = await resend.emails.send({
-    from: sender(name),
-    to: order.user.email,
-    ...email,
-  });
-  if (error) {
+  try {
+    const { error } = await resend.emails.send({
+      from: sender(name),
+      to: order.user.email,
+      ...email,
+    });
+    if (error) {
+      throw error;
+    }
+  } catch (error) {
     log.warn({ message: "Order email not sent", id: order.id, error });
   }
 }

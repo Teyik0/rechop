@@ -1,5 +1,9 @@
 import type { Brand } from "@rechop/emails/src/_components/brand";
-import { languageOf, PLATFORM } from "@rechop/emails/src/_components/brand";
+import {
+  languageOf,
+  PLATFORM,
+  storeBrandName,
+} from "@rechop/emails/src/_components/brand";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 
 import { storeShop } from "./db";
@@ -22,9 +26,8 @@ export async function brandOf(request?: Request): Promise<Brand> {
   const shop = store && (await storeShop(store.id));
   return {
     language: languageOf(request?.headers.get("accept-language")),
-    name: shop?.name ?? PLATFORM,
+    name: shop ? storeBrandName(shop.name) : PLATFORM,
   };
 }
 
-export const sender = (name: string) =>
-  `"${name.replace(/["\\<>\r\n]/gu, "").trim() || PLATFORM}" <noreply@rechop.app>`;
+export const sender = (name: string) => `"${name}" <noreply@rechop.app>`;

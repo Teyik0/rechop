@@ -34,5 +34,14 @@ export function languageOf(accepted?: string | null): Language {
   );
 }
 
+const UNSHOWN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"\\<>]/gu;
+
+export function storeBrandName(name: string) {
+  const shown = name.replace(UNSHOWN, " ").replace(/\s+/gu, " ").trim();
+  return shown && !shown.toLowerCase().startsWith(PLATFORM.toLowerCase())
+    ? shown
+    : `${shown} via ${PLATFORM}`.trim();
+}
+
 export const brandedSubject = ({ name }: Brand, subject: string) =>
   `${name} - ${subject}`;
