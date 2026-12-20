@@ -268,6 +268,21 @@ describe.concurrent("Merchant sites", () => {
     expect(holders).toHaveLength(1);
   });
 
+  test("answers both verifications of one site sent at once with the proven site", async () => {
+    const owner = await merchant();
+    const host = site();
+    publish(await claim(owner, host));
+    const results = await Promise.all([
+      verify(owner, host),
+      verify(owner, host),
+    ]);
+    expect(results.map(({ error }) => error)).toEqual([null, null]);
+    expect(results.map(({ data }) => data?.sites)).toEqual([
+      [{ host, verified: true, proof: null }],
+      [{ host, verified: true, proof: null }],
+    ]);
+  });
+
   test("stops answering CORS for a site the merchant removes", async () => {
     const owner = await merchant();
     const host = site();

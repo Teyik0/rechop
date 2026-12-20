@@ -23,8 +23,10 @@ export const storePlugin = new Elysia({
   liveStore: {
     params: storeParams,
     async derive({ params, request, set }) {
-      await openToSite(params.storeId, request, set.headers);
-      const shop = await liveShop(params.storeId);
+      const [shop] = await Promise.all([
+        liveShop(params.storeId),
+        openToSite(params.storeId, request, set.headers),
+      ]);
       return shop ? { shop } : new StoreNotFound();
     },
   },
@@ -32,8 +34,10 @@ export const storePlugin = new Elysia({
     params: storeParams,
     query: t.Object({ locale: localeCode }),
     async derive({ params, query, request, set }) {
-      await openToSite(params.storeId, request, set.headers);
-      const shop = await liveShop(params.storeId);
+      const [shop] = await Promise.all([
+        liveShop(params.storeId),
+        openToSite(params.storeId, request, set.headers),
+      ]);
       if (!shop) {
         return new StoreNotFound();
       }

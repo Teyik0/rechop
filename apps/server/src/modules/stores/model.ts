@@ -113,7 +113,7 @@ export const storeSite = t.ObjectClosed({
   host,
   verified: t.Boolean({
     description:
-      "Proven by its TXT record: the site may then call the store's public routes from a browser (CORS).",
+      "Proven by its TXT record: the site may then read the store's public catalog routes (GET) from a browser (CORS).",
   }),
   proof: t.Nullable(siteProof, {
     description:
@@ -169,7 +169,7 @@ export const storeResult = t.ObjectClosed({
   sites: t.Array(storeSite, {
     maxItems: MAX_STORE_SITES,
     description:
-      "The merchant's own websites, hosted elsewhere, that may call the store's public routes from a browser once their domain is proven.",
+      "The merchant's own websites, hosted elsewhere, that may read the store's public catalog routes (GET) from a browser once their domain is proven.",
   }),
   createdAt: t.Date(),
   updatedAt: t.Date(),

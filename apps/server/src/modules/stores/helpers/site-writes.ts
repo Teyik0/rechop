@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { pgArray } from "@rechop/server/lib/db";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { storeSiteTable } from "../../../../drizzle/schema";
 import type { References } from "../../shared";
@@ -70,15 +70,17 @@ export async function proveSite(tx: Tx, storeId: string, host: string) {
   const claim = and(
     eq(storeSiteTable.storeId, storeId),
     eq(storeSiteTable.host, host),
-    isNull(storeSiteTable.verifiedAt),
   );
   const [claimed] = await tx
-    .select({ host: storeSiteTable.host })
+    .select({ verifiedAt: storeSiteTable.verifiedAt })
     .from(storeSiteTable)
     .where(claim)
     .for("no key update");
   if (!claimed) {
     return;
+  }
+  if (claimed.verifiedAt) {
+    return [];
   }
   const released = await tx.execute<{ storeId: string }>(
     sql`select * from release_site(${host}, ${storeId})`,
