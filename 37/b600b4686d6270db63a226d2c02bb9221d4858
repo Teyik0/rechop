@@ -1,0 +1,189 @@
+apps/dashboard/src/app/(login)/invitation/[id]/components/join-signed-out.tsx
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-52,54-60
+  s_4aa72fd8af6ffb::t_11c7b40dfd1635 53
+apps/server/src/modules/organizations/access.ts
+  s_4aa72fd8af6ffb::t_b47d057de908cd 10,16,18
+apps/server/src/plugins/auth.plugin.tsx
+  s_4aa72fd8af6ffb::t_b47d057de908cd 11,69,72-73,75,77,79,81,249,271,322-327,333-336,372-375,411-417,507-508,540
+  s_4aa72fd8af6ffb::t_954b9245e45e5f 78
+  s_4aa72fd8af6ffb::t_1ee6c650373970 145-146,148-149,151-158,160-163,205-206
+  s_4aa72fd8af6ffb::t_d10e7715f24637 535-536
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 80,82,137-143,164,166-169,178-183,198,265-268,328-332,509,511-534,537-539
+  s_4aa72fd8af6ffb::t_c8b55d34f21bf0 197,199-204,270
+  s_4aa72fd8af6ffb::t_c77b1b04c47d7a 271-273
+  s_4aa72fd8af6ffb::t_cc518efc5fc659 172,177,191-193,560
+  s_4aa72fd8af6ffb::t_2fecd9030a1630 145,147,174,262
+  s_4aa72fd8af6ffb::t_aa21811cf14233 144,150,159,165,260
+  s_4aa72fd8af6ffb::t_12839aadd54193 70,74,83,85-87,170-171,175,190,269,557-559,561-562
+  s_4aa72fd8af6ffb::t_42c4b75b0c69bf 188,194
+  s_4aa72fd8af6ffb::t_a6a79404717885 187
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 4,84,173,176,182-186,189,261,345-350,510
+  s_4aa72fd8af6ffb::t_ea1f8718029b5d 195-196,263-264
+apps/dashboard/src/app/(dashboard)/team/components/api-keys-card.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 1-368
+apps/dashboard/src/app/(login)/invitation/[id]/page.tsx
+  s_4aa72fd8af6ffb::t_400ae218444c24 2-11,13-15,20-42,71-72,76,91-92,95-103
+  s_4aa72fd8af6ffb::t_ce39cedea58ee5 12
+  s_4aa72fd8af6ffb::t_d10e7715f24637 43-70,73-75,77-90,93-94
+  s_4aa72fd8af6ffb::t_11c7b40dfd1635 1,16-19
+apps/server/src/modules/organizations/index.ts
+  s_4aa72fd8af6ffb::t_b47d057de908cd 10,22,25-35,37-38,57,67
+apps/dashboard/src/app/(login)/invitation/[id]/components/join-signed-in.tsx
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-12,14-15,17-24,28-75
+  s_4aa72fd8af6ffb::t_d10e7715f24637 25-27
+  s_4aa72fd8af6ffb::t_11c7b40dfd1635 13,16
+apps/server/src/modules/organizations/model.ts
+  s_4aa72fd8af6ffb::t_b47d057de908cd 44-86,88
+apps/server/tests/team.test.ts
+  s_4aa72fd8af6ffb::t_1ee6c650373970 36,68-69
+  s_4aa72fd8af6ffb::t_ce5fd91292cb9a 38-43,62,664
+  s_4aa72fd8af6ffb::t_954b9245e45e5f 1-12,15-20,26-30,32-35,37,50-61,63-67,70-72,74-75,78-104,108-143,158-198,200-207,214-220,224-231,233-235,239-244,246-248,252-258,264,277-278,282-292,294-312,422-426,428,432,435-441,456-457,461-465,473,477-482,484-492,500-524,542,544,546,551-552,581-612,614-628,630-640,642-663,665-707,711-720,724-753,757-770,774-786,790-814,821-823,824,842,847-848,857-861,864,875,881,929-935,937,940-950
+  s_4aa72fd8af6ffb::t_d10e7715f24637 13-14,21-25,31,144-154,156,232,259-260,265-276,427,429-431,483,496-499,525-529,533-541,543,545,547-550,553-577,629,641,815-820,825-841,843-846,849-856,862-865,867-870,872-874,876-878,880,882-897,901-921,925,936,938-939
+  s_4aa72fd8af6ffb::t_12839aadd54193 44-49,73,313-333,335-343,404-421,898-900
+  s_4aa72fd8af6ffb::t_a6a79404717885 77,155,157,237-238,344-402,494-495
+  s_4aa72fd8af6ffb::t_79e2b44792f024 222,250,262,293
+  s_4aa72fd8af6ffb::t_d1aa0f7f177b56 76,105-107,199,208-213,221,223,236,245,249,251,261,263,279-281,334,432-434,442-455,458-460,466-472,474-476,493,530-532,578-580,613,708-710,721-723,754-756,771-773,787-789,866,879,922-924,926-928
+  s_4aa72fd8af6ffb::t_e7b4f20d39ddf3 403
+  s_4aa72fd8af6ffb::t_ea1f8718029b5d 871
+apps/server/src/modules/organizations/constants.ts
+  s_4aa72fd8af6ffb::t_b47d057de908cd 5-9,13-30,31-34
+  s_4aa72fd8af6ffb::t_12839aadd54193 10-12
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 71,122
+apps/server/drizzle/20261220195310_team/snapshot.json
+  s_4aa72fd8af6ffb::t_36fd8ab6134083 1-4,6,8-152
+  s_4aa72fd8af6ffb::t_ce0a46e0d95e3a 1-152
+apps/server/drizzle/schema.ts
+  s_4aa72fd8af6ffb::t_36fd8ab6134083 169,1548,1994,2005-2007
+apps/dashboard/src/app/(login)/signin/components/sign-in.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 1-102,104-120,122-129
+  s_4aa72fd8af6ffb::t_400ae218444c24 103
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 121
+apps/dashboard/src/app/(login)/invitation/[id]/components/join.ts
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-2,8-14
+  s_4aa72fd8af6ffb::t_11c7b40dfd1635 3-7
+apps/server/tests/auth-methods.test.ts
+  s_4aa72fd8af6ffb::t_954b9245e45e5f 307,340
+apps/server/tests/mcp/api-keys.test.ts
+  s_4aa72fd8af6ffb::t_954b9245e45e5f 54-56,60,152-153,158-164,168-169,174,287
+  s_4aa72fd8af6ffb::t_d5f83b07c96b32 9,11,266-271,273
+apps/dashboard/src/app/(dashboard)/team/components/team-error.ts
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-15
+apps/dashboard/src/app/(dashboard)/team/constants.ts
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-19
+packages/emails/src/invitation.tsx
+  s_4aa72fd8af6ffb::t_b47d057de908cd 1-70
+apps/dashboard/src/app/(dashboard)/team/page.tsx
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-35,37,38,40-52
+  s_4aa72fd8af6ffb::t_11c7b40dfd1635 36
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 37-40
+apps/server/drizzle/20261220195310_team/migration.sql
+  s_4aa72fd8af6ffb::t_b47d057de908cd 3,5-49,54-60,62-63,65-74
+  s_4aa72fd8af6ffb::t_36fd8ab6134083 1-2,4
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 75-87,89-101
+  s_4aa72fd8af6ffb::t_12839aadd54193 61,64,88
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 50-51
+  s_4aa72fd8af6ffb::t_ce0a46e0d95e3a 1-2,4
+  s_4aa72fd8af6ffb::t_8c13d51c3d366a 3,5-51,54-101
+  s_4aa72fd8af6ffb::t_224eb35d424401 52-53
+apps/dashboard/src/app/(dashboard)/account/components/two-factor-card.tsx
+  s_4aa72fd8af6ffb::t_df02c3afd41445 342
+apps/dashboard/src/lib/sign-in.ts
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 5-6,21,25,28-36
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 16-20
+apps/dashboard/src/app/(dashboard)/team/components/invitations-card.tsx
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-15,16,18,19,21-29,31-33,38,39-86,105-111
+  s_4aa72fd8af6ffb::t_d10e7715f24637 87-104
+  s_4aa72fd8af6ffb::t_11c7b40dfd1635 34-37
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 17,20,30
+apps/server/tests/mcp/shop.test.ts
+  s_4aa72fd8af6ffb::t_954b9245e45e5f 23,666,710-737,747,756-767,771,773-775,780-787,790-792
+  s_4aa72fd8af6ffb::t_b1ffd623a48646 793,805-806
+  s_4aa72fd8af6ffb::t_d4298716ec0930 768-770,772,789
+  s_4aa72fd8af6ffb::t_a6a79404717885 738-746,776,778-779,794-796
+  s_4aa72fd8af6ffb::t_224eb35d424401 748-755,797-804
+  s_4aa72fd8af6ffb::t_3f5d8eea1db2c2 777,788
+apps/dashboard/src/app/(dashboard)/account/components/account-rail.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 5,25
+apps/dashboard/src/app/(dashboard)/team/components/members-card.tsx
+  s_4aa72fd8af6ffb::t_f5794566f74b2d 104-115,150-225,281
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-96,100-103,116-149,226-280,282-310
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 97-99
+apps/server/src/modules/organizations/helpers/api-keys.ts
+  s_4aa72fd8af6ffb::t_b47d057de908cd 3,9
+apps/dashboard/src/app/(dashboard)/team/components/invite-dialog.tsx
+  s_4aa72fd8af6ffb::t_400ae218444c24 1-42,44-51,56-60,68-69,74,76-157
+  s_4aa72fd8af6ffb::t_11c7b40dfd1635 75
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 43,52-55,61-67,70-73
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 1,5
+apps/server/src/modules/organizations/errors.ts
+  s_4aa72fd8af6ffb::t_b47d057de908cd 15,18-19,22
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 14
+packages/ui/src/components/sign-up-form.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 28,30,33-38,42,66,83
+apps/server/src/modules/organizations/service.ts
+  s_4aa72fd8af6ffb::t_f5794566f74b2d 121-122
+  s_4aa72fd8af6ffb::t_b47d057de908cd 5,9-10,18,22,26-45,47-60,77-78,80-81,83-86,88-95,99-105,107-113,115-120,130,157,183
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 106,114,123
+  s_4aa72fd8af6ffb::t_59fea14aa0033c 124-125
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 2,46,79,134-145,147-152
+apps/server/src/modules/organizations/helpers/invitations.ts
+  s_4aa72fd8af6ffb::t_b47d057de908cd 1-4,6-20,36-41,43-56
+  s_4aa72fd8af6ffb::t_954b9245e45e5f 42
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 5,21-34
+  s_4aa72fd8af6ffb::t_fc189759fc2a6d 35
+apps/dashboard/src/app/(login)/signin/email/page.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 3-4,7-8,11-14,19,27,36-37,44,51
+lint/tenant-db.grit
+  s_4aa72fd8af6ffb::t_41d6b574f08f61 47
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 8
+  s_4aa72fd8af6ffb::t_12839aadd54193 17
+apps/dashboard/src/components/app-sidebar.tsx
+  s_4aa72fd8af6ffb::t_8a26e295ab5ea7 39,62
+apps/server/src/modules/organizations/helpers/owners.ts
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 1-30
+apps/server/src/modules/mcp/instructions.ts
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 6
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 7
+apps/server/src/lib/observability/telemetry.ts
+  s_4aa72fd8af6ffb::t_24d6356f72bfd7 46
+apps/server/load/seed.data.ts
+  s_4aa72fd8af6ffb::t_d10e7715f24637 15
+  s_4aa72fd8af6ffb::t_12839aadd54193 735-770,2253,2264
+apps/server/tests/utils/auth-services.ts
+  s_4aa72fd8af6ffb::t_d10e7715f24637 3-4,23-27
+apps/server/src/modules/organizations/helpers/sign-ins.ts
+  s_4aa72fd8af6ffb::t_12839aadd54193 1-26,57-58,64-76
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 27-56,59-63
+apps/dashboard/src/app/(login)/forgot-password/page.tsx
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 4,8,11-14,23-26,29
+apps/dashboard/src/app/(login)/reset-password/page.tsx
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 8,11-17,19-29,47,58,65,70-71
+apps/server/package.json
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 20
+package.json
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 34
+AGENTS.md
+  s_4aa72fd8af6ffb::t_6b5bd135fc14b2 23
+bun.lock
+  s_4aa72fd8af6ffb::t_34ea81cdbd0ac3 60,173
+.github/neon/masking-rules.json
+  s_4aa72fd8af6ffb::t_afd9d296c1ff95 75-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37b600b4686d6270db63a226d2c02bb9221d4858",
+  "prompts": {},
+  "sessions": {
+    "s_4aa72fd8af6ffb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b79e24ad-e6a6-44ec-93d8-67477d4232d8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
