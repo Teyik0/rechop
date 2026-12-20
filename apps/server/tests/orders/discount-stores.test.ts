@@ -479,7 +479,7 @@ describe.concurrent("Discounts per store", () => {
       appliesTo: "ORDER",
       storeIds: [shop.id],
     });
-    expect(
+    await expect(
       (async () =>
         await testDb.db.delete(storeTable).where(eq(storeTable.id, shop.id)))(),
     ).rejects.toThrow();

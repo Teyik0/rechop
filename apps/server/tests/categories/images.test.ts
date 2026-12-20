@@ -40,7 +40,7 @@ describe.concurrent("category images", () => {
     );
     const [thumb, medium, large] = ids.map((key) => ({ key }));
     // Due rows may be swept by a concurrent cleanup at any time: only the refusal is deterministic.
-    expect(
+    await expect(
       db.transaction((tx) =>
         claimUploads(tx, [{ thumb, medium, large } as MultiSizeUploadData]),
       ),

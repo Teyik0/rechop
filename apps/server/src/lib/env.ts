@@ -82,7 +82,7 @@ function validateEnv(): EnvSchema {
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
-      NODE_ENV: process.env.NODE_ENV,
+      NODE_ENV: Bun.env.NODE_ENV,
       PORT: process.env.PORT,
       SOCKET_PATH: process.env.SOCKET_PATH,
       STOREFRONT_SOCKET: process.env.STOREFRONT_SOCKET,

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-BUN_VERSION=1.4.5
+BUN_VERSION=1.5.0
 export DEBIAN_FRONTEND=noninteractive
 
 if [ "$(uname -m)" != x86_64 ]; then
