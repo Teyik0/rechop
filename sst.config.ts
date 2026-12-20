@@ -73,24 +73,52 @@ function cloudflareTunnel() {
     name: "rechop",
     configSrc: "cloudflare",
   });
-  new cloudflare.ZeroTrustTunnelCloudflaredConfig("rechop-tunnel-routes", {
-    accountId,
-    tunnelId: tunnel.id,
-    config: {
-      ingresses: [
-        { hostname: `dashboard.${domain}`, service: `${sockets}/app.sock` },
-        { hostname: `spice-world.${domain}`, service: `${sockets}/shop.sock` },
-        { hostname: `app.${domain}`, service: `${sockets}/app.sock` },
-        { hostname: `shop.${domain}`, service: `${sockets}/shop.sock` },
-        { hostname: `ssh.${domain}`, service: "ssh://localhost:22" },
-        {
-          hostname: `*.${domain}`,
-          service: "unix:/run/rechop/gateway/http.sock",
+  const movedHosts = new cloudflare.Ruleset("rechop-moved-hosts", {
+    zoneId,
+    name: "rechop-moved-hosts",
+    kind: "zone",
+    phase: "http_request_dynamic_redirect",
+    rules: [
+      { from: "app", to: "dashboard" },
+      { from: "shop", to: "spice-world" },
+    ].map(({ from, to }) => ({
+      ref: `moved_${from}`,
+      expression: `http.host eq "${from}.${domain}"`,
+      action: "redirect",
+      actionParameters: {
+        fromValue: {
+          statusCode: 308,
+          targetUrl: {
+            expression: `concat("https://${to}.${domain}", http.request.uri.path)`,
+          },
+          preserveQueryString: true,
         },
-        { service: `${sockets}/shop.sock` },
-      ],
-    },
+      },
+    })),
   });
+  new cloudflare.ZeroTrustTunnelCloudflaredConfig(
+    "rechop-tunnel-routes",
+    {
+      accountId,
+      tunnelId: tunnel.id,
+      config: {
+        ingresses: [
+          { hostname: `dashboard.${domain}`, service: `${sockets}/app.sock` },
+          {
+            hostname: `spice-world.${domain}`,
+            service: `${sockets}/shop.sock`,
+          },
+          { hostname: `ssh.${domain}`, service: "ssh://localhost:22" },
+          {
+            hostname: `*.${domain}`,
+            service: "unix:/run/rechop/gateway/http.sock",
+          },
+          { service: `${sockets}/shop.sock` },
+        ],
+      },
+    },
+    { dependsOn: [movedHosts] },
+  );
   const dns = [
     { record: "dashboard", resource: "app" },
     { record: "spice-world", resource: "shop" },
