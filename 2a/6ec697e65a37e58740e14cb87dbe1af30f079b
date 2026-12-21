@@ -1,0 +1,51 @@
+apps/server/load/seed.data.ts
+  s_01700b23a9f65e::t_7929b0ebb94089 699-705
+apps/server/tests/utils/helper.ts
+  s_01700b23a9f65e::t_e66dbc7e831844 1069,1076-1091
+  s_01700b23a9f65e::t_d8540d8fa9b0a8 1092
+apps/server/src/modules/orders/service.ts
+  s_01700b23a9f65e::t_6e3357735be7a0 34-38,328-330
+  s_01700b23a9f65e::t_1ce5389c4bd32c 102
+  s_01700b23a9f65e::t_04fc066a4fc8bd 168-175,315-320,472-476,492-494,515
+  s_01700b23a9f65e::t_41ea4a91bca465 430
+apps/server/src/modules/orders/helpers/queries.ts
+  s_01700b23a9f65e::t_5ce36c8cd8d693 260-277
+apps/dashboard/src/app/(dashboard)/payments/components/payment-account-card.tsx
+  s_01700b23a9f65e::t_7929b0ebb94089 67
+apps/server/src/modules/payments/helpers/account.ts
+  s_01700b23a9f65e::t_9bc8a76ff6e5c3 32-41,47,114
+  s_01700b23a9f65e::t_65c76d77e4b54f 3,113,115-117
+  s_01700b23a9f65e::t_6e3357735be7a0 84-92
+apps/server/drizzle/20261221160505_stripe_connect/migration.sql
+  s_01700b23a9f65e::t_df2fb88d40f2de 3-4
+AGENTS.md
+  s_01700b23a9f65e::t_53e8e99e6f0406 25
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_01700b23a9f65e::t_7929b0ebb94089 55-60
+apps/server/tests/orders/discounts.test.ts
+  s_01700b23a9f65e::t_e66dbc7e831844 961,965,970-971,975
+  s_01700b23a9f65e::t_8218fb53b8dd93 56,972-974
+  s_01700b23a9f65e::t_9d443a16a3da73 55
+  s_01700b23a9f65e::t_640bb7709a9817 39
+apps/server/tests/payments.test.ts
+  s_01700b23a9f65e::t_e66dbc7e831844 487-489
+  s_01700b23a9f65e::t_5b065c6a9244cf 464,467-478,481-484
+  s_01700b23a9f65e::t_71638e70497f41 67,69,88,337-363
+  s_01700b23a9f65e::t_b4377e4c02b992 364-365,485-486,490
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a6ec697e65a37e58740e14cb87dbe1af30f079b",
+  "prompts": {},
+  "sessions": {
+    "s_01700b23a9f65e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "295043e4-1035-45c3-a3cc-18548d5b18ef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
