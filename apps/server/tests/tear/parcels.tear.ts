@@ -8,7 +8,15 @@ import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
 import { newMerchant, newShopper } from "./clients";
-import { newShop, newSingle, placeOrder, uniqueName } from "./fixtures";
+import {
+  failed,
+  newLocation,
+  newPool,
+  newShop,
+  newSingle,
+  placeOrder,
+  sendStock,
+} from "./fixtures";
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
@@ -18,6 +26,8 @@ import {
   readDrifts,
 } from "./invariants";
 import { payWebhook } from "./orders";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
 type Status = OrderModel.FulfillmentStatus;
 const STEPS: string[] = ["PENDING", "PREPARED", "SHIPPED", "DELIVERED"];
@@ -79,44 +89,22 @@ interface Snap {
   mismatch: string[];
   orders: Order[];
 }
-type State = { round: { step: number; replies: Reply[] } };
-
-const failed = (what: string, error: { status: unknown; value: unknown }) =>
-  new Error(`${what}: ${error.status} ${JSON.stringify(error.value)}`);
+type State = { round: Round<Reply> };
 
 const openShop = async () => {
   const { api } = await newMerchant();
-  const [near = "", far = ""] = await Promise.all(
-    [1, 2].map(async () => {
-      const name = uniqueName("depot");
-      const { data, error } = await api.locations.post({ name });
-      if (error) {
-        throw failed("location", error);
-      }
-      return data.id;
-    }),
-  );
+  const [near, far] = [await newLocation(api), await newLocation(api)];
   const locations = [near, far];
-  const pool = await api.pools.post({ name: uniqueName("pool"), locations });
-  if (pool.error) {
-    throw failed("pool", pool.error);
-  }
-  const shop = await newShop(api, { stockPoolId: pool.data.id });
+  const stockPoolId = await newPool(api, locations);
+  const shop = await newShop(api, { stockPoolId });
   const prices = { [shop.id]: 1000 };
   const x = await newSingle(api, { prices, quantity: 3, locationId: near });
   const y = await newSingle(api, { prices, quantity: 4, locationId: far });
   const buyers = [await newShopper(shop), await newShopper(shop)] as const;
   const items = [x, y].map(({ variantId }) => ({ variantId, quantity: 1 }));
   await Promise.all(buyers.map((buyer) => placeOrder(buyer, items)));
-  const [moved, placed] = await Promise.all([
-    api
-      .inventories({ id: x.inventoryId })
-      .transfers.post({ from: near, to: far, quantity: 1 }),
-    api.orders.get({ query: { storeId: shop.id } }),
-  ]);
-  if (moved.error) {
-    throw failed("transfer", moved.error);
-  }
+  await sendStock(api, x.inventoryId, { from: near, to: far, quantity: 1 });
+  const placed = await api.orders.get({ query: { storeId: shop.id } });
   if (placed.error) {
     throw failed("orders", placed.error);
   }
@@ -235,9 +223,7 @@ const choicesOf = (s: Snap, app: DeepReadonly<App>, moving: boolean) =>
   });
 
 const send = (w: World<State, Hosts>, a: Act) => {
-  if (w.state.round.step !== w.step) {
-    w.state.round = { step: w.step, replies: [] };
-  }
+  startRound(w, null);
   w.hosts.shop.send(a);
 };
 
@@ -318,7 +304,7 @@ const checkParcels = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     ),
   ]);
   expect(s.mismatch, "views-match-the-order").toEqual([]);
-  const round = w.state.round.step === w.step ? w.state.round.replies : [];
+  const { of, replies: round } = roundOf(w);
   for (const r of round) {
     const rivals = round.filter(
       (o) => o !== r && (o.orderId === r.orderId || (o.to && o.to === r.to)),
@@ -330,7 +316,7 @@ const checkParcels = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     assert(alone, "short-move-refused", JSON.stringify(r));
   }
   for (const op of ["advance", "move"] as const) {
-    const [one, two] = round.filter((r) => r.op === op);
+    const [one, two] = of(op);
     if (one && two && one.parcelId === two.parcelId && !one.short) {
       w.collect(`double-${op}`);
       assertOneWinner([one, two], LOSER[op], `${op}-one-winner`);
@@ -366,7 +352,7 @@ const parcelsTest = (moving: boolean, id: string, description: string) =>
     maxSteps: 12,
     concurrency: 2,
     hosts: { shop: shopHost },
-    state: () => ({ round: { step: 0, replies: [] } }),
+    state: () => ({ round: newRound() }),
     choices: (w) => choicesOf(w.snapshots.shop, w.apps.shop, moving),
     act: send,
     reply: (w, _sent, raw) => record(w, raw as Reply),
