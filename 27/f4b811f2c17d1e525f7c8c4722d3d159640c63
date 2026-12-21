@@ -1,0 +1,27 @@
+apps/server/tests/products/facets-shelf.test.ts
+  s_74db66a75b1859::t_cf7e38aaac1c44 1-244
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_74db66a75b1859::t_b266c8a6e027e1 102-106,110,112-114,116,120-130,132-134,138
+  s_74db66a75b1859::t_dc48d8c544154d 23,400,443,517,543-546,616,622-627,649
+apps/server/tests/products/pack-store-sharing.test.ts
+  s_74db66a75b1859::t_12a4d7b3851d1c 1-187
+apps/server/src/modules/products/service.ts
+  s_74db66a75b1859::t_103cb63cb18df1 631-632,634-637,647
+  s_74db66a75b1859::t_185948c594c963 669
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "27f4b811f2c17d1e525f7c8c4722d3d159640c63",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
