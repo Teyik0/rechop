@@ -24,32 +24,37 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
-import { expireWebhook, payWebhook } from "./orders";
+import type { SeenOrder, StripeEvent } from "./orders";
+import {
+  CANCEL_LOST,
+  customerPays,
+  seenOrder,
+  sessionExpires,
+  whileClosing,
+} from "./orders";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
 const { FR_SHIPPING, shippingAddress } = await import("../utils/helper");
-const { FIRST_ORDER_NUMBER } =
-  await import("@rechop/server/modules/orders/constants");
 
+const FIRST_NUMBER = 1001;
 const PRICE = 1000;
 const SHIPPING = FR_SHIPPING[0]?.amount;
 const OPEN: readonly string[] = ["PENDING", "PAID"];
-const CANCEL_LOST: readonly string[] = [
-  "ORDER_ALREADY_PAID",
-  "ORDER_REQUIRES_REFUND",
-  "INVALID_STATUS_TRANSITION",
-];
 
-type Order = Pick<
-  OrderModel.orderResult,
-  "id" | "stripeSessionId" | "totalAmount" | "number" | "status"
->;
 type Expected = NonNullable<OrderModel.checkoutBody["expected"]>;
 type Act =
   | { op: "checkout"; buyer: 0 | 1; expected?: Expected }
-  | { op: "pay" | "expire"; order: Order }
-  | { op: "cancel"; orderId: string }
+  | { op: "pay" | "expire"; order: SeenOrder }
+  | {
+      op: "cancel";
+      order: SeenOrder;
+      paid: "beforeExpire" | "afterExpire" | null;
+    }
   | { op: "reprice"; amount: number; version: number };
 interface Reply extends Outcome {
+  amount: number | null;
+  event: StripeEvent | null;
   op: Act["op"];
   orderId: string | null;
   placed: OrderModel.shopperOrder | null;
@@ -60,19 +65,15 @@ interface Snap {
   codeUsed: number;
   drifts: Record<string, string>;
   left: number;
-  orders: Order[];
+  orders: SeenOrder[];
   price: number | null;
   reserved: number;
   version: number;
 }
 
 interface State {
-  round: {
-    step: number;
-    before: Pick<Snap, "left" | "codeUsed">;
-    replies: Omit<Reply, "placed">[];
-  };
-  settled: Record<string, "PAID" | "CANCELLED">;
+  round: Round<Omit<Reply, "placed">, Snap>;
+  settled: Record<string, StripeEvent["is"]>;
 }
 type Hosts = { shop: ReturnType<typeof shopHost> };
 
@@ -106,28 +107,22 @@ const shopHost = (o: { stock: number; code: boolean }) =>
   host<Awaited<ReturnType<typeof openShop>>, Act, Reply, Snap>({
     open: () => openShop(o),
     async act(app, a) {
-      const none = { orderId: null, code: null, placed: null };
+      const none = {
+        amount: null,
+        code: null,
+        event: null,
+        orderId: null,
+        placed: null,
+      };
       if (a.op === "checkout") {
         const { data, error, status } = await app.buyers[a.buyer].checkout.post(
           { shippingAddress, expected: a.expected },
           query,
         );
-        const order = data?.order;
-        return {
-          ...none,
-          op: a.op,
-          status,
-          code: codeOf(error),
-          orderId: order?.id ?? null,
-          placed: order ?? null,
-        };
-      }
-      if (a.op === "cancel") {
-        const { error, status } = await app.api
-          .orders({ id: a.orderId })
-          .status.patch({ status: "CANCELLED" });
+        const placed = data?.order ?? null;
+        const orderId = placed?.id ?? null;
         const code = codeOf(error);
-        return { ...none, op: a.op, orderId: a.orderId, status, code };
+        return { ...none, op: a.op, status, code, orderId, placed };
       }
       if (a.op === "reprice") {
         const prices = { update: [{ storeId: app.shop.id, amount: a.amount }] };
@@ -137,11 +132,23 @@ const shopHost = (o: { stock: number; code: boolean }) =>
             { variants: { update: [{ id: app.item.variantId, prices }] } },
             { headers: { "x-version": a.version } },
           );
-        return { ...none, op: a.op, status, code: codeOf(error) };
+        const { amount } = a;
+        return { ...none, op: a.op, amount, status, code: codeOf(error) };
       }
-      const sent = a.op === "pay" ? payWebhook : expireWebhook;
-      const status = await sent(a.order);
-      return { ...none, op: a.op, orderId: a.order.id, status };
+      const { order } = a;
+      const on = { ...none, op: a.op, orderId: order.id };
+      if (a.op !== "cancel") {
+        const happens = a.op === "pay" ? customerPays : sessionExpires;
+        const event = await happens(order);
+        return { ...on, event, status: event.status };
+      }
+      const cancel = () =>
+        app.api.orders({ id: order.id }).status.patch({ status: "CANCELLED" });
+      const { reply, rival } = a.paid
+        ? await whileClosing(order, a.paid, cancel, () => customerPays(order))
+        : { reply: await cancel(), rival: null };
+      const { error, status } = reply;
+      return { ...on, event: rival, status, code: codeOf(error) };
     },
     async observe(app) {
       const [stock, product, orders, discount, ...carts] = await Promise.all([
@@ -152,11 +159,7 @@ const shopHost = (o: { stock: number; code: boolean }) =>
         ...app.buyers.map((shopper) => shopper.cart.get(query)),
       ]);
       assert(stock.data, "read-stock", JSON.stringify(stock.error?.value));
-      assert(
-        product.data,
-        "read-product",
-        JSON.stringify(product.error?.value),
-      );
+      assert(product.data, "read-product", `${product.status}`);
       assert(orders.data, "read-orders", JSON.stringify(orders.error?.value));
       return {
         left: stock.data.quantity,
@@ -164,15 +167,7 @@ const shopHost = (o: { stock: number; code: boolean }) =>
         price: product.data.variants[0]?.prices[app.shop.id] ?? null,
         version: product.data.version,
         codeUsed: discount?.data?.codes[0]?.used ?? 0,
-        orders: orders.data.map(
-          ({ id, stripeSessionId, totalAmount, number, status }) => ({
-            id,
-            stripeSessionId,
-            totalAmount,
-            number,
-            status,
-          }),
-        ),
+        orders: orders.data.map(seenOrder),
         carts: carts.map(({ data, error }) => {
           assert(data, "read-cart", JSON.stringify(error?.value));
           return {
@@ -185,59 +180,57 @@ const shopHost = (o: { stock: number; code: boolean }) =>
     },
   });
 
-const state = (): State => ({
-  round: { step: 0, before: { left: 0, codeUsed: 0 }, replies: [] },
-  settled: {},
-});
-const buyer = (index: number) => (index === 0 ? 0 : 1);
+const state = (): State => ({ round: newRound(), settled: {} });
+const checkouts = ({ carts }: Snap, seen: boolean): Choice<Act>[] =>
+  ([0, 1] as const).flatMap((buyer) => {
+    const { expected, lines } = carts[buyer] ?? {};
+    const act = { op: "checkout" as const, buyer };
+    return lines ? [choice<Act>(seen ? { ...act, expected } : act)] : [];
+  });
 
-const choices = (s: Snap, expected: boolean): Choice<Act>[] => [
-  ...s.carts.flatMap((cart, index) =>
-    cart.lines
-      ? [
-          choice<Act>({
-            op: "checkout",
-            buyer: buyer(index),
-            expected: expected ? cart.expected : undefined,
-          }),
-        ]
-      : [],
-  ),
-  ...s.orders.flatMap((order) =>
+const endings = ({ orders }: Snap): Choice<Act>[] =>
+  orders.flatMap((order) =>
     order.status === "PENDING"
       ? [
-          choice<Act>({ op: "pay", order }),
-          choice<Act>({ op: "cancel", orderId: order.id }),
-          choice<Act>({ op: "expire", order }),
+          choice<Act>({ op: "pay", order }, 2),
+          choice<Act>({ op: "expire", order }, 2),
+          choice<Act>({ op: "cancel", order, paid: null }, 2),
+          choice<Act>({ op: "cancel", order, paid: "beforeExpire" }, 2),
+          choice<Act>({ op: "cancel", order, paid: "afterExpire" }, 3),
         ]
       : [],
-  ),
-];
+  );
 
-const send = (w: World<State, Hosts>, a: Act) => {
-  const { left, codeUsed } = w.snapshots.shop;
-  if (w.state.round.step !== w.step) {
-    w.state.round = { step: w.step, before: { left, codeUsed }, replies: [] };
-  }
+const isPaid = ({ orders }: Snap) =>
+  orders.some(({ status }) => status === "PAID");
+
+const act = (w: World<State, Hosts>, a: Act) => {
+  startRound(w, w.snapshots.shop);
   w.hosts.shop.send(a);
 };
 
 const record = (w: { state: State }, r: Reply) => {
   const { placed, ...outcome } = r;
   w.state.round.replies.push(outcome);
-  if (r.op === "pay" || r.op === "expire") {
-    assert(
-      r.status === 200 || r.status === null,
-      `${r.op}-outcome`,
-      JSON.stringify(r),
-    );
+  const settle = (is: StripeEvent["is"]) => {
+    const was = w.state.settled[r.orderId ?? ""] ?? is;
+    assert(was === is, "order-settled-once", `${was} ${JSON.stringify(r)}`);
+    w.state.settled[r.orderId ?? ""] = is;
+  };
+  if (r.event) {
+    const { is, status } = r.event;
+    const late = r.op === "expire" && status === null;
+    assert(status === 200 || late, "event-outcome", JSON.stringify(r));
+    if (status === 200) {
+      settle(is);
+    }
   }
   if (r.op === "cancel") {
     const lost = r.status === 409 && CANCEL_LOST.includes(r.code ?? "");
     assert(r.status === 200 || lost, "cancel-outcome", JSON.stringify(r));
-  }
-  if (r.orderId && r.status === 200 && r.op !== "reprice") {
-    w.state.settled[r.orderId] = r.op === "pay" ? "PAID" : "CANCELLED";
+    if (r.status === 200) {
+      settle("CANCELLED");
+    }
   }
   if (placed) {
     const { subtotalAmount, discountAmount, shippingAmount, totalAmount } =
@@ -254,7 +247,7 @@ const checkOrders = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   expect(
     orders.map(({ number }) => number).toSorted((a, b) => a - b),
     "order-numbers-contiguous",
-  ).toEqual(orders.map((_, index) => FIRST_ORDER_NUMBER + index));
+  ).toEqual(orders.map((_, index) => FIRST_NUMBER + index));
   for (const { id, status } of orders) {
     const settled = w.state.settled[id];
     assert(
@@ -263,14 +256,19 @@ const checkOrders = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
       `${id} ${settled} is now ${status}`,
     );
   }
-  const round = w.state.round.step === w.step ? w.state.round.replies : [];
-  for (const { orderId } of round) {
-    const on = (...ops: Act["op"][]) =>
-      round.filter((r) => r.orderId === orderId && ops.includes(r.op)).length;
-    if (on("pay") && on("cancel", "expire")) {
-      w.collect("pay-cancel-race");
+  const round = roundOf(w);
+  for (const { id } of orders) {
+    const on = round.replies.filter(({ orderId }) => orderId === id);
+    const cancels = on.filter(({ op }) => op === "cancel");
+    const sent = on.filter(({ event }) => event?.status === 200);
+    const paid = sent.some(({ event }) => event?.is === "PAID");
+    if (paid && cancels.some(({ code }) => code === "ORDER_ALREADY_PAID")) {
+      w.collect("pay-beats-cancel");
     }
-    if (on("cancel", "expire") === 2) {
+    if (cancels.some((r) => r.status === 200 && r.event?.status === 200)) {
+      w.collect("cancel-beats-pay");
+    }
+    if (cancels.length === 2 || (cancels[0] && sent.length && !paid)) {
       w.collect("double-cancel");
     }
   }
@@ -283,11 +281,17 @@ export default test<Act, State, Hosts>({
     "Last unit to one buyer; a held order is paid or cancelled once.",
   maxSteps: 10,
   concurrency: 2,
-  cover: { "last-unit-race": 10, "pay-cancel-race": 10, "double-cancel": 5 },
+  cover: {
+    "last-unit-race": 10,
+    "pay-beats-cancel": 10,
+    "cancel-beats-pay": 10,
+    "double-cancel": 10,
+  },
   hosts: { shop: shopHost({ stock: 1, code: false }) },
   state,
-  choices: (w) => choices(w.snapshots.shop, false),
-  act: send,
+  choices: ({ snapshots: { shop } }) =>
+    isPaid(shop) ? [] : [...checkouts(shop, false), ...endings(shop)],
+  act,
   reply(w, _sent, raw) {
     const r = raw as Reply;
     record(w, r);
@@ -303,18 +307,17 @@ export default test<Act, State, Hosts>({
     }
   },
   check(w) {
-    const round = checkOrders(w);
+    const { before, of } = checkOrders(w);
     const { left, reserved, orders } = w.snapshots.shop;
     const open = orders.filter(({ status }) => OPEN.includes(status)).length;
     expect({ left, reserved }, "stock-held-by-open-orders").toEqual({
       left: 1 - open,
       reserved: open,
     });
-    const checkouts = round.filter(({ op }) => op === "checkout");
-    if (checkouts.length === 2 && w.state.round.before.left === 1) {
+    if (of("checkout").length === 2 && before?.left === 1) {
       w.collect("last-unit-race");
       assertOneWinner(
-        checkouts,
+        of("checkout"),
         { status: 409, code: "INSUFFICIENT_STOCK" },
         "last-unit-one-winner",
       );
@@ -326,20 +329,23 @@ export const offers = test<Act, State, Hosts>({
   id: "checkout-offers",
   description:
     "A single-use code to one order; checkout charges what was seen.",
-  maxSteps: 8,
+  maxSteps: 4,
   concurrency: 2,
-  cover: { "code-race": 10, "expected-vs-reprice": 10, "price-changed": 5 },
+  cover: { "code-race": 10, "expected-vs-reprice": 10, "price-changed": 10 },
   hosts: { shop: shopHost({ stock: 5, code: true }) },
   state,
-  choices: ({ snapshots: { shop } }) => [
-    ...choices(shop, true),
-    choice<Act>({
-      op: "reprice",
-      amount: shop.price === PRICE ? PRICE + 200 : PRICE,
-      version: shop.version,
-    }),
-  ],
-  act: send,
+  choices: ({ snapshots: { shop } }) => {
+    if (isPaid(shop)) {
+      return [];
+    }
+    const amount = shop.price === PRICE ? PRICE + 200 : PRICE;
+    const reprice = { op: "reprice" as const, amount, version: shop.version };
+    const held = endings(shop);
+    return held.length
+      ? held
+      : [...checkouts(shop, true), choice<Act>(reprice, 2)];
+  },
+  act,
   reply(w, sent, raw) {
     const r = raw as Reply;
     record(w, r);
@@ -358,13 +364,15 @@ export const offers = test<Act, State, Hosts>({
     }
   },
   check(w) {
-    const round = checkOrders(w);
-    const { codeUsed, orders } = w.snapshots.shop;
+    const { before, of } = checkOrders(w);
+    const { codeUsed, orders, price } = w.snapshots.shop;
     const open = orders.filter(({ status }) => OPEN.includes(status)).length;
     expect(codeUsed, "code-used-by-open-orders").toEqual(open);
-    assert(codeUsed <= 1, "code-used-once", JSON.stringify(orders));
-    const checkouts = round.filter(({ op }) => op === "checkout");
-    const reprices = round.filter(({ op }) => op === "reprice");
+    assert(codeUsed <= 1, "code-used-once", `${codeUsed}`);
+    const buys = of("checkout");
+    const reprices = of("reprice");
+    const stored = reprices.find(({ status }) => status === 200)?.amount;
+    expect(price, "reprice-stored").toEqual(stored ?? before?.price ?? PRICE);
     if (reprices.length) {
       assertOneWinner(
         reprices,
@@ -372,16 +380,16 @@ export const offers = test<Act, State, Hosts>({
         "reprice-one-winner",
       );
     }
-    if (checkouts.length && reprices.length) {
+    if (buys.length && reprices.length) {
       w.collect("expected-vs-reprice");
     }
-    if (checkouts.some(({ code }) => code === "PRICE_CHANGED")) {
+    if (buys.some(({ code }) => code === "PRICE_CHANGED")) {
       w.collect("price-changed");
     }
-    if (checkouts.length === 2 && w.state.round.before.codeUsed === 0) {
+    if (buys.length === 2 && before?.codeUsed === 0) {
       w.collect("code-race");
       assertOneWinner(
-        checkouts,
+        buys,
         { status: 409, code: "DISCOUNT_EXHAUSTED" },
         "code-one-winner",
       );

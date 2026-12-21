@@ -1,8 +1,10 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
 import { nextIp } from "./clients";
-import { stripe } from "./harness";
+import { stripe, testDb } from "./harness";
 
+const { eq, sql } = await import("drizzle-orm");
+const { orderTable } = await import("../../drizzle/schema");
 const { sendStripeEvent } = await import("../utils/helper");
 
 export const CANCEL_LOST: readonly string[] = [
@@ -16,6 +18,21 @@ type Session = Pick<
   "id" | "stripeSessionId" | "totalAmount"
 >;
 
+export const seenOrder = ({
+  id,
+  number,
+  status,
+  stripeSessionId,
+  totalAmount,
+}: OrderModel.orderResult) => ({
+  id,
+  number,
+  status,
+  stripeSessionId,
+  totalAmount,
+});
+export type SeenOrder = ReturnType<typeof seenOrder>;
+
 const sessionOf = (order: Session) => ({
   mode: "payment",
   id: order.stripeSessionId,
@@ -25,30 +42,93 @@ const sessionOf = (order: Session) => ({
   amount_total: order.totalAmount,
 });
 
-export const payWebhook = async (order: Session) => {
-  if (stripe.statuses.get(order.stripeSessionId) === "open") {
-    stripe.statuses.set(order.stripeSessionId, "complete");
+const announced = new Set<string>();
+
+const announce = async (
+  type: "checkout.session.completed" | "checkout.session.expired",
+  order: Session,
+) => {
+  const { status } = await sendStripeEvent(type, sessionOf(order), nextIp());
+  if (status === 200) {
+    announced.add(order.stripeSessionId);
   }
-  if (stripe.statuses.get(order.stripeSessionId) !== "complete") {
-    return null;
-  }
-  const { status } = await sendStripeEvent(
-    "checkout.session.completed",
-    sessionOf(order),
-    nextIp(),
-  );
   return status;
 };
 
-export const expireWebhook = async (order: Session) => {
-  if (stripe.statuses.get(order.stripeSessionId) !== "open") {
-    return null;
+export const sessionState = ({
+  stripeSessionId,
+}: Pick<Session, "stripeSessionId">) => ({
+  session: stripe.statuses.get(stripeSessionId) ?? null,
+  announced: announced.has(stripeSessionId),
+});
+
+export const payWebhook = async (order: Session) => {
+  if (sessionState(order).session === "open") {
+    stripe.statuses.set(order.stripeSessionId, "complete");
   }
-  stripe.statuses.set(order.stripeSessionId, "expired");
-  const { status } = await sendStripeEvent(
-    "checkout.session.expired",
-    sessionOf(order),
-    nextIp(),
-  );
-  return status;
+  return sessionState(order).session === "complete"
+    ? await announce("checkout.session.completed", order)
+    : null;
+};
+
+export const expireWebhook = async (order: Session) => {
+  if (sessionState(order).session === "open") {
+    stripe.statuses.set(order.stripeSessionId, "expired");
+  }
+  return sessionState(order).session === "expired"
+    ? await announce("checkout.session.expired", order)
+    : null;
+};
+
+export interface StripeEvent {
+  is: "PAID" | "CANCELLED";
+  status: number | null;
+}
+
+export const sessionExpires = async (order: Session): Promise<StripeEvent> => ({
+  is: "CANCELLED",
+  status: await expireWebhook(order),
+});
+
+export const customerPays = async (order: Session): Promise<StripeEvent> => {
+  const status = await payWebhook(order);
+  return status === null ? await sessionExpires(order) : { is: "PAID", status };
+};
+
+export const whileClosing = async <Reply, Rival>(
+  { stripeSessionId }: Pick<Session, "stripeSessionId">,
+  moment: "beforeRetrieve" | "beforeExpire" | "afterExpire",
+  request: () => PromiseLike<Reply>,
+  rival: () => Promise<Rival>,
+) => {
+  const hooks = stripe[moment === "afterExpire" ? "beforeExpire" : moment];
+  const started: Promise<Rival>[] = [];
+  const start = async () => {
+    if (moment === "afterExpire") {
+      await Bun.sleep(0);
+    }
+    return await rival();
+  };
+  hooks.set(stripeSessionId, () => {
+    hooks.delete(stripeSessionId);
+    started.push(start());
+    return Promise.resolve();
+  });
+  const reply = await request();
+  hooks.delete(stripeSessionId);
+  return { reply, rival: (await Promise.all(started))[0] ?? null };
+};
+
+export const travel = async (
+  { id, stripeSessionId }: Pick<Session, "id" | "stripeSessionId">,
+  to: "aged" | "complete" | "expired",
+) => {
+  const past = sql`now() - interval '1 minute'`;
+  await testDb.db
+    .update(orderTable)
+    .set(to === "aged" ? { createdAt: past } : { expiresAt: past })
+    .where(eq(orderTable.id, id));
+  if (to !== "aged") {
+    stripe.statuses.set(stripeSessionId, to);
+  }
 };
