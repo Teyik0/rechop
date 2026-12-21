@@ -113,8 +113,7 @@ function ProductsList({
   }) {
   const { data: live } = useQuery(api.stores.get.live());
   const stores = live ?? loadedStores;
-  const store =
-    live?.find(({ id }) => id === loadedStore?.id) ?? loadedStore;
+  const store = live?.find(({ id }) => id === loadedStore?.id) ?? loadedStore;
   const { facets, failed, loading, stalled } = useFacets(counted);
   return (
     <>
