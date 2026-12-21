@@ -1,0 +1,22 @@
+apps/server/tests/openapi.test.ts
+  s_74db66a75b1859::t_bb9a21abe4bb9b 19-24
+  s_74db66a75b1859::t_41b52c9a7a9a17 1-18,25-68
+apps/server/src/plugins/openapi.plugin.ts
+  s_74db66a75b1859::t_4a6cb9bcbda6da 1-2,9-11,14,21,50,55-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "711d1544d8ce9169575f4cf0dcd608054cc9442e",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
