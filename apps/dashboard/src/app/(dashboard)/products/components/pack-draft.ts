@@ -229,6 +229,10 @@ export const slotPrice = (
   return prices.length ? Math.min(...prices) * quantity : null;
 };
 
+export const notSoldApart = (slot: SlotDraft, storeId: string) =>
+  slotPrice(slot, storeId) === null &&
+  slot.options.every(({ prices }) => prices !== null);
+
 export function apartValue(
   { slots }: Pick<VariantDraft, "slots">,
   storeId: string,

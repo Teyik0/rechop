@@ -72,6 +72,7 @@ import {
   foundOption,
   isChoice,
   newVariant,
+  notSoldApart,
   slotPrice,
   soldLists,
   targetKey,
@@ -591,7 +592,11 @@ function SlotRow({
             {apart.size ? (
               [...apart].join(" · ")
             ) : (
-              <span className="text-muted-foreground">—</span>
+              <span className="text-muted-foreground">
+                {lists.every((list) => notSoldApart(slot, list.id))
+                  ? "Not sold apart"
+                  : "—"}
+              </span>
             )}
           </span>
           <StockCell options={slot.options} />
@@ -655,15 +660,26 @@ function ListSummary({
   const value = apartValue(variant, list.id);
   const price = priceIn(variant.prices, list);
   const saving = value !== null && price !== undefined ? value - price : null;
+  const unsold = variant.slots.filter((slot) =>
+    notSoldApart(slot, list.id),
+  ).length;
   const stats = [
-    ["Bought apart", value === null ? "—" : money(value), ""],
-    ["Pack price", price === undefined ? "Not sold" : money(price), ""],
+    [
+      "Bought apart",
+      value === null ? "—" : money(value),
+      "",
+      unsold
+        ? `${formatCount(unsold)} ${unsold === 1 ? "item has no price of its" : "items have no price of their"} own`
+        : null,
+    ],
+    ["Pack price", price === undefined ? "Not sold" : money(price), "", null],
     [
       "Customer saves",
       saving === null
         ? "—"
         : `${money(saving)}${value ? ` · ${formatPercent(saving / value)}` : ""}`,
       saving !== null && saving > 0 ? "text-success" : "text-warning",
+      null,
     ],
   ] as const;
   return (
@@ -674,12 +690,18 @@ function ListSummary({
         </p>
       ) : null}
       <dl className="ring-foreground/10 grid grid-cols-3 gap-px overflow-hidden rounded-lg ring-1">
-        {stats.map(([term, text, tone]) => (
-          <div className="bg-card grid gap-0.5 px-4 py-3" key={term}>
+        {stats.map(([term, text, tone, note]) => (
+          <div
+            className="bg-card grid content-start gap-0.5 px-4 py-3"
+            key={term}
+          >
             <dt className="text-muted-foreground text-xs">{term}</dt>
             <dd className={`text-base font-semibold tabular-nums ${tone}`}>
               {text}
             </dd>
+            {note ? (
+              <dd className="text-muted-foreground text-xs">{note}</dd>
+            ) : null}
           </div>
         ))}
       </dl>
