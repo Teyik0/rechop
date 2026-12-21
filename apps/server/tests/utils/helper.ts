@@ -562,12 +562,18 @@ const createStripeMock = async () => {
     },
   });
   const accountIds = new Map<string, { id: string; params: string }>();
+  const downFor = new Set<string>();
   const openAccount = spyOn(accounts, "create").mockImplementation(((
     params: unknown,
     options?: Stripe.RequestOptions,
   ) => {
     const key = options?.idempotencyKey ?? crypto.randomUUID();
     const sent = JSON.stringify(params);
+    if ([...downFor].some((organizationId) => sent.includes(organizationId))) {
+      return Promise.reject(
+        new Stripe.errors.StripeAPIError({ message: "down" }),
+      );
+    }
     const known = accountIds.get(key);
     if (known && known.params !== sent) {
       return Promise.reject(
@@ -612,6 +618,7 @@ const createStripeMock = async () => {
     chargeDeployments,
     coupons,
     create,
+    downFor,
     deleteCoupon,
     expire,
     linkAccount,

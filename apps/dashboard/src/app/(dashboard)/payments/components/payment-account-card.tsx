@@ -17,9 +17,9 @@ import {
 } from "@rechop/ui/components/field";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
 
 import { SettingsCard } from "../../../../components/settings-card";
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { countryName, formatDate } from "../../../../lib/format";
 import { ACCOUNT_STATUS, FEE_PERCENT } from "../constants";
@@ -47,11 +47,7 @@ export function PaymentAccountCard({
         account || !country ? {} : { country },
       );
       if (error) {
-        toast.error(
-          "detail" in error.value && typeof error.value.detail === "string"
-            ? error.value.detail
-            : "Stripe did not answer. Try again.",
-        );
+        toastProblem(error.value);
         return;
       }
       window.location.assign(data.url);

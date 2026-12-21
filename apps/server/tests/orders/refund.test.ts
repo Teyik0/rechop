@@ -153,7 +153,7 @@ describe.concurrent("order refunds", () => {
     stripe.refundOutcomes.set(paymentIntentId, outcome);
     const { error } = await refund(order.id);
     expect(error).toMatchObject({
-      status: 502,
+      status: 503,
       value: { code: "REFUND_FAILED" },
     });
     expect(

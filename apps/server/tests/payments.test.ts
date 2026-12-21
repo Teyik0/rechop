@@ -199,6 +199,19 @@ describe.concurrent("Payment account", () => {
     expect(await accountRow(organizationId)).toBeDefined();
   });
 
+  test("a Stripe that does not answer is a 503, which keeps its code through Cloudflare, and opens nothing", async () => {
+    const { organizationId, payments } = await merchant();
+    stripe.downFor.add(organizationId);
+    const { error } = await payments["payment-account"].link.post({
+      country: "FR",
+    });
+    expect(error).toMatchObject({
+      status: 503,
+      value: { code: "STRIPE_ACCOUNT_UNAVAILABLE" },
+    });
+    expect(await accountRow(organizationId)).toBeUndefined();
+  });
+
   test("a slow Stripe holds no connection: another merchant is served while its reads hang", async () => {
     const [slow, other] = await Promise.all([merchant(), merchant()]);
     const [slowAccount] = await Promise.all([

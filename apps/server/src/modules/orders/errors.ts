@@ -128,7 +128,7 @@ export class CheckoutInProgress extends HTTPError.id(
 
 export class StripeUnavailable extends HTTPError.id(
   "STRIPE_UNAVAILABLE",
-  "Bad Gateway",
+  "Service Unavailable",
 ) {
   override readonly detail = "Stripe checkout could not be created";
 }
@@ -216,7 +216,10 @@ export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {
     "Stripe is processing the refund: the order becomes refunded once Stripe confirms it";
 }
 
-export class RefundFailed extends HTTPError.id("REFUND_FAILED", "Bad Gateway") {
+export class RefundFailed extends HTTPError.id(
+  "REFUND_FAILED",
+  "Service Unavailable",
+) {
   override readonly detail = "Stripe refund could not be created";
 }
 

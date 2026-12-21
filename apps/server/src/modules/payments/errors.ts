@@ -59,7 +59,7 @@ export class PaymentAccountDisconnected extends HTTPError.id(
 
 export class StripeAccountUnavailable extends HTTPError.id(
   "STRIPE_ACCOUNT_UNAVAILABLE",
-  "Bad Gateway",
+  "Service Unavailable",
 ) {
   override readonly detail = "Stripe did not answer: try again";
 }

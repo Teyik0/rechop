@@ -219,7 +219,7 @@ describe.concurrent("category images", () => {
         `partial ${operation}`,
         file(filePath1),
       );
-      expect(error).toMatchObject({ status: 502 });
+      expect(error).toMatchObject({ status: 503 });
       expect(keys).toHaveLength(3);
       expect(await queuedImages(keys)).toEqual(
         [...keys].sort().map((fileKey) => ({ fileKey, attempts: 0 })),

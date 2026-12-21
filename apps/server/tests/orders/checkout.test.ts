@@ -531,7 +531,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     );
     const result = await tryCheckout([{ variantId: variant.id, quantity: 1 }]);
     expect(result).toMatchObject({
-      status: 502,
+      status: 503,
       error: { value: { code: "STRIPE_UNAVAILABLE" } },
     });
     expect(await stockOf(variant.id)).toBe(10);
