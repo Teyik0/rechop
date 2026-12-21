@@ -125,10 +125,10 @@ export async function refundStripePayment(
   idempotencyKey?: string,
 ) {
   try {
-    const { status } = await stripeClient.refunds.create(
-      { payment_intent: paymentIntentId },
-      idempotencyKey ? { idempotencyKey } : undefined,
-    );
+    const params = { payment_intent: paymentIntentId };
+    const { status } = await (idempotencyKey
+      ? stripeClient.refunds.create(params, { idempotencyKey })
+      : stripeClient.refunds.create(params));
     return status;
   } catch (error) {
     if (
