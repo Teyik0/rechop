@@ -1,0 +1,26 @@
+apps/server/src/plugins/auth.plugin.tsx
+  s_74db66a75b1859::t_25236f08ad0ddf 66,430
+  s_74db66a75b1859::t_3934dc384a560c 377-378
+  s_74db66a75b1859::t_4cb22f965ae53d 417,428-429,431-435
+apps/server/tests/orders/webhook.test.ts
+  s_74db66a75b1859::t_87d6258164bd10 255-304
+apps/server/tests/password-reset-notice.test.ts
+  s_74db66a75b1859::t_f30a7e82d294ed 1-41,48-70,72-93
+  s_74db66a75b1859::t_06e5b9f53d54b9 42-47,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b94700aa104867d943f42c87d359ce85e7c9622",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
