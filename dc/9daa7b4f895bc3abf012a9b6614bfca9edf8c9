@@ -1,0 +1,22 @@
+apps/server/tests/tear/locations.tear.ts
+  s_74db66a75b1859::t_92c768c4d15e9a 194-195
+  s_74db66a75b1859::t_74e75653e5a42a 1-19,21-67,69-156,158-168,171-193,196-307
+  s_74db66a75b1859::t_8968c741a26d43 157,169-170
+  s_74db66a75b1859::t_5d059d4f6618a8 20,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc9daa7b4f895bc3abf012a9b6614bfca9edf8c9",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
