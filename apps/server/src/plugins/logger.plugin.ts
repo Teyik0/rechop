@@ -29,6 +29,8 @@ const integration = defineFrameworkIntegration<Request>({
   storage,
 });
 
+const REFUSED_UNREAD = new Set([413, 429]);
+
 const requests = new WeakMap<Request, FrameworkRequestHandle>();
 
 export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
@@ -78,7 +80,10 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
     const sent = Number(status ?? 200);
     const code = request.signal.aborted && sent < 500 ? 499 : sent;
 
-    if (code >= 400 || env.NODE_ENV === "development") {
+    if (
+      (code >= 400 && !REFUSED_UNREAD.has(code)) ||
+      env.NODE_ENV === "development"
+    ) {
       handle.logger.set({ body });
     }
     if (code >= 400) {

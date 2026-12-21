@@ -7,7 +7,7 @@ pattern platform_table() {
     `"oauth_client_resource"`, `"oauth_consent"`, `"oauth_refresh_token"`,
     `"oauth_resource"`, `"organization"`, `"passkey"`, `"session"`,
     `"twoFactor"`, `"user"`, `"verification"`, `"VerificationToken"`,
-    `"ImageDeletion"`, `"DiscountAttempt"`
+    `"ImageDeletion"`, `"RateLimit"`
   }
 }
 

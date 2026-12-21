@@ -4,7 +4,6 @@ pattern platform_table() {
   or {
     `accountTable`,
     `apikeyTable`,
-    `discountAttemptTable`,
     `invitationTable`,
     `memberTable`,
     `oauthAccessTokenTable`,
@@ -13,6 +12,7 @@ pattern platform_table() {
     `oauthRefreshTokenTable`,
     `organizationTable`,
     `passkeyTable`,
+    `rateLimitTable`,
     `sessionTable`,
     `twoFactorTable`,
     `userTable`

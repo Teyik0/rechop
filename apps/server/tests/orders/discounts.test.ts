@@ -14,12 +14,12 @@ import {
   collectionProductTable,
   collectionTable,
   collectionTranslationTable,
-  discountAttemptTable,
   discountCodeTable,
   discountTable,
   inventoryTable,
   orderTable,
   productTable,
+  rateLimitTable,
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import type { Shopper } from "../utils/helper";
@@ -899,11 +899,11 @@ describe.concurrent("Checkout with a discount code", () => {
       refused("DISCOUNT_CODE_NOT_FOUND"),
     );
     await testDb.db
-      .update(discountAttemptTable)
+      .update(rateLimitTable)
       .set({ resetAt: sql`now()` })
-      .where(eq(discountAttemptTable.key, `user:${shopper.userId}`));
-    const stale = `ip:stale-${randomLowerString()}`;
-    await testDb.db.insert(discountAttemptTable).values({
+      .where(eq(rateLimitTable.key, `discount:user:${shopper.userId}`));
+    const stale = `discount:ip:stale-${randomLowerString()}`;
+    await testDb.db.insert(rateLimitTable).values({
       key: stale,
       count: 30,
       resetAt: sql`now() - interval '1 minute'`,
@@ -912,10 +912,7 @@ describe.concurrent("Checkout with a discount code", () => {
       refused("DISCOUNT_CODE_NOT_FOUND"),
     );
     expect(
-      await testDb.db.$count(
-        discountAttemptTable,
-        eq(discountAttemptTable.key, stale),
-      ),
+      await testDb.db.$count(rateLimitTable, eq(rateLimitTable.key, stale)),
     ).toBe(0);
   });
 

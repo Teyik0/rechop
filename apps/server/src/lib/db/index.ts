@@ -11,11 +11,14 @@ import { env } from "../env";
 import { instrument } from "./instrumentation";
 import { setTenant } from "./tenant";
 
+const ROLE_BOUND_BY_ROW_SECURITY = "rechop_app";
+
 export const db = drizzle({
   client: instrument(
     new SQL({
       url: env.DATABASE_URL,
       connection: {
+        role: ROLE_BOUND_BY_ROW_SECURITY,
         statement_timeout: "8s",
         idle_in_transaction_session_timeout: "30s",
       },
