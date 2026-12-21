@@ -1,0 +1,38 @@
+apps/server/tests/tear/fixtures.ts
+  s_74db66a75b1859::t_5d3dfba8673067 32,124,159
+apps/server/tests/tear/parcels.tear.ts
+  s_74db66a75b1859::t_1c135a5ffc4138 206,218
+apps/server/tests/tear/isolation.tear.ts
+  s_74db66a75b1859::t_d93abdaf787049 334,340
+  s_74db66a75b1859::t_d60ac648107bb5 221,319-320,350,368-373,375
+  s_74db66a75b1859::t_8d2caf31eba860 22-25,28,36,56,60-68,72-77,81-82,137,158,180,190,205,273-275,278-281,310,328,377,387
+  s_74db66a75b1859::t_1d996ab0217938 321,376
+apps/server/tests/tear/pack-cart.tear.ts
+  s_74db66a75b1859::t_23da6adcb4027d 20-21,57,182,202-203,264-265,288,300,321,327,331,359,364,371,383,396
+  s_74db66a75b1859::t_d60ac648107bb5 111-113
+  s_74db66a75b1859::t_77c4e71b9c1851 27,235-243,245,247,251,313-315,328-330
+  s_74db66a75b1859::t_1c135a5ffc4138 350,384-385,387
+  s_74db66a75b1859::t_d93abdaf787049 306,317,319,357
+  s_74db66a75b1859::t_be3ad1510cbf25 73
+  s_74db66a75b1859::t_8d2caf31eba860 30,332-333,335
+  s_74db66a75b1859::t_bd9fa4b51ac846 213,249,286-287
+  s_74db66a75b1859::t_5d3dfba8673067 11,219-221
+  s_74db66a75b1859::t_77b2c4d7f22e62 45,53-54,81-82,98-99,125,128,133-134,137-139,161-162,164,176-179,210-212,283-285,326,367-368
+  s_74db66a75b1859::t_446180135cb3f0 389-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4afe7817f177ccf34d34ffa62339b7d202f347f7",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
