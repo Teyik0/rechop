@@ -21,7 +21,11 @@ import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
-import type { discountTable } from "../../drizzle/schema";
+import type {
+  apikeyTable,
+  discountTable,
+  sessionTable,
+} from "../../drizzle/schema";
 import {
   attributeTable,
   attributeTranslationTable,
@@ -1580,10 +1584,12 @@ export const payOrder = async (order: { id: string; totalAmount: number }) => {
 };
 
 type Lockable =
+  | typeof apikeyTable
   | typeof discountTable
   | typeof inventoryTable
   | typeof locationTable
   | typeof orderTable
+  | typeof sessionTable
   | typeof stockPoolTable
   | typeof storeTable;
 
