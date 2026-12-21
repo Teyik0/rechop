@@ -95,7 +95,21 @@ export async function patchedItems(
   if (pricing instanceof Error) {
     return pricing;
   }
-  const before = keyed(current);
+  const before = keyed(
+    current.flatMap((line) =>
+      removed.has(line.id)
+        ? []
+        : [
+            {
+              ...line,
+              quantity: Math.min(
+                line.quantity,
+                quantityOf.get(line.id) ?? line.quantity,
+              ),
+            },
+          ],
+    ),
+  );
   const after = keyed(next).map((line, index) => ({
     ...line,
     raised: raised.has(next[index] as (typeof next)[number]),

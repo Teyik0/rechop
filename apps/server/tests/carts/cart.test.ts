@@ -741,6 +741,54 @@ describe.concurrent("cart", () => {
     ]);
   });
 
+  test("lowers a short line and adds another product in one call, as in two", async () => {
+    const api = await shopper();
+    const [[first, second], cumin] = await Promise.all([
+      createSharedVariants(testDb, { quantity: 1000, usages: [100, 100] }),
+      createTestVariant(testDb),
+    ]);
+    expectDefined(first);
+    expectDefined(second);
+    const { cart } = api.stores({ storeId: spiceWorldStoreId });
+    const query = { query: { locale: LOCALE } };
+    const { data: held } = await cart.patch(
+      { items: { add: [{ variantId: first.id, quantity: 6 }] } },
+      query,
+    );
+    const firstLine = held?.lines[0]?.id;
+    expectDefined(firstLine);
+    const { error: refused } = await cart.patch(
+      { items: { add: [{ variantId: second.id, quantity: 4 }] } },
+      query,
+    );
+    expect(refused).toBeNull();
+    const other = (await shopper()).stores({ storeId: spiceWorldStoreId });
+    await other.cart.patch(
+      { items: { add: [{ variantId: first.id, quantity: 5 }] } },
+      query,
+    );
+    const { data: placed } = await other.checkout.post(
+      { shippingAddress },
+      query,
+    );
+    expectDefined(placed);
+    const { data, error } = await cart.patch(
+      {
+        items: {
+          set: [{ id: firstLine, quantity: 2 }],
+          add: [{ variantId: cumin.id, quantity: 1 }],
+        },
+      },
+      query,
+    );
+    expect(error).toBeNull();
+    expect(data?.lines).toMatchObject([
+      { variantId: first.id, quantity: 2, issue: null },
+      { variantId: second.id, quantity: 4, issue: "INSUFFICIENT_STOCK" },
+      { variantId: cumin.id, quantity: 1, issue: null },
+    ]);
+  });
+
   test("refuses an empty or repeated guest quote", async () => {
     const guest = treaty(cartRouter);
     const variant = await createTestVariant(testDb);

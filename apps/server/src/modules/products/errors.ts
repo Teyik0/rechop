@@ -497,24 +497,6 @@ export class BundleComponentArchived extends HTTPError.id(
   }
 }
 
-export class BundleComponentUnpriced extends HTTPError.id(
-  PACK_CONFLICTS.itemUnpriced,
-  "Conflict",
-) {
-  readonly productIds: string[];
-
-  constructor(productIds: string[] = []) {
-    super(
-      `Products ${productIds.join(", ")} are published without a price, and no other pack that is not archived holds them: price or unpublish them first, or keep this pack as a draft.`,
-    );
-    this.productIds = productIds;
-  }
-
-  override extension() {
-    return { ids: this.productIds };
-  }
-}
-
 export class VariantInBundle extends HTTPError.id(
   "VARIANT_IN_BUNDLE",
   "Conflict",

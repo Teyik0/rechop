@@ -80,11 +80,6 @@ function texts(
         `${subject} holds archived products`,
         "A pack never holds an archived product. Unarchive these, or take them out of the pack.",
       ] as const;
-    case "BUNDLE_COMPONENT_UNPRICED":
-      return [
-        `${subject} can’t be archived yet`,
-        "These products are published without a price, and only this pack keeps them on sale. Price or unpublish them first, or keep the pack as a draft.",
-      ] as const;
     case "STOCK_IN_BUNDLE":
       return [
         "A pack uses this stock",

@@ -30,7 +30,6 @@ import {
   BundleCollectionNotFound,
   BundleComponentArchived,
   BundleComponentNotFound,
-  BundleComponentUnpriced,
   BundleComponentUnpublished,
   BundleOptionTwice,
   BundleStockTooLarge,
@@ -67,8 +66,7 @@ import { refreshBundleStock } from "./bundle-stock";
 import type { ProductOf } from "./bundle-variants";
 import { insertBundleVariants, writeBundleVariants } from "./bundle-variants";
 import type { Components } from "./bundles";
-import { lockBundleWrite, readComponents, unpricedLeft } from "./bundles";
-import { membersOf } from "./choice";
+import { lockBundleWrite, readComponents } from "./bundles";
 import {
   applyCollections,
   planCollections,
@@ -598,29 +596,13 @@ async function lockBundlePatch(
       current.status === "ARCHIVED" &&
       requestedStatus !== "ARCHIVED",
   });
-  if (refused) {
-    return refused;
-  }
-  if (statusChanged && requestedStatus === "ARCHIVED") {
-    const held = [
-      ...kept.map(({ productId }) => productId),
-      ...(await membersOf(tx, targets.collectionIds)),
-    ];
-    const left = await unpricedLeft(
-      tx,
-      held.map((productId) => ({ packId: current.id, productId })),
-      new Map([[current.id, requestedStatus]]),
-    );
-    const stranded = left.get(current.id);
-    if (stranded) {
-      return new BundleComponentUnpriced(stranded);
+  return (
+    refused ?? {
+      locales,
+      locked,
+      emptied: ready.map(({ inventoryId }) => inventoryId),
     }
-  }
-  return {
-    locales,
-    locked,
-    emptied: ready.map(({ inventoryId }) => inventoryId),
-  };
+  );
 }
 
 export async function patchBundle(

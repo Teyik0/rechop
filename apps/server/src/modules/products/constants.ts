@@ -32,7 +32,6 @@ export const PACK_CONFLICTS = {
   productInPack: "PRODUCT_IN_BUNDLE",
   itemUnpublished: "BUNDLE_COMPONENT_UNPUBLISHED",
   itemArchived: "BUNDLE_COMPONENT_ARCHIVED",
-  itemUnpriced: "BUNDLE_COMPONENT_UNPRICED",
   stockInPack: "STOCK_IN_BUNDLE",
   collectionInPack: "COLLECTION_IN_BUNDLE",
 } as const;

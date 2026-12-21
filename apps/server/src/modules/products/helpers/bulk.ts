@@ -21,7 +21,6 @@ import { referenced, repeated } from "../../shared";
 import {
   BulkProductsRejected,
   BundleComponentArchived,
-  BundleComponentUnpriced,
   BundleComponentUnpublished,
   BundleVariantNameTaken,
   ProductCollectionNotFound,
@@ -34,13 +33,8 @@ import type * as ProductModel from "../model";
 import { bundlePublishProblem } from "../validators/bundles";
 import { validateChange } from "../validators/change";
 import type { VariantRename } from "./bundle-variants";
-import type { BundleLink, Holding } from "./bundles";
-import {
-  blockingPacks,
-  inBundleProblem,
-  packedProducts,
-  unpricedLeft,
-} from "./bundles";
+import type { BundleLink } from "./bundles";
+import { blockingPacks, inBundleProblem, packedProducts } from "./bundles";
 import { renamed } from "./purge";
 import { listPrices } from "./queries";
 import { slugOf } from "./slug";
@@ -371,7 +365,6 @@ export async function reviewBulk(
   current: Current,
   locales: LockedLocales,
   links: BundleLink[],
-  packMembers: Holding[],
 ) {
   const next = new Map(
     products.flatMap(({ id, status: requested }) =>
@@ -380,7 +373,7 @@ export async function reviewBulk(
   );
   const problems: ProductModel.bulkProblem[] = [];
   const collections = await knownCollections(tx, products);
-  const packed = await packedProducts(tx, products, next);
+  const packed = await packedProducts(tx, products);
   const translations: TranslationChange[] = [];
   const memberships: ({ productId: string } & References)[] = [];
   const renames: VariantRename[] = [];
@@ -447,34 +440,6 @@ export async function reviewBulk(
     pagesMayMove ||=
       product.status !== undefined ||
       renamed(product.translations, found.translations);
-  }
-
-  const archiving = products.flatMap(({ id, version, status: to }) => {
-    const found = current.get(id);
-    return found?.kind === "BUNDLE" &&
-      found.version === version &&
-      found.status !== "ARCHIVED" &&
-      to === "ARCHIVED"
-      ? [id]
-      : [];
-  });
-  const left = await unpricedLeft(
-    tx,
-    [
-      ...links.flatMap(({ bundleId, productId }) =>
-        archiving.includes(bundleId) ? [{ packId: bundleId, productId }] : [],
-      ),
-      ...packMembers.filter(({ packId }) => archiving.includes(packId)),
-    ],
-    next,
-    products,
-  );
-  for (const [packId, stranded] of left) {
-    problems.push(
-      problemOf(packId, nameOf(current.get(packId)), {
-        error: new BundleComponentUnpriced(stranded),
-      }),
-    );
   }
 
   for (const clash of await nameClashes(tx, translations)) {

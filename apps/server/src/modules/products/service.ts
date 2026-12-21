@@ -68,9 +68,7 @@ import {
   bundleLinks,
   bundlesOf,
   linkedProducts,
-  lockOffers,
   lockSinglePatch,
-  offeredMembers,
   packedProducts,
   packsHoldingStock,
 } from "./helpers/bundles";
@@ -113,6 +111,7 @@ import {
   linkedBy,
   linkedIds,
   lockBulk,
+  lockProducts,
   lockProductStock,
   picksMoved,
   relinkedStock,
@@ -489,22 +488,11 @@ export const productService = {
     } = body;
     const id = Bun.randomUUIDv7();
     const texts = createdTranslations(translations);
-    const added = { id, collections: { add: collectionIds } };
-    let packRequired: ReturnType<typeof validateChange>;
     const rejected = await withTenant(organizationId, async (tx) => {
       const category = await readCategory(tx, categoryId);
       if (category instanceof Error) {
         return new ProductCategoryNotFound([categoryId]);
       }
-      const change = {
-        product: { status: requestedStatus, variants: [] },
-        category,
-        categoryChanged: true,
-        requestedStatus,
-        vOps: { create: variants },
-      };
-      const inPack = (await packedProducts(tx, [added])).has(id);
-      packRequired = inPack ? validateChange(change) : undefined;
       const [missing] = await missingReferences(tx, {
         collectionIds,
         collectionsField: "collectionIds",
@@ -512,7 +500,20 @@ export const productService = {
         locationId: namedLocation,
         prices: { create: variants },
       });
-      const invalid = missing ?? validateChange({ ...change, inPack });
+      const invalid =
+        missing ??
+        validateChange({
+          product: { status: requestedStatus, variants: [] },
+          category,
+          categoryChanged: true,
+          requestedStatus,
+          inPack: (
+            await packedProducts(tx, [
+              { id, collections: { add: collectionIds } },
+            ])
+          ).has(id),
+          vOps: { create: variants },
+        });
       if (invalid) {
         return invalid;
       }
@@ -566,11 +567,11 @@ export const productService = {
           if (conflict) {
             return conflict;
           }
-          const offers = await lockOffers(tx, added, packRequired);
-          if (!Array.isArray(offers)) {
-            return offers;
+          choicePacks = await collectionPacks(tx, { collectionIds: offered });
+          await lockProducts(tx, choicePacks);
+          if (await offersMoved(tx, { collectionIds: offered }, choicePacks)) {
+            return RELINKED;
           }
-          choicePacks = offers;
           await claimUploads(tx, uploads);
           await tx.insert(productTable).values({
             id,
@@ -723,16 +724,15 @@ export const productService = {
       return current;
     }
 
-    const change = {
+    const invalidChange = validateChange({
       product: current,
       category,
       categoryChanged,
       requestedStatus,
+      inPack,
       vOps: vOps && { ...vOps, update: sharedUpdates(vOps.update, lists) },
-    };
-    const invalidChange = validateChange({ ...change, inPack });
+    });
     const invalid = invalidChange ?? validateStock(current, stockOps, vOps);
-    const packRequired = inPack ? validateChange(change) : undefined;
     if (invalid) {
       return invalid;
     }
@@ -821,8 +821,6 @@ export const productService = {
             updated: changed,
             deletedStocks: stockOps?.delete,
             locationId: namedLocation,
-            packRequired,
-            collections,
           });
           if (locked === RELINKED || locked instanceof Error) {
             return locked;
@@ -930,9 +928,6 @@ export const productService = {
         products.flatMap((product) => referenced(product.collections)),
       ),
     ];
-    const archiving = products.flatMap(({ id, status: next }) =>
-      next === "ARCHIVED" ? [id] : [],
-    );
     const attempt = () =>
       catchConstraints(
         [
@@ -948,19 +943,8 @@ export const productService = {
             productIds: ids,
             collectionIds: offered,
           });
-          const held = (await offeredMembers(tx, archiving)).map(
-            ({ productId }) => productId,
-          );
-          const locked = await lockBulk(tx, ids, [
-            ...related,
-            ...choicePacks,
-            ...held,
-          ]);
+          const locked = await lockBulk(tx, ids, [...related, ...choicePacks]);
           if (locked === RELINKED) {
-            return RELINKED;
-          }
-          const packMembers = await offeredMembers(tx, archiving);
-          if (packMembers.some(({ productId }) => !held.includes(productId))) {
             return RELINKED;
           }
           const moved = await offersMoved(
@@ -996,7 +980,6 @@ export const productService = {
             await readBulk(tx, locked.found),
             locales,
             links,
-            packMembers,
           );
           if (reviewed instanceof Error) {
             return reviewed;
