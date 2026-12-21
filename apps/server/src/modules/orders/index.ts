@@ -130,6 +130,9 @@ export const ordersRouter = new Elysia({
       invalidate("/orders");
       invalidate("/orders/facets");
       invalidate("/orders/revenue");
+      invalidate("/customers");
+      invalidate("/customers/facets");
+      invalidate("/customers/:id");
       invalidate("/products");
       invalidate("/stores/:storeId/products");
       invalidate("/products/facets");

@@ -17,7 +17,7 @@ import type * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
 import { storePricing } from "../price-lists/helpers/queries";
 import { shippedPricing } from "../stores/helpers/shipping";
-import { CartEmpty, CartFull } from "./errors";
+import { CartEmpty, CartFull, NothingKept } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
 import { changesLines, editLines, patchedItems } from "./helpers/patch";
 import type { CartQuery, Shopper } from "./helpers/queries";
@@ -119,7 +119,10 @@ export const cartService = {
       [CartFull],
       allOrNothing(organizationId, async (tx) => {
         const opens = Boolean(discountCode) || changesLines(items);
-        const customerId = await sheetFor(tx, userId, opens);
+        const customerId = await sheetFor(tx, userId, {
+          opens,
+          holds: discountCode === null,
+        });
         const clears =
           discountCode === null &&
           customerId !== undefined &&
@@ -180,10 +183,13 @@ export const cartService = {
     country,
     near,
   }: CartModel.itemsBody & CartQuery & Shopper) {
-    return await catchConstraints(
+    const merged = await catchConstraints(
       [CartFull],
       allOrNothing(organizationId, async (tx) => {
-        const customerId = await sheetFor(tx, userId, items.length > 0);
+        const customerId = await sheetFor(tx, userId, {
+          opens: items.length > 0,
+          holds: true,
+        });
         const locked = await lockChoices(tx, items);
         const live = new Set(
           (
@@ -213,6 +219,16 @@ export const cartService = {
               ]
             : [],
         );
+        const skipped = [
+          ...new Set(
+            items.flatMap(({ variantId }, index) =>
+              accepted[index] ? [] : [variantId],
+            ),
+          ),
+        ];
+        if (!kept.length) {
+          return new NothingKept(skipped);
+        }
         const cart = { storeId, customerId };
         if (customerId) {
           await lockCart(tx, { storeId, customerId });
@@ -220,25 +236,28 @@ export const cartService = {
             set: { cart: { storeId, customerId }, combine: "max", lines: kept },
           });
         }
-        const merged = await readPricedCart(tx, cart, locale, {
+        const priced = await readPricedCart(tx, cart, locale, {
           country,
           near,
         });
-        if (merged instanceof Error) {
-          return merged;
+        if (priced instanceof Error) {
+          return priced;
         }
-        return {
-          cart: merged,
-          skipped: [
-            ...new Set(
-              items.flatMap(({ variantId }, index) =>
-                accepted[index] ? [] : [variantId],
-              ),
-            ),
-          ],
-        };
+        return { cart: priced, skipped };
       }),
     );
+    if (!(merged instanceof NothingKept)) {
+      return merged;
+    }
+    const cart = await this.get({
+      organizationId,
+      storeId,
+      userId,
+      locale,
+      country,
+      near,
+    });
+    return cart instanceof Error ? cart : { cart, skipped: merged.skipped };
   },
 
   async checkout({

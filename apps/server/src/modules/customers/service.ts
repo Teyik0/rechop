@@ -30,7 +30,9 @@ export const customerService = {
   }: CustomerModel.getQuery & { organizationId: string }) {
     const direction = sortDir === "asc" ? asc : desc;
     const order = (key: SQLWrapper) => [
-      sql`${direction(key)} nulls last`,
+      sortBy === "createdAt"
+        ? direction(key)
+        : sql`${direction(key)} nulls last`,
       direction(customerTable.id),
     ];
     if (sortBy === "totalSpent" && !currency) {

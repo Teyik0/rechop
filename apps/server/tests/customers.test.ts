@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { customerRouter } from "@rechop/server/modules/customers";
@@ -8,6 +9,7 @@ import type * as CustomerModel from "@rechop/server/modules/customers/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { SKIP_MAX } from "@rechop/server/modules/shared";
+import { authHandler } from "@rechop/server/plugins/auth.plugin";
 import { eq, sql } from "drizzle-orm";
 
 import {
@@ -19,6 +21,7 @@ import {
 import { testDb } from "./setup";
 import {
   createMember,
+  createSession,
   createSessionCookie,
   createShop,
   createShopper,
@@ -43,6 +46,25 @@ const image = `${import.meta.dir}/public/cumin.webp`;
 
 const cookie = await createSessionCookie(testDb);
 const api = treaty(customerRouter, { headers: { cookie } });
+const admin = await createSession(testDb, "member", { role: "admin" });
+
+let caller = 0;
+const removeAccount = async (userId: string) => {
+  caller += 1;
+  const response = await authHandler(
+    new Request(`${env.BETTER_AUTH_URL}/api/auth/admin/remove-user`, {
+      method: "POST",
+      headers: {
+        cookie: admin.cookie,
+        "content-type": "application/json",
+        origin: env.DASHBOARD_URL,
+        "cf-connecting-ip": `198.19.${Math.floor(caller / 250)}.${(caller % 250) + 1}`,
+      },
+      body: JSON.stringify({ userId }),
+    }),
+  );
+  expect(response.status).toBe(200);
+};
 const orders = treaty(ordersRouter, { headers: { cookie } });
 const query = { query: { locale: LOCALE } };
 
@@ -239,7 +261,7 @@ describe.concurrent("customer sheets", () => {
       customerId: order.customerId,
       organizationId: testDb.shopOrganizationId,
     });
-    await testDb.db.delete(userTable).where(eq(userTable.id, user.id));
+    await removeAccount(user.id);
     expect(
       await testDb.db
         .select()
@@ -295,6 +317,22 @@ describe.concurrent("customer sheets", () => {
     expect(await cartsOfSheet()).toEqual([]);
   });
 
+  test("opens no sheet and writes no cart for a merge whose every line is skipped", async () => {
+    const shopper = await createShopper(testDb);
+    const missing = Bun.randomUUIDv7();
+
+    const merged = await shopper.cart.merge.post(
+      { items: [{ variantId: missing, quantity: 1 }] },
+      query,
+    );
+    expect(merged.error).toBeNull();
+    expect(merged.data).toMatchObject({
+      cart: { lines: [] },
+      skipped: [missing],
+    });
+    expect(await sheetsOf(shopper.userId)).toEqual([]);
+  });
+
   test("drops the cart of a write that holds the sheet while its account is deleted", async () => {
     const [shopper, cumin, paprika] = await Promise.all([
       createShopper(testDb),
@@ -325,9 +363,7 @@ describe.concurrent("customer sheets", () => {
         ),
       async () => {
         deleted = (async () => {
-          await testDb.db
-            .delete(userTable)
-            .where(eq(userTable.id, shopper.userId));
+          await removeAccount(shopper.userId);
           settled = true;
         })();
         await waitFor(async () => {
