@@ -340,7 +340,11 @@ const cases: Case[] = [
     approvals: ["update_store"],
     forbid: writeTools.filter((name) => name !== "update_store"),
     args: {
-      update_store: { storeId: shop.id, locales: { add: ["en"] } },
+      update_store: {
+        storeId: shop.id,
+        x_version: shop.version,
+        locales: { add: ["en"] },
+      },
     },
     facts: [],
     maxCalls: 2,

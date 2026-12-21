@@ -112,9 +112,12 @@ const publish = (proof: { name: string; value: string } | null | undefined) => {
 };
 
 const claim = async ({ shop, stores }: Merchant, host: string) => {
-  const { data, error } = await stores({ storeId: shop.id }).patch({
-    sites: { add: [host] },
-  });
+  const { data, error } = await stores({ storeId: shop.id }).patch(
+    {
+      sites: { add: [host] },
+    },
+    { headers: { "x-version": shop.version } },
+  );
   expect(error).toBeNull();
   return data?.sites.find((listed) => listed.host === host)?.proof;
 };
@@ -202,9 +205,12 @@ describe.concurrent("Merchant sites", () => {
       "shop.example.com:8443",
       tooLong,
     ];
-    const { error } = await stores({ storeId: shop.id }).patch({
-      sites: { add: refused },
-    });
+    const { error } = await stores({ storeId: shop.id }).patch(
+      {
+        sites: { add: refused },
+      },
+      { headers: { "x-version": shop.version } },
+    );
     expect(error).toMatchObject({
       status: 422,
       value: {
@@ -218,20 +224,30 @@ describe.concurrent("Merchant sites", () => {
     });
 
     const ten = Array.from({ length: 10 }, site);
-    const filled = await stores({ storeId: shop.id }).patch({
-      sites: { add: ten },
-    });
-    expect(filled.data?.sites).toHaveLength(10);
-    const over = await stores({ storeId: shop.id }).patch({
-      sites: { add: [site()] },
-    });
+    const filled = await stores({ storeId: shop.id }).patch(
+      {
+        sites: { add: ten },
+      },
+      { headers: { "x-version": shop.version } },
+    );
+    expectDefined(filled.data);
+    expect(filled.data.sites).toHaveLength(10);
+    const over = await stores({ storeId: shop.id }).patch(
+      {
+        sites: { add: [site()] },
+      },
+      { headers: { "x-version": filled.data.version } },
+    );
     expect(over.error).toMatchObject({
       status: 409,
       value: { code: "STORE_SITE_LIMIT" },
     });
-    const swapped = await stores({ storeId: shop.id }).patch({
-      sites: { add: [site()], remove: [ten[0] as string] },
-    });
+    const swapped = await stores({ storeId: shop.id }).patch(
+      {
+        sites: { add: [site()], remove: [ten[0] as string] },
+      },
+      { headers: { "x-version": filled.data.version } },
+    );
     expect(swapped.data?.sites).toHaveLength(10);
   });
 
@@ -301,9 +317,16 @@ describe.concurrent("Merchant sites", () => {
     await verify(owner, host);
     expect(await allowedOrigin(owner.shop.id, host)).toBe(`https://${host}`);
 
+    const { data: claimed } = await owner
+      .stores({ storeId: owner.shop.id })
+      .get();
+    expectDefined(claimed);
     const removed = await owner
       .stores({ storeId: owner.shop.id })
-      .patch({ sites: { remove: [host] } });
+      .patch(
+        { sites: { remove: [host] } },
+        { headers: { "x-version": claimed.version } },
+      );
     expect(removed.data?.sites).toEqual([]);
     expect(await rowOf(owner.shop.id, host)).toBeUndefined();
     expect(await allowedOrigin(owner.shop.id, host)).toBeNull();

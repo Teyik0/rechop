@@ -1695,6 +1695,7 @@ export const storeTable = pgTable(
     currency: currency().notNull(),
     assortment: assortment().default("ALL").notNull(),
     stockPoolId: uuid().notNull(),
+    version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

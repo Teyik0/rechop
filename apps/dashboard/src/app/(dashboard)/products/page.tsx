@@ -32,7 +32,7 @@ export const route = defineRoute("/(dashboard)/products/")
     const list = (async () => {
       const [locale, stores] = await Promise.all([
         defaultLocale,
-        api.stores.get({ headers: { cookie } }),
+        api.stores.get.live({ headers: { cookie } }),
       ]);
       if (stores.error) {
         throw stores.error;

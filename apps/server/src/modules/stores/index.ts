@@ -11,7 +11,7 @@ import { mcpPlugin } from "../mcp/tools";
 import { publicItem, shopPick } from "../products/helpers/public";
 import * as ProductModel from "../products/model";
 import { productService } from "../products/service";
-import { t, TAKE_MAX, uuid } from "../shared";
+import { t, TAKE_MAX, uuid, versionHeaders } from "../shared";
 import * as StoreModel from "./model";
 import { storePlugin } from "./plugin";
 import { storeService } from "./service";
@@ -39,7 +39,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "list_stores",
         description:
-          "List the organization's stores with the languages each one serves (its default first), its currency and the stores it shares its prices with, its assortment mode, the stock pool it sells from, the countries it ships to with the rate of each (shipping), the domains the platform serves it on, and the merchant's own sites with whether each is proven.",
+          "List the organization's stores with the languages each one serves (its default first), its currency and the stores it shares its prices with, its assortment mode, the stock pool it sells from, the countries it ships to with the rate of each (shipping), the domains the platform serves it on, and the merchant's own sites with whether each is proven, and its version, to send as x-version to update_store.",
       },
     },
     async ({ organizationId }) => await storeService.list({ organizationId }),
@@ -70,20 +70,26 @@ const adminRouter = new Elysia({
       member: true,
       params: StoreModel.storeParams,
       body: StoreModel.patchBody,
+      headers: versionHeaders,
       response: { 200: StoreModel.storeResult },
       mcp: {
         name: "update_store",
         description:
-          "Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices), and what it sells among the products its prices cover. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store's (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. stockPoolId (from list_stock_pools) sets the stock pool the store sells from: its stock is what the locations of that pool hold. shipping: { create: [{ country, amount }], update: [{ country, amount }], delete: [country] } sets the countries the store ships to, by ISO code such as FR, each with a flat rate per order in the smallest unit of the currency of the store; a new currency needs every rate kept updated in the same call. Free shipping above an amount is not a rate but an automatic FREE_SHIPPING discount (create_discount). The default language cannot be removed: make another one the default in the same call. sites: { add: [domain], remove: [domain] } lists the merchant's own websites, hosted elsewhere, such as shop.example.com (no scheme, no port, not a platform domain), up to 10: each answers with the TXT record to add at its DNS host, then verify_store_site proves it, and only then may it read the store's public catalog routes (GET) from a browser; carts and checkout from such a site are not open yet. Example: { prices: { copyFrom: \"<this store id>\" } }.",
+          "Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices), and what it sells among the products its prices cover. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store's (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. stockPoolId (from list_stock_pools) sets the stock pool the store sells from: its stock is what the locations of that pool hold. shipping: { create: [{ country, amount }], update: [{ country, amount }], delete: [country] } sets the countries the store ships to, by ISO code such as FR, each with a flat rate per order in the smallest unit of the currency of the store; a new currency needs every rate kept updated in the same call. Free shipping above an amount is not a rate but an automatic FREE_SHIPPING discount (create_discount). The default language cannot be removed: make another one the default in the same call. sites: { add: [domain], remove: [domain] } lists the merchant's own websites, hosted elsewhere, such as shop.example.com (no scheme, no port, not a platform domain), up to 10: each answers with the TXT record to add at its DNS host, then verify_store_site proves it, and only then may it read the store's public catalog routes (GET) from a browser; carts and checkout from such a site are not open yet. Pass x-version: the store's version from list_stores; a stale version is rejected with the current one, and a call that changes nothing keeps it. Example: { prices: { copyFrom: \"<this store id>\" } }.",
       },
     },
-    async ({ params, body, invalidate, organizationId }) => {
+    async ({ params, body, headers, invalidate, organizationId }) => {
       invalidate("/stores");
       invalidate("/products");
       invalidate("/products/facets");
       invalidate("/stores/:storeId/products");
       invalidate("/stock-pools");
-      return await storeService.patch({ ...params, ...body, organizationId });
+      return await storeService.patch({
+        ...params,
+        ...body,
+        expectedVersion: headers["x-version"],
+        organizationId,
+      });
     },
   )
   .post(

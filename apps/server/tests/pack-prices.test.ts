@@ -457,10 +457,14 @@ describe.concurrent("Pack prices per store", () => {
       value: { code: "SHARED_PRICE_CONFLICT" },
     });
 
-    const own = await stores({ storeId: sister.id }).patch({
-      prices: { copyFrom: sister.id },
-    });
+    const own = await stores({ storeId: sister.id }).patch(
+      {
+        prices: { copyFrom: sister.id },
+      },
+      { headers: { "x-version": sister.version } },
+    );
     expect(own.error).toBeNull();
+    expectDefined(own.data);
     const split = await readPack(pack.id);
     const { error } = await editPack(
       { id: pack.id, ...split },
@@ -484,7 +488,10 @@ describe.concurrent("Pack prices per store", () => {
       { [base.id]: 200, [sister.id]: 350 },
     ]);
 
-    const emptied = await stores({ storeId: sister.id }).patch({ prices: {} });
+    const emptied = await stores({ storeId: sister.id }).patch(
+      { prices: {} },
+      { headers: { "x-version": own.data.version } },
+    );
     expect(emptied.error).toBeNull();
     expect(await surchargesOf(pack.id)).toEqual([{}, { [base.id]: 200 }]);
     await expectNoDrift(testDb);

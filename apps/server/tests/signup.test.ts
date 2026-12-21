@@ -367,7 +367,10 @@ describe.concurrent("merchant signup", () => {
     expectDefined(variant);
     const rated = await treaty(storeRouter, owner)
       .stores({ storeId })
-      .patch({ shipping: { create: [{ country: "FR", amount: 500 }] } });
+      .patch(
+        { shipping: { create: [{ country: "FR", amount: 500 }] } },
+        { headers: { "x-version": merchant.store.version } },
+      );
     expect(rated.error).toBeNull();
 
     const shopper = await createSession(testDb, "customer");

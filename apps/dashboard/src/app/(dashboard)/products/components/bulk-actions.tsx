@@ -66,17 +66,23 @@ export function BulkActions({
     version: number;
   }[];
   onDone: () => void;
-  store?: { id: string; name: string };
+  store?: { id: string; name: string; version: number };
 }) {
   const [change, setChange] = useState<Change | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const assort = (storeId: string, carried: boolean) =>
+  const assort = (
+    { id: storeId, version }: { id: string; version: number },
+    carried: boolean,
+  ) =>
     startTransition(async () => {
       const ids = products.map(({ id }) => id);
-      const { error } = await api.stores({ storeId }).patch({
-        products: carried ? { add: ids } : { remove: ids },
-      });
+      const { error } = await api
+        .stores({ storeId })
+        .patch(
+          { products: carried ? { add: ids } : { remove: ids } },
+          { headers: { "x-version": version } },
+        );
       setChange(null);
       if (error) {
         toastProblem(error.value);
@@ -93,7 +99,7 @@ export function BulkActions({
       }
       if ("carried" in change) {
         if (store) {
-          assort(store.id, change.carried);
+          assort(store, change.carried);
         }
         return;
       }

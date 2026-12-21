@@ -371,7 +371,11 @@ describe.concurrent("Variants sold only inside packs", () => {
       { prices: [{ storeId: own.id, amount: 400 }] },
     ]);
     const { stores } = treaty(storeRouter, { headers });
-    const empty = () => stores({ storeId: own.id }).patch({ prices: {} });
+    const empty = () =>
+      stores({ storeId: own.id }).patch(
+        { prices: {} },
+        { headers: { "x-version": own.version } },
+      );
     expect((await empty()).error).toMatchObject({
       status: 409,
       value: { code: "STORE_PRICES_SELL_PUBLISHED", ids: [product.id] },

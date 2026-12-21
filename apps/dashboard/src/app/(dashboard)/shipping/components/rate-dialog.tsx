@@ -85,7 +85,9 @@ const editsOf = (
 };
 
 const save = async (store: Store, shipping: StoreModel.shippingEdits) => {
-  const { error } = await api.stores({ storeId: store.id }).patch({ shipping });
+  const { error } = await api
+    .stores({ storeId: store.id })
+    .patch({ shipping }, { headers: { "x-version": store.version } });
   if (error) {
     toastProblem(error.value);
     return false;

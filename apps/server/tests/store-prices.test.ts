@@ -208,11 +208,15 @@ describe.concurrent("Store prices", () => {
     ]);
     const name = product.translations[LOCALE]?.name ?? "";
 
-    const { data: own, error } = await stores({ storeId: sister.id }).patch({
-      prices: { copyFrom: sister.id },
-    });
+    const { data: own, error } = await stores({ storeId: sister.id }).patch(
+      {
+        prices: { copyFrom: sister.id },
+      },
+      { headers: { "x-version": sister.version } },
+    );
     expect(error).toBeNull();
-    expect(own?.sharesPricesWith).toEqual([]);
+    expectDefined(own);
+    expect(own.sharesPricesWith).toEqual([]);
     expect(await shelf(sister.id, name)).toMatchObject([
       { id: product.id, priceMin: 500 },
     ]);
@@ -235,14 +239,23 @@ describe.concurrent("Store prices", () => {
       [sister.id]: 450,
     });
 
-    const { data: kept } = await stores({ storeId: sister.id }).patch({
-      prices: { copyFrom: sister.id },
+    const { data: kept } = await stores({ storeId: sister.id }).patch(
+      {
+        prices: { copyFrom: sister.id },
+      },
+      { headers: { "x-version": own.version } },
+    );
+    expect(kept).toMatchObject({
+      updatedAt: own.updatedAt,
+      version: own.version,
     });
-    expect(kept).toMatchObject({ updatedAt: own?.updatedAt });
 
-    const { error: emptied } = await stores({ storeId: sister.id }).patch({
-      prices: {},
-    });
+    const { error: emptied } = await stores({ storeId: sister.id }).patch(
+      {
+        prices: {},
+      },
+      { headers: { "x-version": own.version } },
+    );
     expect(emptied).toBeNull();
     expect(await shelf(sister.id, name)).toEqual([]);
     expect(await pricesOf(product.id)).toEqual({ [base.id]: 500 });
@@ -276,9 +289,12 @@ describe.concurrent("Store prices", () => {
       editPrices(product, variant.id, {
         update: [{ storeId: sister.id, amount: 600 }],
       }),
-      stores({ storeId: sister.id }).patch({
-        prices: { copyFrom: sister.id },
-      }),
+      stores({ storeId: sister.id }).patch(
+        {
+          prices: { copyFrom: sister.id },
+        },
+        { headers: { "x-version": sister.version } },
+      ),
     ]);
     expect(detached.error).toBeNull();
     const prices = await pricesOf(product.id);
@@ -388,10 +404,13 @@ describe.concurrent("Store prices", () => {
         currency: "EUR",
         prices: { shareWith: foreign.id },
       }),
-      stores({ storeId: unpriced.id }).patch({
-        prices: { copyFrom: unknown },
-        locales: { add: ["de"] },
-      }),
+      stores({ storeId: unpriced.id }).patch(
+        {
+          prices: { copyFrom: unknown },
+          locales: { add: ["de"] },
+        },
+        { headers: { "x-version": unpriced.version } },
+      ),
     ]);
     expect(shared.error).toMatchObject({
       status: 422,
@@ -421,7 +440,10 @@ describe.concurrent("Store prices", () => {
         editPrices(product, variant.id, {
           create: [{ storeId: own.id, amount: 700 }],
         }),
-        stores({ storeId: own.id }).patch({ prices: { shareWith: base.id } }),
+        stores({ storeId: own.id }).patch(
+          { prices: { shareWith: base.id } },
+          { headers: { "x-version": own.version } },
+        ),
       ]);
       expect(joined.error).toBeNull();
       if (created.error) {
@@ -472,14 +494,23 @@ describe.concurrent("Store prices", () => {
     ]);
     expect(store).toMatchObject({ currency: "EUR" });
     const refused = await Promise.all([
-      stores({ storeId: store.id }).patch({ currency: "USD" }),
-      stores({ storeId: store.id }).patch({
-        prices: { shareWith: dollars.id },
-      }),
-      stores({ storeId: store.id }).patch({
-        currency: "USD",
-        prices: { copyFrom: spiceWorldStoreId },
-      }),
+      stores({ storeId: store.id }).patch(
+        { currency: "USD" },
+        { headers: { "x-version": store.version } },
+      ),
+      stores({ storeId: store.id }).patch(
+        {
+          prices: { shareWith: dollars.id },
+        },
+        { headers: { "x-version": store.version } },
+      ),
+      stores({ storeId: store.id }).patch(
+        {
+          currency: "USD",
+          prices: { copyFrom: spiceWorldStoreId },
+        },
+        { headers: { "x-version": store.version } },
+      ),
       stores.post({
         name: `Shop ${randomLowerString(8)}`,
         handle: `shop-${randomLowerString(10)}`,
@@ -496,19 +527,25 @@ describe.concurrent("Store prices", () => {
       });
     }
 
-    const kept = await stores({ storeId: store.id }).patch({
-      currency: "USD",
-      prices: { shareWith: dollars.id },
-    });
+    const kept = await stores({ storeId: store.id }).patch(
+      {
+        currency: "USD",
+        prices: { shareWith: dollars.id },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(kept.error).toMatchObject({
       status: 409,
       value: { code: "SHIPPING_CURRENCY_MISMATCH", countries: ["FR"] },
     });
-    const { data: moved, error } = await stores({ storeId: store.id }).patch({
-      currency: "USD",
-      prices: { shareWith: dollars.id },
-      shipping: { update: [{ country: "FR", amount: 500 }] },
-    });
+    const { data: moved, error } = await stores({ storeId: store.id }).patch(
+      {
+        currency: "USD",
+        prices: { shareWith: dollars.id },
+        shipping: { update: [{ country: "FR", amount: 500 }] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(error).toBeNull();
     expect(moved).toMatchObject({
       currency: "USD",
@@ -518,7 +555,10 @@ describe.concurrent("Store prices", () => {
 
     const { data: alone, error: emptied } = await stores({
       storeId: dollars.id,
-    }).patch({ currency: "CHF", prices: {}, shipping: { delete: ["FR"] } });
+    }).patch(
+      { currency: "CHF", prices: {}, shipping: { delete: ["FR"] } },
+      { headers: { "x-version": dollars.version } },
+    );
     expect(emptied).toBeNull();
     expect(alone).toMatchObject({
       currency: "CHF",
@@ -552,10 +592,14 @@ describe.concurrent("Store prices", () => {
       variants: [{ id: variant.id, price: 500, currency: "EUR" }],
     });
 
-    const { error } = await stores({ storeId: store.id }).patch({
-      prices: { shareWith: pro.id },
-    });
+    const { data: shared, error } = await stores({ storeId: store.id }).patch(
+      {
+        prices: { shareWith: pro.id },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(error).toBeNull();
+    expectDefined(shared);
     expect(await shelf(store.id, name)).toMatchObject([
       { id: product.id, priceMin: 400, priceMax: 400 },
     ]);
@@ -563,9 +607,12 @@ describe.concurrent("Store prices", () => {
       { id: product.id, priceMin: 500 },
     ]);
 
-    const { error: emptied } = await stores({ storeId: store.id }).patch({
-      prices: {},
-    });
+    const { error: emptied } = await stores({ storeId: store.id }).patch(
+      {
+        prices: {},
+      },
+      { headers: { "x-version": shared.version } },
+    );
     expect(emptied).toBeNull();
     expect(await shelf(store.id, name)).toEqual([]);
     await expectNoDrift(testDb);
@@ -738,12 +785,14 @@ describe.concurrent("Store prices", () => {
     expectDefined(base);
     await Promise.all(
       Array.from({ length: 16 }, (_, index) => {
-        const store = others[index % 4];
-        expectDefined(store);
-        return index % 4 === 0
-          ? stores({ storeId: store.id }).patch({
-              prices: { shareWith: base.id },
-            })
+        const store = index % 4 === 0 ? others[index / 4] : undefined;
+        return store
+          ? stores({ storeId: store.id }).patch(
+              {
+                prices: { shareWith: base.id },
+              },
+              { headers: { "x-version": store.version } },
+            )
           : createProduct([{ storeId: base.id, amount: 100 + index }]);
       }),
     );
@@ -918,8 +967,11 @@ describe.concurrent("Store prices", () => {
         { storeId: first.id, amount: 400 },
       ]);
       const outcomes = await Promise.all(
-        [first, second].map(({ id }) =>
-          stores({ storeId: id }).patch({ prices: {} }),
+        [first, second].map(({ id, version }) =>
+          stores({ storeId: id }).patch(
+            { prices: {} },
+            { headers: { "x-version": version } },
+          ),
         ),
       );
       expect(outcomes.map(({ status }) => status).toSorted()).toEqual([
@@ -949,12 +1001,18 @@ describe.concurrent("Store prices", () => {
         { storeId: fourth.id, amount: 501 },
       ]);
       const outcomes = await Promise.all([
-        stores({ storeId: first.id }).patch({
-          prices: { copyFrom: third.id },
-        }),
-        stores({ storeId: second.id }).patch({
-          prices: { copyFrom: fourth.id },
-        }),
+        stores({ storeId: first.id }).patch(
+          {
+            prices: { copyFrom: third.id },
+          },
+          { headers: { "x-version": first.version } },
+        ),
+        stores({ storeId: second.id }).patch(
+          {
+            prices: { copyFrom: fourth.id },
+          },
+          { headers: { "x-version": second.version } },
+        ),
       ]);
       expect(outcomes.map(({ error }) => error)).toEqual([null, null]);
     }
@@ -973,12 +1031,18 @@ describe.concurrent("Store prices", () => {
       await createProduct([{ storeId: third.id, amount: 400 }]);
       await createProduct([{ storeId: fourth.id, amount: 500 }]);
       const outcomes = await Promise.all([
-        stores({ storeId: first.id }).patch({
-          prices: { copyFrom: third.id },
-        }),
-        stores({ storeId: second.id }).patch({
-          prices: { copyFrom: fourth.id },
-        }),
+        stores({ storeId: first.id }).patch(
+          {
+            prices: { copyFrom: third.id },
+          },
+          { headers: { "x-version": first.version } },
+        ),
+        stores({ storeId: second.id }).patch(
+          {
+            prices: { copyFrom: fourth.id },
+          },
+          { headers: { "x-version": second.version } },
+        ),
       ]);
       expect(outcomes.map(({ error }) => error)).toEqual([null, null]);
     }
@@ -990,7 +1054,10 @@ describe.concurrent("Store prices", () => {
     const { product, variant } = await createProduct([
       { storeId: own.id, amount: 400 },
     ]);
-    const kept = await stores({ storeId: own.id }).patch({ prices: {} });
+    const kept = await stores({ storeId: own.id }).patch(
+      { prices: {} },
+      { headers: { "x-version": own.version } },
+    );
     expect(kept.error).toMatchObject({
       status: 409,
       value: {
@@ -1004,7 +1071,10 @@ describe.concurrent("Store prices", () => {
       create: [{ storeId: other.id, amount: 500 }],
     });
     expect(repriced).toBeNull();
-    const { error } = await stores({ storeId: own.id }).patch({ prices: {} });
+    const { error } = await stores({ storeId: own.id }).patch(
+      { prices: {} },
+      { headers: { "x-version": own.version } },
+    );
     expect(error).toBeNull();
     expect(await pricesOf(product.id)).toEqual({ [other.id]: 500 });
     await expectNoDrift(testDb);
@@ -1017,8 +1087,11 @@ describe.concurrent("Store prices", () => {
       { storeId: second.id, amount: 500 },
     ]);
     const outcomes = await Promise.all(
-      [first, second].map(({ id }) =>
-        stores({ storeId: id }).patch({ prices: {} }),
+      [first, second].map(({ id, version }) =>
+        stores({ storeId: id }).patch(
+          { prices: {} },
+          { headers: { "x-version": version } },
+        ),
       ),
     );
     expect(outcomes.map(({ status }) => status).toSorted()).toEqual([200, 409]);
@@ -1093,7 +1166,10 @@ describe.concurrent("Store prices", () => {
           .for("no key update"),
     );
     expect(patched.error).toBeNull();
-    const dropped = await stores({ storeId: store.id }).patch({ prices: {} });
+    const dropped = await stores({ storeId: store.id }).patch(
+      { prices: {} },
+      { headers: { "x-version": store.version } },
+    );
     expect(dropped.error).toBeNull();
     expect(await pricesOf(product.id)).toEqual({});
     await expectNoDrift(testDb);
@@ -1139,7 +1215,10 @@ describe.concurrent("Store prices", () => {
     );
     const shoppers = await Promise.all(made.map(() => createShopper(testDb)));
     const [emptied, ...outcomes] = await Promise.all([
-      stores({ storeId: own.id }).patch({ prices: {} }),
+      stores({ storeId: own.id }).patch(
+        { prices: {} },
+        { headers: { "x-version": own.version } },
+      ),
       ...made.map(({ variant }, index) =>
         shoppers[index]?.order({
           items: [{ variantId: variant.id, quantity: 10 }],
@@ -1184,11 +1263,15 @@ describe.concurrent("Store prices", () => {
     );
     expectDefined(kept);
     expectDefined(removed);
-    const copied = await stores({ storeId: store.id }).patch({
-      prices: { copyFrom: source.id },
-      products: { remove: [removed.product.id] },
-    });
+    const copied = await stores({ storeId: store.id }).patch(
+      {
+        prices: { copyFrom: source.id },
+        products: { remove: [removed.product.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(copied.error).toBeNull();
+    expectDefined(copied.data);
     expect(copied.data).toMatchObject({ exceptions: 1 });
     const sold = async () => {
       const { data, error } = await anyone
@@ -1201,10 +1284,13 @@ describe.concurrent("Store prices", () => {
     expect(await pricesOf(removed.product.id)).toMatchObject({
       [store.id]: 700,
     });
-    const dropped = await stores({ storeId: store.id }).patch({
-      prices: {},
-      products: { add: [removed.product.id] },
-    });
+    const dropped = await stores({ storeId: store.id }).patch(
+      {
+        prices: {},
+        products: { add: [removed.product.id] },
+      },
+      { headers: { "x-version": copied.data.version } },
+    );
     expect(dropped.error).toBeNull();
     expect(dropped.data).toMatchObject({ exceptions: 0 });
     expect(await sold()).toEqual([]);
@@ -1225,7 +1311,10 @@ describe.concurrent("Store prices", () => {
           .where(eq(productTable.id, product.id))
           .for("update"),
       () =>
-        stores({ storeId: copy.id }).patch({ prices: { copyFrom: base.id } }),
+        stores({ storeId: copy.id }).patch(
+          { prices: { copyFrom: base.id } },
+          { headers: { "x-version": copy.version } },
+        ),
       async () => {
         await createProduct([{ storeId: base.id, amount: 700 }]);
       },

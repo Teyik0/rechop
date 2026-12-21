@@ -55,7 +55,7 @@ afterAll(async () => {
 });
 
 const open = async (sold: currency, shopper?: string) => {
-  const { id, handle } = await createShop(cookie, {
+  const { id, handle, version } = await createShop(cookie, {
     currency: sold,
     prices: {},
   });
@@ -65,7 +65,7 @@ const open = async (sold: currency, shopper?: string) => {
     cookie: shopper ?? (await createSessionCookie(testDb, "customer")),
     [PUBLIC_ORIGIN_HEADER]: originOf(host),
   };
-  return { id, ...(await shopperAt(headers, id)) };
+  return { id, version, ...(await shopperAt(headers, id)) };
 };
 type Shop = Awaited<ReturnType<typeof open>>;
 
@@ -440,11 +440,14 @@ describe.concurrent("Discounts per store", () => {
       storeTable,
       shop.id,
       () =>
-        stores({ storeId: shop.id }).patch({
-          currency: "GBP",
-          prices: {},
-          shipping: { update: FR_SHIPPING },
-        }),
+        stores({ storeId: shop.id }).patch(
+          {
+            currency: "GBP",
+            prices: {},
+            shipping: { update: FR_SHIPPING },
+          },
+          { headers: { "x-version": shop.version } },
+        ),
       () => checkout(shop, variantId, 3, code.code),
     );
     expect(changed.error).toBeNull();
@@ -455,11 +458,14 @@ describe.concurrent("Discounts per store", () => {
 
   test("a store that changes currency keeps no amount of the old one", async () => {
     const [shop, code] = await Promise.all([open("EUR"), offer(welcome)]);
-    const { error } = await stores({ storeId: shop.id }).patch({
-      currency: "CHF",
-      prices: {},
-      shipping: { update: FR_SHIPPING },
-    });
+    const { error } = await stores({ storeId: shop.id }).patch(
+      {
+        currency: "CHF",
+        prices: {},
+        shipping: { update: FR_SHIPPING },
+      },
+      { headers: { "x-version": shop.version } },
+    );
     expect(error).toBeNull();
     const variantId = await sell([shop]);
     const { data: cart } = await apply(shop, variantId, 3);

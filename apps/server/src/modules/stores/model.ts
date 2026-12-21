@@ -171,6 +171,10 @@ export const storeResult = t.ObjectClosed({
     description:
       "The merchant's own websites, hosted elsewhere, that may read the store's public catalog routes (GET) from a browser once their domain is proven.",
   }),
+  version: t.Integer({
+    description:
+      "Changes with every write: send it back as x-version to update the store.",
+  }),
   createdAt: t.Date(),
   updatedAt: t.Date(),
 });
