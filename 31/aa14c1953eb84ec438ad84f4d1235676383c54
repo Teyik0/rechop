@@ -1,0 +1,101 @@
+.github/workflows/ci.yaml
+  s_2408eb7a09f00c::t_62f72079ee932f 94-97,174-175
+AGENTS.md
+  s_2408eb7a09f00c::t_0d91e9e96bdeb5 3
+apps/landing/biome.jsonc
+  s_2408eb7a09f00c::t_79d79e8b1fd38e 1-15
+apps/landing/bunfig.toml
+  s_2408eb7a09f00c::t_e368ce5fb85bf0 1-3
+apps/landing/furin.config.ts
+  s_2408eb7a09f00c::t_9cf5cdb5ad1ca0 1-9
+apps/landing/package.json
+  s_2408eb7a09f00c::t_73a6c06ae23e1d 1-25
+apps/landing/public/film/rechop-en.vtt
+  s_2408eb7a09f00c::t_21c5809e0521bb 1-109
+apps/landing/public/film/rechop-fr.vtt
+  s_2408eb7a09f00c::t_6382d9c0a3efe4 1-109
+apps/landing/public/fonts/OFL.txt
+  s_2408eb7a09f00c::t_5d8c797f183354 1-93
+apps/landing/public/icon.svg
+  s_2408eb7a09f00c::t_fb79d09cead520 1-12
+apps/landing/src/app/globals.css
+  s_2408eb7a09f00c::t_78ed12899442b8 1-246
+apps/landing/src/app/layout.tsx
+  s_2408eb7a09f00c::t_ad3e48476eb75f 1-29
+apps/landing/src/app/page.tsx
+  s_2408eb7a09f00c::t_8ddb71ecbc0905 1-233
+apps/landing/src/components/assistant.tsx
+  s_2408eb7a09f00c::t_857620e20bc589 1-173
+apps/landing/src/components/buttons.tsx
+  s_2408eb7a09f00c::t_c11bac376e059f 1-26
+apps/landing/src/components/city.tsx
+  s_2408eb7a09f00c::t_88fbb78ee0a16f 1-32
+apps/landing/src/components/film.tsx
+  s_2408eb7a09f00c::t_ae29219abf8b43 1-56
+apps/landing/src/components/logo.tsx
+  s_2408eb7a09f00c::t_b17b933435adad 1-18
+apps/landing/src/components/network.tsx
+  s_2408eb7a09f00c::t_c8217a33323b14 1-261
+apps/landing/src/components/packs.tsx
+  s_2408eb7a09f00c::t_ced4178cd0ea5a 1-128
+apps/landing/src/components/product.tsx
+  s_2408eb7a09f00c::t_e3fa04bcc08049 1-153
+apps/landing/src/components/rush.tsx
+  s_2408eb7a09f00c::t_1f1aac09700dce 1-166
+apps/landing/src/components/site-header.tsx
+  s_2408eb7a09f00c::t_73b44af179d8b0 1-70
+apps/landing/src/components/stock-modes.tsx
+  s_2408eb7a09f00c::t_48b4c70bca8e1c 1-289
+apps/landing/src/components/store-rules.tsx
+  s_2408eb7a09f00c::t_52f838b327a7ca 1-65
+apps/landing/src/components/title.tsx
+  s_2408eb7a09f00c::t_94e1c5fa216f6e 1-41
+apps/landing/src/content/en.ts
+  s_2408eb7a09f00c::t_4104c382b9a618 1-159
+apps/landing/src/content/fr.ts
+  s_2408eb7a09f00c::t_6787fd510a4322 1-166
+apps/landing/src/content/index.ts
+  s_2408eb7a09f00c::t_31ffc708af0a81 1-6
+apps/landing/src/content/model.ts
+  s_2408eb7a09f00c::t_f1bad4ece6949c 1-78
+apps/landing/src/i18n.d.ts
+  s_2408eb7a09f00c::t_da475942a7c869 1-7
+apps/landing/src/iso/geometry.ts
+  s_2408eb7a09f00c::t_9dadf3db476292 1-111
+apps/landing/src/iso/goods.tsx
+  s_2408eb7a09f00c::t_ee741a0b90b5c4 1-116
+apps/landing/src/iso/shop.tsx
+  s_2408eb7a09f00c::t_7091e71990d1b2 1-198
+apps/landing/src/iso/solids.tsx
+  s_2408eb7a09f00c::t_e198b912750e8d 1-70
+apps/landing/src/iso/warehouse.tsx
+  s_2408eb7a09f00c::t_198756d1b94d71 1-170
+apps/landing/src/lib/site.ts
+  s_2408eb7a09f00c::t_fd19b25b884cde 1-11
+apps/landing/src/server.ts
+  s_2408eb7a09f00c::t_4c4b4431a57380 1-43
+apps/landing/tsconfig.json
+  s_2408eb7a09f00c::t_975325685559d4 1-12
+bun.lock
+  s_2408eb7a09f00c::t_affd2b03b54832 54-71,924-925
+knip.json
+  s_2408eb7a09f00c::t_f8d082b2346121 24-27
+tsconfig.json
+  s_2408eb7a09f00c::t_cce4260e563abd 17-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31aa14c1953eb84ec438ad84f4d1235676383c54",
+  "prompts": {},
+  "sessions": {
+    "s_2408eb7a09f00c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "13cfb8cf-1d4a-4403-a4fd-6b93c2de7c1c",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
