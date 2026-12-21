@@ -344,9 +344,6 @@ export const orderService = {
               )
               .orderBy(asc(productVariantTable.id))
               .for("share");
-            await lockPicked(tx, pickedProducts(seen.plans), {
-              memberships: false,
-            });
             const offers = await readCode(
               tx,
               pricing,
@@ -356,6 +353,9 @@ export const orderService = {
             if (offers instanceof Error) {
               return offers;
             }
+            await lockPicked(tx, pickedProducts(seen.plans), {
+              memberships: false,
+            });
             const read = await readLines(
               tx,
               quoteItems,

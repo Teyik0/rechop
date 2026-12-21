@@ -614,7 +614,15 @@ describe.concurrent("Parcels of an order", () => {
 
     await orders({ id: order.id }).status.patch({ status: "REFUNDED" });
     expect(await ids({ ...atFar, status: ["REFUNDED"] })).toEqual([order.id]);
+    expect(await ids(atFar)).toEqual([order.id]);
     expect(await ids({ ...atFar, shipping: ["PREPARED"] })).toEqual([]);
+    const { data: refunded } = await orders.facets.get({ query: atFar });
+    expect(refunded).toMatchObject({
+      status: { PENDING: 0, PAID: 0, REFUNDED: 1 },
+      shipping: none,
+      toPrepare: 0,
+      toShip: 0,
+    });
   });
 
   test("follows the parcel that holds a stock, not the other parcels of its order", async () => {
