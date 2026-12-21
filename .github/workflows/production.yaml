@@ -65,6 +65,39 @@ jobs:
         with:
           command: check production
 
+      # Before the migration too: infra/pack.sh drops an empty setting, and an API without it does not start,
+      # which would leave the running release on a database already migrated.
+      - name: Check the settings the API needs
+        env:
+          &settings
+          DASHBOARD_URL: https://dashboard.${{ vars.DOMAIN }}
+          BETTER_AUTH_URL: https://dashboard.${{ vars.DOMAIN }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          EDGE_PURGE_TOKEN: ${{ secrets.EDGE_PURGE_TOKEN }}
+          EDGE_ZONE_ID: ${{ vars.EDGE_ZONE_ID }}
+          GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }}
+          OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_CONNECT_WEBHOOK_SECRET: ${{ secrets.STRIPE_CONNECT_WEBHOOK_SECRET }}
+          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+        run: |
+          missing=()
+          for name in AXIOM_TOKEN BETTER_AUTH_SECRET BETTER_AUTH_URL DASHBOARD_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
+            RESEND_API_KEY STRIPE_CONNECT_WEBHOOK_SECRET STRIPE_PUBLISHABLE_KEY STRIPE_SECRET_KEY UPLOADTHING_TOKEN; do
+            test -n "${!name}" || missing+=("$name")
+          done
+          if test ${#missing[@]} -gt 0; then
+            echo "::error::Missing in the Production environment: ${missing[*]}"
+            exit 1
+          fi
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
@@ -100,29 +133,11 @@ jobs:
         run: |
           url=$(DATABASE_URL=$OWNER_DATABASE_URL bun load/app-role.ts)
           echo "::add-mask::$url"
-          echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV" # for the release
 
       - name: Pack the release
         run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
-        env:
-          DATABASE_URL: ${{ env.APP_DATABASE_URL }}
-          DASHBOARD_URL: https://dashboard.${{ vars.DOMAIN }}
-          BETTER_AUTH_URL: https://dashboard.${{ vars.DOMAIN }}
-          AI_API_KEY: ${{ secrets.AI_API_KEY }}
-          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
-          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-          EDGE_PURGE_TOKEN: ${{ secrets.EDGE_PURGE_TOKEN }}
-          EDGE_ZONE_ID: ${{ vars.EDGE_ZONE_ID }}
-          GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }}
-          OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          STRIPE_CONNECT_WEBHOOK_SECRET: ${{ secrets.STRIPE_CONNECT_WEBHOOK_SECRET }}
-          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+        env: *settings
 
       - uses: ./.github/actions/server
         env: *server

@@ -10,7 +10,10 @@ export const route = defineRoute("/(dashboard)/payments/")
   .loader(({ headers: { cookie } }) => {
     const payments = (async () => {
       const [account, team] = await Promise.all([
-        api["payment-account"].get({ headers: { cookie } }),
+        api["payment-account"].get({
+          headers: { cookie },
+          query: { refresh: true },
+        }),
         api.organization.team.get({ headers: { cookie } }),
       ]);
       if (account.error && account.error.status !== 404) {

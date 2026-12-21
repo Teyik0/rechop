@@ -20,14 +20,16 @@ export const paymentRouter = new Elysia({
     "/payment-account",
     {
       member: true,
+      query: PaymentModel.getQuery,
       response: { 200: PaymentModel.account },
       mcp: {
         name: "get_payment_account",
         description:
-          "The merchant's Stripe account, read again from Stripe: every store of the merchant takes card payments on it once ACTIVE, and refuses checkout (PAYMENTS_NOT_READY) until then. 404 before an owner opens it on the Payments screen of the dashboard, where only a person can give Stripe what it asks.",
+          "The merchant's Stripe account: every store of the merchant takes card payments on it once ACTIVE, and refuses checkout (PAYMENTS_NOT_READY) until then. 404 before an owner opens it on the Payments screen of the dashboard, where only a person can give Stripe what it asks.",
       },
     },
-    async ({ organizationId }) => await paymentService.get(organizationId),
+    async ({ organizationId, query }) =>
+      await paymentService.get(organizationId, query),
   )
   .post(
     "/payment-account/link",

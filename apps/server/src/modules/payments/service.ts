@@ -10,6 +10,7 @@ import type Stripe from "stripe";
 
 import { stripeEvents } from "../orders/metrics";
 import {
+  CountryNotSupported,
   CountryRequired,
   PaymentAccountDisconnected,
   PaymentAccountNotFound,
@@ -18,23 +19,28 @@ import {
 } from "./errors";
 import type { Owner } from "./helpers/account";
 import {
+  addPaymentAccount,
   openingOf,
   ownAccount,
   refreshPaymentAccount,
   shownAccount,
-  syncPaymentAccount,
 } from "./helpers/account";
 import { settleEvent } from "./helpers/events";
-import { accountLink, openStripeAccount, stateOf } from "./helpers/stripe";
+import {
+  accountLink,
+  openStripeAccount,
+  refusesCountry,
+  stateOf,
+} from "./helpers/stripe";
 import type * as PaymentModel from "./model";
 
 export const paymentService = {
-  async get(organizationId: string) {
+  async get(organizationId: string, { refresh }: PaymentModel.getQuery) {
     const account = await withTenant(organizationId, ownAccount, SNAPSHOT);
     if (!account) {
       return new PaymentAccountNotFound();
     }
-    if (account.status === "DISCONNECTED") {
+    if (!refresh || account.status === "DISCONNECTED") {
       return shownAccount(account);
     }
     try {
@@ -75,9 +81,12 @@ export const paymentService = {
           country,
         });
         await withTenant(organizationId, (tx) =>
-          syncPaymentAccount(tx, opened.id, stateOf(opened)),
+          addPaymentAccount(tx, opened.id, stateOf(opened)),
         );
       } catch (error) {
+        if (refusesCountry(error)) {
+          return new CountryNotSupported();
+        }
         log.error({ message: "Stripe account not opened", error });
         return new StripeAccountUnavailable();
       }

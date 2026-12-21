@@ -18,7 +18,7 @@ import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { UnwrapSchema } from "elysia";
-import type Stripe from "stripe";
+import Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
 import type { discountTable } from "../../drizzle/schema";
@@ -578,11 +578,25 @@ const createStripeMock = async () => {
     }
     const id = known?.id ?? `acct_${crypto.randomUUID()}`;
     accountIds.set(key, { id, params: sent });
+    if (sent.includes('"country":"kp"')) {
+      return Promise.reject(
+        new Stripe.errors.StripeInvalidRequestError({
+          code: "capability_not_available_in_country",
+          message: "Requested capability is not available in your country.",
+          type: "invalid_request_error",
+        }),
+      );
+    }
     return Promise.resolve(accountOf(id));
   }) as never);
-  const readAccount = spyOn(accounts, "retrieve").mockImplementation(((
+  const afterReadAccount = new Map<string, () => Promise<unknown>>();
+  const readAccount = spyOn(accounts, "retrieve").mockImplementation((async (
     id: string,
-  ) => Promise.resolve(accountOf(id))) as never);
+  ) => {
+    const account = accountOf(id);
+    await afterReadAccount.get(id)?.();
+    return account;
+  }) as never);
   const linkAccount = spyOn(accountLinks, "create").mockImplementation(((
     params: Stripe.V2.Core.AccountLinkCreateParams,
   ) =>
@@ -590,6 +604,7 @@ const createStripeMock = async () => {
       url: `https://connect.stripe.com/${params.use_case.type}/${params.account}`,
     })) as never);
   return {
+    afterReadAccount,
     beforeCreate,
     beforeDeleteCoupon,
     beforeExpire,

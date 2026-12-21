@@ -1,6 +1,6 @@
 import { deployment, env } from "@rechop/server/lib/env";
 import { stripeClient } from "@rechop/server/lib/stripe";
-import type Stripe from "stripe";
+import Stripe from "stripe";
 
 import type * as PaymentModel from "../model";
 
@@ -13,7 +13,18 @@ const INCLUDE = ["configuration.merchant", "requirements"] as const;
 
 const back = () => new URL("/payments", env.DASHBOARD_URL).href;
 
-export const openStripeAccount = ({
+const COUNTRY_REFUSALS = new Set([
+  "capability_not_available_for_entity_type_in_country",
+  "capability_not_available_in_country",
+  "cross_border_connected_account_creation_not_allowed",
+  "entity_type_not_supported_in_country",
+]);
+
+export const refusesCountry = (error: unknown) =>
+  error instanceof Stripe.errors.StripeError &&
+  COUNTRY_REFUSALS.has(error.code ?? "");
+
+export function openStripeAccount({
   organizationId,
   name,
   email,
@@ -23,27 +34,31 @@ export const openStripeAccount = ({
   email: string;
   name: string;
   organizationId: string;
-}) =>
-  stripeClient.v2.core.accounts.create(
-    {
-      contact_email: email,
-      display_name: name,
-      identity: { country: country.toLowerCase() },
-      dashboard: "full",
-      defaults: {
-        responsibilities: {
-          fees_collector: "stripe",
-          losses_collector: "stripe",
-        },
+}) {
+  const params = {
+    contact_email: email,
+    display_name: name,
+    identity: { country: country.toLowerCase() },
+    dashboard: "full",
+    defaults: {
+      responsibilities: {
+        fees_collector: "stripe",
+        losses_collector: "stripe",
       },
-      configuration: {
-        merchant: { capabilities: { card_payments: { requested: true } } },
-      },
-      metadata: { organizationId },
-      include: [...INCLUDE],
     },
-    { idempotencyKey: `payment-account:${deployment}:${organizationId}` },
-  );
+    configuration: {
+      merchant: { capabilities: { card_payments: { requested: true } } },
+    },
+    metadata: { organizationId },
+    include: [...INCLUDE],
+  } satisfies Stripe.V2.Core.AccountCreateParams;
+  const sent = new Bun.CryptoHasher("sha256")
+    .update(JSON.stringify(params))
+    .digest("hex");
+  return stripeClient.v2.core.accounts.create(params, {
+    idempotencyKey: `payment-account:${deployment}:${sent}`,
+  });
+}
 
 export const readStripeAccount = (stripeAccountId: string) =>
   stripeClient.v2.core.accounts.retrieve(stripeAccountId, {
@@ -72,7 +87,7 @@ export function stateOf(account: Stripe.V2.Core.Account): AccountState {
   if (card === "active") {
     return { status: "ACTIVE", dueBy };
   }
-  if (card === "rejected") {
+  if (card === "rejected" || card === "unsupported") {
     return { status: "REJECTED", dueBy: null };
   }
   return {

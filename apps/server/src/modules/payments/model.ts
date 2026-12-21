@@ -21,6 +21,16 @@ export const account = t.ObjectClosed({
 });
 export type account = UnwrapSchema<typeof account>;
 
+export const getQuery = t.ObjectClosed({
+  refresh: t.Optional(
+    t.Boolean({
+      description:
+        "Read the account again from Stripe first, instead of the state its last event left.",
+    }),
+  ),
+});
+export type getQuery = UnwrapSchema<typeof getQuery>;
+
 export const linkBody = t.ObjectClosed({
   country: t.Optional(country),
 });

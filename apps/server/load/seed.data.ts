@@ -100,7 +100,7 @@ import {
 } from "../src/modules/orders/helpers/cart";
 import { applicationFeeOf } from "../src/modules/orders/helpers/payee";
 import { splitParcels } from "../src/modules/orders/helpers/split";
-import { syncPaymentAccount } from "../src/modules/payments/helpers/account";
+import { addPaymentAccount } from "../src/modules/payments/helpers/account";
 import {
   openStripeAccount,
   stateOf,
@@ -678,7 +678,7 @@ async function seedPaymentAccount(tx: Tx, organizationId: string) {
     return;
   }
   if (OFFLINE) {
-    await syncPaymentAccount(tx, `acct_seed_${organizationId}`, {
+    await addPaymentAccount(tx, `acct_seed_${organizationId}`, {
       status: "ACTIVE",
       dueBy: null,
     });
@@ -690,7 +690,7 @@ async function seedPaymentAccount(tx: Tx, organizationId: string) {
     email: ADMIN.email,
     country: "FR",
   });
-  await syncPaymentAccount(tx, account.id, stateOf(account));
+  await addPaymentAccount(tx, account.id, stateOf(account));
 }
 
 const readPaymentAccountId = async (tx: Tx) => {

@@ -28,6 +28,19 @@ export class CountryRequired extends HTTPError.id(
   }
 }
 
+export class CountryNotSupported extends HTTPError.id(
+  "COUNTRY_NOT_SUPPORTED",
+  "Unprocessable Content",
+) {
+  readonly field = "country";
+  override readonly detail =
+    "Stripe does not open an account for a business in this country";
+
+  override extension() {
+    return { field: this.field };
+  }
+}
+
 export class PaymentsNotReady extends HTTPError.id(
   "PAYMENTS_NOT_READY",
   "Conflict",

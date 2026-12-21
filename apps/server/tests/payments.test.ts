@@ -43,6 +43,8 @@ await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
 const query = { query: { locale: LOCALE } };
 
+const MORE_THAN_THE_POOL = 25;
+
 const merchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);
   return {
@@ -149,7 +151,9 @@ describe.concurrent("Payment account", () => {
         metadata: { organizationId },
       }),
       {
-        idempotencyKey: `payment-account:${(await import("@rechop/server/lib/env")).deployment}:${organizationId}`,
+        idempotencyKey: expect.stringContaining(
+          `payment-account:${(await import("@rechop/server/lib/env")).deployment}:`,
+        ),
       },
     );
     expect((await payments["payment-account"].get()).data).toEqual({
@@ -173,6 +177,90 @@ describe.concurrent("Payment account", () => {
     });
     expect((await payments["payment-account"].link.post({})).data).toEqual({
       url: `https://connect.stripe.com/account_dashboard/${opened.stripeAccountId}`,
+    });
+  });
+
+  test("a refused country is named, and another one then opens the account", async () => {
+    const { organizationId, payments } = await merchant();
+    const refused = await payments["payment-account"].link.post({
+      country: "KP",
+    });
+    expect(refused.error?.status).toBe(422);
+    expect(refused.error?.value).toMatchObject({
+      code: "COUNTRY_NOT_SUPPORTED",
+    });
+    expect(await accountRow(organizationId)).toBeUndefined();
+    const { error } = await payments["payment-account"].link.post({
+      country: "FR",
+    });
+    expect(error).toBeNull();
+    expect(await accountRow(organizationId)).toBeDefined();
+  });
+
+  test("a slow Stripe holds no connection: another merchant is served while its reads hang", async () => {
+    const [slow, other] = await Promise.all([merchant(), merchant()]);
+    const [slowAccount] = await Promise.all([
+      openPayments(testDb, slow),
+      openPayments(testDb, other),
+    ]);
+    const reads = stripe.readAccount.mock.calls.length;
+    expect((await slow.payments["payment-account"].get()).data).toMatchObject({
+      status: "ACTIVE",
+    });
+    expect(
+      stripe.readAccount.mock.calls
+        .slice(reads)
+        .filter(([id]) => id === slowAccount),
+    ).toEqual([]);
+
+    const hung = Promise.withResolvers<void>();
+    const allReading = Promise.withResolvers<void>();
+    let reading = 0;
+    stripe.afterReadAccount.set(slowAccount, () => {
+      reading += 1;
+      if (reading === MORE_THAN_THE_POOL) {
+        allReading.resolve();
+      }
+      return hung.promise;
+    });
+    const refreshes = Array.from({ length: MORE_THAN_THE_POOL }, () =>
+      slow.payments["payment-account"].get({ query: { refresh: true } }),
+    );
+    await allReading.promise;
+    const { data } = await other.payments["payment-account"].get({
+      query: { refresh: true },
+    });
+    expect(data).toMatchObject({ status: "ACTIVE" });
+    hung.resolve();
+    for (const { error } of await Promise.all(refreshes)) {
+      expect(error).toBeNull();
+    }
+  });
+
+  test("a state read earlier never overwrites one read later", async () => {
+    const owner = await merchant();
+    const stripeAccount = await openPayments(testDb, owner);
+    stripe.cardPayments.set(stripeAccount, "pending");
+    const held = Promise.withResolvers<void>();
+    const arrived = Promise.withResolvers<void>();
+    stripe.afterReadAccount.set(stripeAccount, () => {
+      stripe.afterReadAccount.delete(stripeAccount);
+      arrived.resolve();
+      return held.promise;
+    });
+    const early = owner.payments["payment-account"].get({
+      query: { refresh: true },
+    });
+    await arrived.promise;
+    stripe.cardPayments.set(stripeAccount, "rejected");
+    const late = await owner.payments["payment-account"].get({
+      query: { refresh: true },
+    });
+    expect(late.data).toMatchObject({ status: "REJECTED" });
+    held.resolve();
+    expect((await early).data).toMatchObject({ status: "REJECTED" });
+    expect(await accountRow(owner.organizationId)).toMatchObject({
+      status: "REJECTED",
     });
   });
 

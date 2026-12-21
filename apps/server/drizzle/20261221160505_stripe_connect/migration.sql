@@ -19,6 +19,8 @@ CREATE TABLE "PaymentAccount" (
 	"stripeAccountId" text NOT NULL,
 	"status" "PaymentAccountStatus" DEFAULT 'ACTION_REQUIRED'::"PaymentAccountStatus" NOT NULL,
 	"dueBy" timestamp(3) with time zone,
+	"reads" integer DEFAULT 0 NOT NULL,
+	"syncedRead" integer DEFAULT 0 NOT NULL,
 	"createdAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	"updatedAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );

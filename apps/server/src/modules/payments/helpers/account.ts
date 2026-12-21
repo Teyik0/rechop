@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { withTenant } from "@rechop/server/lib/db";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, lt, ne, sql } from "drizzle-orm";
 
 import {
   memberTable,
@@ -24,38 +24,52 @@ export interface Owner {
   role: string;
 }
 
-export const DISCONNECTED: AccountState = {
-  status: "DISCONNECTED",
-  dueBy: null,
-};
-
-const holdAccount = async (tx: Tx) =>
-  await tx
-    .select({
-      held: sql`pg_advisory_xact_lock(hashtextextended('payment-account:' || ${organizationTable.id}, 0))`,
-    })
-    .from(organizationTable)
-    .where(
-      eq(organizationTable.id, sql`current_setting('app.organization_id')`),
-    );
-
-export async function syncPaymentAccount(
+export async function addPaymentAccount(
   tx: Tx,
   stripeAccountId: string,
   { status, dueBy }: AccountState,
 ) {
-  await holdAccount(tx);
   await tx
     .insert(paymentAccountTable)
     .values({ id: Bun.randomUUIDv7(), stripeAccountId, status, dueBy })
-    .onConflictDoUpdate({
-      target: paymentAccountTable.stripeAccountId,
-      set: { status, dueBy },
-      setWhere:
-        status === "DISCONNECTED"
-          ? undefined
-          : ne(paymentAccountTable.status, "DISCONNECTED"),
-    });
+    .onConflictDoNothing();
+}
+
+async function startRead(tx: Tx, stripeAccountId: string) {
+  const [started] = await tx
+    .update(paymentAccountTable)
+    .set({ reads: sql`${paymentAccountTable.reads} + 1` })
+    .where(eq(paymentAccountTable.stripeAccountId, stripeAccountId))
+    .returning({ read: paymentAccountTable.reads });
+  return started?.read ?? 0;
+}
+
+async function syncPaymentAccount(
+  tx: Tx,
+  stripeAccountId: string,
+  { status, dueBy }: AccountState,
+  read: number,
+) {
+  await tx
+    .update(paymentAccountTable)
+    .set({ status, dueBy, syncedRead: read })
+    .where(
+      and(
+        eq(paymentAccountTable.stripeAccountId, stripeAccountId),
+        ne(paymentAccountTable.status, "DISCONNECTED"),
+        lt(paymentAccountTable.syncedRead, read),
+      ),
+    );
+}
+
+export async function disconnectPaymentAccount(
+  tx: Tx,
+  stripeAccountId: string,
+) {
+  await tx
+    .update(paymentAccountTable)
+    .set({ status: "DISCONNECTED", dueBy: null })
+    .where(eq(paymentAccountTable.stripeAccountId, stripeAccountId));
 }
 
 export async function openingOf(tx: Tx, organizationId: string) {
@@ -110,11 +124,13 @@ export async function refreshPaymentAccount(
   organizationId: string,
   stripeAccountId: string,
 ) {
-  await withTenant(organizationId, async (tx) => {
-    await holdAccount(tx);
-    const state = stateOf(await readStripeAccount(stripeAccountId));
-    await syncPaymentAccount(tx, stripeAccountId, state);
-  });
+  const read = await withTenant(organizationId, (tx) =>
+    startRead(tx, stripeAccountId),
+  );
+  const state = stateOf(await readStripeAccount(stripeAccountId));
+  await withTenant(organizationId, (tx) =>
+    syncPaymentAccount(tx, stripeAccountId, state, read),
+  );
 }
 
 export const shownAccount = ({

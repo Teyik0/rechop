@@ -453,6 +453,38 @@
       "row": {
         "schema": "public",
         "table": "PaymentAccount",
+        "name": "reads",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "PaymentAccount",
+        "name": "syncedRead",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "PaymentAccount",
         "name": "createdAt",
         "type": "timestamp(3) with time zone",
         "typeSchema": null,

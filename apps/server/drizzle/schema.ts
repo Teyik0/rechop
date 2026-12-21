@@ -448,6 +448,8 @@ export const paymentAccountTable = pgTable(
     stripeAccountId: text().notNull(),
     status: paymentAccountStatus().default("ACTION_REQUIRED").notNull(),
     dueBy: timestamp({ precision: 3, withTimezone: true }),
+    reads: integer().default(0).notNull(),
+    syncedRead: integer().default(0).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

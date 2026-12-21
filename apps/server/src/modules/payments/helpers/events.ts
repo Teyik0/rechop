@@ -5,11 +5,7 @@ import { OrderNotFound } from "../../orders/errors";
 import { orderService } from "../../orders/service";
 import { isFullyRefunded, ours } from "../../orders/stripe";
 import type { Payee } from "./account";
-import {
-  DISCONNECTED,
-  refreshPaymentAccount,
-  syncPaymentAccount,
-} from "./account";
+import { disconnectPaymentAccount, refreshPaymentAccount } from "./account";
 
 export async function settleEvent(event: Stripe.Event, payee: Payee) {
   switch (event.type) {
@@ -18,7 +14,7 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
       return;
     case "account.application.deauthorized":
       await withTenant(payee.organizationId, (tx) =>
-        syncPaymentAccount(tx, payee.stripeAccountId, DISCONNECTED),
+        disconnectPaymentAccount(tx, payee.stripeAccountId),
       );
       await orderService.cancelDisconnected(payee);
       return;
