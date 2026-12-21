@@ -1,33 +1,34 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import { txtRecords } from "@rechop/server/lib/dns";
 import { storeOfHost } from "@rechop/server/lib/hosts";
-import { eq } from "drizzle-orm";
+import { forgetSites } from "@rechop/server/lib/hosts/sites";
+import { and, eq } from "drizzle-orm";
 import { status } from "elysia";
 
-import { storeLocaleTable, storeTable } from "../../../drizzle/schema";
+import { storeSiteTable, storeTable } from "../../../drizzle/schema";
 import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
-import {
-  firstPool,
-  lockPool,
-  unknownPools,
-} from "../locations/helpers/queries";
+import { lockPool, unknownPools } from "../locations/helpers/queries";
 import { storePricing } from "../price-lists/helpers/queries";
 import {
   fillShelves,
   lockReshelved,
-  lockShelves,
   openShelf,
 } from "../products/helpers/shelf-fill";
 import {
+  DnsUnavailable,
+  SiteNotFound,
+  SiteNotProven,
+  SiteTaken,
   StoreCurrencyMismatch,
   StoreHandleReserved,
   StoreHandleTaken,
-  StoreLocaleOffline,
   StoreNotFound,
   StoreProductUnknown,
 } from "./errors";
 import { unknownProducts, writeAssortment } from "./helpers/assortment-writes";
+import { createStore } from "./helpers/create";
 import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
 import {
   dropPriceList,
@@ -51,6 +52,13 @@ import {
   ratesOf,
   readRates,
 } from "./helpers/shipping";
+import {
+  claimSites,
+  planStoreSites,
+  proveSite,
+  removeSites,
+} from "./helpers/site-writes";
+import { proofOf } from "./helpers/sites";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -72,70 +80,14 @@ export const storeService = {
 
   async post({
     organizationId,
-    name,
-    handle,
-    locales,
-    defaultLocale,
-    currency,
-    prices,
-    assortment,
-    stockPoolId,
-    shipping = [],
+    ...input
   }: StoreModel.postBody & { organizationId: string }) {
     const store = await settleCopy(
       catchConstraints(
         [StoreHandleTaken, StoreHandleReserved, StoreCurrencyMismatch],
-        withTenant(organizationId, async (tx) => {
-          const live = await lockLiveLocales(tx);
-          const offline = locales.filter((code) => !live.has(code));
-          if (offline.length > 0) {
-            return new StoreLocaleOffline("locales", offline);
-          }
-          const id = Bun.randomUUIDv7();
-          const plan = prices ?? {};
-          const { source } = await lockPricedStore(tx, id, plan);
-          const [problem] = pricesProblems(currency, undefined, plan, source);
-          if (problem) {
-            return problem;
-          }
-          const lists = await lockPrices(tx, undefined, plan, source);
-          const pool = stockPoolId
-            ? await lockPool(tx, stockPoolId)
-            : await firstPool(tx);
-          if (pool instanceof Error) {
-            return pool;
-          }
-          if (lists.target) {
-            await lockShelves(tx, [
-              { stockPoolId: pool, priceListId: lists.target },
-            ]);
-          }
-          const placed = await placePrices(tx, currency, lists);
-          if (placed instanceof Error) {
-            return placed;
-          }
-          const { priceListId, unpriced } = placed;
-          await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
-          await tx.insert(storeTable).values({
-            id,
-            name,
-            handle,
-            priceListId,
-            currency,
-            assortment: assortment ?? "ALL",
-            stockPoolId: pool,
-          });
-          await tx.insert(storeLocaleTable).values(
-            locales.map((locale) => ({
-              storeId: id,
-              locale,
-              isDefault: locale === defaultLocale,
-            })),
-          );
-          await addRates(tx, id, currency, shipping);
-          const created = await readStore(tx, organizationId, id);
-          return created as StoreModel.storeResult;
-        }),
+        withTenant(organizationId, (tx) =>
+          createStore(tx, organizationId, input),
+        ),
       ),
     );
     if (store instanceof Error) {
@@ -157,6 +109,7 @@ export const storeService = {
     stockPoolId,
     products = {},
     shipping = {},
+    sites = {},
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
     const outcome = await settleCopy(
@@ -180,15 +133,18 @@ export const storeService = {
             shipping,
             sold !== store.currency,
           );
+          const sitePlan = await planStoreSites(tx, storeId, sites);
           const problem = patchProblem([
             ...pricesProblems(sold, store, prices, source),
             ...rates.problems,
+            ...sitePlan.problems,
             ...problems,
             ...(await unknownPools(tx, stockPoolId)),
             ...(await unknownProducts(tx, products)),
           ]);
-          if (problem) {
-            return problem;
+          const refused = problem ?? sitePlan.overLimit;
+          if (refused) {
+            return refused;
           }
           const lists = await lockPrices(tx, store, prices, source);
           const pool = await lockPool(tx, stockPoolId ?? store.stockPoolId);
@@ -222,6 +178,7 @@ export const storeService = {
             reshelved ||
             rates.replaced.length + rates.written.length > 0 ||
             sold !== store.currency;
+
           await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
           await dropRates(tx, storeId, rates.replaced);
           if (changed) {
@@ -237,6 +194,8 @@ export const storeService = {
               .where(eq(storeTable.id, storeId));
           }
           await addRates(tx, storeId, sold, rates.written);
+          await removeSites(tx, storeId, sitePlan.dropped);
+          await claimSites(tx, storeId, sitePlan.claimed);
           if (released) {
             await dropPriceList(tx, released);
           }
@@ -254,6 +213,7 @@ export const storeService = {
     if (outcome instanceof Error) {
       return outcome;
     }
+    forgetSites([storeId]);
     const { changed, reshelved, resold, removed, store } = outcome;
     if (changed) {
       const pages = [tag.store(storeId)];
@@ -299,5 +259,50 @@ export const storeService = {
       },
       SNAPSHOT,
     );
+  },
+
+  async verifySite({
+    organizationId,
+    storeId,
+    host,
+  }: StoreModel.siteParams & { organizationId: string }) {
+    const [site] = await withTenant(organizationId, (tx) =>
+      tx
+        .select({ verifiedAt: storeSiteTable.verifiedAt })
+        .from(storeSiteTable)
+        .where(
+          and(
+            eq(storeSiteTable.storeId, storeId),
+            eq(storeSiteTable.host, host),
+          ),
+        ),
+    );
+    if (!site) {
+      return new SiteNotFound();
+    }
+    if (!site.verifiedAt) {
+      const proof = proofOf(organizationId, host);
+      let found: string[];
+      try {
+        found = await txtRecords(proof.name);
+      } catch {
+        return new DnsUnavailable();
+      }
+      if (!found.includes(proof.value)) {
+        return new SiteNotProven(proof);
+      }
+      const proven = await catchConstraints(
+        [SiteTaken],
+        withTenant(organizationId, (tx) => proveSite(tx, storeId, host)),
+      );
+      if (proven instanceof Error) {
+        return proven;
+      }
+      if (!proven) {
+        return new SiteNotFound();
+      }
+      forgetSites([storeId, ...proven]);
+    }
+    return await this.get({ organizationId, storeId });
   },
 };

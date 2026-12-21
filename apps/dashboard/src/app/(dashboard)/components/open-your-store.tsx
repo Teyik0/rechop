@@ -1,0 +1,100 @@
+import { Badge } from "@rechop/ui/components/badge";
+import { Link } from "@teyik0/furin/link";
+import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { Panel } from "../../../components/panel";
+import { ROW_LINK } from "../../../components/row-link";
+import { ROW } from "../constants";
+
+export interface setupState {
+  hasProduct: boolean;
+  priced: boolean;
+  ships: boolean;
+}
+
+export const setupDone = ({ hasProduct, priced, ships }: setupState) =>
+  hasProduct && priced && ships;
+
+function Step({
+  children,
+  done,
+  hint,
+  soon = false,
+}: {
+  children: ReactNode;
+  done?: boolean;
+  hint: ReactNode;
+  soon?: boolean;
+}) {
+  return (
+    <li className={`${ROW} py-3 ${soon ? "opacity-60" : ""}`}>
+      <span
+        className={`grid size-6 shrink-0 place-items-center rounded-full border ${done ? "bg-primary border-primary text-primary-foreground" : ""}`}
+      >
+        {done ? <CheckIcon aria-hidden="true" className="size-3.5" /> : null}
+      </span>
+      <div className="min-w-0 flex-1 text-sm">
+        <span className={done ? "text-muted-foreground line-through" : ""}>
+          {children}
+        </span>
+        <span className="text-muted-foreground block text-xs">{hint}</span>
+      </div>
+      {soon ? (
+        <Badge variant="secondary">Soon</Badge>
+      ) : (
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="text-muted-foreground size-4"
+        />
+      )}
+      <span className="sr-only">{done ? "Done" : "To do"}</span>
+    </li>
+  );
+}
+
+export function OpenYourStore({ hasProduct, priced, ships }: setupState) {
+  return (
+    <Panel title="Open Your Store">
+      <ol className="divide-y">
+        <Step done={hasProduct} hint="Its name, photos and variants.">
+          <Link className={ROW_LINK} to="/products/new">
+            Add a product
+          </Link>
+        </Step>
+        <Step done={priced} hint="Set what it costs in your store.">
+          <Link className={ROW_LINK} to="/products">
+            Price it in your store
+          </Link>
+        </Step>
+        <Step done={ships} hint="One flat rate per country you ship to.">
+          <Link className={ROW_LINK} to="/shipping">
+            Add a shipping rate
+          </Link>
+        </Step>
+        <Step hint="Get paid for your orders." soon>
+          Turn on payments
+        </Step>
+        <Step
+          hint={
+            <>
+              Sell on your own site, like{" "}
+              <a
+                className="relative z-10 underline underline-offset-4"
+                href="https://spice-world.rechop.app"
+                rel="noopener"
+                target="_blank"
+              >
+                Spice World
+              </a>
+              .
+            </>
+          }
+          soon
+        >
+          Connect your site
+        </Step>
+      </ol>
+    </Panel>
+  );
+}

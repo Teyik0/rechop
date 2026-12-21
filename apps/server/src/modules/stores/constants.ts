@@ -2,11 +2,24 @@ const LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
 
 export const STORE_HANDLE = new RegExp(`^${LABEL}$`, "u");
 
-export const RESERVED_HANDLES = ["api", "app", "dashboard", "www"] as const;
+export const RESERVED_HANDLES = [
+  "api",
+  "app",
+  "dashboard",
+  "shop",
+  "ssh",
+  "www",
+] as const;
+
+export const PREVIEW_MARK = "-pr-";
 
 export const MAX_STORE_NAME = 100;
 
 export const HOST_TTL_MS = 30_000;
+
+export const MAX_STORE_SITES = 10;
+
+export const PROOF_LABEL = "_rechop";
 
 const PORT =
   "(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?";

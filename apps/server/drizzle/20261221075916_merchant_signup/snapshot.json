@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b702c963-167a-41fc-9f93-8f043101faa0",
+  "prevIds": [
+    "952263fc-223b-49e8-8112-e3765b643c41"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Store"
+      ],
+      "writes": [
+        "s|ck|public.Store.Store_handle_check"
+      ],
+      "reads": [
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Store.handle",
+        "e|col|public.Store.handle"
+      ],
+      "sqlHash": "667617cd8ead02d4"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"Store\",\"Store_handle_check\"]",
+      "set": {
+        "value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and \"handle\" not in ('api', 'app', 'dashboard', 'shop', 'ssh', 'www') and position('-pr-' in \"handle\") = 0"
+      }
+    }
+  ]
+}

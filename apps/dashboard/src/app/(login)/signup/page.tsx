@@ -1,0 +1,62 @@
+import { FieldSeparator } from "@rechop/ui/components/field";
+import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
+import { SignUpForm } from "@rechop/ui/components/sign-up-form";
+import { defineRoute } from "@teyik0/furin";
+import { Link, useRouter } from "@teyik0/furin/link";
+
+import { AuthHeading } from "../../../components/auth-heading";
+import { authClient } from "../../../lib/api";
+import { WELCOME_PATH } from "./constants";
+
+export const route = defineRoute("/(login)/signup/")
+  .config({ mode: "ssg" })
+  .head(() => ({ meta: [{ title: "Open Your Store — Rechop" }] }))
+  .page(() => <SignUp />);
+
+function SignUp() {
+  const { navigate } = useRouter();
+  return (
+    <>
+      <AuthHeading title="Open your store">
+        Create your account, then name your store.
+      </AuthHeading>
+      <GoogleSignInForm
+        action={async () => {
+          const { error } = await authClient.signIn.social({
+            provider: "google",
+            callbackURL: `${window.location.origin}${WELCOME_PATH}`,
+            errorCallbackURL: `${window.location.origin}/signup`,
+          });
+          return error
+            ? error.message || "Google sign-in failed. Try again."
+            : undefined;
+        }}
+      />
+      <FieldSeparator>Or</FieldSeparator>
+      <SignUpForm
+        action={async ({ email, name, password }) => {
+          const { error } = await authClient.signUp.email({
+            email,
+            name,
+            password,
+            callbackURL: `${window.location.origin}${WELCOME_PATH}`,
+          });
+          if (error) {
+            return error.message ?? "Couldn’t create the account. Try again.";
+          }
+          await navigate({ to: "/signup/verification", search: { email } });
+        }}
+        submitLabel="Create Account"
+      />
+      <p className="text-muted-foreground text-sm">
+        Already have an account?{" "}
+        <Link
+          className="hover:text-foreground underline underline-offset-4"
+          to="/signin"
+        >
+          Sign in
+        </Link>
+      </p>
+    </>
+  );
+}

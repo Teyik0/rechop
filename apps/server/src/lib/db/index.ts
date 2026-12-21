@@ -47,6 +47,13 @@ export async function storeShop(storeId: string) {
   return store;
 }
 
+export async function storeHandleFree(handle: string) {
+  const [row] = await db.execute<{ free: boolean }>(
+    sql`select store_handle_free(${handle}) as free`,
+  );
+  return row?.free === true;
+}
+
 export async function referencedImageKeys(keys: string[]) {
   const rows = await db.execute<{ key: string }>(
     sql`select referenced_image_keys as key from referenced_image_keys(${pgArray(keys)}::text[])`,
@@ -74,6 +81,13 @@ export async function hostStore(host: string) {
     organizationId: string;
   }>(sql`select * from host_store(${host})`);
   return store;
+}
+
+export async function isStoreSite(storeId: string, host: string) {
+  const [site] = await db.execute<{ proven: boolean }>(
+    sql`select store_site(${storeId}, ${host}) as proven`,
+  );
+  return site?.proven === true;
 }
 
 export const rowColumn = <TColumn extends AnyColumn>(

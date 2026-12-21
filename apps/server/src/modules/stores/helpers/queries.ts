@@ -1,15 +1,17 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { storeShop } from "@rechop/server/lib/db";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import {
   storeDomainTable,
   storeLocaleTable,
   storeProductTable,
+  storeSiteTable,
   storeTable,
 } from "../../../../drizzle/schema";
 import type * as StoreModel from "../model";
 import { ratesOf, readRates } from "./shipping";
+import { proofOf } from "./sites";
 
 const storeColumns = {
   id: storeTable.id,
@@ -64,7 +66,7 @@ export async function readStores(
   if (ids.length === 0) {
     return [];
   }
-  const [rates, locales, domains] = await Promise.all([
+  const [rates, locales, domains, sites] = await Promise.all([
     readRates(tx, ids),
     tx
       .select({
@@ -83,6 +85,15 @@ export async function readStores(
       .from(storeDomainTable)
       .where(inArray(storeDomainTable.storeId, ids))
       .orderBy(asc(storeDomainTable.host)),
+    tx
+      .select({
+        storeId: storeSiteTable.storeId,
+        host: storeSiteTable.host,
+        verified: sql<boolean>`${storeSiteTable.verifiedAt} is not null`,
+      })
+      .from(storeSiteTable)
+      .where(inArray(storeSiteTable.storeId, ids))
+      .orderBy(asc(storeSiteTable.host)),
   ]);
   const sharing = await tx
     .select({ id: storeTable.id, priceListId: storeTable.priceListId })
@@ -105,6 +116,17 @@ export async function readStores(
     shipping: ratesOf(rates, store.id),
     domains: domains.flatMap(({ storeId: owner, host }) =>
       owner === store.id ? [host] : [],
+    ),
+    sites: sites.flatMap(({ storeId: owner, host, verified }) =>
+      owner === store.id
+        ? [
+            {
+              host,
+              verified,
+              proof: verified ? null : proofOf(organizationId, host),
+            },
+          ]
+        : [],
     ),
   }));
 }

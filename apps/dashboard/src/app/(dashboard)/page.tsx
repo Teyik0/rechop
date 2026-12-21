@@ -28,6 +28,8 @@ import {
   formatStock,
   stockAlert,
 } from "../../lib/format";
+import type { setupState } from "./components/open-your-store";
+import { OpenYourStore, setupDone } from "./components/open-your-store";
 import type { revenueByPeriod } from "./components/revenue";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
 import {
@@ -116,7 +118,44 @@ export const route = defineRoute("/(dashboard)/")
       return data;
     })();
 
+    const setup = (async (): Promise<setupState> => {
+      const [stores, products] = await Promise.all([
+        api.stores.get({ headers: { cookie } }),
+        api.products.count.get({ query: {}, headers: { cookie } }),
+      ]);
+      if (stores.error) {
+        throw stores.error;
+      }
+      if (products.error) {
+        throw products.error;
+      }
+      const hasProduct = products.data > 0;
+      const cheapest = hasProduct
+        ? await Promise.all(
+            stores.data.map(({ id, locales }) =>
+              api.products.get({
+                query: {
+                  locale: locales[0]?.code ?? "en",
+                  storeId: id,
+                  sortBy: "priceMin",
+                  take: 1,
+                },
+                headers: { cookie },
+              }),
+            ),
+          )
+        : [];
+      return {
+        hasProduct,
+        priced: cheapest.some(
+          ({ data }) => typeof data?.[0]?.priceMin === "number",
+        ),
+        ships: stores.data.some(({ shipping }) => shipping.length > 0),
+      };
+    })();
+
     return defer({
+      setup,
       orders,
       stocks,
       users,
@@ -126,71 +165,86 @@ export const route = defineRoute("/(dashboard)/")
     });
   })
   .head(() => ({ meta: [{ title: "Dashboard — Rechop" }] }))
-  .page(({ lowStock, orders, recentOrders, revenue, stocks, user, users }) => (
-    <Page title="Dashboard">
-      <Greeting name={user.name} orders={orders} />
+  .page(
+    ({
+      lowStock,
+      orders,
+      recentOrders,
+      revenue,
+      setup,
+      stocks,
+      user,
+      users,
+    }) => (
+      <Page title="Dashboard">
+        <Greeting name={user.name} orders={orders} />
 
-      <Await
-        errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
-        fallback={<Skeleton className="h-[74px] rounded-xl" />}
-        resolve={revenue}
-      >
-        {(periods) => (
-          <Await
-            errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
-            fallback={<Skeleton className="h-[74px] rounded-xl" />}
-            resolve={users}
-          >
-            {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
-          </Await>
-        )}
-      </Await>
+        <Await errorElement={null} fallback={null} resolve={setup}>
+          {(state) => (setupDone(state) ? null : <OpenYourStore {...state} />)}
+        </Await>
 
-      <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Await
-          errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
-          fallback={<Skeleton className="h-96 rounded-xl" />}
+          errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+          fallback={<Skeleton className="h-[74px] rounded-xl" />}
           resolve={revenue}
         >
-          {(periods) => <RevenuePanel revenue={periods} />}
-        </Await>
-        <Await
-          errorElement={<Quiet>We couldn’t load what needs attention.</Quiet>}
-          fallback={<Skeleton className="h-96 rounded-xl" />}
-          resolve={orders}
-        >
-          {(ordersFacets) => (
+          {(periods) => (
             <Await
-              errorElement={
-                <Quiet>We couldn’t load what needs attention.</Quiet>
-              }
-              fallback={<Skeleton className="h-96 rounded-xl" />}
-              resolve={stocks}
+              errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+              fallback={<Skeleton className="h-[74px] rounded-xl" />}
+              resolve={users}
             >
-              {(stocksFacets) => (
-                <NeedsAttention orders={ordersFacets} stocks={stocksFacets} />
-              )}
+              {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
             </Await>
           )}
         </Await>
-      </div>
 
-      <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Await
-          fallback={<Skeleton className="h-80 rounded-xl" />}
-          resolve={recentOrders}
-        >
-          {() => <RecentOrders />}
-        </Await>
-        <Await
-          fallback={<Skeleton className="h-80 rounded-xl" />}
-          resolve={lowStock}
-        >
-          {() => <LowStock />}
-        </Await>
-      </div>
-    </Page>
-  ));
+        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Await
+            errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
+            fallback={<Skeleton className="h-96 rounded-xl" />}
+            resolve={revenue}
+          >
+            {(periods) => <RevenuePanel revenue={periods} />}
+          </Await>
+          <Await
+            errorElement={<Quiet>We couldn’t load what needs attention.</Quiet>}
+            fallback={<Skeleton className="h-96 rounded-xl" />}
+            resolve={orders}
+          >
+            {(ordersFacets) => (
+              <Await
+                errorElement={
+                  <Quiet>We couldn’t load what needs attention.</Quiet>
+                }
+                fallback={<Skeleton className="h-96 rounded-xl" />}
+                resolve={stocks}
+              >
+                {(stocksFacets) => (
+                  <NeedsAttention orders={ordersFacets} stocks={stocksFacets} />
+                )}
+              </Await>
+            )}
+          </Await>
+        </div>
+
+        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Await
+            fallback={<Skeleton className="h-80 rounded-xl" />}
+            resolve={recentOrders}
+          >
+            {() => <RecentOrders />}
+          </Await>
+          <Await
+            fallback={<Skeleton className="h-80 rounded-xl" />}
+            resolve={lowStock}
+          >
+            {() => <LowStock />}
+          </Await>
+        </div>
+      </Page>
+    ),
+  );
 
 function Greeting({
   name,

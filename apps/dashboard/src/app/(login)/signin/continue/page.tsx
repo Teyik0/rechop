@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { AuthHeading } from "../../../../components/auth-heading";
-import { requireMember } from "../../../../lib/api";
+import { landingPath } from "../../../../lib/api";
 
 export const route = defineRoute("/(login)/signin/continue/")
   .config({ mode: "ssg" })
@@ -18,12 +18,12 @@ function Continue() {
   useEffect(() => {
     const check = async () => {
       try {
-        const failure = await requireMember();
-        if (failure) {
-          setDenied(failure);
+        const landing = await landingPath();
+        if ("error" in landing) {
+          setDenied(landing.error);
           return;
         }
-        await navigate({ to: "/", replace: true });
+        await navigate({ to: landing.path, replace: true });
       } catch {
         setDenied("We couldn’t check your account. Sign in again.");
       }

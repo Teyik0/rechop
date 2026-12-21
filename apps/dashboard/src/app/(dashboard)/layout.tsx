@@ -28,7 +28,10 @@ export const route = defineRoute("/(dashboard)")
     const organization = organizations?.find(
       ({ id }) => id === session?.session.activeOrganizationId,
     );
-    if (!(session && organizations?.length)) {
+    if (organizations?.length === 0) {
+      throw redirect("/welcome");
+    }
+    if (!(session && organizations)) {
       throw redirect("/signin");
     }
     if (!organization) {

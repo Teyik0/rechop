@@ -2,6 +2,8 @@ import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
 import type { languageCode } from "../locales/model";
+import { MAX_STORE_SITES } from "./constants";
+import type * as StoreModel from "./model";
 import type { country } from "./model";
 
 const quoted = (values: string[]) =>
@@ -177,4 +179,58 @@ export class StorePricesSellPublished extends HTTPError.id(
   override extension() {
     return { count: this.count, ids: this.ids };
   }
+}
+
+export class SiteNotAllowed extends unresolved("SITE_NOT_ALLOWED") {
+  constructor(hosts: string[]) {
+    super(
+      "sites",
+      `${quoted(hosts)} cannot be a merchant's site: send a public domain without a port, such as shop.example.com, outside the platform's.`,
+      { ids: hosts },
+    );
+  }
+}
+
+export class StoreSiteLimit extends HTTPError.id(
+  "STORE_SITE_LIMIT",
+  "Conflict",
+) {
+  override readonly detail = `A store has at most ${MAX_STORE_SITES} sites: remove one first.`;
+}
+
+export class SiteNotFound extends HTTPError.id("SITE_NOT_FOUND", "Not Found") {
+  override readonly detail =
+    "This store has no such site: add it with update_store first.";
+}
+
+export class SiteNotProven extends HTTPError.id(
+  "SITE_NOT_PROVEN",
+  "Unprocessable Content",
+) {
+  readonly proof: StoreModel.siteProof;
+
+  constructor(proof: StoreModel.siteProof) {
+    super(
+      `The TXT record that proves this domain is not visible yet: add a TXT record named ${proof.name} with the value ${proof.value} at the domain's DNS host, then verify again. A DNS change can take up to an hour to show.`,
+    );
+    this.proof = proof;
+  }
+
+  override extension() {
+    return { proof: this.proof };
+  }
+}
+
+export class SiteTaken extends HTTPError.id("SITE_TAKEN", "Conflict") {
+  static readonly constraints = ["23505:StoreSite_host_key"];
+  override readonly detail =
+    "Another store proved this domain at the same time: verify again.";
+}
+
+export class DnsUnavailable extends HTTPError.id(
+  "DNS_UNAVAILABLE",
+  "Service Unavailable",
+) {
+  override readonly detail =
+    "Public DNS could not be read to verify this domain: try again in a minute.";
 }

@@ -21,3 +21,19 @@ export class InvitationNotFound extends HTTPError.id(
 ) {
   override readonly detail = "This invitation no longer works";
 }
+
+export class AlreadyMerchant extends HTTPError.id(
+  "ALREADY_MERCHANT",
+  "Conflict",
+) {
+  override readonly detail =
+    "This account already belongs to a team: one per account";
+}
+
+export class SignInConfirmationRequired extends HTTPError.id(
+  "SIGN_IN_CONFIRMATION_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail =
+    "Sign in with your password or a passkey before opening a store";
+}

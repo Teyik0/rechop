@@ -237,6 +237,7 @@ describe.concurrent("MCP", () => {
       "update_product",
       "update_products",
       "update_store",
+      "verify_store_site",
     ]);
     expect(tools.get("delete_product")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: true },
@@ -251,6 +252,10 @@ describe.concurrent("MCP", () => {
     expect(tools.get("delete_discount_code")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: true },
       inputSchema: { required: ["id", "codeId"] },
+    });
+    expect(tools.get("verify_store_site")).toMatchObject({
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      inputSchema: { required: ["storeId", "host"] },
     });
     expect(tools.get("get_order")).toMatchObject({
       annotations: { readOnlyHint: true, destructiveHint: false },

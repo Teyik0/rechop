@@ -36,6 +36,7 @@ import {
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
   NUMERIC_HOST,
+  PREVIEW_MARK,
   RESERVED_HANDLES,
   STORE_HANDLE,
   STORE_HOST,
@@ -1731,7 +1732,7 @@ export const storeTable = pgTable(
       "Store_handle_check",
       sql`${table.handle} ~ ${sql.raw(`'${STORE_HANDLE.source}'`)} and ${table.handle} not in (${sql.raw(
         RESERVED_HANDLES.map((handle) => `'${handle}'`).join(", "),
-      )})`,
+      )}) and position(${sql.raw(`'${PREVIEW_MARK}'`)} in ${table.handle}) = 0`,
     ),
     check(
       "Store_name_check",
@@ -1978,6 +1979,36 @@ export const storeDomainTable = pgTable(
     check(
       "StoreDomain_host_canonical",
       sql`${table.host} !~ ${sql.raw(`'^${LOOPBACK_NAME}:80$'`)} and (${table.host} !~ ':443$' or ${table.host} ~ ${sql.raw(`'^${LOOPBACK_NAME}:'`)}) and (${table.host} !~ ${sql.raw(`'${NUMERIC_HOST}'`)} or ${table.host} ~ ${sql.raw(`'${LOOPBACK_IP}'`)})`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const storeSiteTable = pgTable(
+  "StoreSite",
+  {
+    storeId: uuid().notNull(),
+    host: text().notNull(),
+    organizationId: tenant(),
+    verifiedAt: timestamp({ precision: 3, withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.storeId, table.host],
+      name: "StoreSite_pkey",
+    }),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "StoreSite_storeId_fkey",
+    }).onDelete("cascade"),
+    uniqueIndex("StoreSite_host_key")
+      .on(table.host)
+      .where(sql`${table.verifiedAt} is not null`),
+    check(
+      "StoreSite_host_check",
+      sql`${table.host} ~ ${sql.raw(`'${STORE_HOST.source}'`)} and char_length(${table.host}) <= ${sql.raw(String(MAX_HOST_LENGTH))}`,
     ),
     tenantRows(table),
   ],

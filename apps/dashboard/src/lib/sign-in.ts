@@ -1,6 +1,6 @@
 import type { Router } from "@teyik0/furin/link";
 
-import { requireMember } from "./api";
+import { landingPath } from "./api";
 
 export const INVITATION_PATH = "/invitation/";
 
@@ -40,9 +40,9 @@ export const finishSignIn = async (
     await navigateTo(navigate, data.url);
     return;
   }
-  const denied = await requireMember();
-  if (denied) {
-    return denied;
+  const landing = await landingPath();
+  if ("error" in landing) {
+    return landing.error;
   }
-  await navigate("/");
+  await navigate(landing.path);
 };
