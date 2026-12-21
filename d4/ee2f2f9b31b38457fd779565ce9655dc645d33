@@ -1,0 +1,21 @@
+apps/server/drizzle/20261221075916_merchant_signup/snapshot.json
+  s_43130040e6a219::t_8d44d7269182fc 1-38
+apps/server/drizzle/20261221075916_merchant_signup/migration.sql
+  s_43130040e6a219::t_a0ebe91e0cdc3e 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4ee2f2f9b31b38457fd779565ce9655dc645d33",
+  "prompts": {},
+  "sessions": {
+    "s_43130040e6a219": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc89a93e-1964-4a62-8627-d9b052715a9b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
