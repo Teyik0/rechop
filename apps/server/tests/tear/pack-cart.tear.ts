@@ -41,7 +41,7 @@ interface Snap {
   bLeft: number;
   carts: { total: number; blocked: boolean; lines: CartLine[] }[];
   drifts: Record<string, string>;
-  orders: Placed["id"][][];
+  orders: { id: string; status: OrderModel.shopperOrder["status"] }[][];
   prices: number[];
   slot: string;
   surcharges: number[];
@@ -177,7 +177,9 @@ const observeOn = async (app: App): Promise<Snap> => {
     }),
     orders: orders.map(({ data, error }) => {
       assert(data, "read-orders", JSON.stringify(error?.value));
-      return data.map(({ id }) => id).toSorted();
+      return data
+        .map(({ id, status }) => ({ id, status }))
+        .toSorted((x, y) => x.id.localeCompare(y.id));
     }),
     drifts: await readDrifts(app.baseline),
   };
@@ -299,8 +301,15 @@ const checkCarts = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     const placed = Object.values(w.state.placed).filter(
       ({ storeId }) => storeId === w.apps.packs.shops[shop].id,
     );
-    expect(s.orders[shop], "orders-in-their-store").toEqual(
-      placed.map(({ id }) => id).toSorted(),
+    const listed = s.orders[shop] ?? [];
+    expect(
+      listed.map(({ id }) => id),
+      "orders-in-their-store",
+    ).toEqual(placed.map(({ id }) => id).toSorted());
+    assert(
+      !listed.length || listed.some(({ status }) => status === "PENDING"),
+      "replaced-only-by-another-order",
+      JSON.stringify(listed),
     );
     const adds = round.filter((r) => r.shop === shop && r.op === "add");
     for (const b of before ? [0, 1, 2] : []) {
@@ -379,7 +388,10 @@ export const lastPicks = test<Act, State, Hosts>({
   check(w) {
     const { round, before } = checkCarts(w);
     const s = w.snapshots.packs;
-    const held = needOf(Object.values(w.state.placed).flatMap((o) => o.lines));
+    const pending = s.orders.flat().filter((o) => o.status === "PENDING");
+    const held = needOf(
+      pending.flatMap(({ id }) => w.state.placed[id]?.lines ?? []),
+    );
     expect(s.bLeft, "pick-held-by-orders").toEqual(B_STOCK - held);
     const left = before?.bLeft ?? 0;
     const fresh = (shop: Shop) => before?.orders[shop]?.length === 0;
