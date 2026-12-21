@@ -7,7 +7,9 @@ import { ordersRouter } from "@rechop/server/modules/orders";
 import { APPLICATION_FEE_BPS } from "@rechop/server/modules/orders/constants";
 import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
+import { eq, sql } from "drizzle-orm";
 
+import { inventoryTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createMember,
@@ -31,12 +33,14 @@ import {
   ownStock,
   payOrder,
   randomLowerString,
+  runBlocked,
   sendStripeEvent,
   sessionOf,
   shippingAddress,
   stockOf,
   stripeAccountOf,
   translated,
+  waitFor,
 } from "./utils/helper";
 import { serveDomains } from "./utils/stores";
 
@@ -710,6 +714,58 @@ describe.concurrent("One unpaid order per customer and store", () => {
       }),
     );
     expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
+  test("of two checkouts waiting for the last unit, the refused one settles the other, already paid", async () => {
+    const variant = await createTestVariant(testDb, { stock: 1 });
+    const shopper = await filledShopper(variant.id);
+    const { inventoryId } = variant;
+    const both = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: inventoryTable.id })
+          .from(inventoryTable)
+          .where(eq(inventoryTable.id, inventoryId))
+          .for("update"),
+      () =>
+        Promise.all([
+          shopper.checkout.post({ shippingAddress }, query),
+          shopper.checkout.post({ shippingAddress }, query),
+        ]),
+      async (tx) => {
+        const [holder] = await tx.execute<{ pid: number }>(
+          sql`select pg_backend_pid() as pid`,
+        );
+        await waitFor(async () => {
+          const waiting = await testDb.db.execute(
+            sql`with first as (select pid from pg_stat_activity where ${holder?.pid}::int = any(pg_blocking_pids(pid)))
+              select pid from first union select pid from pg_stat_activity where pg_blocking_pids(pid) && array(select pid from first)`,
+          );
+          expect(waiting.length).toBe(2);
+        });
+        const sessions = await Promise.all(
+          stripe.create.mock.calls.flatMap((call, index) =>
+            JSON.stringify(call).includes(variant.productName)
+              ? [stripe.create.mock.results[index]?.value]
+              : [],
+          ),
+        );
+        for (const { id } of sessions as { id: string }[]) {
+          stripe.statuses.set(id, "complete");
+        }
+      },
+    );
+    const placed = both.flatMap(({ data }) => (data ? [data.order.id] : []));
+    expect(placed).toHaveLength(1);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await Promise.all(placed.map(statusOf))).toEqual(["PAID"]);
+    expect(await stockOf(testDb, variant.id)).toBe(0);
   });
 
   test("a checkout after the first one was paid is refused, and settles that payment even without its webhook", async () => {
