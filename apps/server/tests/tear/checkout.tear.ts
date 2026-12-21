@@ -33,7 +33,6 @@ const { FIRST_ORDER_NUMBER } =
 const PRICE = 1000;
 const SHIPPING = FR_SHIPPING[0]?.amount;
 const OPEN: readonly string[] = ["PENDING", "PAID"];
-// A cancel loses to Stripe completing the session, to its webhook, or to another cancel.
 const CANCEL_LOST: readonly string[] = [
   "ORDER_ALREADY_PAID",
   "ORDER_REQUIRES_REFUND",
@@ -68,18 +67,15 @@ interface Snap {
 }
 
 interface State {
-  /** The replies of this step's round, and what the shop held before it. */
   round: {
     step: number;
     before: Pick<Snap, "left" | "codeUsed">;
     replies: Omit<Reply, "placed">[];
   };
-  /** What an accepted pay, cancel or expire made of each order. */
   settled: Record<string, "PAID" | "CANCELLED">;
 }
 type Hosts = { shop: ReturnType<typeof shopHost> };
 
-/** A shop selling one variant, a single-use code if asked, two buyers with it in cart. */
 const openShop = async (o: { stock: number; code: boolean }) => {
   const { api } = await spiceWorldMerchant();
   const shop = await newShop(api);
@@ -195,7 +191,6 @@ const state = (): State => ({
 });
 const buyer = (index: number) => (index === 0 ? 0 : 1);
 
-/** Each buyer with a cart checks out, as one more step of a held order settles it. */
 const choices = (s: Snap, expected: boolean): Choice<Act>[] => [
   ...s.carts.flatMap((cart, index) =>
     cart.lines
@@ -219,7 +214,6 @@ const choices = (s: Snap, expected: boolean): Choice<Act>[] => [
   ),
 ];
 
-/** Sends the action, keeping what the shop held before the round it starts. */
 const send = (w: World<State, Hosts>, a: Act) => {
   const { left, codeUsed } = w.snapshots.shop;
   if (w.state.round.step !== w.step) {
@@ -228,7 +222,6 @@ const send = (w: World<State, Hosts>, a: Act) => {
   w.hosts.shop.send(a);
 };
 
-/** Asserts what any reply of a step of an order allows, and keeps it for check. */
 const record = (w: { state: State }, r: Reply) => {
   const { placed, ...outcome } = r;
   w.state.round.replies.push(outcome);
@@ -255,7 +248,6 @@ const record = (w: { state: State }, r: Reply) => {
   }
 };
 
-/** What every step keeps, whatever the round did; returns the round's replies. */
 const checkOrders = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   const { drifts, orders } = w.snapshots.shop;
   assertNoDrift(drifts);
@@ -334,7 +326,6 @@ export const offers = test<Act, State, Hosts>({
   id: "checkout-offers",
   description:
     "A single-use code to one order; checkout charges what was seen.",
-  // A customer may try codes 10 times a minute: the cart patch and 8 checkouts stay under it.
   maxSteps: 8,
   concurrency: 2,
   cover: { "code-race": 10, "expected-vs-reprice": 10, "price-changed": 5 },
@@ -359,7 +350,6 @@ export const offers = test<Act, State, Hosts>({
           r.placed !== null &&
           r.placed.totalAmount === seen &&
           r.placed.discountCode === w.apps.shop.code?.code) ||
-          // EXHAUSTED: another order holds the code, the buyer's own pending one included.
           (r.status === 409 &&
             (r.code === "PRICE_CHANGED" || r.code === "DISCOUNT_EXHAUSTED")),
         "checkout-outcome",

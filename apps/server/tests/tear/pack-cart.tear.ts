@@ -60,7 +60,6 @@ interface State {
   round: { step: number; before: Snap | null; replies: Recorded[] };
 }
 
-/** Two stores pricing one pack apart: a slot of 2 from a or b, b with a surcharge in each. */
 const openPacks = async (bStock: number) => {
   const { api } = await spiceWorldMerchant();
   const shops = [await newShop(api), await newShop(api)] as const;
@@ -364,7 +363,6 @@ export const lastPicks = test<Act, State, Hosts>({
     const held = needOf(Object.values(w.state.placed).flatMap((o) => o.lines));
     expect(s.bLeft, "pick-held-by-orders").toEqual(B_STOCK - held);
     const left = before?.bLeft ?? 0;
-    // A shopper's own unpaid order counts as stock for their next checkout: test the others only.
     const fresh = (shop: Shop) => before?.orders[shop]?.length === 0;
     const [x, y] = round;
     if (x && !y && fresh(x.shop)) {

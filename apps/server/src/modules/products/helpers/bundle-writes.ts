@@ -99,11 +99,6 @@ const BUNDLE_FAILURES = [
   BundleOptionTwice,
 ] as const;
 
-/**
- * A pack read before the write keys its prices by store, as the lists of its snapshot (`seen`) spread them.
- * A store that joins one of these lists since changes no price row and is ignored; a store the write
- * prices, or the pack was priced in, that moved to other prices makes the edit mean something else.
- */
 const lockBundlePrices = async (
   tx: Tx,
   vOps: ProductModel.bundleVariantOperations,

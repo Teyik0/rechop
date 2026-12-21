@@ -1537,7 +1537,6 @@ export const sessionOf = async ({ db }: TestDatabase, orderId: string) => {
   return order.stripeSessionId;
 };
 
-/** Sends a signed Stripe event to the webhook route, as Stripe would. */
 export const sendStripeEvent = async (
   type: Stripe.Event["type"],
   object: Record<string, unknown>,

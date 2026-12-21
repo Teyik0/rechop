@@ -374,7 +374,6 @@ export const auth = betterAuth({
     window: 10, // time window in seconds
     max: 100, // max requests in the window
     customRules: {
-      // Signed by Stripe, which retries a refused event: a limit only delays orders
       "/stripe/webhook": false,
       "/sign-in/email": {
         window: 10,
@@ -425,7 +424,6 @@ export const auth = betterAuth({
           />
         ),
       });
-      // The password is already changed: refusing now would only hide that it worked.
       if (error) {
         events.error({
           action: "password_reset_notice",

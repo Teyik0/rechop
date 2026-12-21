@@ -6,7 +6,6 @@ import { auth, betterAuthPlugin } from "./auth.plugin";
 
 const { authCookies } = await auth.$context;
 
-/** The API is public only behind the dashboard's `/api` proxy: every link the docs page follows goes there. */
 const OPENAPI_URL = `${apiUrl}/openapi`;
 
 export const openApiConfig = openapi({

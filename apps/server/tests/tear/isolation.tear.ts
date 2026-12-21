@@ -34,14 +34,12 @@ const other = (party: Party): Party => (party === 0 ? 1 : 0);
 type Kind = "product" | "discount";
 const KINDS: readonly Kind[] = ["product", "discount"];
 const STARTS = new Date("2026-01-01T00:00:00.000Z");
-/** The values an owner's edits move between, per kind: the first is where they start. */
 const VALUES = {
   product: ["DRAFT", "ARCHIVED"],
   discount: [10, 20, 30],
 } as const;
 
 type Value = string | number;
-/** An edit by the owner, or a patch or delete by the other merchant. */
 type TenantAct = {
   op: "edit" | "patch" | "delete";
   owner: Party;
@@ -53,7 +51,6 @@ type Held = { version: number; value: Value };
 type TenantSnap = { held: Held[][]; drifts: Record<string, string> };
 type Done = Outcome & Omit<TenantAct, "version" | "to">;
 interface TenantState {
-  /** The accepted edits of each owner's resource, and the value of the last. */
   accepted: Record<string, { bumps: number; value: Value }>;
   round: { step: number; replies: Done[] };
 }
@@ -64,7 +61,6 @@ const rule = (percent: number): DiscountModel.patchBody => ({
   ...{ startsAt: STARTS, endsAt: null },
 });
 
-/** A merchant owning a draft product and a percent-off discount offered everywhere. */
 const openParty = async () => {
   const { api, organizationId: org } = await newMerchant();
   const [product] = await createTestProducts(testDb, 1, "DRAFT", org);
@@ -122,7 +118,6 @@ const tenantHost = host<Tenants, TenantAct, Outcome, TenantSnap>({
 });
 type TenantHosts = { tenants: typeof tenantHost };
 
-/** Each merchant edits its own product and discount while the other one tries to patch or delete them. */
 export default test<TenantAct, TenantState, TenantHosts>({
   id: "isolation-tenants",
   maxSteps: 10,
@@ -223,7 +218,6 @@ type StoreState = { round: { step: number; replies: Moved[] } };
 const PRICES = [1000, 1300] as const;
 const FOREIGN_QUANTITY = 99;
 
-/** One customer with a cart in two stores of one merchant, which price the same spice apart. */
 const openStores = async () => {
   const { api } = await spiceWorldMerchant();
   const shops = [await newShop(api), await newShop(api)] as const;
@@ -290,7 +284,6 @@ const storeHost = host<Stores, StoreAct, StoreReply, StoreSnap>({
 });
 type StoreHosts = { stores: typeof storeHost };
 
-/** Every store shows its own prices and orders, whatever happened in the other. */
 const checkStores = (w: CheckWorld<DeepReadonly<StoreState>, StoreHosts>) => {
   const s = w.snapshots.stores;
   assertNoDrift(s.drifts);
@@ -319,7 +312,6 @@ const checkStores = (w: CheckWorld<DeepReadonly<StoreState>, StoreHosts>) => {
   assert(!one.some((id) => two.includes(id)), "carts-apart", `${one} ${two}`);
 };
 
-/** One customer adds, checks out and pays in two stores, and sends one store the other's line ids. */
 export const stores = test<StoreAct, StoreState, StoreHosts>({
   id: "isolation-stores",
   maxSteps: 10,

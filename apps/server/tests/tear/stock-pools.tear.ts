@@ -17,7 +17,6 @@ import { payWebhook } from "./orders";
 const { shippingAddress } = await import("../utils/helper");
 
 const STOCK = 4;
-// A cancel loses to Stripe completing the session, to its webhook, or to another cancel.
 const CANCEL_LOST: readonly string[] = [
   "ORDER_ALREADY_PAID",
   "ORDER_REQUIRES_REFUND",

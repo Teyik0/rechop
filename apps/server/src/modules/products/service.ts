@@ -628,7 +628,6 @@ export const productService = {
   }: ProductModel.patchBody &
     uuidGuard &
     ExpectedVersion & { organizationId: string }) {
-    // One snapshot: a product's prices are keyed by store, so they only mean something with the lists its stores had then.
     const { current, lists } = await withTenant(
       organizationId,
       async (tx) => ({

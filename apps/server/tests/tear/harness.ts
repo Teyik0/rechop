@@ -12,8 +12,6 @@ const { releaseBoot } = await import(
   pathToFileURL(new URL("./host-boot.js", pathToFileURL(mbtEntry)).pathname)
     .href
 );
-// Bun.SQL must be the real class when the server loads: catchConstraints checks instanceof.
-// Releasing also restores fetch, so the third-party stand-ins patch it only after.
 releaseBoot();
 await import("../utils/storefront");
 await import("../utils/address-validation");

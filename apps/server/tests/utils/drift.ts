@@ -822,7 +822,6 @@ export const storeStockDrift = async ({ db }: Reader) => {
   return found;
 };
 
-/** Every drift, by name: what expectNoDrift and the tear suites check after each step. */
 export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   listing: await listingDrift(reader),
   priceListListing: await priceListListingDrift(reader),

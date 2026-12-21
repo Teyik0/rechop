@@ -72,14 +72,12 @@ describe.concurrent("Product facets in a second language", () => {
       value: { code: "TRANSLATION_MISSING", locales: ["en"] },
     });
     const created = await Promise.all(
-      (["DRAFT", "DRAFT", "DRAFT", "ARCHIVED"] as const).map(
-        async (status) => {
-          const { data, error } = await post(status);
-          expect(error).toBeNull();
-          expectSingle(data);
-          return data;
-        },
-      ),
+      (["DRAFT", "DRAFT", "DRAFT", "ARCHIVED"] as const).map(async (status) => {
+        const { data, error } = await post(status);
+        expect(error).toBeNull();
+        expectSingle(data);
+        return data;
+      }),
     );
     const [first] = created;
     expectDefined(first);
@@ -94,21 +92,19 @@ describe.concurrent("Product facets in a second language", () => {
     for (const locale of [LOCALE, "en"] as const) {
       const categories = [category.id];
       // biome-ignore lint/performance/noAwaitInLoops: one language after the other keeps the failure readable
-      const [listed, published, draft, untracked, counted] = await Promise.all(
-        [
-          products.get({ query: { locale, categories, take: 100 } }),
-          products.get({
-            query: { locale, categories, status: "PUBLISHED", take: 100 },
-          }),
-          products.get({
-            query: { locale, categories, status: "DRAFT", take: 100 },
-          }),
-          products.get({
-            query: { locale, categories, stock: "untracked", take: 100 },
-          }),
-          products.facets.get({ query: { locale, categories } }),
-        ],
-      );
+      const [listed, published, draft, untracked, counted] = await Promise.all([
+        products.get({ query: { locale, categories, take: 100 } }),
+        products.get({
+          query: { locale, categories, status: "PUBLISHED", take: 100 },
+        }),
+        products.get({
+          query: { locale, categories, status: "DRAFT", take: 100 },
+        }),
+        products.get({
+          query: { locale, categories, stock: "untracked", take: 100 },
+        }),
+        products.facets.get({ query: { locale, categories } }),
+      ]);
       expect(counted.error).toBeNull();
       expect(listed.data).toHaveLength(4);
       expect(counted.data).toMatchObject({
@@ -118,7 +114,11 @@ describe.concurrent("Product facets in a second language", () => {
           DRAFT: draft.data?.length ?? -1,
           ARCHIVED: 1,
         }),
-        stock: exactly({ low: 0, out: 0, untracked: untracked.data?.length ?? -1 }),
+        stock: exactly({
+          low: 0,
+          out: 0,
+          untracked: untracked.data?.length ?? -1,
+        }),
         category: exactly({ [category.id]: 4 }),
         stats: exactly({ all: 4, published: 0, draft: 3, low: 0, out: 0 }),
       });
@@ -148,7 +148,13 @@ describe.concurrent("A store's stock sort as stocks move", () => {
       categoryId: (await createTestCategory({ testDb })).id,
       images: [{ position: 0, file: file(cumin) }],
       inventories: [
-        { ref: "pot", name: "pot", dimension: "COUNT", quantity, lowStockAt: 5 },
+        {
+          ref: "pot",
+          name: "pot",
+          dimension: "COUNT",
+          quantity,
+          lowStockAt: 5,
+        },
       ],
       variants: [
         {
@@ -207,14 +213,12 @@ describe.concurrent("A store's stock sort as stocks move", () => {
     expect(error).toBeNull();
     expectDefined(pack);
     const ids = [thyme.id, sage.id, pack.id];
-    // Level is the stock over its low threshold: thyme 30/5, sage 20/5; a pack counts no stock of its own.
     expect(await sorted(ids, "level")).toEqual([
       [sage.id, 20],
       [thyme.id, 30],
       [pack.id, null],
     ]);
 
-    // 30 to 15 crosses no low threshold, no quantity per unit, and empties nothing.
     const moved = await stocks
       .inventories({ id: thyme.potId })
       .patch({ adjust: -15 });
@@ -230,7 +234,6 @@ describe.concurrent("A store's stock sort as stocks move", () => {
       [pack.id, null],
     ]);
 
-    // Assembling moves both components and the pack's own ready-made stock.
     const assembled = await stocks.inventories
       .assembly({ variantId: pack.variants[0]?.id ?? "" })
       .post({ quantity: 6 });

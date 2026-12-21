@@ -19,20 +19,17 @@ const {
 } = await import("../utils/helper");
 const { serveDomains } = await import("../utils/stores");
 
-// Builders for a host's open only: each throws, so a broken fixture fails the trial at once.
 const failed = (what: string, error: { status: unknown; value: unknown }) =>
   new Error(`${what}: ${error.status} ${JSON.stringify(error.value)}`);
 
 const image = `${import.meta.dir}/../public/cumin.webp`;
 
-/** A name no other trial uses, words by default, "-" for a handle or a code: never sort or assert on it. */
 export const uniqueName = (prefix: string, separator: " " | "-" = " ") =>
   `${prefix}${separator}${randomLowerString(8)}`;
 
 const entries = (amounts: Record<string, number>) =>
   Object.entries(amounts).map(([storeId, amount]) => ({ storeId, amount }));
 
-/** A store that ships to France, served on a host of its own. */
 export const newShop = async (
   api: MerchantApi,
   o: Pick<Partial<StoreModel.postBody>, "prices" | "stockPoolId"> = {},
@@ -56,7 +53,6 @@ export const newShop = async (
 };
 export type Shop = Awaited<ReturnType<typeof newShop>>;
 
-/** A product with one variant and its own stock, priced by store id. */
 export const newSingle = async (
   api: MerchantApi,
   o: {
@@ -103,7 +99,6 @@ export const newSingle = async (
   };
 };
 
-/** A published pack of one variant; optionIds[slot][option] in the order sent. */
 export const newPack = async (
   api: MerchantApi,
   o: {
@@ -146,7 +141,6 @@ export const newDiscount = async (
   return { id: data.id, version: data.version };
 };
 
-/** A percent off the whole order, with one code limited to usageLimit uses, offered by these stores. */
 export const percentOff = (
   percent: number,
   o: { code: string; usageLimit?: number; storeIds: string[] },
@@ -160,7 +154,6 @@ export const percentOff = (
   codes: { code: o.code, usageLimit: o.usageLimit },
 });
 
-/** Waits, at most 10 s, for the background recount of a store's shelf to end. */
 export const waitForShelf = async (api: MerchantApi, storeId: string) => {
   for (let tries = 0; tries < 200; tries += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: polls the recount the store started
@@ -178,7 +171,6 @@ export const waitForShelf = async (api: MerchantApi, storeId: string) => {
   throw new Error(`waitForShelf: store ${storeId} is still recounting`);
 };
 
-/** Adds the items to the shopper's cart, with a discount code when given. */
 export const fillCart = async (
   shopper: Shopper,
   items: CartModel.itemsBody["items"],
@@ -194,7 +186,6 @@ export const fillCart = async (
   return data;
 };
 
-/** Replaces the shopper's cart with these items and checks out to France. */
 export const placeOrder = async (
   shopper: Shopper,
   items: CartModel.itemsBody["items"],

@@ -32,7 +32,7 @@ interface Reply extends Outcome {
   version: number | null;
 }
 interface Round {
-  english: boolean; // served before the round
+  english: boolean;
   replies: Reply[];
   step: number;
 }
@@ -43,7 +43,6 @@ const replyOf = (
   version: number | null = null,
   sent: number | null = null,
 ): Reply => ({ op, status, code: codeOf(error), version, sent });
-/** Keeps the reply with its round, then asserts it won, bumping the version once, or was refused as allowed. */
 const record = (
   w: { state: Round },
   r: Reply,
@@ -58,13 +57,11 @@ const record = (
     JSON.stringify(r),
   );
 };
-/** Starts the round's replies at its first act. */
 const startRound = (w: { step: number; state: Round }, served = false) => {
   if (w.state.step !== w.step) {
     w.state = { english: served, replies: [], step: w.step };
   }
 };
-/** The current round's replies of these ops. */
 const roundOf =
   (w: { step: number; state: DeepReadonly<Round> }) =>
   (...ops: string[]) =>
@@ -81,7 +78,6 @@ type LanguageAct =
   | { op: "edit"; name: string; version: number }
   | { op: "checkout" };
 
-/** A merchant of its own with English live, a store on two pools of one location, and a product in both languages. */
 const openLanguages = async () => {
   const { api } = await newMerchant();
   const where = await api.locations.post({ name: uniqueName("depot") });
@@ -198,7 +194,6 @@ export default test<LanguageAct, Round, LanguageHosts>({
   cover: { "store-race": 20, "english-vs-checkout": 10, "english-vs-edit": 10 },
   hosts: { store: languageHost },
   state: () => ({ english: true, replies: [], step: 0 }),
-  /** Store settings from the version read, an English edit of the product, an English checkout. */
   choices(w) {
     const { english, pool, product, version } = w.snapshots.store;
     const { poolIds, names } = w.apps.store;
@@ -253,7 +248,6 @@ export default test<LanguageAct, Round, LanguageHosts>({
     if (languages.length && edits.length) {
       w.collect("english-vs-edit");
     }
-    // The round order decides when English changes: a checkout may see it either way only when it did.
     const moved = languages.some(({ status }) => status === 200);
     const before = w.state.english ? 201 : 404;
     for (const r of checkouts) {
@@ -272,7 +266,6 @@ type AssortAct =
   | { op: "delete"; id: string }
   | { op: "status"; id: string; status: Status; version: number };
 
-/** A SELECTED store on its own list, selling nothing yet among three published spices it prices. */
 const assortHost = host({
   async open() {
     const { api } = await spiceWorldMerchant();
@@ -378,7 +371,6 @@ export const assortment = test<AssortAct, Round, AssortHosts>({
     const [stores, deletes] = [of("add", "remove"), of("delete")];
     if (stores.length === 2) {
       w.collect("store-race");
-      // A round holds two actions: two store edits from one version, with no delete to refuse either.
       assertOneWinner(stores, CONFLICT, "store-one-winner");
     }
     for (const r of of("add", "remove", "delete", "status")) {

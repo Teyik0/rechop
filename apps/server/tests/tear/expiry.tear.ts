@@ -32,22 +32,16 @@ const { CHECKOUT_HOLD_MS } =
   await import("@rechop/server/modules/orders/constants");
 
 type Session = "open" | "complete" | "expired";
-/** A hold whose Stripe session lapsed, or that turned replaceable (30 s old). */
 type Travel = "expired" | "complete" | "aged";
 interface Options {
-  /** Who races the holder's order: two other buyers, or the holder itself. */
   buyers: 0 | 2;
-  /** A single-use code every order takes, once per customer when aged. */
   code: boolean;
-  /** How a checkout that finds the unit or the code held loses. */
   loser: "INSUFFICIENT_STOCK" | "DISCOUNT_EXHAUSTED";
-  /** Units of the one variant on sale. */
   stock: number;
 }
 
 interface Order {
   aged: boolean;
-  /** The index of the shopper who placed it. */
   buyer: number;
   id: string;
   lapsed: boolean;
@@ -69,11 +63,9 @@ interface Snap {
   reserved: number;
 }
 interface State {
-  /** This step's replies, and the open orders before its round. */
   round: { step: number; before: Order[]; replies: Reply[] };
 }
 
-/** Order-age time travel, the one database write of the suites: Stripe expired or completed the session after the hold ran out, or the order turned replaceable. */
 const travel = async ({ op, order }: Act & { op: Travel }) => {
   const past = sql`now() - interval '1 minute'`;
   await testDb.db
@@ -85,7 +77,6 @@ const travel = async ({ op, order }: Act & { op: Travel }) => {
   }
 };
 
-/** A holder's order holds the stock or the code; the buyers want the same, with it in cart. */
 const openShop = async (o: Options) => {
   const { api } = await newMerchant();
   const shop = await newShop(api);
@@ -163,7 +154,6 @@ const shopHost = (o: Options) =>
 type Hosts = { shop: ReturnType<typeof shopHost> };
 
 const OPEN: readonly string[] = ["PENDING", "PAID"];
-/** What a checkout does to each held order: settles a lapsed one as Stripe says, replaces an aged one. */
 const settled = ({
   lapsed,
   aged,
@@ -236,7 +226,6 @@ const checkExpiry = (
   }
 };
 
-/** A fresh hold lapses (two buyers) or ages (its own buyer); once none is fresh, they check out. */
 const choicesOf = (s: Snap, o: Options): Choice<Act>[] => {
   const fresh = s.orders.filter(
     ({ status, lapsed, aged }) => status === "PENDING" && !(lapsed || aged),
@@ -249,7 +238,6 @@ const choicesOf = (s: Snap, o: Options): Choice<Act>[] => {
       travels.map((op) => choice<Act>({ op, order })),
     );
   }
-  // A paid order empties its buyer's cart.
   const paid = new Set(
     s.orders.flatMap((x) => (x.status === "PAID" ? [x.buyer] : [])),
   );
@@ -267,7 +255,6 @@ const expiryTest = (
   return test<Act, State, { shop: typeof shop }>({
     id,
     description,
-    // A customer may try codes 10 times a minute: its cart, its first order and 8 checkouts.
     maxSteps: o.code ? 8 : 10,
     concurrency: 2,
     cover: o.buyers ? { [race]: 10, "paid-late": 10 } : { [race]: 10 },

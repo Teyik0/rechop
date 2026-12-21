@@ -16,7 +16,6 @@ const { openapi } = treaty(docs);
 
 describe.concurrent("OpenAPI", () => {
   test("sends Scalar and its login to the public API, behind the dashboard proxy", async () => {
-    // The plugin adds /openapi/json untyped: Eden cannot reach it.
     const response = await docs.handle(
       new Request("http://localhost/openapi/json"),
     );

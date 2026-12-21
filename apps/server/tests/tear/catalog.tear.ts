@@ -47,7 +47,6 @@ const replyOf = (
 const send = <A>(w: { hosts: Hosts<{ send: (a: A) => unknown }> }, a: A) => {
   w.hosts.catalog.send(a);
 };
-/** Keeps the reply with its round, then asserts it won, bumping the version once, or was refused as allowed. */
 const keep = (
   w: { state: Round },
   step: number,
@@ -66,10 +65,8 @@ const keep = (
     JSON.stringify(r),
   );
 };
-/** Copies of one write in a round: one wins, the others lose as `loser`. */
 const oneWinner = (rs: readonly Outcome[], loser: Outcome, name: string) =>
   rs.length > 0 && assertOneWinner(rs, loser, name);
-/** The current round's replies of these ops. */
 const roundOf =
   (w: { step: number; state: DeepReadonly<Round> }) =>
   (...ops: string[]) =>

@@ -15,7 +15,6 @@ const { FR_SHIPPING, LOCALE } = await import("../utils/helper");
 const anyone = treaty(storeRouter);
 const CONFLICT = { status: 409, code: "VERSION_CONFLICT" };
 const SELLS_PUBLISHED = "STORE_PRICES_SELL_PUBLISHED";
-// A write keyed by store ids is refused, to be sent again, when a store it read moved list meanwhile.
 const BUSY = "CATALOG_BUSY";
 
 type Act =
@@ -35,12 +34,10 @@ interface Reply extends Outcome {
   version: number | null;
 }
 interface State {
-  /** The replies of this step's round, and who shared prices before it. */
   round: { step: number; shares: Record<string, string[]>; replies: Reply[] };
 }
 type Hosts = { shop: typeof priceHost };
 
-/** Two stores on one price list, selling a published pack of two published spices. */
 const openLists = async () => {
   const { api } = await spiceWorldMerchant();
   const base = await newShop(api);
@@ -178,7 +175,6 @@ const priceHost = host({
   },
 });
 
-/** Two copies of a write from one version: never both win, and a loser to a winner is stale. */
 const lostToWinner = (rs: readonly Outcome[], name: string) => {
   const won = rs.filter(({ status }) => status === 200);
   assert(
@@ -193,7 +189,6 @@ const lostToWinner = (rs: readonly Outcome[], name: string) => {
 type Snap = World<State, Hosts>["snapshots"]["shop"];
 type Body = Omit<StoreModel.patchBody, "locales">;
 
-/** Each store edits the pack's price and its own list; the pack toggles; a late store may join. */
 const choices = (s: Snap, packId: string) => [
   ...(s.stores.some(({ late }) => late)
     ? []
@@ -347,7 +342,6 @@ export default test<Act, State, Hosts>({
       w.collect("two-lists");
     }
     for (const r of replies) {
-      // Copying a list alone changes nothing: only the other store leaving in the round left it so.
       assert(
         r.op !== "detach" || r.version !== r.sent || lists.length === 2,
         "detach-changes-the-list",

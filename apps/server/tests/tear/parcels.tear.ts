@@ -35,7 +35,6 @@ const LOSER = {
 
 const ms = (date: Date | null) => date?.getTime() ?? null;
 type Seen = OrderModel.shopperOrder | OrderModel.orderResult;
-/** What the merchant and the customer both see of an order. */
 const viewOf = ({ id, status, shipping, fulfillments }: Seen) => ({
   id,
   status,
@@ -49,7 +48,6 @@ const viewOf = ({ id, status, shipping, fulfillments }: Seen) => ({
   })),
 });
 type Parcel = ReturnType<typeof viewOf>["parcels"][number];
-/** The merchant's order, with where each parcel leaves from and the stock of each line. */
 const orderOf = (
   order: OrderModel.orderResult,
   stockOf: Readonly<Record<string, string>>,
@@ -64,7 +62,6 @@ const orderOf = (
 });
 type Order = ReturnType<typeof orderOf>;
 
-/** A refund of the order, or a step or a move (short: too little free stock there) of one of its parcels. */
 interface Act {
   items?: string[];
   op: "refund" | "advance" | "move";
@@ -78,9 +75,7 @@ type Reply = Act & Outcome;
 interface Snap {
   drifts: Record<string, string>;
   levels: { key: string; onHand: number; reserved: number; quantity: number }[];
-  /** The order ids the merchant lists, then each customer. */
   listed: string[][];
-  /** The orders a list or a customer reads otherwise than the merchant's GET. */
   mismatch: string[];
   orders: Order[];
 }
@@ -89,7 +84,6 @@ type State = { round: { step: number; replies: Reply[] } };
 const failed = (what: string, error: { status: unknown; value: unknown }) =>
   new Error(`${what}: ${error.status} ${JSON.stringify(error.value)}`);
 
-/** Two paid orders of X and Y, each in two parcels, X from near and Y from far; far also holds one free X, near no Y. */
 const openShop = async () => {
   const { api } = await newMerchant();
   const [near = "", far = ""] = await Promise.all(
@@ -204,7 +198,6 @@ const shopHost = host<App, Act, Reply, Snap>({
 });
 type Hosts = { shop: typeof shopHost };
 
-/** A paid order may be refunded; each live parcel steps forward or, with moves, leaves whole or in part for the other location. */
 const choicesOf = (s: Snap, app: DeepReadonly<App>, moving: boolean) =>
   s.orders.flatMap((order): Choice<Act>[] => {
     if (order.status !== "PAID") {
@@ -248,7 +241,6 @@ const send = (w: World<State, Hosts>, a: Act) => {
   w.hosts.shop.send(a);
 };
 
-// A parcel moved in the same round has a new id: FULFILLMENT_NOT_FOUND.
 const record = (w: { state: State }, r: Reply) => {
   w.state.round.replies.push(r);
   const gone = r.status === 404 && r.code === "FULFILLMENT_NOT_FOUND";
@@ -257,7 +249,6 @@ const record = (w: { state: State }, r: Reply) => {
   assert(outcome, `${r.op}-outcome`, JSON.stringify(r));
 };
 
-/** Dates and tracking follow the status, in order; a cancelled parcel may have been prepared. */
 const shaped = ({ status, tracking, dates }: DeepReadonly<Parcel>) => {
   const step = rank(status);
   const times = dates.filter((at) => at !== null);
@@ -294,7 +285,6 @@ const checkOrder = (order: DeepReadonly<Order>) => {
   );
 };
 
-/** Each reserved unit is a pending parcel there, each unit gone a prepared one, whatever moved. */
 const checkLevels = (s: DeepReadonly<Snap>, app: DeepReadonly<App>) => {
   const onHand = new Map(app.initial);
   const reserved = new Map<string, number>();
@@ -314,7 +304,6 @@ const checkLevels = (s: DeepReadonly<Snap>, app: DeepReadonly<App>) => {
   ).toEqual(s.levels.map(({ key }) => `${has(key)} ${reserved.get(key) ?? 0}`));
 };
 
-/** Every invariant of a step, and the races its round ran. */
 const checkParcels = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   const s = w.snapshots.shop;
   const app = w.apps.shop;

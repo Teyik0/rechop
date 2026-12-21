@@ -300,7 +300,6 @@ const checkShelf = (
   });
 };
 
-// A buy loses its product to an assortment edit at the checkout, or at the cart before it.
 const UNSOLD = "VARIANT_NOT_AVAILABLE";
 const STALE = { status: 409, code: "VERSION_CONFLICT" };
 const RACES: Record<string, [Act["op"], Act["op"]]> = {

@@ -16,7 +16,6 @@ import {
 
 const RESET_LINK = /reset-password\/(?<token>[^?"&/]+)/u;
 
-// One global spy: the tests of this file share it.
 const logged = spyOn(log, "error");
 afterAll(() => logged.mockRestore());
 
