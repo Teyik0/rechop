@@ -117,6 +117,15 @@ export class AddressUnconfirmed extends HTTPError.id(
     "This shipping address could not be verified: retry with addressConfirmed once the user confirms it";
 }
 
+export class CheckoutInProgress extends HTTPError.id(
+  "CHECKOUT_IN_PROGRESS",
+  "Conflict",
+) {
+  static readonly constraints = ["23505:Order_storeId_customerId_pending_key"];
+  override readonly detail =
+    "Another checkout of this customer in this store is open or being paid: pay it, or start again once it closes";
+}
+
 export class StripeUnavailable extends HTTPError.id(
   "STRIPE_UNAVAILABLE",
   "Bad Gateway",

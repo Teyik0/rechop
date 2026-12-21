@@ -83,6 +83,8 @@
   "cart_error_price_changed": "A price just changed. Please review your cart.",
   "cart_error_quantity_too_large": "A line can’t exceed 10,000 items.",
   "cart_error_stripe_unavailable": "Payment is temporarily unavailable. Please try again.",
+  "cart_error_payments_not_ready": "This shop does not accept payments yet.",
+  "cart_error_checkout_in_progress": "A payment is already in progress for this cart. Finish it, or try again in a moment.",
   "cart_error_variant_not_available": "This item is no longer available.",
   "cart_error_unavailable": "The cart is unavailable. Please try again.",
   "cart_stock_all_held": "Your cart already holds all the available stock.",

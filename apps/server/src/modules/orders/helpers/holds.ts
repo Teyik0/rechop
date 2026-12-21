@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -7,7 +7,6 @@ import {
   orderTable,
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
-import { HOLD_REPLACEABLE_AFTER } from "../constants";
 import { moveUses } from "./discounts";
 import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
 import { now } from "./queries";
@@ -17,11 +16,11 @@ export interface Holder {
   storeId: string;
 }
 
-export const replaceable = (customerId: string) =>
+export const replaceable = ({ customerId, storeId }: Holder) =>
   sql`${and(
     eq(orderTable.customerId, customerId),
+    eq(orderTable.storeId, storeId),
     eq(orderTable.status, "PENDING"),
-    lt(orderTable.createdAt, sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`),
   )}`;
 
 export async function heldBy(
@@ -44,8 +43,7 @@ export async function heldBy(
     )
     .where(
       and(
-        replaceable(customerId),
-        eq(orderTable.storeId, storeId),
+        replaceable({ customerId, storeId }),
         inArray(
           fulfillmentTable.locationId,
           tx

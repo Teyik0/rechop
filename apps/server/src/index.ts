@@ -23,6 +23,7 @@ import {
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { ordersRouter, storeOrdersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
+import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
@@ -56,6 +57,7 @@ export const api = new Elysia({
   .use(customerRouter)
   .use(accountRouter)
   .use(organizationRouter)
+  .use(paymentRouter)
   .use(locationRouter)
   .use(stockPoolRouter)
   .use(storeRouter)

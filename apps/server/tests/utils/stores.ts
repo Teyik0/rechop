@@ -6,7 +6,11 @@ import {
 } from "@rechop/server/modules/stores/helpers/writes";
 import { eq } from "drizzle-orm";
 
-import { storeLocaleTable, storeTable } from "../../drizzle/schema";
+import {
+  paymentAccountTable,
+  storeLocaleTable,
+  storeTable,
+} from "../../drizzle/schema";
 import type { TestDatabase } from "./db-manager";
 
 export const SHOP_HOSTS = ["localhost:4172", "localhost:4173"] as const;
@@ -80,3 +84,28 @@ export const serveLocales = async (
     .insert(storeLocaleTable)
     .values(locales.map((locale) => ({ storeId, locale, organizationId })));
 };
+
+export const openTestPayments = async (
+  { db }: Pick<TestDatabase, "db">,
+  organizationId: string,
+) =>
+  await db.transaction(async (tx) => {
+    await setTenant(tx, organizationId);
+    await tx
+      .insert(paymentAccountTable)
+      .values({
+        id: Bun.randomUUIDv7(),
+        organizationId,
+        stripeAccountId: `acct_test_${organizationId}`,
+        status: "ACTIVE",
+      })
+      .onConflictDoNothing({ target: paymentAccountTable.organizationId });
+    const [opened] = await tx
+      .select({ id: paymentAccountTable.id })
+      .from(paymentAccountTable)
+      .where(eq(paymentAccountTable.organizationId, organizationId));
+    if (!opened) {
+      throw new Error(`No payment account for ${organizationId}`);
+    }
+    return opened.id;
+  });

@@ -7,7 +7,7 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "PORT=3001 bun run --bun --watch --cpu-prof --cpu-prof-name '@rechop/server' --inspect --title '@rechop/server' src/index.ts",
-    "stripe": "stripe listen --events checkout.session.completed,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated --forward-to localhost:3001/api/auth/stripe/webhook",
+    "stripe": "stripe listen --events account.application.deauthorized,account.updated,checkout.session.async_payment_failed,checkout.session.completed,checkout.session.expired,refund.created,refund.updated --forward-connect-to localhost:3001/stripe/webhook",
     "test": "bun test --randomize --parallel=4 --concurrent --bail --timeout=20000",
     "eval": "bun test ./tests/mcp/tools.eval.ts --timeout=180000",
     "build": "bun --no-env-file build.ts",
@@ -22,7 +22,6 @@
     "@better-auth/i18n": "catalog:",
     "@better-auth/mcp": "catalog:",
     "@better-auth/passkey": "catalog:",
-    "@better-auth/stripe": "catalog:",
     "@elysia/cors": "rc",
     "@elysia/openapi": "rc",
     "@elysia/opentelemetry": "rc",

@@ -9,7 +9,6 @@ import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -30,6 +29,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  expireOrder,
   file,
   insertVariant,
   LOCALE,
@@ -38,7 +38,6 @@ import {
   named,
   ownStock,
   randomLowerString,
-  sessionOf,
   shippingAddress,
   translated,
 } from "./utils/helper";
@@ -848,14 +847,9 @@ describe.concurrent("storefront purges", () => {
       const { data: bought } = await buy(variant.id);
       expectDefined(bought);
       const { order } = bought;
-      const sessionId = await sessionOf(testDb, order.id);
       const [first, again] = [
-        await recordPurges(() =>
-          orderService.cancelPending(sessionId, order.id),
-        ),
-        await recordPurges(() =>
-          orderService.cancelPending(sessionId, order.id),
-        ),
+        await recordPurges(() => expireOrder(order)),
+        await recordPurges(() => expireOrder(order)),
       ];
       expect(first.stale).toEqual([
         `org:${org}:products`,

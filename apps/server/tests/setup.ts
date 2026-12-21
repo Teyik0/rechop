@@ -25,12 +25,16 @@ import {
   surchargeDrift,
   usageDrift,
 } from "./utils/drift";
-import { serveShopHosts, shopPriceListId } from "./utils/stores";
+import {
+  openTestPayments,
+  serveShopHosts,
+  shopPriceListId,
+} from "./utils/stores";
 
 setFileTypeDetector(fileTypeFromBlob);
 
 Bun.env.STRIPE_SECRET_KEY = "sk_test_dummy";
-Bun.env.STRIPE_WEBHOOK_SECRET = "whsec_dummy";
+Bun.env.STRIPE_CONNECT_WEBHOOK_SECRET = "whsec_dummy";
 
 // --parallel implies --isolate: this preload runs once per test file, so each file has its own DB.
 export const testDb = await createTestDatabase(
@@ -38,6 +42,10 @@ export const testDb = await createTestDatabase(
 );
 
 export const spiceWorldStoreId = await serveShopHosts(testDb);
+export const spiceWorldPaymentAccountId = await openTestPayments(
+  testDb,
+  testDb.shopOrganizationId,
+);
 export const spiceWorldPriceListId = await shopPriceListId(
   testDb,
   spiceWorldStoreId,

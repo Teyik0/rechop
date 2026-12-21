@@ -452,6 +452,9 @@ describe.concurrent("orders routes", () => {
           }),
         ]),
       }),
+      expect.objectContaining({
+        stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
+      }),
     );
   });
 
@@ -478,9 +481,9 @@ describe.concurrent("orders routes", () => {
 
   test("numbers orders in creation order, without reusing a number", async () => {
     const userId = await createTestUser(testDb);
-    const first = await createTestOrder(testDb, userId);
-    const second = await createTestOrder(testDb, userId);
-    const third = await createTestOrder(testDb, userId);
+    const first = await createTestOrder(testDb, userId, "PAID");
+    const second = await createTestOrder(testDb, userId, "PAID");
+    const third = await createTestOrder(testDb, userId, "PAID");
     expect(first.number).toBeGreaterThanOrEqual(1001);
     expect(second.number).toBeGreaterThan(first.number);
     expect(third.number).toBeGreaterThan(second.number);

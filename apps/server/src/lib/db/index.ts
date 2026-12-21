@@ -83,18 +83,11 @@ export async function referencedImageKeys(keys: string[]) {
   return new Set(rows.map(({ key }) => key));
 }
 
-export async function orderTenant(orderId: string) {
-  const [order] = await db.execute<{ tenant: string | null }>(
-    sql`select order_tenant(${orderId}) as tenant`,
+export async function paymentAccountTenant(stripeAccountId: string) {
+  const [account] = await db.execute<{ organizationId: string; id: string }>(
+    sql`select * from payment_account_tenant(${stripeAccountId})`,
   );
-  return order?.tenant ?? undefined;
-}
-
-export async function paymentTenant(paymentIntentId: string) {
-  const [order] = await db.execute<{ tenant: string | null }>(
-    sql`select payment_tenant(${paymentIntentId}) as tenant`,
-  );
-  return order?.tenant ?? undefined;
+  return account;
 }
 
 export async function hostStore(host: string) {

@@ -61,7 +61,11 @@ const stockColumns = {
 };
 
 const findOptions = {
-  columns: { organizationId: false as const, stripeCouponId: false as const },
+  columns: {
+    organizationId: false as const,
+    paymentAccountId: false as const,
+    stripeCouponId: false as const,
+  },
   extras: { shipping: shownShipping },
   with: {
     fulfillments: {
@@ -119,6 +123,7 @@ const findOptions = {
 };
 
 export const forShopper = ({
+  applicationFeeAmount,
   customer,
   fulfillments,
   stripePaymentIntentId,

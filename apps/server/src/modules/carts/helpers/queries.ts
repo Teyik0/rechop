@@ -270,7 +270,7 @@ async function readCartOffers(
     store,
     customerId: applied?.cart.customerId,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
-    releasing: applied && replaceable(applied.cart.customerId),
+    releasing: applied && replaceable(applied.cart),
   };
   const offers = await readOffers(tx, { ...query, code: applied?.code });
   if (!(offers instanceof Error)) {

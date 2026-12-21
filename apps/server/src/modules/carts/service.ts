@@ -153,7 +153,7 @@ export const cartService = {
                 store,
                 customerId,
                 variantIds: next.map(({ variantId }) => variantId),
-                releasing: replaceable(customerId),
+                releasing: replaceable({ customerId, storeId }),
               })
             : undefined;
         if (discount instanceof Error) {
