@@ -297,6 +297,145 @@ describe.concurrent("Variants sold only inside packs", () => {
     await expectNoDrift(testDb);
   });
 
+  it("never lets an archived pack stand in for a price", async () => {
+    const { product } = await spice([{ prices: [] }], "DRAFT");
+    const [variant] = product.variants;
+    expectDefined(variant);
+    await pack([variant.id], "ARCHIVED");
+    const publish = { status: "PUBLISHED" as const };
+    const required = { code: "PUBLISH_PRICE_REQUIRED" };
+    expect((await patched(product, publish)).error).toMatchObject({
+      status: 400,
+      value: required,
+    });
+    const draft = await pack([variant.id], "DRAFT");
+    const { error: archived } = await api.products.bulk.patch({
+      products: [
+        { id: product.id, version: product.version, ...publish },
+        { id: draft.id, version: draft.version, status: "ARCHIVED" },
+      ],
+    });
+    expect(archived).toMatchObject({
+      status: 422,
+      value: {
+        details: {
+          products: expect.arrayContaining([
+            expect.objectContaining({ id: product.id, ...required }),
+          ]),
+        },
+      },
+    });
+    expect((await patched(product, publish)).error).toBeNull();
+    await expectNoDrift(testDb);
+  });
+
+  it("archives a pack only while another pack not archived holds the products it lets go without a price", async () => {
+    const { product } = await spice([{ prices: [] }], "DRAFT");
+    const [variant] = product.variants;
+    expectDefined(variant);
+    const first = await pack([variant.id], "DRAFT");
+    expect((await patched(product, { status: "PUBLISHED" })).error).toBeNull();
+    const unpriced = {
+      code: "BUNDLE_COMPONENT_UNPRICED",
+      ids: [product.id],
+    };
+    const archive = (box: { id: string; version: number }) =>
+      api
+        .products({ id: box.id })
+        .patch(
+          { status: "ARCHIVED" },
+          { headers: { "x-version": box.version } },
+        );
+    expect((await archive(first)).error).toMatchObject({
+      status: 409,
+      value: unpriced,
+    });
+    const bulkArchive = (
+      box: { id: string; version: number },
+      more: ProductModel.bulkPatchBody["products"] = [],
+    ) =>
+      api.products.bulk.patch({
+        products: [
+          { id: box.id, version: box.version, status: "ARCHIVED" },
+          ...more,
+        ],
+      });
+    expect((await bulkArchive(first)).error).toMatchObject({
+      status: 422,
+      value: {
+        details: {
+          products: [{ id: first.id, code: "BUNDLE_COMPONENT_UNPRICED" }],
+        },
+      },
+    });
+
+    const second = await pack([variant.id], "DRAFT");
+    expect((await archive(first)).error).toBeNull();
+    expect((await bulkArchive(second)).error).toMatchObject({ status: 422 });
+    const published = await read(product.id);
+    const { error } = await bulkArchive(second, [
+      { id: product.id, version: published.version, status: "DRAFT" },
+    ]);
+    expect(error).toBeNull();
+    expect(await read(product.id)).toMatchObject({ status: "DRAFT" });
+    await expectNoDrift(testDb);
+  });
+
+  it("archives a pack offering a collection only while its products without a price stay in another pack", async () => {
+    const { product } = await spice([{ prices: [] }], "DRAFT");
+    const { data: collection } = await collections.post({
+      handle: `picks-${randomLowerString(8)}`,
+      translations: [{ locale: LOCALE, name: "picks" }],
+      productIds: [product.id],
+    });
+    expectDefined(collection);
+    const offer = await pack([], "DRAFT", priced(1500), [
+      { quantity: 1, options: [{ collectionId: collection.id }] },
+    ]);
+    const joined = await patched(await read(product.id), {
+      status: "PUBLISHED",
+    });
+    expect(joined.error).toBeNull();
+    const { error } = await api
+      .products({ id: offer.id })
+      .patch(
+        { status: "ARCHIVED" },
+        { headers: { "x-version": offer.version } },
+      );
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "BUNDLE_COMPONENT_UNPRICED", ids: [product.id] },
+    });
+    const { error: bulked } = await api.products.bulk.patch({
+      products: [{ id: offer.id, version: offer.version, status: "ARCHIVED" }],
+    });
+    expect(bulked).toMatchObject({ status: 422 });
+    await expectNoDrift(testDb);
+  });
+
+  it("archives a pack or publishes the product it lets go without a price, never both at once", async () => {
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const { product } = await spice([{ prices: [] }], "DRAFT");
+        const [variant] = product.variants;
+        expectDefined(variant);
+        const box = await pack([variant.id], "DRAFT");
+        const [published, archived] = await Promise.all([
+          patched(product, { status: "PUBLISHED" }),
+          api
+            .products({ id: box.id })
+            .patch(
+              { status: "ARCHIVED" },
+              { headers: { "x-version": box.version } },
+            ),
+        ]);
+        expect([published.error, archived.error]).toContainEqual(null);
+        expect([published.error, archived.error]).not.toEqual([null, null]);
+      }),
+    );
+    await expectNoDrift(testDb);
+  });
+
   it("takes the last price off a published product only while a pack holds it", async () => {
     const { product } = await spice([
       { prices: priced(300) },
@@ -376,6 +515,9 @@ describe.concurrent("Variants sold only inside packs", () => {
         { prices: {} },
         { headers: { "x-version": own.version } },
       );
+    await pack([product.variants[0]?.id ?? ""], "ARCHIVED", [
+      { storeId: other.id, amount: 1500 },
+    ]);
     expect((await empty()).error).toMatchObject({
       status: 409,
       value: { code: "STORE_PRICES_SELL_PUBLISHED", ids: [product.id] },
