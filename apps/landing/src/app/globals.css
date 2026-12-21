@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --color-cream: #f6ead6;
+  --color-paper: #fbf9f4;
+  --color-ink: #2b241f;
+  --color-night: #1f1915;
+  --color-field: #2b231d;
+  --color-line: #40362d;
+  --color-soft: #b9aea2;
+  --color-saffron: #f2b64c;
+  --color-terracotta: #c8603a;
+  --color-brick: #a9492a;
+  --spacing-gutter: clamp(1.25rem, 5vw, 6rem);
+  --text-display: clamp(2.9rem, 7.6vw, 7.75rem);
+  --text-display--line-height: 0.94;
+  --text-display--letter-spacing: -0.045em;
+  --text-title: clamp(2.5rem, 5.6vw, 5.5rem);
+  --text-title--line-height: 0.96;
+  --text-title--letter-spacing: -0.04em;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-cream text-ink font-sans antialiased;
+    font-optical-sizing: auto;
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility gable {
+  position: relative;
+  padding-top: calc(4vw + clamp(4rem, 6.5vw, 6.5rem));
+  margin-top: -10vw;
+  clip-path: polygon(0 4vw, 50% 0, 100% 4vw, 100% 100%, 0 100%);
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: gable-lands linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+  }
+}
+
+@utility under-gable {
+  padding-bottom: calc(10vw + clamp(3rem, 5vw, 5rem));
+}
+
+@utility rise {
+  display: inline-block;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+  overflow: clip;
+  vertical-align: top;
+  & > span {
+    display: inline-block;
+    animation: rise 0.9s var(--ease-settle) both;
+    animation-delay: calc(var(--word) * 70ms + 80ms);
+  }
+}
+
+@utility rise-in-view {
+  @supports (view-timeline: --title block) {
+    view-timeline: --title block;
+  }
+  & .rise > span {
+    @supports (animation-timeline: view()) {
+      @media (prefers-reduced-motion: no-preference) {
+        animation-duration: auto;
+        animation-delay: 0s;
+        animation-timing-function: var(--ease-settle);
+        animation-timeline: --title;
+        animation-range: entry calc(20% + var(--word) * 6%) cover
+          calc(22% + var(--word) * 2%);
+      }
+    }
+  }
+}
+
+@utility settle {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: entry 5% cover 32%;
+    }
+  }
+}
+
+@utility scene {
+  & .lands {
+    transform-origin: 50% 100%;
+    transform-box: fill-box;
+    animation: lands 0.85s both;
+    animation-delay: var(--at, 0s);
+  }
+  & .pops {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: pops 0.5s var(--ease-settle) both;
+    animation-delay: var(--at, 0s);
+  }
+  & .leaves {
+    animation: leaves 0.35s ease-in both;
+    animation-delay: var(--at, 0s);
+  }
+  & .drives {
+    animation: drives var(--lasts, 3.2s) cubic-bezier(0.5, 0, 0.3, 1) infinite
+      both;
+    animation-delay: var(--at, 0s);
+  }
+  & .flows {
+    stroke-dasharray: 7 13;
+    animation: flows 0.7s linear infinite;
+  }
+  & .draws {
+    stroke-dasharray: 1;
+    animation: draws 0.55s var(--ease-settle) both;
+    animation-delay: 0.12s;
+  }
+  & .slides {
+    transition: transform 0.55s var(--ease-settle);
+  }
+}
+
+@keyframes gable-lands {
+  from {
+    clip-path: polygon(0 10vw, 50% 0, 100% 10vw, 100% 100%, 0 100%);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(115%);
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(70px);
+  }
+}
+
+@keyframes lands {
+  0% {
+    opacity: 0;
+    transform: translateY(-190px) scale(0.95, 1.06);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  14% {
+    opacity: 1;
+  }
+  46% {
+    transform: translateY(0) scale(1.07, 0.88);
+    animation-timing-function: ease-out;
+  }
+  68% {
+    transform: scale(0.98, 1.035);
+  }
+  86% {
+    transform: scale(1.006, 0.99);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes pops {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes drives {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  8% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--to-x), var(--to-y));
+  }
+}
+
+@keyframes flows {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@keyframes draws {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes turns {
+  from {
+    transform: translateX(-190px) scaleX(0.4);
+  }
+}
+
+@keyframes leaves {
+  to {
+    opacity: 0;
+    transform: translateY(-60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}

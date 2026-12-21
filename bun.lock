@@ -51,6 +51,24 @@
         "bun-plugin-tailwind": "^0.1.2",
       },
     },
+    "apps/landing": {
+      "name": "@rechop/landing",
+      "dependencies": {
+        "@teyik0/furin": "catalog:",
+        "elysia": "catalog:",
+        "evlog": "catalog:",
+        "exact-mirror": "1.2.8",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "typebox": "catalog:",
+      },
+      "devDependencies": {
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "bun-plugin-tailwind": "^0.1.2",
+        "tailwindcss": "^4.3.5",
+      },
+    },
     "apps/server": {
       "name": "@rechop/server",
       "version": "0.1.0",
@@ -898,6 +916,8 @@
     "@rechop/dashboard": ["@rechop/dashboard@workspace:apps/dashboard"],
 
     "@rechop/emails": ["@rechop/emails@workspace:packages/emails"],
+
+    "@rechop/landing": ["@rechop/landing@workspace:apps/landing"],
 
     "@rechop/server": ["@rechop/server@workspace:apps/server"],
 

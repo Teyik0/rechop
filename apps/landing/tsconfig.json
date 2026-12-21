@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@rechop/landing/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "furin.config.ts", "furin-env.d.ts"]
+}
