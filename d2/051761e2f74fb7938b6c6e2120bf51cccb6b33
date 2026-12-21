@@ -1,0 +1,19 @@
+apps/server/tests/tear/pack-cart.tear.ts
+  s_74db66a75b1859::t_52ea3864c9b8dc 44,180-182,304-312,391-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d2051761e2f74fb7938b6c6e2120bf51cccb6b33",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
