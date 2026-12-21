@@ -43,7 +43,7 @@ export async function openToSite(
   headers: Record<string, unknown>,
 ) {
   const origin = request.headers.get("origin");
-  if (origin && (await isSiteOf(storeId, origin))) {
+  if (request.method === "GET" && origin && (await isSiteOf(storeId, origin))) {
     Reflect.deleteProperty(headers, "access-control-allow-credentials");
     Object.assign(headers, {
       "access-control-allow-origin": origin,

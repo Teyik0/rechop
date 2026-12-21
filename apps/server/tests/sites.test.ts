@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { DOH_URL } from "@rechop/server/lib/dns";
 import { env } from "@rechop/server/lib/env";
+import { cartRouter } from "@rechop/server/modules/carts";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -64,7 +65,7 @@ afterAll(() => {
   globalThis.fetch = realFetch;
 });
 
-const api = new Elysia().use(corsPlugin).use(storeRouter);
+const api = new Elysia().use(corsPlugin).use(storeRouter).use(cartRouter);
 
 const merchant = async () => {
   const { cookie } = await createMember(testDb);
@@ -149,17 +150,27 @@ describe.concurrent("Merchant sites", () => {
     expect((await rowOf(shop.id, host))?.verifiedAt).toBeInstanceOf(Date);
 
     const origin = `https://${host}`;
-    const [read, admin, preflight, plainHttp] = await Promise.all([
+    const [read, admin, preflight, plainHttp, quote] = await Promise.all([
       call(`/stores/${shop.id}/products/count`, origin),
       call(`/stores/${shop.id}`, origin),
       call(`/stores/${shop.id}/locales`, origin, "OPTIONS"),
       call(`/stores/${shop.id}/locales`, `http://${host}`),
+      api.handle(
+        new Request(`http://localhost/stores/${shop.id}/cart/quote?locale=fr`, {
+          method: "POST",
+          headers: { origin, "content-type": "application/json" },
+          body: JSON.stringify({
+            items: [{ variantId: crypto.randomUUID(), quantity: 1 }],
+          }),
+        }),
+      ),
     ]);
     expect(read.status).toBe(200);
     expect(read.headers.get("access-control-allow-origin")).toBe(origin);
     expect(read.headers.get("access-control-allow-credentials")).toBeNull();
     expect(read.headers.get("vary")).toContain("Origin");
-    for (const closed of [admin, preflight, plainHttp]) {
+    expect(quote.status).not.toBe(422);
+    for (const closed of [admin, preflight, plainHttp, quote]) {
       expect(closed.headers.get("access-control-allow-origin")).toBeNull();
     }
 
