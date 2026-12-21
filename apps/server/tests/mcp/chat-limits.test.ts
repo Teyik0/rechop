@@ -173,10 +173,10 @@ describe("chat limits", () => {
   });
 
   test.serial(
-    "refuses a body over 1 MB, whatever fills it, without counting it",
+    "refuses a body over 500 KB, whatever fills it, without counting it",
     async () => {
       const { cookie, organizationId } = await createMember(testDb);
-      const text = "é".repeat(500_000);
+      const text = "é".repeat(250_000);
       const outcomes = await Promise.all(
         [
           { messages: [{ id: "1", role: "user", content: text }] },
@@ -195,7 +195,7 @@ describe("chat limits", () => {
       expect(await usedOf(`chat:organization:${organizationId}`)).toBe(0);
       expect(await usedOf(PLATFORM)).toBe(0);
       expect(
-        await say(cookie, { state: { text: "a".repeat(990_000) } }),
+        await say(cookie, { state: { text: "a".repeat(490_000) } }),
       ).toMatchObject({ status: 200 });
     },
   );
