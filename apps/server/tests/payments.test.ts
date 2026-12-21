@@ -485,8 +485,11 @@ describe.concurrent("One unpaid order per customer and store", () => {
     const both = await Promise.all(replies);
     const placed = both.flatMap(({ data }) => (data ? [data.order.id] : []));
     expect(placed).toHaveLength(1);
-    expect(both.map(({ error }) => error?.value)).toContainEqual(
-      expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
     );
     expect(await Promise.all(placed.map(statusOf))).toEqual(["PENDING"]);
     const user = await testDb.db.query.user.findFirst({
