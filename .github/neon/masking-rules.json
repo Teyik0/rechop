@@ -56,7 +56,6 @@
     "column_name": "shippingAddress",
     "masking_value": "NULL"
   },
-  { "table_name": "Order", "column_name": "metadata", "masking_value": "NULL" },
   {
     "table_name": "Order",
     "column_name": "stripeSessionId",
