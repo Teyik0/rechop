@@ -5,6 +5,8 @@ import { delegatedUsers } from "@rechop/server/plugins/auth.plugin";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 
+import { PATTERN_ONLY_ECMASCRIPT_COMPILES } from "./constants";
+
 export type Audience = "admin" | "shop";
 export type Scope = "mcp:read" | "mcp:write" | "shop:read" | "shop:write";
 
@@ -89,10 +91,19 @@ const json = (value: unknown): unknown => {
   }
   const schema = value as Record<string, unknown>;
   const branches = schema.anyOf ?? schema.oneOf;
+  const unportable =
+    typeof schema.pattern === "string" &&
+    PATTERN_ONLY_ECMASCRIPT_COMPILES.test(schema.pattern);
+  const rule = unportable
+    ? [schema.description, schema.error]
+        .filter((text) => typeof text === "string")
+        .join(" ")
+    : "";
   return Object.fromEntries(
-    Object.entries(schema)
+    Object.entries({ ...schema, ...(rule && { description: rule }) })
       .filter(([key, child]) => !(key.startsWith("~") || needsFile(child)))
       .filter(([key]) => key !== "nullable" || !Array.isArray(branches))
+      .filter(([key]) => !(unportable && key === "pattern"))
       .map(([key, child]) => [key, json(child)]),
   );
 };
