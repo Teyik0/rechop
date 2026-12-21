@@ -1,0 +1,23 @@
+apps/server/tests/utils/db-manager.ts
+  s_c800811a0c7f01::t_a67b072c0f4b7a 78,108-114
+apps/server/load/README.md
+  s_c800811a0c7f01::t_a67b072c0f4b7a 74
+apps/server/src/lib/db/index.ts
+  s_c800811a0c7f01::t_a67b072c0f4b7a 14-15,21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0708246599f445f121f14e428a5200b29a3c25dd",
+  "prompts": {},
+  "sessions": {
+    "s_c800811a0c7f01": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e22199f2-21a9-450f-91e9-f149cfc59310",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
