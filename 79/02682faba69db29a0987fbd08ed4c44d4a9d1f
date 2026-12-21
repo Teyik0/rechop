@@ -1,0 +1,21 @@
+apps/server/tests/mcp/chat-limits.test.ts
+  s_464467c1fc0284::t_cdc11194a03b87 176,179,198
+apps/server/src/modules/mcp/constants.ts
+  s_464467c1fc0284::t_cdc11194a03b87 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7902682faba69db29a0987fbd08ed4c44d4a9d1f",
+  "prompts": {},
+  "sessions": {
+    "s_464467c1fc0284": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc7d99f1-2c92-49bb-a7bc-e98a5d8f6ccc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
