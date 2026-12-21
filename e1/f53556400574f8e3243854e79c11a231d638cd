@@ -1,0 +1,54 @@
+apps/server/src/modules/payments/helpers/events.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 17
+  s_01700b23a9f65e::t_4d9169c614e678 8
+apps/server/src/modules/payments/helpers/stripe.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 3,16-27,37-46,49-61,90
+lint/derived-data-writers.grit
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 145-151
+.github/workflows/production.yaml
+  s_01700b23a9f65e::t_a37bccc0a73c9a 68-100,136,140
+apps/server/drizzle/20261221160505_stripe_connect/migration.sql
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 22-23
+apps/server/drizzle/20261221160505_stripe_connect/snapshot.json
+  s_01700b23a9f65e::t_4d9169c614e678 451-482
+apps/server/src/modules/payments/index.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 23,28,31-32
+apps/server/src/modules/payments/errors.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 31-43
+apps/server/drizzle/schema.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 451-452
+apps/server/load/seed.data.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 103,681,693
+apps/server/tests/utils/helper.ts
+  s_01700b23a9f65e::t_4d9169c614e678 21,581-589,592-593,595-599,607
+apps/server/src/modules/payments/helpers/account.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 3,27-45,47-52,54-55,57-61,63,65,70-72,127-129,133
+  s_01700b23a9f65e::t_713e9d3d9a571b 130-132
+apps/server/src/modules/payments/service.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 13,22,29-34,38,43,84,87-89
+apps/dashboard/src/app/(dashboard)/payments/page.tsx
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 13-16
+AGENTS.md
+  s_01700b23a9f65e::t_5f4f1b698b7466 25
+apps/server/src/modules/payments/model.ts
+  s_01700b23a9f65e::t_95b3cf95b3e8ae 24-33
+apps/server/tests/payments.test.ts
+  s_01700b23a9f65e::t_4d9169c614e678 46-47,154-156,183-265
+  s_01700b23a9f65e::t_38f08cad153508 266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e1f53556400574f8e3243854e79c11a231d638cd",
+  "prompts": {},
+  "sessions": {
+    "s_01700b23a9f65e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "295043e4-1035-45c3-a3cc-18548d5b18ef",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
