@@ -1,0 +1,26 @@
+apps/server/tests/tear/orders.ts
+  s_74db66a75b1859::t_b4ff680fdd9be9 8-13
+apps/server/tests/tear/fixtures.ts
+  s_74db66a75b1859::t_b4ff680fdd9be9 22-25,57-98
+  s_74db66a75b1859::t_5e8e90ab4992bf 99
+apps/server/tests/tear/rounds.ts
+  s_74db66a75b1859::t_b4ff680fdd9be9 1-68
+apps/server/tests/tear/README.md
+  s_74db66a75b1859::t_aac46631ba3f5b 29-35,37-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d187078b1799058102b18e7a851ad57d369bd01c",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
