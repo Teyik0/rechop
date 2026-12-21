@@ -80,6 +80,7 @@ apps/dashboard/src/app/(login)/select-organization/page.tsx
 apps/server/src/modules/stores/service.ts
   s_43130040e6a219::t_57d659c5eb25a7 12
   s_43130040e6a219::t_3caf41cee82aca 31,83,88-90
+  s_43130040e6a219::t_5eb749e57fffd1 9
 packages/emails/src/welcome.tsx
   s_43130040e6a219::t_bf3cbca6a42508 1-37,41-60
   s_43130040e6a219::t_57d659c5eb25a7 38-40
