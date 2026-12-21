@@ -37,6 +37,9 @@ type Order = OrderModel.orderResult;
 type Parcel = Order["fulfillments"][number];
 type Locations = LocationModel.locationResult[];
 
+const LOST =
+  "The connection dropped before the answer came back. The order is reloaded: check whether the parcel moved.";
+
 export interface Refusal {
   status: number;
   value: Parameters<typeof toastProblem>[0];
@@ -121,28 +124,34 @@ function MoveForm({
     listeners: { onChange: () => setMissing([]) },
     onSubmit: async ({ value: { items, locationId } }) => {
       moving.current = true;
-      const { data, error } = await api
-        .orders({ id: order.id })
-        .fulfillments({ fulfillmentId: parcel.id })
-        .move.post({
-          locationId,
-          ...(items.length < parcel.items.length && { items }),
-        });
-      moving.current = false;
-      if (error) {
-        if (error.status === 409 && "missing" in error.value) {
-          setMissing(error.value.missing);
+      try {
+        const { data, error } = await api
+          .orders({ id: order.id })
+          .fulfillments({ fulfillmentId: parcel.id })
+          .move.post({
+            locationId,
+            ...(items.length < parcel.items.length && { items }),
+          });
+        if (error) {
+          if (error.status === 409 && "missing" in error.value) {
+            setMissing(error.value.missing);
+            return;
+          }
+          onDone();
+          onRefused(error);
           return;
         }
         onDone();
-        onRefused(error);
-        return;
+        onMoved(data);
+        toast.success(
+          `Order #${order.number}: to prepare at ${nameOf(locationId)}.`,
+        );
+      } catch {
+        onDone();
+        onRefused({ status: 0, value: { detail: LOST } });
+      } finally {
+        moving.current = false;
       }
-      onDone();
-      onMoved(data);
-      toast.success(
-        `Order #${order.number}: to prepare at ${nameOf(locationId)}.`,
-      );
     },
   });
 

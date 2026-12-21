@@ -29,10 +29,14 @@ export function useFacets(query: ProductModel.facetsQuery) {
     if (!(preparing && data)) {
       return;
     }
+    let current = true;
     const timer = setInterval(async () => {
       const { data: facets, error: pollError } = await api.products.facets.get({
         query,
       });
+      if (!current) {
+        return;
+      }
       setStalled(Boolean(pollError));
       if (pollError) {
         return;
@@ -43,6 +47,7 @@ export function useFacets(query: ProductModel.facetsQuery) {
       }
     }, RECOUNT_EVERY_MS);
     return () => {
+      current = false;
       clearInterval(timer);
       setStalled(false);
     };
