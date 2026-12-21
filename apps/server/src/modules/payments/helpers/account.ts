@@ -1,14 +1,8 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { withTenant } from "@rechop/server/lib/db";
-import { and, asc, eq, lt, ne, sql } from "drizzle-orm";
+import { and, eq, lt, ne, sql } from "drizzle-orm";
 
-import {
-  memberTable,
-  orderTable,
-  organizationTable,
-  paymentAccountTable,
-  userTable,
-} from "../../../../drizzle/schema";
+import { orderTable, paymentAccountTable } from "../../../../drizzle/schema";
 import type * as PaymentModel from "../model";
 import type { AccountState } from "./stripe";
 import { readStripeAccount, stateOf } from "./stripe";
@@ -70,24 +64,6 @@ export async function disconnectPaymentAccount(
     .update(paymentAccountTable)
     .set({ status: "DISCONNECTED", dueBy: null })
     .where(eq(paymentAccountTable.stripeAccountId, stripeAccountId));
-}
-
-export async function openingOf(tx: Tx, organizationId: string) {
-  const [opening] = await tx
-    .select({ name: organizationTable.name, email: userTable.email })
-    .from(organizationTable)
-    .innerJoin(
-      memberTable,
-      and(
-        eq(memberTable.organizationId, organizationTable.id),
-        eq(memberTable.role, "owner"),
-      ),
-    )
-    .innerJoin(userTable, eq(userTable.id, memberTable.userId))
-    .where(eq(organizationTable.id, organizationId))
-    .orderBy(asc(memberTable.createdAt), asc(memberTable.id))
-    .limit(1);
-  return opening;
 }
 
 export const ownAccount = async (tx: Tx) =>

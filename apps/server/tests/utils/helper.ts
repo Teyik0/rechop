@@ -569,6 +569,11 @@ const createStripeMock = async () => {
   ) => {
     const key = options?.idempotencyKey ?? crypto.randomUUID();
     const sent = JSON.stringify(params);
+    if (sent.includes('"contact_email"') || sent.includes('"display_name"')) {
+      return Promise.reject(
+        new Error("Connect platforms based in FR send these by account token"),
+      );
+    }
     if ([...downFor].some((organizationId) => sent.includes(organizationId))) {
       return Promise.reject(
         new Stripe.errors.StripeAPIError({ message: "down" }),

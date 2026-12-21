@@ -684,12 +684,7 @@ async function seedPaymentAccount(tx: Tx, organizationId: string) {
     });
     return;
   }
-  const account = await openStripeAccount({
-    organizationId,
-    name: "Spice World",
-    email: ADMIN.email,
-    country: "FR",
-  });
+  const account = await openStripeAccount({ organizationId, country: "FR" });
   await addPaymentAccount(tx, account.id, stateOf(account));
 }
 

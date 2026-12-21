@@ -26,18 +26,12 @@ export const refusesCountry = (error: unknown) =>
 
 export function openStripeAccount({
   organizationId,
-  name,
-  email,
   country,
 }: {
   country: string;
-  email: string;
-  name: string;
   organizationId: string;
 }) {
   const params = {
-    contact_email: email,
-    display_name: name,
     identity: { country: country.toLowerCase() },
     dashboard: "full",
     defaults: {

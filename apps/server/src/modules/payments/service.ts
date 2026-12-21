@@ -20,7 +20,6 @@ import {
 import type { Owner } from "./helpers/account";
 import {
   addPaymentAccount,
-  openingOf,
   ownAccount,
   refreshPaymentAccount,
   shownAccount,
@@ -66,18 +65,9 @@ export const paymentService = {
       if (!country) {
         return new CountryRequired();
       }
-      const opening = await withTenant(
-        organizationId,
-        (tx) => openingOf(tx, organizationId),
-        SNAPSHOT,
-      );
-      if (!opening) {
-        return new PaymentAccountOwnerRequired();
-      }
       try {
         const opened = await openStripeAccount({
           organizationId,
-          ...opening,
           country,
         });
         await withTenant(organizationId, (tx) =>
