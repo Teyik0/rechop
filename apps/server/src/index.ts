@@ -25,6 +25,9 @@ const SILENCE_SECONDS = 120;
 
 setFileTypeDetector(fileTypeFromBlob);
 
+export { api } from "./api";
+api.compile();
+
 export const app = new Elysia({
   name: "app",
   precompile: true,
