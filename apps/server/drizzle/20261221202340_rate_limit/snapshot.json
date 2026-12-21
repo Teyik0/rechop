@@ -1,0 +1,98 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "cbca1d17-54a8-468f-8a0c-aa1cff937313",
+  "prevIds": [
+    "c4afc2c0-a527-43ef-917f-dddac81e2d97"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountAttempt"
+      ],
+      "writes": [
+        "s|tbl|public.DiscountAttempt",
+        "n|tbl|public.DiscountAttempt",
+        "n|rel|public.DiscountAttempt",
+        "n|type|public.DiscountAttempt",
+        "s|tbl|public.RateLimit",
+        "n|tbl|public.RateLimit",
+        "n|rel|public.RateLimit",
+        "n|type|public.RateLimit"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "RateLimit"
+      ],
+      "writes": [
+        "s|ck|public.RateLimit.DiscountAttempt_count_check",
+        "n|ck|public.RateLimit.DiscountAttempt_count_check",
+        "n|con|public.RateLimit.DiscountAttempt_count_check",
+        "s|ck|public.RateLimit.RateLimit_count_check",
+        "n|ck|public.RateLimit.RateLimit_count_check",
+        "n|con|public.RateLimit.RateLimit_count_check"
+      ],
+      "reads": [
+        "n|tbl|public.RateLimit",
+        "n|sch|public",
+        "e|col|public.RateLimit.count"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "RateLimit",
+        "DiscountAttempt_resetAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.DiscountAttempt_resetAt_idx",
+        "n|idx|public.DiscountAttempt_resetAt_idx",
+        "n|rel|public.DiscountAttempt_resetAt_idx",
+        "s|idx|public.RateLimit_resetAt_idx",
+        "n|idx|public.RateLimit_resetAt_idx",
+        "n|rel|public.RateLimit_resetAt_idx"
+      ],
+      "reads": [
+        "e|tbl|public.RateLimit",
+        "n|sch|public",
+        "e|col|public.RateLimit.resetAt"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"DiscountAttempt\"]",
+      "set": {
+        "name": "RateLimit"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"RateLimit\",\"DiscountAttempt_count_check\"]",
+      "set": {
+        "name": "RateLimit_count_check"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"DiscountAttempt_resetAt_idx\"]",
+      "set": {
+        "name": "RateLimit_resetAt_idx"
+      }
+    }
+  ]
+}

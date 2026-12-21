@@ -2376,16 +2376,16 @@ export const discountCodeTable = pgTable(
   ],
 );
 
-export const discountAttemptTable = pgTable(
-  "DiscountAttempt",
+export const rateLimitTable = pgTable(
+  "RateLimit",
   {
     key: text().primaryKey(),
     count: integer().notNull(),
     resetAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
   },
   (table) => [
-    check("DiscountAttempt_count_check", sql`${table.count} >= 1`),
-    index("DiscountAttempt_resetAt_idx").on(table.resetAt),
+    check("RateLimit_count_check", sql`${table.count} >= 1`),
+    index("RateLimit_resetAt_idx").on(table.resetAt),
   ],
 );
 

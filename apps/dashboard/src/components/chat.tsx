@@ -50,6 +50,7 @@ import {
 import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
+import { formatDateTime } from "../lib/format";
 import { ChatChart, markdownComponents } from "./chat-chart";
 
 const ChatContext = createContext<{
@@ -79,7 +80,41 @@ interface Starter {
 
 export const useAsk = () => use(ChatContext).ask;
 
-const connection = fetchServerSentEvents("/api/chat");
+const TOO_LONG =
+  "This conversation is too long for the assistant. Start a new one.";
+const limitReached = t.Object({ detail: t.String(), resetAt: t.String() });
+
+const refusalOf = async (response: Response) => {
+  if (response.status === 413) {
+    return TOO_LONG;
+  }
+  if (response.status !== 429) {
+    return null;
+  }
+  try {
+    const problem: unknown = await response.clone().json();
+    return Value.Check(limitReached, problem)
+      ? `${problem.detail} You can write again on ${formatDateTime(problem.resetAt)}.`
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+const fetchChat = async (...request: Parameters<typeof fetch>) => {
+  const response = await fetch(...request);
+  const message = await refusalOf(response);
+  return message
+    ? new Response(
+        `data: ${JSON.stringify({ type: "RUN_ERROR", message })}\n\n`,
+        { headers: { "content-type": "text/event-stream" } },
+      )
+    : response;
+};
+
+const connection = fetchServerSentEvents("/api/chat", {
+  fetchClient: Object.assign(fetchChat, fetch),
+});
 const NO_CLEARS: Record<string, string[]> = {};
 
 type Approval = Extract<
@@ -341,6 +376,16 @@ export function ChatPanel({ userId }: { userId: string }) {
       approval.resolveInterrupt(approved);
     }
   };
+  const tooLong = error?.message === TOO_LONG;
+  const retry = () => {
+    if (tooLong) {
+      clear();
+    } else if (interruptErrors.some(({ retryable }) => retryable)) {
+      retryInterrupts();
+    } else {
+      reload();
+    }
+  };
   const [draft, setDraft] = useState("");
   const composer = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -491,15 +536,16 @@ export function ChatPanel({ userId }: { userId: string }) {
             <p className="text-destructive" role="alert">
               {error.message}{" "}
               <button
-                className="font-medium underline"
-                onClick={reload}
+                className="font-medium underline disabled:opacity-50"
+                disabled={resuming}
+                onClick={retry}
                 type="button"
               >
-                Retry
+                {tooLong ? "New conversation" : "Retry"}
               </button>
             </p>
           ) : null}
-          {interruptErrors.length ? (
+          {interruptErrors.length && !error ? (
             <p className="text-destructive" role="alert">
               {interruptErrors.map(({ message }) => message).join(" ")}{" "}
               {interruptErrors.some(({ retryable }) => retryable) ? (
@@ -749,9 +795,11 @@ function ApprovalRow({
             className="text-muted-foreground flex shrink-0 items-center gap-1"
             role="status"
           >
-            {approval.status === "staged" ? (
+            {approval.status === "staged" || approval.status === "error" ? (
               <>
-                {approved ? "Approved" : "Rejected"}
+                {approval.status === "error" && "Not applied"}
+                {approval.status === "staged" &&
+                  (approved ? "Approved" : "Rejected")}
                 <Button
                   disabled={resuming}
                   onClick={() => decide(approval)}
