@@ -25,25 +25,6 @@ async function runAdmin(adminUrl: string, statement: string) {
 }
 
 export const APP_ROLE = "rechop_app";
-const APP_PASSWORD = "spice-world-tests";
-
-async function loginAppRole(adminUrl: string) {
-  const admin = drizzle({ connection: adminUrl });
-  try {
-    await admin.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${APP_ROLE}))`,
-      );
-      await tx.execute(
-        sql.raw(
-          `do $$ begin create role ${APP_ROLE} login password '${APP_PASSWORD}'; exception when duplicate_object then alter role ${APP_ROLE} login password '${APP_PASSWORD}'; end $$`,
-        ),
-      );
-    });
-  } finally {
-    await admin.$client.close();
-  }
-}
 
 const TEST_FILE_SUFFIX = /\.test\.ts$/u;
 const NON_ALPHANUMERIC = /[^a-zA-Z0-9]/gu;
@@ -90,12 +71,11 @@ export async function createTestDatabase(
 
   // Create an EMPTY database (no template = uses template0 which is empty)
   await runAdmin(adminUrl.toString(), `CREATE DATABASE "${databaseName}"`);
-  await loginAppRole(adminUrl.toString());
 
   // Create connection string for the new test database
   const testConnectionString = `postgres://${url.username}:${url.password}@${url.host}/${databaseName}?sslmode=disable`;
 
-  Bun.env.DATABASE_URL = `postgres://${APP_ROLE}:${APP_PASSWORD}@${url.host}/${databaseName}?sslmode=disable`;
+  Bun.env.DATABASE_URL = testConnectionString;
   const migrator = drizzle({ connection: testConnectionString, relations });
   let testDrizzle = migrator;
 
@@ -124,13 +104,14 @@ export async function createTestDatabase(
       throw new Error("The migrations create the Spice World organization");
     }
     shopOrganizationId = shop.id;
-    await migrator.execute(
-      sql.raw(
-        `ALTER ROLE "${url.username}" IN DATABASE "${databaseName}" SET app.organization_id = '${shopOrganizationId}'`,
-      ),
-    );
     await migrator.$client.close();
-    testDrizzle = drizzle({ connection: testConnectionString, relations });
+    testDrizzle = drizzle({
+      connection: {
+        url: testConnectionString,
+        connection: { "app.organization_id": shopOrganizationId },
+      },
+      relations,
+    });
   } catch (error) {
     await destroy();
     throw error;
