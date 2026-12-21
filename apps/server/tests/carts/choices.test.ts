@@ -1079,6 +1079,53 @@ describe.concurrent("cart choices", () => {
     await expectNoDrift(testDb);
   });
 
+  test("refuses an add whose pick would take the last units of a later line", async () => {
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
+    const { error: counted } = await inventories
+      .inventories({ id: setup.b.inventoryId })
+      .patch({ count: 5 });
+    expect(counted).toBeNull();
+    const { cart } = (await shopper()).stores({ storeId: spiceWorldStoreId });
+    const one = chosen(setup, { a: 1, b: 1 }, setup.m1.id);
+    const two = chosen(setup, { b: 2 }, setup.m1.id, 2);
+    expect(
+      (await cart.patch({ items: { add: [one] } }, query)).error,
+    ).toBeNull();
+    expect(
+      (await cart.patch({ items: { add: [two] } }, query)).error,
+    ).toBeNull();
+    const refused = await cart.patch({ items: { add: [one] } }, query);
+    expect(refused.error).toMatchObject({
+      status: 409,
+      value: { code: "INSUFFICIENT_STOCK", available: 1 },
+    });
+    const { data } = await cart.get(query);
+    expect(data).toMatchObject({
+      lines: [
+        { quantity: 1, issue: null },
+        { quantity: 2, issue: null },
+      ],
+      blockedBy: null,
+    });
+    await expectNoDrift(testDb);
+  });
+
   test("refuses a choice no longer for sale or out of stock", async () => {
     const setupStock = await packStock();
     const { data: setupCollection, error: setupCollectionError } =

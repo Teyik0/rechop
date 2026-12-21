@@ -9,7 +9,6 @@ import {
   choice,
   expect,
   host,
-  knownBug,
   test,
 } from "@anomaly/tear/mbt";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
@@ -254,6 +253,32 @@ const record = (w: World<State, Hosts>, a: Act, r: Reply, short: string[]) => {
   );
 };
 
+const shortLines = (lines: readonly Seen[], left: number) =>
+  lines.reduce(
+    ({ rest, short }, { b, quantity }) =>
+      b * quantity <= rest
+        ? { rest: rest - b * quantity, short: [...short, false] }
+        : { rest, short: [...short, true] },
+    { rest: left, short: [] as boolean[] },
+  ).short;
+
+const addShorts = (cart: readonly Seen[], b: number, left: number) => {
+  const at = cart.findIndex((line) => line.b === b);
+  const after =
+    at < 0
+      ? [...cart, { b, quantity: 1, unitPrice: 0 }]
+      : cart.map((line, i) =>
+          i === at ? { ...line, quantity: line.quantity + 1 } : line,
+        );
+  const raised = at < 0 ? cart.length : at;
+  const was = shortLines(cart, left);
+  const now = shortLines(after, left);
+  if (now[raised]) {
+    return "own";
+  }
+  return now.some((short, i) => short && !was[i]) ? "older" : null;
+};
+
 type Cart = DeepReadonly<Snap["carts"][number]> | undefined;
 const heldOf = (cart: Cart, b: number) =>
   cart?.lines.find((line) => line.b === b)?.quantity ?? 0;
@@ -367,14 +392,14 @@ export const lastPicks = test<Act, State, Hosts>({
     const [x, y] = round;
     if (x && !y && fresh(x.shop)) {
       const cart = before?.carts[x.shop]?.lines ?? [];
-      const need = x.op === "add" && x.need ? needOf(cart) + x.need : x.need;
+      const shorted = x.op === "add" ? addShorts(cart, x.need, left) : null;
+      const short = x.op === "add" ? shorted !== null : x.need > left;
       const won = x.status === 200 || x.status === 201;
       const lost = x.status === 409 && SHORT.includes(x.code ?? "");
-      if (x.op === "add" && won && need > left) {
-        assert(s.carts[x.shop]?.blocked, "short-add-blocks-cart");
-        knownBug("cart-add-shorts-an-older-line");
+      assert(short ? lost : won, "quiet-call-sees-stock", `${x.need}`);
+      if (shorted === "older") {
+        w.collect("add-would-short-older-line");
       }
-      assert(need > left ? lost : won, "quiet-call-sees-stock", `${need}`);
     }
     const checkouts = round.filter(({ op }) => op === "checkout");
     const [one, two] = checkouts.filter(

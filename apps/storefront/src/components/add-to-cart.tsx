@@ -92,10 +92,14 @@ async function addAsGuest(
   }
   const held = heldOf(guest, item);
   const items = withQuantity(guest, item, held + item.quantity);
-  const { data, error } = await api
-    .stores({ storeId })
-    .cart.quote.post({ items }, { query: { locale } });
-  if (error) {
+  const { cart } = api.stores({ storeId });
+  const [{ data, error }, before] = await Promise.all([
+    cart.quote.post({ items }, { query: { locale } }),
+    guest.length
+      ? cart.quote.post({ items: guest }, { query: { locale } })
+      : undefined,
+  ]);
+  if (error || before?.error) {
     return { error: cartError() };
   }
   const line = data.lines.find(
@@ -106,6 +110,19 @@ async function addAsGuest(
   }
   if (!line || line.issue) {
     return { error: cartError(ISSUE_CODES[line?.issue ?? "UNAVAILABLE"]) };
+  }
+  const short = new Set(
+    (before?.data.lines ?? []).flatMap((quoted) =>
+      quoted.issue ? [itemKey(quoted)] : [],
+    ),
+  );
+  if (
+    data.lines.some(
+      (quoted) =>
+        !quoted.giftOf && quoted.issue && !short.has(itemKey(quoted)),
+    )
+  ) {
+    return { error: cartError("INSUFFICIENT_STOCK") };
   }
   if (!saveGuestItems(items)) {
     return { error: cartError() };

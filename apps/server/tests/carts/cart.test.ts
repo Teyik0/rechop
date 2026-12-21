@@ -639,6 +639,108 @@ describe.concurrent("cart", () => {
     ]);
   });
 
+  test("refuses a raise that would take the stock of a later line", async () => {
+    const api = await shopper();
+    const [first, second] = await createSharedVariants(testDb, {
+      quantity: 500,
+      usages: [100, 100],
+    });
+    expectDefined(first);
+    expectDefined(second);
+    const { cart } = api.stores({ storeId: spiceWorldStoreId });
+    const add = (variantId: string, quantity: number) =>
+      cart.patch(
+        { items: { add: [{ variantId, quantity }] } },
+        { query: { locale: LOCALE } },
+      );
+    const { data: held } = await add(first.id, 1);
+    const firstLine = held?.lines[0]?.id;
+    expectDefined(firstLine);
+    expect((await add(second.id, 3)).error).toBeNull();
+    const short = {
+      status: 409,
+      value: {
+        code: "INSUFFICIENT_STOCK",
+        detail: `Insufficient stock for variant ${first.id}`,
+        available: 2,
+      },
+    };
+    expect((await add(first.id, 2)).error).toMatchObject(short);
+    const raised = await cart.patch(
+      { items: { set: [{ id: firstLine, quantity: 3 }] } },
+      { query: { locale: LOCALE } },
+    );
+    expect(raised.error).toMatchObject(short);
+    const { data: unchanged } = await cart.get({ query: { locale: LOCALE } });
+    expect(unchanged).toMatchObject({
+      lines: [
+        { variantId: first.id, quantity: 1, issue: null },
+        { variantId: second.id, quantity: 3, issue: null },
+      ],
+      blockedBy: null,
+    });
+    const { data, error } = await add(first.id, 1);
+    expect(error).toBeNull();
+    expect(data).toMatchObject({
+      lines: [
+        { variantId: first.id, quantity: 2, issue: null },
+        { variantId: second.id, quantity: 3, issue: null },
+      ],
+      blockedBy: null,
+    });
+  });
+
+  test("lets a cart whose line runs short through other orders change its other lines", async () => {
+    const api = await shopper();
+    const [scarce, cumin] = await Promise.all([
+      createTestVariant(testDb, { stock: 5 }),
+      createTestVariant(testDb),
+    ]);
+    const { cart } = api.stores({ storeId: spiceWorldStoreId });
+    const query = { query: { locale: LOCALE } };
+    const { data: held } = await cart.patch(
+      { items: { add: [{ variantId: scarce.id, quantity: 5 }] } },
+      query,
+    );
+    const scarceLine = held?.lines[0]?.id;
+    expectDefined(scarceLine);
+    const other = (await shopper()).stores({ storeId: spiceWorldStoreId });
+    await other.cart.patch(
+      { items: { add: [{ variantId: scarce.id, quantity: 2 }] } },
+      query,
+    );
+    const { data: placed } = await other.checkout.post(
+      { shippingAddress },
+      query,
+    );
+    expectDefined(placed);
+    const { data: added, error } = await cart.patch(
+      { items: { add: [{ variantId: cumin.id, quantity: 1 }] } },
+      query,
+    );
+    expect(error).toBeNull();
+    expect(added?.lines).toMatchObject([
+      { variantId: scarce.id, issue: "INSUFFICIENT_STOCK", available: 3 },
+      { variantId: cumin.id, issue: null },
+    ]);
+    const raised = await cart.patch(
+      { items: { set: [{ id: scarceLine, quantity: 6 }] } },
+      query,
+    );
+    expect(raised.error).toMatchObject({
+      status: 409,
+      value: { code: "INSUFFICIENT_STOCK", available: 3 },
+    });
+    const { data: lowered } = await cart.patch(
+      { items: { set: [{ id: scarceLine, quantity: 4 }] } },
+      query,
+    );
+    expect(lowered?.lines).toMatchObject([
+      { quantity: 4, issue: "INSUFFICIENT_STOCK", available: 3 },
+      { variantId: cumin.id, issue: null },
+    ]);
+  });
+
   test("refuses an empty or repeated guest quote", async () => {
     const guest = treaty(cartRouter);
     const variant = await createTestVariant(testDb);
