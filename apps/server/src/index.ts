@@ -8,28 +8,13 @@ import {
   instrumentation,
   stopTelemetry,
 } from "@rechop/server/lib/observability/telemetry";
-import { accountRouter } from "@rechop/server/modules/account";
-import { cartRouter } from "@rechop/server/modules/carts";
-import { categoryRouter } from "@rechop/server/modules/categories";
-import { collectionRouter } from "@rechop/server/modules/collections";
-import { customerRouter } from "@rechop/server/modules/customers";
-import { discountRouter } from "@rechop/server/modules/discounts";
-import { inventoryRouter } from "@rechop/server/modules/inventories";
-import { localeRouter } from "@rechop/server/modules/locales";
-import {
-  locationRouter,
-  stockPoolRouter,
-} from "@rechop/server/modules/locations";
 import { aiRouter } from "@rechop/server/modules/mcp";
-import { ordersRouter, storeOrdersRouter } from "@rechop/server/modules/orders";
-import { organizationRouter } from "@rechop/server/modules/organizations";
-import { productsRouter } from "@rechop/server/modules/products";
-import { storeRouter } from "@rechop/server/modules/stores";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
 import { organizationTable } from "../drizzle/schema";
+import { api } from "./api";
 import { authHandler } from "./plugins/auth.plugin.tsx";
 import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
@@ -39,27 +24,6 @@ const DRAIN_MS = 30_000;
 const SILENCE_SECONDS = 120;
 
 setFileTypeDetector(fileTypeFromBlob);
-
-export const api = new Elysia({
-  name: "api",
-  normalize: false,
-  allowUnsafeValidationDetails: true,
-})
-  .use(localeRouter)
-  .use(categoryRouter)
-  .use(collectionRouter)
-  .use(productsRouter)
-  .use(inventoryRouter)
-  .use(discountRouter)
-  .use(ordersRouter)
-  .use(storeOrdersRouter)
-  .use(customerRouter)
-  .use(accountRouter)
-  .use(organizationRouter)
-  .use(locationRouter)
-  .use(stockPoolRouter)
-  .use(storeRouter)
-  .use(cartRouter);
 
 export const app = new Elysia({
   name: "app",
