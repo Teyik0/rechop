@@ -31,6 +31,7 @@ import type { References } from "../../shared";
 import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
 import type * as ProductModel from "../model";
+import type { validateChange } from "../validators/change";
 import {
   collectionPacks,
   lockCollections,
@@ -248,22 +249,40 @@ export async function packedProducts(
   const components = await tx
     .selectDistinct({ id: componentProductId })
     .from(bundleSlotOptionTable)
-    .innerJoin(bundleSlotTable, eq(bundleSlotTable.id, bundleSlotOptionTable.slotId))
-    .innerJoin(productTable, eq(productTable.id, bundleSlotTable.bundleProductId))
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
+    .innerJoin(
+      productTable,
+      eq(productTable.id, bundleSlotTable.bundleProductId),
+    )
     .where(and(inArray(componentProductId, ids), live));
   const members = await tx
     .selectDistinct({ id: member.productId, collectionId: member.collectionId })
     .from(member)
     .innerJoin(bundleSlotOptionTable, eq(collectionId, member.collectionId))
-    .innerJoin(bundleSlotTable, eq(bundleSlotTable.id, bundleSlotOptionTable.slotId))
-    .innerJoin(productTable, eq(productTable.id, bundleSlotTable.bundleProductId))
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
+    .innerJoin(
+      productTable,
+      eq(productTable.id, bundleSlotTable.bundleProductId),
+    )
     .where(and(inArray(member.productId, ids), live));
   const offered = joined.length
     ? await tx
         .selectDistinct({ id: collectionId })
         .from(bundleSlotOptionTable)
-        .innerJoin(bundleSlotTable, eq(bundleSlotTable.id, bundleSlotOptionTable.slotId))
-        .innerJoin(productTable, eq(productTable.id, bundleSlotTable.bundleProductId))
+        .innerJoin(
+          bundleSlotTable,
+          eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+        )
+        .innerJoin(
+          productTable,
+          eq(productTable.id, bundleSlotTable.bundleProductId),
+        )
         .where(and(inArray(collectionId, joined), live))
     : [];
   const held = new Set(components.map(({ id }) => id));
@@ -284,10 +303,12 @@ interface Packed {
   id: string;
 }
 
+type PackRequired = ReturnType<typeof validateChange>;
+
 const packLost = async (
   tx: Pick<Tx, "selectDistinct">,
   product: Packed,
-  required: Error | undefined,
+  required: PackRequired,
 ) =>
   required && !(await packedProducts(tx, [product])).has(product.id)
     ? required
@@ -296,7 +317,7 @@ const packLost = async (
 export async function lockOffers(
   tx: Tx,
   product: Packed,
-  required: Error | undefined,
+  required: PackRequired,
 ) {
   const collectionIds = product.collections?.add ?? [];
   const packs = await collectionPacks(tx, { collectionIds });
@@ -325,10 +346,16 @@ export async function offeredMembers(
       productId: collectionProductTable.productId,
     })
     .from(bundleSlotOptionTable)
-    .innerJoin(bundleSlotTable, eq(bundleSlotTable.id, bundleSlotOptionTable.slotId))
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
     .innerJoin(
       collectionProductTable,
-      eq(collectionProductTable.collectionId, bundleSlotOptionTable.collectionId),
+      eq(
+        collectionProductTable.collectionId,
+        bundleSlotOptionTable.collectionId,
+      ),
     )
     .where(inArray(bundleSlotTable.bundleProductId, packIds))
     .orderBy(asc(collectionProductTable.productId));
@@ -423,7 +450,7 @@ export async function lockSinglePatch(
     blocking: ProductModel.productStatus[];
     collectionIds: string[];
     collections?: References;
-    packRequired?: Error;
+    packRequired?: PackRequired;
     heldStores: string[];
     locationId: string | undefined;
     packs: string[] | false;

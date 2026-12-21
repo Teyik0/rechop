@@ -51,7 +51,6 @@ export const newShop = async (
   await serveDomains(testDb, data.id, { add: [host] });
   return { id: data.id, origin: originOf(host), version: data.version };
 };
-export type Shop = Awaited<ReturnType<typeof newShop>>;
 
 export const newSingle = async (
   api: MerchantApi,

@@ -22,14 +22,13 @@ server's errors.
 
 - `harness.ts`: import it first, statically. It creates the database, releases tear's boot hooks,
   then loads the third-party stubs (storefront purge, address validation, email, Pwned Passwords)
-  and the Stripe and UploadThing mocks. Exports `testDb`, `stripe`, `utapi`, `spiceWorldStoreId`,
-  `spiceWorldPriceListId`.
+  and the Stripe and UploadThing mocks. Exports `testDb`, `stripe` and `spiceWorldStoreId`.
 - `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()`,
   `newShopper(shop)`, `query` (the locale), `nextIp()`.
 - `fixtures.ts`: setup for `open` only, which throws on any refusal: `uniqueName`, `newShop`,
   `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart`, `placeOrder`.
 - `orders.ts`: Stripe webhooks, each returning its status, or null when Stripe would send nothing:
-  `payWebhook` (completes the session first), `expireWebhook`, `refundWebhook`.
+  `payWebhook` (completes the session first), `expireWebhook`.
 - `invariants.ts`: `driftBaseline` (end of `open`) and `readDrifts(baseline)` (in `observe`), so a
   trial fails only on the drifts it made; `assertNoDrift`, `codeOf`, `Outcome`, `assertOneWinner`.
 

@@ -46,23 +46,3 @@ export const expireWebhook = async (order: Session) => {
   );
   return status;
 };
-
-export const refundWebhook = async (
-  order: Pick<OrderModel.orderResult, "id" | "stripePaymentIntentId">,
-) => {
-  if (!order.stripePaymentIntentId) {
-    return null;
-  }
-  const { status } = await sendStripeEvent(
-    "refund.created",
-    {
-      id: `re_${order.id}`,
-      object: "refund",
-      status: "succeeded",
-      payment_intent: order.stripePaymentIntentId,
-      charge: `ch_${order.id}`,
-    },
-    nextIp(),
-  );
-  return status;
-};

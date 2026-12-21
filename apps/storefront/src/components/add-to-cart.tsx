@@ -118,8 +118,7 @@ async function addAsGuest(
   );
   if (
     data.lines.some(
-      (quoted) =>
-        !quoted.giftOf && quoted.issue && !short.has(itemKey(quoted)),
+      (quoted) => !quoted.giftOf && quoted.issue && !short.has(itemKey(quoted)),
     )
   ) {
     return { error: cartError("INSUFFICIENT_STOCK") };

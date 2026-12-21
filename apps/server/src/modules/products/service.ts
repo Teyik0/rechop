@@ -490,7 +490,7 @@ export const productService = {
     const id = Bun.randomUUIDv7();
     const texts = createdTranslations(translations);
     const added = { id, collections: { add: collectionIds } };
-    let packRequired: Error | undefined;
+    let packRequired: ReturnType<typeof validateChange>;
     const rejected = await withTenant(organizationId, async (tx) => {
       const category = await readCategory(tx, categoryId);
       if (category instanceof Error) {
@@ -512,8 +512,7 @@ export const productService = {
         locationId: namedLocation,
         prices: { create: variants },
       });
-      const invalid =
-        missing ?? validateChange({ ...change, inPack });
+      const invalid = missing ?? validateChange({ ...change, inPack });
       if (invalid) {
         return invalid;
       }

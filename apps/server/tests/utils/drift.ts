@@ -840,4 +840,3 @@ export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   cartKey: await cartKeyDrift(reader),
   storeStock: await storeStockDrift(reader),
 });
-export type Drifts = Awaited<ReturnType<typeof allDrifts>>;

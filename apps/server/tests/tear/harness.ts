@@ -5,7 +5,7 @@ import { setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
 import { createTestDatabase } from "../utils/db-manager";
-import { serveShopHosts, shopPriceListId } from "../utils/stores";
+import { serveShopHosts } from "../utils/stores";
 
 const mbtEntry = Bun.resolveSync("@anomaly/tear/mbt", import.meta.dir);
 const { releaseBoot } = await import(
@@ -28,14 +28,10 @@ if (!baseUrl) {
 
 export const testDb = await createTestDatabase("tear");
 export const spiceWorldStoreId = await serveShopHosts(testDb);
-export const spiceWorldPriceListId = await shopPriceListId(
-  testDb,
-  spiceWorldStoreId,
-);
 
 const { mockStripe, mockUtapi } = await import("../utils/helper");
 export const stripe = await mockStripe();
-export const utapi = await mockUtapi();
+await mockUtapi();
 
 const adminUrl = new URL(baseUrl);
 adminUrl.pathname = "/postgres";
