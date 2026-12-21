@@ -320,13 +320,14 @@ describe.concurrent("Payment account", () => {
       variantId,
     });
     expect(await stockOf(testDb, variantId)).toBe(0);
-    const expired = stripe.expire.mock.calls.length;
     const admin = treaty(ordersRouter, { headers: { cookie } });
     const { data: cancelled } = await admin
       .orders({ id: late.id })
       .status.patch({ status: "CANCELLED" });
     expect(cancelled).toMatchObject({ status: "CANCELLED" });
-    expect(stripe.expire.mock.calls.length).toBe(expired);
+    expect(
+      stripe.expire.mock.calls.filter(([id]) => id === late.stripeSessionId),
+    ).toEqual([]);
     expect(await stockOf(testDb, variantId)).toBe(1);
     const link = await payments["payment-account"].link.post({});
     expect(link.error?.value).toMatchObject({
