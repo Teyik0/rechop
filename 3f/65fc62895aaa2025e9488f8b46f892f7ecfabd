@@ -1,0 +1,20 @@
+apps/server/tests/tear/harness.ts
+  s_74db66a75b1859::t_3e551ebdf94515 44,55
+  s_74db66a75b1859::t_84b99c9600fde4 31,36-37,39-43,45-54,56-64,66-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f65fc62895aaa2025e9488f8b46f892f7ecfabd",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
