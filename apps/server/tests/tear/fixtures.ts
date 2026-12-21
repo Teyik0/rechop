@@ -29,7 +29,7 @@ const image = `${import.meta.dir}/../public/cumin.webp`;
 export const uniqueName = (prefix: string, separator: " " | "-" = " ") =>
   `${prefix}${separator}${randomLowerString(8)}`;
 
-const entries = (amounts: Record<string, number>) =>
+export const inStores = (amounts: Record<string, number>) =>
   Object.entries(amounts).map(([storeId, amount]) => ({ storeId, amount }));
 
 export const newShop = async (
@@ -121,7 +121,7 @@ export const newSingle = async (
     ...(o.locationId && { locationId: o.locationId }),
     ...ownStock([
       {
-        prices: entries(o.prices),
+        prices: inStores(o.prices),
         inventory: { quantity: o.quantity },
         attributeValueIds: [],
       },
@@ -156,7 +156,7 @@ export const newPack = async (
     status: "PUBLISHED",
     images: [{ position: 0, file: file(image) }],
     variants: [
-      { prices: entries(o.prices), names: named("duo"), slots: o.slots },
+      { prices: inStores(o.prices), names: named("duo"), slots: o.slots },
     ],
   });
   if (error) {

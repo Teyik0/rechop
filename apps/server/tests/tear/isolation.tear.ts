@@ -1,7 +1,6 @@
 import type { CheckWorld, DeepReadonly } from "@anomaly/tear/mbt";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
-import type * as OrderModel from "@rechop/server/modules/orders/model";
 
 import { newMerchant, query, spiceWorldMerchant } from "./clients";
 import {
@@ -20,12 +19,13 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
-import { payWebhook } from "./orders";
+import type { SeenOrder } from "./orders";
+import { payWebhook, seenOrder } from "./orders";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
 const { PUBLIC_ORIGIN_HEADER } = await import("@rechop/server/client");
-const { FIRST_ORDER_NUMBER } =
-  await import("@rechop/server/modules/orders/constants");
-const { createSession, createTestProducts, shippingAddress, shopperAt } =
+const { createSession, shippingAddress, shopperAt } =
   await import("../utils/helper");
 
 const PARTIES = [0, 1] as const;
@@ -33,6 +33,7 @@ type Party = (typeof PARTIES)[number];
 const other = (party: Party): Party => (party === 0 ? 1 : 0);
 type Kind = "product" | "discount";
 const KINDS: readonly Kind[] = ["product", "discount"];
+const FIRST_NUMBER = 1001;
 const STARTS = new Date("2026-01-01T00:00:00.000Z");
 const VALUES = {
   product: ["DRAFT", "ARCHIVED"],
@@ -52,24 +53,33 @@ type TenantSnap = { held: Held[][]; drifts: Record<string, string> };
 type Done = Outcome & Omit<TenantAct, "version" | "to">;
 interface TenantState {
   accepted: Record<string, { bumps: number; value: Value }>;
-  round: { step: number; replies: Done[] };
+  round: Round<Done>;
 }
 
 const rule = (percent: number): DiscountModel.patchBody => ({
-  ...{ kind: "PERCENT", percent, amounts: [], storeIds: null },
-  ...{ appliesTo: "ORDER", oncePerCustomer: false, active: true },
-  ...{ startsAt: STARTS, endsAt: null },
+  kind: "PERCENT",
+  percent,
+  amounts: [],
+  storeIds: null,
+  appliesTo: "ORDER",
+  oncePerCustomer: false,
+  active: true,
+  startsAt: STARTS,
+  endsAt: null,
 });
 
 const openParty = async () => {
-  const { api, organizationId: org } = await newMerchant();
-  const [product] = await createTestProducts(testDb, 1, "DRAFT", org);
+  const { api } = await newMerchant();
+  const product = await newSingle(api, {
+    prices: {},
+    quantity: 1,
+    status: "DRAFT",
+  });
   const code = uniqueName("own", "-").toUpperCase();
   const offer = { ...percentOff(10, { code, storeIds: [] }), storeIds: null };
   const discount = await newDiscount(api, { ...offer, startsAt: STARTS });
-  const ids = { product: product?.id ?? "", discount: discount.id };
-  const { version } = discount;
-  const versions = { product: product?.version ?? 0, discount: version };
+  const ids = { product: product.productId, discount: discount.id };
+  const versions = { product: product.version, discount: discount.version };
   return { api, ids, versions };
 };
 const openTenants = async () => {
@@ -124,7 +134,7 @@ export default test<TenantAct, TenantState, TenantHosts>({
   concurrency: 2,
   cover: { "own-race": 10, "edit-vs-attack": 20 },
   hosts: { tenants: tenantHost },
-  state: () => ({ round: { step: 0, replies: [] }, accepted: {} }),
+  state: () => ({ round: newRound(), accepted: {} }),
   choices: ({ snapshots: { tenants: s } }) => {
     const held = PARTIES.flatMap((owner) =>
       KINDS.map((kind, k) => {
@@ -145,9 +155,7 @@ export default test<TenantAct, TenantState, TenantHosts>({
     ];
   },
   act(w, a) {
-    if (w.state.round.step !== w.step) {
-      w.state.round = { step: w.step, replies: [] };
-    }
+    startRound(w, null);
     w.hosts.tenants.send(a);
   },
   reply(w, { action: a }, raw) {
@@ -169,6 +177,7 @@ export default test<TenantAct, TenantState, TenantHosts>({
   },
   check(w) {
     const s = w.snapshots.tenants;
+    const { replies } = roundOf(w);
     assertNoDrift(s.drifts);
     for (const owner of PARTIES) {
       const { versions } = w.apps.tenants.parties[owner];
@@ -178,9 +187,7 @@ export default test<TenantAct, TenantState, TenantHosts>({
           version: versions[kind] + (accepted?.bumps ?? 0),
           value: accepted?.value ?? VALUES[kind][0],
         });
-        const round =
-          w.state.round.step === w.step ? w.state.round.replies : [];
-        const on = round.filter((r) => r.owner === owner && r.kind === kind);
+        const on = replies.filter((r) => r.owner === owner && r.kind === kind);
         const edits = on.filter(({ op }) => op === "edit");
         if (edits.length === 2) {
           w.collect("own-race");
@@ -195,10 +202,7 @@ export default test<TenantAct, TenantState, TenantHosts>({
   },
 });
 
-type Order = Pick<
-  OrderModel.orderResult,
-  "id" | "stripeSessionId" | "totalAmount" | "number" | "status" | "storeId"
->;
+type Order = SeenOrder & { storeId: string };
 type StoreAct =
   | { op: "add"; shop: Party }
   | { op: "checkout"; shop: Party; total: number }
@@ -214,7 +218,7 @@ type Shelf = {
 };
 type StoreSnap = { shops: Shelf[]; drifts: Record<string, string> };
 type Moved = Outcome & { op: StoreAct["op"]; shop: Party };
-type StoreState = { round: { step: number; replies: Moved[] } };
+type StoreState = { round: Round<Moved, StoreSnap> };
 const PRICES = [1000, 1300] as const;
 const FOREIGN_QUANTITY = 99;
 
@@ -266,15 +270,15 @@ const storeHost = host<Stores, StoreAct, StoreReply, StoreSnap>({
         assert(mine.data && all.data && listed.data, "read-shop", `${error}`);
         return {
           lines: mine.data.lines.map(({ id, quantity, unitPrice }) => ({
-            ...{ id: id ?? "", quantity, unitPrice },
+            id: id ?? "",
+            quantity,
+            unitPrice,
           })),
           total: mine.data.totalAmount,
-          orders: all.data.map(
-            ({ id, stripeSessionId, totalAmount, ...o }) => ({
-              ...{ id, stripeSessionId, totalAmount },
-              ...{ number: o.number, status: o.status, storeId: o.storeId },
-            }),
-          ),
+          orders: all.data.map((order) => ({
+            ...seenOrder(order),
+            storeId: order.storeId,
+          })),
           listed: listed.data.map(({ id }) => id).toSorted(),
         };
       }),
@@ -303,7 +307,7 @@ const checkStores = (w: CheckWorld<DeepReadonly<StoreState>, StoreHosts>) => {
     const numbers = orders
       .map(({ number }) => number)
       .toSorted((x, y) => x - y);
-    const run = orders.map((_, index) => FIRST_ORDER_NUMBER + index);
+    const run = orders.map((_, index) => FIRST_NUMBER + index);
     expect(numbers, "order-numbers-per-store").toEqual(run);
   }
   const [one = [], two = []] = s.shops.map(({ lines }) =>
@@ -312,25 +316,28 @@ const checkStores = (w: CheckWorld<DeepReadonly<StoreState>, StoreHosts>) => {
   assert(!one.some((id) => two.includes(id)), "carts-apart", `${one} ${two}`);
 };
 
+const heldIn = (shelf: DeepReadonly<Shelf> | undefined) =>
+  shelf?.lines.reduce((sum, { quantity }) => sum + quantity, 0) ?? 0;
+
 export const stores = test<StoreAct, StoreState, StoreHosts>({
   id: "isolation-stores",
   maxSteps: 10,
   concurrency: 2,
   cover: { "checkout-both": 10, "paid-in-both": 10, "foreign-set": 20 },
   hosts: { stores: storeHost },
-  state: () => ({ round: { step: 0, replies: [] } }),
+  state: () => ({ round: newRound() }),
   choices: ({ snapshots: { stores: s } }) => {
     const shop = (index: Party) =>
       s.shops[index] ?? { lines: [], total: 0, orders: [] };
     return [
       ...PARTIES.filter((i) => shop(i).lines.length).map((i) =>
-        choice<StoreAct>({ op: "checkout", shop: i, total: shop(i).total }, 3),
+        choice<StoreAct>({ op: "checkout", shop: i, total: shop(i).total }, 4),
       ),
       ...PARTIES.map((i) => choice<StoreAct>({ op: "add", shop: i }, 2)),
       ...PARTIES.flatMap((i) =>
         shop(i)
           .orders.filter(({ status }) => status === "PENDING")
-          .map((order) => choice<StoreAct>({ op: "pay", shop: i, order })),
+          .map((order) => choice<StoreAct>({ op: "pay", shop: i, order }, 2)),
       ),
       ...PARTIES.flatMap((i) =>
         shop(other(i)).lines.map(({ id }) =>
@@ -340,9 +347,7 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
     ];
   },
   act(w, a) {
-    if (w.state.round.step !== w.step) {
-      w.state.round = { step: w.step, replies: [] };
-    }
+    startRound(w, w.snapshots.stores);
     w.hosts.stores.send(a);
   },
   reply(w, { action: a }, raw) {
@@ -360,12 +365,16 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
   },
   check(w) {
     checkStores(w);
-    const { step, replies } = w.state.round;
-    const round = step === w.step ? replies : [];
-    const placed = (shop: Party) =>
-      round.some(
-        (r) => r.op === "checkout" && r.shop === shop && r.status === 201,
+    const { before, of } = roundOf(w);
+    const paying = of("pay").length > 0;
+    for (const shop of before && !paying ? PARTIES : []) {
+      const added = of("add").filter((r) => r.shop === shop).length;
+      expect(heldIn(w.snapshots.stores.shops[shop]), "adds-stored").toEqual(
+        heldIn(before?.shops[shop]) + added,
       );
+    }
+    const placed = (shop: Party) =>
+      of("checkout").some((r) => r.shop === shop && r.status === 201);
     if (placed(0) && placed(1)) {
       w.collect("checkout-both");
     }
@@ -375,7 +384,7 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
     if (paid.length === 2) {
       w.collect("paid-in-both");
     }
-    if (round.some(({ op }) => op === "foreignSet")) {
+    if (of("foreignSet").length) {
       w.collect("foreign-set");
     }
   },

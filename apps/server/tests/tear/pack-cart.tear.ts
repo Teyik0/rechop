@@ -8,7 +8,7 @@ import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
 import { newShopper, query, spiceWorldMerchant } from "./clients";
-import { newPack, newShop, newSingle } from "./fixtures";
+import { inStores, newPack, newShop, newSingle } from "./fixtures";
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
@@ -17,14 +17,17 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
 const { shippingAddress } = await import("../utils/helper");
 
 const SHOPS = [0, 1] as const;
 type Shop = (typeof SHOPS)[number];
-const SURCHARGES = [150, 80];
+const SURCHARGES = [150, 80] as const;
 const SLOT = 2;
 const B_STOCK = 5;
+const STALE = { status: 409, code: "VERSION_CONFLICT" };
 const SHORT = ["CHOICE_UNAVAILABLE", "INSUFFICIENT_STOCK"];
 
 type Seen = { b: number; quantity: number; unitPrice: number };
@@ -39,7 +42,7 @@ type CartLine = Seen & { totalPrice: number; surcharges: number[] };
 
 interface Snap {
   bLeft: number;
-  carts: { total: number; blocked: boolean; lines: CartLine[] }[];
+  carts: { total: number; lines: CartLine[] }[];
   drifts: Record<string, string>;
   orders: { id: string; status: OrderModel.shopperOrder["status"] }[][];
   prices: number[];
@@ -47,10 +50,11 @@ interface Snap {
   surcharges: number[];
   version: number;
 }
-type Recorded = Outcome & { op: Act["op"]; shop: Shop; need: number };
+type Recorded = Outcome &
+  Pick<Act, "op" | "shop"> & { need: number; to: number[] | null };
 interface State {
   placed: Record<string, Placed>;
-  round: { step: number; before: Snap | null; replies: Recorded[] };
+  round: Round<Recorded, Snap>;
 }
 
 const openPacks = async (bStock: number) => {
@@ -66,12 +70,7 @@ const openPacks = async (bStock: number) => {
     quantity: SLOT,
     options: [
       { variantId: a.variantId },
-      {
-        variantId: b.variantId,
-        surcharges: Object.entries(priced(surcharges)).map(
-          ([storeId, amount]) => ({ storeId, amount }),
-        ),
-      },
+      { variantId: b.variantId, surcharges: inStores(priced(surcharges)) },
     ],
   });
   const pack = await newPack(api, {
@@ -79,10 +78,8 @@ const openPacks = async (bStock: number) => {
     slots: [slot(SURCHARGES)],
   });
   const [optionA = "", optionB = ""] = pack.optionIds[0] ?? [];
-  const shoppers = [
-    await newShopper(shops[0]),
-    await newShopper(shops[1]),
-  ] as const;
+  const [one, two] = shops;
+  const shoppers = [await newShopper(one), await newShopper(two)] as const;
   const baseline = await driftBaseline();
   return { api, b, pack, optionA, optionB, slot, shops, shoppers, baseline };
 };
@@ -98,12 +95,8 @@ const placedOf = (app: App, order: OrderModel.shopperOrder): Placed => ({
       const allocated = children.reduce((n, c) => n + c.allocatedAmount, 0);
       const balanced =
         allocated === totalPrice && totalPrice === unitPrice * quantity;
-      return {
-        b: (b?.quantity ?? 0) / quantity,
-        quantity,
-        unitPrice,
-        balanced,
-      };
+      const picked = (b?.quantity ?? 0) / quantity;
+      return { b: picked, quantity, unitPrice, balanced };
     })
     .toSorted((x, y) => x.b - y.b || x.quantity - y.quantity),
 });
@@ -115,10 +108,9 @@ const actOn = async (app: App, a: Act): Promise<Reply> => {
       { optionId: app.optionB, quantity: a.b },
     ].filter(({ quantity }) => quantity > 0);
     const item = { variantId: app.pack.variantId, quantity: 1, selections };
-    const { error, status } = await app.shoppers[a.shop].cart.patch(
-      { items: { add: [item] } },
-      query,
-    );
+    const { cart } = app.shoppers[a.shop];
+    const sent = await cart.patch({ items: { add: [item] } }, query);
+    const { error, status } = sent;
     return { status, code: codeOf(error), placed: null };
   }
   if (a.op === "checkout") {
@@ -130,19 +122,21 @@ const actOn = async (app: App, a: Act): Promise<Reply> => {
     return { status, code: codeOf(error), placed };
   }
   const slots = [{ id: a.slot, ...app.slot(a.to) }];
+  const variants = { update: [{ id: app.pack.variantId, slots }] };
   const { error, status } = await app.api
     .products({ id: app.pack.productId })
-    .patch(
-      { variants: { update: [{ id: app.pack.variantId, slots }] } },
-      { headers: { "x-version": a.version } },
-    );
+    .patch({ variants }, { headers: { "x-version": a.version } });
   return { status, code: codeOf(error), placed: null };
 };
 
 const observeOn = async (app: App): Promise<Snap> => {
-  const [pack, stock, ...carts] = await Promise.all([
+  const { orders: list } = app.api;
+  const [pack, stock, orders, ...carts] = await Promise.all([
     app.api.products({ id: app.pack.productId }).get(query),
     app.api.inventories({ id: app.b.inventoryId }).get(),
+    Promise.all(
+      app.shops.map(({ id: storeId }) => list.get({ query: { storeId } })),
+    ),
     ...app.shoppers.map(({ cart }) => cart.get(query)),
   ]);
   const variant = pack.data?.kind === "BUNDLE" ? pack.data.variants[0] : null;
@@ -150,11 +144,6 @@ const observeOn = async (app: App): Promise<Snap> => {
   const optionB = slot?.options.find(({ id }) => id === app.optionB);
   assert(pack.data && slot && optionB, "read-pack", JSON.stringify(pack));
   assert(stock.data, "read-stock", JSON.stringify(stock.error?.value));
-  const orders = await Promise.all(
-    app.shops.map(({ id }) =>
-      app.api.orders.get({ query: { storeId: id, take: 100 } }),
-    ),
-  );
   return {
     version: pack.data.version,
     slot: slot.id,
@@ -169,11 +158,10 @@ const observeOn = async (app: App): Promise<Snap> => {
         );
         const { quantity, unitPrice, totalPrice } = line;
         const surcharges = [a?.surcharge ?? 0, b?.surcharge ?? 0];
-        const picked = b?.quantity ?? 0;
-        return { b: picked, quantity, unitPrice, totalPrice, surcharges };
+        const seen = { quantity, unitPrice, totalPrice, surcharges };
+        return { ...seen, b: b?.quantity ?? 0 };
       });
-      const blocked = data.blockedBy !== null;
-      return { total: data.totalAmount, blocked, lines };
+      return { total: data.totalAmount, lines };
     }),
     orders: orders.map(({ data, error }) => {
       assert(data, "read-orders", JSON.stringify(error?.value));
@@ -185,18 +173,13 @@ const observeOn = async (app: App): Promise<Snap> => {
   };
 };
 
-const packHost = (bStock: number) =>
-  host<App, Act, Reply, Snap>({
-    open: () => openPacks(bStock),
-    act: actOn,
-    observe: observeOn,
-  });
+const packHost = (bStock: number) => {
+  const open = () => openPacks(bStock);
+  return host<App, Act, Reply, Snap>({ open, act: actOn, observe: observeOn });
+};
 type Hosts = { packs: ReturnType<typeof packHost> };
 
-const state = (): State => ({
-  round: { step: 0, before: null, replies: [] },
-  placed: {},
-});
+const state = (): State => ({ round: newRound(), placed: {} });
 const needOf = (lines: readonly Seen[]) =>
   lines.reduce((sum, { b, quantity }) => sum + b * quantity, 0);
 
@@ -216,26 +199,26 @@ const shopping = (
   ),
 ];
 
-const send = (w: World<State, Hosts>, a: Act) => {
-  if (w.state.round.step !== w.step) {
-    w.state.round = { step: w.step, before: w.snapshots.packs, replies: [] };
-  }
+const act = (w: World<State, Hosts>, a: Act) => {
+  startRound(w, w.snapshots.packs);
   w.hosts.packs.send(a);
 };
 
 const record = (w: World<State, Hosts>, a: Act, r: Reply, short: string[]) => {
   const { status, code, placed } = r;
   const need = a.op === "add" ? a.b : a.op === "checkout" ? needOf(a.lines) : 0;
-  w.state.round.replies.push({ op: a.op, shop: a.shop, need, status, code });
-  const lost = (codes: string[]) =>
+  const to = a.op === "surcharge" ? a.to : null;
+  const { op, shop } = a;
+  w.state.round.replies.push({ op, shop, need, to, status, code });
+  const lost = (...codes: string[]) =>
     status === 409 && codes.includes(code ?? "");
   const shopId = w.apps.packs.shops[a.shop].id;
   const total = a.op === "checkout" ? a.total : null;
   const seen = placed?.total === total && placed?.storeId === shopId;
   const allowed = {
-    add: status === 200 || lost(short),
-    surcharge: status === 200 || lost(["VERSION_CONFLICT"]),
-    checkout: (status === 201 && seen) || lost([...short, "PRICE_CHANGED"]),
+    add: status === 200 || lost(...short),
+    surcharge: status === 200 || lost("VERSION_CONFLICT"),
+    checkout: (status === 201 && seen) || lost(...short, "PRICE_CHANGED"),
   };
   assert(allowed[a.op], `${a.op}-outcome`, JSON.stringify({ a, r }));
   if (a.op !== "checkout" || !placed) {
@@ -249,27 +232,23 @@ const record = (w: World<State, Hosts>, a: Act, r: Reply, short: string[]) => {
   );
 };
 
-const shortLines = (lines: readonly Seen[], left: number) =>
-  lines.reduce(
-    ({ rest, short }, { b, quantity }) =>
-      b * quantity <= rest
-        ? { rest: rest - b * quantity, short: [...short, false] }
-        : { rest, short: [...short, true] },
-    { rest: left, short: [] as boolean[] },
-  ).short;
+type Need = Pick<Seen, "b" | "quantity">;
+const shortLines = (lines: readonly Need[], left: number) => {
+  let rest = left;
+  return lines.map(({ b, quantity }) => {
+    const short = b * quantity > rest;
+    rest -= short ? 0 : b * quantity;
+    return short;
+  });
+};
 
-const addShorts = (cart: readonly Seen[], b: number, left: number) => {
+const addShorts = (cart: readonly Need[], b: number, left: number) => {
   const at = cart.findIndex((line) => line.b === b);
-  const after =
-    at < 0
-      ? [...cart, { b, quantity: 1, unitPrice: 0 }]
-      : cart.map((line, i) =>
-          i === at ? { ...line, quantity: line.quantity + 1 } : line,
-        );
-  const raised = at < 0 ? cart.length : at;
+  const raised = { b, quantity: (cart[at]?.quantity ?? 0) + 1 };
   const was = shortLines(cart, left);
+  const after = at < 0 ? [...cart, raised] : cart.with(at, raised);
   const now = shortLines(after, left);
-  if (now[raised]) {
+  if (now.at(at)) {
     return "own";
   }
   return now.some((short, i) => short && !was[i]) ? "older" : null;
@@ -282,9 +261,8 @@ const heldOf = (cart: Cart, b: number) =>
 const checkCarts = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   const s = w.snapshots.packs;
   assertNoDrift(s.drifts);
-  const now = w.state.round.step === w.step;
-  const round = now ? w.state.round.replies : [];
-  const before = now ? w.state.round.before : null;
+  const round = roundOf(w);
+  const { before } = round;
   for (const shop of SHOPS) {
     const lines = s.carts[shop]?.lines ?? [];
     const surcharge = s.surcharges[shop] ?? 0;
@@ -302,16 +280,12 @@ const checkCarts = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
       ({ storeId }) => storeId === w.apps.packs.shops[shop].id,
     );
     const listed = s.orders[shop] ?? [];
-    expect(
-      listed.map(({ id }) => id),
-      "orders-in-their-store",
-    ).toEqual(placed.map(({ id }) => id).toSorted());
-    assert(
-      !listed.length || listed.some(({ status }) => status === "PENDING"),
-      "replaced-only-by-another-order",
-      JSON.stringify(listed),
-    );
-    const adds = round.filter((r) => r.shop === shop && r.op === "add");
+    const ids = listed.map(({ id }) => id);
+    const placedIds = placed.map(({ id }) => id).toSorted();
+    expect(ids, "orders-in-their-store").toEqual(placedIds);
+    const open = listed.some(({ status }) => status === "PENDING");
+    assert(open || !ids.length, "replaced-only-by-another-order", `${ids}`);
+    const adds = round.of("add").filter((r) => r.shop === shop);
     for (const b of before ? [0, 1, 2] : []) {
       const same = adds.filter((r) => r.need === b);
       if (same.length === 2) {
@@ -323,41 +297,42 @@ const checkCarts = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
       );
     }
   }
-  return { round, before };
+  return round;
 };
 
 export default test<Act, State, Hosts>({
   id: "pack-cart-prices",
   description: "Each store's surcharges, from cart line to order line.",
-  maxSteps: 10,
+  maxSteps: 12,
   concurrency: 2,
   cover: { "same-pick-race": 5, "checkout-vs-edit": 10, "price-changed": 5 },
   hosts: { packs: packHost(500) },
   state,
   choices: ({ snapshots: { packs: s } }) => [
     ...SHOPS.map((shop) => {
-      const to = s.surcharges.map((n, i) =>
-        i === shop ? (n === SURCHARGES[i] ? n + 7 : (SURCHARGES[i] ?? 0)) : n,
-      );
+      const base = SURCHARGES[shop];
+      const raised = s.surcharges[shop] === base ? base + 7 : base;
+      const to = s.surcharges.with(shop, raised);
       const { slot, version } = s;
-      return choice<Act>({ op: "surcharge", shop, to, slot, version });
+      return choice<Act>({ op: "surcharge", shop, to, slot, version }, 2);
     }),
-    ...shopping(s, [0, 1, 2], [2, 2]),
+    ...shopping(s, [0, 1], [3, 3]),
   ],
-  act: send,
+  act,
   reply(w, sent, raw) {
     record(w, sent.action, raw as Reply, []);
   },
   check(w) {
-    const { round } = checkCarts(w);
-    const edits = round.filter(({ op }) => op === "surcharge");
-    const checkouts = round.filter(({ op }) => op === "checkout");
-    const quiet = checkouts.length === round.length ? checkouts : [];
-    const placed = quiet.map(({ status }) => status);
-    expect(placed, "quiet-checkout-places").toEqual(quiet.map(() => 201));
+    const { before, of, replies } = checkCarts(w);
+    const [edits, checkouts] = [of("surcharge"), of("checkout")];
+    const sent = edits.find(({ status }) => status === 200)?.to;
+    const stored = [...(sent ?? before?.surcharges ?? SURCHARGES)];
+    expect(w.snapshots.packs.surcharges, "surcharge-stored").toEqual(stored);
+    const quiet = checkouts.length === replies.length ? checkouts : [];
+    const lost = quiet.find(({ status }) => status !== 201);
+    assert(!lost, "quiet-checkout-places", JSON.stringify(lost));
     if (edits.length === 2) {
-      const lost = { status: 409, code: "VERSION_CONFLICT" };
-      assertOneWinner(edits, lost, "edit-one-winner");
+      assertOneWinner(edits, STALE, "edit-one-winner");
     }
     if (edits.length && checkouts.length) {
       w.collect("checkout-vs-edit");
@@ -372,30 +347,28 @@ export const lastPicks = test<Act, State, Hosts>({
   id: "pack-cart-last-picks",
   description: "Two stores' carts compete for the last units of a pick.",
   maxSteps: 12,
-  concurrency: 2,
+  concurrency: 3,
   cover: { "last-picks-race": 5, "choice-unavailable": 10 },
   hosts: { packs: packHost(B_STOCK) },
   state,
   choices: ({ snapshots: { packs: s } }) => {
     const need = needOf(s.carts.flatMap(({ lines }) => lines));
     const pressed = s.carts.every((c) => needOf(c.lines)) && need > s.bLeft;
-    return shopping(s, [1, 2], [1, pressed ? 8 : 0]);
+    return shopping(s, [1, 2], [1, pressed ? 20 : 0]);
   },
-  act: send,
+  act,
   reply(w, sent, raw) {
     record(w, sent.action, raw as Reply, SHORT);
   },
   check(w) {
-    const { round, before } = checkCarts(w);
+    const { before, of, replies } = checkCarts(w);
     const s = w.snapshots.packs;
     const pending = s.orders.flat().filter((o) => o.status === "PENDING");
-    const held = needOf(
-      pending.flatMap(({ id }) => w.state.placed[id]?.lines ?? []),
-    );
-    expect(s.bLeft, "pick-held-by-orders").toEqual(B_STOCK - held);
+    const taken = pending.flatMap(({ id }) => w.state.placed[id]?.lines ?? []);
+    expect(s.bLeft, "pick-held-by-orders").toEqual(B_STOCK - needOf(taken));
     const left = before?.bLeft ?? 0;
     const fresh = (shop: Shop) => before?.orders[shop]?.length === 0;
-    const [x, y] = round;
+    const [x, y] = replies;
     if (x && !y && fresh(x.shop)) {
       const cart = before?.carts[x.shop]?.lines ?? [];
       const shorted = x.op === "add" ? addShorts(cart, x.need, left) : null;
@@ -407,22 +380,20 @@ export const lastPicks = test<Act, State, Hosts>({
         w.collect("add-would-short-older-line");
       }
     }
-    const checkouts = round.filter(({ op }) => op === "checkout");
-    const [one, two] = checkouts.filter(
-      ({ shop, need }) => need && fresh(shop),
+    const checkouts = of("checkout");
+    const [one = 0, two = 0] = SHOPS.map((shop) =>
+      fresh(shop) ? checkouts.find((r) => r.shop === shop)?.need : 0,
     );
-    const fit =
-      one &&
-      two &&
-      one.shop !== two.shop &&
-      Math.max(one.need, two.need) <= left;
-    if (fit && one.need + two.need > left) {
+    if (one && two && Math.max(one, two) <= left && one + two > left) {
       w.collect("last-picks-race");
-      const code = checkouts.find((c) => c.status !== 201)?.code ?? "";
-      const lost = { status: 409, code: SHORT.includes(code) ? code : null };
-      assertOneWinner(checkouts, lost, "last-picks-one-winner");
+      const won = checkouts.filter(({ status }) => status === 201);
+      const shops = [...new Set(won.map(({ shop }) => shop))];
+      expect(shops.length, "last-picks-one-winner").toEqual(1);
+      const lost = checkouts.filter((r) => !shops.includes(r.shop));
+      const short = lost.every(({ code }) => SHORT.includes(code ?? ""));
+      assert(short, "last-picks-loser-short", JSON.stringify(lost));
     }
-    if (round.some(({ code }) => SHORT.includes(code ?? ""))) {
+    if (replies.some(({ code }) => SHORT.includes(code ?? ""))) {
       w.collect("choice-unavailable");
     }
   },

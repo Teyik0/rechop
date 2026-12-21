@@ -203,7 +203,7 @@ const choicesOf = (s: Snap, app: DeepReadonly<App>, moving: boolean) =>
         const step = NEXT[rank(status)];
         const base = { ...none, orderId: order.id, parcelId };
         const advance = step
-          ? [choice<Act>({ op: "advance", ...base, step }, 3)]
+          ? [choice<Act>({ op: "advance", ...base, step }, moving ? 2 : 3)]
           : [];
         if (!moving || rank(status) < 0 || rank(status) > 1) {
           return advance;
@@ -215,7 +215,7 @@ const choicesOf = (s: Snap, app: DeepReadonly<App>, moving: boolean) =>
           ...parts.map((part) => {
             const lines = part === items ? undefined : [part[0]?.line ?? ""];
             const move = { op: "move", ...base, to, items: lines } as const;
-            return choice<Act>({ ...move, short: short(to, part) }, 4);
+            return choice<Act>({ ...move, short: short(to, part) }, 6);
           }),
         ];
       }),
