@@ -9,7 +9,7 @@ import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
 import { eq, sql } from "drizzle-orm";
 
-import { inventoryTable } from "../drizzle/schema";
+import { customerTable, inventoryTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createMember,
@@ -17,6 +17,7 @@ import {
   createSession,
   createShop,
   createShopper,
+  createTestOrder,
   createTestUser,
   createTestVariant,
   enableTwoFactor,
@@ -791,6 +792,27 @@ describe.concurrent("One unpaid order per customer and store", () => {
     const next = await shopper.checkout.post({ shippingAddress }, query);
     expect(next.error).toBeNull();
     expect(await statusOf(order.id)).toBe("PAID");
+  });
+
+  test("a checkout is refused when another order is paid while it waits for the customer", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const { error } = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: customerTable.id })
+          .from(customerTable)
+          .where(eq(customerTable.userId, shopper.userId))
+          .for("no key update"),
+      () => shopper.checkout.post({ shippingAddress }, query),
+      () => createTestOrder(testDb, shopper.userId, "PAID"),
+    );
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "CHECKOUT_IN_PROGRESS" },
+    });
+    expect(await stockOf(testDb, variant.id)).toBe(5);
   });
 
   test("a checkout after the first one was paid is refused, and settles that payment even without its webhook", async () => {

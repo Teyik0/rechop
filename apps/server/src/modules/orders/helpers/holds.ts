@@ -78,10 +78,11 @@ export async function unlessOverlapped<T>(
   tx: Tx,
   holder: Holder,
   start: CheckoutStart,
-  next: () => Promise<T>,
+  locking: () => Promise<T>,
 ) {
+  const result = await locking();
   const [newer] = await heldOrders(tx, overlapping(holder, start));
-  return newer ? new CheckoutInProgress() : await next();
+  return newer ? new CheckoutInProgress() : result;
 }
 
 export async function heldBy(

@@ -543,28 +543,32 @@ const createStripeMock = async () => {
   );
   const { accounts, accountLinks } = stripeClient.v2.core;
   const cardPayments = new Map<string, "active" | "pending" | "rejected">();
-  const accountOf = (id: string) => ({
+  const accountOf = (id: string, include: readonly string[] = []) => ({
     id,
-    configuration: {
-      merchant: {
-        capabilities: {
-          card_payments: { status: cardPayments.get(id) ?? "pending" },
-        },
-      },
-    },
-    requirements: {
-      summary: {
-        minimum_deadline:
-          cardPayments.get(id) === "active"
-            ? undefined
-            : { status: "currently_due", time: "2027-01-31T00:00:00.000Z" },
-      },
-    },
+    configuration: include.includes("configuration.merchant")
+      ? {
+          merchant: {
+            capabilities: {
+              card_payments: { status: cardPayments.get(id) ?? "pending" },
+            },
+          },
+        }
+      : null,
+    requirements: include.includes("requirements")
+      ? {
+          summary: {
+            minimum_deadline:
+              cardPayments.get(id) === "active"
+                ? undefined
+                : { status: "currently_due", time: "2027-01-31T00:00:00.000Z" },
+          },
+        }
+      : null,
   });
   const accountIds = new Map<string, { id: string; params: string }>();
   const downFor = new Set<string>();
   const openAccount = spyOn(accounts, "create").mockImplementation(((
-    params: unknown,
+    params: Stripe.V2.Core.AccountCreateParams,
     options?: Stripe.RequestOptions,
   ) => {
     const key = options?.idempotencyKey ?? crypto.randomUUID();
@@ -598,13 +602,14 @@ const createStripeMock = async () => {
         }),
       );
     }
-    return Promise.resolve(accountOf(id));
+    return Promise.resolve(accountOf(id, params.include));
   }) as never);
   const afterReadAccount = new Map<string, () => Promise<unknown>>();
   const readAccount = spyOn(accounts, "retrieve").mockImplementation((async (
     id: string,
+    params?: Stripe.V2.Core.AccountRetrieveParams,
   ) => {
-    const account = accountOf(id);
+    const account = accountOf(id, params?.include);
     await afterReadAccount.get(id)?.();
     return account;
   }) as never);
