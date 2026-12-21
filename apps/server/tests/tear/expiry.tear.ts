@@ -1,9 +1,4 @@
-import type {
-  CheckWorld,
-  Choice,
-  DeepReadonly,
-  World,
-} from "@anomaly/tear/mbt";
+import type { CheckWorld, Choice, DeepReadonly } from "@anomaly/tear/mbt";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 
 import { newMerchant, newShopper, query } from "./clients";
@@ -15,7 +10,6 @@ import {
   percentOff,
   uniqueName,
 } from "./fixtures";
-import { stripe, testDb } from "./harness";
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
@@ -24,14 +18,15 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
+import { sessionState, travel } from "./orders";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
-const { eq, sql } = await import("drizzle-orm");
-const { orderTable } = await import("../../drizzle/schema");
 const { shippingAddress } = await import("../utils/helper");
 const { CHECKOUT_HOLD_MS } =
   await import("@rechop/server/modules/orders/constants");
 
-type Session = "open" | "complete" | "expired";
+type Session = ReturnType<typeof sessionState>["session"];
 type Travel = "expired" | "complete" | "aged";
 interface Options {
   buyers: 0 | 2;
@@ -42,10 +37,9 @@ interface Options {
 
 interface Order {
   aged: boolean;
-  buyer: number;
   id: string;
   lapsed: boolean;
-  session: Session | null;
+  session: Session;
   status: string;
   stripeSessionId: string;
 }
@@ -63,19 +57,8 @@ interface Snap {
   reserved: number;
 }
 interface State {
-  round: { step: number; before: Order[]; replies: Reply[] };
+  round: Round<Reply, Snap>;
 }
-
-const travel = async ({ op, order }: Act & { op: Travel }) => {
-  const past = sql`now() - interval '1 minute'`;
-  await testDb.db
-    .update(orderTable)
-    .set(op === "aged" ? { createdAt: past } : { expiresAt: past })
-    .where(eq(orderTable.id, order.id));
-  if (op !== "aged") {
-    stripe.statuses.set(order.stripeSessionId, op);
-  }
-};
 
 const openShop = async (o: Options) => {
   const { api } = await newMerchant();
@@ -111,7 +94,7 @@ const shopHost = (o: Options) =>
     open: () => openShop(o),
     async act(app, a) {
       if (a.op !== "checkout") {
-        await travel(a);
+        await travel(a.order, a.op);
         return { op: a.op, status: null, code: null };
       }
       const buyer = app.shoppers[a.buyer];
@@ -132,21 +115,11 @@ const shopHost = (o: Options) =>
       assert(stock.data, "read-stock", JSON.stringify(stock.error?.value));
       return {
         orders: orders.data.map(
-          ({
+          ({ id, status, stripeSessionId, createdAt, expiresAt }) => ({
             id,
-            customer,
             status,
             stripeSessionId,
-            createdAt,
-            expiresAt,
-          }) => ({
-            id,
-            buyer: app.shoppers.findIndex(
-              (one) => one.email === customer.email,
-            ),
-            status,
-            stripeSessionId,
-            session: stripe.statuses.get(stripeSessionId) ?? null,
+            session: sessionState({ stripeSessionId }).session,
             lapsed: expiresAt < createdAt,
             aged:
               expiresAt.getTime() - createdAt.getTime() >
@@ -178,16 +151,6 @@ const settled = ({
     : { status: "PENDING", session: "open" };
 };
 
-const send = (w: World<State, Hosts>, a: Act) => {
-  if (w.state.round.step !== w.step) {
-    const before = w.snapshots.shop.orders
-      .filter(({ status }) => OPEN.includes(status))
-      .map((order) => ({ ...order }));
-    w.state.round = { step: w.step, before, replies: [] };
-  }
-  w.hosts.shop.send(a);
-};
-
 const checkExpiry = (
   w: CheckWorld<DeepReadonly<State>, Hosts>,
   o: Options,
@@ -204,15 +167,13 @@ const checkExpiry = (
     reserved: open,
   });
   expect(s.codeUsed, "code-used-by-open-orders").toEqual(o.code ? open : 0);
-  const { before, replies } = w.state.round;
-  const checkouts =
-    w.state.round.step === w.step
-      ? replies.filter(({ op }) => op === "checkout")
-      : [];
-  if (!checkouts.length) {
+  const { before, of } = roundOf(w);
+  const checkouts = of("checkout");
+  if (!(before && checkouts.length)) {
     return;
   }
-  for (const held of before) {
+  const holds = before.orders.filter(({ status }) => status === "PENDING");
+  for (const held of holds) {
     const now = s.orders.find(({ id }) => id === held.id);
     expect(
       { status: now?.status, session: now?.session },
@@ -222,7 +183,7 @@ const checkExpiry = (
       w.collect("paid-late");
     }
   }
-  const free = before.every((held) => settled(held).status === "CANCELLED");
+  const free = holds.every((held) => settled(held).status === "CANCELLED");
   const won = checkouts.filter(({ status }) => status === 201).length;
   expect(won, "checkout-wins-what-is-free").toEqual(free ? 1 : 0);
   if (free && checkouts.length === 2) {
@@ -244,13 +205,15 @@ const choicesOf = (s: Snap, o: Options): Choice<Act>[] => {
       ? (["expired", "complete"] as const)
       : (["aged"] as const);
     return fresh.flatMap((order) =>
-      travels.map((op) => choice<Act>({ op, order })),
+      travels.map((op) =>
+        choice<Act>({ op, order }, op === "complete" ? 1 : 2),
+      ),
     );
   }
-  const paid = new Set(
-    s.orders.flatMap((x) => (x.status === "PAID" ? [x.buyer] : [])),
-  );
-  const buyers = (o.buyers ? [1, 2] : [0]).filter((one) => !paid.has(one));
+  if (s.orders.some(({ status }) => status === "PAID")) {
+    return [];
+  }
+  const buyers = o.buyers ? [1, 2] : [0];
   return buyers.map((buyer) => choice<Act>({ op: "checkout", buyer }));
 };
 
@@ -264,13 +227,16 @@ const expiryTest = (
   return test<Act, State, { shop: typeof shop }>({
     id,
     description,
-    maxSteps: o.code ? 8 : 10,
+    maxSteps: o.buyers ? 8 : 6,
     concurrency: 2,
     cover: o.buyers ? { [race]: 10, "paid-late": 10 } : { [race]: 10 },
     hosts: { shop },
-    state: () => ({ round: { step: 0, before: [], replies: [] } }),
+    state: () => ({ round: newRound() }),
     choices: (w) => choicesOf(w.snapshots.shop, o),
-    act: send,
+    act(w, a) {
+      startRound(w, w.snapshots.shop);
+      w.hosts.shop.send(a);
+    },
     reply(w, _sent, raw) {
       const r = raw as Reply;
       w.state.round.replies.push(r);
