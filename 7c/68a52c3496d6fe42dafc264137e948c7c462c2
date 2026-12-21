@@ -1,0 +1,40 @@
+apps/server/src/modules/payments/errors.ts
+  s_01700b23a9f65e::t_f79474c099c857 62
+apps/server/src/modules/orders/errors.ts
+  s_01700b23a9f65e::t_f79474c099c857 131,219
+  s_01700b23a9f65e::t_2b91ae74b85b64 220-222
+apps/server/tests/orders/refund.test.ts
+  s_01700b23a9f65e::t_f79474c099c857 156
+apps/server/src/modules/errors.ts
+  s_01700b23a9f65e::t_f79474c099c857 7
+  s_01700b23a9f65e::t_2e2a951a7d9277 8-10
+apps/server/tests/orders/checkout.test.ts
+  s_01700b23a9f65e::t_f79474c099c857 534
+apps/server/tests/utils/helper.ts
+  s_01700b23a9f65e::t_03b947bb0f8ff0 565,572-576,621
+apps/server/tests/categories/images.test.ts
+  s_01700b23a9f65e::t_f79474c099c857 222
+AGENTS.md
+  s_01700b23a9f65e::t_f79474c099c857 77
+apps/dashboard/src/app/(dashboard)/payments/components/payment-account-card.tsx
+  s_01700b23a9f65e::t_f79474c099c857 50
+  s_01700b23a9f65e::t_b3d17ad7aaddee 22
+apps/server/tests/payments.test.ts
+  s_01700b23a9f65e::t_03b947bb0f8ff0 202-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c68a52c3496d6fe42dafc264137e948c7c462c2",
+  "prompts": {},
+  "sessions": {
+    "s_01700b23a9f65e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "295043e4-1035-45c3-a3cc-18548d5b18ef",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
