@@ -135,6 +135,8 @@ const STOCK_LAYOUT = {
   ATTRIBUTE: "stock per value",
   CUSTOM: "custom stock",
 } as const;
+const stockLayoutLabel = (draft: StockDraft) =>
+  isUntracked(draft) ? "not tracked" : STOCK_LAYOUT[draft.layout];
 const DESCRIPTION_MIN = 80;
 
 export const textChecks = ({
@@ -389,7 +391,6 @@ function PriceRanges({ product }: { product: Product }) {
 }
 
 function ListingSummary({ product }: { product: Product }) {
-  const { layout } = stockDraftOf(product);
   const [tone, availability] = STOCK_STATE[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
   const stats = [
@@ -427,7 +428,10 @@ function ListingSummary({ product }: { product: Product }) {
         </span>
       ),
     ],
-    ["Variants", `${product.variants.length} · ${STOCK_LAYOUT[layout]}`],
+    [
+      "Variants",
+      `${product.variants.length} · ${stockLayoutLabel(stockDraftOf(product))}`,
+    ],
   ] as const;
   return (
     <dl className="bg-card ring-foreground/10 grid grid-cols-2 gap-px overflow-hidden rounded-xl ring-1 @lg/main:grid-cols-4 @3xl/main:col-span-2">
