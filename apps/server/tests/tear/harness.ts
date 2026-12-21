@@ -1,24 +1,23 @@
 import "./env";
-import "../utils/vercel";
-import "../utils/address-validation";
-import "../utils/auth-services";
 import { pathToFileURL } from "node:url";
+
 import { setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
-
-import { installStubs } from "./stubs";
 
 import { createTestDatabase } from "../utils/db-manager";
 import { serveShopHosts, shopPriceListId } from "../utils/stores";
 
 const mbtEntry = Bun.resolveSync("@anomaly/tear/mbt", import.meta.dir);
 const { releaseBoot } = await import(
-  pathToFileURL(
-    new URL("./host-boot.js", pathToFileURL(mbtEntry)).pathname,
-  ).href
+  pathToFileURL(new URL("./host-boot.js", pathToFileURL(mbtEntry)).pathname)
+    .href
 );
+// Bun.SQL must be the real class when the server loads: catchConstraints checks instanceof.
+// Releasing also restores fetch, so the third-party stand-ins patch it only after.
 releaseBoot();
-installStubs();
+await import("../utils/storefront");
+await import("../utils/address-validation");
+await import("../utils/auth-services");
 
 setFileTypeDetector(fileTypeFromBlob);
 Bun.env.STRIPE_SECRET_KEY = "sk_test_dummy";
@@ -35,6 +34,10 @@ export const spiceWorldPriceListId = await shopPriceListId(
   testDb,
   spiceWorldStoreId,
 );
+
+const { mockStripe, mockUtapi } = await import("../utils/helper");
+export const stripe = await mockStripe();
+export const utapi = await mockUtapi();
 
 const adminUrl = new URL(baseUrl);
 adminUrl.pathname = "/postgres";

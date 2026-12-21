@@ -56,24 +56,7 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
-import {
-  allocationDrift,
-  bundleStockDrift,
-  cartKeyDrift,
-  discountAmountDrift,
-  discountUsedDrift,
-  fulfillmentDrift,
-  levelDrift,
-  listingDrift,
-  orderDiscountDrift,
-  orderNumberDrift,
-  priceListListingDrift,
-  reservedDrift,
-  storeStockDrift,
-  surchargeDrift,
-  unusedPriceListDrift,
-  usageDrift,
-} from "./drift";
+import { allDrifts } from "./drift";
 
 export const LOCALE = "fr" as const;
 
@@ -1137,22 +1120,8 @@ export const sentSlots = ({
   }));
 
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
-  expect(await listingDrift(testDb)).toEqual([]);
-  expect(await priceListListingDrift(testDb)).toEqual([]);
-  expect(await unusedPriceListDrift(testDb)).toEqual([]);
-  expect(await surchargeDrift(testDb)).toEqual([]);
-  expect(await levelDrift(testDb)).toEqual([]);
-  expect(await usageDrift(testDb)).toEqual([]);
-  expect(await reservedDrift(testDb)).toEqual([]);
-  expect(await fulfillmentDrift(testDb)).toEqual([]);
-  expect(await discountUsedDrift(testDb)).toEqual([]);
-  expect(await discountAmountDrift(testDb)).toEqual([]);
-  expect(await bundleStockDrift(testDb)).toEqual([]);
-  expect(await allocationDrift(testDb)).toEqual([]);
-  expect(await cartKeyDrift(testDb)).toEqual([]);
-  expect(await orderDiscountDrift(testDb)).toEqual([]);
-  expect(await orderNumberDrift(testDb)).toEqual([]);
-  expect(await storeStockDrift(testDb)).toEqual([]);
+  const drifts = await allDrifts(testDb);
+  expect(Object.entries(drifts).filter(([, rows]) => rows.length)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */
@@ -1564,8 +1533,12 @@ export const sessionOf = async ({ db }: TestDatabase, orderId: string) => {
   return order.stripeSessionId;
 };
 
-export const payOrder = async (order: { id: string; totalAmount: number }) => {
-  const { testDb } = await import("../setup");
+/** Sends a signed Stripe event to the webhook route, as Stripe would. */
+export const sendStripeEvent = async (
+  type: Stripe.Event["type"],
+  object: Record<string, unknown>,
+  ip?: string,
+) => {
   const [{ stripeClient }, { auth }] = await Promise.all([
     import("@rechop/server/lib/stripe"),
     import("@rechop/server/plugins/auth.plugin"),
@@ -1573,19 +1546,10 @@ export const payOrder = async (order: { id: string; totalAmount: number }) => {
   const payload = JSON.stringify({
     id: `evt_${crypto.randomUUID()}`,
     object: "event",
-    type: "checkout.session.completed",
-    data: {
-      object: {
-        mode: "payment",
-        id: await sessionOf(testDb, order.id),
-        metadata: { orderId: order.id },
-        payment_status: "paid",
-        payment_intent: `pi_${order.id}`,
-        amount_total: order.totalAmount,
-      },
-    },
+    type,
+    data: { object },
   });
-  const response = await auth.handler(
+  return await auth.handler(
     new Request("http://localhost:3000/api/auth/stripe/webhook", {
       method: "POST",
       headers: {
@@ -1595,10 +1559,23 @@ export const payOrder = async (order: { id: string; totalAmount: number }) => {
             payload,
             secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
           }),
+        ...(ip && { "x-forwarded-for": ip }),
       },
       body: payload,
     }),
   );
+};
+
+export const payOrder = async (order: { id: string; totalAmount: number }) => {
+  const { testDb } = await import("../setup");
+  const response = await sendStripeEvent("checkout.session.completed", {
+    mode: "payment",
+    id: await sessionOf(testDb, order.id),
+    metadata: { orderId: order.id },
+    payment_status: "paid",
+    payment_intent: `pi_${order.id}`,
+    amount_total: order.totalAmount,
+  });
   expect(response.status).toBe(200);
 };
 
