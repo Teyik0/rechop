@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { env } from "@rechop/server/lib/env";
+import { accountRouter } from "@rechop/server/modules/account";
 import { customerRouter } from "@rechop/server/modules/customers";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
-import { accountRouter } from "@rechop/server/modules/users";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { accountRouter } from "@rechop/server/modules/users";
+import { accountRouter } from "@rechop/server/modules/account";
 import { eq } from "drizzle-orm";
 
 import { sessionTable, userTable } from "../drizzle/schema";

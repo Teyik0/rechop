@@ -1,4 +1,4 @@
-import type { appItem } from "@rechop/server/modules/users/model";
+import type { appItem } from "@rechop/server/modules/account/model";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../../../lib/api";

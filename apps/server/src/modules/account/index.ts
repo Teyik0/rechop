@@ -4,8 +4,8 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { Elysia } from "elysia";
 
 import { t } from "../shared";
-import * as UserModel from "./model";
-import { userService } from "./service";
+import * as AccountModel from "./model";
+import { accountService } from "./service";
 
 export const accountRouter = new Elysia({
   normalize: false,
@@ -20,11 +20,11 @@ export const accountRouter = new Elysia({
     "/sessions",
     {
       access: "login",
-      response: { 200: t.ArrayUnbounded(UserModel.sessionItem) },
+      response: { 200: t.ArrayUnbounded(AccountModel.sessionItem) },
     },
     async ({ set, user }) => {
       set.headers["cache-control"] = "private, no-store";
-      return await userService.sessions(user.id);
+      return await accountService.sessions(user.id);
     },
   )
   .delete(
@@ -36,18 +36,18 @@ export const accountRouter = new Elysia({
     },
     async ({ params, set, user }) => {
       set.headers["cache-control"] = "private, no-store";
-      return await userService.revokeSession(user.id, params.id);
+      return await accountService.revokeSession(user.id, params.id);
     },
   )
   .get(
     "/apps",
     {
       access: "login",
-      response: { 200: t.ArrayUnbounded(UserModel.appItem) },
+      response: { 200: t.ArrayUnbounded(AccountModel.appItem) },
     },
     async ({ set, user }) => {
       set.headers["cache-control"] = "private, no-store";
-      return await userService.apps(user.id);
+      return await accountService.apps(user.id);
     },
   )
   .delete(
@@ -58,5 +58,5 @@ export const accountRouter = new Elysia({
       response: { 200: t.Object({ clientId: t.String() }) },
     },
     async ({ params, user }) =>
-      await userService.revokeApp(user.id, params.clientId),
+      await accountService.revokeApp(user.id, params.clientId),
   );

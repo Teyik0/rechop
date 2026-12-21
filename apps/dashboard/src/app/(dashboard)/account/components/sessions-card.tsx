@@ -1,4 +1,4 @@
-import type * as UserModel from "@rechop/server/modules/users/model";
+import type * as AccountModel from "@rechop/server/modules/account/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
 import { device, MOBILE } from "@rechop/ui/lib/device";
@@ -12,7 +12,7 @@ import { toastProblem } from "../../../../components/toaster";
 import { api, authClient } from "../../../../lib/api";
 import { formatAgo } from "../../../../lib/format";
 
-export type Session = UserModel.sessionItem;
+export type Session = AccountModel.sessionItem;
 
 export function SessionsCard({
   current,

@@ -1,7 +1,7 @@
+import type { appItem } from "@rechop/server/modules/account/model";
 import type { cart as Cart } from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
-import type { appItem } from "@rechop/server/modules/users/model";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";

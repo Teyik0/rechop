@@ -10,7 +10,7 @@ import {
 } from "../../../drizzle/schema";
 import { AppNotFound, SessionNotFound } from "./errors";
 
-export const userService = {
+export const accountService = {
   async sessions(userId: string) {
     return await db
       .select({
