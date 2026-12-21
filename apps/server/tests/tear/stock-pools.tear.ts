@@ -25,8 +25,11 @@ const CANCEL_LOST: readonly string[] = [
 
 type Order = Pick<
   OrderModel.orderResult,
-  "id" | "stripeSessionId" | "totalAmount" | "status" | "userId"
-> & { parcels: { locationId: string; status: string; quantity: number }[] };
+  "id" | "stripeSessionId" | "totalAmount" | "status"
+> & {
+  email: string | null;
+  parcels: { locationId: string; status: string; quantity: number }[];
+};
 type Act =
   | { op: "buy"; buyer: 0 | 1 }
   | { op: "pay"; order: Order }
@@ -191,11 +194,11 @@ const shop = host<Awaited<ReturnType<typeof openShop>>, Act, Reply, Snap>({
           stripeSessionId,
           totalAmount,
           status,
-          userId,
+          customer,
           fulfillments,
         }) => ({
           id,
-          userId,
+          email: customer.email,
           stripeSessionId,
           totalAmount,
           status,
@@ -233,8 +236,8 @@ const choices = (w: World<State, Hosts>): Choice<Act>[] => {
   const ring = [locations.main, locations.a, locations.b, locations.c];
   const current = JSON.stringify(s.pools[pools.x]);
   return [
-    ...w.apps.shop.buyers.flatMap(({ userId }, index) =>
-      s.orders.some((o) => o.userId === userId && o.status === "PENDING")
+    ...w.apps.shop.buyers.flatMap(({ email }, index) =>
+      s.orders.some((o) => o.email === email && o.status === "PENDING")
         ? []
         : [choice<Act>({ op: "buy", buyer: index === 0 ? 0 : 1 }, 4)],
     ),

@@ -53,7 +53,7 @@ const orderOf = (
   stockOf: Readonly<Record<string, string>>,
 ) => ({
   ...viewOf(order),
-  userId: order.userId,
+  email: order.customer.email,
   lines: Object.fromEntries(order.items.map((l) => [l.id, l.quantity])),
   stock: Object.fromEntries(
     order.items.map(({ id, variantId }) => [id, stockOf[variantId ?? ""]]),
@@ -313,8 +313,8 @@ const checkParcels = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   const paid = s.orders.filter((o) => o.status !== "PENDING");
   expect(s.listed, "each-sees-its-orders").toEqual([
     app.orderIds,
-    ...app.buyers.map(({ userId }) =>
-      paid.filter((o) => o.userId === userId).map(({ id }) => id),
+    ...app.buyers.map(({ email }) =>
+      paid.filter((o) => o.email === email).map(({ id }) => id),
     ),
   ]);
   expect(s.mismatch, "views-match-the-order").toEqual([]);

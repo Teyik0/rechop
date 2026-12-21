@@ -4,13 +4,7 @@ import type {
   DeepReadonly,
   World,
 } from "@anomaly/tear/mbt";
-import {
-  assert,
-  choice,
-  expect,
-  host,
-  test,
-} from "@anomaly/tear/mbt";
+import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
 import { newShopper, query, spiceWorldMerchant } from "./clients";

@@ -132,9 +132,18 @@ const shopHost = (o: Options) =>
       assert(stock.data, "read-stock", JSON.stringify(stock.error?.value));
       return {
         orders: orders.data.map(
-          ({ id, userId, status, stripeSessionId, createdAt, expiresAt }) => ({
+          ({
             id,
-            buyer: app.shoppers.findIndex((one) => one.userId === userId),
+            customer,
+            status,
+            stripeSessionId,
+            createdAt,
+            expiresAt,
+          }) => ({
+            id,
+            buyer: app.shoppers.findIndex(
+              (one) => one.email === customer.email,
+            ),
             status,
             stripeSessionId,
             session: stripe.statuses.get(stripeSessionId) ?? null,

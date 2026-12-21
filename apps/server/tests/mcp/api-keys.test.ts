@@ -373,7 +373,7 @@ describe.concurrent("API keys", () => {
       { status: 404, value: { code: "API_KEY_NOT_FOUND" } },
     ]);
     expect(await listKeys(cookie)).toEqual([]);
-    expect((await listUsers(key)).status).toBe(401);
+    expect((await listCustomers(key)).status).toBe(401);
   });
 
   test("a roll then a delete of one key: both apply and no value of it works", async () => {
@@ -391,7 +391,7 @@ describe.concurrent("API keys", () => {
     expect(deleted.data).toEqual({ id });
     expect(await listKeys(cookie)).toEqual([]);
     const after = await Promise.all(
-      [key, rolled.data?.key ?? ""].map(listUsers),
+      [key, rolled.data?.key ?? ""].map(listCustomers),
     );
     expect(after.map(({ status }) => status)).toEqual([401, 401]);
   });
@@ -413,6 +413,6 @@ describe.concurrent("API keys", () => {
       value: { code: "API_KEY_NOT_FOUND" },
     });
     expect(await listKeys(cookie)).toEqual([]);
-    expect((await listUsers(key)).status).toBe(401);
+    expect((await listCustomers(key)).status).toBe(401);
   });
 });

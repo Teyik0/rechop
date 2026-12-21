@@ -42,7 +42,7 @@ interface Snap {
   drifts: Record<string, string>;
   items: Record<Item, { quantity: number; reserved: number }>;
   packs: Record<Pack, Awaited<ReturnType<typeof readPack>>>;
-  pending: { id: string; userId: string }[];
+  pending: { id: string; email: string | null }[];
   perPack: Record<string, number>;
   recipe: { available: number; ready: number | null; readyOnHand: number };
 }
@@ -192,7 +192,7 @@ const shop = host<App, Act, Reply, Snap>({
       ),
       pending: orders.data
         .filter(({ status }) => status === "PENDING")
-        .map(({ id, userId }) => ({ id, userId })),
+        .map(({ id, customer }) => ({ id, email: customer.email })),
       drifts: await readDrifts(app.baseline),
     };
   },
@@ -201,8 +201,8 @@ const shop = host<App, Act, Reply, Snap>({
 const sales = (w: World<State, Hosts>, packs: Pack[]): Choice<Act>[] => {
   const { pending } = w.snapshots.shop;
   return [
-    ...w.apps.shop.buyers.flatMap(({ userId }, index) =>
-      pending.some((order) => order.userId === userId)
+    ...w.apps.shop.buyers.flatMap(({ email }, index) =>
+      pending.some((order) => order.email === email)
         ? []
         : packs.map((pack) =>
             choice<Act>({ op: "sale", buyer: index === 0 ? 0 : 1, pack }, 2),

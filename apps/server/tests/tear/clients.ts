@@ -48,9 +48,9 @@ export const newMerchant = async () => {
 };
 
 export const newShopper = async (shop: { id: string; origin: string }) => {
-  const { userId, cookie } = await createSession(testDb, "customer");
+  const { email, cookie } = await createSession(testDb, "customer");
   const headers = { cookie, [PUBLIC_ORIGIN_HEADER]: shop.origin };
-  return { userId, cookie, ...(await shopperAt(headers, shop.id)) };
+  return { email, cookie, ...(await shopperAt(headers, shop.id)) };
 };
 export type Shopper = Awaited<ReturnType<typeof newShopper>>;
 

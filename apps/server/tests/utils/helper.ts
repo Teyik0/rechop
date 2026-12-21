@@ -273,7 +273,7 @@ export const createSession = async (
     .getSetCookie()
     .map((one) => one.split(";")[0])
     .join("; ");
-  return { userId: user.id, organizationId, cookie };
+  return { userId: user.id, email, organizationId, cookie };
 };
 
 const joinOrganization = async (

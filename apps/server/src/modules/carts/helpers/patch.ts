@@ -61,7 +61,9 @@ export async function patchedItems(
         : [{ ...line, quantity: quantityOf.get(line.id) ?? line.quantity }],
   );
   const raised = new Set(
-    next.filter(({ id, quantity }) => quantity > (heldBefore.get(id ?? "") ?? 0)),
+    next.filter(
+      ({ id, quantity }) => quantity > (heldBefore.get(id ?? "") ?? 0),
+    ),
   );
   const writes: CartLineWrite[] = added.map((item, index) => {
     const selections = reviewed[index]?.selections ?? [];
@@ -148,7 +150,7 @@ export async function editLines(
 
 function shortOf(
   after: (CartItem & { raised: boolean })[],
-  issues: Map<string, Error>,
+  issues: ReturnType<typeof checkLines>["issues"],
   wasShort: Map<string, Error>,
   read: ReadLines,
 ) {
