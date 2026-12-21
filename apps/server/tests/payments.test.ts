@@ -679,6 +679,39 @@ describe.concurrent("One unpaid order per customer and store", () => {
     expect(await stockOf(testDb, variant.id)).toBe(4);
   });
 
+  test("a checkout is refused when the one it overlaps was already recorded as paid", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const arrived = Promise.withResolvers<void>();
+    const firstPaid = Promise.withResolvers<void>();
+    let calls = 0;
+    stripe.beforeCreate.set(variant.productName, () => {
+      calls += 1;
+      if (calls === 1) {
+        return arrived.promise;
+      }
+      arrived.resolve();
+      return firstPaid.promise;
+    });
+    const replies = [
+      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ shippingAddress }, query),
+    ];
+    const { data } = await Promise.race(replies);
+    expectDefined(data);
+    await payOrder(data.order);
+    expect(await statusOf(data.order.id)).toBe("PAID");
+    firstPaid.resolve();
+    const both = await Promise.all(replies);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
   test("a checkout after the first one was paid is refused, and settles that payment even without its webhook", async () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     const shopper = await filledShopper(variant.id);

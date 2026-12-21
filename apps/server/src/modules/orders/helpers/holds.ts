@@ -1,11 +1,12 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { withTenant } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
   orderItemInventoryTable,
   orderTable,
+  paymentAccountTable,
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
 import { CheckoutInProgress } from "../errors";
@@ -25,20 +26,38 @@ export const replaceable = ({ customerId, storeId }: Holder) =>
     eq(orderTable.status, "PENDING"),
   )}`;
 
-export async function namingOverlap<Refusal extends Error>(
-  refusal: Refusal,
-  organizationId: string,
+export const placedSince = ({ customerId, storeId }: Holder, number: number) =>
+  sql`${and(
+    eq(orderTable.customerId, customerId),
+    eq(orderTable.storeId, storeId),
+    gt(orderTable.number, number),
+    ne(orderTable.status, "CANCELLED"),
+  )}`;
+
+export const heldOrders = (tx: Tx, where: SQL) =>
+  tx
+    .select({
+      id: orderTable.id,
+      sessionId: orderTable.stripeSessionId,
+      status: orderTable.status,
+      paymentAccountId: paymentAccountTable.id,
+      stripeAccountId: paymentAccountTable.stripeAccountId,
+    })
+    .from(orderTable)
+    .innerJoin(
+      paymentAccountTable,
+      eq(paymentAccountTable.id, orderTable.paymentAccountId),
+    )
+    .where(where);
+
+export async function unlessOverlapped<T>(
+  tx: Tx,
   holder: Holder,
-  standing: string[],
+  number: number,
+  next: () => Promise<T>,
 ) {
-  const [placed] = await withTenant(organizationId, (tx) =>
-    tx
-      .select({ id: orderTable.id })
-      .from(orderTable)
-      .where(and(replaceable(holder), notInArray(orderTable.id, standing)))
-      .limit(1),
-  );
-  return placed ? new CheckoutInProgress() : refusal;
+  const [newer] = await heldOrders(tx, placedSince(holder, number));
+  return newer ? new CheckoutInProgress() : await next();
 }
 
 export async function heldBy(

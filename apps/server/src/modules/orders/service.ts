@@ -80,15 +80,17 @@ import {
 import { couponName, moveUses } from "./helpers/discounts";
 import {
   heldBy,
+  heldOrders,
   lockReplaced,
-  namingOverlap,
+  placedSince,
   releaseReplaced,
   replaceable,
   stockIn,
+  unlessOverlapped,
 } from "./helpers/holds";
 import type { Holder } from "./helpers/holds";
 import { moveParcel } from "./helpers/move";
-import { nextOrderNumber } from "./helpers/number";
+import { lastOrderNumber, nextOrderNumber } from "./helpers/number";
 import {
   readStoreName,
   sendConfirmed,
@@ -169,11 +171,7 @@ export const orderService = {
         if (own?.status !== "ACTIVE") {
           return new PaymentsNotReady();
         }
-        const standing = await tx
-          .select({ id: orderTable.id })
-          .from(orderTable)
-          .where(replaceable({ customerId, storeId }));
-        return { ...own, standing: standing.map(({ id }) => id) };
+        return { ...own, lastNumber: await lastOrderNumber(tx, storeId) };
       },
       SNAPSHOT,
     );
@@ -316,7 +314,7 @@ export const orderService = {
       const { closed, inProgress } = await this.closeHolds(
         organizationId,
         { customerId, storeId },
-        account.standing,
+        account.lastNumber,
       );
       if (inProgress) {
         return new CheckoutInProgress();
@@ -364,11 +362,11 @@ export const orderService = {
             await lockPicked(tx, pickedProducts(seen.plans), {
               memberships: false,
             });
-            const offers = await readCode(
+            const offers = await unlessOverlapped(
               tx,
-              pricing,
-              replaced.releasing,
-              true,
+              { customerId, storeId },
+              account.lastNumber,
+              () => readCode(tx, pricing, replaced.releasing, true),
             );
             if (offers instanceof Error) {
               return offers;
@@ -444,11 +442,11 @@ export const orderService = {
       );
       placed = !(result instanceof Error);
       if (result instanceof Error) {
-        return await namingOverlap(
+        return await this.namingOverlap(
           result,
           organizationId,
           { customerId, storeId },
-          account.standing,
+          account.lastNumber,
         );
       }
       await purge(organizationId, restocked);
@@ -475,54 +473,69 @@ export const orderService = {
     }
   },
 
-  async closeHolds(
-    organizationId: string,
-    { customerId, storeId }: Holder,
-    standing: string[],
-  ) {
-    const held = await withTenant(organizationId, (tx) =>
-      tx
-        .select({
-          id: orderTable.id,
-          sessionId: orderTable.stripeSessionId,
-          paymentAccountId: paymentAccountTable.id,
-          stripeAccountId: paymentAccountTable.stripeAccountId,
-        })
-        .from(orderTable)
-        .innerJoin(
-          paymentAccountTable,
-          eq(paymentAccountTable.id, orderTable.paymentAccountId),
-        )
-        .where(replaceable({ customerId, storeId })),
+  async overlapped(organizationId: string, holder: Holder, number: number) {
+    const newer = await withTenant(organizationId, (tx) =>
+      heldOrders(tx, placedSince(holder, number)),
     );
-    const newer = held.filter(({ id }) => !standing.includes(id));
-    const overlapped = newer.length > 0;
-    const outcomes = await Promise.all(
-      (overlapped ? newer : held).map(
-        async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
-          const payee = { organizationId, paymentAccountId, stripeAccountId };
-          try {
-            if (
-              !overlapped &&
-              (await closeStripeCheckout(sessionId, accountOf(payee)))
-            ) {
-              return { closed: [id], paid: false };
-            }
-            const session = await checkoutSession(sessionId, accountOf(payee));
-            return {
-              closed: [],
-              paid: await this.settlePaid(payee, id, session),
-            };
-          } catch (error) {
-            log.warn({ message: "Held order not released", id, error });
-            return { closed: [], paid: false };
-          }
-        },
+    await Promise.all(
+      newer.map(async ({ id, sessionId, status: reached, ...account }) => {
+        if (reached !== "PENDING") {
+          return;
+        }
+        const payee = { organizationId, ...account };
+        try {
+          const session = await checkoutSession(sessionId, accountOf(payee));
+          await this.settlePaid(payee, id, session);
+        } catch (error) {
+          log.warn({ message: "Overlapping order not settled", id, error });
+        }
+      }),
+    );
+    return newer.length > 0;
+  },
+
+  async namingOverlap<Refusal extends Error>(
+    refusal: Refusal,
+    organizationId: string,
+    holder: Holder,
+    number: number,
+  ) {
+    return (await this.overlapped(organizationId, holder, number))
+      ? new CheckoutInProgress()
+      : refusal;
+  },
+
+  async closeHolds(organizationId: string, holder: Holder, number: number) {
+    if (await this.overlapped(organizationId, holder, number)) {
+      return { closed: [], inProgress: true };
+    }
+    const held = await withTenant(organizationId, (tx) =>
+      heldOrders(
+        tx,
+        sql`${replaceable(holder)} and ${orderTable.number} <= ${number}`,
       ),
+    );
+    const outcomes = await Promise.all(
+      held.map(async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
+        const payee = { organizationId, paymentAccountId, stripeAccountId };
+        try {
+          if (await closeStripeCheckout(sessionId, accountOf(payee))) {
+            return { closed: [id], paid: false };
+          }
+          const session = await checkoutSession(sessionId, accountOf(payee));
+          return {
+            closed: [],
+            paid: await this.settlePaid(payee, id, session),
+          };
+        } catch (error) {
+          log.warn({ message: "Held order not released", id, error });
+          return { closed: [], paid: false };
+        }
+      }),
     );
     return {
       closed: outcomes.flatMap(({ closed }) => closed),
-      inProgress: overlapped || outcomes.some(({ paid }) => paid),
+      inProgress: outcomes.some(({ paid }) => paid),
     };
   },
 
