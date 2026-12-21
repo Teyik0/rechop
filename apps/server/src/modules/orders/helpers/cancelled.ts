@@ -11,10 +11,7 @@ export async function refundCancelledPayment(
   id: string,
   stripePaymentIntentId: string,
 ) {
-  const refunded = await refundStripePayment(
-    stripePaymentIntentId,
-    `cancelled-${id}`,
-  );
+  const refunded = await refundStripePayment(stripePaymentIntentId);
   if (refunded !== "succeeded" && refunded !== "pending") {
     return new RefundFailed();
   }
