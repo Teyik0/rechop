@@ -1983,6 +1983,36 @@ export const storeDomainTable = pgTable(
   ],
 );
 
+export const storeSiteTable = pgTable(
+  "StoreSite",
+  {
+    storeId: uuid().notNull(),
+    host: text().notNull(),
+    organizationId: tenant(),
+    verifiedAt: timestamp({ precision: 3, withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.storeId, table.host],
+      name: "StoreSite_pkey",
+    }),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "StoreSite_storeId_fkey",
+    }).onDelete("cascade"),
+    uniqueIndex("StoreSite_host_key")
+      .on(table.host)
+      .where(sql`${table.verifiedAt} is not null`),
+    check(
+      "StoreSite_host_check",
+      sql`${table.host} ~ ${sql.raw(`'${STORE_HOST.source}'`)} and char_length(${table.host}) <= ${sql.raw(String(MAX_HOST_LENGTH))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
 export const invitationTable = pgTable(
   "invitation",
   {
