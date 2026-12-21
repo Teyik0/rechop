@@ -19,49 +19,54 @@ import type { SortOption } from "../../../../components/filters";
 import { ColumnHeader } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
+import { UserAvatar } from "../../../../components/user-avatar";
 import { api } from "../../../../lib/api";
 import {
+  customerName,
   formatAgo,
   formatAmounts,
   formatCount,
   formatDate,
 } from "../../../../lib/format";
-import { BannedBadge, RoleBadge, UserAvatar } from "./user-ui";
-import type { UsersQuery, UsersState } from "./users-toolbar";
-import { JoinedFilter, OrdersFilter, RoleFilter } from "./users-toolbar";
+import type { CustomersQuery, CustomersState } from "./customers-toolbar";
+import {
+  customersCount,
+  JoinedFilter,
+  OrdersFilter,
+} from "./customers-toolbar";
 
 export const PAGE_SIZE = 25;
 
-type UserSort = SortOption<NonNullable<UsersQuery["sortBy"]>>;
-const NAME_SORTS: UserSort[] = [
+type CustomerSort = SortOption<NonNullable<CustomersQuery["sortBy"]>>;
+const NAME_SORTS: CustomerSort[] = [
   ["name", "asc", "A → Z"],
   ["name", "desc", "Z → A"],
 ];
-const ORDERS_SORTS: UserSort[] = [
+const ORDERS_SORTS: CustomerSort[] = [
   ["ordersCount", "desc", "Most First"],
   ["ordersCount", "asc", "Fewest First"],
 ];
-const SPENT_SORTS: UserSort[] = [
+const SPENT_SORTS: CustomerSort[] = [
   ["totalSpent", "desc", "Highest First"],
   ["totalSpent", "asc", "Lowest First"],
 ];
-const ACTIVE_SORTS: UserSort[] = [
-  ["lastActiveAt", "desc", "Most Recent"],
-  ["lastActiveAt", "asc", "Least Recent"],
+const LAST_ORDER_SORTS: CustomerSort[] = [
+  ["lastOrderAt", "desc", "Most Recent"],
+  ["lastOrderAt", "asc", "Least Recent"],
 ];
-const JOINED_SORTS: UserSort[] = [
+const JOINED_SORTS: CustomerSort[] = [
   ["createdAt", "desc", "Newest First"],
   ["createdAt", "asc", "Oldest First"],
 ];
 
 const Muted = () => <span className="text-muted-foreground">—</span>;
 
-export function UsersTable({
+export function CustomersTable({
   facets,
   query,
   stale,
   state,
-}: UsersState & { query: UsersQuery; stale: boolean }) {
+}: CustomersState & { query: CustomersQuery; stale: boolean }) {
   const [current, update] = state;
   const sorting = {
     sortBy: current.sortBy ?? "createdAt",
@@ -71,18 +76,18 @@ export function UsersTable({
   const { isNavigating } = useRouter();
   const infinite = useInfiniteQuery(
     (index) =>
-      api.users.get.live({
+      api.customers.get.live({
         query: { ...query, skip: index * PAGE_SIZE, take: PAGE_SIZE },
       }),
     { next: (last) => last.length === PAGE_SIZE },
   );
-  const users = infinite.pages.flat();
+  const customers = infinite.pages.flat();
 
-  if (users.length === 0 && !infinite.error) {
+  if (customers.length === 0 && !infinite.error) {
     return (
       <Empty className="border">
         <EmptyHeader>
-          <EmptyTitle>No users found</EmptyTitle>
+          <EmptyTitle>No customers found</EmptyTitle>
           <EmptyDescription>
             Try another search, or clear the filters.
           </EmptyDescription>
@@ -101,12 +106,11 @@ export function UsersTable({
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-4">
-                <ColumnHeader {...sorting} sorts={NAME_SORTS} title="User" />
-              </TableHead>
-              <TableHead>
-                <ColumnHeader filtered={Boolean(current.filter)} title="Role">
-                  <RoleFilter facets={facets} state={state} />
-                </ColumnHeader>
+                <ColumnHeader
+                  {...sorting}
+                  sorts={NAME_SORTS}
+                  title="Customer"
+                />
               </TableHead>
               <TableHead className="text-right">
                 <ColumnHeader
@@ -130,8 +134,8 @@ export function UsersTable({
               <TableHead className="hidden md:table-cell">
                 <ColumnHeader
                   {...sorting}
-                  sorts={ACTIVE_SORTS}
-                  title="Last Active"
+                  sorts={LAST_ORDER_SORTS}
+                  title="Last Order"
                 />
               </TableHead>
               <TableHead className="hidden pr-4 lg:table-cell">
@@ -139,7 +143,7 @@ export function UsersTable({
                   {...sorting}
                   filtered={Boolean(current.joined)}
                   sorts={JOINED_SORTS}
-                  title="Joined"
+                  title="Customer Since"
                 >
                   <JoinedFilter facets={facets} state={state} />
                 </ColumnHeader>
@@ -147,51 +151,48 @@ export function UsersTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {users.map((user) => (
-              <TableRow className="relative" key={user.id}>
+            {customers.map((customer) => (
+              <TableRow className="relative" key={customer.id}>
                 <TableCell className="max-w-0 min-w-64 py-2.5 pl-4">
                   <div className="flex items-center gap-3">
-                    <UserAvatar user={user} />
+                    <UserAvatar user={customer} />
                     <div className="grid min-w-0">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Link
-                          className={`truncate font-medium ${ROW_LINK}`}
-                          params={{ id: user.id }}
-                          to="/users/:id"
-                        >
-                          {user.name || user.email}
-                        </Link>
-                        {user.banned ? <BannedBadge /> : null}
-                      </span>
-                      <span className="text-muted-foreground truncate text-xs">
-                        {user.email}
-                        {user.emailVerified ? null : (
-                          <span className="text-warning"> · Unverified</span>
-                        )}
-                      </span>
+                      <Link
+                        className={`truncate font-medium ${ROW_LINK}`}
+                        params={{ id: customer.id }}
+                        to="/customers/:id"
+                      >
+                        {customerName(customer)}
+                      </Link>
+                      {customer.name && customer.email ? (
+                        <span className="text-muted-foreground truncate text-xs">
+                          {customer.email}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </TableCell>
-                <TableCell>
-                  <RoleBadge role={user.role} />
+                <TableCell className="text-right tabular-nums">
+                  {customer.ordersCount ? (
+                    formatCount(customer.ordersCount)
+                  ) : (
+                    <Muted />
+                  )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {user.ordersCount ? formatCount(user.ordersCount) : <Muted />}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {user.totalSpent.length ? (
-                    formatAmounts(user.totalSpent)
+                  {customer.totalSpent.length ? (
+                    formatAmounts(customer.totalSpent)
                   ) : (
                     <Muted />
                   )}
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden text-sm md:table-cell">
-                  {user.lastActiveAt ? (
+                  {customer.lastOrderAt ? (
                     <time
-                      dateTime={new Date(user.lastActiveAt).toISOString()}
+                      dateTime={new Date(customer.lastOrderAt).toISOString()}
                       suppressHydrationWarning
                     >
-                      {formatAgo(user.lastActiveAt)}
+                      {formatAgo(customer.lastOrderAt)}
                     </time>
                   ) : (
                     <Muted />
@@ -199,10 +200,10 @@ export function UsersTable({
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden pr-4 text-sm tabular-nums lg:table-cell">
                   <time
-                    dateTime={new Date(user.createdAt).toISOString()}
+                    dateTime={new Date(customer.createdAt).toISOString()}
                     suppressHydrationWarning
                   >
-                    {formatDate(user.createdAt)}
+                    {formatDate(customer.createdAt)}
                   </time>
                 </TableCell>
               </TableRow>
@@ -212,8 +213,8 @@ export function UsersTable({
       </div>
       <LoadMore
         {...infinite}
-        loaded={users.length}
-        total={facets.filter[query.filter ?? "all"]}
+        loaded={customers.length}
+        total={customersCount(facets, query)}
       />
     </div>
   );

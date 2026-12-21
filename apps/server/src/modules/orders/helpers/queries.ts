@@ -1,22 +1,25 @@
 import type { Tx } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, desc, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
 import {
+  customerTable,
   imageTable,
   orderDiscountTable,
   orderTable,
   productTranslationTable,
   userTable,
 } from "../../../../drizzle/schema";
+import { lastShippedTo } from "../../customers/helpers/sheet";
 import { defaultLocale } from "../../locales/helpers/queries";
 import { likePattern } from "../../shared";
 import { COUNTRIES } from "../../stores/constants";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
+import type { Holder } from "./holds";
 import { shippingAt, shownShipping, withParcels } from "./shipping";
 
 export const now = sql`CURRENT_TIMESTAMP`;
@@ -76,11 +79,10 @@ const findOptions = {
       columns: { orderId: false as const, organizationId: false as const },
       orderBy: { name: "asc" as const },
     },
-    user: {
-      columns: {
-        id: true as const,
-        name: true as const,
-        email: true as const,
+    customer: {
+      columns: { id: true as const },
+      with: {
+        user: { columns: { name: true as const, email: true as const } },
       },
     },
     items: {
@@ -117,28 +119,18 @@ const findOptions = {
 };
 
 export const forShopper = ({
+  customer,
   fulfillments,
-  metadata,
   stripePaymentIntentId,
   stripeSessionId,
-  user,
-  userId,
   ...order
 }: OrderModel.orderResult): OrderModel.shopperOrder => ({
   ...order,
   fulfillments: fulfillments.map(({ location, ...parcel }) => parcel),
 });
 
-export async function lastAddress(
-  tx: Tx,
-  { storeId, userId }: { storeId: string; userId: string },
-) {
-  const [order] = await tx
-    .select({ shippingAddress: orderTable.shippingAddress })
-    .from(orderTable)
-    .where(and(eq(orderTable.storeId, storeId), eq(orderTable.userId, userId)))
-    .orderBy(desc(orderTable.createdAt))
-    .limit(1);
+export async function lastAddress(tx: Tx, held: Holder) {
+  const [order] = await lastShippedTo(tx, held);
   const address = order?.shippingAddress;
   const country = COUNTRIES.find((code) => code === address?.country);
   return address && country && { ...address, country };
@@ -152,6 +144,7 @@ const readRows = (tx: Tx, where: Where) =>
   tx.query.order.findMany({ where, ...findOptions });
 
 const toOrder = ({
+  customer,
   fulfillments,
   items,
   ...order
@@ -164,6 +157,11 @@ const toOrder = ({
   );
   return {
     ...order,
+    customer: {
+      id: customer.id,
+      name: customer.user?.name ?? null,
+      email: customer.user?.email ?? null,
+    },
     fulfillments: fulfillments.map((parcel) => ({
       ...parcel,
       items: contents(parcel.id),
@@ -202,7 +200,7 @@ export const shippingIn = (
 
 export const listConditions = ({
   storeId,
-  userId,
+  customerId,
   status: orderStatus,
   shipping,
   period,
@@ -225,7 +223,7 @@ export const listConditions = ({
       ? withParcels({ inventoryId, locationId })
       : undefined,
   storeId: storeId ? eq(orderTable.storeId, storeId) : undefined,
-  userId: userId ? eq(orderTable.userId, userId) : undefined,
+  customerId: customerId ? eq(orderTable.customerId, customerId) : undefined,
   status: orderStatus && inArray(orderTable.status, orderStatus),
   shipping:
     shipping &&
@@ -238,9 +236,10 @@ export const listConditions = ({
         ORDER_NUMBER.test(q) && Number(q) <= MAX_ORDER_NUMBER
           ? eq(orderTable.number, Number(q))
           : undefined,
-        sql`${orderTable.userId} = any(array(${new QueryBuilder()
-          .select({ id: userTable.id })
-          .from(userTable)
+        sql`${orderTable.customerId} = any(array(${new QueryBuilder()
+          .select({ id: customerTable.id })
+          .from(customerTable)
+          .innerJoin(userTable, eq(userTable.id, customerTable.userId))
           .where(
             or(
               ilike(userTable.email, likePattern(q)),

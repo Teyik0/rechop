@@ -1,4 +1,4 @@
-import * as UserModel from "@rechop/server/modules/users/model";
+import * as CustomerModel from "@rechop/server/modules/customers/model";
 import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
@@ -9,10 +9,6 @@ import {
   MENU_CONTENT,
   MENU_ITEM,
 } from "@rechop/ui/components/dropdown-menu";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@rechop/ui/components/toggle-group";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { ListFilterIcon } from "lucide-react";
@@ -28,60 +24,44 @@ import {
 } from "../../../../components/filters";
 import { formatCount } from "../../../../lib/format";
 
-export const usersQuery = t.Omit(UserModel.getQuery, ["skip", "take"], {
+export const customersQuery = t.Omit(CustomerModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
 });
-export type UsersQuery = UnwrapSchema<typeof usersQuery>;
-type Currency = NonNullable<UsersQuery["currency"]>;
-
-const FILTERS = [
-  ["all", "All"],
-  ["user", "Customers"],
-  ["admin", "Admins"],
-  ["banned", "Banned"],
-] as const;
+export type CustomersQuery = UnwrapSchema<typeof customersQuery>;
+type Currency = NonNullable<CustomersQuery["currency"]>;
 
 const ORDERS = {
   with: "With Paid Orders",
   without: "No Paid Orders",
-} satisfies Record<NonNullable<UsersQuery["orders"]>, string>;
+} satisfies Record<NonNullable<CustomersQuery["orders"]>, string>;
 
 const SORTS = {
-  createdAt: "Joined",
-  lastActiveAt: "Last Active",
+  createdAt: "Customer Since",
   lastOrderAt: "Last Order",
   totalSpent: "Total Spent",
   ordersCount: "Paid Orders",
   name: "Name",
-} satisfies Record<NonNullable<UsersQuery["sortBy"]>, string>;
+} satisfies Record<NonNullable<CustomersQuery["sortBy"]>, string>;
 
-export interface UsersState {
-  facets: UserModel.facets;
-  state: QueryState<UsersQuery>;
+export interface CustomersState {
+  facets: CustomerModel.facets;
+  state: QueryState<CustomersQuery>;
 }
 
-export function RoleFilter({ facets, state: [current, update] }: UsersState) {
-  return (
-    <FilterGroup>
-      <DropdownMenuRadioGroup
-        onValueChange={(value) => {
-          const filter = FILTERS.find(([key]) => key === value)?.[0];
-          update({ filter: filter === "all" ? undefined : filter });
-        }}
-        value={current.filter ?? "all"}
-      >
-        {FILTERS.map(([key, text]) => (
-          <DropdownMenuRadioItem className={MENU_ITEM} key={key} value={key}>
-            {text}
-            <MenuCount value={facets.filter[key]} />
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
-    </FilterGroup>
-  );
-}
+export const customersCount = (
+  facets: CustomerModel.facets,
+  { orders, joined }: Pick<CustomersQuery, "joined" | "orders">,
+) => {
+  if (orders) {
+    return facets.orders[orders];
+  }
+  return joined ? facets.joined : facets.all;
+};
 
-export function OrdersFilter({ facets, state: [current, update] }: UsersState) {
+export function OrdersFilter({
+  facets,
+  state: [current, update],
+}: CustomersState) {
   return (
     <FilterGroup>
       <DropdownMenuRadioGroup
@@ -110,7 +90,10 @@ export function OrdersFilter({ facets, state: [current, update] }: UsersState) {
   );
 }
 
-export function JoinedFilter({ facets, state: [current, update] }: UsersState) {
+export function JoinedFilter({
+  facets,
+  state: [current, update],
+}: CustomersState) {
   return (
     <FilterGroup>
       <DropdownMenuRadioGroup
@@ -138,7 +121,7 @@ function CurrencyPicker({
 }: {
   currencies: Currency[];
   currency: Currency;
-  update: QueryState<UsersQuery>[1];
+  update: QueryState<CustomersQuery>[1];
 }) {
   return (
     <DropdownMenu>
@@ -169,49 +152,24 @@ function CurrencyPicker({
   );
 }
 
-export function UsersToolbar({
+export function CustomersToolbar({
   currencies,
   currency,
   facets,
   state,
-}: UsersState & { currencies: Currency[]; currency?: Currency }) {
+}: CustomersState & { currencies: Currency[]; currency?: Currency }) {
   const [current, update] = state;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
-          aria-label="Search users"
+          aria-label="Search customers"
           name="search"
           onSearch={(search) => update({ search })}
           placeholder="Search name or email…"
           value={current.search}
         />
-        <ToggleGroup
-          aria-label="Filter users"
-          className="bg-muted max-w-full overflow-x-auto p-0.5"
-          onValueChange={([value]) => {
-            const filter = FILTERS.find(([key]) => key === value)?.[0];
-            if (filter) {
-              update({ filter: filter === "all" ? undefined : filter });
-            }
-          }}
-          spacing={0.5}
-          value={[current.filter ?? "all"]}
-        >
-          {FILTERS.map(([key, text]) => (
-            <ToggleGroupItem
-              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
-              key={key}
-              value={key}
-            >
-              {text}
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatCount(facets.filter[key])}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
             <ListFilterIcon data-icon="inline-start" />
@@ -262,7 +220,7 @@ export function UsersToolbar({
             ? [
                 {
                   key: "joined",
-                  text: "Joined: Last 30 Days",
+                  text: "Customer Since: Last 30 Days",
                   onRemove: () => update({ joined: undefined }),
                 },
               ]
@@ -273,9 +231,9 @@ export function UsersToolbar({
         }
       >
         <span className="tabular-nums">
-          {formatCount(facets.filter[current.filter ?? "all"])}
+          {formatCount(customersCount(facets, current))}
         </span>{" "}
-        users
+        customers
         {facets.joined ? (
           <>
             {" · "}
@@ -285,7 +243,7 @@ export function UsersToolbar({
                 update({ joined: current.joined ? undefined : "30d" })
               }
             >
-              {formatCount(facets.joined)} joined in 30 days
+              {formatCount(facets.joined)} new in 30 days
             </Shortcut>
           </>
         ) : null}

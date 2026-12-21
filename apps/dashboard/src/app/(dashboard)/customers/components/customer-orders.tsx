@@ -21,20 +21,20 @@ import { PAID_STATUSES, UNPAID_STATUSES } from "../../orders/constants";
 
 export const ORDERS_PAGE_SIZE = 10;
 
-export function UserOrders({
+export function CustomerOrders({
   total,
   unpaid,
-  userId,
+  customerId,
 }: {
   total: number;
   unpaid: number;
-  userId: string;
+  customerId: string;
 }) {
   const infinite = useInfiniteQuery(
     (index) =>
       api.orders.get.live({
         query: {
-          userId,
+          customerId,
           status: PAID_STATUSES,
           skip: index * ORDERS_PAGE_SIZE,
           take: ORDERS_PAGE_SIZE,
@@ -55,7 +55,7 @@ export function UserOrders({
           {unpaid ? (
             <Link
               className="text-muted-foreground hover:text-foreground ml-auto text-xs font-normal underline-offset-2 hover:underline"
-              search={{ userId, status: UNPAID_STATUSES }}
+              search={{ customerId, status: UNPAID_STATUSES }}
               to="/orders"
             >
               {formatCount(unpaid)} unpaid

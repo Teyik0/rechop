@@ -69,8 +69,8 @@ export const route = defineRoute("/(dashboard)/")
       }
       return data;
     })();
-    const users = (async () => {
-      const { data, error } = await api.users.facets.get({
+    const customers = (async () => {
+      const { data, error } = await api.customers.facets.get({
         query: {},
         headers: { cookie },
       });
@@ -158,7 +158,7 @@ export const route = defineRoute("/(dashboard)/")
       setup,
       orders,
       stocks,
-      users,
+      customers,
       revenue,
       recentOrders,
       lowStock,
@@ -174,7 +174,7 @@ export const route = defineRoute("/(dashboard)/")
       setup,
       stocks,
       user,
-      users,
+      customers,
     }) => (
       <Page title="Dashboard">
         <Greeting name={user.name} orders={orders} />
@@ -192,9 +192,9 @@ export const route = defineRoute("/(dashboard)/")
             <Await
               errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
               fallback={<Skeleton className="h-[74px] rounded-xl" />}
-              resolve={users}
+              resolve={customers}
             >
-              {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
+              {(facets) => <Kpis customers={facets} revenue={periods["30d"]} />}
             </Await>
           )}
         </Await>

@@ -4,7 +4,7 @@ import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 
 import { ROW_LINK } from "../../../../components/row-link";
-import { formatAgo, formatPrice } from "../../../../lib/format";
+import { customerName, formatAgo, formatPrice } from "../../../../lib/format";
 
 export function OrderRow({
   children,
@@ -32,10 +32,12 @@ export function OrderRow({
         </time>
       </TableCell>
       <TableCell className="max-w-0 min-w-40">
-        <span className="block truncate">{order.user.name}</span>
-        <span className="text-muted-foreground block truncate text-xs">
-          {order.user.email}
-        </span>
+        <span className="block truncate">{customerName(order.customer)}</span>
+        {order.customer.name ? (
+          <span className="text-muted-foreground block truncate text-xs">
+            {order.customer.email}
+          </span>
+        ) : null}
       </TableCell>
       {children}
       <TableCell

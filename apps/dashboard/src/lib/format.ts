@@ -42,6 +42,14 @@ const share = new Intl.NumberFormat("fr-FR", {
   style: "percent",
   maximumFractionDigits: 1,
 });
+export const customerName = ({
+  name,
+  email,
+}: {
+  email: string | null;
+  name: string | null;
+}) => name || email || "Deleted account";
+
 export const formatPercent = (ratio: number) => share.format(ratio);
 const list = new Intl.ListFormat("en");
 export const formatList = (items: string[]) => list.format(items);

@@ -1,7 +1,12 @@
-import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
-import { and, eq, inArray } from "drizzle-orm";
+import {
+  allOrNothing,
+  catchConstraints,
+  SNAPSHOT,
+  withTenant,
+} from "@rechop/server/lib/db";
 
-import { cartItemTable, cartTable } from "../../../drizzle/schema";
+import { cartTable } from "../../../drizzle/schema";
+import { customerOf, sheetFor } from "../customers/helpers/sheet";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
@@ -14,8 +19,8 @@ import { storePricing } from "../price-lists/helpers/queries";
 import { shippedPricing } from "../stores/helpers/shipping";
 import { CartEmpty, CartFull } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
-import { patchedItems } from "./helpers/patch";
-import type { CartKey, CartQuery } from "./helpers/queries";
+import { changesLines, editLines, patchedItems } from "./helpers/patch";
+import type { CartQuery, Shopper } from "./helpers/queries";
 import {
   liveVariants,
   lockCart,
@@ -36,14 +41,16 @@ export const cartService = {
     locale,
     country,
     near,
-  }: CartQuery & CartKey & { organizationId: string }) {
+  }: CartQuery & Shopper) {
     return await withTenant(
       organizationId,
       async (tx) =>
-        await readPricedCart(tx, { storeId, userId }, locale, {
-          country,
-          near,
-        }),
+        await readPricedCart(
+          tx,
+          { storeId, customerId: await customerOf(tx, userId) },
+          locale,
+          { country, near },
+        ),
       SNAPSHOT,
     );
   },
@@ -98,8 +105,7 @@ export const cartService = {
     near,
   }: CartModel.patchBody &
     CartQuery &
-    CartKey & {
-      organizationId: string;
+    Shopper & {
       ip?: string | null;
       addedBy: string | null;
     }) {
@@ -111,8 +117,16 @@ export const cartService = {
     }
     return await catchConstraints(
       [CartFull],
-      withTenant(organizationId, async (tx) => {
-        const cart = { storeId, userId };
+      allOrNothing(organizationId, async (tx) => {
+        const opens = Boolean(discountCode) || changesLines(items);
+        const customerId = await sheetFor(tx, userId, opens);
+        if (!(customerId && (opens || discountCode === null))) {
+          return await readPricedCart(tx, { storeId, customerId }, locale, {
+            country,
+            near,
+          });
+        }
+        const cart = { storeId, customerId };
         const patched = await patchedItems(tx, cart, items, locale);
         if (patched instanceof Error) {
           return patched;
@@ -130,31 +144,15 @@ export const cartService = {
                 code: discountCode,
                 locale,
                 store,
-                userId,
+                customerId,
                 variantIds: next.map(({ variantId }) => variantId),
-                releasing: replaceable(userId),
+                releasing: replaceable(customerId),
               })
             : undefined;
         if (discount instanceof Error) {
           return discount;
         }
-        if (items?.remove?.length) {
-          await tx
-            .delete(cartItemTable)
-            .where(
-              and(
-                ofCart(cartItemTable, cart),
-                inArray(cartItemTable.id, items.remove),
-              ),
-            );
-        }
-        for (const { id, quantity } of items?.set ?? []) {
-          // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
-          await tx
-            .update(cartItemTable)
-            .set({ quantity, addedBy })
-            .where(and(ofCart(cartItemTable, cart), eq(cartItemTable.id, id)));
-        }
+        await editLines(tx, cart, items, addedBy);
         await writeCartSelections(tx, {
           set: { cart, addedBy, combine: "add", lines: writes },
         });
@@ -177,10 +175,11 @@ export const cartService = {
     locale,
     country,
     near,
-  }: CartModel.itemsBody & CartQuery & CartKey & { organizationId: string }) {
+  }: CartModel.itemsBody & CartQuery & Shopper) {
     return await catchConstraints(
       [CartFull],
-      withTenant(organizationId, async (tx) => {
+      allOrNothing(organizationId, async (tx) => {
+        const customerId = await sheetFor(tx, userId, items.length > 0);
         const locked = await lockChoices(tx, items);
         const live = new Set(
           (
@@ -210,11 +209,13 @@ export const cartService = {
               ]
             : [],
         );
-        const cart = { storeId, userId };
-        await lockCart(tx, cart);
-        await writeCartSelections(tx, {
-          set: { cart, combine: "max", lines: kept },
-        });
+        const cart = { storeId, customerId };
+        if (customerId) {
+          await lockCart(tx, { storeId, customerId });
+          await writeCartSelections(tx, {
+            set: { cart: { storeId, customerId }, combine: "max", lines: kept },
+          });
+        }
         const merged = await readPricedCart(tx, cart, locale, {
           country,
           near,
@@ -243,26 +244,33 @@ export const cartService = {
     shippingAddress,
     ...order
   }: OrderModel.checkoutBody &
-    CartKey & {
+    Shopper & {
       email: string;
       ip?: string | null;
       locale: languageCode;
-      organizationId: string;
       origin: string;
     }) {
-    const { items, discountCode, address } = await withTenant(
+    const held = await withTenant(
       organizationId,
-      async (tx) => ({
-        items: await readItems(tx, { storeId, userId }),
-        discountCode: await readCode(tx, { storeId, userId }),
-        address:
-          shippingAddress ?? (await lastAddress(tx, { storeId, userId })),
-      }),
+      async (tx) => {
+        const customerId = await customerOf(tx, userId);
+        if (!customerId) {
+          return;
+        }
+        const cart = { storeId, customerId };
+        return {
+          customerId,
+          items: await readItems(tx, cart),
+          discountCode: await readCode(tx, cart),
+          address: shippingAddress ?? (await lastAddress(tx, cart)),
+        };
+      },
       SNAPSHOT,
     );
-    if (!items.length) {
+    if (!held?.items.length) {
       return new CartEmpty();
     }
+    const { customerId, items, discountCode, address } = held;
     if (!address) {
       return new ShippingAddressRequired();
     }
@@ -270,6 +278,7 @@ export const cartService = {
       ...order,
       organizationId,
       storeId,
+      customerId,
       userId,
       shippingAddress: address,
       items: items.map(({ variantId, quantity, selections }) => ({

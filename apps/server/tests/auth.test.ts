@@ -348,7 +348,11 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         expect(data).toMatchObject({
           id: order.id,
           status: "CANCELLED",
-          user: { id: normalUser.user.id, email: normalUser.user.email },
+          customer: {
+            id: order.customerId,
+            name: normalUser.user.name,
+            email: normalUser.user.email,
+          },
           items: [{ quantity: 1 }],
         });
       });

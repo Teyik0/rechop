@@ -1,11 +1,8 @@
-import type * as UserModel from "@rechop/server/modules/users/model";
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
 } from "@rechop/ui/components/avatar";
-import { Badge } from "@rechop/ui/components/badge";
-import { ShieldIcon } from "lucide-react";
 
 const hue = (id: string) =>
   [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360;
@@ -15,7 +12,12 @@ export function UserAvatar({
   user,
 }: {
   className?: string;
-  user: Pick<UserModel.userListItem, "id" | "image" | "name" | "email">;
+  user: {
+    email: string | null;
+    id: string;
+    image: string | null;
+    name: string | null;
+  };
 }) {
   const label = user.name || user.email || "?";
   const initials = label
@@ -41,26 +43,5 @@ export function UserAvatar({
         {initials}
       </AvatarFallback>
     </Avatar>
-  );
-}
-
-export function RoleBadge({ role }: { role: string }) {
-  return role === "admin" ? (
-    <Badge className="bg-primary/15 text-foreground rounded-md">
-      <ShieldIcon className="text-primary" />
-      Admin
-    </Badge>
-  ) : (
-    <Badge className="rounded-md" variant="secondary">
-      Customer
-    </Badge>
-  );
-}
-
-export function BannedBadge() {
-  return (
-    <Badge className="rounded-md" variant="destructive">
-      Banned
-    </Badge>
   );
 }

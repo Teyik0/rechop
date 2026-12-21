@@ -49,18 +49,27 @@ export const liveVariants = (tx: Tx, variantIds: string[]) =>
     .orderBy(asc(productVariantTable.id));
 
 export interface CartKey {
+  customerId: string;
   storeId: string;
-  userId: string;
 }
 
 export type CartQuery = CartModel.cartQuery & Pick<Destination, "near">;
 
+export interface Shopper {
+  organizationId: string;
+  storeId: string;
+  userId: string;
+}
+
 export const ofCart = (
   table:
-    | { storeId: typeof cartTable.storeId; userId: typeof cartTable.userId }
+    | {
+        storeId: typeof cartTable.storeId;
+        customerId: typeof cartTable.customerId;
+      }
     | typeof cartItemTable,
-  { storeId, userId }: CartKey,
-) => and(eq(table.storeId, storeId), eq(table.userId, userId));
+  { storeId, customerId }: CartKey,
+) => and(eq(table.storeId, storeId), eq(table.customerId, customerId));
 
 export async function readItems(tx: Tx, cart: CartKey) {
   const lines = await tx
@@ -122,7 +131,7 @@ export const keyed = (items: PricedItem[]) =>
 export async function lockCart(tx: Tx, cart: CartKey) {
   await tx.insert(cartTable).values(cart).onConflictDoNothing();
   await tx
-    .select({ userId: cartTable.userId })
+    .select({ customerId: cartTable.customerId })
     .from(cartTable)
     .where(ofCart(cartTable, cart))
     .for("no key update");
@@ -222,17 +231,21 @@ const contentsView = (plan: Plan | undefined) =>
 
 export async function readPricedCart(
   tx: Tx,
-  cart: CartKey,
+  { storeId, customerId }: Partial<CartKey> & Pick<CartKey, "storeId">,
   locale: languageCode,
   destination: Destination,
 ): Promise<CartModel.cart | StoreNotFound> {
-  const pricing = await shippedPricing(tx, cart.storeId, {
+  const pricing = await shippedPricing(tx, storeId, {
     ...destination,
-    userId: cart.userId,
+    customerId,
   });
   if (pricing instanceof Error) {
     return pricing;
   }
+  if (!customerId) {
+    return await priceItems(tx, [], locale, pricing);
+  }
+  const cart = { storeId, customerId };
   const code = await readCode(tx, cart);
   return await priceItems(tx, await readItems(tx, cart), locale, pricing, {
     code,
@@ -255,9 +268,9 @@ async function readCartOffers(
   const query = {
     locale,
     store,
-    userId: applied?.cart.userId,
+    customerId: applied?.cart.customerId,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
-    releasing: applied && replaceable(applied.cart.userId),
+    releasing: applied && replaceable(applied.cart.customerId),
   };
   const offers = await readOffers(tx, { ...query, code: applied?.code });
   if (!(offers instanceof Error)) {

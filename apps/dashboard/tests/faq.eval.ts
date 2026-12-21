@@ -5,6 +5,7 @@ import { setTenant } from "@rechop/server/lib/db/tenant";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
+import { customerRouter } from "@rechop/server/modules/customers";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
@@ -12,7 +13,6 @@ import { routeTools } from "@rechop/server/modules/mcp/tools";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { userRouter } from "@rechop/server/modules/users";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { chat } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
@@ -34,7 +34,7 @@ const api = new Elysia()
   .use(inventoryRouter)
   .use(discountRouter)
   .use(ordersRouter)
-  .use(userRouter)
+  .use(customerRouter)
   .use(storeRouter)
   .use(cartRouter);
 const merchant = await createMember(testDb);

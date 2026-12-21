@@ -1,8 +1,8 @@
 import { CheckIcon, CircleIcon } from "lucide-react";
 
+import { UserAvatar } from "../../../../components/user-avatar";
 import type { authClient } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
-import { UserAvatar } from "../../users/components/user-ui";
 
 export function AccountRail({
   checks,

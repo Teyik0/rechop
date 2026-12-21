@@ -1,5 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
+import { and, eq, inArray } from "drizzle-orm";
 
+import { cartItemTable } from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
@@ -15,7 +17,7 @@ import {
 import type * as CartModel from "../model";
 import { lockChoices, reviewChoices } from "./choices";
 import type { CartKey, PricedItem } from "./queries";
-import { checkItems, keyed, lockCart, readItems } from "./queries";
+import { checkItems, keyed, lockCart, ofCart, readItems } from "./queries";
 import type { CartLineWrite } from "./selections";
 
 export async function patchedItems(
@@ -109,4 +111,32 @@ export async function patchedItems(
     ) ??
     result
   );
+}
+
+export const changesLines = (items: CartModel.patchBody["items"]) =>
+  Boolean(items?.add?.length || items?.set?.length || items?.remove?.length);
+
+export async function editLines(
+  tx: Tx,
+  cart: CartKey,
+  items: CartModel.patchBody["items"],
+  addedBy: string | null,
+) {
+  if (items?.remove?.length) {
+    await tx
+      .delete(cartItemTable)
+      .where(
+        and(
+          ofCart(cartItemTable, cart),
+          inArray(cartItemTable.id, items.remove),
+        ),
+      );
+  }
+  for (const { id, quantity } of items?.set ?? []) {
+    // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
+    await tx
+      .update(cartItemTable)
+      .set({ quantity, addedBy })
+      .where(and(ofCart(cartItemTable, cart), eq(cartItemTable.id, id)));
+  }
 }

@@ -3,67 +3,9 @@ import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
-import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX } from "../shared";
+import { t } from "../shared";
 import * as UserModel from "./model";
 import { userService } from "./service";
-
-export const userRouter = new Elysia({
-  normalize: false,
-  name: "users",
-  prefix: "/users",
-  tags: ["Users"],
-})
-  .use(drizzleErrorPlugin)
-  .use(validationErrorPlugin)
-  .use(betterAuthPlugin)
-  .use(mcpPlugin)
-  .get(
-    "/",
-    {
-      member: true,
-      query: UserModel.getQuery,
-      response: {
-        200: t.Array(UserModel.userListItem, { maxItems: TAKE_MAX }),
-      },
-      mcp: {
-        name: "list_users",
-        description:
-          "List customers and admins. Search by name or email, filter by role, ban or orders, sort by spend in one currency (currency) or by activity.",
-      },
-    },
-    async ({ query, organizationId }) =>
-      await userService.get({ ...query, organizationId }),
-  )
-  .get(
-    "/facets",
-    {
-      member: true,
-      query: UserModel.facetsQuery,
-      response: { 200: UserModel.facets },
-      mcp: {
-        name: "user_facets",
-        description: "Count users by role, ban and orders for the filters.",
-      },
-    },
-    async ({ query, organizationId }) =>
-      await userService.facets({ ...query, organizationId }),
-  )
-  .get(
-    "/:id",
-    {
-      member: true,
-      params: t.Object({ id: t.String({ minLength: 1 }) }),
-      response: { 200: UserModel.userResult },
-      mcp: {
-        name: "get_user",
-        description:
-          "Return one user with their activity. Use an id from list_users.",
-      },
-    },
-    async ({ params, organizationId }) =>
-      await userService.getById({ ...params, organizationId }),
-  );
 
 export const accountRouter = new Elysia({
   normalize: false,

@@ -60,7 +60,7 @@ const NAV = [
   { title: "Shipping", to: "/shipping", icon: TruckIcon },
   { title: "Domains", to: "/domains", icon: GlobeIcon },
   { title: "Discounts", to: "/discounts", icon: TicketPercentIcon },
-  { title: "Users", to: "/users", icon: UsersIcon },
+  { title: "Customers", to: "/customers", icon: UsersIcon },
   { title: "Team", to: "/team", icon: UserCogIcon },
 ] as const;
 

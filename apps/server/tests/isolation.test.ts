@@ -101,7 +101,7 @@ describe.concurrent("Merchant isolation", () => {
     const write = withTenant(organizationId, (tx) =>
       tx.insert(cartTable).values({
         storeId: spiceWorldStoreId,
-        userId,
+        customerId: order.customerId,
         organizationId: testDb.shopOrganizationId,
       }),
     );

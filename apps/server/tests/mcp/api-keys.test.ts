@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { env } from "@rechop/server/lib/env";
+import { customerRouter } from "@rechop/server/modules/customers";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
-import { accountRouter, userRouter } from "@rechop/server/modules/users";
+import { accountRouter } from "@rechop/server/modules/users";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
 
@@ -98,9 +99,9 @@ const addImage = async (
   );
 };
 
-const listUsers = (key: string) =>
-  userRouter.handle(
-    new Request("http://localhost/users?take=1", {
+const listCustomers = (key: string) =>
+  customerRouter.handle(
+    new Request("http://localhost/customers?take=1", {
       headers: { "x-api-key": key },
     }),
   );
@@ -178,7 +179,7 @@ describe.concurrent("API keys", () => {
         value: { code: "API_KEY_ROLE_REQUIRED" },
       });
     }
-    expect((await listUsers(owner.key)).status).toBe(200);
+    expect((await listCustomers(owner.key)).status).toBe(200);
   });
 
   test("belongs to the organization: listed there, with its creator, and not elsewhere", async () => {
@@ -205,7 +206,7 @@ describe.concurrent("API keys", () => {
     const { key, scopes } = created;
 
     const [read, write] = await Promise.all([
-      listUsers(key),
+      listCustomers(key),
       addImage(created),
     ]);
 
@@ -220,7 +221,7 @@ describe.concurrent("API keys", () => {
     const { key, scopes } = created;
 
     const [read, write] = await Promise.all([
-      listUsers(key),
+      listCustomers(key),
       addImage(created),
     ]);
 
@@ -277,7 +278,7 @@ describe.concurrent("API keys", () => {
     const { key } = await createKey();
 
     const [member, account, keyRoutes] = await Promise.all([
-      listUsers(key),
+      listCustomers(key),
       accountRouter.handle(
         new Request("http://localhost/account/apps", {
           headers: { "x-api-key": key },
@@ -315,8 +316,8 @@ describe.concurrent("API keys", () => {
     expect(data.key).not.toBe(key);
     expect(after).toEqual({ ...before, start: data.key.slice(0, 6) });
     const [oldKey, newKey] = await Promise.all([
-      listUsers(key),
-      listUsers(data.key),
+      listCustomers(key),
+      listCustomers(data.key),
     ]);
     expect(oldKey.status).toBe(401);
     expect(newKey.status).toBe(200);
@@ -341,7 +342,7 @@ describe.concurrent("API keys", () => {
         value: { code: "API_KEY_NOT_FOUND" },
       });
     }
-    expect((await listUsers(owner.key)).status).toBe(200);
+    expect((await listCustomers(owner.key)).status).toBe(200);
   });
 
   test("deleting a key revokes it at once", async () => {
@@ -351,6 +352,6 @@ describe.concurrent("API keys", () => {
 
     expect(data).toEqual({ id });
     expect(await listKeys(cookie)).toEqual([]);
-    expect((await listUsers(key)).status).toBe(401);
+    expect((await listCustomers(key)).status).toBe(401);
   });
 });

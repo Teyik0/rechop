@@ -443,14 +443,13 @@ export const orderTable = pgTable(
     storeId: uuid().notNull(),
     number: integer().notNull(),
     status: orderStatus().default("PENDING").notNull(),
-    userId: text().notNull(),
+    customerId: uuid().notNull(),
     locale: text().$type<languageCode>().notNull(),
     currency: currency().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     paidAt: timestamp({ precision: 3, withTimezone: true }),
     closedAt: timestamp({ precision: 3, withTimezone: true }),
-    metadata: jsonb(),
     stripeSessionId: text().notNull(),
     stripePaymentIntentId: text(),
     shippingAddress:
@@ -467,9 +466,9 @@ export const orderTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.userId],
-      foreignColumns: [userTable.id],
-      name: "Order_userId_fkey",
+      columns: [table.customerId, table.organizationId],
+      foreignColumns: [customerTable.id, customerTable.organizationId],
+      name: "Order_customerId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
@@ -492,8 +491,8 @@ export const orderTable = pgTable(
       table.id,
       table.organizationId,
     ),
-    uniqueIndex("Order_userId_discountCodeId_pending_key")
-      .on(table.userId, table.discountCodeId)
+    uniqueIndex("Order_customerId_discountCodeId_pending_key")
+      .on(table.customerId, table.discountCodeId)
       .where(sql`${table.status} = 'PENDING'`),
     check(
       "Order_discount_check",
@@ -523,7 +522,10 @@ export const orderTable = pgTable(
       "btree",
       table.stripeSessionId.asc().nullsLast(),
     ),
-    index("Order_userId_idx").using("btree", table.userId.asc().nullsLast()),
+    index("Order_customerId_createdAt_idx").on(
+      table.customerId,
+      table.createdAt,
+    ),
     index("Order_expiresAt_pending_idx")
       .on(table.expiresAt)
       .where(sql`${table.status} = 'PENDING'`),
@@ -2957,11 +2959,46 @@ export const discountTranslationTable = pgTable(
   ],
 );
 
+export const customerTable = pgTable(
+  "Customer",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    userId: text(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    organizationReference(table, "Customer"),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [userTable.id],
+      name: "Customer_userId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    uniqueIndex("Customer_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    uniqueIndex("Customer_organizationId_userId_key").on(
+      table.organizationId,
+      table.userId,
+    ),
+    index("Customer_organizationId_createdAt_id_idx").on(
+      table.organizationId,
+      table.createdAt,
+      table.id,
+    ),
+    index("Customer_userId_idx").on(table.userId),
+    tenantRows(table),
+  ],
+);
+
 export const cartTable = pgTable(
   "Cart",
   {
     storeId: uuid().notNull(),
-    userId: text().notNull(),
+    customerId: uuid().notNull(),
     organizationId: tenant(),
     discountCodeId: uuid(),
     createdAt: createdAt(),
@@ -2969,12 +3006,12 @@ export const cartTable = pgTable(
   },
   (table) => [
     primaryKey({
-      columns: [table.storeId, table.userId],
+      columns: [table.storeId, table.customerId],
       name: "Cart_pkey",
     }),
-    unique("Cart_storeId_userId_organizationId_key").on(
+    unique("Cart_storeId_customerId_organizationId_key").on(
       table.storeId,
-      table.userId,
+      table.customerId,
       table.organizationId,
     ),
     foreignKey({
@@ -2985,9 +3022,9 @@ export const cartTable = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.userId],
-      foreignColumns: [userTable.id],
-      name: "Cart_userId_fkey",
+      columns: [table.customerId, table.organizationId],
+      foreignColumns: [customerTable.id, customerTable.organizationId],
+      name: "Cart_customerId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
@@ -2998,7 +3035,7 @@ export const cartTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("set null"),
-    index("Cart_userId_idx").on(table.userId),
+    index("Cart_customerId_idx").on(table.customerId),
     index("Cart_discountCodeId_idx").on(table.discountCodeId),
     tenantRows(table),
   ],
@@ -3009,7 +3046,7 @@ export const cartItemTable = pgTable(
   {
     id: uuid().primaryKey(),
     storeId: uuid().notNull(),
-    userId: text().notNull(),
+    customerId: uuid().notNull(),
     organizationId: tenant(),
     variantId: uuid().notNull(),
     configKey: text("c_configKey").notNull().default(""),
@@ -3019,9 +3056,9 @@ export const cartItemTable = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
-    unique("CartItem_storeId_userId_variantId_configKey_key").on(
+    unique("CartItem_storeId_customerId_variantId_configKey_key").on(
       table.storeId,
-      table.userId,
+      table.customerId,
       table.variantId,
       table.configKey,
     ),
@@ -3031,10 +3068,10 @@ export const cartItemTable = pgTable(
       table.organizationId,
     ),
     foreignKey({
-      columns: [table.storeId, table.userId, table.organizationId],
+      columns: [table.storeId, table.customerId, table.organizationId],
       foreignColumns: [
         cartTable.storeId,
-        cartTable.userId,
+        cartTable.customerId,
         cartTable.organizationId,
       ],
       name: "CartItem_cart_fkey",

@@ -436,7 +436,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     });
     const { data: read, error } = await admin.orders({ id: order.id }).get();
     expect(error).toBeNull();
-    expect(read).toEqual(seenByStaff(order, shopper.userId));
+    expect(read).toEqual(seenByStaff(order));
     // Stored as a JSON object, not as a JSON string
     const [row] = await testDb.db
       .select({ city: sql<string>`${orderTable.shippingAddress} ->> 'city'` })

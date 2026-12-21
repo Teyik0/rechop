@@ -38,6 +38,7 @@ import {
   LOCALE,
   mockStripe,
   named,
+  placedBy,
   randomLowerString,
   runBlocked,
   sessionOf,
@@ -390,9 +391,9 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(outcomes).toMatchObject(
       Array.from({ length: 2 }, () => refused("DISCOUNT_NOT_APPLICABLE")),
     );
-    expect(
-      await testDb.db.$count(orderTable, eq(orderTable.userId, shopper.userId)),
-    ).toBe(0);
+    expect(await testDb.db.$count(orderTable, placedBy(shopper.userId))).toBe(
+      0,
+    );
     expect(
       await checkout(shopper, shipping.code, {
         variantId: cheap.id,
@@ -511,9 +512,9 @@ describe.concurrent("Checkout with a discount code", () => {
       refused("DISCOUNT_NOT_APPLICABLE"),
       invalid,
     ]);
-    expect(
-      await testDb.db.$count(orderTable, eq(orderTable.userId, shopper.userId)),
-    ).toBe(0);
+    expect(await testDb.db.$count(orderTable, placedBy(shopper.userId))).toBe(
+      0,
+    );
   });
 
   test("a single-use code goes to exactly one of many concurrent checkouts", async () => {
@@ -1078,9 +1079,8 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(
       await testDb.db.$count(
         orderTable,
-        inArray(
-          orderTable.userId,
-          [shopper, otherShopper, thirdShopper].map(({ userId }) => userId),
+        placedBy(
+          ...[shopper, otherShopper, thirdShopper].map(({ userId }) => userId),
         ),
       ),
     ).toBe(0);

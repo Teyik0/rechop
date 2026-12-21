@@ -11,6 +11,7 @@ const tables = {
   comment: schema.commentTable,
   image: schema.imageTable,
   order: schema.orderTable,
+  customer: schema.customerTable,
   orderItem: schema.orderItemTable,
   product: schema.productTable,
   productListing: schema.productListingTable,
@@ -195,7 +196,7 @@ export const relations = defineRelations(tables, (r) => ({
     accounts: r.many.account(),
     products: r.many.product(),
     comments: r.many.comment(),
-    orders: r.many.order(),
+    customers: r.many.customer(),
     sessions: r.many.session(),
     twoFactors: r.many.twoFactor(),
     passkeys: r.many.passkey(),
@@ -267,10 +268,17 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.user.id,
     }),
   },
-  order: {
+  customer: {
     user: r.one.user({
-      from: r.order.userId,
+      from: r.customer.userId,
       to: r.user.id,
+    }),
+    orders: r.many.order(),
+  },
+  order: {
+    customer: r.one.customer({
+      from: r.order.customerId,
+      to: r.customer.id,
       optional: false,
     }),
     productVariants: r.many.productVariant({

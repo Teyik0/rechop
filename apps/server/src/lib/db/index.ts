@@ -1,6 +1,6 @@
 import { SQL } from "bun";
 import type { AnyColumn, SQLWrapper } from "drizzle-orm";
-import { DrizzleQueryError, sql } from "drizzle-orm";
+import { DrizzleQueryError, sql, TransactionRollbackError } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import type { HTTPError } from "elysia";
 
@@ -35,6 +35,28 @@ export const withTenant = <T>(
     await setTenant(tx, organizationId);
     return await run(tx);
   }, config);
+
+export async function allOrNothing<T>(
+  organizationId: string,
+  run: (tx: Tx) => Promise<T>,
+) {
+  let refused: (T & Error) | undefined;
+  try {
+    return await withTenant(organizationId, async (tx) => {
+      const result = await run(tx);
+      if (result instanceof Error) {
+        refused = result;
+        tx.rollback();
+      }
+      return result;
+    });
+  } catch (error) {
+    if (refused && error instanceof TransactionRollbackError) {
+      return refused;
+    }
+    throw error;
+  }
+}
 
 export async function storeShop(storeId: string) {
   const [store] = await db.execute<{

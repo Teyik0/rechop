@@ -3,9 +3,9 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
+import { customerRouter } from "@rechop/server/modules/customers";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { CLOSED_ORGANIZATION_PATHS } from "@rechop/server/modules/organizations/constants";
-import { userRouter } from "@rechop/server/modules/users";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 import { and, eq } from "drizzle-orm";
 
@@ -175,10 +175,10 @@ const signUp = async ({
   return await post("/sign-in/email", { email, password });
 };
 
-const usersWith = async (key: string) =>
+const customersWith = async (key: string) =>
   (
-    await userRouter.handle(
-      new Request("http://localhost/users?take=1", {
+    await customerRouter.handle(
+      new Request("http://localhost/customers?take=1", {
         headers: { "x-api-key": key },
       }),
     )
@@ -709,7 +709,7 @@ describe.concurrent("leaving a team", () => {
       "api-keys"
     ].post(KEY);
     expectDefined(key);
-    expect(await usersWith(key.key)).toBe(200);
+    expect(await customersWith(key.key)).toBe(200);
 
     const removed = await post(
       "/organization/remove-member",
@@ -737,7 +737,7 @@ describe.concurrent("leaving a team", () => {
         role: "member",
       },
     });
-    expect(await usersWith(key.key)).toBe(401);
+    expect(await customersWith(key.key)).toBe(401);
   });
 
   test("an owner demoted or gone leaves no invitation behind", async () => {

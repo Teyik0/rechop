@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
-import { userRouter } from "@rechop/server/modules/users";
+import { customerRouter } from "@rechop/server/modules/customers";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
@@ -289,9 +289,9 @@ describe.concurrent("session freshness", () => {
     const { cookie } = await createSession(testDb, "member", {
       twoFactor: false,
     });
-    const api = treaty(userRouter, { headers: { cookie } });
+    const api = treaty(customerRouter, { headers: { cookie } });
 
-    expect((await api.users.get({ query: {} })).error).toMatchObject({
+    expect((await api.customers.get({ query: {} })).error).toMatchObject({
       status: 403,
       value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
     });
@@ -314,17 +314,17 @@ describe.concurrent("session freshness", () => {
       body: { organizationId },
       headers: colleague.headers,
     });
-    const api = treaty(userRouter, {
+    const api = treaty(customerRouter, {
       headers: { cookie: colleague.headers.get("cookie") ?? "" },
     });
-    expect((await api.users.get({ query: {} })).status).toBe(200);
+    expect((await api.customers.get({ query: {} })).status).toBe(200);
 
     await auth.api.removeMember({
       body: { memberIdOrEmail: colleague.email, organizationId },
       headers: { cookie: owner.cookie },
     });
 
-    expect((await api.users.get({ query: {} })).error).toMatchObject({
+    expect((await api.customers.get({ query: {} })).error).toMatchObject({
       status: 403,
       value: { code: "MEMBER_REQUIRED" },
     });
@@ -343,11 +343,11 @@ describe.concurrent("session freshness", () => {
       .update(userTable)
       .set({ twoFactorEnabled: true })
       .where(eq(userTable.id, colleague.userId));
-    const api = treaty(userRouter, {
+    const api = treaty(customerRouter, {
       headers: { cookie: colleague.headers.get("cookie") ?? "" },
     });
 
-    expect((await api.users.get({ query: {} })).error).toMatchObject({
+    expect((await api.customers.get({ query: {} })).error).toMatchObject({
       status: 403,
       value: { code: "ACTIVE_ORGANIZATION_REQUIRED" },
     });
@@ -356,7 +356,7 @@ describe.concurrent("session freshness", () => {
       body: { organizationId },
       headers: colleague.headers,
     });
-    expect((await api.users.get({ query: {} })).status).toBe(200);
+    expect((await api.customers.get({ query: {} })).status).toBe(200);
   });
 
   test("a new sign-in resumes the organization used last", async () => {

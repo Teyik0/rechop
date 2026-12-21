@@ -1,4 +1,4 @@
-import type * as UserModel from "@rechop/server/modules/users/model";
+import type * as CustomerModel from "@rechop/server/modules/customers/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ComponentProps } from "react";
@@ -9,12 +9,15 @@ import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
-import { PAGE_SIZE, UsersTable } from "./components/users-table";
-import type { UsersQuery } from "./components/users-toolbar";
-import { usersQuery, UsersToolbar } from "./components/users-toolbar";
+import { CustomersTable, PAGE_SIZE } from "./components/customers-table";
+import type { CustomersQuery } from "./components/customers-toolbar";
+import {
+  customersQuery,
+  CustomersToolbar,
+} from "./components/customers-toolbar";
 
-export const route = defineRoute("/(dashboard)/users/")
-  .config({ mode: "ssr", query: usersQuery })
+export const route = defineRoute("/(dashboard)/customers/")
+  .config({ mode: "ssr", query: customersQuery })
   .loader(({ headers: { cookie }, query }) => {
     const list = (async () => {
       const { data: stores, error } = await api.stores.get({
@@ -39,65 +42,80 @@ export const route = defineRoute("/(dashboard)/users/")
           currency || query.sortBy !== "totalSpent" ? query.sortBy : undefined,
         currency,
       };
-      const [users, facets] = await Promise.all([
-        api.users.get.live({
+      const filtered = Boolean(listed.orders || listed.joined);
+      const [customers, facets, overall] = await Promise.all([
+        api.customers.get.live({
           query: { ...listed, skip: 0, take: PAGE_SIZE },
           headers: { cookie },
         }),
-        api.users.facets.get({
+        api.customers.facets.get({
           query: {
             search: listed.search,
-            filter: listed.filter,
             orders: listed.orders,
             joined: listed.joined,
           },
           headers: { cookie },
         }),
+        filtered
+          ? api.customers.facets.get({
+              query: { search: listed.search },
+              headers: { cookie },
+            })
+          : undefined,
       ]);
-      if (users.error) {
-        throw users.error;
+      if (customers.error) {
+        throw customers.error;
       }
       if (facets.error) {
         throw facets.error;
       }
-      return { currencies, facets: facets.data, listed };
+      if (overall?.error) {
+        throw overall.error;
+      }
+      return {
+        currencies,
+        facets: facets.data,
+        listed,
+        stats: overall?.data ?? facets.data,
+      };
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Users — Rechop" }] }))
+  .head(() => ({ meta: [{ title: "Customers — Rechop" }] }))
   .page(({ list, query }) => (
-    <Page title="Users">
-      <Users list={list} query={query} />
+    <Page title="Customers">
+      <Customers list={list} query={query} />
     </Page>
   ));
 
-function Users({
+function Customers({
   list,
   query,
 }: {
   list: Promise<{
-    currencies: NonNullable<UsersQuery["currency"]>[];
-    facets: UserModel.facets;
-    listed: UsersQuery;
+    currencies: NonNullable<CustomersQuery["currency"]>[];
+    facets: CustomerModel.facets;
+    listed: CustomersQuery;
+    stats: CustomerModel.facets;
   }>;
-  query: UsersQuery;
+  query: CustomersQuery;
 }) {
   const navigate = useNavigate();
   const state = useQueryState(query, (search) =>
-    navigate({ to: "/users", search, replace: true }),
+    navigate({ to: "/customers", search, replace: true }),
   );
   return (
     <Await fallback={<ListSkeleton />} resolve={list}>
-      {({ currencies, facets, listed }, stale) => (
+      {({ currencies, facets, listed, stats }, stale) => (
         <>
-          <Stats items={statsOf(facets)} />
-          <UsersToolbar
+          <Stats items={statsOf(stats)} />
+          <CustomersToolbar
             currencies={currencies}
             currency={listed.currency}
             facets={facets}
             state={state}
           />
-          <UsersTable
+          <CustomersTable
             facets={facets}
             query={listed}
             stale={stale}
@@ -110,22 +128,21 @@ function Users({
 }
 
 function statsOf(
-  facets: UserModel.facets,
+  facets: CustomerModel.facets,
 ): ComponentProps<typeof Stats>["items"] {
   return [
     {
-      label: "Accounts",
+      label: "Customers",
       value: formatCount(facets.all),
-      hint: `+${formatCount(facets.joinedLast30Days)} in 30 days`,
+      hint: `+${formatCount(facets.joined)} in 30 days`,
     },
     {
-      label: "Customers with Orders",
-      value: formatCount(facets.withOrders),
+      label: "With Paid Orders",
+      value: formatCount(facets.orders.with),
       hint: facets.all
-        ? `${Math.round((facets.withOrders / facets.all) * 100)}%`
+        ? `${Math.round((facets.orders.with / facets.all) * 100)}%`
         : undefined,
     },
-    { label: "Admins", value: formatCount(facets.admin) },
-    { label: "Banned", value: formatCount(facets.banned) },
+    { label: "No Paid Order Yet", value: formatCount(facets.orders.without) },
   ];
 }
