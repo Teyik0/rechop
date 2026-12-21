@@ -4,6 +4,7 @@ import { db, storeShop } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
 import { storeOfShopMcp } from "@rechop/server/lib/hosts";
 import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
+import { overLimit } from "@rechop/server/lib/rate-limit";
 import { MCP_SCOPES, SHOP_SCOPES } from "@rechop/server/lib/scopes";
 import {
   auth,
@@ -32,7 +33,8 @@ import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
 import { t } from "../shared";
-import { MAX_CHAT_TURNS } from "./constants";
+import { MAX_CHAT_BYTES, MAX_CHAT_TURNS } from "./constants";
+import { ChatLimitReached, ChatTooLong } from "./errors";
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,
@@ -118,6 +120,24 @@ export const chatAgent = (api: AnyElysia) => {
       }).server(async () => ({ rendered: true })),
     ],
   });
+};
+
+const limitChat = async (organizationId: string) => {
+  const team = await overLimit("chat:organization", organizationId);
+  if (team) {
+    return new ChatLimitReached(
+      `Your team has sent its ${team.max} assistant messages for today.`,
+      team.resetAt,
+    );
+  }
+  const everyone = await overLimit("chat:platform");
+  return (
+    everyone &&
+    new ChatLimitReached(
+      "The assistant has reached its daily limit for all merchants.",
+      everyone.resetAt,
+    )
+  );
 };
 
 interface Shop {
@@ -328,6 +348,9 @@ export const aiRouter = (api: AnyElysia) => {
         ),
       },
       async ({ body, organizationId, user, problem }) => {
+        if (Buffer.byteLength(JSON.stringify(body)) > MAX_CHAT_BYTES) {
+          return new ChatTooLong();
+        }
         let run: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
         try {
           run = await chatParamsFromRequestBody(body);
@@ -342,6 +365,10 @@ export const aiRouter = (api: AnyElysia) => {
             code: "MISSING_AI_API_KEY",
             detail: "AI_API_KEY is not configured",
           });
+        }
+        const limited = await limitChat(organizationId);
+        if (limited) {
+          return limited;
         }
         const options = agent({
           apiKey: env.AI_API_KEY,
