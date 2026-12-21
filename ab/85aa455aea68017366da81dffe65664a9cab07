@@ -2,6 +2,7 @@ apps/server/src/modules/carts/helpers/patch.ts
   s_74db66a75b1859::t_ea2ea69e4f4815 9-10,56,63-65,74,78,89,96-101,103,108,110,120,149-154,156-158,161-168
   s_74db66a75b1859::t_38e426ed2b08a0 155,159-160,169-170
   s_74db66a75b1859::t_ab4ba8184af4be 171
+  s_74db66a75b1859::t_62c6d6ab5c6f61 21,148
 apps/server/src/modules/carts/helpers/queries.ts
   s_74db66a75b1859::t_c87e8544bd70a6 151,157-158
 apps/server/tests/tear/pack-cart.tear.ts
