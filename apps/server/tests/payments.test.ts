@@ -768,6 +768,31 @@ describe.concurrent("One unpaid order per customer and store", () => {
     expect(await stockOf(testDb, variant.id)).toBe(0);
   });
 
+  test("a checkout is refused when the order it would replace is paid while it opens its Stripe page", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const first = await shopper.checkout.post({ shippingAddress }, query);
+    expectDefined(first.data);
+    const { order } = first.data;
+    stripe.beforeCreate.set(variant.productName, () => payOrder(order));
+    const second = await shopper.checkout.post({ shippingAddress }, query);
+    expect(second.error).toMatchObject({
+      status: 409,
+      value: { code: "CHECKOUT_IN_PROGRESS" },
+    });
+    expect(await statusOf(order.id)).toBe("PAID");
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+    stripe.beforeCreate.delete(variant.productName);
+    const { error } = await shopper.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      query,
+    );
+    expect(error).toBeNull();
+    const next = await shopper.checkout.post({ shippingAddress }, query);
+    expect(next.error).toBeNull();
+    expect(await statusOf(order.id)).toBe("PAID");
+  });
+
   test("a checkout after the first one was paid is refused, and settles that payment even without its webhook", async () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     const shopper = await filledShopper(variant.id);

@@ -11,7 +11,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
 import { ShippingAddressRequired } from "../orders/errors";
-import { replaceable } from "../orders/helpers/holds";
+import { checkoutStart, replaceable } from "../orders/helpers/holds";
 import { lastAddress } from "../orders/helpers/queries";
 import type * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
@@ -286,6 +286,7 @@ export const cartService = {
           items: await readItems(tx, cart),
           discountCode: await readCode(tx, cart),
           address: shippingAddress ?? (await lastAddress(tx, cart)),
+          start: await checkoutStart(tx, cart),
         };
       },
       SNAPSHOT,
@@ -293,7 +294,7 @@ export const cartService = {
     if (!held?.items.length) {
       return new CartEmpty();
     }
-    const { customerId, items, discountCode, address } = held;
+    const { customerId, items, discountCode, address, start } = held;
     if (!address) {
       return new ShippingAddressRequired();
     }
@@ -310,6 +311,7 @@ export const cartService = {
         ...(selections.length && { selections }),
       })),
       discountCode,
+      start,
     });
   },
 };

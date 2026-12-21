@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -11,6 +11,7 @@ import {
 } from "../../../../drizzle/schema";
 import { CheckoutInProgress } from "../errors";
 import { moveUses } from "./discounts";
+import { lastOrderNumber } from "./number";
 import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
 import { now } from "./queries";
 
@@ -26,12 +27,35 @@ export const replaceable = ({ customerId, storeId }: Holder) =>
     eq(orderTable.status, "PENDING"),
   )}`;
 
-export const placedSince = ({ customerId, storeId }: Holder, number: number) =>
+export interface CheckoutStart {
+  lastNumber: number;
+  standing: string[];
+}
+
+export async function checkoutStart(
+  tx: Tx,
+  holder: Holder,
+): Promise<CheckoutStart> {
+  const lastNumber = await lastOrderNumber(tx, holder.storeId);
+  const standing = await tx
+    .select({ id: orderTable.id })
+    .from(orderTable)
+    .where(replaceable(holder));
+  return { lastNumber, standing: standing.map(({ id }) => id) };
+}
+
+export const overlapping = (
+  { customerId, storeId }: Holder,
+  { lastNumber, standing }: CheckoutStart,
+) =>
   sql`${and(
     eq(orderTable.customerId, customerId),
     eq(orderTable.storeId, storeId),
-    gt(orderTable.number, number),
     ne(orderTable.status, "CANCELLED"),
+    or(
+      gt(orderTable.number, lastNumber),
+      and(inArray(orderTable.id, standing), ne(orderTable.status, "PENDING")),
+    ),
   )}`;
 
 export const heldOrders = (tx: Tx, where: SQL) =>
@@ -53,10 +77,10 @@ export const heldOrders = (tx: Tx, where: SQL) =>
 export async function unlessOverlapped<T>(
   tx: Tx,
   holder: Holder,
-  number: number,
+  start: CheckoutStart,
   next: () => Promise<T>,
 ) {
-  const [newer] = await heldOrders(tx, placedSince(holder, number));
+  const [newer] = await heldOrders(tx, overlapping(holder, start));
   return newer ? new CheckoutInProgress() : await next();
 }
 

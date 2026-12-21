@@ -82,15 +82,15 @@ import {
   heldBy,
   heldOrders,
   lockReplaced,
-  placedSince,
+  overlapping,
   releaseReplaced,
   replaceable,
   stockIn,
   unlessOverlapped,
 } from "./helpers/holds";
-import type { Holder } from "./helpers/holds";
+import type { CheckoutStart, Holder } from "./helpers/holds";
 import { moveParcel } from "./helpers/move";
-import { lastOrderNumber, nextOrderNumber } from "./helpers/number";
+import { nextOrderNumber } from "./helpers/number";
 import {
   readStoreName,
   sendConfirmed,
@@ -145,6 +145,7 @@ export const orderService = {
     discountCode,
     origin,
     expected,
+    start,
   }: Pick<OrderModel.checkoutBody, "addressConfirmed" | "expected"> & {
     discountCode?: string;
     email: string;
@@ -157,6 +158,7 @@ export const orderService = {
     storeId: string;
     customerId: string;
     userId: string;
+    start: CheckoutStart;
   }) {
     const account = await withTenant(
       organizationId,
@@ -171,7 +173,7 @@ export const orderService = {
         if (own?.status !== "ACTIVE") {
           return new PaymentsNotReady();
         }
-        return { ...own, lastNumber: await lastOrderNumber(tx, storeId) };
+        return own;
       },
       SNAPSHOT,
     );
@@ -314,7 +316,7 @@ export const orderService = {
       const { closed, inProgress } = await this.closeHolds(
         organizationId,
         { customerId, storeId },
-        account.lastNumber,
+        start,
       );
       if (inProgress) {
         return new CheckoutInProgress();
@@ -365,7 +367,7 @@ export const orderService = {
             const offers = await unlessOverlapped(
               tx,
               { customerId, storeId },
-              account.lastNumber,
+              start,
               () => readCode(tx, pricing, replaced.releasing, true),
             );
             if (offers instanceof Error) {
@@ -446,7 +448,7 @@ export const orderService = {
           result,
           organizationId,
           { customerId, storeId },
-          account.lastNumber,
+          start,
         );
       }
       await purge(organizationId, restocked);
@@ -473,9 +475,13 @@ export const orderService = {
     }
   },
 
-  async overlapped(organizationId: string, holder: Holder, number: number) {
+  async overlapped(
+    organizationId: string,
+    holder: Holder,
+    start: CheckoutStart,
+  ) {
     const newer = await withTenant(organizationId, (tx) =>
-      heldOrders(tx, placedSince(holder, number)),
+      heldOrders(tx, overlapping(holder, start)),
     );
     await Promise.all(
       newer.map(async ({ id, sessionId, status: reached, ...account }) => {
@@ -498,21 +504,25 @@ export const orderService = {
     refusal: Refusal,
     organizationId: string,
     holder: Holder,
-    number: number,
+    start: CheckoutStart,
   ) {
-    return (await this.overlapped(organizationId, holder, number))
+    return (await this.overlapped(organizationId, holder, start))
       ? new CheckoutInProgress()
       : refusal;
   },
 
-  async closeHolds(organizationId: string, holder: Holder, number: number) {
-    if (await this.overlapped(organizationId, holder, number)) {
+  async closeHolds(
+    organizationId: string,
+    holder: Holder,
+    start: CheckoutStart,
+  ) {
+    if (await this.overlapped(organizationId, holder, start)) {
       return { closed: [], inProgress: true };
     }
     const held = await withTenant(organizationId, (tx) =>
       heldOrders(
         tx,
-        sql`${replaceable(holder)} and ${orderTable.number} <= ${number}`,
+        sql`${replaceable(holder)} and ${inArray(orderTable.id, start.standing)}`,
       ),
     );
     const outcomes = await Promise.all(
