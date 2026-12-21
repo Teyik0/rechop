@@ -1,0 +1,39 @@
+apps/dashboard/src/app/(dashboard)/account/components/sessions-card.tsx
+  s_65a4479a3ba3d4::t_017a2974942b5f 1,15
+apps/server/src/modules/account/service.ts
+  s_65a4479a3ba3d4::t_017a2974942b5f 1-95
+apps/storefront/src/app/account/components/assistants.tsx
+  s_65a4479a3ba3d4::t_017a2974942b5f 1
+apps/server/tests/mcp/routes.test.ts
+  s_65a4479a3ba3d4::t_2dabe448ea6186 6
+apps/server/tests/mcp/api-keys.test.ts
+  s_65a4479a3ba3d4::t_2dabe448ea6186 5
+apps/storefront/src/app/cart/page.tsx
+  s_65a4479a3ba3d4::t_2dabe448ea6186 1
+apps/server/src/index.ts
+  s_65a4479a3ba3d4::t_2dabe448ea6186 11
+apps/server/tests/account.test.ts
+  s_65a4479a3ba3d4::t_017a2974942b5f 1-182
+apps/dashboard/src/app/(dashboard)/account/components/apps-card.tsx
+  s_65a4479a3ba3d4::t_017a2974942b5f 1,33,36,38
+apps/server/src/modules/account/index.ts
+  s_65a4479a3ba3d4::t_017a2974942b5f 1-62
+apps/storefront/src/app/account/components/security.tsx
+  s_65a4479a3ba3d4::t_017a2974942b5f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "47414e103ce422834db9245fca3c8b308a1634bb",
+  "prompts": {},
+  "sessions": {
+    "s_65a4479a3ba3d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6cbfb6b2-b5a5-4ae6-a4e6-36ecdb9fe432",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
