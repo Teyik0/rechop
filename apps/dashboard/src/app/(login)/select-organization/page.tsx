@@ -51,6 +51,9 @@ function NoOrganization() {
       <AuthHeading title="No access">
         This account is not a member of any organization.
       </AuthHeading>
+      <Button nativeButton={false} render={<Link to="/welcome" />}>
+        Open Your Store
+      </Button>
       <Button
         nativeButton={false}
         render={<Link to="/signin" />}

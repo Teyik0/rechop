@@ -1,6 +1,9 @@
 import type { UnwrapSchema } from "elysia";
 
+import { localeCode } from "../locales/model";
+import { currency } from "../price-lists/model";
 import { t } from "../shared";
+import { handle, storeName, storeResult } from "../stores/model";
 import { API_KEY_MAX_DAYS } from "./constants";
 
 export const apiKeyScope = t.Union([
@@ -86,3 +89,19 @@ export const invitation = t.ObjectClosed({
   hasAccount: t.Boolean(),
 });
 export type invitation = UnwrapSchema<typeof invitation>;
+
+export const openBody = t.ObjectClosed({
+  name: storeName,
+  handle,
+  currency,
+  locale: localeCode,
+});
+export type openBody = UnwrapSchema<typeof openBody>;
+
+export const opened = t.ObjectClosed({
+  organizationId: t.String(),
+  store: storeResult,
+});
+export type opened = UnwrapSchema<typeof opened>;
+
+export const handleParams = t.Object({ handle });

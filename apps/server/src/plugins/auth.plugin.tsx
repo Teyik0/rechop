@@ -72,6 +72,8 @@ import {
   INVITATION_DAYS,
   INVITATIONS_PER_MINUTE,
   LOGIN_METHOD_COOKIE,
+  SIGN_UP_WINDOW,
+  SIGN_UPS_PER_WINDOW,
   WITHOUT_TWO_FACTOR,
 } from "../modules/organizations/constants";
 import {
@@ -369,6 +371,10 @@ export const auth = betterAuth({
         window: 10,
         max: 3,
       },
+      "/sign-up/email": {
+        window: SIGN_UP_WINDOW,
+        max: SIGN_UPS_PER_WINDOW,
+      },
       "/organization/invite-member": {
         window: 60,
         max: INVITATIONS_PER_MINUTE,
@@ -379,6 +385,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }, request?) => {
       const { error } = await resend.emails.send({
         from,
