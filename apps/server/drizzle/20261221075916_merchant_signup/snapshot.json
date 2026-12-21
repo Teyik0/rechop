@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "fa1ccc74-2fc8-41f0-a884-3ee2e4bf9c28",
+  "id": "b702c963-167a-41fc-9f93-8f043101faa0",
   "prevIds": [
-    "3a84992e-d524-45e7-b29e-0a33a0714b70"
+    "952263fc-223b-49e8-8112-e3765b643c41"
   ],
   "footprints": [
     {
@@ -23,7 +23,7 @@
         "n|col|public.Store.handle",
         "e|col|public.Store.handle"
       ],
-      "sqlHash": "f7e3bfb088f693a6"
+      "sqlHash": "667617cd8ead02d4"
     }
   ],
   "deltas": [
