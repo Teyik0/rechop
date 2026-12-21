@@ -1,0 +1,24 @@
+apps/server/tests/discounts.test.ts
+  s_74db66a75b1859::t_9712577acd3ff0 313-358
+apps/server/src/modules/discounts/service.ts
+  s_74db66a75b1859::t_2e2999207e4d2c 39,322-347,349-350,352-355
+apps/server/src/modules/discounts/helpers/rule.ts
+  s_74db66a75b1859::t_6a070c15f543c2 1-47,49-96
+  s_74db66a75b1859::t_a227ae1a7bcb05 48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bbeb5ce0c37a2a60bf43670c315e4e87a1ed2d24",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
