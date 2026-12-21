@@ -1,0 +1,36 @@
+apps/server/drizzle/20261220224848_merchant_signup/snapshot.json
+  s_43130040e6a219::t_b9a15351029ab3 34
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_43130040e6a219::t_5533802d335404 17,212-219
+apps/server/src/plugins/auth.plugin.tsx
+  s_43130040e6a219::t_4f2989520853be 388
+apps/server/src/modules/organizations/helpers/open.ts
+  s_43130040e6a219::t_4f2989520853be 2,56-58
+  s_43130040e6a219::t_badfac93a932ad 59-60
+apps/server/tests/signup.test.ts
+  s_43130040e6a219::t_a1faa76d428e76 7,46,75-84,201-206,216-242,275,419-427,441-445
+apps/server/src/modules/stores/constants.ts
+  s_43130040e6a219::t_4f2989520853be 9
+apps/server/drizzle/20261220224848_merchant_signup/migration.sql
+  s_43130040e6a219::t_4f2989520853be 1
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_43130040e6a219::t_4b01a80529d0da 34-35
+  s_43130040e6a219::t_5533802d335404 31
+  s_43130040e6a219::t_03c4e6ef87c75c 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4535c5598b4e8c01a5ec7fe7853140a60dade24a",
+  "prompts": {},
+  "sessions": {
+    "s_43130040e6a219": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc89a93e-1964-4a62-8627-d9b052715a9b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
