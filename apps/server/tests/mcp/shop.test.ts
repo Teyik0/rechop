@@ -492,6 +492,34 @@ describe.concurrent("shop MCP", () => {
     ]);
   });
 
+  test("introduces itself as the store it serves, its name quoted as data", async () => {
+    const handle = `shop-${crypto.randomUUID().slice(0, 8)}`;
+    const name = 'Le "Comptoir" des épices';
+    const { data: store, error } = await treaty(storeRouter, {
+      headers: { cookie: await createSessionCookie(testDb) },
+    }).stores.post({
+      name,
+      currency: "EUR",
+      prices: { shareWith: spiceWorldStoreId },
+      handle,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+    });
+    expect(error).toBeNull();
+    expectDefined(store);
+    const host = `${handle}.example.com`;
+    await serveDomains(testDb, store.id, { add: [host] });
+    const resource = shopMcpResource(host);
+    const { token } = await connectCustomer("shop:read", "customer", resource);
+    const discover = await rpc(resource, token, "server/discover");
+    const { result } = (await discover.json()) as {
+      result: { instructions: string };
+    };
+    expect(result.instructions).toStartWith(
+      'You shop for the signed-in customer of the store named "Le \\"Comptoir\\" des épices".\n',
+    );
+  });
+
   test("binds the token to the shop resource only", async () => {
     const { token } = await connectCustomer();
     const admin = await rpc(mcpResourceUrl, token, "tools/list");

@@ -7,19 +7,30 @@ import { i18n, locales } from "@better-auth/i18n";
 import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { stripe } from "@better-auth/stripe";
-import ChangeEmailVerification from "@rechop/emails/src/change-email-verification";
+import { PLATFORM } from "@rechop/emails/src/_components/brand";
+import ChangeEmailVerification, {
+  changeEmailSubject,
+} from "@rechop/emails/src/change-email-verification";
 import Invitation from "@rechop/emails/src/invitation";
-import MagicLink from "@rechop/emails/src/magic-link";
-import OneTimeCode from "@rechop/emails/src/one-time-code";
-import PasswordReset from "@rechop/emails/src/password-reset";
-import ResetPassword from "@rechop/emails/src/reset-password";
-import VerifyEmail from "@rechop/emails/src/verify-email";
+import MagicLink, { magicLinkSubject } from "@rechop/emails/src/magic-link";
+import OneTimeCode, {
+  oneTimeCodeSubject,
+} from "@rechop/emails/src/one-time-code";
+import PasswordReset, {
+  passwordResetSubject,
+} from "@rechop/emails/src/password-reset";
+import ResetPassword, {
+  resetPasswordSubject,
+} from "@rechop/emails/src/reset-password";
+import VerifyEmail, {
+  verifyEmailSubject,
+} from "@rechop/emails/src/verify-email";
 import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { brandOf, publicOrigin, sender } from "@rechop/server/lib/brand";
 import { db } from "@rechop/server/lib/db";
 import { env, mcpResourceUrl } from "@rechop/server/lib/env";
 import {
   allowedHosts,
-  isTrustedOrigin,
   storeOfShopMcp,
   sweepHosts,
 } from "@rechop/server/lib/hosts";
@@ -91,16 +102,6 @@ import { loggerPlugin } from "./logger.plugin";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-const publicOrigin = async (request?: Request) => {
-  const origin = request?.headers.get(PUBLIC_ORIGIN_HEADER);
-  return request &&
-    origin &&
-    (!env.PROXY_SECRET || fromProxy(request, env.PROXY_SECRET)) &&
-    (await isTrustedOrigin(origin))
-    ? origin
-    : undefined;
-};
-
 const calledByFront = (request: Request) =>
   fromProxy(request, env.PROXY_SECRET) &&
   !request.headers.has(PUBLIC_ORIGIN_HEADER);
@@ -114,7 +115,7 @@ const publicLink = async (url: string, request?: Request) => {
   const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
-const from = "Rechop <noreply@rechop.app>";
+const platform = sender(PLATFORM);
 
 export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>
@@ -236,6 +237,7 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
 };
 
 export const auth = betterAuth({
+  appName: PLATFORM,
   baseURL: {
     allowedHosts,
     fallback: env.BETTER_AUTH_URL,
@@ -252,6 +254,10 @@ export const auth = betterAuth({
   ],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/passkey/generate-register-options") {
+        ctx.context.appName = (await brandOf(ctx.request)).name;
+        return;
+      }
       if (ctx.request && ctx.path.startsWith("/organization/")) {
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
@@ -387,23 +393,31 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }, request?) => {
+      const brand = await brandOf(request);
       const { error } = await resend.emails.send({
-        from,
+        from: sender(brand.name),
         to: [user.email],
-        subject: "Rechop - Réinitialisez votre mot de passe",
-        react: <ResetPassword resetLink={await publicLink(url, request)} />,
+        subject: resetPasswordSubject(brand),
+        react: (
+          <ResetPassword
+            brand={brand}
+            resetLink={await publicLink(url, request)}
+          />
+        ),
       });
       if (error) {
         throw new Error(error.message);
       }
     },
     onPasswordReset: async ({ user }, request) => {
+      const brand = await brandOf(request);
       await resend.emails.send({
-        from,
+        from: sender(brand.name),
         to: [user.email],
-        subject: "Rechop - Votre mot de passe a été réinitialisé",
+        subject: passwordResetSubject(brand),
         react: (
           <PasswordReset
+            brand={brand}
             signInLink={(await publicOrigin(request)) ?? env.DASHBOARD_URL}
           />
         ),
@@ -422,11 +436,17 @@ export const auth = betterAuth({
       ) {
         return;
       }
+      const brand = await brandOf(request);
       const { error } = await resend.emails.send({
-        from,
+        from: sender(brand.name),
         to: [user.email],
-        subject: "Rechop - Confirmez votre adresse e-mail",
-        react: <VerifyEmail verifyLink={await publicLink(url, request)} />,
+        subject: verifyEmailSubject(brand),
+        react: (
+          <VerifyEmail
+            brand={brand}
+            verifyLink={await publicLink(url, request)}
+          />
+        ),
       });
       if (error) {
         throw new Error(error.message);
@@ -445,13 +465,21 @@ export const auth = betterAuth({
     },
     changeEmail: {
       enabled: true,
-      sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+      sendChangeEmailConfirmation: async (
+        { user, newEmail, url },
+        request?,
+      ) => {
+        const brand = await brandOf(request);
         const { error } = await resend.emails.send({
-          from,
+          from: sender(brand.name),
           to: [user.email],
-          subject: "Rechop - Approuvez le changement de votre adresse email",
+          subject: changeEmailSubject(brand),
           react: (
-            <ChangeEmailVerification newEmail={newEmail} verifyLink={url} />
+            <ChangeEmailVerification
+              brand={brand}
+              newEmail={newEmail}
+              verifyLink={await publicLink(url, request)}
+            />
           ),
         });
         if (error) {
@@ -522,7 +550,7 @@ export const auth = betterAuth({
           organization: { name },
         }) => {
           const { error } = await resend.emails.send({
-            from,
+            from: platform,
             to: [email],
             subject: `${inviter.name} vous invite à rejoindre ${name} sur Rechop`,
             react: (
@@ -546,8 +574,8 @@ export const auth = betterAuth({
         },
       },
     }),
-    twoFactor({ issuer: "Rechop", allowPasswordless: true }),
-    passkey({ rpName: "Rechop" }),
+    twoFactor({ issuer: PLATFORM, allowPasswordless: true }),
+    passkey(),
     apiKey({
       references: "organization",
       enableMetadata: true,
@@ -569,12 +597,13 @@ export const auth = betterAuth({
     }),
     emailOTP({
       disableSignUp: true,
-      sendVerificationOTP: async ({ email, otp, type }) => {
+      sendVerificationOTP: async ({ email, otp, type }, ctx) => {
+        const brand = await brandOf(ctx?.request);
         const { error } = await resend.emails.send({
-          from,
+          from: sender(brand.name),
           to: [email],
-          subject: `Rechop - Votre code : ${otp}`,
-          react: <OneTimeCode code={otp} purpose={type} />,
+          subject: oneTimeCodeSubject(brand, otp),
+          react: <OneTimeCode brand={brand} code={otp} purpose={type} />,
         });
         if (error) {
           throw new Error(error.message);
@@ -584,11 +613,17 @@ export const auth = betterAuth({
     magicLink({
       disableSignUp: true,
       sendMagicLink: async ({ email, url }, ctx) => {
+        const brand = await brandOf(ctx?.request);
         const { error } = await resend.emails.send({
-          from,
+          from: sender(brand.name),
           to: [email],
-          subject: "Rechop - Votre lien de connexion",
-          react: <MagicLink signInLink={await publicLink(url, ctx?.request)} />,
+          subject: magicLinkSubject(brand),
+          react: (
+            <MagicLink
+              brand={brand}
+              signInLink={await publicLink(url, ctx?.request)}
+            />
+          ),
         });
         if (error) {
           throw new Error(error.message);

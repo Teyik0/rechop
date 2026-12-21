@@ -1,63 +1,48 @@
-import {
-  Body,
-  Container,
-  Head,
-  Hr,
-  Html,
-  Link,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from "react-email";
+import { Hr, Text } from "react-email";
 
-function VerifyEmail({ verifyLink }: { verifyLink: string }) {
+import type { Brand } from "./_components/brand";
+import { brandedSubject } from "./_components/brand";
+import { Button, divider, Layout, paragraph } from "./_components/layout";
+
+const TEXTS = {
+  en: {
+    subject: "Confirm your email address",
+    welcome: (name: string) => `Thank you for creating your ${name} account.`,
+    ask: "Please confirm your email address with the button below:",
+    action: "Confirm my email",
+  },
+  fr: {
+    subject: "Confirmez votre adresse e-mail",
+    welcome: (name: string) => `Merci d'avoir créé votre compte ${name}.`,
+    ask: "Veuillez confirmer votre adresse e-mail en cliquant sur le bouton ci-dessous :",
+    action: "Confirmer mon e-mail",
+  },
+};
+
+export const verifyEmailSubject = (brand: Brand) =>
+  brandedSubject(brand, TEXTS[brand.language].subject);
+
+function VerifyEmail({
+  brand,
+  verifyLink,
+}: {
+  brand: Brand;
+  verifyLink: string;
+}) {
+  const texts = TEXTS[brand.language];
   return (
-    <Html lang="fr">
-      <Head />
-      <Preview>Bienvenue sur Rechop !</Preview>
-      <Tailwind
-        config={{
-          theme: {
-            extend: {
-              colors: {
-                brand: "#007291",
-              },
-            },
-          },
-        }}
-      >
-        <Body className="bg-[#f6f9fc] font-sans" lang="fr">
-          <Container className="mx-auto mb-16 bg-white py-5">
-            <Section className="px-12">
-              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
-                Rechop
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Merci de vous être inscrit sur Rechop. Nous sommes ravis de vous
-                compter parmi nous !
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Veuillez confirmer votre adresse email en cliquant sur le bouton
-                ci-dessous :
-              </Text>
-              <Link
-                className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
-                href={verifyLink}
-              >
-                Confirmer mon email
-              </Link>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe Rechop
-              </Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <Layout brand={brand} preview={verifyEmailSubject(brand)}>
+      <Text className={paragraph}>{texts.welcome(brand.name)}</Text>
+      <Text className={paragraph}>{texts.ask}</Text>
+      <Button href={verifyLink}>{texts.action}</Button>
+      <Hr className={divider} />
+    </Layout>
   );
 }
+
+VerifyEmail.PreviewProps = {
+  brand: { language: "fr", name: "Spice World" },
+  verifyLink: "https://spice-world.rechop.app",
+} satisfies Parameters<typeof VerifyEmail>[0];
 
 export default VerifyEmail;

@@ -1,6 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { db } from "@rechop/server/lib/db";
+import { db, storeShop } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
 import { storeOfShopMcp } from "@rechop/server/lib/hosts";
 import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
@@ -36,7 +36,7 @@ import { MAX_CHAT_TURNS } from "./constants";
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,
-  SHOP_MCP_INSTRUCTIONS,
+  shopMcpInstructions,
 } from "./instructions";
 import * as McpModel from "./model";
 import { createMcpServer } from "./server";
@@ -123,6 +123,7 @@ export const chatAgent = (api: AnyElysia) => {
 interface Shop {
   origin?: string;
   storeId?: string;
+  storeName?: string;
 }
 
 const SERVERS = {
@@ -132,7 +133,7 @@ const SERVERS = {
       resource === mcpResourceUrl ? {} : undefined,
     readScope: "mcp:read",
     scopes: MCP_SCOPES,
-    instructions: MCP_INSTRUCTIONS,
+    instructions: (_served: Shop) => MCP_INSTRUCTIONS,
     organizationOf: (claims: Record<string, unknown>) =>
       typeof claims.org === "string" ? claims.org : null,
     allows: (user: User, organizationId: string | null) =>
@@ -143,11 +144,18 @@ const SERVERS = {
     path: SHOP_MCP_PATH,
     served: async (resource: string) => {
       const store = await storeOfShopMcp(resource);
-      return store && { storeId: store.id, origin: new URL(resource).origin };
+      const shop = store && (await storeShop(store.id));
+      return (
+        shop && {
+          storeId: store.id,
+          storeName: shop.name,
+          origin: new URL(resource).origin,
+        }
+      );
     },
     readScope: "shop:read",
     scopes: SHOP_SCOPES,
-    instructions: SHOP_MCP_INSTRUCTIONS,
+    instructions: ({ storeName = "" }: Shop) => shopMcpInstructions(storeName),
     organizationOf: () => null,
     allows: async (user: User) => isActive(user),
     delegate: (user: User): User => ({ ...user, role: "user" }),
@@ -171,18 +179,21 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
   const { readScope, instructions, organizationOf, allows, delegate } =
     SERVERS[audience];
   const tools = routeTools(api, audience);
+  const instructed = new WeakMap<Request, string>();
   const handler = createMcpHandler(
     ({ requestInfo }) => {
       const delegation = requestInfo && delegatedUsers.get(requestInfo);
-      if (!delegation) {
+      const guide = requestInfo && instructed.get(requestInfo);
+      if (!(delegation && guide)) {
         throw new Error("MCP request without a delegated user");
       }
-      return createMcpServer(tools, delegation, instructions);
+      return createMcpServer(tools, delegation, guide);
     },
     { legacy: "reject", onerror: (error) => log.error(error) },
   );
 
-  return async (call: Request, { resource, origin, storeId }: Served) => {
+  return async (call: Request, served: Served) => {
+    const { resource, origin, storeId } = served;
     const context = await auth.$context;
     return await requireMcpAuth(
       {
@@ -232,6 +243,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
           ...(storeId && { origin, storeId }),
           user: delegate(user),
         });
+        instructed.set(request, instructions(served));
         return await handler.fetch(request, {
           authInfo: {
             token: "",

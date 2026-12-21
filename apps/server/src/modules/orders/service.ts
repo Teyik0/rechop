@@ -93,6 +93,11 @@ import {
 } from "./helpers/holds";
 import { moveParcel } from "./helpers/move";
 import { nextOrderNumber } from "./helpers/number";
+import {
+  readStoreName,
+  sendConfirmed,
+  sendShipped,
+} from "./helpers/order-emails";
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
 import {
   find,
@@ -109,7 +114,6 @@ import {
   zone,
 } from "./helpers/queries";
 import { largestFirst } from "./helpers/sales";
-import { readStoreName, sendShipped } from "./helpers/shipped-email";
 import { reachedIn, shippingPerOrder } from "./helpers/shipping";
 import { splitParcels } from "./helpers/split";
 import { findOwnOrder } from "./helpers/tenants";
@@ -614,10 +618,11 @@ export const orderService = {
           userId: orderTable.userId,
           discountCodeId: orderTable.discountCodeId,
         });
-      if (order) {
-        await removeOrdered(tx, { ...order, orderId: id });
+      if (!order) {
+        return;
       }
-      return order;
+      await removeOrdered(tx, { ...order, orderId: id });
+      return { ...order, storeName: await readStoreName(tx, order.storeId) };
     });
     if (paid) {
       paidAmount.record(amountTotal, { currency: paid.currency });
@@ -628,6 +633,9 @@ export const orderService = {
     const order = await findOwnOrder(organizationId, { id, stripeSessionId });
     if (!order) {
       return new OrderNotFound();
+    }
+    if (paid?.storeName) {
+      await sendConfirmed(order, paid.storeName);
     }
     if (order.status === "PENDING" && order.totalAmount !== amountTotal) {
       log.error({ message: "Paid amount differs from the order total", id });

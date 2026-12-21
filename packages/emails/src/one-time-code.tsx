@@ -1,60 +1,70 @@
-import {
-  Body,
-  Container,
-  Head,
-  Hr,
-  Html,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from "react-email";
+import { Text } from "react-email";
 
-const PURPOSES = {
-  "sign-in": "vous connecter",
-  "email-verification": "vérifier votre adresse email",
-  "forget-password": "réinitialiser votre mot de passe",
-  "change-email": "confirmer votre nouvelle adresse email",
-} as const;
+import type { Brand, Language } from "./_components/brand";
+import { brandedSubject } from "./_components/brand";
+import { Layout, paragraph } from "./_components/layout";
+
+type Purpose =
+  "sign-in" | "email-verification" | "forget-password" | "change-email";
+
+const TEXTS = {
+  en: {
+    subject: (code: string) => `Your code: ${code}`,
+    purposes: {
+      "sign-in": "sign in",
+      "email-verification": "verify your email address",
+      "forget-password": "reset your password",
+      "change-email": "confirm your new email address",
+    },
+    intro: (purpose: string) => `Here is your code to ${purpose}:`,
+    expiry:
+      "It expires in 5 minutes. If you did not ask for this, ignore this email.",
+  },
+  fr: {
+    subject: (code: string) => `Votre code : ${code}`,
+    purposes: {
+      "sign-in": "vous connecter",
+      "email-verification": "vérifier votre adresse e-mail",
+      "forget-password": "réinitialiser votre mot de passe",
+      "change-email": "confirmer votre nouvelle adresse e-mail",
+    },
+    intro: (purpose: string) => `Voici votre code pour ${purpose} :`,
+    expiry:
+      "Il expire dans 5 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+  },
+} satisfies Record<
+  Language,
+  { purposes: Record<Purpose, string> } & Record<string, unknown>
+>;
+
+export const oneTimeCodeSubject = (brand: Brand, code: string) =>
+  brandedSubject(brand, TEXTS[brand.language].subject(code));
 
 function OneTimeCode({
+  brand,
   code,
   purpose,
 }: {
+  brand: Brand;
   code: string;
-  purpose: keyof typeof PURPOSES;
+  purpose: Purpose;
 }) {
+  const texts = TEXTS[brand.language];
   return (
-    <Html lang="fr">
-      <Head />
-      <Preview>Votre code Rechop : {code}</Preview>
-      <Tailwind>
-        <Body className="bg-[#f6f9fc] font-sans" lang="fr">
-          <Container className="mx-auto mb-16 bg-white py-5">
-            <Section className="px-12">
-              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
-                Rechop
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Voici votre code pour {PURPOSES[purpose]} :
-              </Text>
-              <Text className="my-6 text-center font-mono text-3xl font-bold tracking-[0.4em] text-[#1a1f36]">
-                {code}
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Il expire dans 5 minutes. Si vous n'êtes pas à l'origine de
-                cette demande, ignorez cet email.
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe Rechop
-              </Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <Layout brand={brand} preview={oneTimeCodeSubject(brand, code)}>
+      <Text className={paragraph}>{texts.intro(texts.purposes[purpose])}</Text>
+      <Text className="my-6 text-center font-mono text-3xl font-bold tracking-[0.4em] text-[#1a1f36]">
+        {code}
+      </Text>
+      <Text className={paragraph}>{texts.expiry}</Text>
+    </Layout>
   );
 }
+
+OneTimeCode.PreviewProps = {
+  brand: { language: "fr", name: "Spice World" },
+  code: "482913",
+  purpose: "sign-in",
+} satisfies Parameters<typeof OneTimeCode>[0];
 
 export default OneTimeCode;

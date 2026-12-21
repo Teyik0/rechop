@@ -1,27 +1,20 @@
-import {
-  Body,
-  Container,
-  Head,
-  Hr,
-  Html,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from "react-email";
+import { Text } from "react-email";
+
+import type { Brand } from "./_components/brand";
+import { brandedSubject } from "./_components/brand";
+import { Layout, paragraph, title } from "./_components/layout";
 
 interface OrderShippedProps {
+  brand: Brand;
   items: {
     orderItemId: string;
     productName: string;
     quantity: number | null;
     variantName: string | null;
   }[];
-  locale: string;
   order: number;
   parcel: number;
   parcels: number;
-  storeName: string;
   trackingNumber: string;
 }
 
@@ -36,7 +29,6 @@ const TEXTS = {
     contents: "Dans ce colis",
     part: "Une partie de",
     tracking: "Numéro de suivi :",
-    signature: (storeName: string) => `— L'équipe ${storeName}`,
   },
   en: {
     subject: (order: number) => `Your order #${order} has shipped`,
@@ -48,78 +40,71 @@ const TEXTS = {
     contents: "In this parcel",
     part: "Part of",
     tracking: "Tracking number:",
-    signature: (storeName: string) => `— The ${storeName} team`,
   },
 };
 
-const languageOf = (locale: string) => (locale === "fr" ? "fr" : "en");
-
 export const shippedSubject = ({
-  locale,
+  brand,
   order,
   parcel,
   parcels,
-}: Pick<OrderShippedProps, "locale" | "order" | "parcel" | "parcels">) => {
-  const texts = TEXTS[languageOf(locale)];
-  return parcels > 1
-    ? texts.parcelSubject(order, parcel, parcels)
-    : texts.subject(order);
+}: Pick<OrderShippedProps, "brand" | "order" | "parcel" | "parcels">) => {
+  const texts = TEXTS[brand.language];
+  return brandedSubject(
+    brand,
+    parcels > 1
+      ? texts.parcelSubject(order, parcel, parcels)
+      : texts.subject(order),
+  );
 };
 
 function OrderShipped({
+  brand,
   items,
-  locale,
   order,
   parcel,
   parcels,
-  storeName,
   trackingNumber,
 }: OrderShippedProps) {
-  const language = languageOf(locale);
-  const texts = TEXTS[language];
+  const texts = TEXTS[brand.language];
   return (
-    <Html lang={language}>
-      <Head />
-      <Preview>{shippedSubject({ locale, order, parcel, parcels })}</Preview>
-      <Tailwind>
-        <Body className="bg-[#f6f9fc] font-sans" lang={language}>
-          <Container className="mx-auto mb-16 bg-white py-5">
-            <Section className="px-12">
-              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
-                {storeName}
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                {parcels > 1
-                  ? texts.parcelShipped(parcel, parcels)
-                  : texts.shipped}
-              </Text>
-              <Text className="mb-0 text-left text-base leading-6 font-bold text-[#0d0906]">
-                {texts.contents}
-              </Text>
-              {items.map((item) => (
-                <Text
-                  className="my-1 text-left text-base leading-6 text-[#525f7f]"
-                  key={item.orderItemId}
-                >
-                  {item.quantity === null ? texts.part : `${item.quantity} ×`}{" "}
-                  {item.productName}
-                  {item.variantName ? ` · ${item.variantName}` : ""}
-                </Text>
-              ))}
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                {texts.tracking}{" "}
-                <strong className="text-[#0d0906]">{trackingNumber}</strong>
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                {texts.signature(storeName)}
-              </Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <Layout
+      brand={brand}
+      preview={shippedSubject({ brand, order, parcel, parcels })}
+    >
+      <Text className={paragraph}>
+        {parcels > 1 ? texts.parcelShipped(parcel, parcels) : texts.shipped}
+      </Text>
+      <Text className={title}>{texts.contents}</Text>
+      {items.map((item) => (
+        <Text className={`my-1 ${paragraph}`} key={item.orderItemId}>
+          {item.quantity === null ? texts.part : `${item.quantity} ×`}{" "}
+          {item.productName}
+          {item.variantName ? ` · ${item.variantName}` : ""}
+        </Text>
+      ))}
+      <Text className={paragraph}>
+        {texts.tracking}{" "}
+        <strong className="text-[#0d0906]">{trackingNumber}</strong>
+      </Text>
+    </Layout>
   );
 }
+
+OrderShipped.PreviewProps = {
+  brand: { language: "fr", name: "Spice World" },
+  items: [
+    {
+      orderItemId: "1",
+      productName: "Poivre de Kampot",
+      quantity: 2,
+      variantName: "100 g",
+    },
+  ],
+  order: 1001,
+  parcel: 1,
+  parcels: 2,
+  trackingNumber: "6A12345678901",
+} satisfies Parameters<typeof OrderShipped>[0];
 
 export default OrderShipped;

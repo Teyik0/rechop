@@ -172,7 +172,7 @@ describe.concurrent("auth methods", () => {
       auth.api.signInEmail({ body: { email, password } }),
     ).rejects.toMatchObject({ body: { code: "EMAIL_NOT_VERIFIED" } });
     expect(lastEmailTo(email)).toMatchObject({
-      subject: "Rechop - Confirmez votre adresse e-mail",
+      subject: "Rechop - Confirm your email address",
     });
   });
 

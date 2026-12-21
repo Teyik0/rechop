@@ -1,67 +1,54 @@
-import {
-  Body,
-  Container,
-  Head,
-  Hr,
-  Html,
-  Link,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from "react-email";
+import { Hr, Text } from "react-email";
 
-function ResetPassword({ resetLink }: { resetLink: string }) {
+import type { Brand } from "./_components/brand";
+import { brandedSubject } from "./_components/brand";
+import { Button, divider, Layout, paragraph } from "./_components/layout";
+
+const TEXTS = {
+  en: {
+    subject: "Reset your password",
+    asked: (name: string) =>
+      `You asked to reset the password of your ${name} account.`,
+    ask: "Click the button below to choose a new password:",
+    action: "Reset my password",
+    ignore: "If you did not ask for this, you can safely ignore this email.",
+  },
+  fr: {
+    subject: "Réinitialisez votre mot de passe",
+    asked: (name: string) =>
+      `Vous avez demandé à réinitialiser le mot de passe de votre compte ${name}.`,
+    ask: "Cliquez sur le bouton ci-dessous pour créer un nouveau mot de passe :",
+    action: "Réinitialiser mon mot de passe",
+    ignore:
+      "Si vous n'avez pas demandé cette réinitialisation, vous pouvez ignorer cet e-mail en toute sécurité.",
+  },
+};
+
+export const resetPasswordSubject = (brand: Brand) =>
+  brandedSubject(brand, TEXTS[brand.language].subject);
+
+function ResetPassword({
+  brand,
+  resetLink,
+}: {
+  brand: Brand;
+  resetLink: string;
+}) {
+  const texts = TEXTS[brand.language];
   return (
-    <Html lang="fr">
-      <Head />
-      <Preview>Réinitialisez votre mot de passe Rechop</Preview>
-      <Tailwind
-        config={{
-          theme: {
-            extend: {
-              colors: {
-                brand: "#007291",
-              },
-            },
-          },
-        }}
-      >
-        <Body className="bg-[#f6f9fc] font-sans" lang="fr">
-          <Container className="mx-auto mb-16 bg-white py-5">
-            <Section className="px-12">
-              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
-                Rechop
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Vous avez demandé à réinitialiser votre mot de passe pour votre
-                compte Rechop.
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Cliquez sur le bouton ci-dessous pour créer un nouveau mot de
-                passe :
-              </Text>
-              <Link
-                className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
-                href={resetLink}
-              >
-                Réinitialiser mon mot de passe
-              </Link>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Si vous n'avez pas demandé cette réinitialisation, vous pouvez
-                ignorer cet email en toute sécurité.
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe Rechop
-              </Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <Layout brand={brand} preview={resetPasswordSubject(brand)}>
+      <Text className={paragraph}>{texts.asked(brand.name)}</Text>
+      <Text className={paragraph}>{texts.ask}</Text>
+      <Button href={resetLink}>{texts.action}</Button>
+      <Hr className={divider} />
+      <Text className={paragraph}>{texts.ignore}</Text>
+    </Layout>
   );
 }
+
+ResetPassword.PreviewProps = {
+  brand: { language: "fr", name: "Spice World" },
+  resetLink: "https://spice-world.rechop.app",
+} satisfies Parameters<typeof ResetPassword>[0];
 
 export default ResetPassword;

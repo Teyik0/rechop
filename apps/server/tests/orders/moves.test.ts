@@ -715,8 +715,10 @@ describe.concurrent("Moving a parcel to another location", () => {
       sentEmails
         .filter(({ to }) => to.includes(order.user.email))
         .map(({ subject }) => subject);
+    const { name } = shop.store;
     expect(subjects()).toEqual([
-      `Votre commande #${order.number} : colis 1 sur 2 expédié`,
+      `${name} - Commande #${order.number} confirmée`,
+      `${name} - Votre commande #${order.number} : colis 1 sur 2 expédié`,
     ]);
 
     const line = order.items.find(({ variantId }) => variantId === salt.id);
@@ -752,14 +754,15 @@ describe.concurrent("Moving a parcel to another location", () => {
     expectDefined(third);
     await bring(order, third.id, "SHIPPED");
     expect(subjects()).toEqual([
-      `Votre commande #${order.number} : colis 1 sur 2 expédié`,
-      `Votre commande #${order.number} : colis 2 sur 3 expédié`,
-      `Votre commande #${order.number} : colis 3 sur 3 expédié`,
+      `${name} - Commande #${order.number} confirmée`,
+      `${name} - Votre commande #${order.number} : colis 1 sur 2 expédié`,
+      `${name} - Votre commande #${order.number} : colis 2 sur 3 expédié`,
+      `${name} - Votre commande #${order.number} : colis 3 sur 3 expédié`,
     ]);
   });
 
   test("two parcels shipped at once are two numbers, the ones the order keeps", async () => {
-    const { order, nearParcel, farParcel } = await splitOrder();
+    const { order, nearParcel, farParcel, store } = await splitOrder();
     await Promise.all([
       bring(order, nearParcel.id, "PREPARED"),
       bring(order, farParcel.id, "PREPARED"),
@@ -774,7 +777,7 @@ describe.concurrent("Moving a parcel to another location", () => {
     for (const [index, { id }] of kept.fulfillments.entries()) {
       const sent = sentEmails.filter(({ html }) => html.includes(`T-${id}`));
       expect(sent.map(({ subject }) => subject)).toEqual([
-        `Votre commande #${order.number} : colis ${index + 1} sur 2 expédié`,
+        `${store.name} - Votre commande #${order.number} : colis ${index + 1} sur 2 expédié`,
       ]);
     }
   });

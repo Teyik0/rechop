@@ -1,74 +1,60 @@
-import {
-  Body,
-  Container,
-  Head,
-  Hr,
-  Html,
-  Link,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from "react-email";
+import { Hr, Text } from "react-email";
+
+import type { Brand } from "./_components/brand";
+import { brandedSubject } from "./_components/brand";
+import { Button, divider, Layout, paragraph } from "./_components/layout";
+
+const TEXTS = {
+  en: {
+    subject: "Approve your email address change",
+    asked: (name: string) =>
+      `You asked to replace the email address of your ${name} account with`,
+    next: "If this was you, approve the change with the button below. We will then send a verification link to the new address.",
+    action: "Approve the change",
+    ignore:
+      "If you did not ask for this change, ignore this email and change your password.",
+  },
+  fr: {
+    subject: "Approuvez le changement de votre adresse e-mail",
+    asked: (name: string) =>
+      `Vous avez demandé à remplacer l'adresse e-mail de votre compte ${name} par`,
+    next: "Si c'est bien vous, approuvez ce changement en cliquant sur le bouton ci-dessous. Nous enverrons ensuite un lien de vérification à la nouvelle adresse.",
+    action: "Approuver le changement",
+    ignore:
+      "Si vous n'avez pas demandé ce changement, ignorez cet e-mail et changez votre mot de passe.",
+  },
+};
+
+export const changeEmailSubject = (brand: Brand) =>
+  brandedSubject(brand, TEXTS[brand.language].subject);
 
 function ChangeEmailVerification({
+  brand,
   newEmail,
   verifyLink,
 }: {
+  brand: Brand;
   newEmail: string;
   verifyLink: string;
 }) {
+  const texts = TEXTS[brand.language];
   return (
-    <Html lang="fr">
-      <Head />
-      <Preview>Approuvez le changement de votre adresse email Rechop</Preview>
-      <Tailwind
-        config={{
-          theme: {
-            extend: {
-              colors: {
-                brand: "#007291",
-              },
-            },
-          },
-        }}
-      >
-        <Body className="bg-[#f6f9fc] font-sans" lang="fr">
-          <Container className="mx-auto mb-16 bg-white py-5">
-            <Section className="px-12">
-              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
-                Rechop
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Vous avez demandé à remplacer l'adresse email de votre compte
-                Rechop par <strong>{newEmail}</strong>.
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Si c'est bien vous, approuvez ce changement en cliquant sur le
-                bouton ci-dessous. Nous enverrons ensuite un lien de
-                vérification à la nouvelle adresse.
-              </Text>
-              <Link
-                className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
-                href={verifyLink}
-              >
-                Approuver le changement
-              </Link>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Si vous n'avez pas demandé ce changement, veuillez ignorer cet
-                email et contacter notre support immédiatement.
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe Rechop
-              </Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <Layout brand={brand} preview={changeEmailSubject(brand)}>
+      <Text className={paragraph}>
+        {texts.asked(brand.name)} <strong>{newEmail}</strong>.
+      </Text>
+      <Text className={paragraph}>{texts.next}</Text>
+      <Button href={verifyLink}>{texts.action}</Button>
+      <Hr className={divider} />
+      <Text className={paragraph}>{texts.ignore}</Text>
+    </Layout>
   );
 }
+
+ChangeEmailVerification.PreviewProps = {
+  brand: { language: "fr", name: "Spice World" },
+  newEmail: "new@example.com",
+  verifyLink: "https://spice-world.rechop.app",
+} satisfies Parameters<typeof ChangeEmailVerification>[0];
 
 export default ChangeEmailVerification;
