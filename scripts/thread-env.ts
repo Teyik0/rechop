@@ -17,6 +17,10 @@ const FIRST_PORT = 5440;
 const DATABASE = "rechop";
 const SUPERUSER = "rechop";
 const APP_ROLE = "rechop_app";
+const NEW_TABLES_REACH_APP_ROLE = `
+  alter default privileges in schema public grant select, insert, update, delete on tables to ${APP_ROLE};
+  alter default privileges in schema public grant usage, select on sequences to ${APP_ROLE};
+`;
 const START_ATTEMPTS = 5;
 const SERVER_OPTIONS = [
   "-c max_connections=300",
@@ -199,6 +203,7 @@ async function copyDevDatabase(url: string) {
     await $`${bin}/pg_dump --no-owner --file=${dump} ${devUrl}`;
     await $`${bin}/psql ${url} -v ON_ERROR_STOP=1 -qc ${`drop schema if exists public cascade; drop schema if exists drizzle cascade; create schema public; ${roles.map((role) => `do $$ begin create role "${role}" nologin; exception when duplicate_object then null; end $$;`).join(" ")}`}`.quiet();
     await $`${bin}/psql ${url} -v ON_ERROR_STOP=1 --single-transaction -q --file=${dump}`.quiet();
+    await $`${bin}/psql ${url} -v ON_ERROR_STOP=1 -qc ${NEW_TABLES_REACH_APP_ROLE}`.quiet();
   } finally {
     await rm(dump, { force: true });
   }

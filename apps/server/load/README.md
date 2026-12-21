@@ -70,7 +70,7 @@ Gives `rechop_app` a password and checks it is bound by row security. A migratio
 
 - PR preview: a new random password per run (`.github/workflows/preview.yaml`), the URL goes to the preview's settings.
 - Production: the GitHub secret `APP_DATABASE_PASSWORD`, after each migration (`.github/workflows/production.yaml`), the URL goes to the release's settings.
-- Tests: `tests/utils/db-manager.ts` gives the role a fixed password on the test server and connects each test file with it.
+- Tests: not used. `tests/utils/db-manager.ts` connects with the owner's URL, so `isolation.test.ts` fails if the server stops taking the role.
 - Local: not needed. The server takes the role `rechop_app` on every connection (`src/lib/db/index.ts`), so it is bound by row security with the owner's URL too.
 
 ```bash
