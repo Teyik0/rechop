@@ -26,24 +26,56 @@ if (!baseUrl) {
   throw new Error("DATABASE_URL is not defined (apps/server/.env)");
 }
 
-export const testDb = await createTestDatabase("tear");
-export const spiceWorldStoreId = await serveShopHosts(testDb);
-
-const { mockStripe, mockUtapi } = await import("../utils/helper");
-export const stripe = await mockStripe();
-await mockUtapi();
-
 const adminUrl = new URL(baseUrl);
 adminUrl.pathname = "/postgres";
-process.on("exit", () => {
+const psql = (...statements: string[]) =>
   Bun.spawnSync(
     [
       "psql",
       adminUrl.toString(),
-      "-q",
-      "-c",
-      `DROP DATABASE IF EXISTS "${testDb.databaseName}" WITH (FORCE)`,
+      "-qAt",
+      ...statements.flatMap((statement) => ["-c", statement]),
     ],
-    { stdout: "ignore", stderr: "ignore" },
-  );
+    { stderr: "ignore" },
+  ).stdout.toString();
+const dropDatabase = (name: string) =>
+  `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`;
+
+const OWNED = /^test_tear_(?<pid>\d+)_[0-9a-f]{8}$/u;
+const isRunning = (pid: number) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+const dead = psql("SELECT datname FROM pg_database")
+  .split("\n")
+  .filter((name) => {
+    const pid = OWNED.exec(name)?.groups?.pid;
+    return pid !== undefined && !isRunning(Number(pid));
+  });
+if (dead.length) {
+  psql(...dead.map(dropDatabase));
+}
+
+export const testDb = await createTestDatabase(`tear_${process.pid}`);
+process.on("exit", () => {
+  psql(dropDatabase(testDb.databaseName));
 });
+export const spiceWorldStoreId = await serveShopHosts(testDb);
+
+const { mockStripe, mockUtapi } = await import("../utils/helper");
+const { stripeClient } = await import("@rechop/server/lib/stripe");
+const mock = await mockStripe();
+const beforeRetrieve = new Map<string, () => Promise<unknown>>();
+const { sessions } = stripeClient.checkout;
+const { retrieve } = sessions;
+Object.assign(sessions, {
+  retrieve: async (id: string) => {
+    await beforeRetrieve.get(id)?.();
+    return await retrieve.call(sessions, id);
+  },
+});
+export const stripe = { ...mock, beforeRetrieve };
+await mockUtapi();
