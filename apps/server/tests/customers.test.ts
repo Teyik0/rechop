@@ -288,8 +288,9 @@ describe.concurrent("customer sheets", () => {
     const calls = await Promise.all([
       shopper.cart.patch({}, query),
       shopper.cart.patch({ items: {} }, query),
+      shopper.cart.patch({ discountCode: null }, query),
     ]);
-    expect(calls.map(({ status }) => status)).toEqual([200, 200]);
+    expect(calls.map(({ status }) => status)).toEqual([200, 200, 200]);
     expect(calls[0].data).toMatchObject({ lines: [] });
     expect(await cartsOfSheet()).toEqual([]);
   });

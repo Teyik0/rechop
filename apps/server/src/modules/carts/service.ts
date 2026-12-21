@@ -120,7 +120,11 @@ export const cartService = {
       allOrNothing(organizationId, async (tx) => {
         const opens = Boolean(discountCode) || changesLines(items);
         const customerId = await sheetFor(tx, userId, opens);
-        if (!(customerId && (opens || discountCode === null))) {
+        const clears =
+          discountCode === null &&
+          customerId !== undefined &&
+          (await readCode(tx, { storeId, customerId })) !== undefined;
+        if (!(customerId && (opens || clears))) {
           return await readPricedCart(tx, { storeId, customerId }, locale, {
             country,
             near,
