@@ -1,0 +1,29 @@
+apps/server/src/modules/carts/helpers/patch.ts
+  s_74db66a75b1859::t_39f29fe4756256 98-112
+apps/server/src/modules/products/helpers/bulk.ts
+  s_74db66a75b1859::t_9391ea3fe1f766 36-37,376
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_74db66a75b1859::t_8db9f03ed744f3 69,599-603,605
+apps/server/src/modules/products/helpers/bundles.ts
+  s_74db66a75b1859::t_ab1b8745ab0dc6 2,224,229,234,335
+apps/server/src/modules/products/service.ts
+  s_74db66a75b1859::t_bce3775674617b 114,503-516,570-573,727,732,734,946
+apps/server/tests/carts/cart.test.ts
+  s_74db66a75b1859::t_6d4998ecb5de5b 744-791
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b770047b8bf334e172c5a7197cb249a19788fb9",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

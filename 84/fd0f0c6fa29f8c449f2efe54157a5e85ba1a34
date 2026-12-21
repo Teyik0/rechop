@@ -1,0 +1,30 @@
+apps/server/tests/tear/README.md
+  s_74db66a75b1859::t_a97634d07303b2 25,31
+apps/server/src/modules/products/service.ts
+  s_74db66a75b1859::t_ceb7c00b9497d6 493
+  s_74db66a75b1859::t_a97634d07303b2 515
+apps/server/tests/tear/harness.ts
+  s_74db66a75b1859::t_a97634d07303b2 8
+  s_74db66a75b1859::t_e61157ed624492 34
+apps/storefront/src/components/add-to-cart.tsx
+  s_74db66a75b1859::t_a97634d07303b2 121
+apps/server/src/modules/products/helpers/bundles.ts
+  s_74db66a75b1859::t_ceb7c00b9497d6 34,306-307,311,320,453
+  s_74db66a75b1859::t_a97634d07303b2 252-259,265-272,278-285,349-352,355-358
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "84fd0f0c6fa29f8c449f2efe54157a5e85ba1a34",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
