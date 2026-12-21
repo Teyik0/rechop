@@ -628,9 +628,13 @@ export const productService = {
   }: ProductModel.patchBody &
     uuidGuard &
     ExpectedVersion & { organizationId: string }) {
-    const current = await withTenant(
+    // One snapshot: a product's prices are keyed by store, so they only mean something with the lists its stores had then.
+    const { current, lists } = await withTenant(
       organizationId,
-      (tx) => find({ id }, tx),
+      async (tx) => ({
+        current: await find({ id }, tx),
+        lists: await storeLists(tx),
+      }),
       SNAPSHOT,
     );
     if (!current) {
@@ -640,7 +644,7 @@ export const productService = {
       return new VersionConflict("product", expectedVersion, current.version);
     }
     if (current.kind === "BUNDLE") {
-      return await patchBundle(organizationId, current, {
+      return await patchBundle(organizationId, current, lists, {
         translations,
         status: requestedStatus,
         categoryId,
@@ -662,7 +666,7 @@ export const productService = {
     const linked = linkedBy(vOps);
     const texts = editedTranslations(current.translations, translations);
     const edited = translations && texts;
-    const { category, missing, packs, inPack, lists } = await withTenant(
+    const { category, missing, packs, inPack } = await withTenant(
       organizationId,
       async (tx) => {
         const read = categoryChanged
@@ -683,7 +687,6 @@ export const productService = {
             tx,
             current.variants.map((variant) => variant.id),
           ),
-          lists: await storeLists(tx),
           inPack: (await packedProducts(tx, [{ id, collections }])).has(id),
         };
       },
