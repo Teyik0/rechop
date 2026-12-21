@@ -63,6 +63,7 @@ import {
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
+import { log as events } from "evlog";
 import { Resend } from "resend";
 import type Stripe from "stripe";
 
@@ -373,6 +374,8 @@ export const auth = betterAuth({
     window: 10, // time window in seconds
     max: 100, // max requests in the window
     customRules: {
+      // Signed by Stripe, which retries a refused event: a limit only delays orders
+      "/stripe/webhook": false,
       "/sign-in/email": {
         window: 10,
         max: 3,
@@ -411,7 +414,7 @@ export const auth = betterAuth({
     },
     onPasswordReset: async ({ user }, request) => {
       const brand = await brandOf(request);
-      await resend.emails.send({
+      const { error } = await resend.emails.send({
         from: sender(brand.name),
         to: [user.email],
         subject: passwordResetSubject(brand),
@@ -422,6 +425,14 @@ export const auth = betterAuth({
           />
         ),
       });
+      // The password is already changed: refusing now would only hide that it worked.
+      if (error) {
+        events.error({
+          action: "password_reset_notice",
+          userId: user.id,
+          error: error.message,
+        });
+      }
     },
   },
   emailVerification: {

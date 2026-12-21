@@ -252,6 +252,56 @@ describe.concurrent("Stripe webhook", () => {
     await expectOrder(order.id, { status: "REFUNDED" });
   });
 
+  test("a burst of webhooks above the auth rate limit is never refused", async () => {
+    const order = await createOrder();
+    const statuses = await Promise.all(
+      Array.from({ length: 120 }, () =>
+        send("checkout.session.expired", sessionOf(order)),
+      ),
+    );
+    expect(statuses.filter((status) => status !== 200)).toEqual([]);
+    await expectOrder(order.id, { status: "CANCELLED" });
+  });
+
+  const refundsOf = (paymentIntent: string) =>
+    stripe.refund.mock.calls.filter(
+      ([params]) => params?.payment_intent === paymentIntent,
+    );
+
+  test("a payment completed after its checkout was cancelled is refunded once, also when delivered twice", async () => {
+    const order = await createOrder();
+    const session = sessionOf(order);
+    expect(await send("checkout.session.expired", session)).toBe(200);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      stripePaymentIntentId: session.payment_intent,
+    });
+    expect(refundsOf(session.payment_intent)).toHaveLength(1);
+  });
+
+  test("a failed refund of a payment completed after its cancel is retried with the event", async () => {
+    const order = await createOrder();
+    const session = sessionOf(order);
+    expect(await send("checkout.session.expired", session)).toBe(200);
+    stripe.refundOutcomes.set(session.payment_intent, () =>
+      Promise.resolve({ status: "failed" }),
+    );
+    expect(await send("checkout.session.completed", session)).toBe(400);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      stripePaymentIntentId: null,
+    });
+    stripe.refundOutcomes.delete(session.payment_intent);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      stripePaymentIntentId: session.payment_intent,
+    });
+    expect(refundsOf(session.payment_intent)).toHaveLength(2);
+  });
+
   test("an invalid signature is rejected", async () => {
     const order = await createOrder();
     expect(
