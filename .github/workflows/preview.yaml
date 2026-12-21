@@ -80,7 +80,11 @@ jobs:
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }} # reaches production: only before the packages are installed
         run: |
-          neon() { curl -sSf -H "Authorization: Bearer $NEON_API_KEY" -H 'Content-Type: application/json' "$@"; }
+          neon() {
+            local body
+            body=$(curl -sS --fail-with-body -H "Authorization: Bearer $NEON_API_KEY" -H 'Content-Type: application/json' "$@") || { echo "Neon: $body" >&2; return 1; }
+            printf '%s\n' "$body"
+          }
           drop() {
             neon "$NEON_API/branches" | jq -r --arg n "$STAGE" '.branches[] | select(.name == $n) | .id' \
               | xargs -r -I{} curl -sSf -X DELETE -H "Authorization: Bearer $NEON_API_KEY" "$NEON_API/branches/{}" > /dev/null
