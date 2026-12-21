@@ -1,0 +1,21 @@
+apps/server/src/modules/products/helpers/bundles.ts
+  s_74db66a75b1859::t_39f29fe4756256 213-230,234,239-256,261-266
+apps/server/src/modules/products/helpers/bulk.ts
+  s_74db66a75b1859::t_c3c2f9485c4532 376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31d436b859834e0d0a3d495c990f8e5c8c0c2d11",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
