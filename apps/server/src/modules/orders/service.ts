@@ -81,6 +81,7 @@ import { couponName, moveUses } from "./helpers/discounts";
 import {
   heldBy,
   lockReplaced,
+  namingOverlap,
   releaseReplaced,
   replaceable,
   stockIn,
@@ -443,7 +444,12 @@ export const orderService = {
       );
       placed = !(result instanceof Error);
       if (result instanceof Error) {
-        return result;
+        return await namingOverlap(
+          result,
+          organizationId,
+          { customerId, storeId },
+          account.standing,
+        );
       }
       await purge(organizationId, restocked);
       await Promise.all(
@@ -489,30 +495,34 @@ export const orderService = {
         )
         .where(replaceable({ customerId, storeId })),
     );
-    if (held.some(({ id }) => !standing.includes(id))) {
-      return { closed: [], inProgress: true };
-    }
+    const newer = held.filter(({ id }) => !standing.includes(id));
+    const overlapped = newer.length > 0;
     const outcomes = await Promise.all(
-      held.map(async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
-        const payee = { organizationId, paymentAccountId, stripeAccountId };
-        try {
-          if (await closeStripeCheckout(sessionId, accountOf(payee))) {
-            return { closed: [id], paid: false };
+      (overlapped ? newer : held).map(
+        async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
+          const payee = { organizationId, paymentAccountId, stripeAccountId };
+          try {
+            if (
+              !overlapped &&
+              (await closeStripeCheckout(sessionId, accountOf(payee)))
+            ) {
+              return { closed: [id], paid: false };
+            }
+            const session = await checkoutSession(sessionId, accountOf(payee));
+            return {
+              closed: [],
+              paid: await this.settlePaid(payee, id, session),
+            };
+          } catch (error) {
+            log.warn({ message: "Held order not released", id, error });
+            return { closed: [], paid: false };
           }
-          const session = await checkoutSession(sessionId, accountOf(payee));
-          return {
-            closed: [],
-            paid: await this.settlePaid(payee, id, session),
-          };
-        } catch (error) {
-          log.warn({ message: "Held order not released", id, error });
-          return { closed: [], paid: false };
-        }
-      }),
+        },
+      ),
     );
     return {
       closed: outcomes.flatMap(({ closed }) => closed),
-      inProgress: outcomes.some(({ paid }) => paid),
+      inProgress: overlapped || outcomes.some(({ paid }) => paid),
     };
   },
 
@@ -664,6 +674,9 @@ export const orderService = {
         await this.cancelPending(payee, { id, stripeSessionId });
       }
       return new PaymentAmountMismatch();
+    }
+    if (order.status === "CANCELLED" && order.totalAmount === amountTotal) {
+      log.error({ message: "Payment received for a cancelled order", id });
     }
     return order;
   },

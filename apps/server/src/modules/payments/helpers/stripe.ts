@@ -57,6 +57,7 @@ export function openStripeAccount({
     .digest("hex");
   return stripeClient.v2.core.accounts.create(params, {
     idempotencyKey: `payment-account:${deployment}:${sent}`,
+    maxNetworkRetries: 5,
   });
 }
 

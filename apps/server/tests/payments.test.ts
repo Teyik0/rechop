@@ -23,6 +23,7 @@ import {
   expectSingle,
   file,
   LOCALE,
+  meetAtStripe,
   mockStripe,
   mockUtapi,
   named,
@@ -154,6 +155,7 @@ describe.concurrent("Payment account", () => {
         idempotencyKey: expect.stringContaining(
           `payment-account:${(await import("@rechop/server/lib/env")).deployment}:`,
         ),
+        maxNetworkRetries: 5,
       },
     );
     expect((await payments["payment-account"].get()).data).toEqual({
@@ -608,6 +610,59 @@ describe.concurrent("One unpaid order per customer and store", () => {
     expect(pending.map(({ stripeSessionId }) => stripeSessionId)).toEqual(
       open.map(({ id }) => id),
     );
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
+  test("of two checkouts for the last unit, the other is told one is open, not that stock is short", async () => {
+    const variant = await createTestVariant(testDb, { stock: 1 });
+    const shopper = await filledShopper(variant.id);
+    meetAtStripe(stripe.beforeCreate, variant.productName, 2);
+    const both = await Promise.all([
+      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ shippingAddress }, query),
+    ]);
+    expect(both.filter(({ data }) => data)).toHaveLength(1);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await stockOf(testDb, variant.id)).toBe(0);
+  });
+
+  test("a checkout refused because another was placed settles that one if it is already paid", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const arrived = Promise.withResolvers<void>();
+    const firstPaid = Promise.withResolvers<void>();
+    let calls = 0;
+    stripe.beforeCreate.set(variant.productName, () => {
+      calls += 1;
+      if (calls === 1) {
+        return arrived.promise;
+      }
+      arrived.resolve();
+      return firstPaid.promise;
+    });
+    const replies = [
+      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ shippingAddress }, query),
+    ];
+    const { data } = await Promise.race(replies);
+    expectDefined(data);
+    const session = await sessionOf(testDb, data.order.id);
+    stripe.statuses.set(session, "complete");
+    firstPaid.resolve();
+    const both = await Promise.all(replies);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await statusOf(data.order.id)).toBe("PAID");
+    expect(stripe.statuses.get(session)).toBe("complete");
     expect(await stockOf(testDb, variant.id)).toBe(4);
   });
 

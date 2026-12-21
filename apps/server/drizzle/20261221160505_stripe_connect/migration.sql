@@ -1,7 +1,7 @@
 -- The orders so far were paid on the platform's own Stripe account, in test mode: none is real (plan Q7).
 -- Their stock must have gone back first: deleting an order that still holds some would leave the levels and listings wrong.
 -- The old API still serves while this runs: hold off its stock moves and orders until it commits, so no checkout reserves after the check.
-LOCK TABLE "InventoryLevel", "Order" IN EXCLUSIVE MODE;--> statement-breakpoint
+LOCK TABLE "Order", "DiscountCode", "InventoryLevel" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM "InventoryLevel" WHERE "reserved" <> 0) THEN
     RAISE EXCEPTION 'Cancel or refund the open orders before this migration: stock is still reserved';

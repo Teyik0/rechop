@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
@@ -17,7 +17,6 @@ import { eq, inArray } from "drizzle-orm";
 
 import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
 import { priced, spiceWorldStoreId, testDb } from "./setup";
-import type { Shopper } from "./utils/helper";
 import {
   createMember,
   createSessionCookie,
@@ -97,12 +96,6 @@ const catalog = async () => {
 };
 
 describe.concurrent("storefront purges", () => {
-  let shopper: Shopper;
-
-  beforeAll(async () => {
-    shopper = await createShopper(testDb);
-  });
-
   afterAll(() => {
     stripe.restore();
   });
@@ -811,8 +804,10 @@ describe.concurrent("storefront purges", () => {
   });
 
   describe("purges after a stock move", () => {
-    const buy = (variantId: string) =>
-      shopper.order({
+    const buy = async (variantId: string) =>
+      await (
+        await createShopper(testDb)
+      ).order({
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,

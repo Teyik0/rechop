@@ -68,11 +68,11 @@ jobs:
       # Before the migration too: infra/pack.sh drops an empty setting, and an API without it does not start,
       # which would leave the running release on a database already migrated.
       - name: Check the settings the API needs
-        env:
-          &settings
+        env: &settings
           DASHBOARD_URL: https://dashboard.${{ vars.DOMAIN }}
           BETTER_AUTH_URL: https://dashboard.${{ vars.DOMAIN }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          APP_DATABASE_PASSWORD: ${{ secrets.APP_DATABASE_PASSWORD }} # for the app role, not packed
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           EDGE_PURGE_TOKEN: ${{ secrets.EDGE_PURGE_TOKEN }}
@@ -89,7 +89,7 @@ jobs:
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
         run: |
           missing=()
-          for name in AXIOM_TOKEN BETTER_AUTH_SECRET BETTER_AUTH_URL DASHBOARD_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
+          for name in APP_DATABASE_PASSWORD AXIOM_TOKEN BETTER_AUTH_SECRET BETTER_AUTH_URL DASHBOARD_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
             RESEND_API_KEY STRIPE_CONNECT_WEBHOOK_SECRET STRIPE_PUBLISHABLE_KEY STRIPE_SECRET_KEY UPLOADTHING_TOKEN; do
             test -n "${!name}" || missing+=("$name")
           done

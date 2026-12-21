@@ -1,5 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { withTenant } from "@rechop/server/lib/db";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -7,6 +8,7 @@ import {
   orderTable,
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
+import { CheckoutInProgress } from "../errors";
 import { moveUses } from "./discounts";
 import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
 import { now } from "./queries";
@@ -22,6 +24,22 @@ export const replaceable = ({ customerId, storeId }: Holder) =>
     eq(orderTable.storeId, storeId),
     eq(orderTable.status, "PENDING"),
   )}`;
+
+export async function namingOverlap<Refusal extends Error>(
+  refusal: Refusal,
+  organizationId: string,
+  holder: Holder,
+  standing: string[],
+) {
+  const [placed] = await withTenant(organizationId, (tx) =>
+    tx
+      .select({ id: orderTable.id })
+      .from(orderTable)
+      .where(and(replaceable(holder), notInArray(orderTable.id, standing)))
+      .limit(1),
+  );
+  return placed ? new CheckoutInProgress() : refusal;
+}
 
 export async function heldBy(
   tx: Pick<Tx, "select">,
