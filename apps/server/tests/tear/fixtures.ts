@@ -19,8 +19,10 @@ const {
 } = await import("../utils/helper");
 const { serveDomains } = await import("../utils/stores");
 
-const failed = (what: string, error: { status: unknown; value: unknown }) =>
-  new Error(`${what}: ${error.status} ${JSON.stringify(error.value)}`);
+export const failed = (
+  what: string,
+  error: { status: unknown; value: unknown },
+) => new Error(`${what}: ${error.status} ${JSON.stringify(error.value)}`);
 
 const image = `${import.meta.dir}/../public/cumin.webp`;
 
@@ -50,6 +52,49 @@ export const newShop = async (
   const host = `${handle}.example.com`;
   await serveDomains(testDb, data.id, { add: [host] });
   return { id: data.id, origin: originOf(host), version: data.version };
+};
+
+export const homeOf = async (api: MerchantApi) => {
+  const [locations, pools] = await Promise.all([
+    api.locations.get(),
+    api.pools.get(),
+  ]);
+  const locationId = locations.data?.[0]?.id;
+  const poolId = pools.data?.[0]?.id;
+  if (!(locationId && poolId)) {
+    throw new Error("homeOf: no first location or pool");
+  }
+  return { locationId, poolId };
+};
+
+export const newLocation = async (api: MerchantApi) => {
+  const { data, error } = await api.locations.post({ name: uniqueName("loc") });
+  if (error) {
+    throw failed("newLocation", error);
+  }
+  return data.id;
+};
+
+export const newPool = async (api: MerchantApi, locations: string[]) => {
+  const name = uniqueName("pool");
+  const { data, error } = await api.pools.post({ name, locations });
+  if (error) {
+    throw failed("newPool", error);
+  }
+  return data.id;
+};
+
+export const sendStock = async (
+  api: MerchantApi,
+  inventoryId: string,
+  body: { from: string; quantity: number; to: string },
+) => {
+  const { error } = await api
+    .inventories({ id: inventoryId })
+    .transfers.post(body);
+  if (error) {
+    throw failed("sendStock", error);
+  }
 };
 
 export const newSingle = async (

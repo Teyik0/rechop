@@ -5,6 +5,12 @@ import { stripe } from "./harness";
 
 const { sendStripeEvent } = await import("../utils/helper");
 
+export const CANCEL_LOST: readonly string[] = [
+  "ORDER_ALREADY_PAID",
+  "ORDER_REQUIRES_REFUND",
+  "INVALID_STATUS_TRANSITION",
+];
+
 type Session = Pick<
   OrderModel.orderResult,
   "id" | "stripeSessionId" | "totalAmount"

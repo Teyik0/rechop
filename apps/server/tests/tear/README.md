@@ -26,9 +26,16 @@ server's errors.
 - `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()`,
   `newShopper(shop)`, `query` (the locale), `nextIp()`.
 - `fixtures.ts`: setup for `open` only, which throws on any refusal: `uniqueName`, `newShop`,
-  `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart`, `placeOrder`.
+  `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart`, `placeOrder`,
+  `homeOf` (the merchant's first location and pool), `newLocation`, `newPool`, `sendStock`,
+  `failed` (the error a setup call throws).
+- `rounds.ts`: a round's replies, in `State.round: Round<Reply, Before>`. `newRound()` in `state`,
+  `startRound(w, before)` in `act`, `w.state.round.replies.push(r)` in `reply`, and in `check`
+  `roundOf(w)` gives `{ before, replies, of(...ops) }`, empty when the step sent nothing. For writes
+  with a version, `replyOf(op, done, version, sent)` and `assertWrite(reply, refusals)`.
 - `orders.ts`: Stripe webhooks, each returning its status, or null when Stripe would send nothing:
-  `payWebhook` (completes the session first), `expireWebhook`.
+  `payWebhook` (completes the session first), `expireWebhook`. `CANCEL_LOST`: the codes of a
+  cancel that came too late.
 - `invariants.ts`: `driftBaseline` (end of `open`) and `readDrifts(baseline)` (in `observe`), so a
   trial fails only on the drifts it made; `assertNoDrift`, `codeOf`, `Outcome`, `assertOneWinner`.
 
