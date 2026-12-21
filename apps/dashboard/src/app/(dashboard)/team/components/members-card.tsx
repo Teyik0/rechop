@@ -25,9 +25,9 @@ import { toast } from "sonner";
 
 import type { Organization } from "../../../../components/organization-switcher";
 import { SettingsCard } from "../../../../components/settings-card";
+import { UserAvatar } from "../../../../components/user-avatar";
 import { authClient } from "../../../../lib/api";
 import { formatAgo, formatList } from "../../../../lib/format";
-import { UserAvatar } from "../../users/components/user-ui";
 import { ROLES } from "../constants";
 import { InviteDialog } from "./invite-dialog";
 import { toastTeamError } from "./team-error";

@@ -1,0 +1,1 @@
+CREATE INDEX "Order_organizationId_customerId_paid_idx" ON "Order" ("organizationId","customerId","createdAt") WHERE "status" = 'PAID';

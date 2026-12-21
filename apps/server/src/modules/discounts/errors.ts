@@ -55,7 +55,7 @@ export class DiscountExhausted extends HTTPError.id(
 
 export class DiscountHeld extends HTTPError.id("DISCOUNT_HELD", "Conflict") {
   static readonly constraints = [
-    "23505:Order_userId_discountCodeId_pending_key",
+    "23505:Order_customerId_discountCodeId_pending_key",
   ];
   override readonly detail =
     "A checkout with this code is already open: finish it or retry in a minute";

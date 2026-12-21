@@ -10,6 +10,7 @@ import {
   createSessionCookie,
   createTestOrder,
   createTestUser,
+  customerIdOf,
   expectDefined,
 } from "../utils/helper";
 
@@ -80,7 +81,9 @@ describe.concurrent("orders revenue", () => {
       revenueOf("7d"),
       revenueOf("30d"),
       revenueOf("90d"),
-      admin.orders.facets.get({ query: { userId } }),
+      admin.orders.facets.get({
+        query: { customerId: await customerIdOf(testDb, userId) },
+      }),
     ]);
     expect(facets.data).toMatchObject({
       revenue: [{ currency: "EUR", amount: month.total, orders: 6 }],
@@ -124,7 +127,9 @@ describe.concurrent("orders revenue", () => {
     );
     const [revenue, facets] = await Promise.all([
       admin.orders.revenue.get({ query: { period: "7d" } }),
-      admin.orders.facets.get({ query: { userId } }),
+      admin.orders.facets.get({
+        query: { customerId: await customerIdOf(testDb, userId) },
+      }),
     ]);
     expect(
       revenue.data?.currencies
@@ -168,7 +173,9 @@ describe.concurrent("orders revenue", () => {
     );
     const [revenue, facets] = await Promise.all([
       admin.orders.revenue.get({ query: { period: "7d" } }),
-      admin.orders.facets.get({ query: { userId } }),
+      admin.orders.facets.get({
+        query: { customerId: await customerIdOf(testDb, userId) },
+      }),
     ]);
     expect(
       revenue.data?.currencies

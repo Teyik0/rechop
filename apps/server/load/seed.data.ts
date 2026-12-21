@@ -40,6 +40,7 @@ import {
   collectionProductTable,
   collectionTable,
   collectionTranslationTable,
+  customerTable,
   discountAmountTable,
   discountTable,
   discountTranslationTable,
@@ -996,6 +997,7 @@ async function seedOrders(
     fulfillments: (typeof fulfillmentTable.$inferInsert)[];
     stock: (typeof orderItemInventoryTable.$inferInsert)[];
   }[] = [];
+  const sheets = new Map<string, typeof customerTable.$inferInsert>();
   for (let n = 0; n < NUM_ORDERS; n += 1) {
     const items = [
       ...new Set(
@@ -1028,6 +1030,17 @@ async function seedOrders(
     const customer = buyers[
       oldEnough + Math.floor(random() * (buyers.length - oldEnough))
     ] as (typeof customers)[number];
+    const sheet = sheets.get(customer.id) ?? {
+      id: nextId(),
+      userId: customer.id,
+      createdAt: order.createdAt,
+    };
+    sheets.set(customer.id, {
+      ...sheet,
+      createdAt: new Date(
+        Math.min(order.createdAt.getTime(), sheet.createdAt?.getTime() ?? 0),
+      ),
+    });
     const id = nextId();
     const {
       items: lines,
@@ -1051,7 +1064,7 @@ async function seedOrders(
       order: {
         ...order,
         id,
-        userId: customer.id,
+        customerId: sheet.id,
         locale: LOCALE,
         currency: PRICING.currency,
         stripeSessionId: `cs_seed_${id}`,
@@ -1074,6 +1087,9 @@ async function seedOrders(
     ...placed,
     order: { ...placed.order, storeId, number: FIRST_ORDER_NUMBER + index },
   }));
+  await insertAll([...sheets.values()], (chunk) =>
+    tx.insert(customerTable).values(chunk),
+  );
   await insertAll(numbered, async (chunk) => {
     await tx.insert(orderTable).values(chunk.map(({ order }) => order));
     await tx.insert(orderItemTable).values(chunk.flatMap(({ items }) => items));
@@ -1106,12 +1122,12 @@ async function seedOrders(
 async function writeCarts(
   tx: Tx,
   storeId: string,
-  carts: { lines: CartLineWrite[]; userId: string }[],
+  carts: { lines: CartLineWrite[]; customerId: string }[],
 ) {
-  for (const { userId, lines } of carts) {
+  for (const { customerId, lines } of carts) {
     // biome-ignore lint/performance/noAwaitInLoops: writeCartSelections writes one cart per call.
     await writeCartSelections(tx, {
-      set: { cart: { storeId, userId }, combine: "add", lines },
+      set: { cart: { storeId, customerId }, combine: "add", lines },
     });
   }
 }
@@ -1129,12 +1145,28 @@ async function seedCarts(
   const storeId = await readStoreId(tx);
   await insertAll(shoppers, (chunk) =>
     tx
-      .insert(cartTable)
-      .values(chunk.map(({ id }) => ({ storeId, userId: id }))),
+      .insert(customerTable)
+      .values(chunk.map(({ id }) => ({ id: nextId(), userId: id })))
+      .onConflictDoNothing({
+        target: [customerTable.organizationId, customerTable.userId],
+      }),
+  );
+  const sheets = new Map(
+    (
+      await tx
+        .select({ id: customerTable.id, userId: customerTable.userId })
+        .from(customerTable)
+        .where(
+          inArray(
+            customerTable.userId,
+            shoppers.map(({ id }) => id),
+          ),
+        )
+    ).map(({ id, userId }) => [userId, id]),
   );
   const choicePacks = packIds.filter((id) => packed.choices.has(id));
   const carts = shoppers.map(({ id: userId }) => ({
-    userId,
+    customerId: sheets.get(userId) as string,
     lines: Array.from({ length: 1 + Math.floor(random() * 3) }, (_, n) => {
       const variantId =
         n === 0 && choicePacks.length && random() < CART_CHOICE_SHARE
@@ -1149,7 +1181,7 @@ async function seedCarts(
   }));
   const read = await readLines(
     tx,
-    carts.flatMap(({ userId, lines }) => keyedLines(userId, lines)),
+    carts.flatMap(({ customerId, lines }) => keyedLines(customerId, lines)),
     LOCALE,
     {
       ...PRICING,
@@ -1159,10 +1191,15 @@ async function seedCarts(
       rate: SHIPPING,
     },
   );
-  const stocked = carts.map(({ userId, lines }) => ({
-    userId,
-    lines: fitStock(keyedLines(userId, lines), read),
+  const stocked = carts.map(({ customerId, lines }) => ({
+    customerId,
+    lines: fitStock(keyedLines(customerId, lines), read),
   }));
+  await insertAll(stocked, (chunk) =>
+    tx
+      .insert(cartTable)
+      .values(chunk.map(({ customerId }) => ({ storeId, customerId }))),
+  );
   await writeCarts(tx, storeId, stocked);
   return {
     carts: stocked.length,
@@ -1172,8 +1209,8 @@ async function seedCarts(
   };
 }
 
-const keyedLines = (userId: string, lines: CartLineWrite[]) =>
-  lines.map((line, n) => ({ ...line, key: `${userId}:${n}` }));
+const keyedLines = (customerId: string, lines: CartLineWrite[]) =>
+  lines.map((line, n) => ({ ...line, key: `${customerId}:${n}` }));
 
 function fitStock(
   lines: ReturnType<typeof keyedLines>,

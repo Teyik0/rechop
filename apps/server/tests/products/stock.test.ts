@@ -48,6 +48,7 @@ import {
   runBlocked,
   shippingAddress,
   tenantLocation,
+  testCustomer,
   translated,
 } from "../utils/helper";
 
@@ -165,7 +166,7 @@ const orderOf = async (
       id: orderId,
       storeId,
       number: await nextOrderNumber(tx, storeId),
-      userId,
+      customerId: await testCustomer(tx, userId),
       status,
       locale: LOCALE,
       currency: "EUR",

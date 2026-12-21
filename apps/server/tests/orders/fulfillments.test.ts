@@ -481,7 +481,7 @@ describe.concurrent("Parcels of an order", () => {
 
   test("emails the customer once per parcel, with its contents and its own tracking number", async () => {
     const { order, nearParcel, farParcel, store } = await splitOrder();
-    const { email } = order.user;
+    const email = order.customer.email as string;
     const about = () =>
       sentEmails.filter(
         ({ to, subject }) => to.includes(email) && subject.endsWith("expédié"),

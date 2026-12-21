@@ -111,3 +111,12 @@ export class ChoiceQuantityMismatch extends unresolved(
     );
   }
 }
+
+export class NothingKept extends Error {
+  readonly skipped: string[];
+
+  constructor(skipped: string[]) {
+    super("No line of the merge was kept");
+    this.skipped = skipped;
+  }
+}

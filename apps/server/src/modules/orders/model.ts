@@ -172,8 +172,7 @@ export const getQuery = t.ObjectClosed({
   locationId: t.Optional(
     t.String({
       format: "uuid",
-      description:
-        "Orders with a parcel that leaves from this location. Members only: ignored for a customer, who is never told where an order leaves from.",
+      description: "Orders with a parcel that leaves from this location.",
     }),
   ),
   period: t.Optional(OrderPeriod),
@@ -181,7 +180,12 @@ export const getQuery = t.ObjectClosed({
     t.Union([t.Literal("createdAt"), t.Literal("totalAmount")]),
   ),
   sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
-  userId: t.Optional(t.String({ minLength: 1 })),
+  customerId: t.Optional(
+    t.String({
+      format: "uuid",
+      description: "Orders of one customer, by the id list_customers gives.",
+    }),
+  ),
   inventoryId: t.Optional(uuid),
   discountId: t.Optional(uuid),
   q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
@@ -195,7 +199,7 @@ export const facetsQuery = t.Pick(
     "status",
     "shipping",
     "period",
-    "userId",
+    "customerId",
     "storeId",
     "locationId",
     "inventoryId",
@@ -365,17 +369,22 @@ export const orderResult = t.ObjectClosed({
     description: "The order's number, counted per store from 1001.",
   }),
   status: OrderStatus,
-  userId: t.String(),
   locale: localeCode,
   currency: t.UnionEnum(CURRENCIES, {
     description:
       "The currency the order was paid in, its store's at checkout: every amount of the order is in its smallest unit, such as cents.",
   }),
-  user: t.ObjectClosed({
-    id: t.String(),
-    name: t.String(),
-    email: t.String(),
-  }),
+  customer: t.ObjectClosed(
+    {
+      id: uuid,
+      name: t.Nullable(t.String()),
+      email: t.Nullable(t.String()),
+    },
+    {
+      description:
+        "Who ordered: name and email are null once they deleted their account.",
+    },
+  ),
   items: t.ArrayUnbounded(
     t.ObjectClosed({
       ...orderLine,
@@ -397,7 +406,6 @@ export const orderResult = t.ObjectClosed({
       ),
     }),
   ),
-  metadata: t.Unknown(),
   stripeSessionId: t.String(),
   stripePaymentIntentId: t.Nullable(t.String()),
   shippingAddress: t.Nullable(
@@ -451,9 +459,7 @@ export const listResult = t.Array(orderResult, { maxItems: TAKE_MAX });
 
 export const shopperOrder = t.ObjectClosed({
   ...t.Omit(orderResult, [
-    "userId",
-    "user",
-    "metadata",
+    "customer",
     "stripeSessionId",
     "stripePaymentIntentId",
   ]).properties,

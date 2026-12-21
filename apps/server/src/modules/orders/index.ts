@@ -7,7 +7,6 @@ import { Elysia } from "elysia";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import { storePlugin } from "../stores/plugin";
-import { forShopper } from "./helpers/queries";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
@@ -32,14 +31,12 @@ export const storeOrdersRouter = new Elysia({
     },
     async ({ query, set, shop, user }) => {
       set.headers["cache-control"] = "private, no-store";
-      const orders = await orderService.get({
+      return await orderService.placedBy({
         ...query,
-        status: ["PAID", "REFUNDED"],
         organizationId: shop.organizationId,
         storeId: shop.id,
         userId: user.id,
       });
-      return orders.map(forShopper);
     },
   );
 
@@ -133,6 +130,9 @@ export const ordersRouter = new Elysia({
       invalidate("/orders");
       invalidate("/orders/facets");
       invalidate("/orders/revenue");
+      invalidate("/customers");
+      invalidate("/customers/facets");
+      invalidate("/customers/:id");
       invalidate("/products");
       invalidate("/stores/:storeId/products");
       invalidate("/products/facets");

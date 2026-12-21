@@ -1,5 +1,5 @@
+import type * as CustomerModel from "@rechop/server/modules/customers/model";
 import * as OrderModel from "@rechop/server/modules/orders/model";
-import type * as UserModel from "@rechop/server/modules/users/model";
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -40,16 +40,16 @@ function useLiveRevenue(period: Period, fallback: OrderModel.revenue) {
 }
 
 export function Kpis({
+  customers,
   revenue,
-  users,
 }: {
+  customers: CustomerModel.facets;
   revenue: OrderModel.revenue;
-  users: UserModel.facets;
 }) {
-  const counts = [users.all, users.withOrders, users.joinedLast30Days];
+  const counts = [customers.all, customers.orders.with, customers.joined];
   if (!counts.every(Number.isFinite)) {
     throw new Error(
-      `kpis: facets payload without counts: ${JSON.stringify(users)}`,
+      `kpis: facets payload without counts: ${JSON.stringify(customers)}`,
     );
   }
   const month = useLiveRevenue("30d", revenue).currencies;
@@ -84,14 +84,14 @@ export function Kpis({
         },
         {
           label: "New Customers · 30 Days",
-          value: formatCount(users.joinedLast30Days),
-          hint: `${formatCount(users.all)} total`,
+          value: formatCount(customers.joined),
+          hint: `${formatCount(customers.all)} total`,
         },
         {
           label: "Customers Who Ordered",
-          value: formatCount(users.withOrders),
-          hint: users.all
-            ? `${Math.round((users.withOrders / users.all) * 100)} % of accounts`
+          value: formatCount(customers.orders.with),
+          hint: customers.all
+            ? `${Math.round((customers.orders.with / customers.all) * 100)} % of customers`
             : undefined,
         },
       ]}

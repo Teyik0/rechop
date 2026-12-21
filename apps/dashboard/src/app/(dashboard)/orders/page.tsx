@@ -53,6 +53,7 @@ import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
   changeOf,
+  customerName,
   formatAgo,
   formatAmounts,
   formatCount,
@@ -99,7 +100,7 @@ export const route = defineRoute("/(dashboard)/orders/")
         api.orders.facets.get.live({
           query: {
             q: listed.q,
-            userId: listed.userId,
+            customerId: listed.customerId,
             status: listed.status,
             shipping: listed.shipping,
             period: listed.period,
@@ -135,7 +136,7 @@ export const route = defineRoute("/(dashboard)/orders/")
         facets: facets.data,
         listed,
         names: {
-          customer: orders.data[0]?.user.name,
+          customer: orders.data[0] && customerName(orders.data[0].customer),
           stock: stock?.data?.name,
           discount: discount?.data?.name[await locale],
         },
@@ -407,12 +408,12 @@ function OrdersToolbar({
       </div>
       <ActiveFilters
         chips={[
-          ...(current.userId
+          ...(current.customerId
             ? [
                 {
-                  key: "userId",
+                  key: "customerId",
                   text: `Customer: ${names.customer || "no match"}`,
-                  onRemove: () => update({ userId: undefined }),
+                  onRemove: () => update({ customerId: undefined }),
                 },
               ]
             : []),
@@ -466,7 +467,7 @@ function OrdersToolbar({
             q: undefined,
             shipping: undefined,
             period: undefined,
-            userId: undefined,
+            customerId: undefined,
             inventoryId: undefined,
             discountId: undefined,
           })
@@ -530,7 +531,7 @@ function OrdersTable({
             current.status ||
             listed.shipping ||
             listed.period ||
-            listed.userId ||
+            listed.customerId ||
             listed.inventoryId ||
             listed.discountId
               ? "Try another search, or clear the filters."

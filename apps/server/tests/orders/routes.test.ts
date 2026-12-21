@@ -68,7 +68,7 @@ describe.concurrent("orders routes", () => {
     expect(unpaid.data).toEqual([]);
 
     const placedByStaff = await admin.orders({ id: order.id }).get();
-    expect(placedByStaff.data).toEqual(seenByStaff(order, user.userId));
+    expect(placedByStaff.data).toEqual(seenByStaff(order));
     await payOrder(order);
     const paid = await user.orders.get({ query: {} });
     expect(paid.data).toEqual([
@@ -92,7 +92,7 @@ describe.concurrent("orders routes", () => {
     const { data: seen } = await admin.orders({ id: order.id }).get();
     expectDefined(seen);
     const staff = {
-      ...seenByStaff(order, user.userId),
+      ...seenByStaff(order),
       stripePaymentIntentId: `pi_${order.id}`,
     };
     expect(seen).toEqual({
@@ -283,13 +283,14 @@ describe.concurrent("orders routes", () => {
     });
   });
 
-  test("filters the list and the facets by user", async () => {
+  test("filters the list and the facets by customer", async () => {
     const userId = await createTestUser(testDb);
     const order = await createTestOrder(testDb, userId);
-    const query = { take: 10, userId };
+    const { customerId } = order;
+    const query = { take: 10, customerId };
     const [byAdmin, facets] = await Promise.all([
       admin.orders.get({ query }),
-      admin.orders.facets.get({ query: { userId } }),
+      admin.orders.facets.get({ query: { customerId } }),
     ]);
     expect(byAdmin.data).toMatchObject([{ id: order.id }]);
     expect(facets.data?.status).toEqual({
@@ -507,10 +508,10 @@ describe.concurrent("orders routes", () => {
     expect(byNumber.data?.map(({ id }) => id)).toContain(paid.id);
     expect(
       byNumber.data?.filter(
-        ({ number, user: { email, name } }) =>
+        ({ number, customer: { email, name } }) =>
           number !== paid.number &&
-          !email.includes(typed) &&
-          !name.toLowerCase().includes(typed),
+          !email?.includes(typed) &&
+          !name?.toLowerCase().includes(typed),
       ),
     ).toEqual([]);
     expect(beyondInt.data).toEqual([]);

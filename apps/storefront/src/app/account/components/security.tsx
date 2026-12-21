@@ -1,4 +1,4 @@
-import type { sessionItem } from "@rechop/server/modules/users/model";
+import type { sessionItem } from "@rechop/server/modules/account/model";
 import { device } from "@rechop/ui/lib/device";
 
 import { api } from "../../../lib/api";

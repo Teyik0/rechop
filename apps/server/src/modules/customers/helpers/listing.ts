@@ -1,34 +1,44 @@
-import { and, count, eq, max, sql, sum } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  max,
+  not,
+  or,
+  sql,
+  sum,
+} from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
+  customerTable,
   orderTable,
-  sessionTable,
   userTable,
 } from "../../../../drizzle/schema";
 import { perCurrency } from "../../orders/helpers/sales";
 import type { currency, sales } from "../../price-lists/model";
-import { banned } from "./queries";
+import { likePattern } from "../../shared";
+import type * as CustomerModel from "../model";
+
+const paid = eq(orderTable.status, "PAID");
 
 const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
   new QueryBuilder()
     .select(selection)
     .from(orderTable)
-    .where(
-      and(eq(orderTable.userId, userTable.id), eq(orderTable.status, "PAID")),
-    );
+    .where(and(eq(orderTable.customerId, customerTable.id), paid));
 
 export const listColumns = {
-  id: userTable.id,
+  id: customerTable.id,
   name: userTable.name,
   email: userTable.email,
-  emailVerified: userTable.emailVerified,
   image: userTable.image,
-  role: userTable.role,
-  banned,
-  banReason: userTable.banReason,
-  banExpires: userTable.banExpires,
+  createdAt: customerTable.createdAt,
   ordersCount: sql`${paidOrders({ value: count() })}`.mapWith(Number),
   totalSpent: perCurrency<sales>(
     paidOrders({
@@ -40,44 +50,28 @@ export const listColumns = {
   lastOrderAt: sql<Date | null>`${paidOrders({
     value: max(orderTable.createdAt),
   })}`.mapWith(orderTable.createdAt),
-  lastActiveAt: sql<Date | null>`${new QueryBuilder()
-    .select({ value: max(sessionTable.updatedAt) })
-    .from(sessionTable)
-    .where(eq(sessionTable.userId, userTable.id))}`.mapWith(
-    sessionTable.updatedAt,
-  ),
-  createdAt: userTable.createdAt,
 };
 
 export const paidStats = new QueryBuilder()
   .select({
-    userId: orderTable.userId,
+    customerId: orderTable.customerId,
     ordersCount: count().as("ordersCount"),
     lastOrderAt: max(orderTable.createdAt).as("lastOrderAt"),
   })
   .from(orderTable)
-  .where(eq(orderTable.status, "PAID"))
-  .groupBy(orderTable.userId)
+  .where(paid)
+  .groupBy(orderTable.customerId)
   .as("paidStats");
-
-export const activity = new QueryBuilder()
-  .select({
-    userId: sessionTable.userId,
-    lastActiveAt: max(sessionTable.updatedAt).as("lastActiveAt"),
-  })
-  .from(sessionTable)
-  .groupBy(sessionTable.userId)
-  .as("activity");
 
 export const spentIn = (spent: currency) =>
   new QueryBuilder()
     .select({
-      userId: orderTable.userId,
+      customerId: orderTable.customerId,
       amount: sum(orderTable.totalAmount).as("amount"),
     })
     .from(orderTable)
-    .where(and(eq(orderTable.status, "PAID"), eq(orderTable.currency, spent)))
-    .groupBy(orderTable.userId)
+    .where(and(paid, eq(orderTable.currency, spent)))
+    .groupBy(orderTable.customerId)
     .as("spent");
 
 export const spentBy = (spent: currency) =>
@@ -86,16 +80,46 @@ export const spentBy = (spent: currency) =>
     .from(orderTable)
     .where(
       and(
-        eq(orderTable.userId, userTable.id),
-        eq(orderTable.status, "PAID"),
+        eq(orderTable.customerId, customerTable.id),
+        paid,
         eq(orderTable.currency, spent),
       ),
     )}), 0)`;
 
 export const sortKeys = {
-  createdAt: userTable.createdAt,
+  createdAt: customerTable.createdAt,
   name: userTable.name,
   ordersCount: sql`coalesce(${paidStats.ordersCount}, 0)`,
   lastOrderAt: paidStats.lastOrderAt,
-  lastActiveAt: activity.lastActiveAt,
 };
+
+export const hasOrders = inArray(
+  customerTable.id,
+  new QueryBuilder()
+    .select({ id: orderTable.customerId })
+    .from(orderTable)
+    .where(paid),
+);
+
+export const joinedRecently = gt(
+  customerTable.createdAt,
+  sql`now() - interval '30 days'`,
+);
+
+export const listConditions = ({
+  search,
+  orders,
+  joined,
+}: Partial<CustomerModel.getQuery>) => {
+  const pattern = search && likePattern(search);
+  return {
+    search: pattern
+      ? or(ilike(userTable.name, pattern), ilike(userTable.email, pattern))
+      : undefined,
+    orders: orders && (orders === "with" ? hasOrders : not(hasOrders)),
+    joined: joined && joinedRecently,
+  };
+};
+
+export const counted = (...where: (SQL | undefined)[]) =>
+  sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;

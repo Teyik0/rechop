@@ -8,9 +8,11 @@ import {
   instrumentation,
   stopTelemetry,
 } from "@rechop/server/lib/observability/telemetry";
+import { accountRouter } from "@rechop/server/modules/account";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
+import { customerRouter } from "@rechop/server/modules/customers";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
@@ -23,7 +25,6 @@ import { ordersRouter, storeOrdersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { accountRouter, userRouter } from "@rechop/server/modules/users";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
@@ -52,7 +53,7 @@ export const api = new Elysia({
   .use(discountRouter)
   .use(ordersRouter)
   .use(storeOrdersRouter)
-  .use(userRouter)
+  .use(customerRouter)
   .use(accountRouter)
   .use(organizationRouter)
   .use(locationRouter)

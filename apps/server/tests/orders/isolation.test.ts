@@ -451,14 +451,16 @@ describe.concurrent("Sales isolation", () => {
     const [one, list, facets, cancelled, prepared, listed, own] =
       await Promise.all([
         placed.get(),
-        spiceWorld.orders.get({ query: { userId } }),
-        spiceWorld.orders.facets.get({ query: { userId } }),
+        spiceWorld.orders.get({ query: { customerId: order.customerId } }),
+        spiceWorld.orders.facets.get({
+          query: { customerId: order.customerId },
+        }),
         placed.status.patch({ status: "CANCELLED" }),
         placed
           .fulfillments({ fulfillmentId: order.fulfillmentId })
           .patch({ status: "PREPARED" }),
         spiceWorld.orders.get({ query: { storeId: order.storeId } }),
-        merchant.orders.get({ query: { userId } }),
+        merchant.orders.get({ query: { customerId: order.customerId } }),
       ]);
     const notFound = { status: 404, value: { code: "ORDER_NOT_FOUND" } };
     expect(one.error).toMatchObject(notFound);

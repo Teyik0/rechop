@@ -16,6 +16,7 @@ import {
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
@@ -29,6 +30,7 @@ import {
   attributeValueTranslationTable,
   categoryTable,
   categoryTranslationTable,
+  customerTable,
   fulfillmentTable,
   imageDeletionTable,
   imageTable,
@@ -1036,12 +1038,13 @@ export const createSharedVariants = async (
 
 export const seenByStaff = (
   order: OrderModel.shopperOrder,
-  userId: string,
 ): OrderModel.orderResult => ({
   ...order,
-  userId,
-  user: { id: userId, name: expect.any(String), email: expect.any(String) },
-  metadata: null,
+  customer: {
+    id: expect.any(String),
+    name: expect.any(String),
+    email: expect.any(String),
+  },
   stripeSessionId: expect.any(String),
   stripePaymentIntentId: null,
   fulfillments: order.fulfillments.map((parcel) => ({
@@ -1175,6 +1178,41 @@ export const shippingAddress = {
 
 export const FR_SHIPPING = [{ country: "FR" as const, amount: 500 }];
 
+export const testCustomer = async (tx: TenantTx, userId: string) => {
+  const [opened] = await tx
+    .insert(customerTable)
+    .values({ id: Bun.randomUUIDv7(), userId })
+    .onConflictDoNothing({
+      target: [customerTable.organizationId, customerTable.userId],
+    })
+    .returning({ id: customerTable.id });
+  if (opened) {
+    return opened.id;
+  }
+  const [known] = await tx
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .where(
+      and(
+        eq(customerTable.organizationId, currentTenant),
+        eq(customerTable.userId, userId),
+      ),
+    );
+  return (known as { id: string }).id;
+};
+
+export const customerIdOf = async ({ db }: TestDatabase, userId: string) =>
+  await testCustomer(db, userId);
+
+export const placedBy = (...userIds: string[]) =>
+  inArray(
+    orderTable.customerId,
+    new QueryBuilder()
+      .select({ id: customerTable.id })
+      .from(customerTable)
+      .where(inArray(customerTable.userId, userIds)),
+  );
+
 export const merchantStoreId = async (tx: TenantTx) => {
   const [store] = await tx
     .select({ id: storeTable.id })
@@ -1275,7 +1313,7 @@ export const createTestOrder = async (
         id: Bun.randomUUIDv7(),
         storeId,
         number: await nextOrderNumber(tx, storeId),
-        userId,
+        customerId: await testCustomer(tx, userId),
         status,
         locale: LOCALE,
         currency: "EUR",
@@ -1454,7 +1492,7 @@ export const createMerchantOrder = async (
         id: Bun.randomUUIDv7(),
         storeId,
         number: await nextOrderNumber(tx, storeId),
-        userId,
+        customerId: await testCustomer(tx, userId),
         locale: LOCALE,
         currency: "EUR",
         expiresAt: new Date(Date.now() + 35 * 60 * 1000),

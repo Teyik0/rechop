@@ -2,7 +2,8 @@ import type { Tx } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
-import { orderTable, shippingRateTable } from "../../../../drizzle/schema";
+import { shippingRateTable } from "../../../../drizzle/schema";
+import { lastShippedTo } from "../../customers/helpers/sheet";
 import { storePricing } from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
 import {
@@ -15,8 +16,8 @@ import type * as StoreModel from "../model";
 
 export interface Destination {
   country?: StoreModel.country;
+  customerId?: string;
   near?: string | null;
-  userId?: string;
 }
 
 const rateColumns = {
@@ -45,18 +46,13 @@ export const ratesOf = (
 async function rateTo(
   tx: Pick<Tx, "select">,
   storeId: string,
-  { country, near, userId }: Destination,
+  { country, near, customerId }: Destination,
 ) {
   const first = (guess: SQL) =>
     desc(sql`coalesce(${shippingRateTable.country} = ${guess}, false)`);
-  const lastAddress = sql`(${tx
-    .select({ country: sql`${orderTable.shippingAddress} ->> 'country'` })
-    .from(orderTable)
-    .where(
-      and(eq(orderTable.userId, userId ?? ""), eq(orderTable.storeId, storeId)),
-    )
-    .orderBy(desc(orderTable.createdAt))
-    .limit(1)})`;
+  const lastCountry =
+    customerId &&
+    sql`(${lastShippedTo(tx, { storeId, customerId })}) ->> 'country'`;
   const [rate] = await tx
     .select(rateColumns)
     .from(shippingRateTable)
@@ -67,7 +63,7 @@ async function rateTo(
       ),
     )
     .orderBy(
-      ...(userId && !country ? [first(lastAddress)] : []),
+      ...(lastCountry && !country ? [first(lastCountry)] : []),
       ...(near && !country ? [first(sql`${near}`)] : []),
       asc(shippingRateTable.amount),
       asc(shippingRateTable.country),

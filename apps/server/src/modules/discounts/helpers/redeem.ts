@@ -18,6 +18,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 
 import {
+  customerTable,
   discountAmountTable,
   discountCodeTable,
   discountStoreTable,
@@ -25,7 +26,6 @@ import {
   discountTargetTable,
   discountTranslationTable,
   orderTable,
-  userTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
 import type { StorePricing } from "../../price-lists/model";
@@ -46,10 +46,10 @@ export interface Offers {
 
 interface OfferQuery {
   code?: string;
+  customerId?: string;
   locale: languageCode;
   releasing?: SQL;
   store: StorePricing;
-  userId?: string;
   variantIds: string[];
 }
 
@@ -139,10 +139,10 @@ type Rule = Omit<Offer, "buys" | "gets" | "gift" | "code" | "codeId"> & {
 
 function usedByCustomer(
   tx: Tx,
-  { userId, releasing }: OfferQuery,
+  { customerId, releasing }: OfferQuery,
   discountId: AnyColumn,
 ) {
-  if (!userId) {
+  if (!customerId) {
     return sql<boolean>`false`;
   }
   return sql<boolean>`${discountTable.oncePerCustomer} and ${exists(
@@ -151,7 +151,7 @@ function usedByCustomer(
       .from(orderTable)
       .where(
         and(
-          eq(orderTable.userId, userId),
+          eq(orderTable.customerId, customerId),
           ne(orderTable.status, "CANCELLED"),
           usedBy(discountId),
           releasing ? not(releasing) : undefined,
@@ -160,7 +160,7 @@ function usedByCustomer(
   )}`;
 }
 
-async function lockOffers(tx: Tx, { code, releasing, userId }: OfferQuery) {
+async function lockOffers(tx: Tx, { code, releasing, customerId }: OfferQuery) {
   const locked = await tx
     .select({ id: discountTable.id })
     .from(discountTable)
@@ -206,11 +206,11 @@ async function lockOffers(tx: Tx, { code, releasing, userId }: OfferQuery) {
       .orderBy(asc(discountCodeTable.id))
       .for("update");
   }
-  if (userId) {
+  if (customerId) {
     await tx
-      .select({ id: userTable.id })
-      .from(userTable)
-      .where(eq(userTable.id, userId))
+      .select({ id: customerTable.id })
+      .from(customerTable)
+      .where(eq(customerTable.id, customerId))
       .for("no key update");
   }
   return locked.map(({ id }) => id);

@@ -35,6 +35,7 @@ import {
   storeTable,
 } from "../../../drizzle/schema";
 import { removeOrdered } from "../carts/helpers/ordered";
+import { customerOf } from "../customers/helpers/sheet";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
@@ -134,6 +135,7 @@ export const orderService = {
   async createCheckout({
     organizationId,
     storeId,
+    customerId,
     userId,
     email,
     ip,
@@ -154,6 +156,7 @@ export const orderService = {
     origin: string;
     shippingAddress: OrderModel.shippingAddress;
     storeId: string;
+    customerId: string;
     userId: string;
   }) {
     const unavailable = await withTenant(
@@ -189,7 +192,7 @@ export const orderService = {
           code: discountCode,
           locale,
           store,
-          userId,
+          customerId,
           variantIds: items.map(({ variantId }) => variantId),
           releasing,
         },
@@ -204,7 +207,7 @@ export const orderService = {
           if (pricing instanceof Error) {
             return pricing;
           }
-          const offers = await readCode(tx, pricing, replaceable(userId));
+          const offers = await readCode(tx, pricing, replaceable(customerId));
           if (offers instanceof Error) {
             return offers;
           }
@@ -216,7 +219,7 @@ export const orderService = {
               offers,
               locale,
               pricing,
-              await heldBy(tx, { storeId, userId }, pricing.stockPoolId),
+              await heldBy(tx, { storeId, customerId }, pricing.stockPoolId),
             ),
             offers,
           );
@@ -293,7 +296,7 @@ export const orderService = {
     let replacedCoupons: string[] = [];
     let placed = false;
     try {
-      const closed = await this.closeHolds(organizationId, userId, {
+      const closed = await this.closeHolds(organizationId, customerId, {
         storeId,
         discountCode,
         automaticIds: quote.promotions.flatMap((promotion) =>
@@ -390,7 +393,7 @@ export const orderService = {
               id: orderId,
               storeId,
               number: await nextOrderNumber(tx, storeId),
-              userId,
+              customerId,
               locale,
               currency: pricing.currency,
               stripeSessionId: checkout.id,
@@ -457,7 +460,7 @@ export const orderService = {
 
   async closeHolds(
     organizationId: string,
-    userId: string,
+    customerId: string,
     {
       storeId,
       discountCode,
@@ -516,7 +519,7 @@ export const orderService = {
         .from(orderTable)
         .where(
           and(
-            replaceable(userId),
+            replaceable(customerId),
             or(eq(orderTable.storeId, storeId), ofCode, ofAutomatic),
           ),
         ),
@@ -615,7 +618,7 @@ export const orderService = {
           couponId: orderTable.stripeCouponId,
           currency: orderTable.currency,
           storeId: orderTable.storeId,
-          userId: orderTable.userId,
+          customerId: orderTable.customerId,
           discountCodeId: orderTable.discountCodeId,
         });
       if (!order) {
@@ -715,10 +718,47 @@ export const orderService = {
     );
   },
 
+  async placedBy({
+    organizationId,
+    storeId,
+    userId,
+    skip = 0,
+    take = 25,
+  }: OrderModel.shopperQuery & {
+    organizationId: string;
+    storeId: string;
+    userId: string;
+  }) {
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const customerId = await customerOf(tx, userId);
+        if (!customerId) {
+          return [];
+        }
+        const ids = await tx
+          .select({ id: orderTable.id })
+          .from(orderTable)
+          .where(
+            listFilter({ storeId, customerId, status: ["PAID", "REFUNDED"] }),
+          )
+          .orderBy(desc(orderTable.createdAt), desc(orderTable.id))
+          .offset(skip)
+          .limit(take);
+        const placed = await findMany(
+          ids.map(({ id }) => id),
+          tx,
+        );
+        return placed.map(forShopper);
+      },
+      SNAPSHOT,
+    );
+  },
+
   async facets({
     organizationId,
     q,
-    userId,
+    customerId,
     storeId,
     locationId,
     inventoryId,
@@ -746,7 +786,7 @@ export const orderService = {
       );
     const searched = listFilter({
       q,
-      userId,
+      customerId,
       storeId,
       locationId,
       inventoryId,

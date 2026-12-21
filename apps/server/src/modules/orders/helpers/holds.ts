@@ -13,20 +13,20 @@ import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
 import { now } from "./queries";
 
 export interface Holder {
+  customerId: string;
   storeId: string;
-  userId: string;
 }
 
-export const replaceable = (userId: string) =>
+export const replaceable = (customerId: string) =>
   sql`${and(
-    eq(orderTable.userId, userId),
+    eq(orderTable.customerId, customerId),
     eq(orderTable.status, "PENDING"),
     lt(orderTable.createdAt, sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`),
   )}`;
 
 export async function heldBy(
   tx: Pick<Tx, "select">,
-  { storeId, userId }: Holder,
+  { storeId, customerId }: Holder,
   stockPoolId: string,
 ) {
   const held = await tx
@@ -44,7 +44,7 @@ export async function heldBy(
     )
     .where(
       and(
-        replaceable(userId),
+        replaceable(customerId),
         eq(orderTable.storeId, storeId),
         inArray(
           fulfillmentTable.locationId,

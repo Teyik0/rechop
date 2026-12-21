@@ -33,7 +33,7 @@ export async function removeOrdered(
     )
     .as("ordered");
   await tx
-    .select({ userId: cartTable.userId })
+    .select({ customerId: cartTable.customerId })
     .from(cartTable)
     .where(ofCart(cartTable, cart))
     .for("no key update");

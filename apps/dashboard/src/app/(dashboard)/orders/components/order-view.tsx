@@ -27,6 +27,7 @@ import { ROW_LINK } from "../../../../components/row-link";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
+  customerName,
   formatCount,
   formatDateTime,
   formatPrice,
@@ -105,7 +106,7 @@ export function OrderView({ initial }: { initial: Order }) {
           {next.includes("REFUNDED") ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(order.totalAmount, order.currency)} to ${order.user.name || "the customer"}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(order.totalAmount, order.currency)} to ${order.customer.name || "the customer"}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
@@ -137,14 +138,20 @@ export function OrderView({ initial }: { initial: Order }) {
               <CardTitle>Customer</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
-              <span className="font-medium">{order.user.name}</span>
-              {order.user.email ? (
-                <Copyable value={order.user.email}>
+              <Link
+                className="truncate font-medium underline decoration-current/30 underline-offset-3 hover:decoration-current"
+                params={{ id: order.customer.id }}
+                to="/customers/:id"
+              >
+                {customerName(order.customer)}
+              </Link>
+              {order.customer.email ? (
+                <Copyable value={order.customer.email}>
                   <a
                     className="truncate underline decoration-current/30 underline-offset-3 hover:decoration-current"
-                    href={`mailto:${order.user.email}`}
+                    href={`mailto:${order.customer.email}`}
                   >
-                    {order.user.email}
+                    {order.customer.email}
                   </a>
                 </Copyable>
               ) : null}

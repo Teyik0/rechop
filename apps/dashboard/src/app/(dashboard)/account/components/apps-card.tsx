@@ -1,4 +1,4 @@
-import type * as UserModel from "@rechop/server/modules/users/model";
+import type * as AccountModel from "@rechop/server/modules/account/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,12 +30,12 @@ export const scopeLabels: Record<string, string> = {
   profile: "Profile",
 };
 
-export function AppsCard({ apps }: { apps: UserModel.appItem[] }) {
+export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
   const { refresh } = useRouter();
   const [pending, startTransition] = useTransition();
-  const [revoking, setRevoking] = useState<UserModel.appItem | null>(null);
+  const [revoking, setRevoking] = useState<AccountModel.appItem | null>(null);
 
-  const revoke = (app: UserModel.appItem) =>
+  const revoke = (app: AccountModel.appItem) =>
     startTransition(async () => {
       const { error } = await api.account
         .apps({ clientId: app.clientId })
