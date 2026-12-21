@@ -163,10 +163,15 @@ describe.concurrent("Payment account", () => {
         maxNetworkRetries: 5,
       },
     );
-    expect((await payments["payment-account"].get()).data).toEqual({
+    const toComplete = {
       status: "ACTION_REQUIRED",
       dueBy: new Date("2027-01-31T00:00:00.000Z"),
-    });
+    } as const;
+    expect((await payments["payment-account"].get()).data).toEqual(toComplete);
+    expect(
+      (await payments["payment-account"].get({ query: { refresh: true } }))
+        .data,
+    ).toEqual(toComplete);
 
     stripe.cardPayments.set(opened.stripeAccountId, "active");
     const updated = await sendStripeEvent({
