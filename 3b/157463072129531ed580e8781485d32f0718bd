@@ -1,0 +1,23 @@
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_74db66a75b1859::t_39f02ef0e9c1e0 55
+apps/server/tests/orders/fulfillments.test.ts
+  s_74db66a75b1859::t_218ad8bc3bb9c4 617,619-625
+apps/server/src/modules/orders/service.ts
+  s_74db66a75b1859::t_3b5b181936fb02 356-358
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b157463072129531ed580e8781485d32f0718bd",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

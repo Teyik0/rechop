@@ -1,0 +1,38 @@
+apps/server/src/modules/carts/helpers/patch.ts
+  s_74db66a75b1859::t_ea2ea69e4f4815 9-10,56,63-65,74,78,89,96-101,103,108,110,120,149-154,156-158,161-168
+  s_74db66a75b1859::t_38e426ed2b08a0 155,159-160,169-170
+  s_74db66a75b1859::t_ab4ba8184af4be 171
+apps/server/src/modules/carts/helpers/queries.ts
+  s_74db66a75b1859::t_c87e8544bd70a6 151,157-158
+apps/server/tests/tear/pack-cart.tear.ts
+  s_74db66a75b1859::t_2a7c35cdbc07b3 256-274,280-281,399
+  s_74db66a75b1859::t_f1d341455bed04 275-279,395-396,400-401
+apps/server/tests/carts/choices.test.ts
+  s_74db66a75b1859::t_38e426ed2b08a0 1104
+  s_74db66a75b1859::t_14e3c4507a53ac 1082-1103,1105-1128
+apps/storefront/src/components/add-to-cart.tsx
+  s_74db66a75b1859::t_79514f64a5d104 99
+  s_74db66a75b1859::t_aa5121f41808b8 95-98,100-102,114-125
+  s_74db66a75b1859::t_23d7c628f8821b 126
+apps/server/src/modules/carts/index.ts
+  s_74db66a75b1859::t_c5d57425910a7e 68
+apps/server/tests/carts/cart.test.ts
+  s_74db66a75b1859::t_38e426ed2b08a0 650,699
+  s_74db66a75b1859::t_bb9733b8ccf1fc 642-649,651-698,700-743
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab85aa455aea68017366da81dffe65664a9cab07",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

@@ -1,0 +1,85 @@
+apps/dashboard/src/app/(dashboard)/shipping/components/rate-dialog.tsx
+  s_74db66a75b1859::t_189e044dcce8e8 88-90
+apps/server/tests/pack-prices.test.ts
+  s_74db66a75b1859::t_d76153c354143a 463-465,467,491-494
+  s_74db66a75b1859::t_1425545cb91e63 460-462
+apps/server/tests/assortment.test.ts
+  s_74db66a75b1859::t_0f722ce2ab2591 97,142,150-152,239,268,294,303,312-314
+  s_74db66a75b1859::t_68c4768d9bbc9d 135-140,144-149,215-220,234-237,262-267,272-277,288-293,296-302,306-311,342-348,366-371,428-433,496-502,506-511,521-526,539-545,561-567,584-589,596-601,612-617,647-652
+apps/server/tests/cdn.test.ts
+  s_74db66a75b1859::t_f823b306feb688 196,205
+  s_74db66a75b1859::t_92c89281bb254e 146-149,199-201,204
+apps/server/tests/products/store-stock.test.ts
+  s_74db66a75b1859::t_4d489f5ce3fc04 476-479,516-519,646,648-651,653,656,658,660,662-663,676,678-681,683,687,807-810,875-878
+apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
+  s_74db66a75b1859::t_189e044dcce8e8 210
+apps/server/tests/mcp/tools.eval.ts
+  s_74db66a75b1859::t_568ca6f66e3dfd 343-347
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_74db66a75b1859::t_189e044dcce8e8 35
+apps/server/drizzle/20261221085853_store_version/snapshot.json
+  s_74db66a75b1859::t_12dce19697275d 1-47
+apps/server/tests/sites.test.ts
+  s_74db66a75b1859::t_253bfc2cf65391 118-120,208-213,227-240,245-250,320-323,326-329
+  s_74db66a75b1859::t_86ffee71846b51 115-117
+apps/server/tests/signup.test.ts
+  s_74db66a75b1859::t_42c6a893b7f187 370-373
+apps/server/drizzle/schema.ts
+  s_74db66a75b1859::t_cc62aab56ec3bb 1698
+apps/server/src/modules/stores/helpers/queries.ts
+  s_74db66a75b1859::t_15d2df02bef633 24
+apps/dashboard/src/app/(dashboard)/domains/components/store-sites.tsx
+  s_74db66a75b1859::t_189e044dcce8e8 85-88,147-150
+apps/server/src/modules/stores/model.ts
+  s_74db66a75b1859::t_15d2df02bef633 174-177
+apps/server/src/modules/mcp/instructions.ts
+  s_74db66a75b1859::t_568ca6f66e3dfd 24
+apps/server/tests/orders/shipping.test.ts
+  s_74db66a75b1859::t_f4de5cd81db5cc 291-292,294
+  s_74db66a75b1859::t_6dbb2fd1b442cd 72,100,283-290,523-530,532-533,548,551-566,584,591-596
+  s_74db66a75b1859::t_f823b306feb688 293
+apps/server/drizzle/20261221085853_store_version/migration.sql
+  s_74db66a75b1859::t_12dce19697275d 1
+apps/server/tests/products/pack-only.test.ts
+  s_74db66a75b1859::t_d76153c354143a 374-378
+apps/server/tests/store-prices.test.ts
+  s_74db66a75b1859::t_f566d4a4c5be0c 211-216,242-247,253-258,292-297,407-413,443-446,497-513,530-536,541-548,558-561,595-600,610-615,790-795,971-974,1004-1015,1034-1045,1057-1060,1074-1077,1091-1094,1169-1172,1218-1221,1266-1272,1287-1293,1314-1317
+  s_74db66a75b1859::t_662a144ee6d7d5 788
+  s_74db66a75b1859::t_bf0ae23bfea8e3 218-219,248-250,602,789,970,1090,1274
+apps/server/tests/locations.test.ts
+  s_74db66a75b1859::t_57041984d07494 195,387-392,1346-1350,1485-1487,1489-1490,1498-1505,1528-1531,1619-1623
+  s_74db66a75b1859::t_2000177538956d 1351-1353,1355
+  s_74db66a75b1859::t_fa02486563789e 1482-1484
+apps/server/tests/stores.test.ts
+  s_74db66a75b1859::t_c457b0906d87b1 236-289
+  s_74db66a75b1859::t_b93a7eed53bc31 169-174,180-186,193-199,225-230,297-300,319-324,495-500
+  s_74db66a75b1859::t_192f699062ebf1 290-291
+apps/server/src/modules/stores/index.ts
+  s_74db66a75b1859::t_15d2df02bef633 14,42,73,78,81,87-92
+apps/dashboard/src/app/(dashboard)/products/components/bulk-actions.tsx
+  s_74db66a75b1859::t_189e044dcce8e8 69,74-77,80-85,102
+apps/server/src/modules/stores/helpers/prices.ts
+  s_74db66a75b1859::t_9f5218a5173798 12,27,41,66,81-95
+apps/server/src/modules/stores/helpers/writes.ts
+  s_74db66a75b1859::t_447258b69e0171 4,10,14-30
+apps/server/src/modules/stores/service.ts
+  s_74db66a75b1859::t_9de9228060fb90 9,19,36,63,115,117-118,124-131,133,194-205
+apps/server/tests/orders/discount-stores.test.ts
+  s_74db66a75b1859::t_7e53c86279efbe 58,68,443-450,461-468
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b9b81383746a759dab83787fa22d9ec0d85a8e12",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

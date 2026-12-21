@@ -1,0 +1,23 @@
+apps/server/src/modules/orders/helpers/cancelled.ts
+  s_d2b00e285c1ff3::t_a4b2ecd7a79b6a 1-50
+apps/server/src/modules/orders/service.ts
+  s_d2b00e285c1ff3::t_6d84b67eb4ad89 21,40,652-665,669-678
+apps/server/tests/tear/order-hold-races.tear.ts
+  s_d2b00e285c1ff3::t_8de3aa0f0a445b 31,820-829
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "46006164dc9b797ec5e51fc7a1a84ce161457512",
+  "prompts": {},
+  "sessions": {
+    "s_d2b00e285c1ff3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7d60f61cffejrbrqMOBjZaxf2",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
