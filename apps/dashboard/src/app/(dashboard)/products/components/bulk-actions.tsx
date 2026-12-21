@@ -39,17 +39,18 @@ function announceAssortment(
 ) {
   const moved = products.filter((product) => product.carried !== carried);
   const unpriced = moved.filter(({ priceMin }) => priceMin === null).length;
+  const count = `${moved.length} ${moved.length === 1 ? "product" : "products"}`;
   if (!moved.length) {
     toast.info(
       `Every selected product is already ${carried ? "in" : "out of"} the store.`,
     );
   } else if (carried && unpriced) {
     toast.warning(
-      `${moved.length} products added to the store. ${unpriced} of them have no price in it, so it does not sell them yet.`,
+      `${count} added to the store. ${unpriced} of them have no price in it, so it does not sell them yet.`,
     );
   } else {
     toast.success(
-      `${moved.length} products ${carried ? "added to" : "removed from"} the store.`,
+      `${count} ${carried ? "added to" : "removed from"} the store.`,
     );
   }
 }

@@ -1,5 +1,6 @@
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
+import { useQuery } from "@teyik0/furin/client";
 import type { ComponentProps } from "react";
 
 import { Page } from "../../../components/page";
@@ -103,13 +104,17 @@ function ProductsList({
   counted,
   listed,
   stale,
-  store,
-  stores,
+  store: loadedStore,
+  stores: loadedStores,
 }: Pick<ComponentProps<typeof ProductsToolbar>, "categories" | "stores"> &
   Pick<ComponentProps<typeof ProductsTable>, "stale" | "store"> & {
     counted: ProductModel.facetsQuery;
     listed: ProductsQuery;
   }) {
+  const { data: live } = useQuery(api.stores.get.live());
+  const stores = live ?? loadedStores;
+  const store =
+    live?.find(({ id }) => id === loadedStore?.id) ?? loadedStore;
   const { facets, failed, loading, stalled } = useFacets(counted);
   return (
     <>

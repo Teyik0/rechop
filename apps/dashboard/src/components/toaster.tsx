@@ -22,6 +22,7 @@ export function Toaster() {
 }
 
 interface Problem {
+  code?: string;
   detail?: string;
   details?: {
     problems?: { detail: string }[];
@@ -30,7 +31,10 @@ interface Problem {
   title?: string;
 }
 
-export const problemLines = ({ detail, details, title }: Problem) =>
+export const problemLines = ({ code, detail, details, title }: Problem) =>
+  (code === "VERSION_CONFLICT"
+    ? ["Someone changed this in the meantime. Reload the page and try again."]
+    : undefined) ??
   details?.problems?.map((problem) => problem.detail) ??
   details?.subErrors?.map((sub) => sub.message) ?? [
     detail ?? title ?? "Something went wrong. Try again.",
