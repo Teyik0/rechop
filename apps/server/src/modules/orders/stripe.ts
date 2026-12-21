@@ -120,11 +120,15 @@ export async function isFullyRefunded(chargeId: string) {
   return refunded;
 }
 
-export async function refundStripePayment(paymentIntentId: string) {
+export async function refundStripePayment(
+  paymentIntentId: string,
+  idempotencyKey?: string,
+) {
   try {
-    const { status } = await stripeClient.refunds.create({
-      payment_intent: paymentIntentId,
-    });
+    const { status } = await stripeClient.refunds.create(
+      { payment_intent: paymentIntentId },
+      idempotencyKey ? { idempotencyKey } : undefined,
+    );
     return status;
   } catch (error) {
     if (

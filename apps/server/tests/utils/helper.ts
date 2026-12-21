@@ -2,7 +2,7 @@ import { expect, spyOn } from "bun:test";
 import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
 import type * as CartModel from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
@@ -1559,7 +1559,7 @@ export const sendStripeEvent = async (
             payload,
             secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
           }),
-        ...(ip && { "x-forwarded-for": ip }),
+        ...(ip && { [EDGE_IP_HEADER]: ip }),
       },
       body: payload,
     }),

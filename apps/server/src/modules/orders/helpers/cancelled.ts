@@ -11,8 +11,15 @@ export async function refundCancelledPayment(
   id: string,
   stripePaymentIntentId: string,
 ) {
-  const claimed = await withTenant(organizationId, async (tx) => {
-    const [row] = await tx
+  const refunded = await refundStripePayment(
+    stripePaymentIntentId,
+    `cancelled-${id}`,
+  );
+  if (refunded !== "succeeded" && refunded !== "pending") {
+    return new RefundFailed();
+  }
+  await withTenant(organizationId, (tx) =>
+    tx
       .update(orderTable)
       .set({ stripePaymentIntentId })
       .where(
@@ -22,29 +29,7 @@ export async function refundCancelledPayment(
           eq(orderTable.status, "CANCELLED"),
           isNull(orderTable.stripePaymentIntentId),
         ),
-      )
-      .returning({ id: orderTable.id });
-    return Boolean(row);
-  });
-  if (!claimed) {
-    return;
-  }
-  const refunded = await refundStripePayment(stripePaymentIntentId);
-  if (refunded === "succeeded" || refunded === "pending") {
-    return;
-  }
-  await withTenant(organizationId, (tx) =>
-    tx
-      .update(orderTable)
-      .set({ stripePaymentIntentId: null })
-      .where(
-        and(
-          eq(orderTable.id, id),
-          eq(orderTable.status, "CANCELLED"),
-          eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
-        ),
       ),
   );
-  return new RefundFailed();
+  return null;
 }
-

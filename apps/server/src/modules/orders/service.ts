@@ -666,7 +666,11 @@ export const orderService = {
       }
       return new PaymentAmountMismatch();
     }
-    if (order.status === "CANCELLED" && stripePaymentIntentId) {
+    if (
+      order.status === "CANCELLED" &&
+      stripePaymentIntentId &&
+      !order.stripePaymentIntentId
+    ) {
       return (
         (await refundCancelledPayment(
           organizationId,
