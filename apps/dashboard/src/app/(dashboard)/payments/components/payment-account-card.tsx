@@ -64,7 +64,7 @@ export function PaymentAccountCard({
       }
       description={`Customers pay by card on Stripe, straight to your own Stripe account, shared by all your stores. Rechop takes ${FEE_PERCENT} of each paid order, and Stripe its own fees.`}
       footer={
-        account?.dueBy && account.status !== "ACTIVE" ? (
+        account?.dueBy ? (
           <span>
             Due by {formatDate(account.dueBy)}, before Stripe stops payments.
           </span>

@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { withTenant } from "@rechop/server/lib/db";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 
 import {
   memberTable,
@@ -29,11 +29,22 @@ export const DISCONNECTED: AccountState = {
   dueBy: null,
 };
 
+const holdAccount = async (tx: Tx) =>
+  await tx
+    .select({
+      held: sql`pg_advisory_xact_lock(hashtextextended('payment-account:' || ${organizationTable.id}, 0))`,
+    })
+    .from(organizationTable)
+    .where(
+      eq(organizationTable.id, sql`current_setting('app.organization_id')`),
+    );
+
 export async function syncPaymentAccount(
   tx: Tx,
   stripeAccountId: string,
   { status, dueBy }: AccountState,
 ) {
+  await holdAccount(tx);
   await tx
     .insert(paymentAccountTable)
     .values({ id: Bun.randomUUIDv7(), stripeAccountId, status, dueBy })
@@ -70,6 +81,15 @@ export const ownAccount = async (tx: Tx) =>
     columns: { id: true, stripeAccountId: true, status: true, dueBy: true },
   });
 
+export async function stillActive(tx: Tx, id: string) {
+  const [account] = await tx
+    .select({ status: paymentAccountTable.status })
+    .from(paymentAccountTable)
+    .where(eq(paymentAccountTable.id, id))
+    .for("share");
+  return account?.status === "ACTIVE";
+}
+
 export async function orderAccount(tx: Tx, orderId: string) {
   const [account] = await tx
     .select({
@@ -90,10 +110,11 @@ export async function refreshPaymentAccount(
   organizationId: string,
   stripeAccountId: string,
 ) {
-  const state = stateOf(await readStripeAccount(stripeAccountId));
-  await withTenant(organizationId, (tx) =>
-    syncPaymentAccount(tx, stripeAccountId, state),
-  );
+  await withTenant(organizationId, async (tx) => {
+    await holdAccount(tx);
+    const state = stateOf(await readStripeAccount(stripeAccountId));
+    await syncPaymentAccount(tx, stripeAccountId, state);
+  });
 }
 
 export const shownAccount = ({

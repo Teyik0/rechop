@@ -1066,12 +1066,29 @@ export const createTestVariant = async (
 ) => {
   const [product] = await createTestProducts(testDb, 1, status);
   expectDefined(product);
-  return await insertVariant(testDb.db, {
+  const variant = await insertVariant(testDb.db, {
     productId: product.id,
     price,
     stock,
     lowStockAt,
     sku: crypto.randomUUID(),
+  });
+  return { ...variant, productName: product.name };
+};
+
+export const meetAtStripe = (
+  beforeCreate: Map<string, () => Promise<unknown>>,
+  productName: string,
+  count: number,
+) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let arrived = 0;
+  beforeCreate.set(productName, () => {
+    arrived += 1;
+    if (arrived === count) {
+      resolve();
+    }
+    return promise;
   });
 };
 

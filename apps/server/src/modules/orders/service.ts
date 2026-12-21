@@ -11,7 +11,6 @@ import type Stripe from "stripe";
 
 import {
   discountCodeTable,
-  orderDiscountTable,
   orderTable,
   paymentAccountTable,
   productVariantTable,
@@ -32,7 +31,11 @@ import {
   PaymentsNotReady,
 } from "../payments/errors";
 import type { Payee } from "../payments/helpers/account";
-import { orderAccount, ownAccount } from "../payments/helpers/account";
+import {
+  orderAccount,
+  ownAccount,
+  stillActive,
+} from "../payments/helpers/account";
 import type { StorePricing } from "../price-lists/model";
 import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
@@ -96,6 +99,7 @@ import {
   find,
   findMany,
   forShopper,
+  insertGiven,
   listConditions,
   listFilter,
   now,
@@ -161,7 +165,14 @@ export const orderService = {
           return refused;
         }
         const own = await ownAccount(tx);
-        return own?.status === "ACTIVE" ? own : new PaymentsNotReady();
+        if (own?.status !== "ACTIVE") {
+          return new PaymentsNotReady();
+        }
+        const standing = await tx
+          .select({ id: orderTable.id })
+          .from(orderTable)
+          .where(replaceable({ customerId, storeId }));
+        return { ...own, standing: standing.map(({ id }) => id) };
       },
       SNAPSHOT,
     );
@@ -301,11 +312,12 @@ export const orderService = {
     let replacedCoupons: string[] = [];
     let placed = false;
     try {
-      const { closed, paid } = await this.closeHolds(organizationId, {
-        customerId,
-        storeId,
-      });
-      if (paid) {
+      const { closed, inProgress } = await this.closeHolds(
+        organizationId,
+        { customerId, storeId },
+        account.standing,
+      );
+      if (inProgress) {
         return new CheckoutInProgress();
       }
       const result = await settle(() =>
@@ -313,6 +325,9 @@ export const orderService = {
           [CheckoutInProgress, DiscountExhausted, DiscountHeld],
           withTenant(organizationId, async (tx) => {
             const replaced = await lockReplaced(tx, closed);
+            if (!(await stillActive(tx, account.id))) {
+              return new PaymentsNotReady();
+            }
             const pricing = await shippedPricing(
               tx,
               storeId,
@@ -412,20 +427,7 @@ export const orderService = {
               applicationFeeAmount,
               shippingAddress,
             });
-            const given = cart.promotions.filter(
-              (promotion) => promotion.status === "applied",
-            );
-            if (given.length) {
-              await tx.insert(orderDiscountTable).values(
-                given.map(({ discountId, name, amount, shippingAmount }) => ({
-                  orderId,
-                  discountId,
-                  name,
-                  amount,
-                  shippingAmount,
-                })),
-              );
-            }
+            await insertGiven(tx, orderId, cart.promotions);
             await insertOrderRows(tx, {
               ...rows,
               ...splitParcels(
@@ -467,7 +469,11 @@ export const orderService = {
     }
   },
 
-  async closeHolds(organizationId: string, { customerId, storeId }: Holder) {
+  async closeHolds(
+    organizationId: string,
+    { customerId, storeId }: Holder,
+    standing: string[],
+  ) {
     const held = await withTenant(organizationId, (tx) =>
       tx
         .select({
@@ -483,6 +489,9 @@ export const orderService = {
         )
         .where(replaceable({ customerId, storeId })),
     );
+    if (held.some(({ id }) => !standing.includes(id))) {
+      return { closed: [], inProgress: true };
+    }
     const outcomes = await Promise.all(
       held.map(async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
         const payee = { organizationId, paymentAccountId, stripeAccountId };
@@ -503,7 +512,7 @@ export const orderService = {
     );
     return {
       closed: outcomes.flatMap(({ closed }) => closed),
-      paid: outcomes.some(({ paid }) => paid),
+      inProgress: outcomes.some(({ paid }) => paid),
     };
   },
 

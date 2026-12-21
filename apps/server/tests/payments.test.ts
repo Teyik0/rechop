@@ -64,8 +64,9 @@ const merchantProduct = async (cookie: string) => {
   });
   expect(refused).toBeNull();
   expectDefined(category);
+  const name = `cumin ${randomLowerString(8)}`;
   const { data, error } = await treaty(productsRouter, headers).products.post({
-    translations: translated(`cumin ${randomLowerString(8)}`),
+    translations: translated(name),
     status: "PUBLISHED",
     categoryId: category.id,
     ...ownStock([
@@ -84,7 +85,7 @@ const merchantProduct = async (cookie: string) => {
   expectDefined(variant);
   const host = `${shop.handle}.example.com`;
   await serveDomains(testDb, shop.id, { add: [host] });
-  return { shop, origin: originOf(host), variantId: variant.id };
+  return { shop, origin: originOf(host), variantId: variant.id, name };
 };
 
 const joinTeam = async (organizationId: string, role: "owner" | "member") => {
@@ -333,6 +334,35 @@ describe.concurrent("Payment account", () => {
     });
   });
 
+  test("an account disconnected while a checkout opens its Stripe page refuses that checkout", async () => {
+    const { cookie, organizationId } = await merchant();
+    const { shop, origin, variantId, name } = await merchantProduct(cookie);
+    const stripeAccount = await openPayments(testDb, {
+      cookie,
+      organizationId,
+    });
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    stripe.beforeCreate.set(name, async () => {
+      const { status } = await sendStripeEvent({
+        type: "account.application.deauthorized",
+        account: stripeAccount,
+        object: { object: "application", id: "ca_rechop" },
+      });
+      expect(status).toBe(200);
+    });
+    const { error } = await buyer.order({
+      items: [{ variantId, quantity: 1 }],
+      shippingAddress,
+    });
+    expect(error?.status).toBe(409);
+    expect(error?.value).toMatchObject({ code: "PAYMENTS_NOT_READY" });
+    expect(
+      await testDb.db.query.order.findMany({ where: { storeId: shop.id } }),
+    ).toEqual([]);
+    expect(await stockOf(testDb, variantId)).toBe(1);
+  });
+
   test("an event sent from one merchant's account never touches another merchant's order", async () => {
     const [ours, theirs] = await Promise.all([merchant(), merchant()]);
     const { variantId } = await merchantProduct(ours.cookie);
@@ -431,19 +461,33 @@ describe.concurrent("One unpaid order per customer and store", () => {
     expect(await stockOf(testDb, variant.id)).toBe(4);
   });
 
-  test("two checkouts at once leave one order, and close the other's Stripe page", async () => {
+  test("a checkout that overlaps another is refused, even when the other ends first, and leaves that one open", async () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     const shopper = await filledShopper(variant.id);
-    const both = await Promise.all([
+    const arrived = Promise.withResolvers<void>();
+    const firstDone = Promise.withResolvers<void>();
+    let calls = 0;
+    stripe.beforeCreate.set(variant.productName, () => {
+      calls += 1;
+      if (calls === 1) {
+        return arrived.promise;
+      }
+      arrived.resolve();
+      return firstDone.promise;
+    });
+    const replies = [
       shopper.checkout.post({ shippingAddress }, query),
       shopper.checkout.post({ shippingAddress }, query),
-    ]);
-    const placed = both.filter(({ data }) => data);
-    expect(placed.length).toBeGreaterThanOrEqual(1);
-    for (const { error } of both.filter((reply) => reply.error)) {
-      expect(error?.status).toBe(409);
-      expect(error?.value).toMatchObject({ code: "CHECKOUT_IN_PROGRESS" });
-    }
+    ];
+    await Promise.race(replies);
+    firstDone.resolve();
+    const both = await Promise.all(replies);
+    const placed = both.flatMap(({ data }) => (data ? [data.order.id] : []));
+    expect(placed).toHaveLength(1);
+    expect(both.map(({ error }) => error?.value)).toContainEqual(
+      expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+    );
+    expect(await Promise.all(placed.map(statusOf))).toEqual(["PENDING"]);
     const user = await testDb.db.query.user.findFirst({
       columns: { email: true },
       where: { id: shopper.userId },

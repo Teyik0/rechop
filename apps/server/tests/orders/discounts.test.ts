@@ -36,6 +36,7 @@ import {
   FR_SHIPPING,
   insertVariant,
   LOCALE,
+  meetAtStripe,
   mockStripe,
   named,
   payOrder,
@@ -50,6 +51,8 @@ import {
   waitFor,
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
+
+const OVERLAPPING = /^(?:DISCOUNT_HELD|CHECKOUT_IN_PROGRESS)$/u;
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
 const admin = treaty(discountRouter, member);
@@ -955,16 +958,21 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const item = { variantId: variant.id, quantity: 1 };
     await fill(shopper, discount.code, item);
+    meetAtStripe(stripe.beforeCreate, variant.productName, 4);
     const outcomes = await Promise.all(
       Array.from({ length: 4 }, () => payCart(shopper)),
     );
+    stripe.beforeCreate.delete(variant.productName);
     const held = outcomes.flatMap((outcome) =>
       outcome.data ? [outcome.data.order] : [],
     );
     expect(held).toHaveLength(1);
-    expect(outcomes.filter(({ error }) => error)).toMatchObject(
-      Array.from({ length: 3 }, () => refused("DISCOUNT_HELD")),
-    );
+    for (const { error } of outcomes.filter((outcome) => outcome.error)) {
+      expect(error?.status).toBe(409);
+      expect(error?.value).toMatchObject({
+        code: expect.stringMatching(OVERLAPPING),
+      });
+    }
     await placed(otherShopper, discount.code, item);
     const [first] = held;
     expectDefined(first);

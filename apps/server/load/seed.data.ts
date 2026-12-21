@@ -696,7 +696,13 @@ async function seedPaymentAccount(tx: Tx, organizationId: string) {
 const readPaymentAccountId = async (tx: Tx) => {
   const [account] = await tx
     .select({ id: paymentAccountTable.id })
-    .from(paymentAccountTable);
+    .from(paymentAccountTable)
+    .where(
+      eq(
+        paymentAccountTable.organizationId,
+        sql`current_setting('app.organization_id')`,
+      ),
+    );
   if (!account) {
     throw new Error("The Spice World payment account is missing.");
   }
