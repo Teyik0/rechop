@@ -1,0 +1,39 @@
+apps/server/tests/tear/price-lists.tear.ts
+  s_74db66a75b1859::t_71c633cf312514 22,168,295,356-357
+apps/server/tests/tear/README.md
+  s_74db66a75b1859::t_71c633cf312514 11
+apps/server/tests/tear/locations.tear.ts
+  s_74db66a75b1859::t_71c633cf312514 205-209,214,249
+apps/server/tests/tear/pack-cart.tear.ts
+  s_74db66a75b1859::t_9e4b25f54a5074 394,396
+  s_74db66a75b1859::t_042e6d6ec65285 365,377-378
+  s_74db66a75b1859::t_71c633cf312514 387-388
+apps/server/tests/tear/inventory-states.tear.ts
+  s_74db66a75b1859::t_71c633cf312514 278-282
+apps/server/tests/tear/isolation.tear.ts
+  s_74db66a75b1859::t_9e4b25f54a5074 361,364,373-377,388,391
+apps/server/tests/tear/harness.ts
+  s_74db66a75b1859::t_71c633cf312514 4,43-51,54,56-61
+apps/server/tests/tear/inventory-levels.tear.ts
+  s_74db66a75b1859::t_71c633cf312514 245-249
+apps/server/tests/tear/checkout.tear.ts
+  s_74db66a75b1859::t_a4abfc0fb4e700 281,312-314,333
+  s_74db66a75b1859::t_71c633cf312514 310
+  s_74db66a75b1859::t_9e4b25f54a5074 183,303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "99462e0faa587de83ac62357df03bad8fb2e6b00",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
