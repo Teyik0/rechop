@@ -1,6 +1,7 @@
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { weekLines } from "@rechop/server/modules/locations/opening-hours";
 import { useMinute } from "@rechop/ui/hooks/use-minute";
+import { Fragment } from "react";
 
 import { countryName } from "../lib/format";
 import {
@@ -35,13 +36,13 @@ export function OpeningHours({ locations }: { locations: Location[] }) {
 
 const Ranges = ({ ranges }: { ranges: LocationModel.range[] }) =>
   ranges.length
-    ? ranges.map(({ opens, closes }) => (
-        <span
-          className="inline-block whitespace-nowrap not-last:mr-4"
-          key={opens}
-        >
-          {formatTime(opens)} – {formatTime(closes)}
-        </span>
+    ? ranges.map(({ opens, closes }, index) => (
+        <Fragment key={opens}>
+          {index ? ", " : ""}
+          <span className="whitespace-nowrap">
+            {formatTime(opens)} – {formatTime(closes)}
+          </span>
+        </Fragment>
       ))
     : m.common_hours_closed();
 

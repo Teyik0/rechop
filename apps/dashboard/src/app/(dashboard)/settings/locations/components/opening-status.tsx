@@ -5,6 +5,7 @@ import {
   openState,
   weekLines,
 } from "@rechop/server/modules/locations/opening-hours";
+import { Fragment } from "react";
 
 import { formatDay } from "../../../../../lib/format";
 import type { LocationDraft } from "./location-draft";
@@ -14,13 +15,13 @@ const timeOf = (time: string) => (time === "24:00" ? "midnight" : time);
 
 const Ranges = ({ ranges }: { ranges: LocationModel.range[] }) =>
   ranges.length
-    ? ranges.map(({ opens, closes }) => (
-        <span
-          className="inline-block whitespace-nowrap not-last:mr-3"
-          key={opens}
-        >
-          {timeOf(opens)} – {timeOf(closes)}
-        </span>
+    ? ranges.map(({ opens, closes }, index) => (
+        <Fragment key={opens}>
+          {index ? ", " : ""}
+          <span className="whitespace-nowrap">
+            {timeOf(opens)} – {timeOf(closes)}
+          </span>
+        </Fragment>
       ))
     : "Closed";
 

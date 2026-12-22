@@ -22,13 +22,15 @@ import {
   focusFirstError,
   submitOnce,
   useAppForm,
+  useSelector,
   validateOnSubmitThenChange,
 } from "@rechop/ui/components/form";
 import { Switch } from "@rechop/ui/components/switch";
 import { useMinute } from "@rechop/ui/hooks/use-minute";
-import { useNavigate } from "@teyik0/furin/link";
+import { useQuery } from "@teyik0/furin/client";
+import { useRouter } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../../components/chat";
@@ -132,7 +134,8 @@ export function LocationEditor({
 }: {
   initial: LocationModel.locationResult;
 }) {
-  const navigate = useNavigate();
+  const { navigate, refresh } = useRouter();
+  const { data: locations } = useQuery(api.locations.get.live());
   const now = useMinute();
   const [saved, setSaved] = useState(initial);
   const place = api.locations({ locationId: saved.id });
@@ -155,8 +158,21 @@ export function LocationEditor({
       setSaved(data);
       formApi.reset(draftOf(data));
       toast.success("Location saved.");
+      await refresh();
     },
   });
+
+  const latest = locations?.find(({ id }) => id === saved.id);
+  const untouched = useSelector(
+    form.store,
+    ({ isDefaultValue }) => isDefaultValue,
+  );
+  useEffect(() => {
+    if (untouched && latest && latest.version > saved.version) {
+      setSaved(latest);
+      form.reset(draftOf(latest));
+    }
+  }, [form, latest, saved, untouched]);
 
   const toForm = useCallback(
     (fields: Partial<LocationForm>) => ({

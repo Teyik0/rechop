@@ -88,7 +88,6 @@ export const locationRouter = new Elysia({
       });
       if (!(outcome instanceof Error)) {
         invalidate("/locations");
-        invalidate("/locations/:locationId");
         invalidate("/inventories/:id/levels");
         invalidate("/orders/:id");
       }
