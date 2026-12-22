@@ -375,7 +375,7 @@ describe("server", () => {
       await $`systemctl show --property=ControlGroup --value ${unit}`.text()
     ).trim();
     const [address] = (await $`hostname -I`.text()).split(" ");
-    const connect = `timeout 5 bash -c '</dev/tcp/${address}/5432'`;
+    const connect = `timeout 2 bash -c '</dev/tcp/${address}/5432'`;
     const run = (script: string) => $`sh -c ${script}`.quiet().nothrow();
     expect((await run(connect)).exitCode).toBe(0);
     const inside = await run(
