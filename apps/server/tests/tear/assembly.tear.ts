@@ -20,26 +20,13 @@ import {
   readDrifts,
 } from "./invariants";
 import type { Round } from "./rounds";
-import { newRound, roundOf, startRound } from "./rounds";
+import { newRound, roundOf, startRound, watchOverlap } from "./rounds";
 
 const { sentSlots, shippingAddress } = await import("../utils/helper");
 
 const STOCK = { spice: 3, box: 2 };
 const ITEMS = ["spice", "box"] as const;
 const LATER = [0, 6, 15];
-const watch = () => {
-  const calls = { open: 0, sent: 0 };
-  return async <T>(send: () => PromiseLike<T>, after = 0) => {
-    await Bun.sleep(after);
-    const met = calls.open > 0;
-    calls.sent += 1;
-    calls.open += 1;
-    const { sent } = calls;
-    const done = await send();
-    calls.open -= 1;
-    return { done, raced: met || calls.sent !== sent };
-  };
-};
 type Act = { after?: number } & (
   | { op: "sale"; buyer: number; short: boolean }
   | { op: "cancel"; orderId: string; short: false }
@@ -101,7 +88,7 @@ const openPack = async () => {
   await Promise.all(buyers.map((buyer) => fillCart(buyer, items)));
   const stocks = { spice, box: box.data.id };
   const baseline = await driftBaseline();
-  return { api, baseline, buyers, pack, shop, stocks, watched: watch() };
+  return { api, baseline, buyers, pack, shop, stocks, watched: watchOverlap() };
 };
 type App = Awaited<ReturnType<typeof openPack>>;
 

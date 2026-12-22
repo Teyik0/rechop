@@ -28,25 +28,12 @@ import {
 } from "./invariants";
 import { payWebhook } from "./orders";
 import type { Round } from "./rounds";
-import { newRound, roundOf, startRound } from "./rounds";
+import { newRound, roundOf, startRound, watchOverlap } from "./rounds";
 
 const { shippingAddress } = await import("../utils/helper");
 
 const SHORT = { status: 409, code: "INSUFFICIENT_STOCK" };
 const LATER = [0, 3, 6, 10, 20];
-const watch = () => {
-  const calls = { open: 0, sent: 0 };
-  return async <T>(send: () => PromiseLike<T>, after = 0) => {
-    await Bun.sleep(after);
-    const met = calls.open > 0;
-    calls.sent += 1;
-    calls.open += 1;
-    const { sent } = calls;
-    const done = await send();
-    calls.open -= 1;
-    return { done, raced: met || calls.sent !== sent };
-  };
-};
 type Act = { after?: number; short: boolean } & (
   | { op: "adjust"; at: string; delta: 1 | -1 }
   | { op: "count"; at: string; count: number }
@@ -98,7 +85,7 @@ const openStock = async () => {
   }
   await Promise.all(data.map(payWebhook));
   const baseline = await driftBaseline();
-  const [locations, watched] = [[main, far], watch()];
+  const [locations, watched] = [[main, far], watchOverlap()];
   return { api, baseline, buyers, inventoryId, locations, shop, watched };
 };
 type App = Awaited<ReturnType<typeof openStock>>;

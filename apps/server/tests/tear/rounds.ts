@@ -66,3 +66,20 @@ export const assertWrite = <Op extends string>(
     JSON.stringify(r),
   );
 };
+
+export const watchOverlap = () => {
+  const calls = { open: 0, sent: 0 };
+  return async <T>(send: () => PromiseLike<T>, after = 0) => {
+    await Bun.sleep(after);
+    const met = calls.open > 0;
+    calls.sent += 1;
+    calls.open += 1;
+    const { sent } = calls;
+    try {
+      const done = await send();
+      return { done, raced: met || calls.sent !== sent };
+    } finally {
+      calls.open -= 1;
+    }
+  };
+};

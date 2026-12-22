@@ -37,6 +37,8 @@ see the server's errors.
   `startRound(w, before)` in `act`, `w.state.round.replies.push(r)` in `reply`, and in `check`
   `roundOf(w)` gives `{ before, replies, of(...ops) }`, empty when the step sent nothing. For writes
   with a version, `replyOf(op, done, version, sent)` and `assertWrite(reply, refusals)`.
+  `watchOverlap()` sends a call, after a few milliseconds if asked, and tells whether another one
+  was open at the same time.
 - `orders.ts`: what happens at Stripe. `payWebhook` and `expireWebhook` end the session if it is
   open, send its event and return the status, or null when Stripe would send nothing;
   `customerPays` pays, or sends the expired event when the app closed the session first.
