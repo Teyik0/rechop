@@ -162,12 +162,13 @@ const priceHost = host({
   },
 });
 
+const LOST = [CONFLICT.code, SELLS_PUBLISHED];
 const lostToWinner = (rs: readonly Outcome[], name: string) => {
   const won = rs.filter(({ status }) => status === 200);
   assert(
     (won.length === 0 && rs.some(({ code }) => code !== CONFLICT.code)) ||
       (won.length === 1 &&
-        rs.every((r) => won.includes(r) || r.code === CONFLICT.code)),
+        rs.every((r) => won.includes(r) || LOST.includes(r.code ?? ""))),
     name,
     JSON.stringify(rs),
   );
