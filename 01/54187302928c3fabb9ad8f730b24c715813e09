@@ -1,0 +1,59 @@
+apps/dashboard/src/app/(dashboard)/settings/locations/[id]/page.tsx
+  s_6a5132a9b75120::t_a031f0b68e98ea 13,26-29
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-chat-form.ts
+  s_6a5132a9b75120::t_4a854de329a111 56
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_6a5132a9b75120::t_c35894291071a5 7-11,179-184
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_6a5132a9b75120::t_90d8bb5c418adb 36,107-120,148-150,177-182,184-200,202-205,208,210-214,217,219-221,224-245,247-263,266,268,270-282,284-303,305-334,336-384,387-388
+apps/dashboard/src/app/(dashboard)/settings/locations/components/opening-status.tsx
+  s_6a5132a9b75120::t_c5bbff2ba43d8e 15-25,41-44,101-103,130-132,144
+apps/server/drizzle/20261222214957_opening_hours/migration.sql
+  s_6a5132a9b75120::t_c9a97c8116bc8d 17
+apps/server/drizzle/20261222214957_opening_hours/snapshot.json
+  s_6a5132a9b75120::t_38ea0ab8bab358 5,66-83,282-297
+apps/server/drizzle/schema.ts
+  s_6a5132a9b75120::t_c83f4ce610e524 857
+apps/server/src/modules/locations/helpers/opening.ts
+  s_6a5132a9b75120::t_7ac1765e219d39 127-135,144,146-154,164,184-189
+apps/server/src/modules/locations/helpers/pools.ts
+  s_6a5132a9b75120::t_ecc7bc679514d0 26
+apps/server/src/modules/locations/index.ts
+  s_6a5132a9b75120::t_fd8bb22d163257 8,31,74,79,82,86,91
+apps/server/src/modules/locations/model.ts
+  s_6a5132a9b75120::t_a8084598049827 103-107,110,116-120,155-158
+apps/server/src/modules/locations/opening-hours.ts
+  s_6a5132a9b75120::t_f29ec0c01d5a52 52-64,72-76
+apps/server/src/modules/locations/service.ts
+  s_6a5132a9b75120::t_48f269932ad9ff 11,13,96,99-100,105,107,115,118-121,138
+apps/server/src/modules/mcp/instructions.ts
+  s_6a5132a9b75120::t_675c03669f91d2 28
+apps/server/tests/locations.test.ts
+  s_6a5132a9b75120::t_3b74460f77f09a 364-369,439,443-448
+apps/server/tests/opening-hours.test.ts
+  s_6a5132a9b75120::t_cac978a50faee7 89-99,112,178,217,226-227,229-232,241-243,245-248,252-269,308-321,387-399,405-408,416,418-433,437-449,502-523
+apps/storefront/messages/en/common.json
+  s_6a5132a9b75120::t_48231bf2a675f7 21
+apps/storefront/messages/fr/common.json
+  s_6a5132a9b75120::t_cba8e04dafa346 21
+apps/storefront/src/components/opening-hours.tsx
+  s_6a5132a9b75120::t_328bc556028e78 9,36-47,92-94,106
+apps/storefront/src/lib/opening-hours.ts
+  s_6a5132a9b75120::t_1186bc6594d474 27-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0154187302928c3fabb9ad8f730b24c715813e09",
+  "prompts": {},
+  "sessions": {
+    "s_6a5132a9b75120": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1dba75fa-0d17-4135-8e7b-e0114fdb0139",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
