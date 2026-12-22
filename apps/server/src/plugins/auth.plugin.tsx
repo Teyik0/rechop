@@ -944,6 +944,7 @@ async function handleStripeEvent(event: Stripe.Event) {
       break;
     }
     case "refund.created":
+    case "refund.failed":
     case "refund.updated": {
       const { charge, payment_intent, status } = event.data.object;
       if (status === "failed") {

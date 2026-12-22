@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import { stripeClient } from "@rechop/server/lib/stripe";
 import type { OrderStatus } from "@rechop/server/modules/orders/model";
 import * as authPlugin from "@rechop/server/plugins/auth.plugin";
+import { log } from "evlog";
 
 import { testDb } from "../setup";
 import {
@@ -219,7 +220,13 @@ describe.concurrent("Stripe webhook", () => {
     });
     expect(await send("refund.created", refundOf(order, "pending"))).toBe(200);
     await expectOrder(order.id, { status: "PAID" });
-    expect(await send("refund.updated", refundOf(order, "failed"))).toBe(200);
+    const logged = spyOn(log, "error");
+    const failed = refundOf(order, "failed");
+    expect(await send("refund.failed", failed)).toBe(200);
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_intent: failed.payment_intent }),
+    );
+    logged.mockRestore();
     await expectOrder(order.id, { status: "PAID" });
     expect(await send("refund.updated", refundOf(order))).toBe(200);
     await expectOrder(order.id, { status: "REFUNDED" });
