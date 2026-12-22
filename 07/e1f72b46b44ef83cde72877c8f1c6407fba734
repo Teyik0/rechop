@@ -1,0 +1,29 @@
+apps/dashboard/package.json
+  s_e1259b6555b886::t_a3e58e3a20dfbe 9
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_e1259b6555b886::t_a3e58e3a20dfbe 13,16,21-22,126-165,189
+  s_e1259b6555b886::t_633b9f7926b439 190-192,200,224-227,240,248,259,278,301,304-306,324,361,370,387,405-408
+apps/dashboard/src/app/(dashboard)/settings/legal/components/legal-chat-form.ts
+  s_e1259b6555b886::t_c68709e7920869 25
+  s_e1259b6555b886::t_a3e58e3a20dfbe 1-24,26-27
+apps/dashboard/tests/legal-form.eval.ts
+  s_e1259b6555b886::t_a3e58e3a20dfbe 1-83
+apps/dashboard/src/components/chat.tsx
+  s_e1259b6555b886::t_a3e58e3a20dfbe 207,218,233-235,266-276,279-281,285
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "07e1f72b46b44ef83cde72877c8f1c6407fba734",
+  "prompts": {},
+  "sessions": {
+    "s_e1259b6555b886": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15c6a1c5-a78f-4ae8-8a1f-4aa9fb1b5d03",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
