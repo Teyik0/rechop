@@ -69,7 +69,7 @@ export function OpenYourStore({ hasProduct, paid, priced, ships }: setupState) {
           </Link>
         </Step>
         <Step done={ships} hint="One flat rate per country you ship to.">
-          <Link className={ROW_LINK} to="/shipping">
+          <Link className={ROW_LINK} to="/settings/shipping">
             Add a shipping rate
           </Link>
         </Step>
@@ -77,7 +77,7 @@ export function OpenYourStore({ hasProduct, paid, priced, ships }: setupState) {
           done={paid}
           hint="Your stores refuse checkout until your Stripe account is active."
         >
-          <Link className={ROW_LINK} to="/payments">
+          <Link className={ROW_LINK} to="/settings">
             Turn on payments
           </Link>
         </Step>

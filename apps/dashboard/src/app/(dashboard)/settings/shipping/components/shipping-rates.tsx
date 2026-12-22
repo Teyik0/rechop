@@ -6,10 +6,14 @@ import { useQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
 import { PencilIcon, PlusIcon } from "lucide-react";
 
-import { SettingsCard } from "../../../../components/settings-card";
-import { api } from "../../../../lib/api";
-import { countryName, formatList, formatPrice } from "../../../../lib/format";
-import { useLocales } from "../../../../lib/locales";
+import { SettingsCard } from "../../../../../components/settings-card";
+import { api } from "../../../../../lib/api";
+import {
+  countryName,
+  formatList,
+  formatPrice,
+} from "../../../../../lib/format";
+import { useLocales } from "../../../../../lib/locales";
 import { LIVE_FREE_SHIPPING } from "../constants";
 import { RateDialog } from "./rate-dialog";
 

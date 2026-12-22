@@ -1,13 +1,13 @@
 import { Await, defer, defineRoute } from "@teyik0/furin";
 
-import { Page } from "../../../components/page";
-import { ListSkeleton } from "../../../components/skeletons";
-import { api } from "../../../lib/api";
+import { Page } from "../../../../components/page";
+import { ListSkeleton } from "../../../../components/skeletons";
+import { api } from "../../../../lib/api";
 import { ApiKeysCard } from "./components/api-keys-card";
 import { InvitationsCard } from "./components/invitations-card";
 import { MembersCard } from "./components/members-card";
 
-export const route = defineRoute("/(dashboard)/team/")
+export const route = defineRoute("/(dashboard)/settings/team/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const team = (async () => {
@@ -23,7 +23,7 @@ export const route = defineRoute("/(dashboard)/team/")
   })
   .head(() => ({ meta: [{ title: "Team — Rechop" }] }))
   .page(({ organization, team }) => (
-    <Page title="Team">
+    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Team">
       <Await fallback={<ListSkeleton />} resolve={team}>
         {({ apiKeys, invitations, me, members }) => (
           <div className="grid max-w-4xl gap-4">

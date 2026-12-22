@@ -45,16 +45,16 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDelete } from "../../../../components/confirm-delete";
-import { toastProblem } from "../../../../components/toaster";
-import { api } from "../../../../lib/api";
+import { ConfirmDelete } from "../../../../../components/confirm-delete";
+import { toastProblem } from "../../../../../components/toaster";
+import { api } from "../../../../../lib/api";
 import {
   countryName,
   currencySign,
   formatList,
   formatPrice,
-} from "../../../../lib/format";
-import { validAmount } from "../../../../lib/prices";
+} from "../../../../../lib/format";
+import { validAmount } from "../../../../../lib/prices";
 
 type Store = StoreModel.storeListItem;
 interface Group {

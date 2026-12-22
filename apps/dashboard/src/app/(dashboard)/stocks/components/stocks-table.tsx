@@ -678,7 +678,7 @@ function Reserved({ located, stock }: { located: boolean; stock: Stock }) {
       search={{
         inventoryId: stock.id,
         status: ["PENDING", "PAID"],
-        shipping: ["PENDING"],
+        shipping: "PENDING",
       }}
       to="/orders"
     >

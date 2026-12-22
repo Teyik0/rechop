@@ -32,10 +32,10 @@ import type { ReactElement } from "react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDelete } from "../../../../components/confirm-delete";
-import { toastProblem } from "../../../../components/toaster";
-import { api } from "../../../../lib/api";
-import { formatCount, formatDate, formatList } from "../../../../lib/format";
+import { ConfirmDelete } from "../../../../../components/confirm-delete";
+import { toastProblem } from "../../../../../components/toaster";
+import { api } from "../../../../../lib/api";
+import { formatCount, formatDate, formatList } from "../../../../../lib/format";
 import { LOCATION_REFUSALS } from "../constants";
 
 type Location = LocationModel.locationResult;

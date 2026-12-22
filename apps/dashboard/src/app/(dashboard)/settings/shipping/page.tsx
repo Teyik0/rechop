@@ -1,12 +1,12 @@
 import { Await, defer, defineRoute } from "@teyik0/furin";
 
-import { Page } from "../../../components/page";
-import { ListSkeleton } from "../../../components/skeletons";
-import { api } from "../../../lib/api";
+import { Page } from "../../../../components/page";
+import { ListSkeleton } from "../../../../components/skeletons";
+import { api } from "../../../../lib/api";
 import { ShippingRates } from "./components/shipping-rates";
 import { LIVE_FREE_SHIPPING } from "./constants";
 
-export const route = defineRoute("/(dashboard)/shipping/")
+export const route = defineRoute("/(dashboard)/settings/shipping/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const rates = (async () => {
@@ -29,7 +29,7 @@ export const route = defineRoute("/(dashboard)/shipping/")
   })
   .head(() => ({ meta: [{ title: "Shipping — Rechop" }] }))
   .page(({ rates }) => (
-    <Page title="Shipping">
+    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Shipping">
       <Await fallback={<ListSkeleton />} resolve={rates}>
         {() => <ShippingRates />}
       </Await>
