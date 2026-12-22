@@ -7,11 +7,13 @@ import { ordersRouter } from "@rechop/server/modules/orders";
 import { APPLICATION_FEE_BPS } from "@rechop/server/modules/orders/constants";
 import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
+import { sellerRouter } from "@rechop/server/modules/seller";
 import { eq, sql } from "drizzle-orm";
 
 import { customerTable, inventoryTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
+  business,
   createMember,
   createMerchantOrder,
   createSession,
@@ -340,6 +342,37 @@ describe.concurrent("Payment account", () => {
       await testDb.db.query.order.findMany({ where: { storeId: shop.id } }),
     ).toEqual([]);
     expect(await stockOf(testDb, variantId)).toBe(1);
+  });
+
+  test("a store refuses checkout until its merchant says who sells, and while it charges VAT", async () => {
+    const { cookie, organizationId } = await merchant();
+    const { shop, origin, variantId } = await merchantProduct(cookie);
+    const { seller } = treaty(sellerRouter, { headers: { cookie } });
+    await openPayments(testDb, { cookie, organizationId }, null);
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    const order = async () =>
+      await buyer.order({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress,
+      });
+    expect((await order()).error).toMatchObject({
+      status: 409,
+      value: { code: "STORE_NOT_READY", missing: ["SELLER"] },
+    });
+
+    await seller.put(
+      { ...business, vatExempt: false, vatNumber: `FR44${business.siren}` },
+      { headers: { "x-version": 0 } },
+    );
+    expect((await order()).error).toMatchObject({
+      status: 409,
+      value: { code: "STORE_NOT_READY", missing: ["VAT"] },
+    });
+    expect(await stockOf(testDb, variantId)).toBe(1);
+
+    await seller.put(business, { headers: { "x-version": 1 } });
+    expect((await order()).error).toBeNull();
   });
 
   test("a store collects on its merchant's account, with Rechop's fee", async () => {

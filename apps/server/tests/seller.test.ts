@@ -1,0 +1,162 @@
+import { describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { sellerRouter } from "@rechop/server/modules/seller";
+import type * as SellerModel from "@rechop/server/modules/seller/model";
+
+import { spiceWorldStoreId, testDb } from "./setup";
+import {
+  business,
+  createMember,
+  createSession,
+  createShop,
+  enableTwoFactor,
+} from "./utils/helper";
+
+const FIRST = { headers: { "x-version": 0 } };
+const VAT_NUMBER = `FR44${business.siren}`;
+const charging = { ...business, vatExempt: false, vatNumber: VAT_NUMBER };
+
+const as = (cookie: string) => treaty(sellerRouter, { headers: { cookie } });
+
+const merchant = async () => {
+  const { cookie, organizationId } = await createMember(testDb);
+  return { cookie, organizationId, seller: as(cookie).seller };
+};
+
+const joinAsMember = async (organizationId: string) => {
+  const { auth } = await import("@rechop/server/plugins/auth.plugin");
+  const { userId, cookie } = await createSession(testDb, "customer");
+  await auth.api.addMember({
+    body: { userId, organizationId, role: "member" },
+  });
+  await enableTwoFactor(testDb, userId);
+  await auth.api.setActiveOrganization({
+    body: { organizationId },
+    headers: new Headers({ cookie }),
+  });
+  return as(cookie);
+};
+
+const rowOf = async (organizationId: string) =>
+  await testDb.db.query.seller.findFirst({ where: { organizationId } });
+
+describe.concurrent("Legal identity", () => {
+  test("is filled in once by an owner, then replaced at its version", async () => {
+    const { organizationId, seller } = await merchant();
+    const absent = await seller.get();
+    expect(absent.error).toMatchObject({
+      status: 404,
+      value: { code: "SELLER_NOT_FOUND" },
+    });
+
+    const first = await seller.put(business, FIRST);
+    expect(first.data).toEqual({ ...business, version: 1 });
+
+    const renamed = { ...business, legalName: "Maison Renommée" };
+    const second = await seller.put(renamed, { headers: { "x-version": 1 } });
+    expect(second.data).toEqual({ ...renamed, version: 2 });
+    expect((await seller.get()).data).toEqual({ ...renamed, version: 2 });
+    expect(await rowOf(organizationId)).toMatchObject({
+      legalName: "Maison Renommée",
+      version: 2,
+    });
+  });
+
+  test("refuses a write that did not see the last one, a second first write included", async () => {
+    const { seller } = await merchant();
+    const both = await Promise.all([
+      seller.put(business, FIRST),
+      seller.put(business, FIRST),
+    ]);
+    expect(both.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    await seller.put(business, { headers: { "x-version": 1 } });
+    const stale = await seller.put(business, { headers: { "x-version": 1 } });
+    expect(stale.error).toMatchObject({
+      status: 409,
+      value: { code: "VERSION_CONFLICT", version: 2 },
+    });
+  });
+
+  test("answers 404 to a versioned write of an identity never filled in", async () => {
+    const { organizationId, seller } = await merchant();
+    const { error } = await seller.put(business, {
+      headers: { "x-version": 1 },
+    });
+    expect(error?.status).toBe(404);
+    expect(await rowOf(organizationId)).toBeUndefined();
+  });
+
+  test("a member reads it but only an owner writes it", async () => {
+    const { organizationId, seller } = await merchant();
+    await seller.put(business, FIRST);
+    const { seller: member } = await joinAsMember(organizationId);
+    expect((await member.get()).data?.siren).toBe(business.siren);
+    const { error } = await member.put(
+      { ...business, legalName: "Autre" },
+      { headers: { "x-version": 1 } },
+    );
+    expect(error).toMatchObject({
+      status: 403,
+      value: { code: "SELLER_OWNER_REQUIRED" },
+    });
+    expect((await rowOf(organizationId))?.legalName).toBe(business.legalName);
+  });
+
+  test("stays with its merchant", async () => {
+    const [owner, other] = await Promise.all([merchant(), merchant()]);
+    await owner.seller.put(business, FIRST);
+    expect((await other.seller.get()).error?.status).toBe(404);
+    await other.seller.put({ ...business, legalName: "Voisin" }, FIRST);
+    expect((await owner.seller.get()).data?.legalName).toBe(business.legalName);
+  });
+
+  test.each<[string, Partial<SellerModel.putBody>, string]>([
+    ["a mistyped SIREN", { siren: "732829321" }, "does not exist"],
+    ["the SIREN of the demo", { siren: "000000000" }, "does not exist"],
+    ["a company without capital", { shareCapital: null }, "share capital"],
+    ["a sole trader with capital", { legalForm: "EI" }, "has no share capital"],
+    ["VAT without a number", { vatExempt: false }, "VAT number"],
+    [
+      "the VAT number of another business",
+      { vatExempt: false, vatNumber: "FR40303265045" },
+      "not the one of this SIREN",
+    ],
+  ])("refuses %s", async (_, change, detail) => {
+    const { organizationId, seller } = await merchant();
+    const { error } = await seller.put({ ...business, ...change }, FIRST);
+    expect(error?.status).toBe(422);
+    expect(JSON.stringify(error?.value)).toContain(detail);
+    expect(await rowOf(organizationId)).toBeUndefined();
+  });
+
+  test("accepts a sole trader without capital and a business that charges VAT", async () => {
+    const [trader, company] = await Promise.all([merchant(), merchant()]);
+    const sole = { ...business, legalForm: "EI" as const, shareCapital: null };
+    expect((await trader.seller.put(sole, FIRST)).data).toMatchObject(sole);
+    expect((await company.seller.put(charging, FIRST)).data).toMatchObject(
+      charging,
+    );
+  });
+});
+
+describe.concurrent("Public legal notice", () => {
+  test("shows every store's visitor who sells, without a version", async () => {
+    const { cookie, seller } = await merchant();
+    const shop = await createShop(cookie);
+    const { stores } = treaty(sellerRouter);
+    const before = await stores({ storeId: shop.id }).legal.get();
+    expect(before.data).toEqual({ seller: null });
+    await seller.put(business, FIRST);
+    const after = await stores({ storeId: shop.id }).legal.get();
+    expect(after.data).toEqual({ seller: business });
+  });
+
+  test("shows Spice World as the invented business it is", async () => {
+    const { data, error } = await treaty(sellerRouter)
+      .stores({ storeId: spiceWorldStoreId })
+      .legal.get();
+    expect(error).toBeNull();
+    expect(data?.seller).toMatchObject({ siren: "000000000", vatExempt: true });
+  });
+});

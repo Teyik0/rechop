@@ -1,0 +1,18 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "legal_title": "Mentions légales",
+  "legal_meta_title": "Mentions légales",
+  "legal_missing": "Le vendeur n’a pas encore renseigné son identité : cette boutique ne prend pas de commande.",
+  "legal_seller": "Vendeur",
+  "legal_sole_trader": "Entrepreneur individuel (EI)",
+  "legal_company": "{form} au capital de {capital}",
+  "legal_siren": "SIREN {siren}, {registry}",
+  "legal_vat_number": "TVA intracommunautaire : {number}",
+  "legal_vat_exempt": "TVA non applicable, article 293 B du CGI",
+  "legal_packaging": "Identifiant unique emballages : {id}",
+  "legal_contact": "Contact",
+  "legal_publisher": "Directeur de la publication",
+  "legal_mediator": "Médiateur de la consommation",
+  "legal_mediator_detail": "En cas de litige que le vendeur n’a pas résolu, vous pouvez saisir gratuitement :",
+  "legal_host": "Hébergeur"
+}
