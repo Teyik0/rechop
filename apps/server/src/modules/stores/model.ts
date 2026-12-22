@@ -173,7 +173,7 @@ export const storeResult = t.ObjectClosed({
   }),
   version: t.Integer({
     description:
-      "Changes with every write: send it back as x-version to update the store.",
+      "Changes with every update of the store, but not when one of its sites is verified: send it back as x-version to update the store.",
   }),
   createdAt: t.Date(),
   updatedAt: t.Date(),
