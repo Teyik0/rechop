@@ -699,8 +699,9 @@ export const orderService = {
       log.error({ message: "Paid amount differs from the order total", id });
       if (
         !stripePaymentIntentId ||
-        (await refundStripePayment(stripePaymentIntentId, accountOf(payee))) ===
-          "succeeded"
+        (await refundStripePayment(stripePaymentIntentId, accountOf(payee), {
+          withFee: true,
+        })) === "succeeded"
       ) {
         await this.cancelPending(payee, { id, stripeSessionId });
       }
@@ -708,32 +709,44 @@ export const orderService = {
     }
     if (
       order.status === "CANCELLED" &&
-      order.totalAmount === amountTotal &&
       order.refundedAmount < order.totalAmount &&
       stripePaymentIntentId
     ) {
-      return await this.refundLatePayment(payee, id, stripePaymentIntentId);
+      return await this.refundLatePayment(payee, order, {
+        amountTotal,
+        stripePaymentIntentId,
+      });
     }
     return order;
   },
 
   async refundLatePayment(
     payee: Payee,
-    id: string,
-    stripePaymentIntentId: string,
+    order: OrderModel.orderResult,
+    {
+      amountTotal,
+      stripePaymentIntentId,
+    }: { amountTotal: number; stripePaymentIntentId: string },
   ) {
+    const { id } = order;
     log.warn({ message: "Payment of a cancelled order refunded", id });
-    await withTenant(payee.organizationId, (tx) =>
-      recordLatePayment(tx, id, stripePaymentIntentId),
-    );
+    const recorded = order.totalAmount === amountTotal;
+    if (recorded) {
+      await withTenant(payee.organizationId, (tx) =>
+        recordLatePayment(tx, id, stripePaymentIntentId),
+      );
+    }
     const refund = await refundStripePayment(
       stripePaymentIntentId,
       accountOf(payee),
       { withFee: true },
     );
-    return refund === null || refund === "failed"
-      ? new RefundFailed()
-      : await this.syncPayment(payee, stripePaymentIntentId);
+    if (refund === null || refund === "failed") {
+      return new RefundFailed();
+    }
+    return recorded
+      ? await this.syncPayment(payee, stripePaymentIntentId)
+      : order;
   },
 
   async cancelPending(
@@ -1095,10 +1108,15 @@ export const orderService = {
       return new OrderDisputed();
     }
     if (refund === "succeeded") {
-      const order = await this.syncPayment(payee, stripePaymentIntentId);
-      return order instanceof Error || order.status === "REFUNDED"
-        ? order
-        : new RefundPending();
+      try {
+        const order = await this.syncPayment(payee, stripePaymentIntentId);
+        return order instanceof Error || order.status === "REFUNDED"
+          ? order
+          : new RefundPending();
+      } catch (error) {
+        log.error({ message: "Refunded order not updated yet", id, error });
+        return new RefundPending();
+      }
     }
     return refund === "pending" || refund === "requires_action"
       ? new RefundPending()
@@ -1212,6 +1230,9 @@ export const orderService = {
       id === undefined
         ? undefined
         : await findOwnOrder(payee.organizationId, { id });
-    return order?.status === "PENDING";
+    return (
+      order?.status === "PENDING" ||
+      order?.stripePaymentIntentId === stripePaymentIntentId
+    );
   },
 };

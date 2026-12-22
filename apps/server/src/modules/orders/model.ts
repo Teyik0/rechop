@@ -443,7 +443,8 @@ export const orderResult = t.ObjectClosed({
       "true while the customer contests the payment with their bank: the merchant answers in their own Stripe Dashboard.",
   }),
   lostAmount: t.Integer({
-    description: "What the merchant lost to the disputes the bank decided.",
+    description:
+      "What the merchant lost to the disputes the bank decided. An order whose whole payment came back, refunds and lost disputes together, is REFUNDED.",
   }),
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),

@@ -45,14 +45,16 @@ export async function writePaymentState(
     return;
   }
   const refundedAmount = Math.min(refunded, order.totalAmount);
+  const lostAmount = Math.min(lost, order.totalAmount - refundedAmount);
   const closes =
-    order.status === "PAID" && refundedAmount === order.totalAmount;
+    order.status === "PAID" &&
+    refundedAmount + lostAmount === order.totalAmount;
   await tx
     .update(orderTable)
     .set({
       refundedAmount,
       disputed,
-      lostAmount: Math.min(lost, order.totalAmount - refundedAmount),
+      lostAmount,
       ...(closes && { status: "REFUNDED" as const, closedAt: now }),
     })
     .where(eq(orderTable.id, seen.id));

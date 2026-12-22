@@ -441,6 +441,7 @@ const createStripeMock = async () => {
   const disputes = new Map<string, { amount: number; status: string }[]>();
   const paymentDeployments = new Map<string, string>();
   const afterListRefunds = new Map<string, () => Promise<unknown>>();
+  const beforeRetrievePayment = new Map<string, () => Promise<unknown>>();
   const listRefunds = spyOn(stripeClient.refunds, "list").mockImplementation(
     (async (
       { payment_intent = "" }: Stripe.RefundListParams,
@@ -466,19 +467,22 @@ const createStripeMock = async () => {
   const retrievePayment = spyOn(
     stripeClient.paymentIntents,
     "retrieve",
-  ).mockImplementation(((
+  ).mockImplementation((async (
     id: string,
     _params: unknown,
     options?: Stripe.RequestOptions,
   ) => {
     onAccount(options);
-    return Promise.resolve({
+    const next = beforeRetrievePayment.get(id);
+    beforeRetrievePayment.delete(id);
+    await next?.();
+    return {
       id,
       metadata: {
         orderId: id.replace("pi_", ""),
         deployment: paymentDeployments.get(id) ?? deployment,
       },
-    });
+    };
   }) as never);
   const refundOutcomes = new Map<
     string,
@@ -652,6 +656,7 @@ const createStripeMock = async () => {
     beforeCreate,
     beforeDeleteCoupon,
     beforeExpire,
+    beforeRetrievePayment,
     cardPayments,
     coupons,
     create,

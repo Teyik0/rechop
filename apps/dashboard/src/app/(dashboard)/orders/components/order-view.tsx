@@ -62,6 +62,10 @@ export function OrderView({ initial }: { initial: Order }) {
         .status.patch({ status });
       if (error) {
         toastProblem(error.value);
+        const { data: latest } = await api.orders({ id: order.id }).get();
+        if (latest) {
+          setOrder(latest);
+        }
         return;
       }
       setOrder(data);
@@ -109,7 +113,7 @@ export function OrderView({ initial }: { initial: Order }) {
               title={`Cancel order #${order.number}?`}
             />
           ) : null}
-          {next.includes("REFUNDED") && !order.disputed && keptOf(order) ? (
+          {next.includes("REFUNDED") && keptOf(order) ? (
             <Confirm
               action="Refund"
               description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${order.customer.name || "the customer"}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
@@ -216,7 +220,7 @@ export function OrderView({ initial }: { initial: Order }) {
 function PaymentNotes({ order }: { order: Order }) {
   const notes = [
     order.disputed &&
-      "The customer contests this payment with their bank. Answer from your Stripe Dashboard: Stripe refuses any refund while the dispute is open.",
+      "The customer contests this payment with their bank. Answer from your Stripe Dashboard: Stripe refuses a refund once the bank has taken the payment back.",
     refundDue(order) &&
       `${formatPrice(keptOf(order), order.currency)} did not reach the customer yet. Follow the refund in your Stripe Dashboard, or pay them back another way if it failed.`,
     order.status === "PAID" &&
@@ -311,7 +315,16 @@ const stepsOf = (order: Order): Step[] => {
       return { ...step, state: index === current ? "current" : "todo" };
     }),
     ...(refunded
-      ? [{ name: "Refunded", at: order.closedAt, state: "refunded" } as const]
+      ? [
+          {
+            name:
+              order.lostAmount && !order.refundedAmount
+                ? "Dispute Lost"
+                : "Refunded",
+            at: order.closedAt,
+            state: "refunded",
+          } as const,
+        ]
       : []),
   ];
 };

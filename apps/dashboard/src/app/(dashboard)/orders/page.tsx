@@ -56,6 +56,7 @@ import {
   customerName,
   formatAgo,
   formatAmounts,
+  formatAverages,
   formatCount,
 } from "../../../lib/format";
 import { OrderRow } from "./components/order-row";
@@ -174,12 +175,7 @@ function statsOf(
     },
     {
       label: "Average Order · 30 Days",
-      value: formatAmounts(
-        facets.revenue.map(({ amount, currency, orders }) => ({
-          amount: Math.round(amount / orders),
-          currency,
-        })),
-      ),
+      value: formatAverages(facets.revenue),
       hint: `${formatCount(facets.paidOrders)} paid`,
     },
     {

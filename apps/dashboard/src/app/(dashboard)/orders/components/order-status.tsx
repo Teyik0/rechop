@@ -36,7 +36,10 @@ export const keptOf = ({
   totalAmount - refundedAmount - lostAmount;
 
 export const refundDue = (order: Money) =>
-  order.status !== "PAID" && order.paidAt !== null && keptOf(order) > 0;
+  order.status !== "PAID" &&
+  order.paidAt !== null &&
+  !order.disputed &&
+  keptOf(order) > 0;
 
 export const paidLate = ({
   paidAt,

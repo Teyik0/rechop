@@ -1124,7 +1124,7 @@ describe.concurrent("Checkout with a discount code", () => {
       stripeAccount: await stripeAccountOf(testDb, order.id),
     };
     expect(stripe.refund).toHaveBeenCalledWith(
-      { payment_intent: paymentIntent },
+      { payment_intent: paymentIntent, refund_application_fee: true },
       onAccount,
     );
     expect(await statusOf(order.id)).toBe("CANCELLED");

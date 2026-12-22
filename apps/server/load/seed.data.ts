@@ -139,6 +139,8 @@ const SLEEVED_VARIANTS = Math.ceil(NUM_PACKS / 3);
 const UNPRICED_SHARE = 0.01;
 const PACKAGING_SHARE = 0.2;
 const PACK_LINE_SHARE = 0.05;
+const PARTLY_REFUNDED_EVERY = 40;
+const DISPUTED_EVERY = 150;
 const CHOICE_SHARE = 0.3;
 const PICK_SHARE = 0.5;
 const COLLECTION_SIZE = 40;
@@ -1087,6 +1089,8 @@ async function seedOrders(
       ),
     });
     const id = nextId();
+    const total = cart.subtotalAmount + cart.shippingAmount;
+    const every = (nth: number) => order.status === "PAID" && n % nth === 0;
     const {
       items: lines,
       children,
@@ -1117,15 +1121,14 @@ async function seedOrders(
         shippingAddress: customer.address,
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
-        totalAmount: cart.subtotalAmount + cart.shippingAmount,
+        totalAmount: total,
         refundedAmount:
           order.status === "REFUNDED"
-            ? cart.subtotalAmount + cart.shippingAmount
-            : 0,
+            ? total
+            : Math.round(every(PARTLY_REFUNDED_EVERY) ? total / 4 : 0),
+        disputed: every(DISPUTED_EVERY),
         paymentAccountId,
-        applicationFeeAmount: applicationFeeOf(
-          cart.subtotalAmount + cart.shippingAmount,
-        ),
+        applicationFeeAmount: applicationFeeOf(total),
       },
       items: lines,
       children,
