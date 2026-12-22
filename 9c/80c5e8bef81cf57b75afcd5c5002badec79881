@@ -1,0 +1,35 @@
+.github/workflows/preview.yaml
+  s_2408eb7a09f00c::t_0036eec2f3ba91 61
+apps/landing/src/components/film.tsx
+  s_a7f44f431f258f::t_3cb6280130a964 5,27
+apps/landing/src/lib/site.ts
+  s_2408eb7a09f00c::t_7a7af5a62953a8 12-16
+infra/README.md
+  s_2408eb7a09f00c::t_d5da9b6b5f9ad9 95-101
+sst.config.ts
+  s_2408eb7a09f00c::t_8d4637047bbae2 78-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c80c5e8bef81cf57b75afcd5c5002badec79881",
+  "prompts": {},
+  "sessions": {
+    "s_2408eb7a09f00c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "13cfb8cf-1d4a-4403-a4fd-6b93c2de7c1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_a7f44f431f258f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86732f74-a316-4284-bb8a-4b4011d73910",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
