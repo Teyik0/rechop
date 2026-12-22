@@ -1,0 +1,27 @@
+apps/dashboard/src/app/(dashboard)/settings/locations/[id]/page.tsx
+  s_6a5132a9b75120::t_794bee20103d9e 11-13,17-21,27
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_6a5132a9b75120::t_2415c8a937fc8d 25,30-31,33,137-138,161,165-176
+apps/dashboard/src/app/(dashboard)/settings/locations/components/opening-status.tsx
+  s_6a5132a9b75120::t_7b0287cbce8a70 8,18-24
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_6a5132a9b75120::t_8f42ac86f5adfe 48
+apps/storefront/src/components/opening-hours.tsx
+  s_6a5132a9b75120::t_1b810d90034a79 4,39-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "483998900e61cd28a006d67c8825c055a05ef6c3",
+  "prompts": {},
+  "sessions": {
+    "s_6a5132a9b75120": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1dba75fa-0d17-4135-8e7b-e0114fdb0139",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
