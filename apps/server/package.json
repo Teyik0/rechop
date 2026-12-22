@@ -9,7 +9,7 @@
     "dev": "PORT=3001 bun run --bun --watch --cpu-prof --cpu-prof-name '@rechop/server' --inspect --title '@rechop/server' src/index.ts",
     "stripe": "stripe listen --events checkout.session.completed,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated --forward-to localhost:3001/api/auth/stripe/webhook",
     "test": "bun test --randomize --parallel=4 --concurrent --bail --timeout=20000",
-    "test:tear": "TEAR_OPEN_TIMEOUT_MS=45000 TEAR_CALL_TIMEOUT_MS=45000 tear test --runs 20 --concurrency 2 --jobs 1",
+    "test:tear": "seed=${TEAR_SEED:-$(date +%s)}; echo \"tear seed $seed, rerun with TEAR_SEED=$seed\"; TEAR_OPEN_TIMEOUT_MS=45000 TEAR_CALL_TIMEOUT_MS=45000 tear test --runs 20 --jobs 1 --seed $seed",
     "eval": "bun test ./tests/mcp/tools.eval.ts --timeout=180000",
     "build": "bun --no-env-file build.ts",
     "start": "NODE_ENV=production PORT=3001 ./dist/server",
