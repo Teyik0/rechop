@@ -1,0 +1,40 @@
+AGENTS.md
+  s_2796860b5cadb2::t_20369d142c9646 21
+apps/server/tests/utils/helper.ts
+  s_2796860b5cadb2::t_20369d142c9646 493-495
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_2796860b5cadb2::t_20369d142c9646 25,50-53
+apps/server/src/modules/stores/helpers/writes.ts
+  s_2796860b5cadb2::t_20369d142c9646 16-17
+infra/README.md
+  s_2796860b5cadb2::t_36fc5f0852e952 131
+apps/server/src/modules/orders/helpers/payee.ts
+  s_2796860b5cadb2::t_20369d142c9646 1,3,10-14
+  s_2796860b5cadb2::t_6843510e571392 15
+apps/server/src/modules/orders/helpers/expired.ts
+  s_2796860b5cadb2::t_20369d142c9646 7,19
+apps/server/src/modules/orders/helpers/unsent.ts
+  s_2796860b5cadb2::t_20369d142c9646 5-9,11,30-34,36-39
+apps/server/src/modules/orders/service.ts
+  s_2796860b5cadb2::t_20369d142c9646 655-656,658,714,745-749,751-753,756-757,760,762
+apps/server/tests/orders/sweep.test.ts
+  s_2796860b5cadb2::t_20369d142c9646 280-308,420-421,423-424,428-431
+  s_2796860b5cadb2::t_36fc5f0852e952 422,425-427
+  s_2796860b5cadb2::t_f8c87f1d8c923d 279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a32f2067e6be8e66e30ea55550090dbb59ab1380",
+  "prompts": {},
+  "sessions": {
+    "s_2796860b5cadb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3dea3b1-c10b-487b-946a-3a29c266cd52",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
