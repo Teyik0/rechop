@@ -1,8 +1,10 @@
-const PREVIEW = /^(?<name>dashboard|spice-world|api)-(?<stage>pr-\d+)\./u;
+const PREVIEW =
+  /^(?<name>dashboard|spice-world|landing|api)-(?<stage>pr-\d+)\./u;
 const LINKS = "/var/lib/rechop";
 const SOCKETS = {
   api: "api-1",
   dashboard: "app",
+  landing: "site",
   "spice-world": "shop",
 } as const;
 

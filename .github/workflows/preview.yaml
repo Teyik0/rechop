@@ -43,6 +43,7 @@ jobs:
             apps/server/dist/server
             apps/dashboard/.furin/build/bun
             apps/storefront/.furin/build/bun
+            apps/landing/.furin/build/bun
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -125,7 +126,7 @@ jobs:
           name: preview-build
           path: apps
 
-      - run: chmod +x apps/server/dist/server apps/{dashboard,storefront}/.furin/build/bun/server # artifacts lose it
+      - run: chmod +x apps/server/dist/server apps/{dashboard,storefront,landing}/.furin/build/bun/server # artifacts lose it
 
       - name: Migrate PR database
         working-directory: apps/server
@@ -190,7 +191,8 @@ jobs:
       - name: Check the preview from the Internet
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
-            "https://dashboard-$STAGE.$DOMAIN/signin" "https://spice-world-$STAGE.$DOMAIN/fr" "https://api-$STAGE.$DOMAIN/health"
+            "https://dashboard-$STAGE.$DOMAIN/signin" "https://spice-world-$STAGE.$DOMAIN/fr" "https://landing-$STAGE.$DOMAIN/fr" \
+            "https://api-$STAGE.$DOMAIN/health"
 
       - name: Comment preview URLs
         env:
@@ -199,6 +201,7 @@ jobs:
           gh pr comment ${{ github.event.number }} --edit-last --create-if-none --body "### Preview \`${COMMIT::7}\`
           - Dashboard: https://dashboard-$STAGE.$DOMAIN
           - Storefront: https://spice-world-$STAGE.$DOMAIN
+          - Landing: https://landing-$STAGE.$DOMAIN
           - API: https://api-$STAGE.$DOMAIN"
 
   remove:

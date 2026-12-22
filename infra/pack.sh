@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
 ln -s "$PWD/apps/server/dist/server" "$tmp/server"
-for app in dashboard storefront; do
+for app in dashboard storefront landing; do
   ln -s "$PWD/apps/$app/.furin/build/bun" "$tmp/$app"
 done
 jq --null-input '
@@ -20,4 +20,4 @@ jq --null-input '
     } | given,
     front: { EDGE_PURGE_TOKEN, EDGE_ZONE_ID, GOOGLE_MAPS_KEY } | given
   }' >"$tmp/env.json"
-(umask 077 && tar --create --zstd --dereference --hard-dereference --file "$1" --directory "$tmp" env.json server dashboard storefront)
+(umask 077 && tar --create --zstd --dereference --hard-dereference --file "$1" --directory "$tmp" env.json server dashboard storefront landing)

@@ -23,8 +23,12 @@ const MAX_PREVIEWS = 4;
 const COMMIT = /^[0-9a-f]{40}$/u;
 const LINKED = "! -type d ( ! -type f -o -links +1 )".split(" ");
 const APP_SOCKET = /-app\/http\.sock$/u;
-const FOLDERS = { shop: "storefront", app: "dashboard" } as const;
-const FRONTS = ["shop", "app"] as const;
+const FOLDERS = {
+  shop: "storefront",
+  app: "dashboard",
+  site: "landing",
+} as const;
+const FRONTS = ["shop", "app", "site"] as const;
 const SCOPES = {
   production: { stage: /^production$/u, apis: ["api-1", "api-2"], kept: 3 },
   preview: { stage: /^pr-\d{1,6}$/u, apis: ["api-1"], kept: 1 },
@@ -55,6 +59,8 @@ const unit = (id: string) => `rechop-${scope}@${id}.service`;
 const socket = (id: string) => `${RUN}/${id}/http.sock`;
 const link = (name: string) => `${LINKS}/${stage}/${name}.sock`;
 const home = (release: string) => `${RELEASES}/${stage}/${release}`;
+const hasSite = (release: string) =>
+  Bun.file(`${home(release)}/${FOLDERS.site}/server`).exists();
 
 const names = async (folder: string) => {
   try {
@@ -148,7 +154,7 @@ const unpack = async (release: string) => {
 
 const configure = async (release: string, given: Settings) => {
   const shared = { PROXY_SECRET: await proxySecret(), BEHIND_EDGE: "1" };
-  const files = [
+  const files: { env: Record<string, string>; name: string }[] = [
     ...apis.map((name) => ({
       name,
       env: {
@@ -159,7 +165,7 @@ const configure = async (release: string, given: Settings) => {
         COMMAND: `${home(release)}/server`,
       },
     })),
-    ...FRONTS.map((name) => ({
+    ...(["shop", "app"] as const).map((name) => ({
       name,
       env: {
         ...given.front,
@@ -171,6 +177,15 @@ const configure = async (release: string, given: Settings) => {
       },
     })),
   ];
+  if (await hasSite(release)) {
+    files.push({
+      name: "site",
+      env: {
+        NODE_ENV: "production",
+        COMMAND: `${home(release)}/${FOLDERS.site}/server`,
+      },
+    });
+  }
   await Promise.all(
     files.map(({ env, name }) =>
       writeSecret(
@@ -185,11 +200,15 @@ const keepOldAssets = async (from: string, to: string) => {
   const retired = new Date();
   const oldest = retired.getTime() - ASSETS_MS;
   const own = (await Bun.file(assetList(from)).json()) as string[];
+  const both = (await hasSite(from)) && (await hasSite(to));
+  const folders = Object.values(FOLDERS).filter(
+    (folder) => both || folder !== FOLDERS.site,
+  );
   await Promise.all(
     own.map((path) => utimes(`${home(from)}/${path}`, retired, retired)),
   );
   await Promise.all(
-    Object.values(FOLDERS).map((folder) =>
+    folders.map((folder) =>
       cp(`${home(from)}/${folder}/client`, `${home(to)}/${folder}/client`, {
         force: false,
         preserveTimestamps: true,
@@ -268,6 +287,8 @@ const remove = async (release: string) => {
 
 const activate = async (release: string) => {
   const started = await instances(`${stage}-${release}`);
+  const active = new Set(started);
+  const fronts = FRONTS.filter((name) => active.has(instance(release, name)));
   const before = await Promise.all(
     [...apis, ...FRONTS].map(
       async (name) => [name, await target(name)] as const,
@@ -281,19 +302,21 @@ const activate = async (release: string) => {
     await $`systemctl enable --now --quiet ${started.map(unit)}`;
     await Promise.all([
       ...apis.map((name) => ready(instance(release, name), "/health")),
-      ...FRONTS.map((name) =>
+      ...fronts.map((name) =>
         ready(instance(release, name), "/_furin/health/ready"),
       ),
     ]);
     await mkdir(`${LINKS}/${stage}`, { recursive: true });
     await move(apis);
-    await move(FRONTS);
+    await move(fronts);
+    if (!fronts.includes("site")) {
+      await point("site", undefined);
+    }
   } catch (error) {
     await Promise.allSettled(before.map(([name, to]) => point(name, to)));
     await stop(started);
     throw error;
   }
-  const active = new Set(started);
   await stop((await instances(stage)).filter((id) => !active.has(id)));
 };
 
