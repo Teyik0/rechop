@@ -5,12 +5,10 @@ import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
 import {
-  customerTable,
   imageTable,
   orderDiscountTable,
   orderTable,
   productTranslationTable,
-  userTable,
 } from "../../../../drizzle/schema";
 import { lastShippedTo } from "../../customers/helpers/sheet";
 import { defaultLocale } from "../../locales/helpers/queries";
@@ -83,12 +81,6 @@ const findOptions = {
       columns: { orderId: false as const, organizationId: false as const },
       orderBy: { name: "asc" as const },
     },
-    customer: {
-      columns: { id: true as const },
-      with: {
-        user: { columns: { name: true as const, email: true as const } },
-      },
-    },
     items: {
       where: { parentId: { isNull: true as const } },
       columns: {
@@ -151,7 +143,9 @@ const readRows = (tx: Tx, where: Where) =>
   tx.query.order.findMany({ where, ...findOptions });
 
 const toOrder = ({
-  customer,
+  buyerEmail,
+  buyerName,
+  customerId,
   fulfillments,
   items,
   ...order
@@ -164,11 +158,7 @@ const toOrder = ({
   );
   return {
     ...order,
-    customer: {
-      id: customer.id,
-      name: customer.user?.name ?? null,
-      email: customer.user?.email ?? null,
-    },
+    customer: { id: customerId, name: buyerName, email: buyerEmail },
     fulfillments: fulfillments.map((parcel) => ({
       ...parcel,
       items: contents(parcel.id),
@@ -243,16 +233,8 @@ export const listConditions = ({
         ORDER_NUMBER.test(q) && Number(q) <= MAX_ORDER_NUMBER
           ? eq(orderTable.number, Number(q))
           : undefined,
-        sql`${orderTable.customerId} = any(array(${new QueryBuilder()
-          .select({ id: customerTable.id })
-          .from(customerTable)
-          .innerJoin(userTable, eq(userTable.id, customerTable.userId))
-          .where(
-            or(
-              ilike(userTable.email, likePattern(q)),
-              ilike(userTable.name, likePattern(q)),
-            ),
-          )}))`,
+        ilike(orderTable.buyerEmail, likePattern(q)),
+        ilike(orderTable.buyerName, likePattern(q)),
       )
     : undefined,
 });

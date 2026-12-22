@@ -116,7 +116,7 @@ export function OrderView({ initial }: { initial: Order }) {
           {next.includes("REFUNDED") && keptOf(order) ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${order.customer.name || "the customer"}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${customerName(order.customer)}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
@@ -155,16 +155,14 @@ export function OrderView({ initial }: { initial: Order }) {
               >
                 {customerName(order.customer)}
               </Link>
-              {order.customer.email ? (
-                <Copyable value={order.customer.email}>
-                  <a
-                    className="truncate underline decoration-current/30 underline-offset-3 hover:decoration-current"
-                    href={`mailto:${order.customer.email}`}
-                  >
-                    {order.customer.email}
-                  </a>
-                </Copyable>
-              ) : null}
+              <Copyable value={order.customer.email}>
+                <a
+                  className="truncate underline decoration-current/30 underline-offset-3 hover:decoration-current"
+                  href={`mailto:${order.customer.email}`}
+                >
+                  {order.customer.email}
+                </a>
+              </Copyable>
             </CardContent>
           </Card>
 

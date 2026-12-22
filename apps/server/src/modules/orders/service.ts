@@ -142,9 +142,8 @@ export const orderService = {
   async createCheckout({
     organizationId,
     storeId,
-    customerId,
+    buyer: { customerId, name: buyerName, email: buyerEmail },
     userId,
-    email,
     ip,
     locale,
     items,
@@ -156,7 +155,7 @@ export const orderService = {
     start,
   }: Pick<OrderModel.checkoutBody, "addressConfirmed" | "expected"> & {
     discountCode?: string;
-    email: string;
+    buyer: { customerId: string; email: string; name: string };
     ip?: string | null;
     items: OrderModel.cartItem[];
     locale: languageCode;
@@ -164,7 +163,6 @@ export const orderService = {
     origin: string;
     shippingAddress: OrderModel.shippingAddress;
     storeId: string;
-    customerId: string;
     userId: string;
     start: CheckoutStart;
   }) {
@@ -312,7 +310,7 @@ export const orderService = {
         ),
         locale,
       ),
-      email,
+      email: buyerEmail,
       expiresAt,
       origin,
       locale,
@@ -428,6 +426,8 @@ export const orderService = {
               storeId,
               number: await nextOrderNumber(tx, storeId),
               customerId,
+              buyerName,
+              buyerEmail,
               locale,
               currency: pricing.currency,
               paymentAccountId: account.id,

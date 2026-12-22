@@ -4,8 +4,9 @@ import { treaty } from "@elysia/eden";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { eq } from "drizzle-orm";
 
-import { inventoryTable } from "../../drizzle/schema";
+import { inventoryTable, userTable } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import { lastEmailTo, sentEmails } from "../utils/auth-services";
 import {
@@ -481,7 +482,7 @@ describe.concurrent("Parcels of an order", () => {
 
   test("emails the customer once per parcel, with its contents and its own tracking number", async () => {
     const { order, nearParcel, farParcel, store } = await splitOrder();
-    const email = order.customer.email as string;
+    const { email } = order.customer;
     const about = () =>
       sentEmails.filter(
         ({ to, subject }) => to.includes(email) && subject.endsWith("expédié"),
@@ -512,6 +513,26 @@ describe.concurrent("Parcels of an order", () => {
     expect(about()).toHaveLength(2);
     expect(lastEmailTo(email)?.html).toContain("TRACK-FAR");
     expect(lastEmailTo(email)?.html).not.toContain("TRACK-NEAR");
+  });
+
+  test("emails the address of the order, whatever the account became since", async () => {
+    const userId = await createTestUser(testDb);
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      shipping: "PREPARED",
+    });
+    const renamed = `${Bun.randomUUIDv7()}@example.com`;
+    await testDb.db
+      .update(userTable)
+      .set({ email: renamed })
+      .where(eq(userTable.id, userId));
+    const { data, error } = await advance(order, order.fulfillmentId, {
+      status: "SHIPPED",
+      trackingNumber: "TRACK-COPIED",
+    });
+    expect(error).toBeNull();
+    expect(data?.customer.email).toBe(order.buyerEmail);
+    expect(lastEmailTo(order.buyerEmail)?.html).toContain("TRACK-COPIED");
+    expect(lastEmailTo(renamed)).toBeUndefined();
   });
 
   test("writes the email in the language of the order", async () => {

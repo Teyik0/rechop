@@ -1114,6 +1114,8 @@ async function seedOrders(
         ...order,
         id,
         customerId: sheet.id,
+        buyerName: customer.name,
+        buyerEmail: customer.email,
         locale: LOCALE,
         currency: PRICING.currency,
         stripeSessionId: `cs_seed_${id}`,

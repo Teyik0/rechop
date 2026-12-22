@@ -44,7 +44,7 @@ import {
 } from "./utils/helper";
 import { serveDomains } from "./utils/stores";
 
-await mockStripe();
+const stripe = await mockStripe();
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
 
@@ -255,7 +255,7 @@ describe.concurrent("customer sheets", () => {
     expect(crossed.map(({ status }) => status)).toEqual([404, 404]);
   });
 
-  test("keeps the sheet and its orders of a deleted account, without name or email, and drops its carts", async () => {
+  test("keeps the sheet of a deleted account without name or email, its orders with theirs, and drops its carts", async () => {
     const tag = randomLowerString();
     const [user] = await insertCustomers(tag, [{}]);
     expectDefined(user);
@@ -287,9 +287,15 @@ describe.concurrent("customer sheets", () => {
     expect(listed.data).toEqual([
       expect.objectContaining({
         id: order.id,
-        customer: { id: order.customerId, name: null, email: null },
+        customer: {
+          id: order.customerId,
+          name: user.name,
+          email: user.email,
+        },
       }),
     ]);
+    const found = await orders.orders.get({ query: { q: user.email } });
+    expect(found.data?.map(({ id }) => id)).toEqual([order.id]);
   });
 
   test("writes no cart for a PATCH that changes nothing on a sheet that has none", async () => {
@@ -398,6 +404,7 @@ describe.concurrent("customer sheets", () => {
     expect(filled.error).toBeNull();
     const [sheet] = await sheetsOf(shopper.userId);
     expectDefined(sheet);
+    const email = await emailOf(shopper.userId);
     const [placed] = await runBlocked(
       testDb,
       (tx) =>
@@ -431,13 +438,60 @@ describe.concurrent("customer sheets", () => {
       expect.objectContaining({
         id: placed.data.order.id,
         status: "PENDING",
-        customer: { id: sheet.id, name: null, email: null },
+        customer: { id: sheet.id, name: expect.any(String), email },
       }),
     ]);
     expect(await stockOf(testDb, variant.id)).toBe(2);
     expect(
       await testDb.db.$count(cartTable, eq(cartTable.customerId, sheet.id)),
     ).toBe(0);
+  });
+
+  test("an order keeps the name and email of its checkout once the account changes, the next one takes the new ones", async () => {
+    const shopper = await createShopper(testDb);
+    const variant = await createTestVariant(testDb, { stock: 3 });
+    const place = async () => {
+      const filled = await shopper.cart.patch(
+        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        query,
+      );
+      expect(filled.error).toBeNull();
+      const { data } = await shopper.checkout.post({ shippingAddress }, query);
+      expectDefined(data);
+      return data.order.id;
+    };
+    const rename = async (tag: string) => {
+      const account = { name: `Name ${tag}`, email: `${tag}@example.com` };
+      await testDb.db
+        .update(userTable)
+        .set(account)
+        .where(eq(userTable.id, shopper.userId));
+      return account;
+    };
+    const buyerOf = async (id: string) =>
+      (await orders.orders({ id }).get()).data?.customer;
+    const [oldTag, newTag] = [randomLowerString(), randomLowerString()];
+    const before = await rename(oldTag);
+    const first = await place();
+    const after = await rename(newTag);
+    const second = await place();
+
+    expect(await buyerOf(first)).toMatchObject(before);
+    expect(await buyerOf(second)).toMatchObject(after);
+    const prefilled = stripe.create.mock.calls.map(
+      ([params]) => params?.customer_email,
+    );
+    expect(prefilled).toContain(before.email);
+    expect(prefilled).toContain(after.email);
+    const found = await Promise.all(
+      [oldTag, `name ${newTag}`].map(
+        async (q) => await orders.orders.get({ query: { q } }),
+      ),
+    );
+    expect(found.map(({ data }) => data?.map(({ id }) => id))).toEqual([
+      [first],
+      [second],
+    ]);
   });
 
   test("hides members and accounts that never shopped at the merchant", async () => {

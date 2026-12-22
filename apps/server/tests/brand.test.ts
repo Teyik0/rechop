@@ -196,7 +196,7 @@ describe.concurrent("store brand", () => {
     const pepper = await shop.stockAt({ near: 3 }, 450);
     const order = await shop.place([{ variantId: pepper.id, quantity: 2 }]);
     await payOrder(order);
-    const email = order.customer.email as string;
+    const { email } = order.customer;
     const confirmations = sentEmails.filter(
       ({ to, subject }) => to.includes(email) && subject.endsWith("confirmée"),
     );
