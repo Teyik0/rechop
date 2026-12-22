@@ -150,8 +150,6 @@ jobs:
           GOOGLE_CLIENT_ID: dummy
           GOOGLE_CLIENT_SECRET: dummy
           RESEND_API_KEY: re_dummy
-          # Dummy: tests/setup.ts overrides the Stripe secret keys.
-          STRIPE_PUBLISHABLE_KEY: pk_test_dummy
         # Two workers per 4-vCPU runner leave Postgres two cores; three shards keep the wall time.
         # A file's concurrent tests share one JS thread, about ten times slower here than locally:
         # 60 s still catches a hung test, and Postgres reports a deadlock within a second.
@@ -217,7 +215,6 @@ jobs:
       GOOGLE_CLIENT_SECRET: dummy
       RESEND_API_KEY: re_dummy
       SHOP_HOST: spice-world.rechop.test
-      STRIPE_PUBLISHABLE_KEY: pk_test_dummy
       STRIPE_SECRET_KEY: sk_test_dummy
       STRIPE_CONNECT_WEBHOOK_SECRET: whsec_dummy
       UPLOADTHING_TOKEN: dummy

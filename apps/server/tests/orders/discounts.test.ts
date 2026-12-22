@@ -22,6 +22,7 @@ import {
   rateLimitTable,
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
+import { beforeValidation } from "../utils/address-validation";
 import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
@@ -662,6 +663,111 @@ describe.concurrent("Checkout with a discount code", () => {
       .where(eq(orderTable.id, orderId));
     return row?.status;
   };
+
+  const overlapPaid = async (
+    shopper: Pick<Shopper, "checkout">,
+    expected?: { total: number; currency: "EUR" },
+  ) => {
+    const line1 = `${randomLowerString()} street`;
+    const reached = Promise.withResolvers<void>();
+    const paid = Promise.withResolvers<void>();
+    beforeValidation.set(line1, () => {
+      reached.resolve();
+      return paid.promise;
+    });
+    const late = Promise.resolve(
+      shopper.checkout.post(
+        { shippingAddress: { ...shippingAddress, line1 }, expected },
+        query,
+      ),
+    );
+    await reached.promise;
+    const { data } = await payCart(shopper);
+    expectDefined(data);
+    await payOrder(data.order);
+    paid.resolve();
+    return { paid: data.order, late: await late };
+  };
+
+  test("a checkout quoted after the one it overlaps was paid is told so, not that its code is used", async () => {
+    const [shopper, variant, discount] = await Promise.all([
+      createShopper(testDb),
+      createTestVariant(testDb, { price: 1000, stock: 5 }),
+      createDiscount({
+        kind: "PERCENT",
+        percent: 10,
+        appliesTo: "ORDER",
+        oncePerCustomer: true,
+      }),
+    ]);
+    const item = { variantId: variant.id, quantity: 1 };
+    await fill(shopper, discount.code, item);
+    const { paid, late } = await overlapPaid(shopper);
+    expect(late.status).toBe(409);
+    expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
+    expect(await statusOf(paid.id)).toBe("PAID");
+    expect(await usedOf(discount.codeId)).toBe(1);
+
+    const again = await checkout(shopper, discount.code, item);
+    expect(again).toMatchObject(refused("DISCOUNT_ALREADY_USED"));
+  });
+
+  test("a checkout whose last code attempt went to the one it overlaps is told so, not that it tried too often", async () => {
+    const [shopper, variant, discount] = await Promise.all([
+      createShopper(testDb),
+      createTestVariant(testDb, { price: 1000, stock: 5 }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
+    ]);
+    await fill(shopper, discount.code, { variantId: variant.id, quantity: 1 });
+    await testDb.db
+      .update(rateLimitTable)
+      .set({ count: 9, resetAt: sql`now() + interval '10 minutes'` })
+      .where(eq(rateLimitTable.key, `discount:user:${shopper.userId}`));
+    const { late } = await overlapPaid(shopper);
+    expect(late.status).toBe(409);
+    expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
+    expect(
+      await checkout(shopper, discount.code, {
+        variantId: variant.id,
+        quantity: 1,
+      }),
+    ).toMatchObject(refused("DISCOUNT_ATTEMPTS_EXCEEDED"));
+  });
+
+  test("a checkout whose total changed because the one it overlaps was paid is told so, not that prices moved", async () => {
+    const [shopper, variant] = await Promise.all([
+      createShopper(testDb),
+      createTestVariant(testDb, { price: 1000, stock: 5 }),
+    ]);
+    const { error } = await admin.discounts.post({
+      translations: named("first order"),
+      automatic: true,
+      kind: "PERCENT",
+      percent: 10,
+      appliesTo: "ITEMS",
+      oncePerCustomer: true,
+      targets: [{ variantId: variant.id }],
+    });
+    expect(error).toBeNull();
+    const item = { variantId: variant.id, quantity: 1 };
+    const { data: cart } = await shopper.cart.patch(
+      { items: { add: [item] } },
+      query,
+    );
+    expectDefined(cart);
+    const expected = { total: cart.totalAmount, currency: "EUR" as const };
+    const { paid, late } = await overlapPaid(shopper, expected);
+    expect(paid.totalAmount).toBe(expected.total);
+    expect(late.status).toBe(409);
+    expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
+
+    await shopper.cart.patch({ items: { add: [item] } }, query);
+    const again = await shopper.checkout.post(
+      { shippingAddress, expected },
+      query,
+    );
+    expect(again).toMatchObject(refused("PRICE_CHANGED"));
+  });
 
   test("a customer back from Stripe gets their single-use code again, never from a paid session", async () => {
     const shopper = await createShopper(testDb);

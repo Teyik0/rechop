@@ -528,6 +528,25 @@ describe.concurrent("Stripe webhook", () => {
     await expectOrder(orderId, { status: "PENDING" });
   });
 
+  test("a live event changes nothing under a test key, and the same one in test mode settles", async () => {
+    const order = await createOrder();
+    const { orderId, ...session } = sessionOf(order);
+    const event = {
+      type: "checkout.session.completed",
+      account: await stripeAccountOf(testDb, orderId),
+      object: { mode: "payment", ...session },
+    };
+    const live = await sendStripeEvent({ ...event, livemode: true });
+    expect(live.status).toBe(200);
+    await expectOrder(orderId, {
+      status: "PENDING",
+      stripePaymentIntentId: null,
+    });
+    const settled = await sendStripeEvent({ ...event, livemode: false });
+    expect(settled.status).toBe(200);
+    await expectOrder(orderId, { status: "PAID" });
+  });
+
   test("an event of another deployment, or without its mark, changes nothing", async () => {
     const order = await createOrder();
     const paid = await createOrder("PAID");

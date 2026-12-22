@@ -218,6 +218,13 @@ export const orderService = {
         },
         lock,
       );
+    const refuse = <Refusal extends Error>(refusal: Refusal) =>
+      this.namingOverlap(
+        refusal,
+        organizationId,
+        { customerId, storeId },
+        start,
+      );
     let quoteItems: CartItem[] = lineItems;
     const quoteCart = async () => {
       const quoted = await withTenant(
@@ -265,7 +272,7 @@ export const orderService = {
     };
     const limited = discountCode && (await limitAttempts(userId, ip));
     if (limited) {
-      return limited;
+      return await refuse(limited);
     }
     let quote = await quoteCart();
     if (
@@ -280,11 +287,11 @@ export const orderService = {
       quote = await quoteCart();
     }
     if (quote instanceof Error) {
-      return quote;
+      return await refuse(quote);
     }
     const unseen = unseenTotal(quote, expected);
     if (unseen) {
-      return unseen;
+      return await refuse(unseen);
     }
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
@@ -314,7 +321,7 @@ export const orderService = {
         : undefined,
     });
     if (!checkout) {
-      return new StripeUnavailable();
+      return await refuse(new StripeUnavailable());
     }
 
     let restocked: Purge = {};
@@ -452,12 +459,7 @@ export const orderService = {
       );
       placed = !(result instanceof Error);
       if (result instanceof Error) {
-        return await this.namingOverlap(
-          result,
-          organizationId,
-          { customerId, storeId },
-          start,
-        );
+        return await refuse(result);
       }
       await purge(organizationId, restocked);
       await Promise.all(
