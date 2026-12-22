@@ -20,7 +20,6 @@ const CONFLICT = { status: 409, code: "VERSION_CONFLICT" };
 const SELLS_PUBLISHED = "STORE_PRICES_SELL_PUBLISHED";
 const BUSY = "CATALOG_BUSY";
 const UNPRICED = "PUBLISH_PRICE_REQUIRED";
-
 const LATE = 3;
 
 type Status = "DRAFT" | "PUBLISHED";
@@ -181,14 +180,17 @@ const choices = (s: Snap, app: App) => {
   const ids = [app.pack.productId];
   const edit = { version: s.version };
   return [
-    ...(opened < LATE ? [choice<Act>({ op: "open", handle }, 5)] : []),
+    ...(opened < LATE ? [choice<Act>({ op: "open", handle }, 6)] : []),
     choice<Act>(
       { ...edit, op: "publish", body: { status }, want: { status } },
-      2,
+      4,
     ),
     ...s.stores.flatMap(({ id: storeId, version, shares, price, listed }) => {
       const store = (op: StoreOp, change: Body, want: Want = {}) =>
-        choice<Act>({ op, storeId, change, version, want });
+        choice<Act>(
+          { op, storeId, change, version, want },
+          shares.length && op !== "assort" ? 2 : 1,
+        );
       const other = s.stores.find(
         (one) => one.id !== storeId && !shares.includes(one.id),
       );
@@ -203,7 +205,7 @@ const choices = (s: Snap, app: App) => {
           : [
               choice<Act>(
                 { ...edit, op: "price", storeId, body, want: { amount } },
-                2,
+                3,
               ),
             ]),
         ...(shares.length
