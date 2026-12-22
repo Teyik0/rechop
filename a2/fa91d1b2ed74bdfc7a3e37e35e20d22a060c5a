@@ -1,0 +1,21 @@
+apps/server/src/lib/env.ts
+  s_0c13c73abe04b4::t_b4ee8e7dd9810f 35
+apps/server/tests/env.test.ts
+  s_0c13c73abe04b4::t_b4ee8e7dd9810f 51-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a2fa91d1b2ed74bdfc7a3e37e35e20d22a060c5a",
+  "prompts": {},
+  "sessions": {
+    "s_0c13c73abe04b4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "341145fc-bd26-43b5-8505-22a7af7272b2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
