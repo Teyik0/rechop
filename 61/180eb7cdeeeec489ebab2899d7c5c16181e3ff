@@ -1,0 +1,26 @@
+AGENTS.md
+  s_0c13c73abe04b4::t_b4ee8e7dd9810f 26
+apps/server/tests/orders/discounts.test.ts
+  s_0c13c73abe04b4::t_b4ee8e7dd9810f 715-721,726-736
+  s_0c13c73abe04b4::t_53b0a552b620af 722-725
+apps/server/tests/payments.test.ts
+  s_0c13c73abe04b4::t_b4ee8e7dd9810f 713-741
+apps/server/src/modules/orders/service.ts
+  s_0c13c73abe04b4::t_b4ee8e7dd9810f 275,324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "61180eb7cdeeeec489ebab2899d7c5c16181e3ff",
+  "prompts": {},
+  "sessions": {
+    "s_0c13c73abe04b4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "341145fc-bd26-43b5-8505-22a7af7272b2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
