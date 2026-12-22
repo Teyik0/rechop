@@ -1,10 +1,14 @@
-import type { DeepReadonly } from "@anomaly/tear/mbt";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 
-import { newMerchant, newShopper, query, spiceWorldMerchant } from "./clients";
-import { newShop, newSingle, uniqueName } from "./fixtures";
-import type { Outcome } from "./invariants";
+import { newMerchant, newShopper, query } from "./clients";
+import {
+  fillCart,
+  newLocation,
+  newPool,
+  newShop,
+  uniqueName,
+} from "./fixtures";
 import {
   assertNoDrift,
   assertOneWinner,
@@ -12,6 +16,8 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
+import type { Round, WriteReply } from "./rounds";
+import { assertWrite, newRound, replyOf, roundOf, startRound } from "./rounds";
 
 const { treaty } = await import("@elysia/eden");
 const { storeRouter } = await import("@rechop/server/modules/stores");
@@ -22,73 +28,42 @@ const anyone = treaty(storeRouter).stores;
 const image = `${import.meta.dir}/../public/cumin.webp`;
 const ENGLISH = "en" as const;
 const CONFLICT = { status: 409, code: "VERSION_CONFLICT" };
-const GONE = { status: 404, code: "PRODUCT_NOT_FOUND" };
 const UNSERVED = "STORE_LOCALE_NOT_SERVED";
 
-interface Reply extends Outcome {
-  id?: string;
-  op: string;
-  sent: number | null;
-  version: number | null;
-}
-interface Round {
-  english: boolean;
-  replies: Reply[];
-  step: number;
-}
-
-const replyOf = (
-  op: string,
-  { status, error }: { status: number; error: { value: unknown } | null },
-  version: number | null = null,
-  sent: number | null = null,
-): Reply => ({ op, status, code: codeOf(error), version, sent });
-const record = (
-  w: { state: Round },
-  r: Reply,
-  refusals: Record<string, string[]>,
-) => {
-  w.state.replies.push(r);
-  assert(
-    r.status !== null && r.status < 300
-      ? r.sent === null || r.version === r.sent + 1
-      : (refusals[r.op] ?? []).includes(r.code ?? ""),
-    `${r.op}-outcome`,
-    JSON.stringify(r),
-  );
-};
-const startRound = (w: { step: number; state: Round }, served = false) => {
-  if (w.state.step !== w.step) {
-    w.state = { english: served, replies: [], step: w.step };
-  }
-};
-const roundOf =
-  (w: { step: number; state: DeepReadonly<Round> }) =>
-  (...ops: string[]) =>
-    w.state.step === w.step
-      ? w.state.replies.filter(({ op }) => ops.includes(op))
-      : [];
 const sorted = (locales: readonly StoreModel.servedLocale[]) =>
   locales.toSorted((a, b) => a.code.localeCompare(b.code));
 
 const STORE_OPS = ["addEn", "dropEn", "default", "pool"] as const;
 type StoreOp = (typeof STORE_OPS)[number];
-type LanguageAct =
-  | { op: StoreOp; body: StoreModel.patchBody; version: number }
+type Act =
+  | {
+      op: StoreOp;
+      body: StoreModel.patchBody;
+      version: number;
+      want: Partial<Served>;
+    }
   | { op: "edit"; name: string; version: number }
   | { op: "checkout" };
 
-const openLanguages = async () => {
+interface Reply extends WriteReply {
+  want?: Partial<Served>;
+}
+interface Served {
+  default: string;
+  english: boolean;
+  name: string | null;
+  pool: string;
+}
+
+const openStore = async () => {
   const { api } = await newMerchant();
-  const where = await api.locations.post({ name: uniqueName("depot") });
-  assert(where.data, "open-location", JSON.stringify(where.error?.value));
-  const locations = [where.data.id];
-  const pool = async () =>
-    (await api.pools.post({ name: uniqueName("pool"), locations })).data?.id;
-  const pools = await Promise.all([pool(), pool()]);
-  const poolIds = pools.flatMap((id) => id ?? []);
+  const locationId = await newLocation(api);
+  const poolIds = [
+    await newPool(api, [locationId]),
+    await newPool(api, [locationId]),
+  ];
   const added = await api.locales.post({ code: ENGLISH });
-  assert(poolIds.length === 2 && added.data, "open-pools", "");
+  assert(added.data, "open-english", JSON.stringify(added.error?.value));
   const shop = await newShop(api, { stockPoolId: poolIds[0] });
   const spice = uniqueName("spice");
   const both = (name: string) => [
@@ -106,7 +81,7 @@ const openLanguages = async () => {
     status: "PUBLISHED",
     categoryId: category.data.id,
     images: [{ position: 0, file: file(image) }],
-    locationId: where.data.id,
+    locationId,
     ...ownStock([
       { prices, inventory: { quantity: 100 }, attributeValueIds: [] },
     ]),
@@ -120,7 +95,9 @@ const openLanguages = async () => {
       { locales: { add: [ENGLISH] } },
       { headers: { "x-version": shop.version } },
     );
-  assert(live.data && served.data, "open-english", JSON.stringify(live.error));
+  assert(live.data && served.data, "open-served", JSON.stringify(live.error));
+  const shopper = await newShopper(shop);
+  await fillCart(shopper, [{ variantId: variant.id, quantity: 1 }]);
   return {
     api,
     shop,
@@ -128,19 +105,18 @@ const openLanguages = async () => {
     poolIds,
     names: [`${spice} en`, `${spice} en two`],
     productId: made.data.id,
-    variantId: variant.id,
-    shopper: await newShopper(shop),
+    shopper,
     baseline: await driftBaseline(),
   };
 };
 
-const languageHost = host({
-  open: openLanguages,
-  async act(app, a: LanguageAct): Promise<Reply> {
+const storeHost = host({
+  open: openStore,
+  async act(app, a: Act): Promise<Reply> {
     if (a.op === "checkout") {
-      const items = [{ variantId: app.variantId, quantity: 1 }];
-      const sent = { items, shippingAddress, locale: ENGLISH };
-      return replyOf(a.op, await app.shopper.order(sent));
+      const inEnglish = { query: { locale: ENGLISH } };
+      const { checkout } = app.shopper;
+      return replyOf(a.op, await checkout.post({ shippingAddress }, inEnglish));
     }
     const headers = { headers: { "x-version": a.version } };
     const done =
@@ -152,7 +128,9 @@ const languageHost = host({
               headers,
             )
         : await app.api.stores({ storeId: app.shop.id }).patch(a.body, headers);
-    return replyOf(a.op, done, done.data?.version ?? null, a.version);
+    const want = a.op === "edit" ? { name: a.name } : a.want;
+    const version = done.data?.version ?? null;
+    return { ...replyOf(a.op, done, version, a.version), want };
   },
   async observe(app) {
     const shop = anyone({ storeId: app.shop.id });
@@ -170,57 +148,77 @@ const languageHost = host({
       "read-store",
       JSON.stringify([store.error, served.error, onHost.error]),
     );
-    const enText = product.data.translations.en?.name ?? null;
     const locales = [store.data.locales, served.data, onHost.data.locales];
     const [admin = []] = locales;
     return {
       version: store.data.version,
-      pool: store.data.stockPoolId,
       locales: locales.map(sorted),
-      english: admin.find(({ code }) => code === ENGLISH) ?? null,
-      product: { version: product.data.version, en: enText },
+      product: product.data.version,
+      shown: {
+        default: admin.find(({ isDefault }) => isDefault)?.code ?? "",
+        english: admin.some(({ code }) => code === ENGLISH),
+        name: product.data.translations.en?.name ?? null,
+        pool: store.data.stockPoolId,
+      },
       sold: en.data?.name ?? codeOf(en.error),
       drifts,
     };
   },
 });
-type LanguageHosts = { store: typeof languageHost };
-export default test<LanguageAct, Round, LanguageHosts>({
+type Hosts = { store: typeof storeHost };
+interface State {
+  round: Round<Reply, Served>;
+}
+export default test<Act, State, Hosts>({
   id: "stores-languages",
   description:
     "Every route serves the store's languages, a store edit from one version wins once, and an English checkout follows them.",
-  maxSteps: 10,
+  maxSteps: 12,
   concurrency: 2,
   cover: { "store-race": 20, "english-vs-checkout": 10, "english-vs-edit": 10 },
-  hosts: { store: languageHost },
-  state: () => ({ english: true, replies: [], step: 0 }),
+  hosts: { store: storeHost },
+  state: () => ({ round: newRound() }),
   choices(w) {
-    const { english, pool, product, version } = w.snapshots.store;
+    const { product, shown, version } = w.snapshots.store;
     const { poolIds, names } = w.apps.store;
-    const store = (op: StoreOp, body: StoreModel.patchBody, weight = 1) =>
-      choice<LanguageAct>({ op, body, version }, weight);
-    const name = names.find((one) => one !== product.en) ?? "";
-    const other = english?.isDefault ? LOCALE : ENGLISH;
+    const store = (
+      op: StoreOp,
+      want: Partial<Served>,
+      body: StoreModel.patchBody,
+      weight = 1,
+    ) => choice<Act>({ op, body, version, want }, weight);
+    const name = names.find((one) => one !== shown.name) ?? "";
+    const pool = poolIds.find((id) => id !== shown.pool) ?? "";
+    const other = shown.default === ENGLISH ? LOCALE : ENGLISH;
+    const languages = { add: [ENGLISH] };
     return [
-      ...(english
-        ? [store("default", { defaultLocale: other })]
-        : [store("addEn", { locales: { add: [ENGLISH] } }, 2)]),
-      ...(english && !english.isDefault
-        ? [store("dropEn", { locales: { remove: [ENGLISH] } }, 3)]
+      ...(shown.english
+        ? [store("default", { default: other }, { defaultLocale: other })]
+        : [store("addEn", { english: true }, { locales: languages }, 2)]),
+      ...(shown.english && shown.default !== ENGLISH
+        ? [
+            store(
+              "dropEn",
+              { english: false },
+              { locales: { remove: [ENGLISH] } },
+              3,
+            ),
+          ]
         : []),
-      store("pool", { stockPoolId: poolIds.find((id) => id !== pool) }),
-      choice<LanguageAct>({ op: "edit", name, version: product.version }, 2),
-      choice<LanguageAct>({ op: "checkout" }, 2),
+      store("pool", { pool }, { stockPoolId: pool }),
+      choice<Act>({ op: "edit", name, version: product }, 2),
+      choice<Act>({ op: "checkout" }, 2),
     ];
   },
   act(w, a) {
-    startRound(w, !!w.snapshots.store.english);
+    startRound(w, w.snapshots.store.shown);
     w.hosts.store.send(a);
   },
   reply(w, _sent, raw) {
     const stale = [...STORE_OPS, "edit"].map((op) => [op, [CONFLICT.code]]);
-    const refusals = { ...Object.fromEntries(stale), checkout: [UNSERVED] };
-    record(w, raw as Reply, refusals);
+    const r = raw as Reply;
+    w.state.round.replies.push(r);
+    assertWrite(r, { ...Object.fromEntries(stale), checkout: [UNSERVED] });
   },
   check(w) {
     const s = w.snapshots.store;
@@ -229,9 +227,13 @@ export default test<LanguageAct, Round, LanguageHosts>({
     expect(others, "served-everywhere").toEqual([admin, admin]);
     expect(admin.filter((l) => l.isDefault).length, "one-default").toEqual(1);
     expect(s.sold, "shop-reads-english-when-served").toEqual(
-      s.english ? s.product.en : UNSERVED,
+      s.shown.english ? s.shown.name : UNSERVED,
     );
-    const of = roundOf(w);
+    const { before, of, replies } = roundOf(w);
+    const won = replies.filter(({ status }) => status === 200);
+    expect(s.shown, "store-is-what-was-sent").toEqual(
+      Object.assign({ ...(before ?? s.shown) }, ...won.map(({ want }) => want)),
+    );
     const stores = of(...STORE_OPS);
     const [edits, checkouts] = [of("edit"), of("checkout")];
     if (stores.length === 2) {
@@ -249,144 +251,13 @@ export default test<LanguageAct, Round, LanguageHosts>({
       w.collect("english-vs-edit");
     }
     const moved = languages.some(({ status }) => status === 200);
-    const before = w.state.english ? 201 : 404;
+    const started = before?.english ? 201 : 404;
     for (const r of checkouts) {
       assert(
-        moved || r.status === before,
+        moved || r.status === started,
         "checkout-follows-languages",
-        JSON.stringify(w.state),
+        JSON.stringify(replies),
       );
-    }
-  },
-});
-
-type Status = "DRAFT" | "PUBLISHED";
-type AssortAct =
-  | { op: "add" | "remove"; id: string; version: number }
-  | { op: "delete"; id: string }
-  | { op: "status"; id: string; status: Status; version: number };
-
-const assortHost = host({
-  async open() {
-    const { api } = await spiceWorldMerchant();
-    const shop = await newShop(api);
-    const selected = await api
-      .stores({ storeId: shop.id })
-      .patch(
-        { assortment: "SELECTED" },
-        { headers: { "x-version": shop.version } },
-      );
-    assert(selected.data, "open-selected", JSON.stringify(selected.error));
-    const prices = { [shop.id]: 500 };
-    const made = [0, 1, 2].map(() => newSingle(api, { prices, quantity: 2 }));
-    const ids = (await Promise.all(made)).map(({ productId }) => productId);
-    return { api, shop, ids, baseline: await driftBaseline() };
-  },
-  async act(app, a: AssortAct): Promise<Reply> {
-    const product = app.api.products({ id: a.id });
-    if (a.op === "delete") {
-      return { ...replyOf(a.op, await product.delete()), id: a.id };
-    }
-    const headers = { headers: { "x-version": a.version } };
-    const done =
-      a.op === "status"
-        ? await product.patch({ status: a.status }, headers)
-        : await app.api
-            .stores({ storeId: app.shop.id })
-            .patch({ products: { [a.op]: [a.id] } }, headers);
-    const version = done.data?.version ?? null;
-    return { ...replyOf(a.op, done, version, a.version), id: a.id };
-  },
-  async observe(app) {
-    const listed = { query: { locale: LOCALE, ids: app.ids } };
-    const [store, rows, sold, drifts] = await Promise.all([
-      app.api.stores({ storeId: app.shop.id }).get(),
-      app.api.products.get({
-        query: { ...listed.query, storeId: app.shop.id },
-      }),
-      anyone({ storeId: app.shop.id }).products.get(listed),
-      readDrifts(app.baseline),
-    ]);
-    assert(store.data && rows.data && sold.data, "read-assortment", "");
-    const products = rows.data
-      .map(({ id, status, version, carried }) => ({
-        id,
-        status,
-        version,
-        carried: !!carried,
-      }))
-      .toSorted((a, b) => a.id.localeCompare(b.id));
-    return {
-      version: store.data.version,
-      exceptions: store.data.exceptions,
-      products,
-      sold: sold.data.map(({ id }) => id).toSorted(),
-      drifts,
-    };
-  },
-});
-type AssortHosts = { store: typeof assortHost };
-
-export const assortment = test<AssortAct, Round, AssortHosts>({
-  id: "stores-assortment",
-  description:
-    "A SELECTED store sells exactly its added published products while they are added, drafted and deleted.",
-  maxSteps: 10,
-  concurrency: 2,
-  cover: { "store-race": 15, "add-vs-delete": 5, "add-vs-status": 5 },
-  hosts: { store: assortHost },
-  state: () => ({ english: false, replies: [], step: 0 }),
-  choices(w) {
-    const s = w.snapshots.store;
-    const flip = (status: string): Status =>
-      status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
-    return s.products.flatMap(({ id, carried, status, version }) => [
-      choice<AssortAct>(
-        { op: carried ? "remove" : "add", id, version: s.version },
-        3,
-      ),
-      choice<AssortAct>({ op: "delete", id }),
-      choice<AssortAct>({ op: "status", id, status: flip(status), version }),
-    ]);
-  },
-  act(w, a) {
-    startRound(w);
-    w.hosts.store.send(a);
-  },
-  reply(w, _sent, raw) {
-    const store = [CONFLICT.code, "PATCH_REJECTED"];
-    const product = { delete: [GONE.code], status: [CONFLICT.code, GONE.code] };
-    record(w, raw as Reply, { add: store, remove: store, ...product });
-  },
-  check(w) {
-    const s = w.snapshots.store;
-    assertNoDrift(s.drifts);
-    const carried = s.products.filter((p) => p.carried);
-    expect(s.exceptions, "exceptions-count-carried").toEqual(carried.length);
-    const selling = carried.filter(({ status }) => status === "PUBLISHED");
-    expect(s.sold, "shop-sells-carried-published").toEqual(
-      selling.map(({ id }) => id).toSorted(),
-    );
-    const of = roundOf(w);
-    const [stores, deletes] = [of("add", "remove"), of("delete")];
-    if (stores.length === 2) {
-      w.collect("store-race");
-      assertOneWinner(stores, CONFLICT, "store-one-winner");
-    }
-    for (const r of of("add", "remove", "delete", "status")) {
-      const deleted = deletes.some((d) => d.id === r.id && d.status === 200);
-      assert(
-        (r.code !== "PATCH_REJECTED" && r.code !== GONE.code) || deleted,
-        "refused-only-for-a-deleted-product",
-        JSON.stringify(w.state.replies),
-      );
-      const other = w.state.replies.find((o) => o !== r && o.id === r.id);
-      if (r.op === "add" && other) {
-        w.collect(`add-vs-${other.op}`);
-      }
-    }
-    if (deletes.length === 2 && deletes[0]?.id === deletes[1]?.id) {
-      assertOneWinner(deletes, GONE, "delete-one-winner");
     }
   },
 });

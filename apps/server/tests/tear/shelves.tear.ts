@@ -1,9 +1,23 @@
-import type { Choice, DeepReadonly, World } from "@anomaly/tear/mbt";
+import type {
+  CheckWorld,
+  Choice,
+  DeepReadonly,
+  World,
+} from "@anomaly/tear/mbt";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 
 import type { MerchantApi } from "./clients";
 import { newMerchant, newShopper, query } from "./clients";
-import { newShop, newSingle, uniqueName, waitForShelf } from "./fixtures";
+import {
+  fillCart,
+  homeOf,
+  newLocation,
+  newPool,
+  newShop,
+  newSingle,
+  sendStock,
+  waitForShelf,
+} from "./fixtures";
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
@@ -12,6 +26,8 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
 const { LOCALE, shippingAddress } = await import("../utils/helper");
 
@@ -25,9 +41,7 @@ type Act =
   | { op: "move"; poolId: string; version: number }
   | { op: "carry"; carried: boolean; version: number }
   | { op: "low"; lowStockAt: number };
-interface Reply extends Outcome {
-  op: Act["op"];
-}
+type Reply = Act & Outcome;
 
 type Shelf = Awaited<ReturnType<typeof readShelf>>;
 interface Snap {
@@ -41,58 +55,39 @@ interface Snap {
 }
 interface State {
   carried: boolean;
-  round: { step: number; replies: Reply[] };
+  round: Round<Reply, { poolId: string }>;
 }
 type Hosts = { shop: typeof shop };
 
 const openShelves = async () => {
   const { api } = await newMerchant();
-  const [locations, pools] = await Promise.all([
-    api.locations.get(),
-    api.pools.get(),
-  ]);
-  const main = locations.data?.[0]?.id;
-  const home = pools.data?.[0]?.id;
-  if (!(main && home)) {
-    throw new Error("openShelves: no first location or pool");
-  }
-  const made = await api.locations.post({ name: uniqueName("loc") });
-  if (made.error) {
-    throw new Error(`location: ${JSON.stringify(made.error.value)}`);
-  }
-  const a = made.data.id;
-  const own = await api.pools.post({
-    name: uniqueName("pool"),
-    locations: [a],
-  });
-  if (own.error) {
-    throw new Error(`pool: ${JSON.stringify(own.error.value)}`);
-  }
+  const { locationId: main, poolId: home } = await homeOf(api);
+  const a = await newLocation(api);
+  const own = await newPool(api, [a]);
   const shops = [
     await newShop(api, { stockPoolId: home }),
-    await newShop(api, { stockPoolId: own.data.id }),
+    await newShop(api, { stockPoolId: own }),
   ] as const;
   const prices = { [shops[0].id]: 1000, [shops[1].id]: 1200 };
   const items = {
     p: await newSingle(api, { prices, quantity: 4, locationId: main }),
-    r: await newSingle(api, { prices, quantity: 2, locationId: main }),
+    r: await newSingle(api, { prices, quantity: 3, locationId: main }),
   };
-  for (const item of ITEMS) {
-    // biome-ignore lint/performance/noAwaitInLoops: one transfer per stock, in turn
-    const moved = await api
-      .inventories({ id: items[item].inventoryId })
-      .transfers.post({ from: main, to: a, quantity: 1 });
-    if (moved.error) {
-      throw new Error(`transfer: ${JSON.stringify(moved.error.value)}`);
-    }
-  }
+  const one = { from: main, to: a, quantity: 1 };
+  await Promise.all(
+    ITEMS.map((item) => sendStock(api, items[item].inventoryId, one)),
+  );
+  const buyerOf = async (store: 0 | 1, item: Item) => {
+    const buyer = await newShopper(shops[store]);
+    await fillCart(buyer, [{ variantId: items[item].variantId, quantity: 1 }]);
+    return buyer;
+  };
   const buyers = [
-    await newShopper(shops[0]),
-    await newShopper(shops[1]),
+    { p: await buyerOf(0, "p"), r: await buyerOf(0, "r") },
+    { p: await buyerOf(1, "p"), r: await buyerOf(1, "r") },
   ] as const;
   const baseline = await driftBaseline();
-  const ids = { home, own: own.data.id, main, a };
-  return { api, baseline, buyers, ids, items, shops };
+  return { api, baseline, buyers, ids: { home, own, main, a }, items, shops };
 };
 type App = Awaited<ReturnType<typeof openShelves>>;
 
@@ -129,8 +124,10 @@ const readShelf = async (api: MerchantApi, storeId: string) => {
 
 const call = (app: App, a: Act) => {
   if (a.op === "buy") {
-    const items = [{ variantId: app.items[a.item].variantId, quantity: 1 }];
-    return app.buyers[a.store].order({ items, shippingAddress });
+    return app.buyers[a.store][a.item].checkout.post(
+      { shippingAddress },
+      query,
+    );
   }
   if (a.op === "cancel") {
     return app.api
@@ -166,7 +163,7 @@ const shop = host<App, Act, Reply, Snap>({
   open: openShelves,
   async act(app, a) {
     const { error, status } = await call(app, a);
-    return { op: a.op, status, code: codeOf(error) };
+    return { ...a, status, code: codeOf(error) };
   },
   async observe(app) {
     const shelves = {
@@ -180,11 +177,7 @@ const shop = host<App, Act, Reply, Snap>({
     ]);
     assert(pools.data, "read-pools", JSON.stringify(pools.error?.value));
     assert(orders.data, "read-orders", JSON.stringify(orders.error?.value));
-    assert(
-      everywhere.data,
-      "read-products",
-      JSON.stringify(everywhere.error?.value),
-    );
+    assert(everywhere.data, "read-products", "");
     const stockOf = async (item: Item) => {
       const stock = app.api.inventories({ id: app.items[item].inventoryId });
       const [one, levels] = await Promise.all([
@@ -218,43 +211,42 @@ const shop = host<App, Act, Reply, Snap>({
   },
 });
 
-const choices = (w: World<State, Hosts>): Choice<Act>[] => {
+type Weigh = (a: Act) => number;
+const choices = (w: World<State, Hosts>, weigh: Weigh): Choice<Act>[] => {
   const s = w.snapshots.shop;
   const { ids, items } = w.apps.shop;
-  const first = s.shelves[0];
   const sold = (store: 0 | 1, item: Item) =>
-    s.shelves[store].shown[items[item].productId] !== undefined;
+    ["in", "low"].includes(
+      s.shelves[store].shown[items[item].productId] ?? "out",
+    );
   const pooled = s.pools[ids.own]?.length === 1 ? [ids.a, ids.main] : [ids.a];
-  const other = first.poolId === ids.home ? ids.own : ids.home;
-  const { version } = first;
-  return [
+  const { poolId, version } = s.shelves[0];
+  const other = poolId === ids.home ? ids.own : ids.home;
+  const acts: Act[] = [
     ...([0, 1] as const).flatMap((store) =>
-      ITEMS.filter((item) => sold(store, item)).map((item) =>
-        choice<Act>({ op: "buy", store, item }, 2),
-      ),
+      ITEMS.filter((item) => sold(store, item)).map((item): Act => ({
+        op: "buy",
+        store,
+        item,
+      })),
     ),
-    ...s.orders.flatMap(({ id, status }) =>
-      status === "PENDING" ? [choice<Act>({ op: "cancel", orderId: id })] : [],
-    ),
+    ...s.orders
+      .filter(({ status }) => status === "PENDING")
+      .map(({ id }): Act => ({ op: "cancel", orderId: id })),
     ...ITEMS.flatMap((item) =>
-      s.levels[item].flatMap(({ locationId, quantity }) =>
-        quantity > 0
-          ? [
-              choice<Act>({
-                op: "transfer",
-                item,
-                from: locationId,
-                to: locationId === ids.a ? ids.main : ids.a,
-              }),
-            ]
-          : [],
-      ),
+      s.levels[item]
+        .filter(({ quantity }) => quantity > 0)
+        .map(({ locationId: from }): Act => {
+          const to = from === ids.a ? ids.main : ids.a;
+          return { op: "transfer", item, from, to };
+        }),
     ),
-    choice<Act>({ op: "pool", locations: pooled }, 3),
-    choice<Act>({ op: "move", poolId: other, version }, 2),
-    choice<Act>({ op: "carry", carried: !w.state.carried, version }, 2),
-    choice<Act>({ op: "low", lowStockAt: s.stocks.p.quantity }),
+    { op: "pool", locations: pooled },
+    { op: "move", poolId: other, version },
+    { op: "carry", carried: !w.state.carried, version },
+    { op: "low", lowStockAt: s.stocks.p.quantity },
   ];
+  return acts.map((a) => choice<Act>(a, weigh(a)));
 };
 
 const checkShelf = (
@@ -280,15 +272,13 @@ const checkShelf = (
     expect(shelf.shown[row.id] ?? null, "shop-list-shows-row-state").toEqual(
       row.state,
     );
+    const seen = JSON.stringify({ row, free });
+    const { state } = row;
+    assert(sells === (state !== null), "shelf-row-state-when-sold", seen);
     assert(
-      sells === (row.state !== null),
-      "shelf-row-state-when-sold",
-      JSON.stringify(row),
-    );
-    assert(
-      row.state === null || (row.state === "out") === (free === 0),
+      state === null || (state === "out") === (free === 0),
       "shelf-row-out-when-pool-empty",
-      JSON.stringify({ row, free }),
+      seen,
     );
   }
   const count = (state: string) =>
@@ -302,50 +292,41 @@ const checkShelf = (
 
 const UNSOLD = "VARIANT_NOT_AVAILABLE";
 const STALE = { status: 409, code: "VERSION_CONFLICT" };
-const RACES: Record<string, [Act["op"], Act["op"]]> = {
-  "checkout-vs-store-move": ["buy", "move"],
-  "checkout-vs-pool-edit": ["buy", "pool"],
-  "checkout-vs-assortment": ["buy", "carry"],
-  "transfer-vs-pool-edit": ["transfer", "pool"],
+const RIVALS: Partial<Record<Act["op"], string>> = {
+  move: "checkout-vs-store-move",
+  pool: "checkout-vs-pool-edit",
+  carry: "checkout-vs-assortment",
 };
+const contended = (
+  buy: DeepReadonly<Reply>,
+  rival: Act["op"],
+  pooled: boolean,
+) =>
+  buy.op === "buy" &&
+  ((rival === "move" && buy.store === 0) ||
+    (rival === "pool" && (buy.store === 1 || pooled)) ||
+    (rival === "carry" && buy.store === 0 && buy.item === "r"));
+const ODDS: Record<string, number> = { buy: 3, move: 6, pool: 6, transfer: 3 };
 
-export default test<Act, State, Hosts>({
-  id: "shelves-follow-pools",
-  description:
-    "Each store's rows, shop list and counters show what its pool's locations hold, after any race of stock, pools and assortment.",
-  maxSteps: 8,
+const base = {
+  maxSteps: 12,
   concurrency: 2,
-  cover: {
-    "checkout-vs-store-move": 10,
-    "checkout-vs-pool-edit": 10,
-    "checkout-vs-assortment": 5,
-    "transfer-vs-pool-edit": 10,
-  },
   hosts: { shop },
-  state: () => ({
-    carried: true,
-    round: { step: 0, replies: [] },
-  }),
-  choices,
-  act(w, a) {
-    if (w.state.round.step !== w.step) {
-      w.state.round = { step: w.step, replies: [] };
-    }
+  state: (): State => ({ carried: true, round: newRound() }),
+  act(w: World<State, Hosts>, a: Act) {
+    startRound(w, { poolId: w.snapshots.shop.shelves[0].poolId });
     w.hosts.shop.send(a);
   },
-  reply(w, sent, raw) {
+  reply(w: World<State, Hosts>, _sent: unknown, raw: unknown) {
     const r = raw as Reply;
     w.state.round.replies.push(r);
-    if (sent.action.op === "carry" && r.status === 200) {
-      w.state.carried = sent.action.carried;
+    if (r.op === "carry" && r.status === 200) {
+      w.state.carried = r.carried;
     }
     const refused = (status: number, ...codes: string[]) =>
       r.status === status && codes.includes(r.code ?? "");
     const allowed = {
-      buy:
-        r.status === 201 ||
-        refused(409, "INSUFFICIENT_STOCK", UNSOLD) ||
-        refused(422, "PATCH_REJECTED"),
+      buy: r.status === 201 || refused(409, "INSUFFICIENT_STOCK", UNSOLD),
       cancel: r.status === 200 || refused(409, "INVALID_STATUS_TRANSITION"),
       transfer: r.status === 200 || refused(409, "INSUFFICIENT_STOCK"),
       pool: r.status === 200,
@@ -355,7 +336,7 @@ export default test<Act, State, Hosts>({
     }[r.op];
     assert(allowed, `${r.op}-outcome`, JSON.stringify(r));
   },
-  check(w) {
+  check(w: CheckWorld<DeepReadonly<State>, Hosts>) {
     const s = w.snapshots.shop;
     assertNoDrift(s.drifts);
     checkShelf(s, 0, w.apps.shop, w.state.carried);
@@ -368,29 +349,52 @@ export default test<Act, State, Hosts>({
         s.stocks[item].state,
       );
     }
-    const { round } = w.state;
-    if (round.step !== w.step) {
-      return;
-    }
-    const ops = round.replies.map(({ op }) => op);
-    const gone = round.replies.some(
-      ({ code }) => code === UNSOLD || code === "PATCH_REJECTED",
-    );
+    const { before, of, replies } = roundOf(w);
+    const ops = replies.map(({ op }) => op);
     assert(
-      !gone || ops.includes("carry"),
+      ops.includes("carry") || replies.every(({ code }) => code !== UNSOLD),
       "unsold-only-while-dropped",
-      JSON.stringify(round),
+      JSON.stringify(replies),
     );
-    for (const [label, [one, other]] of Object.entries(RACES)) {
-      if (ops.includes(one) && ops.includes(other)) {
-        w.collect(label);
+    const [[buy], edits] = [of("buy"), of("move", "carry")];
+    const pooled = before?.poolId === w.apps.shop.ids.own;
+    for (const { op } of replies) {
+      if (buy && contended(buy, op, pooled)) {
+        w.collect(RIVALS[op] ?? op);
       }
     }
-    const edits = round.replies.filter(
-      ({ op }) => op === "move" || op === "carry",
-    );
+    if (of("transfer").length && of("pool").length) {
+      w.collect("transfer-vs-pool-edit");
+    }
     if (edits.length === 2) {
       assertOneWinner(edits, STALE, "store-edit-one-winner");
     }
   },
+};
+
+export default test<Act, State, Hosts>({
+  ...base,
+  id: "shelves-follow-pools",
+  description:
+    "Each store's rows, shop list and counters show what its pool's locations hold, after any race of stock and pools.",
+  cover: {
+    "checkout-vs-store-move": 10,
+    "checkout-vs-pool-edit": 10,
+    "transfer-vs-pool-edit": 10,
+  },
+  choices: (w) => choices(w, ({ op }) => ODDS[op] ?? 1),
+});
+
+export const assortment = test<Act, State, Hosts>({
+  ...base,
+  id: "shelves-follow-assortment",
+  description:
+    "A product dropped from a store and added back shows and sells there as set, whatever is bought at once.",
+  cover: { "checkout-vs-assortment": 20 },
+  choices: (w) =>
+    choices(w, (a) =>
+      a.op === "carry" || (a.op === "buy" && a.store === 0 && a.item === "r")
+        ? 8
+        : 1,
+    ),
 });

@@ -1,5 +1,6 @@
-import type { World } from "@anomaly/tear/mbt";
+import type { DeepReadonly } from "@anomaly/tear/mbt";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 
 import { query, spiceWorldMerchant } from "./clients";
@@ -7,6 +8,8 @@ import { newPack, newShop, newSingle, uniqueName } from "./fixtures";
 import { spiceWorldStoreId } from "./harness";
 import type { Outcome } from "./invariants";
 import { assertNoDrift, codeOf, driftBaseline, readDrifts } from "./invariants";
+import type { Round, WriteReply } from "./rounds";
+import { newRound, replyOf, roundOf, startRound } from "./rounds";
 
 const { treaty } = await import("@elysia/eden");
 const { storeRouter } = await import("@rechop/server/modules/stores");
@@ -17,24 +20,35 @@ const CONFLICT = { status: 409, code: "VERSION_CONFLICT" };
 const SELLS_PUBLISHED = "STORE_PRICES_SELL_PUBLISHED";
 const BUSY = "CATALOG_BUSY";
 
-type Act =
-  | { op: "price"; storeId: string; amount: number; version: number }
-  | { op: "publish"; status: "DRAFT" | "PUBLISHED"; version: number }
-  | {
-      op: "detach" | "leave" | "join" | "assort";
-      storeId: string;
-      body: Omit<StoreModel.patchBody, "locales">;
-      version: number;
-    }
-  | { op: "open" };
-interface Reply extends Outcome {
-  op: Act["op"];
-  sent: number | null;
-  storeId: string | null;
-  version: number | null;
+const LATE = 3;
+
+type Status = "DRAFT" | "PUBLISHED";
+type StoreOp = "detach" | "leave" | "join" | "assort";
+type Body = Omit<StoreModel.patchBody, "locales">;
+interface Want {
+  amount?: number;
+  carried?: boolean;
+  shares?: string;
+  status?: Status;
 }
+type Act =
+  | {
+      op: "price" | "publish";
+      storeId?: string;
+      body: ProductModel.patchBody;
+      version: number;
+      want: Want;
+    }
+  | { op: StoreOp; storeId: string; change: Body; version: number; want: Want }
+  | { op: "open"; handle: string };
+interface Reply extends WriteReply<Act["op"]> {
+  storeId?: string;
+  want?: Want;
+}
+type App = Awaited<ReturnType<typeof openLists>>;
+type Snap = Awaited<ReturnType<typeof readLists>>;
 interface State {
-  round: { step: number; shares: Record<string, string[]>; replies: Reply[] };
+  round: Round<Reply, Snap>;
 }
 type Hosts = { shop: typeof priceHost };
 
@@ -68,110 +82,82 @@ const openLists = async () => {
   return { api, base, sister, pack, late, baseline };
 };
 
+const readLists = async (app: App) => {
+  const { productId: id } = app.pack;
+  const [stores, pack] = await Promise.all([
+    app.api.stores.get(),
+    app.api.products({ id }).get(query),
+  ]);
+  assert(stores.data && pack.data, "read-pack", JSON.stringify(pack.error));
+  const mine = stores.data.filter(
+    (one) =>
+      [app.base.id, app.sister.id].includes(one.id) ||
+      one.handle.startsWith(app.late),
+  );
+  const [variant] = pack.data.variants;
+  const options =
+    variant && "slots" in variant ? variant.slots[0]?.options : [];
+  return {
+    status: pack.data.status,
+    version: pack.data.version,
+    stores: await Promise.all(
+      mine.map(async ({ id: storeId, version, sharesPricesWith, handle }) => {
+        const [listed, sold] = await Promise.all([
+          app.api.products.get({
+            query: { locale: LOCALE, ids: [id], storeId },
+          }),
+          anyone.stores({ storeId }).products({ id }).get(query),
+        ]);
+        const row = listed.data?.[0];
+        return {
+          id: storeId,
+          late: handle.startsWith(app.late),
+          version,
+          shares: sharesPricesWith.toSorted(),
+          price: variant?.prices[storeId] ?? null,
+          surcharges: options?.map(
+            ({ surcharges }) => surcharges[storeId] ?? null,
+          ),
+          listed: row && {
+            range: [row.priceMin, row.priceMax],
+            carried: row.carried,
+          },
+          sold: sold.data
+            ? [sold.data.priceMin, sold.data.priceMax]
+            : codeOf(sold.error),
+        };
+      }),
+    ),
+    drifts: await readDrifts(app.baseline),
+  };
+};
+
 const priceHost = host({
   open: openLists,
+  observe: readLists,
   async act(app, a: Act): Promise<Reply> {
-    const none = { storeId: null, version: null, sent: null };
     if (a.op === "open") {
-      const { error, status } = await app.api.stores.post({
-        name: app.late,
-        handle: app.late,
+      const done = await app.api.stores.post({
+        name: a.handle,
+        handle: a.handle,
         locales: [LOCALE],
         defaultLocale: LOCALE,
         currency: "EUR",
         shipping: FR_SHIPPING,
         prices: { shareWith: app.base.id },
       });
-      return { ...none, op: a.op, status, code: codeOf(error) };
+      return replyOf(a.op, done);
     }
     const headers = { headers: { "x-version": a.version } };
-    if (a.op === "price" || a.op === "publish") {
-      const { id, variantId } = { id: app.pack.productId, ...app.pack };
-      const entry = a.op === "price" && [
-        { storeId: a.storeId, amount: a.amount },
-      ];
-      const { data, error, status } = await app.api.products({ id }).patch(
-        entry
-          ? {
-              variants: {
-                update: [{ id: variantId, prices: { update: entry } }],
-              },
-            }
-          : { status: a.op === "publish" ? a.status : undefined },
-        headers,
-      );
-      const version = data?.version ?? null;
-      const storeId = a.op === "price" ? a.storeId : null;
-      return {
-        op: a.op,
-        status,
-        code: codeOf(error),
-        version,
-        sent: a.version,
-        storeId,
-      };
-    }
-    const { data, error, status } = await app.api
-      .stores({ storeId: a.storeId })
-      .patch(a.body, headers);
-    const version = data?.version ?? null;
-    return {
-      op: a.op,
-      status,
-      code: codeOf(error),
-      version,
-      sent: a.version,
-      storeId: a.storeId,
-    };
-  },
-  async observe(app) {
-    const { productId: id } = app.pack;
-    const [stores, pack] = await Promise.all([
-      app.api.stores.get(),
-      app.api.products({ id }).get(query),
-    ]);
-    assert(stores.data && pack.data, "read-pack", JSON.stringify(pack.error));
-    const mine = stores.data.filter(
-      (one) =>
-        [app.base.id, app.sister.id].includes(one.id) ||
-        one.handle === app.late,
-    );
-    const [variant] = pack.data.variants;
-    const options =
-      variant && "slots" in variant ? variant.slots[0]?.options : [];
-    return {
-      status: pack.data.status,
-      version: pack.data.version,
-      stores: await Promise.all(
-        mine.map(async ({ id: storeId, version, sharesPricesWith, handle }) => {
-          const [listed, sold] = await Promise.all([
-            app.api.products.get({
-              query: { locale: LOCALE, ids: [id], storeId },
-            }),
-            anyone.stores({ storeId }).products({ id }).get(query),
-          ]);
-          const row = listed.data?.[0];
-          return {
-            id: storeId,
-            late: handle === app.late,
-            version,
-            shares: sharesPricesWith.toSorted(),
-            price: variant?.prices[storeId] ?? null,
-            surcharges: options?.map(
-              ({ surcharges }) => surcharges[storeId] ?? null,
-            ),
-            listed: row && {
-              range: [row.priceMin, row.priceMax],
-              carried: row.carried,
-            },
-            sold: sold.data
-              ? [sold.data.priceMin, sold.data.priceMax]
-              : codeOf(sold.error),
-          };
-        }),
-      ),
-      drifts: await readDrifts(app.baseline),
-    };
+    const { op, storeId, want } = a;
+    const done =
+      "body" in a
+        ? await app.api
+            .products({ id: app.pack.productId })
+            .patch(a.body, headers)
+        : await app.api.stores({ storeId: a.storeId }).patch(a.change, headers);
+    const wrote = done.data?.version ?? null;
+    return { ...replyOf(op, done, wrote, a.version), storeId, want };
   },
 });
 
@@ -186,54 +172,104 @@ const lostToWinner = (rs: readonly Outcome[], name: string) => {
   );
 };
 
-type Snap = World<State, Hosts>["snapshots"]["shop"];
-type Body = Omit<StoreModel.patchBody, "locales">;
+const choices = (s: Snap, app: App) => {
+  const opened = s.stores.filter(({ late }) => late).length;
+  const handle = `${app.late}-${opened}`;
+  const status = s.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+  const ids = [app.pack.productId];
+  const edit = { version: s.version };
+  return [
+    ...(opened < LATE ? [choice<Act>({ op: "open", handle }, 5)] : []),
+    choice<Act>(
+      { ...edit, op: "publish", body: { status }, want: { status } },
+      2,
+    ),
+    ...s.stores.flatMap(({ id: storeId, version, shares, price, listed }) => {
+      const store = (op: StoreOp, change: Body, want: Want = {}) =>
+        choice<Act>({ op, storeId, change, version, want });
+      const other = s.stores.find(
+        (one) => one.id !== storeId && !shares.includes(one.id),
+      );
+      const amount = price === 1200 ? 1500 : 1200;
+      const prices = { update: [{ storeId, amount }] };
+      const body = {
+        variants: { update: [{ id: app.pack.variantId, prices }] },
+      };
+      return [
+        ...(price === null
+          ? []
+          : [
+              choice<Act>(
+                { ...edit, op: "price", storeId, body, want: { amount } },
+                2,
+              ),
+            ]),
+        ...(shares.length
+          ? [store("detach", { prices: { copyFrom: storeId } })]
+          : []),
+        store("leave", { prices: {} }),
+        ...(other
+          ? [
+              store(
+                "join",
+                { prices: { shareWith: other.id } },
+                { shares: other.id },
+              ),
+            ]
+          : []),
+        store(
+          "assort",
+          {
+            products: listed?.carried ? { remove: ids } : { add: ids },
+          },
+          { carried: !listed?.carried },
+        ),
+      ];
+    }),
+  ];
+};
 
-const choices = (s: Snap, packId: string) => [
-  ...(s.stores.some(({ late }) => late)
-    ? []
-    : [choice<Act>({ op: "open" }, 6)]),
-  choice<Act>(
-    {
-      op: "publish",
-      status: s.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED",
-      version: s.version,
-    },
-    2,
-  ),
-  ...s.stores.flatMap(({ id: storeId, version, shares, price, listed }) => {
-    const store = (op: "detach" | "leave" | "join" | "assort", body: Body) =>
-      choice<Act>({ op, storeId, body, version });
-    const other = s.stores.find(
-      (one) => one.id !== storeId && !shares.includes(one.id),
+const checkWrites = (
+  s: DeepReadonly<Snap>,
+  before: DeepReadonly<Snap>,
+  replies: readonly DeepReadonly<Reply>[],
+) => {
+  const done = replies.filter(({ code }) => code === null);
+  const priced = done.find(({ op }) => op === "price");
+  const published = done.find(({ op }) => op === "publish");
+  expect(s.status, "status-is-what-was-sent").toEqual(
+    published?.want?.status ?? before.status,
+  );
+  const lists = done.filter(({ op }) =>
+    ["detach", "leave", "join"].includes(op),
+  );
+  for (const was of before.stores) {
+    const now = s.stores.find(({ id }) => id === was.id);
+    const { op, want } =
+      done.find((r) => r.storeId === was.id && r !== priced) ?? {};
+    expect(now?.listed?.carried, "carried-is-what-was-sent").toEqual(
+      want?.carried ?? was.listed?.carried,
     );
-    const amount = price === 1200 ? 1500 : 1200;
-    return [
-      ...(price === null
-        ? []
-        : [
-            choice<Act>(
-              { op: "price", storeId, amount, version: s.version },
-              2,
-            ),
-          ]),
-      ...(shares.length
-        ? [store("detach", { prices: { copyFrom: storeId } })]
-        : []),
-      store("leave", { prices: {} }),
-      ...(other ? [store("join", { prices: { shareWith: other.id } })] : []),
-      store("assort", {
-        products: listed?.carried ? { remove: [packId] } : { add: [packId] },
-      }),
-    ];
-  }),
-];
+    const changed = [was.id, ...was.shares].includes(priced?.storeId ?? "");
+    const sent = changed ? priced?.want?.amount : was.price;
+    if (op !== "join") {
+      expect(now?.price, "price-is-what-was-sent").toEqual(
+        op === "leave" ? null : sent,
+      );
+    }
+    if (lists.length === 1 && op && op !== "assort") {
+      const joined = now?.shares.includes(want?.shares ?? "");
+      const left = was.shares.every((id) => !now?.shares.includes(id));
+      assert(op === "join" ? joined : left, `${op}-changes-the-list`, was.id);
+    }
+  }
+};
 
 export default test<Act, State, Hosts>({
   id: "price-lists-shared",
   description:
     "Stores on one list show one price; a published pack keeps a price somewhere.",
-  maxSteps: 10,
+  maxSteps: 12,
   concurrency: 2,
   cover: {
     "pack-race": 10,
@@ -243,18 +279,10 @@ export default test<Act, State, Hosts>({
     "publish-vs-list": 10,
   },
   hosts: { shop: priceHost },
-  state: () => ({ round: { step: 0, shares: {}, replies: [] } }),
-  choices: (w) => choices(w.snapshots.shop, w.apps.shop.pack.productId),
+  state: () => ({ round: newRound() }),
+  choices: (w) => choices(w.snapshots.shop, w.apps.shop),
   act(w, a) {
-    if (w.state.round.step !== w.step) {
-      const { stores } = w.snapshots.shop;
-      const before = stores.map(({ id, shares }) => [id, [...shares]]);
-      w.state.round = {
-        step: w.step,
-        shares: Object.fromEntries(before),
-        replies: [],
-      };
-    }
+    startRound(w, w.snapshots.shop);
     w.hosts.shop.send(a);
   },
   reply(w, _sent, raw) {
@@ -274,7 +302,7 @@ export default test<Act, State, Hosts>({
       r.status !== null && r.status < 300
         ? r.sent === null ||
             r.version === r.sent + 1 ||
-            (r.op === "detach" && r.version === r.sent)
+            (["detach", "join"].includes(r.op) && r.version === r.sent)
         : refusals[r.op].includes(r.code ?? ""),
       `${r.op}-outcome`,
       JSON.stringify(r),
@@ -295,11 +323,12 @@ export default test<Act, State, Hosts>({
           ).toEqual([store.price, store.surcharges, store.listed?.range]);
         }
       }
-      expect(store.listed?.range[0] === null, "list-row-when-priced").toEqual(
-        store.price === null,
-      );
       const { listed } = store;
-      const sells = status === "PUBLISHED" && store.price !== null;
+      const unpriced = store.price === null;
+      expect(listed?.range[0] === null, "list-row-when-priced").toEqual(
+        unpriced,
+      );
+      const sells = status === "PUBLISHED" && !unpriced;
       expect(store.sold, "shop-sells-priced-carried").toEqual(
         sells && listed?.carried ? listed.range : "PRODUCT_NOT_FOUND",
       );
@@ -309,26 +338,28 @@ export default test<Act, State, Hosts>({
       "published-pack-priced",
       JSON.stringify(stores),
     );
-    const { round } = w.state;
-    const replies = round.step === w.step ? round.replies : [];
-    const of = (...ops: Act["op"][]) =>
-      replies.filter(({ op }) => ops.includes(op));
-    const [pack, lists] = [
-      of("price", "publish"),
-      of("detach", "leave", "join"),
-    ];
+    const { before, of, replies } = roundOf(w);
+    if (!before) {
+      return;
+    }
+    checkWrites(w.snapshots.shop, before, replies);
+    const sharedBy = (id = "") =>
+      before.stores.find((store) => store.id === id)?.shares ?? [];
+    const pack = of("price", "publish");
+    const lists = of("detach", "leave", "join");
     if (pack.length === 2) {
       w.collect("pack-race");
-      if (!lists.length) {
-        lostToWinner(pack, "pack-one-winner");
-      }
+      lostToWinner(pack, "pack-one-winner");
     }
     for (const label of ["price", "publish"] as const) {
       if (of(label).length && lists.length) {
         w.collect(`${label}-vs-list`);
       }
     }
-    if (of("price").length && of("open").length) {
+    const base = w.apps.shop.base.id;
+    const inBase = [base, ...sharedBy(base)];
+    const [priced] = of("price");
+    if (of("open").length && inBase.includes(priced?.storeId ?? "")) {
       w.collect("price-vs-open");
     }
     const [one, two] = of("detach", "leave", "join", "assort");
@@ -337,26 +368,27 @@ export default test<Act, State, Hosts>({
     }
     if (
       lists.length === 2 &&
-      round.shares[lists[0]?.storeId ?? ""]?.includes(lists[1]?.storeId ?? "")
+      sharedBy(lists[0]?.storeId).includes(lists[1]?.storeId ?? "")
     ) {
       w.collect("two-lists");
     }
+    const seen = JSON.stringify(replies);
     for (const r of replies) {
       assert(
-        r.op !== "detach" || r.version !== r.sent || lists.length === 2,
-        "detach-changes-the-list",
-        JSON.stringify({ round }),
+        r.sent === null || r.version !== r.sent || lists.length === 2,
+        "write-bumps-its-version",
+        seen,
       );
-      const alone = !round.shares[r.storeId ?? ""]?.length;
+      const alone = !sharedBy(r.storeId).length;
       assert(
         r.code !== SELLS_PUBLISHED || alone || lists.length === 2,
         "refused-only-when-last-on-list",
-        JSON.stringify({ round }),
+        seen,
       );
       assert(
         (r.code !== "PATCH_REJECTED" && r.code !== BUSY) || lists.length > 0,
         "price-refused-only-for-a-list-change",
-        JSON.stringify({ round }),
+        seen,
       );
     }
   },

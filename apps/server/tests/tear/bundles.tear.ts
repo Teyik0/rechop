@@ -8,7 +8,14 @@ import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 
 import { newMerchant, newShopper, query } from "./clients";
-import { newPack, newShop, newSingle, uniqueName } from "./fixtures";
+import {
+  failed,
+  fillCart,
+  newPack,
+  newShop,
+  newSingle,
+  uniqueName,
+} from "./fixtures";
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
@@ -17,6 +24,8 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
 const { sentSlots, shippingAddress } = await import("../utils/helper");
 
@@ -26,28 +35,20 @@ const ITEMS = ["a", "b", "box"] as const;
 type Item = (typeof ITEMS)[number];
 type Pack = "duo" | "solo";
 type Act =
-  | { op: "sale"; buyer: 0 | 1; pack: Pack }
+  | { op: "sale"; buyer: number; pack: Pack; short: boolean }
   | { op: "cancel"; orderId: string }
-  | { op: "assemble"; quantity: number }
-  | { op: "takeApart"; quantity: number }
   | { op: "slot"; slots: ProductModel.slotWrite[]; version: number }
   | { op: "adjust"; item: Item; delta: 1 | -1 }
   | { op: "reprice"; amount: number; version: number };
-interface Reply extends Outcome {
-  op: Act["op"];
-  pack: Pack | null;
-  unitPrice: number | null;
-}
+type Reply = Act & Outcome & { unitPrice: number | null };
 interface Snap {
   drifts: Record<string, string>;
   items: Record<Item, { quantity: number; reserved: number }>;
   packs: Record<Pack, Awaited<ReturnType<typeof readPack>>>;
   pending: { id: string; email: string | null }[];
-  perPack: Record<string, number>;
-  recipe: { available: number; ready: number | null; readyOnHand: number };
 }
 interface State {
-  round: { step: number; before: Snap | null; replies: Reply[] };
+  round: Round<Reply, Snap>;
 }
 type Hosts = { shop: typeof shop };
 
@@ -60,7 +61,7 @@ const openPacks = async () => {
     quantity: STOCK.box,
   });
   if (box.error) {
-    throw new Error(`openPacks box: ${JSON.stringify(box.error.value)}`);
+    throw failed("openPacks box", box.error);
   }
   const prices = { [shop.id]: 500 };
   const a = await newSingle(api, { prices, quantity: STOCK.a });
@@ -79,7 +80,15 @@ const openPacks = async () => {
       slots: [one({ variantId: a.variantId }), ...slots],
     });
   const packs = { duo: await pack(duo), solo: await pack([]) };
-  const buyers = [await newShopper(shop), await newShopper(shop)] as const;
+  const wanted: Pack[] = ["duo", "duo", "duo", "solo"];
+  const buyers = await Promise.all(
+    wanted.map(async (wants) => {
+      const shopper = await newShopper(shop);
+      const { variantId } = packs[wants];
+      await fillCart(shopper, [{ variantId, quantity: 1 }]);
+      return { ...shopper, pack: wants };
+    }),
+  );
   const stocks = { a: a.inventoryId, b: b.inventoryId, box: box.data.id };
   const baseline = await driftBaseline();
   return { api, baseline, buyers, packs, shop, stocks };
@@ -87,36 +96,31 @@ const openPacks = async () => {
 type App = Awaited<ReturnType<typeof openPacks>>;
 
 const call = (app: App, a: Act) => {
-  const duo = app.packs.duo;
   if (a.op === "sale") {
-    const items = [{ variantId: app.packs[a.pack].variantId, quantity: 1 }];
-    return app.buyers[a.buyer].order({ items, shippingAddress });
+    const buyer = app.buyers[a.buyer];
+    assert(buyer, "buyer-known", String(a.buyer));
+    return buyer.checkout.post({ shippingAddress }, query);
   }
   if (a.op === "cancel") {
     return app.api
       .orders({ id: a.orderId })
       .status.patch({ status: "CANCELLED" });
   }
-  if (a.op === "assemble" || a.op === "takeApart") {
-    const quantity = a.op === "assemble" ? a.quantity : -a.quantity;
-    return app.api.inventories
-      .assembly({ variantId: duo.variantId })
-      .post({ quantity });
-  }
   if (a.op === "adjust") {
     return app.api
       .inventories({ id: app.stocks[a.item] })
       .patch({ adjust: a.delta });
   }
+  const { productId, variantId: id } = app.packs.duo;
   const edit =
     a.op === "slot"
-      ? { id: duo.variantId, slots: a.slots }
+      ? { id, slots: a.slots }
       : {
-          id: duo.variantId,
+          id,
           prices: { update: [{ storeId: app.shop.id, amount: a.amount }] },
         };
   return app.api
-    .products({ id: duo.productId })
+    .products({ id: productId })
     .patch(
       { variants: { update: [edit] } },
       { headers: { "x-version": a.version } },
@@ -136,7 +140,6 @@ const readPack = async (app: App, pack: Pack) => {
   assert(admin.data && variant && shown.data, "read-pack", pack);
   return {
     available: variant.available ?? -1,
-    ready: variant.ready,
     out: shown.data.stockState === "out",
     price: variant.prices[app.shop.id] ?? -1,
     slots: sentSlots(variant),
@@ -150,46 +153,25 @@ const shop = host<App, Act, Reply, Snap>({
     const { data, error, status } = await call(app, a);
     const order =
       data && typeof data === "object" && "order" in data ? data.order : null;
-    return {
-      op: a.op,
-      status,
-      code: codeOf(error),
-      pack: a.op === "sale" ? a.pack : null,
-      unitPrice: order?.items[0]?.unitPrice ?? null,
-    };
+    const unitPrice = order?.items[0]?.unitPrice ?? null;
+    return { ...a, status, code: codeOf(error), unitPrice };
   },
   async observe(app) {
-    const [duo, solo, stocks, recipe, orders] = await Promise.all([
+    const [duo, solo, stocks, orders] = await Promise.all([
       readPack(app, "duo"),
       readPack(app, "solo"),
       app.api.inventories.get({ query: { take: 25 } }),
-      app.api.inventories
-        .assembly({ variantId: app.packs.duo.variantId })
-        .get(),
       app.api.orders.get({ query: { storeId: app.shop.id, take: 100 } }),
     ]);
-    assert(stocks.data && recipe.data && orders.data, "read-stocks-orders");
-    const byId = new Map(stocks.data.map((one) => [one.id, one]));
-    const held = (id: string | null) => {
-      const one = id ? byId.get(id) : undefined;
-      return { quantity: one?.quantity ?? 0, reserved: one?.reserved ?? 0 };
+    assert(stocks.data && orders.data, "read-stocks-orders");
+    const held = (item: Item) => {
+      const one = stocks.data.find(({ id }) => id === app.stocks[item]);
+      assert(one, "stock-listed", item);
+      return { quantity: one.quantity, reserved: one.reserved };
     };
-    const { quantity, reserved } = held(recipe.data.readyStockId);
     return {
       packs: { duo, solo },
-      items: {
-        a: held(app.stocks.a),
-        b: held(app.stocks.b),
-        box: held(app.stocks.box),
-      },
-      recipe: {
-        available: recipe.data.available,
-        ready: recipe.data.ready,
-        readyOnHand: quantity + reserved,
-      },
-      perPack: Object.fromEntries(
-        recipe.data.stocks.map((one) => [one.inventoryId, one.perPack]),
-      ),
+      items: { a: held("a"), b: held("b"), box: held("box") },
       pending: orders.data
         .filter(({ status }) => status === "PENDING")
         .map(({ id, customer }) => ({ id, email: customer.email })),
@@ -199,16 +181,19 @@ const shop = host<App, Act, Reply, Snap>({
 });
 
 const sales = (w: World<State, Hosts>, packs: Pack[]): Choice<Act>[] => {
-  const { pending } = w.snapshots.shop;
+  const { pending, packs: shown } = w.snapshots.shop;
   return [
-    ...w.apps.shop.buyers.flatMap(({ email }, index) =>
-      pending.some((order) => order.email === email)
+    ...w.apps.shop.buyers.flatMap(({ email, pack }, buyer) =>
+      !packs.includes(pack) || pending.some((order) => order.email === email)
         ? []
-        : packs.map((pack) =>
-            choice<Act>({ op: "sale", buyer: index === 0 ? 0 : 1, pack }, 2),
-          ),
+        : [
+            choice<Act>(
+              { op: "sale", buyer, pack, short: shown[pack].available === 0 },
+              4,
+            ),
+          ],
     ),
-    ...pending.map(({ id }) => choice<Act>({ op: "cancel", orderId: id })),
+    ...pending.map(({ id }) => choice<Act>({ op: "cancel", orderId: id }, 5)),
   ];
 };
 
@@ -217,22 +202,18 @@ const SHORT = { status: 409, code: "INSUFFICIENT_STOCK" };
 const CODES: Record<Act["op"], readonly string[]> = {
   sale: [SHORT.code, "PRICE_CHANGED"],
   cancel: ["INVALID_STATUS_TRANSITION"],
-  assemble: ["ASSEMBLY_SHORT"],
-  takeApart: ["READY_SHORT"],
   slot: [CONFLICT.code],
   adjust: [SHORT.code],
   reprice: [CONFLICT.code],
 };
 
 const base = {
-  maxSteps: 10,
+  maxSteps: 12,
   concurrency: 2,
   hosts: { shop },
-  state: (): State => ({ round: { step: 0, before: null, replies: [] } }),
+  state: (): State => ({ round: newRound() }),
   act(w: World<State, Hosts>, a: Act) {
-    if (w.state.round.step !== w.step) {
-      w.state.round = { step: w.step, before: w.snapshots.shop, replies: [] };
-    }
+    startRound(w, w.snapshots.shop);
     w.hosts.shop.send(a);
   },
   reply(w: World<State, Hosts>, _sent: unknown, raw: unknown) {
@@ -245,35 +226,55 @@ const base = {
 };
 
 const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
-  const s = w.snapshots.shop;
-  assertNoDrift(s.drifts);
-  for (const { out, available } of Object.values(s.packs)) {
+  const { drifts, items, packs } = w.snapshots.shop;
+  assertNoDrift(drifts);
+  for (const { out, available } of Object.values(packs)) {
     expect(out, "pack-out-when-none-left").toEqual(available === 0);
   }
-  const { before, replies, step } = w.state.round;
-  const round = before && step === w.step ? { before, replies } : null;
-  const ops = round?.replies.map(({ op }) => op) ?? [];
-  const sold = round?.replies.filter(({ op }) => op === "sale") ?? [];
+  const { before, of, replies } = roundOf(w);
+  const sold = replies.flatMap((r) => (r.op === "sale" ? [r] : []));
+  if (!before) {
+    return { before, sold };
+  }
   const changed = sold.some(({ code }) => code === "PRICE_CHANGED");
-  assert(!changed || ops.includes("reprice"), "price-changed-on-reprice");
-  for (const op of new Set(ops)) {
-    const twice = ops.filter((one) => one === op).length === 2;
-    if (twice && (op === "slot" || op === "reprice")) {
-      const edits = round?.replies.filter((r) => r.op === op) ?? [];
-      assertOneWinner(edits, CONFLICT, `${op}-one-winner`);
+  assert(!changed || of("reprice").length, "price-changed-on-reprice");
+  for (const op of ["slot", "reprice"] as const) {
+    if (of(op).length === 2) {
+      assertOneWinner(of(op), CONFLICT, `${op}-one-winner`);
     }
-    if (op !== "sale" && ops.includes("sale")) {
+  }
+  const done = replies.filter(({ code }) => code === null);
+  const [slots] = done.flatMap((r) => (r.op === "slot" ? [r.slots] : []));
+  const [amount] = done.flatMap((r) => (r.op === "reprice" ? [r.amount] : []));
+  expect(JSON.stringify(packs.duo.slots), "slots-as-sent").toEqual(
+    JSON.stringify(slots ?? before.packs.duo.slots),
+  );
+  expect(packs.duo.price, "price-as-sent").toEqual(
+    amount ?? before.packs.duo.price,
+  );
+  const onHand = (held: DeepReadonly<Snap["items"][Item]>) =>
+    held.quantity + held.reserved;
+  for (const item of ITEMS) {
+    const moved = done.reduce(
+      (sum, r) => sum + (r.op === "adjust" && r.item === item ? r.delta : 0),
+      0,
+    );
+    expect(onHand(items[item]), "items-move-as-adjusted").toEqual(
+      onHand(before.items[item]) + moved,
+    );
+  }
+  if (sold.some(({ short }) => !short)) {
+    for (const { op } of replies.filter((r) => r.op !== "sale")) {
       w.collect(`${op}-vs-sale`);
     }
   }
   const pack = sold[0]?.pack;
   if (
-    round &&
     pack &&
-    sold.every((r) => r.pack === pack) &&
-    sold.length === ops.length
+    sold.length === replies.length &&
+    sold.every((r) => r.pack === pack)
   ) {
-    const left = round.before.packs[pack].available;
+    const left = before.packs[pack].available;
     expect(
       sold.filter(({ status }) => status === 201).length,
       "pack-sells-what-it-shows",
@@ -283,47 +284,10 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
       assertOneWinner(sold, SHORT, "last-pack-one-winner");
     }
   }
-  return round;
+  return { before, sold };
 };
 
 export default test<Act, State, Hosts>({
-  ...base,
-  id: "bundles-assembly-conserves",
-  description: "Assembling, taking apart and selling packs keeps every item.",
-  cover: {
-    "assemble-vs-sale": 10,
-    "takeApart-vs-sale": 10,
-    "last-pack-race": 10,
-  },
-  choices: (w) => [
-    ...sales(w, ["duo"]),
-    ...[1, 2].flatMap((quantity) => [
-      choice<Act>({ op: "assemble", quantity }),
-      choice<Act>({ op: "takeApart", quantity }),
-    ]),
-  ],
-  check(w) {
-    checkRound(w);
-    const { items, packs, perPack, recipe } = w.snapshots.shop;
-    for (const item of ITEMS) {
-      const per = perPack[w.apps.shop.stocks[item]] ?? 0;
-      const { quantity, reserved } = items[item];
-      expect(
-        quantity + reserved + per * recipe.readyOnHand,
-        "items-conserved",
-      ).toEqual(STOCK[item]);
-    }
-    expect(
-      { ready: packs.duo.ready, available: packs.duo.available },
-      "pack-is-ready-plus-makeable",
-    ).toEqual({
-      ready: recipe.ready,
-      available: (recipe.ready ?? 0) + recipe.available,
-    });
-  },
-});
-
-export const recipe = test<Act, State, Hosts>({
   ...base,
   id: "bundles-recipe-edit",
   description: "A pack never promises more than its items hold.",
@@ -337,7 +301,7 @@ export const recipe = test<Act, State, Hosts>({
       : [];
     return [
       ...sales(w, ["duo"]),
-      choice<Act>({ op: "slot", slots: resized, version }, 3),
+      choice<Act>({ op: "slot", slots: resized, version }, 8),
       ...ITEMS.flatMap((item) => [
         choice<Act>({ op: "adjust", item, delta: 1 }),
         ...(items[item].quantity > 0
@@ -365,28 +329,27 @@ export const shared = test<Act, State, Hosts>({
   ...base,
   id: "bundles-shared-items",
   description: "Two packs share an item's last unit, at a shown price.",
-  cover: { "shared-last-unit": 5, "reprice-vs-sale": 10 },
+  cover: { "shared-last-unit": 5, "reprice-vs-sale": 10, "last-pack-race": 10 },
   choices(w) {
     const { price, version } = w.snapshots.shop.packs.duo;
     const amount = price === PRICE ? PRICE + 300 : PRICE;
-    const reprice = choice<Act>({ op: "reprice", amount, version });
+    const reprice = choice<Act>({ op: "reprice", amount, version }, 4);
     return [...sales(w, ["duo", "solo"]), reprice];
   },
   check(w) {
-    const round = checkRound(w);
+    const { before, sold } = checkRound(w);
     const { packs } = w.snapshots.shop;
     assert(
       packs.duo.available <= packs.solo.available,
       "duo-needs-what-solo-needs",
       JSON.stringify(packs),
     );
-    const sold = round?.replies.filter(({ op }) => op === "sale") ?? [];
     const both = new Set(sold.map(({ pack }) => pack)).size === 2;
-    if (both && round?.before.items.a.quantity === 1) {
+    if (both && before?.items.a.quantity === 1) {
       w.collect("shared-last-unit");
       assertOneWinner(sold, SHORT, "shared-last-unit-one-winner");
     }
-    const shown = [round?.before.packs.duo.price, packs.duo.price];
+    const shown = [before?.packs.duo.price, packs.duo.price];
     for (const { pack, unitPrice } of sold) {
       const seen = pack === "duo" ? shown : [PRICE];
       assert(

@@ -3,7 +3,15 @@ import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
 import { newMerchant, newShopper, query } from "./clients";
-import { newShop, newSingle, uniqueName } from "./fixtures";
+import {
+  fillCart,
+  homeOf,
+  newLocation,
+  newPool,
+  newShop,
+  newSingle,
+  sendStock,
+} from "./fixtures";
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
@@ -12,16 +20,13 @@ import {
   driftBaseline,
   readDrifts,
 } from "./invariants";
-import { payWebhook } from "./orders";
+import { CANCEL_LOST, payWebhook } from "./orders";
+import type { Round } from "./rounds";
+import { newRound, roundOf, startRound } from "./rounds";
 
 const { shippingAddress } = await import("../utils/helper");
 
-const STOCK = 4;
-const CANCEL_LOST: readonly string[] = [
-  "ORDER_ALREADY_PAID",
-  "ORDER_REQUIRES_REFUND",
-  "INVALID_STATUS_TRANSITION",
-];
+const STOCK = 7;
 
 type Order = Pick<
   OrderModel.orderResult,
@@ -31,15 +36,13 @@ type Order = Pick<
   parcels: { locationId: string; status: string; quantity: number }[];
 };
 type Act =
-  | { op: "buy"; buyer: 0 | 1 }
+  | { op: "buy"; buyer: number }
   | { op: "pay"; order: Order }
   | { op: "cancel"; orderId: string }
   | { op: "pool"; locations: string[] }
   | { op: "move"; poolId: string; version: number }
   | { op: "transfer"; from: string; to: string };
-interface Reply extends Outcome {
-  op: Act["op"];
-}
+type Reply = Act & Outcome;
 
 interface Snap {
   drifts: Record<string, string>;
@@ -55,107 +58,79 @@ interface Snap {
   store: { poolId: string; version: number };
 }
 interface State {
-  round: { step: number; before: Snap | null; replies: Reply[] };
+  round: Round<Reply, Snap>;
 }
 type Hosts = { shop: typeof shop };
 
-const newLocation = async (
-  api: Awaited<ReturnType<typeof newMerchant>>["api"],
-) => {
-  const { data, error } = await api.locations.post({ name: uniqueName("loc") });
-  if (error) {
-    throw new Error(
-      `newLocation: ${error.status} ${JSON.stringify(error.value)}`,
-    );
-  }
-  return data.id;
-};
-
 const openShop = async () => {
   const { api } = await newMerchant();
-  const { data: start, error } = await api.locations.get();
-  const main = start?.[0]?.id;
-  if (!main) {
-    throw new Error(`openShop locations: ${JSON.stringify(error?.value)}`);
-  }
+  const { locationId: main } = await homeOf(api);
   const [a, b, c] = [
     await newLocation(api),
     await newLocation(api),
     await newLocation(api),
   ];
-  const pool = async (locations: string[]) => {
-    const made = await api.pools.post({ name: uniqueName("pool"), locations });
-    if (made.error) {
-      throw new Error(`openShop pool: ${JSON.stringify(made.error.value)}`);
-    }
-    return made.data.id;
-  };
-  const x = await pool([a, b]);
-  const y = await pool([c]);
+  const [x, y] = [await newPool(api, [a, b]), await newPool(api, [c])];
   const shop = await newShop(api, { stockPoolId: x });
   const item = await newSingle(api, {
     prices: { [shop.id]: 1000 },
     quantity: STOCK,
     locationId: main,
   });
-  const moved = await api
-    .inventories({ id: item.inventoryId })
-    .transfers.post({ from: main, to: a, quantity: 1 });
-  if (moved.error) {
-    throw new Error(`openShop transfer: ${JSON.stringify(moved.error.value)}`);
+  for (const [to, quantity] of [
+    [a, 2],
+    [b, 1],
+    [c, 1],
+  ] as const) {
+    // biome-ignore lint/performance/noAwaitInLoops: one transfer after the other
+    await sendStock(api, item.inventoryId, { from: main, to, quantity });
   }
-  const buyers = [await newShopper(shop), await newShopper(shop)] as const;
+  const buyers = await Promise.all([1, 2, 3, 4, 5].map(() => newShopper(shop)));
+  const items = [{ variantId: item.variantId, quantity: 1 }];
+  await Promise.all(buyers.map((buyer) => fillCart(buyer, items)));
   const baseline = await driftBaseline();
-  return {
-    api,
-    baseline,
-    buyers,
-    item,
-    locations: { main, a, b, c },
-    pools: { x, y },
-    shop,
-  };
+  const locations = { main, a, b, c };
+  return { api, baseline, buyers, item, locations, pools: { x, y }, shop };
+};
+type App = Awaited<ReturnType<typeof openShop>>;
+
+const call = async (app: App, a: Act) => {
+  if (a.op === "pay") {
+    return { status: await payWebhook(a.order), error: null };
+  }
+  if (a.op === "buy") {
+    const buyer = app.buyers[a.buyer];
+    assert(buyer, "buyer-known", String(a.buyer));
+    return await buyer.checkout.post({ shippingAddress }, query);
+  }
+  if (a.op === "cancel") {
+    return await app.api
+      .orders({ id: a.orderId })
+      .status.patch({ status: "CANCELLED" });
+  }
+  if (a.op === "pool") {
+    return await app.api
+      .pools({ stockPoolId: app.pools.x })
+      .patch({ locations: a.locations });
+  }
+  if (a.op === "move") {
+    return await app.api
+      .stores({ storeId: app.shop.id })
+      .patch(
+        { stockPoolId: a.poolId },
+        { headers: { "x-version": a.version } },
+      );
+  }
+  return await app.api
+    .inventories({ id: app.item.inventoryId })
+    .transfers.post({ from: a.from, to: a.to, quantity: 1 });
 };
 
-const shop = host<Awaited<ReturnType<typeof openShop>>, Act, Reply, Snap>({
+const shop = host<App, Act, Reply, Snap>({
   open: openShop,
   async act(app, a) {
-    if (a.op === "buy") {
-      const items = [{ variantId: app.item.variantId, quantity: 1 }];
-      const { error, status } = await app.buyers[a.buyer].order({
-        items,
-        shippingAddress,
-      });
-      return { op: a.op, status, code: codeOf(error) };
-    }
-    if (a.op === "pay") {
-      return { op: a.op, status: await payWebhook(a.order), code: null };
-    }
-    if (a.op === "cancel") {
-      const { error, status } = await app.api
-        .orders({ id: a.orderId })
-        .status.patch({ status: "CANCELLED" });
-      return { op: a.op, status, code: codeOf(error) };
-    }
-    if (a.op === "pool") {
-      const { error, status } = await app.api
-        .pools({ stockPoolId: app.pools.x })
-        .patch({ locations: a.locations });
-      return { op: a.op, status, code: codeOf(error) };
-    }
-    if (a.op === "move") {
-      const { error, status } = await app.api
-        .stores({ storeId: app.shop.id })
-        .patch(
-          { stockPoolId: a.poolId },
-          { headers: { "x-version": a.version } },
-        );
-      return { op: a.op, status, code: codeOf(error) };
-    }
-    const { error, status } = await app.api
-      .inventories({ id: app.item.inventoryId })
-      .transfers.post({ from: a.from, to: a.to, quantity: 1 });
-    return { op: a.op, status, code: codeOf(error) };
+    const { error, status } = await call(app, a);
+    return { ...a, status, code: codeOf(error) };
   },
   async observe(app) {
     const [levels, pools, store, orders, product] = await Promise.all([
@@ -223,10 +198,15 @@ const freeIn = (s: DeepReadonly<Snap>, poolId: string) =>
     .filter(({ locationId }) => s.pools[poolId]?.includes(locationId))
     .reduce((sum, { quantity }) => sum + quantity, 0);
 
+const RIVALS: Record<string, string> = {
+  pool: "checkout-vs-pool-edit",
+  move: "checkout-vs-store-move",
+  transfer: "checkout-vs-transfer",
+};
 const POOL_LISTS = (l: { main: string; a: string; b: string }) => [
   [l.a, l.b],
   [l.b, l.a],
-  [l.a],
+  [l.b],
   [l.main, l.b],
 ];
 
@@ -237,30 +217,33 @@ const choices = (w: World<State, Hosts>): Choice<Act>[] => {
   const current = JSON.stringify(s.pools[pools.x]);
   return [
     ...w.apps.shop.buyers.flatMap(({ email }, index) =>
-      s.orders.some((o) => o.email === email && o.status === "PENDING")
+      s.orders.some((o) => o.email === email && o.status !== "CANCELLED")
         ? []
-        : [choice<Act>({ op: "buy", buyer: index === 0 ? 0 : 1 }, 4)],
+        : [choice<Act>({ op: "buy", buyer: index }, 4)],
     ),
     ...s.orders.flatMap((order) =>
       order.status === "PENDING"
         ? [
             choice<Act>({ op: "pay", order }),
-            choice<Act>({ op: "cancel", orderId: order.id }),
+            choice<Act>({ op: "cancel", orderId: order.id }, 3),
           ]
         : [],
     ),
     ...POOL_LISTS(locations)
       .filter((list) => JSON.stringify(list) !== current)
-      .map((list) => choice<Act>({ op: "pool", locations: list })),
-    choice<Act>({
-      op: "move",
-      poolId: s.store.poolId === pools.x ? pools.y : pools.x,
-      version: s.store.version,
-    }),
+      .map((list) => choice<Act>({ op: "pool", locations: list }, 2)),
+    choice<Act>(
+      {
+        op: "move",
+        poolId: s.store.poolId === pools.x ? pools.y : pools.x,
+        version: s.store.version,
+      },
+      6,
+    ),
     ...s.levels.flatMap(({ locationId, quantity }) => {
       const to = ring[(ring.indexOf(locationId) + 1) % ring.length];
       return quantity > 0 && to
-        ? [choice<Act>({ op: "transfer", from: locationId, to })]
+        ? [choice<Act>({ op: "transfer", from: locationId, to }, 2)]
         : [];
     }),
   ];
@@ -270,7 +253,7 @@ export default test<Act, State, Hosts>({
   id: "stock-pools-sell-the-pool",
   description:
     "Each location reserves what its open parcels hold; checkout takes only the store's pool, whatever moves at once.",
-  maxSteps: 10,
+  maxSteps: 12,
   concurrency: 2,
   cover: {
     "checkout-vs-pool-edit": 10,
@@ -279,12 +262,10 @@ export default test<Act, State, Hosts>({
     "last-unit-race": 5,
   },
   hosts: { shop },
-  state: () => ({ round: { step: 0, before: null, replies: [] } }),
+  state: () => ({ round: newRound() }),
   choices,
   act(w, a) {
-    if (w.state.round.step !== w.step) {
-      w.state.round = { step: w.step, before: w.snapshots.shop, replies: [] };
-    }
+    startRound(w, w.snapshots.shop);
     w.hosts.shop.send(a);
   },
   reply(w, _sent, raw) {
@@ -305,10 +286,6 @@ export default test<Act, State, Hosts>({
   check(w) {
     const s = w.snapshots.shop;
     assertNoDrift(s.drifts);
-    expect(
-      s.levels.reduce((sum, { onHand }) => sum + onHand, 0),
-      "on-hand-kept",
-    ).toEqual(STOCK);
     for (const { locationId, reserved } of s.levels) {
       const held = s.orders
         .flatMap(({ parcels }) => parcels)
@@ -322,12 +299,35 @@ export default test<Act, State, Hosts>({
     expect(s.sells, "store-sells-its-pool").toEqual(
       freeIn(s, s.store.poolId) > 0,
     );
-    const { before, replies } = w.state.round;
-    if (!before || w.state.round.step !== w.step) {
+    const { before, of, replies } = roundOf(w);
+    if (!before) {
       return;
     }
-    const ops = replies.map(({ op }) => op);
-    const buys = replies.filter(({ op }) => op === "buy");
+    const [buys, edits, moves] = [of("buy"), of("pool"), of("move")];
+    const sent = replies.filter(({ status }) => status === 200);
+    for (const { locationId, onHand } of s.levels) {
+      const was = before.levels.find((one) => one.locationId === locationId);
+      const [came, left] = [
+        sent.filter((r) => r.op === "transfer" && r.to === locationId),
+        sent.filter((r) => r.op === "transfer" && r.from === locationId),
+      ];
+      expect(onHand, "on-hand-moves-as-sent").toEqual(
+        (was?.onHand ?? 0) + came.length - left.length,
+      );
+    }
+    const lists = edits.flatMap((r) => (r.op === "pool" ? [r.locations] : []));
+    const { x } = w.apps.shop.pools;
+    assert(
+      (lists.length ? lists : [before.pools[x]]).some(
+        (list) => list?.join() === s.pools[x]?.join(),
+      ),
+      "pool-holds-what-was-sent",
+      JSON.stringify({ lists, pool: s.pools[x] }),
+    );
+    const won = moves.find(({ status }) => status === 200);
+    expect(s.store.poolId, "store-moved-as-sent").toEqual(
+      won?.op === "move" ? won.poolId : before.store.poolId,
+    );
     const pools = [before.store.poolId, s.store.poolId];
     const allowed = new Set(
       pools.flatMap((id) => [
@@ -345,17 +345,13 @@ export default test<Act, State, Hosts>({
         );
       }
     }
-    if (buys.length && ops.includes("pool")) {
-      w.collect("checkout-vs-pool-edit");
-    }
-    if (buys.length && ops.includes("move")) {
-      w.collect("checkout-vs-store-move");
-    }
-    if (buys.length && ops.includes("transfer")) {
-      w.collect("checkout-vs-transfer");
+    const free = freeIn(before, before.store.poolId);
+    if (buys.length && free > 0) {
+      for (const { op } of replies.filter((r) => r.op in RIVALS)) {
+        w.collect(RIVALS[op] ?? op);
+      }
     }
     if (buys.length === replies.length) {
-      const free = freeIn(before, before.store.poolId);
       expect(
         buys.filter(({ status }) => status === 201).length,
         "checkout-sells-what-pool-holds",
@@ -369,7 +365,6 @@ export default test<Act, State, Hosts>({
         );
       }
     }
-    const moves = replies.filter(({ op }) => op === "move");
     if (moves.length === 2) {
       assertOneWinner(
         moves,
