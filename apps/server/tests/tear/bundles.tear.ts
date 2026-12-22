@@ -22,6 +22,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import type { Round } from "./rounds";
@@ -200,7 +202,7 @@ const sales = (w: World<State, Hosts>, packs: Pack[]): Choice<Act>[] => {
 const CONFLICT = { status: 409, code: "VERSION_CONFLICT" };
 const SHORT = { status: 409, code: "INSUFFICIENT_STOCK" };
 const CODES: Record<Act["op"], readonly string[]> = {
-  sale: [SHORT.code, "PRICE_CHANGED"],
+  sale: [SHORT.code, "PRICE_CHANGED", OVERLAPPED],
   cancel: ["INVALID_STATUS_TRANSITION"],
   slot: [CONFLICT.code],
   adjust: [SHORT.code],
@@ -232,7 +234,8 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     expect(out, "pack-out-when-none-left").toEqual(available === 0);
   }
   const { before, of, replies } = roundOf(w);
-  const sold = replies.flatMap((r) => (r.op === "sale" ? [r] : []));
+  const sent = replies.flatMap((r) => (r.op === "sale" ? [r] : []));
+  const sold = onePerCustomer(sent, ({ buyer }) => buyer);
   if (!before) {
     return { before, sold };
   }
@@ -271,7 +274,7 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   const pack = sold[0]?.pack;
   if (
     pack &&
-    sold.length === replies.length &&
+    sent.length === replies.length &&
     sold.every((r) => r.pack === pack)
   ) {
     const left = before.packs[pack].available;

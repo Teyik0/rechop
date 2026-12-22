@@ -12,9 +12,10 @@ const { locationRouter, stockPoolRouter } =
 const { organizationRouter } =
   await import("@rechop/server/modules/organizations");
 const { ordersRouter } = await import("@rechop/server/modules/orders");
+const { paymentRouter } = await import("@rechop/server/modules/payments");
 const { productsRouter } = await import("@rechop/server/modules/products");
 const { storeRouter } = await import("@rechop/server/modules/stores");
-const { createMember, createSession, LOCALE, shopperAt } =
+const { createMember, createSession, LOCALE, openPayments, shopperAt } =
   await import("../utils/helper");
 
 export const query = { query: { locale: LOCALE } };
@@ -30,6 +31,7 @@ export const merchantApi = (cookie: string) => {
     locations: treaty(locationRouter, headers).locations,
     organization: treaty(organizationRouter, headers).organization,
     orders: treaty(ordersRouter, headers).orders,
+    payments: treaty(paymentRouter, headers)["payment-account"],
     pools: treaty(stockPoolRouter, headers)["stock-pools"],
     products: treaty(productsRouter, headers).products,
     stores: treaty(storeRouter, headers).stores,
@@ -44,7 +46,8 @@ export const spiceWorldMerchant = async () => {
 
 export const newMerchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);
-  return { cookie, organizationId, api: merchantApi(cookie) };
+  const account = await openPayments(testDb, { cookie, organizationId });
+  return { account, cookie, organizationId, api: merchantApi(cookie) };
 };
 
 export const newShopper = async (shop: { id: string; origin: string }) => {
@@ -53,9 +56,3 @@ export const newShopper = async (shop: { id: string; origin: string }) => {
   return { email, cookie, ...(await shopperAt(headers, shop.id)) };
 };
 export type Shopper = Awaited<ReturnType<typeof newShopper>>;
-
-let ips = 0;
-export const nextIp = () => {
-  ips += 1;
-  return `198.51.${Math.floor(ips / 254) % 256}.${(ips % 254) + 1}`;
-};

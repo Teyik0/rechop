@@ -24,6 +24,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import { payWebhook } from "./orders";
@@ -234,7 +236,8 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     expect(reserved, "reserved-by-pending-parcels").toEqual(held);
   }
   const round = roundOf(w);
-  const { before, replies } = round;
+  const { before, of, replies } = round;
+  onePerCustomer(of("buy"), (r) => r.op === "buy" && r.buyer);
   const done = replies.filter(({ code }) => code === null);
   for (const r of replies) {
     assert(
@@ -274,10 +277,11 @@ const base = {
       prepare: "INVALID_FULFILLMENT_TRANSITION",
     };
     const code = r.op in lost ? Reflect.get(lost, r.op) : SHORT.code;
+    const again = r.op === "buy" && r.code === OVERLAPPED;
     assert(
       r.code === null
         ? r.status === (r.op === "buy" ? 201 : 200)
-        : r.status === 409 && r.code === code,
+        : r.status === 409 && (r.code === code || again),
       `${r.op}-outcome`,
       JSON.stringify(r),
     );

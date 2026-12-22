@@ -24,6 +24,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import type { Round } from "./rounds";
@@ -272,14 +274,10 @@ const checkShelf = (
     expect(shelf.shown[row.id] ?? null, "shop-list-shows-row-state").toEqual(
       row.state,
     );
-    const seen = JSON.stringify({ row, free });
-    const { state } = row;
+    const [{ state }, seen] = [row, JSON.stringify({ row, free })];
     assert(sells === (state !== null), "shelf-row-state-when-sold", seen);
-    assert(
-      state === null || (state === "out") === (free === 0),
-      "shelf-row-out-when-pool-empty",
-      seen,
-    );
+    const right = state === null || (state === "out") === (free === 0);
+    assert(right, "shelf-row-out-when-pool-empty", seen);
   }
   const count = (state: string) =>
     shelf.rows.filter((row) => row.state === state).length;
@@ -306,7 +304,7 @@ const contended = (
   ((rival === "move" && buy.store === 0) ||
     (rival === "pool" && (buy.store === 1 || pooled)) ||
     (rival === "carry" && buy.store === 0 && buy.item === "r"));
-const ODDS: Record<string, number> = { buy: 3, move: 6, pool: 6, transfer: 3 };
+const ODDS: Record<string, number> = { buy: 4, move: 9, pool: 6, transfer: 3 };
 
 const base = {
   maxSteps: 12,
@@ -326,7 +324,9 @@ const base = {
     const refused = (status: number, ...codes: string[]) =>
       r.status === status && codes.includes(r.code ?? "");
     const allowed = {
-      buy: r.status === 201 || refused(409, "INSUFFICIENT_STOCK", UNSOLD),
+      buy:
+        r.status === 201 ||
+        refused(409, "INSUFFICIENT_STOCK", UNSOLD, OVERLAPPED),
       cancel: r.status === 200 || refused(409, "INVALID_STATUS_TRANSITION"),
       transfer: r.status === 200 || refused(409, "INSUFFICIENT_STOCK"),
       pool: r.status === 200,
@@ -342,9 +342,8 @@ const base = {
     checkShelf(s, 0, w.apps.shop, w.state.carried);
     checkShelf(s, 1, w.apps.shop, w.state.carried);
     for (const item of ITEMS) {
-      const row = s.everywhere.find(
-        ({ id }) => id === w.apps.shop.items[item].productId,
-      );
+      const { productId } = w.apps.shop.items[item];
+      const row = s.everywhere.find(({ id }) => id === productId);
       expect(row?.state, "product-state-is-stock-state").toEqual(
         s.stocks[item].state,
       );
@@ -356,6 +355,7 @@ const base = {
       "unsold-only-while-dropped",
       JSON.stringify(replies),
     );
+    onePerCustomer(of("buy"), (r) => r.op === "buy" && `${r.store}${r.item}`);
     const [[buy], edits] = [of("buy"), of("move", "carry")];
     const pooled = before?.poolId === w.apps.shop.ids.own;
     for (const { op } of replies) {

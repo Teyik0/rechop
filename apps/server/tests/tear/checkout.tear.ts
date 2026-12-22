@@ -22,6 +22,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import type { SeenOrder, StripeEvent } from "./orders";
@@ -44,7 +46,7 @@ const OPEN: readonly string[] = ["PENDING", "PAID"];
 
 type Expected = NonNullable<OrderModel.checkoutBody["expected"]>;
 type Act =
-  | { op: "checkout"; buyer: 0 | 1; expected?: Expected }
+  | { op: "checkout"; buyer: number; expected?: Expected }
   | { op: "pay" | "expire"; order: SeenOrder }
   | {
       op: "cancel";
@@ -54,6 +56,7 @@ type Act =
   | { op: "reprice"; amount: number; version: number };
 interface Reply extends Outcome {
   amount: number | null;
+  buyer: number | null;
   event: StripeEvent | null;
   op: Act["op"];
   orderId: string | null;
@@ -61,7 +64,7 @@ interface Reply extends Outcome {
 }
 
 interface Snap {
-  carts: { expected: Expected; lines: number }[];
+  carts: { expected: Expected; free: boolean }[];
   codeUsed: number;
   drifts: Record<string, string>;
   left: number;
@@ -91,7 +94,7 @@ const openShop = async (o: { stock: number; code: boolean }) => {
         percentOff(10, { code, usageLimit: 1, storeIds: [shop.id] }),
       )
     : null;
-  const buyers = [await newShopper(shop), await newShopper(shop)] as const;
+  const buyers = await Promise.all([1, 2, 3, 4].map(() => newShopper(shop)));
   const items = [{ variantId: item.variantId, quantity: 1 }];
   await Promise.all(
     buyers.map((shopper) =>
@@ -109,20 +112,22 @@ const shopHost = (o: { stock: number; code: boolean }) =>
     async act(app, a) {
       const none = {
         amount: null,
+        buyer: null,
         code: null,
         event: null,
         orderId: null,
         placed: null,
       };
       if (a.op === "checkout") {
-        const { data, error, status } = await app.buyers[a.buyer].checkout.post(
-          { shippingAddress, expected: a.expected },
-          query,
-        );
+        const buyer = app.buyers[a.buyer];
+        assert(buyer, "buyer-known", `${a.buyer}`);
+        const body = { shippingAddress, expected: a.expected };
+        const { data, error, status } = await buyer.checkout.post(body, query);
         const placed = data?.order ?? null;
         const orderId = placed?.id ?? null;
         const code = codeOf(error);
-        return { ...none, op: a.op, status, code, orderId, placed };
+        const on = { ...none, op: a.op, buyer: a.buyer };
+        return { ...on, status, code, orderId, placed };
       }
       if (a.op === "reprice") {
         const prices = { update: [{ storeId: app.shop.id, amount: a.amount }] };
@@ -168,10 +173,12 @@ const shopHost = (o: { stock: number; code: boolean }) =>
         version: product.data.version,
         codeUsed: discount?.data?.codes[0]?.used ?? 0,
         orders: orders.data.map(seenOrder),
-        carts: carts.map(({ data, error }) => {
+        carts: carts.map(({ data, error }, index) => {
           assert(data, "read-cart", JSON.stringify(error?.value));
+          const { email } = app.buyers[index] ?? {};
+          const own = orders.data.filter((r) => r.customer.email === email);
           return {
-            lines: data.lines.length,
+            free: own.every(({ status }) => status === "CANCELLED"),
             expected: { total: data.totalAmount, currency: data.currency },
           };
         }),
@@ -180,13 +187,17 @@ const shopHost = (o: { stock: number; code: boolean }) =>
     },
   });
 
-const HOLD_LOST = ["INSUFFICIENT_STOCK", "CART_EMPTY"];
+const SHORT = { status: 409, code: "INSUFFICIENT_STOCK" };
+const EXHAUSTED = { status: 409, code: "DISCOUNT_EXHAUSTED" };
+const refusedWith = (r: Outcome, ...codes: string[]) =>
+  r.status === 409 && codes.includes(r.code ?? "");
 const state = (): State => ({ round: newRound(), settled: {} });
 const checkouts = ({ carts }: Snap, seen: boolean): Choice<Act>[] =>
-  ([0, 1] as const).flatMap((buyer) => {
-    const { expected, lines } = carts[buyer] ?? {};
+  carts.flatMap(({ expected, free }, buyer) => {
     const act = { op: "checkout" as const, buyer };
-    return lines ? [choice<Act>(seen ? { ...act, expected } : act)] : [];
+    return free
+      ? [choice<Act>(seen ? { ...act, expected } : act, seen ? 2 : 1)]
+      : [];
   });
 
 const endings = ({ orders }: Snap): Choice<Act>[] =>
@@ -300,30 +311,24 @@ export default test<Act, State, Hosts>({
         (r.status === 201 &&
           r.placed?.subtotalAmount === PRICE &&
           r.placed.shippingAmount === SHIPPING) ||
-          (r.status === 409 && HOLD_LOST.includes(r.code ?? "")),
+          refusedWith(r, SHORT.code, OVERLAPPED),
         "checkout-outcome",
         JSON.stringify(r),
       );
     }
   },
   check(w) {
-    const { before, of, replies } = checkOrders(w);
+    const { before, of } = checkOrders(w);
     const { left, reserved, orders } = w.snapshots.shop;
-    const paid = replies.some(({ event }) => event?.is === "PAID");
-    const emptied = replies.some(({ code }) => code === "CART_EMPTY");
-    assert(paid || !emptied, "cart-emptied-only-by-a-payment");
+    const buys = onePerCustomer(of("checkout"), ({ buyer }) => buyer);
     const open = orders.filter(({ status }) => OPEN.includes(status)).length;
     expect({ left, reserved }, "stock-held-by-open-orders").toEqual({
       left: 1 - open,
       reserved: open,
     });
-    if (of("checkout").length === 2 && before?.left === 1) {
+    if (buys.length === 2 && before?.left === 1) {
       w.collect("last-unit-race");
-      assertOneWinner(
-        of("checkout"),
-        { status: 409, code: "INSUFFICIENT_STOCK" },
-        "last-unit-one-winner",
-      );
+      assertOneWinner(buys, SHORT, "last-unit-one-winner");
     }
   },
 });
@@ -345,7 +350,7 @@ export const offers = test<Act, State, Hosts>({
     const held = endings(shop);
     return held.length
       ? held
-      : [...checkouts(shop, true), choice<Act>(reprice, 2)];
+      : [...checkouts(shop, true), choice<Act>(reprice, 3)];
   },
   act,
   reply(w, sent, raw) {
@@ -358,8 +363,7 @@ export const offers = test<Act, State, Hosts>({
           r.placed !== null &&
           r.placed.totalAmount === seen &&
           r.placed.discountCode === w.apps.shop.code?.code) ||
-          (r.status === 409 &&
-            (r.code === "PRICE_CHANGED" || r.code === "DISCOUNT_EXHAUSTED")),
+          refusedWith(r, "PRICE_CHANGED", EXHAUSTED.code, OVERLAPPED),
         "checkout-outcome",
         JSON.stringify({ seen, ...r }),
       );
@@ -371,7 +375,7 @@ export const offers = test<Act, State, Hosts>({
     const open = orders.filter(({ status }) => OPEN.includes(status)).length;
     expect(codeUsed, "code-used-by-open-orders").toEqual(open);
     assert(codeUsed <= 1, "code-used-once", `${codeUsed}`);
-    const buys = of("checkout");
+    const buys = onePerCustomer(of("checkout"), ({ buyer }) => buyer);
     const reprices = of("reprice");
     const stored = reprices.find(({ status }) => status === 200)?.amount;
     expect(price, "reprice-stored").toEqual(stored ?? before?.price ?? PRICE);
@@ -390,11 +394,7 @@ export const offers = test<Act, State, Hosts>({
     }
     if (buys.length === 2 && before?.codeUsed === 0) {
       w.collect("code-race");
-      assertOneWinner(
-        buys,
-        { status: 409, code: "DISCOUNT_EXHAUSTED" },
-        "code-one-winner",
-      );
+      assertOneWinner(buys, EXHAUSTED, "code-one-winner");
     }
   },
 });

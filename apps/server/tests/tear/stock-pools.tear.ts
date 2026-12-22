@@ -18,6 +18,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import { CANCEL_LOST, payWebhook } from "./orders";
@@ -269,7 +271,7 @@ export default test<Act, State, Hosts>({
     const refused = (status: number, ...codes: string[]) =>
       r.status === status && codes.includes(r.code ?? "");
     const allowed = {
-      buy: r.status === 201 || refused(409, "INSUFFICIENT_STOCK"),
+      buy: r.status === 201 || refused(409, "INSUFFICIENT_STOCK", OVERLAPPED),
       pay: r.status === 200 || r.status === null,
       cancel: r.status === 200 || refused(409, ...CANCEL_LOST),
       pool: r.status === 200,
@@ -298,7 +300,9 @@ export default test<Act, State, Hosts>({
     if (!before) {
       return;
     }
-    const [buys, edits, moves] = [of("buy"), of("pool"), of("move")];
+    const [edits, moves] = [of("pool"), of("move")];
+    const sales = of("buy");
+    const buys = onePerCustomer(sales, (r) => r.op === "buy" && r.buyer);
     const sent = replies.filter(({ status }) => status === 200);
     for (const { locationId, onHand } of s.levels) {
       const was = before.levels.find((one) => one.locationId === locationId);
@@ -346,7 +350,7 @@ export default test<Act, State, Hosts>({
         w.collect(RIVALS[op] ?? op);
       }
     }
-    if (buys.length === replies.length) {
+    if (sales.length === replies.length) {
       expect(
         buys.filter(({ status }) => status === 201).length,
         "checkout-sells-what-pool-holds",

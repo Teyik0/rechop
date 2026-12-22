@@ -17,6 +17,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import type { Round } from "./rounds";
@@ -173,7 +175,7 @@ const CONFLICT = { status: 409, code: "VERSION_CONFLICT" };
 const SHORT = { status: 409, code: "INSUFFICIENT_STOCK" };
 const READY_LEFT = "PACK_READY_LEFT";
 const CODES: Record<Act["op"], readonly string[]> = {
-  sale: [SHORT.code],
+  sale: [SHORT.code, OVERLAPPED],
   cancel: ["INVALID_STATUS_TRANSITION"],
   assemble: ["ASSEMBLY_SHORT"],
   takeApart: ["READY_SHORT"],
@@ -287,8 +289,9 @@ export default test<Act, State, Hosts>({
   },
   check(w) {
     const { before, of, replies } = checkRound(w);
-    const sold = of("sale");
-    if (sold.length && sold.length === replies.length) {
+    const sales = of("sale");
+    const sold = onePerCustomer(sales, (r) => r.op === "sale" && r.buyer);
+    if (sold.length && sales.length === replies.length) {
       const left = before?.available ?? 0;
       expect(
         sold.filter(({ status }) => status === 201).length,

@@ -16,6 +16,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import { sessionState, travel } from "./orders";
@@ -23,20 +25,17 @@ import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
 const { shippingAddress } = await import("../utils/helper");
-const { CHECKOUT_HOLD_MS } =
-  await import("@rechop/server/modules/orders/constants");
 
 type Session = ReturnType<typeof sessionState>["session"];
-type Travel = "expired" | "complete" | "aged";
+type Travel = "expired" | "complete";
 interface Options {
-  buyers: 0 | 2;
   code: boolean;
   loser: "INSUFFICIENT_STOCK" | "DISCOUNT_EXHAUSTED";
   stock: number;
 }
 
 interface Order {
-  aged: boolean;
+  buyer: number;
   id: string;
   lapsed: boolean;
   session: Session;
@@ -47,6 +46,7 @@ type Act =
   | { op: "checkout"; buyer: number }
   | { op: Travel; order: Pick<Order, "id" | "stripeSessionId"> };
 interface Reply extends Outcome {
+  buyer: number | null;
   op: Act["op"];
 }
 interface Snap {
@@ -74,9 +74,7 @@ const openShop = async (o: Options) => {
         oncePerCustomer: true,
       })
     : null;
-  const shoppers = await Promise.all(
-    Array.from({ length: o.buyers + 1 }, () => newShopper(shop)),
-  );
+  const shoppers = await Promise.all([0, 1, 2].map(() => newShopper(shop)));
   const items = [{ variantId: item.variantId, quantity: 1 }];
   await Promise.all(
     shoppers.map((one) => fillCart(one, items, discount ? code : undefined)),
@@ -95,12 +93,13 @@ const shopHost = (o: Options) =>
     async act(app, a) {
       if (a.op !== "checkout") {
         await travel(a.order, a.op);
-        return { op: a.op, status: null, code: null };
+        return { op: a.op, buyer: null, status: null, code: null };
       }
       const buyer = app.shoppers[a.buyer];
       const sent = await buyer?.checkout.post({ shippingAddress }, query);
       return {
         op: a.op,
+        buyer: a.buyer,
         status: sent?.status ?? null,
         code: codeOf(sent?.error ?? null),
       };
@@ -115,15 +114,22 @@ const shopHost = (o: Options) =>
       assert(stock.data, "read-stock", JSON.stringify(stock.error?.value));
       return {
         orders: orders.data.map(
-          ({ id, status, stripeSessionId, createdAt, expiresAt }) => ({
+          ({
             id,
+            customer,
+            status,
+            stripeSessionId,
+            createdAt,
+            expiresAt,
+          }) => ({
+            id,
+            buyer: app.shoppers.findIndex(
+              ({ email }) => email === customer.email,
+            ),
             status,
             stripeSessionId,
             session: sessionState({ stripeSessionId }).session,
             lapsed: expiresAt < createdAt,
-            aged:
-              expiresAt.getTime() - createdAt.getTime() >
-              CHECKOUT_HOLD_MS + 30_000,
           }),
         ),
         left: stock.data.quantity,
@@ -136,26 +142,7 @@ const shopHost = (o: Options) =>
 type Hosts = { shop: ReturnType<typeof shopHost> };
 
 const OPEN: readonly string[] = ["PENDING", "PAID"];
-const settled = ({
-  lapsed,
-  aged,
-  session,
-}: DeepReadonly<Order>): Pick<Order, "status" | "session"> => {
-  if (lapsed) {
-    return session === "complete"
-      ? { status: "PAID", session }
-      : { status: "CANCELLED", session };
-  }
-  return aged
-    ? { status: "CANCELLED", session: "expired" }
-    : { status: "PENDING", session: "open" };
-};
-
-const checkExpiry = (
-  w: CheckWorld<DeepReadonly<State>, Hosts>,
-  o: Options,
-  race: string,
-) => {
+const checkExpiry = (w: CheckWorld<DeepReadonly<State>, Hosts>, o: Options) => {
   const s = w.snapshots.shop;
   assertNoDrift(s.drifts);
   const open = s.orders.filter(({ status }) => OPEN.includes(status)).length;
@@ -172,67 +159,66 @@ const checkExpiry = (
   if (!(before && checkouts.length)) {
     return;
   }
-  const holds = before.orders.filter(({ status }) => status === "PENDING");
-  for (const held of holds) {
-    const now = s.orders.find(({ id }) => id === held.id);
-    expect(
-      { status: now?.status, session: now?.session },
-      "held-order-settled",
-    ).toEqual(settled(held));
-    if (held.lapsed && held.session === "complete") {
-      w.collect("paid-late");
+  const held = before.orders.find(({ status }) => status === "PENDING");
+  const paid = held?.session === "complete";
+  const now = s.orders.find(({ id }) => id === held?.id);
+  expect(now?.status, "lapsed-order-settled").toEqual(
+    held && (paid ? "PAID" : "CANCELLED"),
+  );
+  expect(now?.session, "lapsed-session-kept").toEqual(held?.session);
+  const lost = { status: 409, code: o.loser };
+  if (paid) {
+    w.collect("paid-late");
+    for (const r of checkouts) {
+      const codes: string[] = [];
+      if (r.buyer === held.buyer) {
+        w.collect("holder-told-of-its-payment");
+        codes.push(OVERLAPPED);
+      }
+      if (r.buyer !== held.buyer || checkouts.length > 1) {
+        codes.push(o.loser);
+      }
+      const refused = r.status === 409 && codes.includes(r.code ?? "");
+      assert(refused, "nobody-gets-what-was-paid", JSON.stringify(r));
     }
+    return;
   }
-  const free = holds.every((held) => settled(held).status === "CANCELLED");
-  const won = checkouts.filter(({ status }) => status === 201).length;
-  expect(won, "checkout-wins-what-is-free").toEqual(free ? 1 : 0);
-  if (free && checkouts.length === 2) {
-    w.collect(race);
-    assertOneWinner(
-      checkouts,
-      { status: 409, code: o.loser },
-      `${race}-one-winner`,
-    );
+  const buys = onePerCustomer(checkouts, ({ buyer }) => buyer);
+  assertOneWinner(buys, lost, "one-buyer-gets-it");
+  if (buys.length === 2) {
+    w.collect("one-buyer-race");
   }
 };
 
-const choicesOf = (s: Snap, o: Options): Choice<Act>[] => {
-  const fresh = s.orders.filter(
-    ({ status, lapsed, aged }) => status === "PENDING" && !(lapsed || aged),
-  );
-  if (fresh.length) {
-    const travels = o.buyers
-      ? (["expired", "complete"] as const)
-      : (["aged"] as const);
-    return fresh.flatMap((order) =>
-      travels.map((op) =>
-        choice<Act>({ op, order }, op === "complete" ? 1 : 2),
-      ),
-    );
-  }
-  if (s.orders.some(({ status }) => status === "PAID")) {
+const choicesOf = ({ orders }: Snap): Choice<Act>[] => {
+  if (orders.some(({ status }) => status === "PAID")) {
     return [];
   }
-  const buyers = o.buyers ? [1, 2] : [0];
-  return buyers.map((buyer) => choice<Act>({ op: "checkout", buyer }));
+  const open = orders.find((o) => o.status === "PENDING" && !o.lapsed);
+  if (open) {
+    return [
+      choice<Act>({ op: "expired", order: open }, 2),
+      choice<Act>({ op: "complete", order: open }),
+    ];
+  }
+  return [1, 2].map((buyer) => choice<Act>({ op: "checkout", buyer }));
 };
 
-const expiryTest = (
-  id: string,
-  description: string,
-  o: Options,
-  race: string,
-) => {
+const expiryTest = (id: string, description: string, o: Options) => {
   const shop = shopHost(o);
   return test<Act, State, { shop: typeof shop }>({
     id,
     description,
-    maxSteps: o.buyers ? 8 : 6,
+    maxSteps: 8,
     concurrency: 2,
-    cover: o.buyers ? { [race]: 10, "paid-late": 10 } : { [race]: 10 },
+    cover: {
+      "one-buyer-race": 10,
+      "paid-late": 10,
+      "holder-told-of-its-payment": 10,
+    },
     hosts: { shop },
     state: () => ({ round: newRound() }),
-    choices: (w) => choicesOf(w.snapshots.shop, o),
+    choices: (w) => choicesOf(w.snapshots.shop),
     act(w, a) {
       startRound(w, w.snapshots.shop);
       w.hosts.shop.send(a);
@@ -243,32 +229,23 @@ const expiryTest = (
       assert(
         r.op !== "checkout" ||
           r.status === 201 ||
-          (r.status === 409 && r.code === o.loser),
+          (r.status === 409 && [o.loser, OVERLAPPED].includes(r.code ?? "")),
         "checkout-outcome",
         JSON.stringify(r),
       );
     },
-    check: (w) => checkExpiry(w, o, race),
+    check: (w) => checkExpiry(w, o),
   });
 };
 
 export default expiryTest(
   "expiry-last-unit",
   "A lapsed hold on the last unit is settled as Stripe says, then one buyer gets it.",
-  { stock: 1, code: false, buyers: 2, loser: "INSUFFICIENT_STOCK" },
-  "one-buyer-race",
+  { stock: 1, code: false, loser: "INSUFFICIENT_STOCK" },
 );
 
 export const lastCode = expiryTest(
   "expiry-last-code",
   "A lapsed hold on a single-use code is settled, then one buyer gets the code.",
-  { stock: 2, code: true, buyers: 2, loser: "DISCOUNT_EXHAUSTED" },
-  "one-buyer-race",
-);
-
-export const replacement = expiryTest(
-  "expiry-replacement",
-  "Two checkouts replacing one aged order with a once-per-customer code: one wins.",
-  { stock: 5, code: true, buyers: 0, loser: "DISCOUNT_EXHAUSTED" },
-  "one-replacement-race",
+  { stock: 2, code: true, loser: "DISCOUNT_EXHAUSTED" },
 );

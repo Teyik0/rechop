@@ -14,6 +14,8 @@ import {
   assertOneWinner,
   codeOf,
   driftBaseline,
+  onePerCustomer,
+  OVERLAPPED,
   readDrifts,
 } from "./invariants";
 import type { Round, WriteReply } from "./rounds";
@@ -218,7 +220,10 @@ export default test<Act, State, Hosts>({
     const stale = [...STORE_OPS, "edit"].map((op) => [op, [CONFLICT.code]]);
     const r = raw as Reply;
     w.state.round.replies.push(r);
-    assertWrite(r, { ...Object.fromEntries(stale), checkout: [UNSERVED] });
+    assertWrite(r, {
+      ...Object.fromEntries(stale),
+      checkout: [UNSERVED, OVERLAPPED],
+    });
   },
   check(w) {
     const s = w.snapshots.store;
@@ -235,7 +240,7 @@ export default test<Act, State, Hosts>({
       Object.assign({ ...(before ?? s.shown) }, ...won.map(({ want }) => want)),
     );
     const stores = of(...STORE_OPS);
-    const [edits, checkouts] = [of("edit"), of("checkout")];
+    const [edits, checkouts] = [of("edit"), onePerCustomer(of("checkout"))];
     if (stores.length === 2) {
       w.collect("store-race");
       assertOneWinner(stores, CONFLICT, "store-one-winner");

@@ -1,10 +1,10 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
-import { nextIp } from "./clients";
 import { stripe, testDb } from "./harness";
 
 const { eq, sql } = await import("drizzle-orm");
 const { orderTable } = await import("../../drizzle/schema");
+const { deployment } = await import("@rechop/server/lib/env");
 const { sendStripeEvent } = await import("../utils/helper");
 
 export const CANCEL_LOST: readonly string[] = [
@@ -36,7 +36,7 @@ export type SeenOrder = ReturnType<typeof seenOrder>;
 const sessionOf = (order: Session) => ({
   mode: "payment",
   id: order.stripeSessionId,
-  metadata: { orderId: order.id },
+  metadata: { orderId: order.id, deployment },
   payment_status: "paid",
   payment_intent: `pi_${order.id}`,
   amount_total: order.totalAmount,
@@ -48,7 +48,11 @@ const announce = async (
   type: "checkout.session.completed" | "checkout.session.expired",
   order: Session,
 ) => {
-  const { status } = await sendStripeEvent(type, sessionOf(order), nextIp());
+  const { status } = await sendStripeEvent({
+    type,
+    account: stripe.sessionAccounts.get(order.stripeSessionId),
+    object: sessionOf(order),
+  });
   if (status === 200) {
     announced.add(order.stripeSessionId);
   }
@@ -121,14 +125,20 @@ export const whileClosing = async <Reply, Rival>(
 
 export const travel = async (
   { id, stripeSessionId }: Pick<Session, "id" | "stripeSessionId">,
-  to: "aged" | "complete" | "expired",
+  to: "complete" | "expired",
 ) => {
-  const past = sql`now() - interval '1 minute'`;
   await testDb.db
     .update(orderTable)
-    .set(to === "aged" ? { createdAt: past } : { expiresAt: past })
+    .set({ expiresAt: sql`now() - interval '1 minute'` })
     .where(eq(orderTable.id, id));
-  if (to !== "aged") {
-    stripe.statuses.set(stripeSessionId, to);
-  }
+  stripe.statuses.set(stripeSessionId, to);
+};
+
+export const disconnectAccount = async (account: string) => {
+  const { status } = await sendStripeEvent({
+    type: "account.application.deauthorized",
+    account,
+    object: { object: "application", id: "ca_rechop" },
+  });
+  return status;
 };

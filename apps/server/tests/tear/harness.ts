@@ -6,7 +6,7 @@ import { setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
 import { createTestDatabase } from "../utils/db-manager";
-import { serveShopHosts } from "../utils/stores";
+import { openTestPayments, serveShopHosts } from "../utils/stores";
 
 const mbtEntry = Bun.resolveSync("@anomaly/tear/mbt", import.meta.dir);
 const { releaseBoot } = await import(
@@ -20,7 +20,7 @@ await import("../utils/auth-services");
 
 setFileTypeDetector(fileTypeFromBlob);
 Bun.env.STRIPE_SECRET_KEY = "sk_test_dummy";
-Bun.env.STRIPE_WEBHOOK_SECRET = "whsec_dummy";
+Bun.env.STRIPE_CONNECT_WEBHOOK_SECRET = "whsec_dummy";
 
 const baseUrl = Bun.env.DATABASE_URL;
 if (!baseUrl) {
@@ -61,6 +61,7 @@ process.on("exit", () => {
   }
 });
 export const spiceWorldStoreId = await serveShopHosts(testDb);
+await openTestPayments(testDb, testDb.shopOrganizationId);
 
 const { mockStripe, mockUtapi } = await import("../utils/helper");
 const { stripeClient } = await import("@rechop/server/lib/stripe");
@@ -69,9 +70,9 @@ const beforeRetrieve = new Map<string, () => Promise<unknown>>();
 const { sessions } = stripeClient.checkout;
 const { retrieve } = sessions;
 Object.assign(sessions, {
-  retrieve: async (id: string) => {
-    await beforeRetrieve.get(id)?.();
-    return await retrieve.call(sessions, id);
+  retrieve: async (...args: Parameters<typeof retrieve>) => {
+    await beforeRetrieve.get(args[0])?.();
+    return await retrieve.apply(sessions, args);
   },
 });
 export const stripe = { ...mock, beforeRetrieve };

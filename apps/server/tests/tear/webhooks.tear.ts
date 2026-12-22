@@ -15,13 +15,15 @@ import {
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
-  assertOneWinner,
   codeOf,
   driftBaseline,
+  isOverlapped,
+  onePerCustomer,
   readDrifts,
 } from "./invariants";
 import type { SeenOrder } from "./orders";
 import {
+  CANCEL_LOST,
   expireWebhook,
   payWebhook,
   seenOrder,
@@ -34,10 +36,8 @@ import { newRound, roundOf, startRound } from "./rounds";
 
 const { shippingAddress } = await import("../utils/helper");
 const { sentEmails } = await import("../utils/auth-services");
-const { CHECKOUT_HOLD_MS } =
-  await import("@rechop/server/modules/orders/constants");
 
-type Order = SeenOrder & ReturnType<typeof sessionState> & { aged: boolean };
+type Order = SeenOrder & ReturnType<typeof sessionState>;
 interface Snap {
   codeUsed: number;
   drifts: Record<string, string>;
@@ -65,9 +65,6 @@ const observeShop = async (app: {
     orders: orders.data.map((order) => ({
       ...seenOrder(order),
       ...sessionState(order),
-      aged:
-        order.expiresAt.getTime() - order.createdAt.getTime() >
-        CHECKOUT_HOLD_MS + 30_000,
     })),
     left: stock.data.quantity,
     reserved: stock.data.reserved,
@@ -76,20 +73,21 @@ const observeShop = async (app: {
   };
 };
 
-type Rival = "expired" | "cancel";
+type Rival = "expired" | "cancel" | "paid";
 type ReplaceAct =
   | { op: "checkout"; replaced: Order | null; rival: Rival | null }
-  | { op: Rival | "age"; order: Order };
+  | { op: Exclude<Rival, "paid">; order: Order };
+type Settled = Outcome & { op: Rival };
 type ReplaceReply = Outcome & {
   op: ReplaceAct["op"];
-  replaced: string | null;
-  rival: (Outcome & { op: Rival }) | null;
+  rival: Settled | null;
 };
 interface ReplaceState {
   round: Round<ReplaceReply, Snap>;
 }
 
 const STOCK = 5;
+const OPEN: readonly string[] = ["PENDING", "PAID"];
 
 const openReplaced = async () => {
   const { api } = await newMerchant();
@@ -97,17 +95,14 @@ const openReplaced = async () => {
   const prices = { [shop.id]: 1000 };
   const item = await newSingle(api, { prices, quantity: STOCK });
   const code = uniqueName("ten", "-").toUpperCase();
-  const discount = await newDiscount(
-    api,
-    percentOff(10, { code, storeIds: [shop.id] }),
-  );
+  const discount = await newDiscount(api, {
+    ...percentOff(10, { code, storeIds: [shop.id] }),
+    oncePerCustomer: true,
+  });
   const shopper = await newShopper(shop);
   await fillCart(shopper, [{ variantId: item.variantId, quantity: 1 }], code);
   const held = await shopper.checkout.post({ shippingAddress }, query);
-  const placed = await api.orders.get({ query: { storeId: shop.id } });
-  const [order] = placed.data ?? [];
-  assert(order, "open-hold", JSON.stringify(held.error?.value));
-  await travel(order, "aged");
+  assert(held.data, "open-hold", JSON.stringify(held.error?.value));
   const baseline = await driftBaseline();
   return { api, baseline, discountId: discount.id, item, shop, shopper };
 };
@@ -117,9 +112,10 @@ const settle = async (
   { api }: Pick<Replaced, "api">,
   op: Rival,
   order: Order,
-): Promise<Outcome & { op: Rival }> => {
-  if (op === "expired") {
-    return { op, status: await expireWebhook(order), code: null };
+): Promise<Settled> => {
+  if (op !== "cancel") {
+    const send = op === "paid" ? payWebhook : expireWebhook;
+    return { op, status: await send(order), code: null };
   }
   const { error, status } = await api
     .orders({ id: order.id })
@@ -130,54 +126,56 @@ const settle = async (
 const replacedHost = host<Replaced, ReplaceAct, ReplaceReply, Snap>({
   open: openReplaced,
   async act(app, a) {
-    const none = { replaced: null, rival: null };
-    if (a.op === "age") {
-      await travel(a.order, "aged");
-      return { ...none, op: a.op, status: null, code: null };
-    }
     if (a.op !== "checkout") {
-      return { ...none, ...(await settle(app, a.op, a.order)) };
+      return { rival: null, ...(await settle(app, a.op, a.order)), op: a.op };
     }
     const pay = () => app.shopper.checkout.post({ shippingAddress }, query);
     const { replaced, rival: op } = a;
+    const moment = op === "paid" ? "beforeExpire" : "afterExpire";
     const { reply, rival } =
       replaced && op
-        ? await whileClosing(replaced, "afterExpire", pay, () =>
+        ? await whileClosing(replaced, moment, pay, () =>
             settle(app, op, replaced),
           )
         : { reply: await pay(), rival: null };
     const { error, status } = reply;
-    const id = replaced?.id ?? null;
-    return { op: a.op, status, code: codeOf(error), replaced: id, rival };
+    return { op: a.op, status, code: codeOf(error), rival };
   },
   observe: observeShop,
 });
 
 const replaceChoices = ({ orders }: Snap): Choice<ReplaceAct>[] => {
-  const pending = orders.filter(({ status }) => status === "PENDING");
-  const events = orders
-    .filter((o) => o.status === "CANCELLED" && !o.announced)
-    .map((order) => choice<ReplaceAct>({ op: "expired", order }));
-  const fresh = pending.filter(({ aged }) => !aged);
-  if (fresh.length) {
-    return [
-      ...events,
-      ...fresh.map((order) => choice<ReplaceAct>({ op: "age", order }, 2)),
-    ];
+  if (orders.some(({ status }) => status === "PAID")) {
+    return [];
   }
-  const checkout = (replaced: Order | null, rival: Rival | null) =>
-    choice<ReplaceAct>({ op: "checkout", replaced, rival }, 2);
+  const [held] = orders.filter(({ status }) => status === "PENDING");
+  const checkout = (rival: Rival | null, weight: number) =>
+    choice<ReplaceAct>(
+      { op: "checkout", replaced: held ?? null, rival },
+      weight,
+    );
   return [
-    ...events,
-    ...(pending.length ? [] : [checkout(null, null)]),
-    ...pending.flatMap((order) => [
-      checkout(order, "expired"),
-      checkout(order, "cancel"),
-      choice<ReplaceAct>({ op: "expired", order }),
-      choice<ReplaceAct>({ op: "cancel", order }),
-    ]),
+    ...orders
+      .filter((o) => o.status === "CANCELLED" && !o.announced)
+      .map((order) => choice<ReplaceAct>({ op: "expired", order })),
+    checkout(null, held ? 1 : 3),
+    ...(held
+      ? [
+          checkout("expired", 3),
+          checkout("cancel", 3),
+          checkout("paid", 1),
+          choice<ReplaceAct>({ op: "expired", order: held }),
+          choice<ReplaceAct>({ op: "cancel", order: held }),
+        ]
+      : []),
   ];
 };
+
+const mayEnd = ({ op, status, code }: Settled) =>
+  status === 200 ||
+  (op === "cancel"
+    ? status === 409 && CANCEL_LOST.includes(code ?? "")
+    : status === null);
 
 export default test<
   ReplaceAct,
@@ -186,12 +184,14 @@ export default test<
 >({
   id: "webhooks-replaced",
   description:
-    "An order a new checkout replaces gives its stock and code back once.",
+    "A checkout replaces its customer's open order once, unless it was paid.",
   maxSteps: 4,
   concurrency: 2,
   cover: {
     "replace-vs-expired": 10,
     "replace-vs-cancel": 10,
+    "replace-vs-paid": 10,
+    "overlapping-checkouts": 10,
     "event-after-the-app": 10,
   },
   hosts: { replaced: replacedHost },
@@ -204,41 +204,45 @@ export default test<
   reply(w, _sent, raw) {
     const r = raw as ReplaceReply;
     w.state.round.replies.push(r);
-    const allowed = ({ op, status, code }: Outcome & { op: Rival }) =>
-      status === 200 ||
-      (op === "cancel" &&
-        status === 409 &&
-        code === "INVALID_STATUS_TRANSITION");
-    if (r.op === "checkout") {
-      assert(!r.rival || allowed(r.rival), "rival-outcome", JSON.stringify(r));
-    } else if (r.op !== "age") {
-      assert(allowed({ ...r, op: r.op }), `${r.op}-outcome`, JSON.stringify(r));
-    }
+    assert(!r.rival || mayEnd(r.rival), "rival-outcome", JSON.stringify(r));
+    const done =
+      r.op === "checkout"
+        ? r.status === 201 || isOverlapped(r)
+        : mayEnd({ ...r, op: r.op });
+    assert(done, `${r.op}-outcome`, JSON.stringify(r));
   },
   check(w) {
     const s = w.snapshots.replaced;
     assertNoDrift(s.drifts);
     const pending = s.orders.filter(({ status }) => status === "PENDING");
+    const open = s.orders.filter(({ status }) => OPEN.includes(status)).length;
+    assert(pending.length <= 1, "one-pending-order", JSON.stringify(s.orders));
     const { left, reserved, codeUsed } = s;
-    expect({ left, reserved, codeUsed }, "held-by-pending-orders").toEqual({
-      left: STOCK - pending.length,
-      reserved: pending.length,
-      codeUsed: pending.length,
+    expect({ left, reserved, codeUsed }, "held-by-open-orders").toEqual({
+      left: STOCK - open,
+      reserved: open,
+      codeUsed: open,
     });
     const { before, of } = roundOf(w);
-    const known = new Set(before?.orders.map(({ id }) => id));
+    const [held] =
+      before?.orders.filter(({ status }) => status === "PENDING") ?? [];
+    const now = s.orders.find(({ id }) => id === held?.id)?.status;
     const checkouts = of("checkout");
-    if (checkouts.length) {
-      const held = { status: 409, code: "DISCOUNT_HELD" };
-      assertOneWinner(checkouts, held, "one-open-order-per-code");
-      expect(
-        pending.filter(({ id }) => known.has(id)),
-        "replaced-order-cancelled",
-      ).toEqual([]);
-    }
-    for (const { rival } of checkouts) {
+    for (const { rival, ...r } of checkouts) {
       if (rival?.status === 200) {
         w.collect(`replace-vs-${rival.op}`);
+        assert(rival.op !== "paid" || now === "PAID", "paid-order-kept");
+      }
+      assert(now !== "PAID" || isOverlapped(r), "paid-order-not-replaced");
+    }
+    if (checkouts.length && now !== "PAID") {
+      const [won] = onePerCustomer(checkouts);
+      expect(won?.status, "new-order-placed").toEqual(201);
+      expect(now, "replaced-order-cancelled").toEqual(
+        held ? "CANCELLED" : undefined,
+      );
+      if (checkouts.length === 2) {
+        w.collect("overlapping-checkouts");
       }
     }
     const closed = before?.orders.some(

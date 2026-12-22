@@ -47,6 +47,25 @@ export interface Outcome {
   status: number | null;
 }
 
+export const OVERLAPPED = "CHECKOUT_IN_PROGRESS";
+export const isOverlapped = ({ code, status }: Outcome) =>
+  status === 409 && code === OVERLAPPED;
+
+export const onePerCustomer = <Reply extends Outcome>(
+  checkouts: readonly Reply[],
+  customerOf: (reply: Reply) => unknown = () => null,
+) =>
+  [...Map.groupBy(checkouts, customerOf).values()].flatMap((own) => {
+    const [won, ...more] = own.filter(({ status }) => status === 201);
+    const overlapped = own.filter(isOverlapped).length;
+    assert(
+      !more.length && overlapped === (won ? own.length - 1 : 0),
+      "one-checkout-per-customer",
+      JSON.stringify(own),
+    );
+    return won ?? own[0] ?? [];
+  });
+
 export const assertOneWinner = (
   outcomes: readonly Outcome[],
   loser: Outcome,

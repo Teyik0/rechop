@@ -26,9 +26,10 @@ see the server's errors.
 
 - `harness.ts`: import it first, statically. It creates the database, releases tear's boot hooks,
   then loads the third-party stubs (storefront purge, address validation, email, Pwned Passwords)
-  and the Stripe and UploadThing mocks. Exports `testDb`, `stripe` and `spiceWorldStoreId`.
-- `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()`,
-  `newShopper(shop)`, `query` (the locale), `nextIp()`.
+  and the Stripe and UploadThing mocks, and opens Spice World's Stripe account. Exports `testDb`,
+  `stripe` and `spiceWorldStoreId`. The mock refuses a call that names no merchant account.
+- `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()` (with an active
+  Stripe account, whose id is `account`), `newShopper(shop)`, `query` (the locale).
 - `fixtures.ts`: setup for `open` only, which throws on any refusal: `uniqueName`, `newShop`,
   `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart`, `placeOrder`,
   `homeOf` (the merchant's first location and pool), `newLocation`, `newPool`, `sendStock`,
@@ -39,15 +40,19 @@ see the server's errors.
   with a version, `replyOf(op, done, version, sent)` and `assertWrite(reply, refusals)`.
   `watchOverlap()` sends a call, after a few milliseconds if asked, and tells whether another one
   was open at the same time.
-- `orders.ts`: what happens at Stripe. `payWebhook` and `expireWebhook` end the session if it is
-  open, send its event and return the status, or null when Stripe would send nothing;
+- `orders.ts`: what happens at Stripe, on the account each session was opened on. `payWebhook` and
+  `expireWebhook` end the session if it is open, send its event and return the status, or null when
+  Stripe would send nothing; `disconnectAccount` tells a merchant left Rechop;
   `customerPays` pays, or sends the expired event when the app closed the session first.
-  `sessionState` tells the session's status and whether its event was sent, `travel` ages an order,
+  `sessionState` tells the session's status and whether its event was sent, `travel` lapses an order,
   `seenOrder` keeps the fields these take, `CANCEL_LOST` lists the codes of a cancel that came too
   late. `whileClosing(order, moment, request, rival)` sends `rival` at the moment `request` reads or
   closes the order's session.
 - `invariants.ts`: `driftBaseline` (end of `open`) and `readDrifts(baseline)` (in `observe`), so a
   trial fails only on the drifts it made; `assertNoDrift`, `codeOf`, `Outcome`, `assertOneWinner`.
+  `onePerCustomer(checkouts, customerOf)`: of the checkouts one customer sends at once in a store,
+  one is placed and the others get `CHECKOUT_IN_PROGRESS` (`OVERLAPPED`, `isOverlapped`); it returns
+  one reply per customer, to compare with the stock. Every suite that offers a checkout uses it.
 
 ## Rules
 
@@ -78,7 +83,7 @@ see the server's errors.
 12. Test ids are `<domain>-<invariant>`, assertion names kebab `subject-fact` and unique in a
     test, ops are verbs (`checkout`, `cancel`).
 13. No comments, except a one-line why for an allowed outcome that is not obvious.
-14. Actions never write the database nor call `src` internals; the one exception is order-age
-    time travel, `travel` in `orders.ts`.
+14. Actions never write the database nor call `src` internals; the one exception is
+    `travel` in `orders.ts`, which puts an order's expiry in the past.
 15. `maxSteps` at most 12, and no step cutoff in `choices`. A shopper may try 10 discount codes a
     minute, counting each cart fill and checkout with a code: `maxSteps` keeps a trial under it.
