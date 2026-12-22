@@ -44,7 +44,7 @@ import {
 } from "./utils/helper";
 import { serveDomains } from "./utils/stores";
 
-await mockStripe();
+const stripe = await mockStripe();
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
 
@@ -478,6 +478,11 @@ describe.concurrent("customer sheets", () => {
 
     expect(await buyerOf(first)).toMatchObject(before);
     expect(await buyerOf(second)).toMatchObject(after);
+    const prefilled = stripe.create.mock.calls.map(
+      ([params]) => params?.customer_email,
+    );
+    expect(prefilled).toContain(before.email);
+    expect(prefilled).toContain(after.email);
     const found = await Promise.all(
       [oldTag, `name ${newTag}`].map(
         async (q) => await orders.orders.get({ query: { q } }),
