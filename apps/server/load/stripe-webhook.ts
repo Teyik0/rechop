@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 
+import { isLiveKey } from "../src/lib/stripe-key";
 import {
   CONNECT_EVENTS,
   STRIPE_API_VERSION,
@@ -13,6 +14,10 @@ if (!(key && url)) {
   throw new Error(
     "Usage: STRIPE_SECRET_KEY=<key> bun load/stripe-webhook.ts [--remove] <webhook url>",
   );
+}
+
+if (isLiveKey(key)) {
+  throw new Error("Refused: a preview never uses a live Stripe key");
 }
 
 const stripe = new Stripe(key, { apiVersion: STRIPE_API_VERSION });

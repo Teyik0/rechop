@@ -1826,10 +1826,12 @@ export const stripeAccountOf = async (
 export const sendStripeEvent = async ({
   type,
   account,
+  livemode = false,
   object,
   secret,
 }: {
   account?: string;
+  livemode?: boolean;
   object: Record<string, unknown>;
   secret?: string;
   type: string;
@@ -1843,6 +1845,7 @@ export const sendStripeEvent = async ({
     id: `evt_${crypto.randomUUID()}`,
     object: "event",
     type,
+    livemode,
     ...(account && { account }),
     data: { object },
   });

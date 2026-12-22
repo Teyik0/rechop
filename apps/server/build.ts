@@ -12,7 +12,6 @@ const PLACEHOLDER_SETTINGS = {
   GOOGLE_CLIENT_SECRET: "build",
   STRIPE_SECRET_KEY: "sk_test_build",
   STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_build",
-  STRIPE_PUBLISHABLE_KEY: "pk_test_build",
 };
 Object.assign(process.env, PLACEHOLDER_SETTINGS);
 

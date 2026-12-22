@@ -20,12 +20,14 @@ const VERDICTS: Record<string, object> = {
 
 Bun.env.GOOGLE_ADDRESS_KEY = "test-address-key";
 
+export const beforeValidation = new Map<string, () => Promise<unknown>>();
+
 const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(
-  (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+  async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url !== VALIDATE) {
-      return realFetch(input, init);
+      return await realFetch(input, init);
     }
     const { address } = JSON.parse(String(init?.body)) as {
       address: { regionCode: string; addressLines: string[] };
@@ -37,27 +39,26 @@ globalThis.fetch = Object.assign(
       !REGION.test(address.regionCode) ||
       !address.addressLines.length
     ) {
-      return Promise.resolve(new Response(null, { status: 400 }));
+      return new Response(null, { status: 400 });
     }
     const [line1 = ""] = address.addressLines;
+    await beforeValidation.get(line1)?.();
     if (line1 === OUTAGE_STREET) {
-      return Promise.resolve(new Response(null, { status: 503 }));
+      return new Response(null, { status: 503 });
     }
-    return Promise.resolve(
-      Response.json({
-        result: {
-          verdict: VERDICTS[
-            line1 === IRISH_STREET && address.regionCode !== "IE"
-              ? DOUBTFUL_STREET
-              : line1
-          ] ?? {
-            validationGranularity: "PREMISE",
-            addressComplete: true,
-            possibleNextAction: "ACCEPT",
-          },
+    return Response.json({
+      result: {
+        verdict: VERDICTS[
+          line1 === IRISH_STREET && address.regionCode !== "IE"
+            ? DOUBTFUL_STREET
+            : line1
+        ] ?? {
+          validationGranularity: "PREMISE",
+          addressComplete: true,
+          possibleNextAction: "ACCEPT",
         },
-      }),
-    );
+      },
+    });
   },
   realFetch,
 );

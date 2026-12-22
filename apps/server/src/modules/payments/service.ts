@@ -5,6 +5,7 @@ import {
 } from "@rechop/server/lib/db";
 import { env } from "@rechop/server/lib/env";
 import { stripeClient } from "@rechop/server/lib/stripe";
+import { isLiveKey } from "@rechop/server/lib/stripe-key";
 import { log } from "evlog";
 import type Stripe from "stripe";
 
@@ -111,9 +112,10 @@ export const paymentService = {
     } catch {
       return false;
     }
-    const owner = event.account
-      ? await paymentAccountTenant(event.account)
-      : undefined;
+    const owner =
+      event.account && event.livemode === isLiveKey(env.STRIPE_SECRET_KEY)
+        ? await paymentAccountTenant(event.account)
+        : undefined;
     if (!(owner && event.account)) {
       stripeEvents.add(1, {
         "stripe.event.type": event.type,
