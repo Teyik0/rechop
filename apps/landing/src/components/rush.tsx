@@ -149,7 +149,7 @@ export function Rush({ rush }: { rush: Content["rush"] }) {
   }, []);
   return (
     <div className="mx-auto mt-10 max-w-280" ref={stage}>
-      <div className={run === 0 ? "[&_*]:[animation-play-state:paused]" : ""}>
+      <div className={run === 0 ? "[&_*]:[animation-play-state:paused]!" : ""}>
         <Scene key={run} />
       </div>
       <div className="mt-6 flex justify-center">

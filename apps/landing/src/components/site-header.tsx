@@ -31,7 +31,11 @@ export function SiteHeader({
         aria-label={nav.label}
         className="bg-night text-paper mx-auto flex h-15 max-w-240 items-center gap-1 rounded-full pr-2 pl-3.5 shadow-[0_10px_30px_rgb(31_25_21/0.22)]"
       >
-        <Link aria-label="Rechop" className="mr-auto" to="/">
+        <Link
+          aria-label="Rechop"
+          className="mr-auto max-[22rem]:[&_span_span]:hidden"
+          to="/"
+        >
           <Logo />
         </Link>
         {links.map(({ href, name }) => (
@@ -44,7 +48,7 @@ export function SiteHeader({
           </a>
         ))}
         <Link
-          className="hover:text-saffron px-3 py-2 text-[0.95rem] font-semibold uppercase transition-colors"
+          className="hover:text-saffron px-3 py-2 text-[0.95rem] font-semibold uppercase transition-colors max-[24rem]:px-2"
           hrefLang={other}
           lang={other}
           locale={other}
@@ -59,7 +63,7 @@ export function SiteHeader({
           {nav.signIn}
         </a>
         <a
-          className="bg-saffron text-ink ml-1 flex h-11 items-center rounded-full px-5 text-[0.95rem] font-bold whitespace-nowrap transition-colors hover:bg-[#ffca68]"
+          className="bg-saffron text-ink ml-1 flex h-11 items-center rounded-full px-5 text-[0.95rem] font-bold whitespace-nowrap transition-colors hover:bg-[#ffca68] max-[24rem]:px-3"
           href={SIGN_UP_URL}
         >
           {nav.signUp}
