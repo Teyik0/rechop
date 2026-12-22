@@ -1,0 +1,21 @@
+apps/landing/src/components/rush.tsx
+  s_a07bdfcae88139::t_ac9bf7b155bac8 152
+apps/landing/src/components/site-header.tsx
+  s_a07bdfcae88139::t_f53975269969ce 34-38,51,66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad68bcd86b4e03cf8ff279bc9f72c6f1d8afd038",
+  "prompts": {},
+  "sessions": {
+    "s_a07bdfcae88139": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "185a8ae7-66e6-4c52-8f2c-f79426bc4425",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
