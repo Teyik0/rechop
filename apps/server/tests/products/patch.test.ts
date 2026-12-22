@@ -131,7 +131,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         [
           { variants: { update: [{ id }] } },
           "/variants/update/0",
-          "Send id with at least one of prices, sku, attributeValueIds, stock.",
+          "Send id with at least one of prices, sku, attributeValueIds, stock, images.",
         ],
         [
           { variants: { update: [{ id, name: "renamed" } as never] } },

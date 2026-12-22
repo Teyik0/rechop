@@ -147,8 +147,8 @@ describe.concurrent("products", () => {
       value: { code: "PRODUCT_NAME_ALREADY_EXISTS" },
     });
     const uploaded = uploadFiles.mock.calls
-      .flat(2)
-      .map((upload) => (upload as unknown as File).name);
+      .flatMap(([files]) => files as unknown as File[])
+      .map(({ name }) => name);
     expect(
       uploaded.filter((name) =>
         name.startsWith(
@@ -224,8 +224,7 @@ describe.concurrent("products", () => {
       ).data,
     ).toEqual(product);
     const uploaded = uploadFiles.mock.calls
-      .flat(2)
-      .map((upload) => upload as unknown as File & { customId: string })
+      .flatMap(([files]) => files as unknown as (File & { customId: string })[])
       .filter((upload) => upload.name.startsWith(name.replaceAll(" ", "-")))
       .map(({ customId }) => customId);
     expect(uploaded).toHaveLength(3);

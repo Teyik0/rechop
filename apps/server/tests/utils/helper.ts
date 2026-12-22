@@ -17,7 +17,6 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
-import type { UnwrapSchema } from "elysia";
 import Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
@@ -210,6 +209,42 @@ export const mockUtapi = async () => {
     })) as typeof imagesModule.utapi.deleteFiles);
 
   return { uploadedFiles, uploadFiles, deleteFiles, failNextUpload };
+};
+
+export const mockRemoteImages = async () => {
+  const { network } = await import("@rechop/server/lib/remote-file");
+  const answers = new Map<string, () => Response>();
+  const addresses = new Map<string, string[]>();
+  const silent = new Set<string>();
+  const resolve = spyOn(network, "resolve").mockImplementation((host) =>
+    silent.has(host)
+      ? Promise.withResolvers<string[]>().promise
+      : Promise.resolve(addresses.get(host) ?? ["93.184.215.14"]),
+  );
+  const request = spyOn(network, "request").mockImplementation((url, init) => {
+    const host = new Headers(init.headers as Record<string, string>).get(
+      "host",
+    );
+    const answer = answers.get(`https://${host}${url.pathname}`);
+    return Promise.resolve(answer?.() ?? new Response(null, { status: 404 }));
+  });
+  const serve = (
+    answer: () => Response,
+    path = `${crypto.randomUUID()}.jpg`,
+  ) => {
+    const url = `https://${crypto.randomUUID()}.example.com/${path}`;
+    answers.set(url, answer);
+    return url;
+  };
+  return {
+    addresses,
+    answers,
+    request,
+    resolve,
+    serve,
+    silent,
+    serveFile: (path: string) => serve(() => new Response(Bun.file(path))),
+  };
 };
 
 export const verifyEmail = async ({ db }: TestDatabase, userId: string) => {
@@ -1121,6 +1156,30 @@ export const createTestProducts = async (
   });
 };
 
+export const insertImage = async (
+  { db }: TestDatabase,
+  productId: string,
+  position = 0,
+) => {
+  const key = crypto.randomUUID();
+  const [image] = await db
+    .insert(imageTable)
+    .values({
+      id: Bun.randomUUIDv7(),
+      productId,
+      position,
+      keyThumb: `thumb-${key}`,
+      keyMedium: `medium-${key}`,
+      keyLarge: `large-${key}`,
+      urlThumb: `https://images.test/${key}-thumb.webp`,
+      urlMedium: `https://images.test/${key}-medium.webp`,
+      urlLarge: `https://images.test/${key}-large.webp`,
+    })
+    .returning();
+  expectDefined(image);
+  return image;
+};
+
 /** Inserts a variant in a fresh product. */
 export const createTestVariant = async (
   testDb: TestDatabase,
@@ -1129,7 +1188,9 @@ export const createTestVariant = async (
     stock = 10,
     lowStockAt = 0,
     status = "PUBLISHED",
+    cover = false,
   }: {
+    cover?: boolean;
     lowStockAt?: number;
     price?: number;
     status?: ProductModel.productStatus;
@@ -1138,6 +1199,9 @@ export const createTestVariant = async (
 ) => {
   const [product] = await createTestProducts(testDb, 1, status);
   expectDefined(product);
+  if (cover) {
+    await insertImage(testDb, product.id);
+  }
   const variant = await insertVariant(testDb.db, {
     productId: product.id,
     price,
@@ -1547,9 +1611,7 @@ export const createTestOrder = async (
 interface SetupProductOptions {
   attributeCount: number;
   attributeValueCount: number;
-  imagesCreate: (Omit<UnwrapSchema<typeof ProductModel.imageCreate>, "file"> & {
-    file: File;
-  })[];
+  imagesCreate: { file: File; position: number; ref?: string }[];
   variants: OwnStockVariant[];
 }
 

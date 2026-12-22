@@ -5,11 +5,7 @@ import {
 } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
-import {
-  claimUploads,
-  enqueueImageCheck,
-  uploadFiles,
-} from "@rechop/server/lib/images";
+import { enqueueImageCheck } from "@rechop/server/lib/images";
 import { and, count, eq, getColumns, inArray, sql } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -38,7 +34,7 @@ import { stockLocation } from "../locations/helpers/queries";
 import { sharedUpdates, storeLists } from "../price-lists/helpers/prices";
 import { lockPricedStores, storePricing } from "../price-lists/helpers/queries";
 import type { ExpectedVersion, uuidGuard } from "../shared";
-import { referenced, uploadFileErrStatus } from "../shared";
+import { referenced } from "../shared";
 import { RELINKED } from "./constants";
 import {
   BundleStockTooLarge,
@@ -80,7 +76,7 @@ import {
 } from "./helpers/collections";
 import { searchComponents } from "./helpers/components";
 import { facetCounts } from "./helpers/counts";
-import { insertImages, uploadImages, writeImages } from "./helpers/images";
+import { relinkImages, uploadImages, writeImages } from "./helpers/images";
 import { refreshListing, refreshPerUnit } from "./helpers/listing";
 import { pageIds, stockFigures } from "./helpers/page";
 import { pagePicks, pickOption } from "./helpers/picks";
@@ -132,7 +128,7 @@ import type * as ProductModel from "./model";
 import { splitVariantOperations } from "./validators/bundles";
 import { validateChange } from "./validators/change";
 import { hasProductChanges } from "./validators/has-changes";
-import { validateImages } from "./validators/images";
+import { remainingImages, validateImages } from "./validators/images";
 import { referenceProblems } from "./validators/patch";
 import { validateStock } from "./validators/stock";
 
@@ -481,7 +477,7 @@ export const productService = {
       status: requestedStatus,
       categoryId,
       variants,
-      images,
+      images = [],
       collectionIds,
       inventories = [],
       locationId: namedLocation,
@@ -506,6 +502,7 @@ export const productService = {
           product: { status: requestedStatus, variants: [] },
           category,
           categoryChanged: true,
+          images: images.length,
           requestedStatus,
           inPack: (
             await packedProducts(tx, [
@@ -523,12 +520,11 @@ export const productService = {
       return rejected;
     }
 
-    const { data: uploads, error } = await uploadFiles(
-      firstName(texts),
-      images.map(({ file }) => file),
-    );
-    if (error || uploads?.length !== images.length) {
-      return uploadFileErrStatus(error);
+    const uploaded = await uploadImages(organizationId, firstName(texts), {
+      create: images,
+    });
+    if (uploaded instanceof Error) {
+      return uploaded;
     }
 
     let freed: string[] = [];
@@ -572,7 +568,6 @@ export const productService = {
           if (await offersMoved(tx, { collectionIds: offered }, choicePacks)) {
             return RELINKED;
           }
-          await claimUploads(tx, uploads);
           await tx.insert(productTable).values({
             id,
             categoryId,
@@ -584,8 +579,10 @@ export const productService = {
             locales,
           );
           const refs = await insertInventories(tx, id, inventories, locationId);
-          await insertImages(tx, id, images, uploads);
-          await insertVariants(tx, id, variants, refs);
+          const imageRefs = await writeImages(tx, id, [], uploaded, {
+            create: images,
+          });
+          await insertVariants(tx, id, variants, refs, imageRefs);
           await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
           await refreshListing(tx, [id]);
           if (collectionIds) {
@@ -700,10 +697,7 @@ export const productService = {
     if (category instanceof Error) {
       throw category;
     }
-    const invalidImages = validateImages({
-      imagesOps: iOps,
-      currentImages: current.images,
-    });
+    const invalidImages = validateImages(current, iOps, vOps);
     if (invalidImages) {
       return invalidImages;
     }
@@ -728,6 +722,8 @@ export const productService = {
       product: current,
       category,
       categoryChanged,
+      images: remainingImages(current.images.length, iOps),
+      imagesRemoved: Boolean(iOps?.delete?.length),
       requestedStatus,
       inPack,
       vOps: vOps && { ...vOps, update: sharedUpdates(vOps.update, lists) },
@@ -737,6 +733,7 @@ export const productService = {
       return invalid;
     }
     const uploaded = await uploadImages(
+      organizationId,
       firstName({ ...current.translations, ...texts }),
       iOps,
     );
@@ -762,7 +759,10 @@ export const productService = {
       vOps,
       stockOps,
       collections,
-      shown: categoryChanged || renamed(translations, current.translations),
+      shown:
+        categoryChanged ||
+        iOps !== undefined ||
+        renamed(translations, current.translations),
     });
     const offeringPacks = async (tx: Tx) =>
       offering
@@ -850,7 +850,13 @@ export const productService = {
             [{ productId: id, texts, current: current.translations }],
             locales,
           );
-          await writeImages(tx, id, current.images, iOps, uploaded);
+          const imageRefs = await writeImages(
+            tx,
+            id,
+            current.images,
+            uploaded,
+            iOps,
+          );
 
           const memberships = await planCollections(
             tx,
@@ -870,7 +876,9 @@ export const productService = {
             touched: [...held, ...linked],
             bundleVariants,
             locationId,
+            imageRefs,
           });
+          await relinkImages(tx, id, current.variants, imageRefs, vOps?.update);
           packaged = await packsHoldingStock(
             tx,
             (stockOps?.update ?? []).flatMap((stock) =>

@@ -1,50 +1,109 @@
-import { ImagesValidationFailed, InvalidImagePositions } from "../errors";
+import {
+  InvalidImagePositions,
+  ProductImageInUse,
+  VariantImageExists,
+  VariantImageNotFound,
+  VariantImageUnknown,
+} from "../errors";
 import type * as ProductModel from "../model";
+import { applyVariantImageEdits, inSequence } from "../model";
 
-interface ValidateImages {
-  currentImages?: { id: string; position: number }[];
-  imagesOps?: ProductModel.imageOperations;
+interface Current {
+  images: { id: string; position: number }[];
+  variants: { id: string; images: ProductModel.linkedImage[] }[];
 }
 
-export function validateImages({
-  imagesOps = {},
-  currentImages = [],
-}: ValidateImages) {
-  const { create = [], update = [], delete: deleted = [] } = imagesOps;
-  const deletedIds = new Set(deleted);
-  const subErrors: ProductModel.subError[] = [];
+interface VariantOperations {
+  create?: { images?: ProductModel.variantImage[] }[];
+  delete?: string[];
+  update?: { id: string; images?: ProductModel.VariantImageEdits }[];
+}
 
-  if (
-    currentImages.length &&
-    currentImages.length - deleted.length + create.length < 1
-  ) {
-    subErrors.push({
-      code: "PRODUCT_IMAGE_REQUIRED",
-      message: "Product must have at least 1 image. Cannot delete all images.",
-      field: "images",
-    });
+const linkedIds = (images: ProductModel.variantImage[] = []) =>
+  images.flatMap((image) => ("imageId" in image ? [image.imageId] : []));
+
+export function variantImageProblems(
+  { images, variants }: Current,
+  { create = [], update = [] }: VariantOperations = {},
+) {
+  const known = new Set(images.map(({ id }) => id));
+  const unknown = [
+    ...create.flatMap((variant) => linkedIds(variant.images)),
+    ...update.flatMap((variant) => linkedIds(variant.images?.create)),
+  ].filter((id) => !known.has(id));
+  return [
+    ...(unknown.length ? [new VariantImageUnknown([...new Set(unknown)])] : []),
+    ...update.flatMap(({ id, images: edits }) => {
+      const saved = variants.find((variant) => variant.id === id);
+      if (!(edits && saved)) {
+        return [];
+      }
+      const shown = new Set(saved.images.map(({ imageId }) => imageId));
+      const absent = [
+        ...(edits.update ?? []).map(({ imageId }) => imageId),
+        ...(edits.delete ?? []),
+      ].filter((imageId) => !shown.has(imageId));
+      const added = linkedIds(edits.create).filter((imageId) =>
+        shown.has(imageId),
+      );
+      return [
+        ...(absent.length ? [new VariantImageNotFound(id, absent)] : []),
+        ...(added.length ? [new VariantImageExists(id, added)] : []),
+      ];
+    }),
+  ];
+}
+
+export const remainingImages = (
+  current: number,
+  { create = [], delete: deleted = [] }: ProductModel.imageOperations = {},
+) => current - deleted.length + create.length;
+
+export function validateImages(
+  { images, variants }: Current,
+  iOps: ProductModel.imageOperations = {},
+  vOps: VariantOperations = {},
+) {
+  const { create = [], update = [], delete: deleted = [] } = iOps;
+  const moved = new Map(update.map(({ id, position }) => [id, position]));
+  const kept = [
+    ...images
+      .filter(({ id }) => !deleted.includes(id))
+      .map(({ id, position }) => ({ position: moved.get(id) ?? position })),
+    ...create,
+  ];
+  if (!inSequence(kept)) {
+    return new InvalidImagePositions(kept.length);
   }
-  if (subErrors.length) {
-    return new ImagesValidationFailed(
-      `Found ${subErrors.length} validation error(s) in image operations`,
-      subErrors,
+
+  const edits = new Map(vOps.update?.map((op) => [op.id, op.images]));
+  const shown = [
+    ...variants
+      .filter(({ id }) => !vOps.delete?.includes(id))
+      .map(({ id, images: saved }) => ({
+        id,
+        label: id,
+        images: applyVariantImageEdits(saved, edits.get(id)),
+      })),
+    ...(vOps.create ?? []).map((variant, index) => ({
+      label: `${index + 1} of create`,
+      images: variant.images ?? [],
+    })),
+  ];
+  const holders = shown.filter((variant) =>
+    linkedIds(variant.images).some((id) => deleted.includes(id)),
+  );
+  if (holders.length) {
+    const held = new Set(
+      holders.flatMap((variant) => linkedIds(variant.images)),
+    );
+    return new ProductImageInUse(
+      holders,
+      deleted.filter((id) => held.has(id)),
     );
   }
-
-  const updates = new Map(update.map((op) => [op.id, op.position]));
-  const positions = new Set([
-    ...currentImages
-      .filter(({ id }) => !deletedIds.has(id))
-      .map(({ id, position }) => updates.get(id) ?? position),
-    ...create.map(({ position }) => position),
-  ]);
-  const count = currentImages.length - deleted.length + create.length;
-  if (
-    positions.size !== count ||
-    [...positions].some((position) => position >= count)
-  ) {
-    return new InvalidImagePositions(
-      `Image positions must be 0 to ${count - 1}, each used once. Explicitly move the other images when adding, removing or reordering one.`,
-    );
-  }
+  const unordered = shown.find((variant) => !inSequence(variant.images));
+  return unordered
+    ? new InvalidImagePositions(unordered.images.length, unordered.label)
+    : undefined;
 }

@@ -2,9 +2,7 @@ import type { UnwrapSchema } from "elysia";
 import { t as base } from "elysia";
 import type { TObjectOptions, TProperties, TSchema } from "typebox";
 
-import type { UploadError } from "../lib/images";
 import "../lib/validation";
-import { InvalidImage, UploadFailed } from "./errors";
 
 export const WORD = "[\\p{Ll}\\p{Lo}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}]*";
 const WORD_OR_NUMBER =
@@ -211,8 +209,24 @@ export const imageUrl = base.String({
   pattern: "^https://",
 });
 
-export const uploadFileErrStatus = (error: UploadError | null) =>
-  error === "INVALID_IMAGE" ? new InvalidImage() : new UploadFailed();
+export const MAX_FILES_BYTES = 90_000_000;
+export const imageFile = base.File({ type: "image/*", maxSize: "7m" });
+export const imageLink = base.String({
+  format: "url",
+  pattern: "^https://",
+  maxLength: 2048,
+  description:
+    "Public https address of the image, up to 7 MB, readable without signing in. The server downloads it and keeps its own copy.",
+  error: "Use a public https address.",
+});
+
+export interface ImageSource {
+  file?: File;
+  url?: string;
+}
+
+export const oneSource = ({ file, url }: ImageSource) => !(file && url);
+export const oneSourceMessage = () => "Send the image as file or url, not both";
 
 export const imageResult = ObjectClosed({
   id: uuid,

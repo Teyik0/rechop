@@ -12,6 +12,7 @@ import {
 } from "../../../../drizzle/schema";
 import { lastShippedTo } from "../../customers/helpers/sheet";
 import { defaultLocale } from "../../locales/helpers/queries";
+import { coverOf } from "../../products/helpers/covers";
 import { likePattern } from "../../shared";
 import { COUNTRIES } from "../../stores/constants";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
@@ -42,12 +43,7 @@ const lineExtras = {
         ),
       )}`,
   productImage: (item: typeof orderItemTable) =>
-    sql<string | null>`${new QueryBuilder()
-      .select({ urlThumb: imageTable.urlThumb })
-      .from(imageTable)
-      .where(eq(imageTable.productId, item.productId))
-      .orderBy(imageTable.position)
-      .limit(1)}`,
+    coverOf(item, imageTable.urlThumb),
 };
 
 const stockColumns = {

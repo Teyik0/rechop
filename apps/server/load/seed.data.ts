@@ -73,6 +73,7 @@ import {
   storeTable,
   twoFactorTable,
   userTable,
+  variantImageTable,
   variantInventoryTable,
   verificationTable,
   verificationTokenTable,
@@ -1910,6 +1911,37 @@ async function seedCatalog(
         })
         .from(productTable)
         .crossJoin(sql`generate_series(0, 1) as n`),
+    ),
+  );
+  const ordered = tx
+    .select({
+      variantId: productVariantTable.id,
+      productId: productVariantTable.productId,
+      rank: sql<number>`row_number() over (partition by ${productVariantTable.productId} order by ${productVariantTable.id})`.as(
+        "rank",
+      ),
+    })
+    .from(productVariantTable)
+    .as("ordered");
+  await step(
+    "variant images",
+    tx.insert(variantImageTable).select((qb) =>
+      qb
+        .select({
+          variantId: ordered.variantId,
+          imageId: imageTable.id,
+          productId: ordered.productId,
+          position: sql<number>`0`.as("position"),
+        })
+        .from(ordered)
+        .innerJoin(
+          imageTable,
+          and(
+            eq(imageTable.productId, ordered.productId),
+            eq(imageTable.position, 1),
+          ),
+        )
+        .where(eq(ordered.rank, 2)),
     ),
   );
   const combo = tx.$with("combo").as(

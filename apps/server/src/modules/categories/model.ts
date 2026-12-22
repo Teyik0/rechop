@@ -9,12 +9,17 @@ import {
   uniquePerLocale,
   written,
 } from "../locales/model";
+import type { ImageSource } from "../shared";
 import {
+  imageFile,
+  imageLink,
   imageResult,
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
   nameLowerPattern,
   nameLowerPatternWithNumber,
+  oneSource,
+  oneSourceMessage,
   skip,
   t,
   take,
@@ -69,11 +74,22 @@ export const postAttributes = t.Refine(
 );
 export type postAttribute = UnwrapSchema<typeof postAttributes>;
 
-export const postBody = t.ObjectClosed({
-  translations: textTranslations(nameLowerPattern),
-  file: t.File({ type: "image/*", maxSize: "7m" }),
-  attributes: t.Optional(postAttributes),
-});
+const hasSource = (body: ImageSource) =>
+  Boolean(body.file ?? body.url) && oneSource(body);
+
+export const postBody = t.Refine(
+  t.ObjectClosed(
+    {
+      translations: textTranslations(nameLowerPattern),
+      file: t.Optional(imageFile),
+      url: t.Optional(imageLink),
+      attributes: t.Optional(postAttributes),
+    },
+    { description: "Its image is required, as file or url." },
+  ),
+  hasSource,
+  () => "Send the image of the category, as file or url",
+);
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const attributeOperations = t.Refine(
@@ -125,12 +141,17 @@ export const valueOperations = t.Refine(
 );
 export type valueOperations = UnwrapSchema<typeof valueOperations>;
 
-export const patchBody = t.ObjectClosed({
-  translations: t.Optional(textEditsSchema(nameLowerPattern)),
-  file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
-  attributes: t.Optional(attributeOperations),
-  values: t.Optional(valueOperations),
-});
+export const patchBody = t.Refine(
+  t.ObjectClosed({
+    translations: t.Optional(textEditsSchema(nameLowerPattern)),
+    file: t.Optional(imageFile),
+    url: t.Optional(imageLink),
+    attributes: t.Optional(attributeOperations),
+    values: t.Optional(valueOperations),
+  }),
+  oneSource,
+  oneSourceMessage,
+);
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
 const timestamps = { createdAt: t.Date(), updatedAt: t.Date() };

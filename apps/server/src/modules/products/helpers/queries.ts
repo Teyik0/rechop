@@ -87,6 +87,12 @@ export const pickableVariant = {
   orderBy: { id: "asc" },
   with: {
     prices: listPrices,
+    images: {
+      columns: {},
+      orderBy: { position: "asc" },
+      limit: 1,
+      with: { image: { columns: { urlThumb: true } } },
+    },
     attributeValues: {
       columns: { id: true },
       orderBy: { id: "asc" },
@@ -398,6 +404,10 @@ const load = (
         orderBy: { id: "asc" },
         with: {
           prices: listPrices,
+          images: {
+            columns: { imageId: true, position: true },
+            orderBy: { position: "asc" },
+          },
           holders: {
             columns: {},
             with: {

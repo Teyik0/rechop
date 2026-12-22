@@ -498,9 +498,11 @@ export async function writeStock(
     relinked,
     touched,
     locationId,
+    imageRefs,
     bundleVariants = [],
   }: {
     bundleVariants?: string[];
+    imageRefs: Map<string, string>;
     locationId: string;
     relinked: { id: string; attributeValueIds?: string[] }[];
     stockOps?: ProductModel.inventoryOperations;
@@ -530,7 +532,7 @@ export async function writeStock(
   }
   await linkAttributeValues(tx, relinked);
   await linkStock(tx, productId, restocked, refs);
-  await insertVariants(tx, productId, vOps.create ?? [], refs);
+  await insertVariants(tx, productId, vOps.create ?? [], refs, imageRefs);
   const shown = await refreshBundleStock(tx, bundleVariants);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);

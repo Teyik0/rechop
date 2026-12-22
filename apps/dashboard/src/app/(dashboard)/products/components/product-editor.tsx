@@ -87,11 +87,12 @@ import { DetailsCard } from "./details-card";
 import type { Linked, PackConflict, PackProblem } from "./pack-conflict";
 import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import { packOnly, soldInPack, unsoldText } from "./pack-only";
+import type { ImageDraft } from "./product-images";
 import {
-  coverProblem,
   draftsOf,
   imageOperations,
   ImagesCard,
+  imagesProblem,
 } from "./product-images";
 import { variantName } from "./product-quick-edit";
 import {
@@ -173,7 +174,10 @@ const sentSchema: typeof editorSchema = {
   "~standard": {
     ...editorSchema["~standard"],
     validate: (value) => {
-      const body = value as UnwrapSchema<typeof editorBody>;
+      const body = value as UnwrapSchema<typeof editorBody> & {
+        images: ImageDraft[];
+      };
+      const imageIssue = imagesProblem(body.images, body.status ?? "DRAFT");
       const unsent = unsentStocks(body.stock);
       const result = editorSchema["~standard"].validate({
         ...body,
@@ -182,11 +186,14 @@ const sentSchema: typeof editorSchema = {
       if (result instanceof Promise) {
         return result;
       }
-      const issues = result.issues?.filter(
-        ({ path = [] }) =>
-          !(path[1] === "stocks" && unsent.has(Number(path[2]))),
-      );
-      return issues?.length ? { issues } : { value: body };
+      const issues = [
+        ...(imageIssue ? [{ message: imageIssue, path: ["images"] }] : []),
+        ...(result.issues ?? []).filter(
+          ({ path = [] }) =>
+            !(path[1] === "stocks" && unsent.has(Number(path[2]))),
+        ),
+      ];
+      return issues.length ? { issues } : { value: body };
     },
   },
 };
@@ -267,7 +274,7 @@ function patchOf(
     Object.entries({
       ...fields,
       translations: translationEdits(textsOf(saved), translations),
-      ...stockOperations(saved, stock),
+      ...stockOperations(saved, stock, value.images),
       collections: collectionChanges(saved.collectionIds, collectionIds),
       images: imageOperations(saved.images, value.images),
     }).filter(
@@ -296,6 +303,7 @@ function postOf({
       images: imageOperations([], images).create,
     },
     stock,
+    images,
   );
 }
 
@@ -882,16 +890,11 @@ export function ProductEditor({
           shown={shown}
         />
 
-        <form.Field
-          name="images"
-          validators={{
-            onDynamic: ({ value }) => coverProblem(value, !saved),
-          }}
-        >
+        <form.Field name="images">
           {(field) => (
             <ImagesCard
               description="Drag to reorder: the first is the cover, shown in listings and search."
-              error={field.state.meta.errors[0]}
+              error={field.state.meta.errors[0]?.message}
               onChange={field.handleChange}
               value={field.state.value}
             />
@@ -904,10 +907,11 @@ export function ProductEditor({
               state.values.categoryId,
               state.values.translations[locale]?.name ?? "",
               state.submissionAttempts,
+              state.values.images,
             ] as const
           }
         >
-          {([categoryId, name, attempts]) => {
+          {([categoryId, name, attempts, images]) => {
             const category =
               categories.find(({ id }) => id === categoryId) ?? saved?.category;
             return (
@@ -922,8 +926,10 @@ export function ProductEditor({
                   <VariantsCard
                     category={category}
                     filled={aiFilled.has("stock")}
+                    images={images}
                     locationId={locationId}
                     onChange={field.handleChange}
+                    onImages={(next) => form.setFieldValue("images", next)}
                     onLocation={setLocationId}
                     product={saved}
                     productName={name}
@@ -1094,8 +1100,10 @@ export function ProductEditor({
 function VariantsCard({
   category,
   filled,
+  images,
   locationId,
   onChange,
+  onImages,
   onLocation,
   product,
   productName,
@@ -1139,8 +1147,10 @@ function VariantsCard({
         {category ? (
           <ProductVariants
             category={category}
+            images={images}
             key={`${resetKey}:${category.id}`}
             onChange={onChange}
+            onImages={onImages}
             product={product}
             productName={productName}
             showErrors={showErrors}

@@ -12,7 +12,6 @@ import {
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { eq } from "drizzle-orm";
-import type { UnwrapSchema } from "elysia";
 
 import {
   fulfillmentTable,
@@ -77,14 +76,14 @@ const category = async (attributeCount = 1, attributeValueCount = 3) => {
 };
 
 type PostBody = ProductModel.singlePostBody;
+type NewVariant = PostBody["variants"][number];
 type Product = ProductModel.singleResult;
 type Variant = Product["variants"][number];
 
 const post = async (body: {
   categoryId?: string;
   inventories?: PostBody["inventories"];
-  variants: (Partial<UnwrapSchema<typeof ProductModel.variantCreate>> &
-    Pick<UnwrapSchema<typeof ProductModel.variantCreate>, "stock">)[];
+  variants: (Partial<NewVariant> & Pick<NewVariant, "stock">)[];
 }) => {
   const { id: categoryId, values } = await category();
   return await api.products.post({

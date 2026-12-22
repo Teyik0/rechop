@@ -28,6 +28,7 @@ interface Drawn {
 interface LoadedVariant {
   attributeValues: { translations: (Translated & { value: string })[] }[];
   id: string;
+  images: { image: { urlThumb: string } }[];
   prices: LoadedPrice[];
   productId: string;
   sku: string | null;
@@ -128,7 +129,8 @@ export const pickView = (
   productName: textByLocale(product?.translations ?? [], "name"),
   productSlug: textByLocale(product?.translations ?? [], "slug"),
   productStatus: product?.status ?? "DRAFT",
-  productImage: product?.images[0]?.urlThumb ?? null,
+  productImage:
+    variant.images[0]?.image.urlThumb ?? product?.images[0]?.urlThumb ?? null,
   label: labelsOf(variant.attributeValues),
   sku: variant.sku,
   prices: priceMapOf(variant.prices),

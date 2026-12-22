@@ -56,7 +56,7 @@ export const productFormTool = {
     prompt: "Fill the product form: ",
   },
   description:
-    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. stock replaces every variant of the form. The result shows what the form now holds: check each variant's values, prices and stock against the request, and call again only if one differs.",
+    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. stock replaces every variant of the form; one with the same values keeps its images. The result shows what the form now holds: check each variant's values, prices and stock against the request, and call again only if one differs.",
   schema: productForm,
 };
 
@@ -87,6 +87,13 @@ export const filledDraft = (
       ],
       variants: variants.map(({ attributeValueIds, prices, stock }) => ({
         ...newRow(),
+        images:
+          draft.variants.find(
+            (row) =>
+              !row.deleted &&
+              row.attributeValueIds.toSorted().join() ===
+                attributeValueIds.toSorted().join(),
+          )?.images ?? [],
         attributeValueIds,
         prices: Object.fromEntries(
           prices.map(({ storeId, amount }) => [storeId, amount]),
@@ -136,6 +143,7 @@ export const formRecap = (
       .map(({ name, dimension, quantity }) => ({ name, dimension, quantity })),
     variants: active.map((row) => ({
       values: rowLabel(row, attributes),
+      images: row.images.length,
       prices: priceEntries(row.prices),
       stock: row.links.map(({ stock, quantityPerUnit }) => ({
         name: names.get(stock),

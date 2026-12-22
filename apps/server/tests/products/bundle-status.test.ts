@@ -33,7 +33,9 @@ const read = async (id: string) => {
   return data;
 };
 
-const box = (variantIds: string[]): ProductModel.bundleVariantCreate => ({
+const box = (
+  variantIds: string[],
+): ProductModel.bundlePostBody["variants"][number] => ({
   prices: priced(1500),
   names: named("gift box"),
   slots: variantIds.map((variantId) => ({
@@ -92,6 +94,7 @@ const bulkProblem = (id: string, code: string) => ({
 const component = async (status: Status = "PUBLISHED") => {
   const variant = await createTestVariant(testDb, {
     status: status === "ARCHIVED" ? "PUBLISHED" : status,
+    cover: true,
   });
   if (status === "ARCHIVED") {
     await moved(variant.productId, "ARCHIVED");

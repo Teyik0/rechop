@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { crc32, deflateSync } from "node:zlib";
 
 import { eq, inArray, sql } from "drizzle-orm";
 
@@ -27,6 +28,26 @@ import {
 } from "./setup";
 
 const { db } = testDb;
+
+const pngChunk = (type: string, data: Uint8Array) => {
+  const chunk = Buffer.alloc(data.length + 12);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, "latin1");
+  chunk.set(data, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), data.length + 8);
+  return chunk;
+};
+
+const widePng = (width: number) => {
+  const header = Buffer.from([0, 0, 0, 0, 0, 0, 0, 1, 16, 6, 0, 0, 0]);
+  header.writeUInt32BE(width, 0);
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(Buffer.alloc(1 + width * 8))),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+};
 
 describe.concurrent("category images", () => {
   test("should refuse to claim uploads the cleanup may already have deleted", async () => {
@@ -193,6 +214,21 @@ describe.concurrent("category images", () => {
       });
     },
   );
+
+  test("should refuse a tiny file that decodes to one very wide row", async () => {
+    const error = await run(
+      "post",
+      "wide row",
+      new File([widePng(20_001)], "wide.png", { type: "image/png" }),
+    );
+    expect(error).toMatchObject({
+      status: 400,
+      value: {
+        code: "INVALID_IMAGE",
+        detail: expect.stringContaining("wide.png cannot be decoded"),
+      },
+    });
+  });
 
   test.each(["post", "patch"] as const)(
     "should reject a corrupted image on %s",

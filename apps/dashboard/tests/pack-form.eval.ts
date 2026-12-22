@@ -98,6 +98,7 @@ const packForm = () => {
             )
           ).json()) as FoundComponents,
         LOCALE,
+        variants,
       );
     }
     return { filled: Object.keys(fields), form: packRecap(variants) };

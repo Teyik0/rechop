@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
 import {
@@ -20,6 +20,7 @@ import { leftIn } from "../../locations/helpers/queries";
 import { MAX_PRICE } from "../../price-lists/constants";
 import type { currency, StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
+import { coverOf } from "../../products/helpers/covers";
 import { readyStocksOf } from "../../products/helpers/ready";
 import { variantLabel } from "../../products/helpers/variants";
 import { CountryNotShipped } from "../../stores/errors";
@@ -107,15 +108,20 @@ export const readCart = (
 
 type StockLink = Awaited<ReturnType<typeof readStock>>[number];
 
-export const readCovers = (tx: Tx, productIds: string[]) =>
+export const readCovers = (tx: Tx, variantIds: string[]) =>
   tx
-    .selectDistinctOn([imageTable.productId], {
-      productId: imageTable.productId,
-      url: imageTable.urlMedium,
+    .select({
+      variantId: productVariantTable.id,
+      url: coverOf(
+        {
+          productId: productVariantTable.productId,
+          variantId: productVariantTable.id,
+        },
+        imageTable.urlMedium,
+      ),
     })
-    .from(imageTable)
-    .where(inArray(imageTable.productId, productIds))
-    .orderBy(asc(imageTable.productId), asc(imageTable.position));
+    .from(productVariantTable)
+    .where(inArray(productVariantTable.id, variantIds));
 
 export const readStock = (tx: Tx, variantIds: string[], pool: string) =>
   tx

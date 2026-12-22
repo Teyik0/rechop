@@ -3,7 +3,6 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { validateImages } from "@rechop/server/modules/products/validators/images";
 
 import { priced, testDb } from "../setup";
 import {
@@ -333,19 +332,6 @@ describe.concurrent("Image positions", () => {
     await expectUnchanged(product);
   });
 
-  it("validates without adding or rewriting image operations", () => {
-    const imagesOps: ProductModel.imageOperations = {
-      update: [{ id: "second", position: 1 }],
-    };
-    const currentImages = [
-      { id: "first", position: 0 },
-      { id: "second", position: 1 },
-    ];
-    const before = structuredClone({ imagesOps, currentImages });
-    validateImages({ imagesOps, currentImages });
-    expect({ imagesOps, currentImages }).toEqual(before);
-  });
-
   it("keeps a valid order when two reorders race", async () => {
     const { product, first, second, third } = await setup();
     const results = await Promise.all(
@@ -395,25 +381,15 @@ describe.concurrent("Image positions", () => {
       });
     });
 
-    it("should throw error PRODUCT_IMAGE_REQUIRED when try delete all images", async () => {
+    it("removes every image of a draft", async () => {
       const { product, first, second, third } = await setup();
-      const { error } = await api
+      const { data } = await api
         .products({ id: product.id })
         .patch(
           { images: { delete: [first.id, second.id, third.id] } },
           { headers: { "x-version": product.version } },
         );
-      expect(error).toMatchObject({
-        status: 400,
-        value: {
-          code: "IMAGES_VALIDATION_FAILED",
-          details: {
-            subErrors: [
-              expect.objectContaining({ code: "PRODUCT_IMAGE_REQUIRED" }),
-            ],
-          },
-        },
-      });
+      expect(data).toMatchObject({ images: [], version: product.version + 1 });
     });
   });
 });

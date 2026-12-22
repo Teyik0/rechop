@@ -40,7 +40,7 @@ const inventoriesApi = treaty(inventoryRouter, { headers });
 const visitor = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
-type BundleVariant = ProductModel.bundleVariantCreate;
+type BundleVariant = ProductModel.bundlePostBody["variants"][number];
 type Bundle = ProductModel.bundleResult;
 
 const postPack = (
@@ -92,7 +92,7 @@ const created = async (variants: BundleVariant[], status?: "DRAFT") => {
 };
 
 const component = (price: number, stock: number, status?: "DRAFT") =>
-  createTestVariant(testDb, { price, stock, status });
+  createTestVariant(testDb, { price, stock, status, cover: true });
 
 const patchPack = (pack: Bundle, body: ProductModel.patchBody) =>
   api

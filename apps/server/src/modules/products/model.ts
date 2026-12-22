@@ -28,10 +28,14 @@ import {
   surcharges,
 } from "../price-lists/model";
 import {
+  imageFile,
+  imageLink,
   imageResult,
   MAX_ATTRIBUTES,
   MAX_FILTER_VALUES,
   nameLowerPatternWithNumber,
+  oneSource,
+  oneSourceMessage,
   repeated,
   skip,
   SKIP_MAX,
@@ -41,9 +45,9 @@ import {
   WORD,
 } from "../shared";
 
-export const MAX_IMAGES_PER_PRODUCT = 10;
+export const MAX_IMAGES_PER_PRODUCT = 50;
 export const MAX_BULK_PRODUCTS = 100;
-const MAX_OPERATIONS = 100;
+export const MAX_OPERATIONS = 100;
 export const MAX_BUNDLE_SLOTS = 20;
 export const MAX_SLOT_QUANTITY = 100;
 export const MAX_SLOT_OPTIONS = 20;
@@ -321,29 +325,176 @@ const imagePosition = t.Integer({
   maximum: MAX_IMAGES_PER_PRODUCT - 1,
 });
 
-const imageFile = t.File({ type: "image/*", maxSize: "7m" });
-
-export const imageCreate = t.ObjectClosed({
-  file: imageFile,
-  position: imagePosition,
+const imageRef = t.String({
+  minLength: 1,
+  maxLength: 64,
+  description:
+    "Key chosen by the client to link variants to an image sent in this same request. Never stored",
 });
+
+const newImage = { ref: t.Optional(imageRef), position: imagePosition };
+
+const imageCreate = t.Union([
+  t.ObjectClosed({ ...newImage, file: imageFile }),
+  t.ObjectClosed({ ...newImage, url: imageLink }),
+]);
+export type imageCreate = UnwrapSchema<typeof imageCreate>;
 
 export const imageOperations = t.CrudOperations(
   "Image",
   imageCreate,
-  t.Edit({
-    file: t.Optional(imageFile),
-    position: t.Optional(imagePosition),
-  }),
+  t.Refine(
+    t.Edit({
+      file: t.Optional(imageFile),
+      url: t.Optional(imageLink),
+      position: t.Optional(imagePosition),
+    }),
+    oneSource,
+    oneSourceMessage,
+  ),
   MAX_IMAGES_PER_PRODUCT,
 );
 export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
-export const variantCreate = t.ObjectClosed({
+export const inSequence = (images: { position: number }[]) =>
+  images
+    .map(({ position }) => position)
+    .toSorted((a, b) => a - b)
+    .every((position, index) => position === index);
+const SEQUENCE = "Image positions must be 0 to n-1, each used once";
+
+const createdImage = t.ObjectClosed({ ref: imageRef, position: imagePosition });
+const linkedImage = t.ObjectClosed({ imageId: uuid, position: imagePosition });
+export type linkedImage = UnwrapSchema<typeof linkedImage>;
+const imageLinkCreate = t.Union([createdImage, linkedImage]);
+export type variantImage = UnwrapSchema<typeof imageLinkCreate>;
+
+const imageKeyOf = (image: variantImage) =>
+  "ref" in image ? image.ref : image.imageId;
+
+const variantImagesProblem = (images: variantImage[]) => {
+  const twice = repeated(images.map(imageKeyOf));
+  return twice
+    ? `Image ${twice} is sent twice for one variant: send it once.`
+    : (!inSequence(images) && SEQUENCE) || "";
+};
+
+const VARIANT_IMAGES = `The variant's own images, among those of the product, in display order: position 0 is its cover, positions are 0 to n-1. A variant without any shows the product's.`;
+
+const newVariantImages = t.Optional(
+  t.Refine(
+    t.Array(createdImage, {
+      maxItems: MAX_IMAGES_PER_PRODUCT,
+      description: VARIANT_IMAGES,
+    }),
+    (images) => !variantImagesProblem(images),
+    variantImagesProblem,
+  ),
+);
+const variantImages = t.Optional(
+  t.Refine(
+    t.Array(imageLinkCreate, {
+      maxItems: MAX_IMAGES_PER_PRODUCT,
+      description: `${VARIANT_IMAGES} ref names an image created in this same request, imageId one the product already has.`,
+    }),
+    (images) => !variantImagesProblem(images),
+    variantImagesProblem,
+  ),
+);
+
+export interface VariantImageEdits {
+  create?: variantImage[];
+  delete?: string[];
+  update?: linkedImage[];
+}
+
+const repeatedImage = (sent: object) => {
+  const {
+    create = [],
+    update = [],
+    delete: removed = [],
+  } = sent as VariantImageEdits;
+  const twice = repeated([
+    ...create.map(imageKeyOf),
+    ...update.map(({ imageId }) => imageId),
+    ...removed,
+  ]);
+  return twice
+    ? `Image ${twice} is sent more than once across create, update and delete: send it once.`
+    : "";
+};
+
+const variantImageEdits = t.Operations(
+  {
+    create: t.OptionalArray(imageLinkCreate, MAX_IMAGES_PER_PRODUCT),
+    update: t.OptionalArray(linkedImage, MAX_IMAGES_PER_PRODUCT),
+    delete: t.OptionalArray(uuid, MAX_IMAGES_PER_PRODUCT),
+  },
+  repeatedImage,
+  "Each image at most once across create, update and delete: create shows an image of the product on this variant (ref when this same request creates it, imageId otherwise), update moves one it shows, delete takes one off the variant and leaves it on the product. Position 0 is the variant's cover; the final positions are 0 to n-1.",
+);
+
+export const applyVariantImageEdits = (
+  current: linkedImage[],
+  { create = [], update = [], delete: removed = [] }: VariantImageEdits = {},
+): variantImage[] => {
+  const moved = new Map(
+    update.map(({ imageId, position }) => [imageId, position]),
+  );
+  return [
+    ...current
+      .filter(({ imageId }) => !removed.includes(imageId))
+      .map(({ imageId, position }) => ({
+        imageId,
+        position: moved.get(imageId) ?? position,
+      })),
+    ...create,
+  ];
+};
+
+export const variantImagesChange = (
+  current: linkedImage[],
+  { create = [], update = [], delete: removed = [] }: VariantImageEdits = {},
+) =>
+  create.length > 0 ||
+  removed.length > 0 ||
+  update.some(({ imageId, position }) =>
+    current.some(
+      (image) => image.imageId === imageId && image.position !== position,
+    ),
+  );
+
+interface ImageRefs {
+  images?: { ref?: string }[];
+  variants?: { images?: variantImage[] | VariantImageEdits }[];
+}
+
+const imageRefsProblem = ({ images = [], variants = [] }: ImageRefs) => {
+  const refs = images.flatMap(({ ref }) => ref ?? []);
+  const twice = repeated(refs);
+  if (twice) {
+    return `Image ref "${twice}" is declared twice`;
+  }
+  const unknown = variants
+    .flatMap(({ images: sent = [] }) =>
+      Array.isArray(sent) ? sent : (sent.create ?? []),
+    )
+    .find((image) => "ref" in image && !refs.includes(image.ref));
+  return unknown
+    ? `Image ref "${imageKeyOf(unknown)}" is used by a variant but not declared in images`
+    : "";
+};
+
+const variantFields = {
   prices,
   sku: t.Optional(variantSku),
   attributeValueIds: t.Array(uuid, { maxItems: MAX_ATTRIBUTES }),
   stock: variantStock,
+};
+
+export const variantCreate = t.ObjectClosed({
+  ...variantFields,
+  images: variantImages,
 });
 
 const variantEdit = t.Edit({
@@ -351,6 +502,7 @@ const variantEdit = t.Edit({
   sku: t.Optional(variantSku),
   attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
   stock: t.Optional(variantStock),
+  images: t.Optional(variantImageEdits),
 });
 
 export const singleVariantOperations = t.CrudOperations(
@@ -406,7 +558,7 @@ const bundleContents = t.Refine(
   (slots) => `Slot ${repeated(slotIds(slots))} is sent twice: send it once.`,
 );
 
-export const bundleVariantCreate = t.ObjectClosed({
+const bundleVariantFields = {
   prices,
   sku: t.Optional(variantSku),
   names: textTranslations(nameLowerPatternWithNumber),
@@ -415,6 +567,11 @@ export const bundleVariantCreate = t.ObjectClosed({
     maxItems: MAX_BUNDLE_SLOTS,
     description: "In display order.",
   }),
+};
+
+export const bundleVariantCreate = t.ObjectClosed({
+  ...bundleVariantFields,
+  images: variantImages,
 });
 export type bundleVariantCreate = UnwrapSchema<typeof bundleVariantCreate>;
 
@@ -423,6 +580,7 @@ const bundleVariantEdit = t.Edit({
   sku: t.Optional(variantSku),
   names: t.Optional(textEdits(nameLowerPatternWithNumber)),
   slots: t.Optional(bundleContents),
+  images: t.Optional(variantImageEdits),
 });
 
 export const bundleVariantOperations = t.CrudOperations(
@@ -447,24 +605,42 @@ export type variantOperations = UnwrapSchema<typeof variantOperations>;
 const productCreate = {
   translations: translationList(productTranslationCreate),
   status: productStatus,
-  images: t.Refine(
-    t.Array(imageCreate, {
-      minItems: 1,
-      maxItems: MAX_IMAGES_PER_PRODUCT,
-      description: "Positions are 0 to n-1, each used once.",
-      error: `Add 1 to ${MAX_IMAGES_PER_PRODUCT} images: the first is the cover.`,
-    }),
-    (images) =>
-      images
-        .map(({ position }) => position)
-        .toSorted((a, b) => a - b)
-        .every((position, index) => position === index),
-    () => "Image positions must be 0 to n-1, each used once",
+  images: t.Optional(
+    t.Refine(
+      t.Array(imageCreate, {
+        maxItems: MAX_IMAGES_PER_PRODUCT,
+        description:
+          "Every image of the product, those of its variants included, each as file or url. Positions are 0 to n-1, each used once: 0 is the cover. A PUBLISHED product needs at least one; a draft may have none. The files of one request total at most 90 MB: send the others as url, or in a later update.",
+        error: `Add up to ${MAX_IMAGES_PER_PRODUCT} images.`,
+      }),
+      inSequence,
+      () => SEQUENCE,
+    ),
   ),
   collectionIds: t.Optional(
     t.Array(uuid, { uniqueItems: true, maxItems: MAX_OPERATIONS }),
   ),
 };
+
+const newVariant = t.ObjectClosed({
+  ...variantFields,
+  images: newVariantImages,
+});
+const newBundleVariant = t.ObjectClosed({
+  ...bundleVariantFields,
+  images: newVariantImages,
+});
+
+const singlePostProblem = ({
+  images,
+  inventories,
+  variants,
+}: ImageRefs & {
+  inventories?: { ref: string }[];
+  variants: { images?: variantImage[]; stock?: stockLink[] | null }[];
+}) =>
+  stockRefsProblem(inventories, variants) ||
+  imageRefsProblem({ images, variants });
 
 export const singlePostBody = t.Refine(
   t.ObjectClosed(
@@ -476,7 +652,7 @@ export const singlePostBody = t.Refine(
       inventories: t.Optional(
         t.Array(inventoryCreate, { minItems: 1, maxItems: MAX_OPERATIONS }),
       ),
-      variants: t.Array(variantCreate, {
+      variants: t.Array(newVariant, {
         minItems: 1,
         maxItems: MAX_OPERATIONS,
         error: `Add 1 to ${MAX_OPERATIONS} variants.`,
@@ -484,37 +660,43 @@ export const singlePostBody = t.Refine(
     },
     {
       description:
-        "Every stock ref in inventories is declared once and used by a variant; every ref a variant uses is declared; a variant links to each stock once.",
+        "Every stock ref in inventories is declared once and used by a variant; every ref a variant uses is declared; a variant links to each stock once. An image ref is declared once in images.",
     },
   ),
-  ({ inventories, variants }) => !stockRefsProblem(inventories, variants),
-  ({ inventories, variants }) => stockRefsProblem(inventories, variants),
+  (body) => !singlePostProblem(body),
+  singlePostProblem,
 );
 export type singlePostBody = UnwrapSchema<typeof singlePostBody>;
 
-export const bundlePostBody = t.ObjectClosed(
-  {
-    kind: t.Literal("BUNDLE"),
-    ...productCreate,
-    variants: t.Array(bundleVariantCreate, {
-      minItems: 1,
-      maxItems: MAX_OPERATIONS,
-      error: `Add 1 to ${MAX_OPERATIONS} variants.`,
-    }),
-  },
-  {
-    description:
-      "A pack has no category and no stock of its own: each variant lists its slots, and draws on the stock of what each slot holds.",
-  },
+export const bundlePostBody = t.Refine(
+  t.ObjectClosed(
+    {
+      kind: t.Literal("BUNDLE"),
+      ...productCreate,
+      variants: t.Array(newBundleVariant, {
+        minItems: 1,
+        maxItems: MAX_OPERATIONS,
+        error: `Add 1 to ${MAX_OPERATIONS} variants.`,
+      }),
+    },
+    {
+      description:
+        "A pack has no category and no stock of its own: each variant lists its slots, and draws on the stock of what each slot holds.",
+    },
+  ),
+  (body) => !imageRefsProblem(body),
+  imageRefsProblem,
 );
 export type bundlePostBody = UnwrapSchema<typeof bundlePostBody>;
 
 export const postBody = t.Union([singlePostBody, bundlePostBody]);
 export type postBody = UnwrapSchema<typeof postBody>;
 const patchRefsProblem = ({
+  images,
   inventories,
   variants,
 }: {
+  images?: imageOperations;
   inventories?: inventoryOperations;
   variants?: variantOperations;
 }) =>
@@ -525,7 +707,11 @@ const patchRefsProblem = ({
     ...(variants?.update ?? []).flatMap((variant) =>
       "stock" in variant ? [{ stock: variant.stock }] : [],
     ),
-  ]);
+  ]) ||
+  imageRefsProblem({
+    images: images?.create,
+    variants: [...(variants?.create ?? []), ...(variants?.update ?? [])],
+  });
 export const patchBody = t.Refine(
   t.ObjectClosed(
     {
@@ -540,7 +726,7 @@ export const patchBody = t.Refine(
     },
     {
       description:
-        "Every stock ref in inventories is declared once and used by a variant; every ref a variant uses is declared; a variant links to each stock once.",
+        "Every stock ref in inventories is declared once and used by a variant; every ref a variant uses is declared; a variant links to each stock once. An image ref is declared once in images.create.",
     },
   ),
   (body) => !patchRefsProblem(body),
@@ -693,6 +879,11 @@ const holder = t.ObjectClosed({
   ),
 });
 
+const shownImages = t.ArrayUnbounded(linkedImage, {
+  description:
+    "The variant's own images, in display order, by their id in the product's images: the first is its cover. Empty when it shows the product's.",
+});
+
 const variantResult = t.ObjectClosed({
   id: uuid,
   sku: t.Nullable(t.String()),
@@ -706,6 +897,7 @@ const variantResult = t.ObjectClosed({
     }),
   ),
   attributeValues: variantValues(translated),
+  images: shownImages,
   bundles: t.ArrayUnbounded(holder, {
     description:
       "Packs holding this variant, in any status: those naming it in a slot, and those offering a collection of its product while the product is published. A variant without a price in a store is sold there only inside the packs listed here that it sells.",
@@ -747,7 +939,10 @@ const pickFields = <T extends Text>(text: T) => ({
   productSlug: text,
   productStatus,
   productImage: t.Nullable(
-    t.String({ description: "The product's cover thumbnail." }),
+    t.String({
+      description:
+        "The cover thumbnail of the variant, or of the product when the variant has no image.",
+    }),
   ),
   label: t.Nullable(text),
   sku: t.Nullable(t.String()),
@@ -959,6 +1154,7 @@ const bundleVariantResult = t.ObjectClosed({
     description: `${valueDescription}, by store id, for each store that prices the pack and every one of its slots.`,
   }),
   names: translated,
+  images: shownImages,
   slots: bundleSlots(t.Union([adminComponent, stockOption, adminCollection])),
 });
 
@@ -1099,7 +1295,6 @@ export type commentsResult = UnwrapSchema<typeof commentsResult>;
 
 export const subError = t.Object({
   code: t.Union([
-    t.Literal("PRODUCT_IMAGE_REQUIRED"),
     t.Literal("ATTRIBUTE_VALUE_NOT_IN_CATEGORY"),
     t.Literal("ATTRIBUTE_VALUED_TWICE"),
     t.Literal("VARIANT_COUNT_OUT_OF_RANGE"),

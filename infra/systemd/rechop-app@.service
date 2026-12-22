@@ -31,6 +31,10 @@ ProtectKernelTunables=yes
 ProtectProc=invisible
 ProtectSystem=strict
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# The API downloads images from addresses merchants send: no app reaches the loopback or a private network.
+# systemd-resolved is the one local service they need.
+IPAddressAllow=127.0.0.53 127.0.0.54
+IPAddressDeny=localhost link-local multicast 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16 fc00::/7
 RestrictSUIDSGID=yes
 CapabilityBoundingSet=
 

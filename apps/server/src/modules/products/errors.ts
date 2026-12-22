@@ -225,6 +225,64 @@ export class ProductImageNotFound extends unresolved(
   }
 }
 
+export class VariantImageNotFound extends unresolved(
+  "VARIANT_IMAGE_NOT_FOUND",
+) {
+  constructor(variantId: string, ids: string[]) {
+    super(
+      "variants",
+      `Variant ${variantId} does not show image ${ids.join(", ")}, so it cannot be moved or taken off it. Send it under create to show it.`,
+      { ids: [variantId, ...ids] },
+    );
+  }
+}
+
+export class VariantImageUnknown extends unresolved("VARIANT_IMAGE_UNKNOWN") {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `This product has no image ${ids.join(", ")} for a variant to show. Use image ids from get_product, or a ref declared in images.create.`,
+      { ids },
+    );
+  }
+}
+
+export class VariantImageExists extends HTTPError.id(
+  "VARIANT_IMAGE_EXISTS",
+  "Conflict",
+) {
+  readonly ids: string[];
+
+  constructor(variantId: string, ids: string[]) {
+    super(
+      `Variant ${variantId} already shows image ${ids.join(", ")}. Send it under update to move it.`,
+    );
+    this.ids = [variantId, ...ids];
+  }
+
+  override extension() {
+    return { field: "variants", ids: this.ids };
+  }
+}
+
+export class ProductImageInUse extends HTTPError.id(
+  "PRODUCT_IMAGE_IN_USE",
+  "Conflict",
+) {
+  readonly ids: string[];
+
+  constructor(variants: { id?: string; label: string }[], imageIds: string[]) {
+    super(
+      `Variants ${variants.map(({ label }) => label).join(", ")} show image ${imageIds.join(", ")}: take it off them in this same request, under images.delete of each variant, to delete it from the product.`,
+    );
+    this.ids = variants.flatMap(({ id }) => id ?? []);
+  }
+
+  override extension() {
+    return { field: "images", ids: this.ids };
+  }
+}
+
 export class StockInUse extends HTTPError.id("STOCK_IN_USE", "Conflict") {
   static readonly constraints = ["23503:VariantInventory_inventoryId_fkey"];
   override readonly detail =
@@ -276,6 +334,23 @@ export class PublishPriceRequired extends HTTPError.id(
   "Bad Request",
 ) {}
 
+export class PublishImageRequired extends HTTPError.id(
+  "PUBLISH_IMAGE_REQUIRED",
+  "Bad Request",
+) {
+  readonly field = "images";
+
+  constructor(label = "") {
+    super(
+      `${label}Cannot publish: a published product needs at least one image. Add one first, or keep the product as a draft.`,
+    );
+  }
+
+  override extension() {
+    return { field: this.field };
+  }
+}
+
 export class PublishVariantsIndistinct extends HTTPError.id(
   "PUBLISH_VARIANTS_INDISTINCT",
   "Bad Request",
@@ -298,7 +373,14 @@ export class InvalidImagePositions extends HTTPError.id(
   "INVALID_IMAGE_POSITIONS",
   "Unprocessable Content",
 ) {
-  readonly field = "images";
+  readonly field: string;
+
+  constructor(count: number, variantId?: string) {
+    super(
+      `${variantId ? `Variant ${variantId}: image` : "Image"} positions must be 0 to ${count - 1}, each used once. Explicitly move the other images when adding, removing or reordering one.`,
+    );
+    this.field = variantId ? "variants" : "images";
+  }
 
   override extension() {
     return { field: this.field };
@@ -310,23 +392,6 @@ export class VariantsValidationFailed extends HTTPError.id(
   "Bad Request",
 ) {
   readonly field = "variants";
-  readonly subErrors: ProductModel.subError[];
-
-  constructor(detail: string, subErrors: ProductModel.subError[]) {
-    super(detail);
-    this.subErrors = subErrors;
-  }
-
-  override extension() {
-    return { field: this.field, details: { subErrors: this.subErrors } };
-  }
-}
-
-export class ImagesValidationFailed extends HTTPError.id(
-  "IMAGES_VALIDATION_FAILED",
-  "Bad Request",
-) {
-  readonly field = "images";
   readonly subErrors: ProductModel.subError[];
 
   constructor(detail: string, subErrors: ProductModel.subError[]) {

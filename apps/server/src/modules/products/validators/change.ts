@@ -1,4 +1,5 @@
 import type { priceMap } from "../../price-lists/model";
+import { PublishImageRequired } from "../errors";
 import type * as ProductModel from "../model";
 import { validatePublish } from "./publish";
 import type { VariantCategory } from "./variants";
@@ -8,6 +9,8 @@ export function validateChange({
   product,
   category,
   categoryChanged,
+  images,
+  imagesRemoved = false,
   requestedStatus,
   inPack = false,
   vOps,
@@ -15,6 +18,8 @@ export function validateChange({
 }: {
   category: VariantCategory;
   categoryChanged: boolean;
+  images: number;
+  imagesRemoved?: boolean;
   inPack?: boolean;
   label?: string;
   product: {
@@ -45,14 +50,19 @@ export function validateChange({
   if (
     invalid ||
     (requestedStatus ?? product.status) !== "PUBLISHED" ||
-    !(requestedStatus || categoryChanged || vOps)
+    !(requestedStatus || categoryChanged || vOps || imagesRemoved)
   ) {
     return invalid;
   }
-  return validatePublish({
-    variants,
-    inPack,
-    categoryHasAttributes: category.attributes.length > 0,
-    label,
-  });
+  return (
+    validatePublish({
+      variants,
+      inPack,
+      categoryHasAttributes: category.attributes.length > 0,
+      label,
+    }) ??
+    ((requestedStatus || imagesRemoved) && !images
+      ? new PublishImageRequired(label)
+      : undefined)
+  );
 }

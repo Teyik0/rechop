@@ -76,10 +76,10 @@ import {
   UnsavedBar,
 } from "./product-editor";
 import {
-  coverProblem,
   draftsOf,
   imageOperations,
   ImagesCard,
+  imagesProblem,
 } from "./product-images";
 import { STATUS_BADGE } from "./products-table";
 
@@ -265,6 +265,7 @@ const save = async (
               variantDraftsOf(saved, locale),
               value.variants,
               lists,
+              value.images,
             ),
           }).filter(([, field]) => field !== undefined),
         ),
@@ -279,7 +280,7 @@ const save = async (
         status: value.status,
         images: imageOperations([], value.images).create,
         collectionIds: value.collectionIds,
-        variants: createdVariants(value.variants, lists),
+        variants: createdVariants(value.variants, lists, value.images),
       });
 
 const textErrors = (translations: Translations): FieldErrors => {
@@ -294,6 +295,11 @@ const textErrors = (translations: Translations): FieldErrors => {
   );
 };
 
+const imagesError = ({ images, status }: PackFields): FieldErrors => {
+  const message = imagesProblem(images, status);
+  return message ? { images: { message } } : {};
+};
+
 const packErrors = (
   value: PackFields,
   live: languageCode[],
@@ -301,6 +307,7 @@ const packErrors = (
   saved: PackDetails | undefined,
 ): FieldErrors => ({
   ...textErrors(value.translations),
+  ...imagesError(value),
   ...variantErrors(value.variants, live, lists, saved?.variants),
 });
 
@@ -449,6 +456,7 @@ export function PackEditor({
             return data;
           },
           locale,
+          form.getFieldValue("variants"),
         ),
       };
     },
@@ -530,15 +538,7 @@ export function PackEditor({
                 shown={shown}
               />
 
-              <form.Field
-                name="images"
-                validators={{
-                  onDynamic: ({ value }) => {
-                    const message = coverProblem(value, !saved);
-                    return message && { message };
-                  },
-                }}
-              >
+              <form.Field name="images">
                 {(field) => (
                   <ImagesCard
                     description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
@@ -565,12 +565,20 @@ export function PackEditor({
                 <CardContent>
                   <form.Field name="variants">
                     {(field) => (
-                      <form.Subscribe selector={(state) => state.fieldMeta}>
-                        {(fieldMeta) => (
+                      <form.Subscribe
+                        selector={(state) =>
+                          [state.fieldMeta, state.values.images] as const
+                        }
+                      >
+                        {([fieldMeta, images]) => (
                           <PackVariants
                             errors={messagesOf(fieldMeta)}
+                            images={images}
                             onAssembled={reloadSaved}
                             onChange={field.handleChange}
+                            onImages={(next) =>
+                              form.setFieldValue("images", next)
+                            }
                             onSelect={setSelectedKey}
                             pack={saved}
                             selectedKey={selectedKey}

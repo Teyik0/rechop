@@ -79,7 +79,9 @@ import {
   uncharged,
 } from "./pack-draft";
 import { PriceInput } from "./price-inputs";
+import type { ImageDraft } from "./product-images";
 import { STOCK_STATE } from "./stock";
+import { VariantImages } from "./variant-images";
 
 const FOUND = {
   variant: (
@@ -810,13 +812,19 @@ function AssembleNote({
 function VariantFields({
   errorOf,
   fieldOf,
+  images,
+  name,
   onChange,
+  onImages,
   shown,
   variant,
 }: {
   errorOf: (field: string) => string | undefined;
   fieldOf: (field: string) => string;
+  images: ImageDraft[];
+  name: string;
   onChange: (patch: Partial<VariantDraft>) => void;
+  onImages: (images: ImageDraft[]) => void;
   shown: languageCode;
   variant: VariantDraft;
 }) {
@@ -824,7 +832,19 @@ function VariantFields({
   const lists = usePriceLists();
   const nameError = errorOf(`name.${shown}`);
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid gap-3 sm:grid-cols-[max-content_minmax(0,2fr)_minmax(0,1fr)]">
+      <Field className="w-auto">
+        <FieldLabel>Images</FieldLabel>
+        <div>
+          <VariantImages
+            images={images}
+            name={name}
+            onChange={(keys) => onChange({ images: keys })}
+            onImages={onImages}
+            value={variant.images}
+          />
+        </div>
+      </Field>
       <Field data-invalid={Boolean(nameError)}>
         <FieldLabel htmlFor={`${variant.key}-name`}>
           Variant name ({shown.toUpperCase()})
@@ -867,7 +887,7 @@ function VariantFields({
         <FieldError>{errorOf("sku")}</FieldError>
       </Field>
       <Field
-        className="sm:col-span-2"
+        className="sm:col-span-3"
         data-invalid={Boolean(errorOf("prices"))}
       >
         <FieldLabel>Pack price</FieldLabel>
@@ -904,8 +924,10 @@ function VariantFields({
 
 export function PackVariants({
   errors,
+  images,
   onAssembled,
   onChange,
+  onImages,
   onSelect,
   pack,
   selectedKey,
@@ -913,8 +935,10 @@ export function PackVariants({
   value,
 }: {
   errors: Partial<Record<string, string>>;
+  images: ImageDraft[];
   onAssembled: () => void;
   onChange: (variants: VariantDraft[]) => void;
+  onImages: (images: ImageDraft[]) => void;
   onSelect: (key: string | undefined) => void;
   pack?: Pack;
   selectedKey: string | undefined;
@@ -998,7 +1022,10 @@ export function PackVariants({
           <VariantFields
             errorOf={errorOf}
             fieldOf={fieldOf}
+            images={images}
+            name={nameOf(selected, value.indexOf(selected))}
             onChange={update}
+            onImages={onImages}
             shown={shown}
             variant={selected}
           />

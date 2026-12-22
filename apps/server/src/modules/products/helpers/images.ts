@@ -5,34 +5,44 @@ import {
   claimUploads,
   enqueueImageCheck,
   uploadColumns,
-  uploadFiles,
 } from "@rechop/server/lib/images";
 import { eq, inArray, sql } from "drizzle-orm";
 
-import { imageTable } from "../../../../drizzle/schema";
-import { uploadFileErrStatus } from "../../shared";
-import type { ImageResult } from "../../shared";
+import { imageTable, variantImageTable } from "../../../../drizzle/schema";
+import type { ImageResult, ImageSource } from "../../shared";
+import { uploadSources } from "../../uploads";
 import type * as ProductModel from "../model";
+import { applyVariantImageEdits } from "../model";
 
-export async function insertImages(
+type ImageRefs = Map<string, string>;
+
+const sourceOf = (image: ProductModel.imageCreate): ImageSource =>
+  "file" in image ? { file: image.file } : { url: image.url };
+
+async function insertImages(
   tx: Tx,
   productId: string,
-  images: NonNullable<ProductModel.imageOperations["create"]>,
+  images: ProductModel.imageCreate[],
   uploads: MultiSizeUploadData[],
-) {
-  if (images.length) {
-    await tx.insert(imageTable).values(
-      images.map(({ position }, index) => ({
-        ...uploadColumns(uploads[index] as MultiSizeUploadData),
-        id: Bun.randomUUIDv7(),
-        productId,
-        position,
-      })),
-    );
+): Promise<ImageRefs> {
+  const rows = images.map(({ ref, position }, index) => ({
+    ref,
+    row: {
+      ...uploadColumns(uploads[index] as MultiSizeUploadData),
+      id: Bun.randomUUIDv7(),
+      productId,
+      position,
+    },
+  }));
+  if (rows.length) {
+    await tx.insert(imageTable).values(rows.map(({ row }) => row));
   }
+  return new Map(
+    rows.flatMap(({ ref, row }) => (ref ? [[ref, row.id] as const] : [])),
+  );
 }
 
-export async function updateImages(
+async function updateImages(
   tx: Tx,
   images: NonNullable<ProductModel.imageOperations["update"]>,
   replacements: Map<string, MultiSizeUploadData>,
@@ -52,27 +62,24 @@ export async function updateImages(
 }
 
 export async function uploadImages(
+  organizationId: string,
   name: string,
-  iOps: ProductModel.imageOperations = {},
+  { create = [], update = [] }: ProductModel.imageOperations = {},
 ) {
-  const created = iOps.create ?? [];
-  const updated = iOps.update ?? [];
-  const replaced = updated.flatMap(({ id, file }) =>
-    file ? [{ id, file }] : [],
-  );
-  const files = [...created, ...replaced].map(({ file }) => file);
-  const { data: uploads, error } = files.length
-    ? await uploadFiles(name, files)
-    : { data: [], error: null };
-  if (error || uploads?.length !== files.length) {
-    return uploadFileErrStatus(error);
+  const replaced = update.filter(({ file, url }) => file ?? url);
+  const uploaded = await uploadSources(organizationId, name, [
+    ...create.map(sourceOf),
+    ...replaced,
+  ]);
+  if (uploaded instanceof Error) {
+    return uploaded;
   }
   return {
-    uploads,
+    uploads: uploaded,
     replacements: new Map(
-      replaced.map((image, index) => [
-        image.id,
-        uploads[created.length + index] as MultiSizeUploadData,
+      replaced.map(({ id }, index) => [
+        id,
+        uploaded[create.length + index] as MultiSizeUploadData,
       ]),
     ),
   };
@@ -82,16 +89,19 @@ export async function writeImages(
   tx: Tx,
   productId: string,
   current: Pick<ImageResult, "id" | "keyThumb" | "keyMedium" | "keyLarge">[],
-  iOps: ProductModel.imageOperations | undefined,
   {
     uploads,
     replacements,
   }: Exclude<Awaited<ReturnType<typeof uploadImages>>, Error>,
+  {
+    create = [],
+    update = [],
+    delete: deleted = [],
+  }: ProductModel.imageOperations = {},
 ) {
   if (uploads.length) {
     await claimUploads(tx, uploads);
   }
-  const deleted = iOps?.delete ?? [];
   await enqueueImageCheck(
     tx,
     current
@@ -104,6 +114,51 @@ export async function writeImages(
   if (deleted.length) {
     await tx.delete(imageTable).where(inArray(imageTable.id, deleted));
   }
-  await updateImages(tx, iOps?.update ?? [], replacements);
-  await insertImages(tx, productId, iOps?.create ?? [], uploads);
+  await updateImages(tx, update, replacements);
+  return await insertImages(tx, productId, create, uploads);
+}
+
+export async function linkImages(
+  tx: Tx,
+  productId: string,
+  variants: { id: string; images?: ProductModel.variantImage[] }[],
+  refs: ImageRefs,
+) {
+  const links = variants.flatMap(({ id, images = [] }) =>
+    images.map((image) => ({
+      variantId: id,
+      productId,
+      imageId: "ref" in image ? (refs.get(image.ref) as string) : image.imageId,
+      position: image.position,
+    })),
+  );
+  if (links.length) {
+    await tx.insert(variantImageTable).values(links);
+  }
+}
+
+export async function relinkImages(
+  tx: Tx,
+  productId: string,
+  current: { id: string; images: ProductModel.linkedImage[] }[],
+  refs: ImageRefs,
+  updates: { id: string; images?: ProductModel.VariantImageEdits }[] = [],
+) {
+  const edits = new Map(
+    updates.flatMap(({ id, images }) => (images ? [[id, images]] : [])),
+  );
+  const edited = current.flatMap(({ id, images }) =>
+    edits.has(id)
+      ? [{ id, images: applyVariantImageEdits(images, edits.get(id)) }]
+      : [],
+  );
+  if (edited.length) {
+    await tx.delete(variantImageTable).where(
+      inArray(
+        variantImageTable.variantId,
+        edited.map(({ id }) => id),
+      ),
+    );
+    await linkImages(tx, productId, edited, refs);
+  }
 }

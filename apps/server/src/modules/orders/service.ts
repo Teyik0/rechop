@@ -304,7 +304,7 @@ export const orderService = {
           organizationId,
           (tx) =>
             readCovers(tx, [
-              ...new Set(quote.lines.map(({ productId }) => productId)),
+              ...new Set(quote.lines.map(({ variantId }) => variantId)),
             ]),
           SNAPSHOT,
         ),

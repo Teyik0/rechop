@@ -19,6 +19,12 @@ import {
   pricesValid,
   validAmount,
 } from "../../../../lib/prices";
+import type { ImageDraft } from "./product-images";
+import {
+  newVariantImages,
+  variantImageEdits,
+  variantImages,
+} from "./product-images";
 
 export type Pack = ProductModel.bundleResult;
 type SavedVariant = Pack["variants"][number];
@@ -73,6 +79,7 @@ export interface SlotDraft {
 
 export interface VariantDraft {
   id?: string;
+  images: string[];
   key: string;
   names: Texts<string>;
   prices: Prices;
@@ -132,6 +139,7 @@ export const variantDraftsOf = (
   (pack?.variants ?? []).map((variant) => ({
     id: variant.id,
     key: variant.id,
+    images: variant.images.map(({ imageId }) => imageId),
     names: { ...variant.names },
     prices: { ...variant.prices },
     sku: variant.sku ?? "",
@@ -145,6 +153,7 @@ export const variantDraftsOf = (
 
 export const newVariant = (names: Texts<string> = {}): VariantDraft => ({
   key: crypto.randomUUID(),
+  images: [],
   names,
   prices: {},
   sku: "",
@@ -281,20 +290,26 @@ const trimmed = (names: Texts<string>): Texts<string> =>
     Object.entries(names).map(([code, name]) => [code, name?.trim()]),
   );
 
+const newBody = (draft: VariantDraft, lists: PriceList[]) => ({
+  prices: priceEntries(draft.prices),
+  ...(draft.sku.trim() ? { sku: draft.sku.trim() } : {}),
+  names: translationsOf(trimmed(draft.names)),
+  slots: slotBodies(draft, lists),
+});
+
 export function variantOperations(
   saved: VariantDraft[],
   drafts: VariantDraft[],
   lists: PriceList[],
+  images: ImageDraft[],
 ): ProductModel.bundleVariantOperations | undefined {
   const kept = new Set(drafts.flatMap(({ id }) => id ?? []));
   const operations = {
     create: drafts
       .filter(({ id }) => !id)
       .map((draft) => ({
-        prices: priceEntries(draft.prices),
-        ...(draft.sku.trim() ? { sku: draft.sku.trim() } : {}),
-        names: translationsOf(trimmed(draft.names)),
-        slots: slotBodies(draft, lists),
+        ...newBody(draft, lists),
+        images: variantImages(draft.images, images),
       })),
     update: drafts.flatMap((draft) => {
       const before = saved.find(({ id }) => id === draft.id);
@@ -305,7 +320,9 @@ export function variantOperations(
       const sku = draft.sku.trim();
       const prices = changedPrices(before.prices, draft.prices);
       const slots = slotBodies(draft, lists);
+      const imageEdits = variantImageEdits(before.images, draft.images, images);
       const edit = {
+        ...(imageEdits ? { images: imageEdits } : {}),
         ...(prices ? { prices } : {}),
         ...(sku && sku !== before.sku ? { sku } : {}),
         ...(hasEdits(names) ? { names } : {}),
@@ -320,8 +337,15 @@ export function variantOperations(
   return hasEdits(operations) ? operations : undefined;
 }
 
-export const createdVariants = (drafts: VariantDraft[], lists: PriceList[]) =>
-  variantOperations([], drafts, lists)?.create ?? [];
+export const createdVariants = (
+  drafts: VariantDraft[],
+  lists: PriceList[],
+  images: ImageDraft[],
+) =>
+  drafts.map((draft) => ({
+    ...newBody(draft, lists),
+    images: newVariantImages(draft.images, images),
+  }));
 
 export type FieldErrors = Record<string, { message: string }>;
 

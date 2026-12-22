@@ -252,7 +252,11 @@ function ProductView({
         className={`${columns} md:px-gutter items-start gap-7 pt-24 md:pt-28`}
         data-header="ink"
       >
-        <Gallery images={product.images} name={product.name} />
+        <Gallery
+          images={product.images}
+          name={product.name}
+          variant={variant}
+        />
         <div className="px-gutter grid gap-[22px] pt-2 md:px-0">
           <nav
             aria-label={m.catalog_breadcrumb()}

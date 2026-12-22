@@ -21,6 +21,13 @@ import { Value } from "typebox/value";
 import { unitsOf } from "../../../../lib/format";
 import type { Prices } from "../../../../lib/prices";
 import { changedPrices, priceEntries } from "../../../../lib/prices";
+import type { ImageDraft } from "./product-images";
+import {
+  draftsOf,
+  newVariantImages,
+  variantImageEdits,
+  variantImages,
+} from "./product-images";
 import type { Product } from "./product-view";
 
 export const STOCK_STATE = {
@@ -75,6 +82,7 @@ export const stockDraft = t.Object({
       deleted: t.Boolean(),
       attributeValueIds: t.Array(t.String()),
       prices: t.Record(t.String(), PriceListModel.amount),
+      images: t.Array(t.String()),
       links: t.Array(
         t.Object({
           stock: t.String(),
@@ -201,11 +209,12 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
   }
   const variants = product.variants.map(
-    ({ id, prices, stock, attributeValues }) => ({
+    ({ id, images, prices, stock, attributeValues }) => ({
       id,
       deleted: false,
       attributeValueIds: attributeValues.map((value) => value.id),
       prices,
+      images: images.map(({ imageId }) => imageId),
       links: (stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
         stock: inventoryId,
         quantityPerUnit,
@@ -247,6 +256,7 @@ export const newRow = (): Row => ({
   deleted: false,
   attributeValueIds: [],
   prices: {},
+  images: [],
   links: [],
 });
 
@@ -605,7 +615,11 @@ const withEdits = (before: Prices, after: Prices) => {
   return prices ? { prices } : {};
 };
 
-export function stockOperations(product: Product, draft: StockDraft) {
+export function stockOperations(
+  product: Product,
+  draft: StockDraft,
+  images = draftsOf(product.images),
+) {
   const saved = stockDraftOf(product);
   const savedRows = new Map(saved.variants.map((row) => [row.id, row]));
   const savedStocks = new Map(saved.stocks.map((stock) => [stock.key, stock]));
@@ -617,8 +631,10 @@ export function stockOperations(product: Product, draft: StockDraft) {
     if (!(row.id && was)) {
       return [];
     }
+    const imageEdits = variantImageEdits(was.images, row.images, images);
     const fields = {
       ...withEdits(was.prices, row.prices),
+      ...(imageEdits && { images: imageEdits }),
       ...(row.attributeValueIds.toSorted().join() !==
         was.attributeValueIds.toSorted().join() && {
         attributeValueIds: row.attributeValueIds,
@@ -652,6 +668,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
           attributeValueIds: row.attributeValueIds,
           prices: priceEntries(row.prices),
           stock: linksOf(row),
+          images: variantImages(row.images, images),
         })),
       delete: draft.variants.flatMap(({ id, deleted }) =>
         id && deleted ? [id] : [],
@@ -663,6 +680,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
 export const postBodyOf = (
   fields: Omit<ProductModel.singlePostBody, "inventories" | "variants">,
   draft: StockDraft,
+  images: ImageDraft[],
 ): ProductModel.singlePostBody => {
   const { create, linksOf } = stockPayload(draft);
   return {
@@ -672,6 +690,7 @@ export const postBodyOf = (
       attributeValueIds: row.attributeValueIds,
       prices: priceEntries(row.prices),
       stock: linksOf(row),
+      images: newVariantImages(row.images, images),
     })),
   };
 };

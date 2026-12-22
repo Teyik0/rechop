@@ -16,6 +16,7 @@ import type { languageCode } from "../../locales/model";
 import { insertPrices, writePrices } from "../../price-lists/helpers/prices";
 import { VariantReserved } from "../errors";
 import type * as ProductModel from "../model";
+import { linkImages } from "./images";
 
 export type StockRefs = Map<string, string>;
 
@@ -90,24 +91,25 @@ export async function insertVariants(
   productId: string,
   variants: NonNullable<ProductModel.singleVariantOperations["create"]>,
   refs: StockRefs,
+  imageRefs: Map<string, string>,
 ) {
   const rows = variants.map((variant) => ({
     ...variant,
     id: Bun.randomUUIDv7(),
-    productId,
   }));
   if (!rows.length) {
     return;
   }
   await tx
     .insert(productVariantTable)
-    .values(rows.map(({ attributeValueIds, stock, prices, ...row }) => row));
+    .values(rows.map(({ id, sku }) => ({ id, productId, sku })));
   await insertPrices(
     tx,
     rows.map(({ id, prices }) => ({ variantId: id, prices })),
   );
   await linkAttributeValues(tx, rows);
   await linkStock(tx, productId, rows, refs);
+  await linkImages(tx, productId, rows, imageRefs);
 }
 
 export async function pendingVariants(tx: Tx, variantIds: string[]) {
