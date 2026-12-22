@@ -5,7 +5,7 @@ export class PaymentAccountNotFound extends HTTPError.id(
   "Not Found",
 ) {
   override readonly detail =
-    "No Stripe account yet: an owner opens it on the Payments screen";
+    "No Stripe account yet: an owner opens it on Settings > Organization";
 }
 
 export class PaymentAccountOwnerRequired extends HTTPError.id(

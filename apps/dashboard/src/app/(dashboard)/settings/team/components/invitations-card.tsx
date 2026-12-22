@@ -5,9 +5,9 @@ import { MailIcon } from "lucide-react";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import { SettingsCard } from "../../../../components/settings-card";
-import { authClient } from "../../../../lib/api";
-import { formatDate } from "../../../../lib/format";
+import { SettingsCard } from "../../../../../components/settings-card";
+import { authClient } from "../../../../../lib/api";
+import { formatDate } from "../../../../../lib/format";
 import { toastTeamError } from "./team-error";
 
 type Invitation = OrganizationModel.teamInvitation;

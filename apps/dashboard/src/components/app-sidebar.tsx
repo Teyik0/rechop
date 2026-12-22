@@ -20,21 +20,23 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@rechop/ui/components/sidebar";
 import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
+import type { LucideIcon } from "lucide-react";
 import {
+  ArrowLeftIcon,
   BoxesIcon,
+  BuildingIcon,
   ChartSplineIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
-  CreditCardIcon,
   GlobeIcon,
-  LanguagesIcon,
   LogOutIcon,
   MapPinIcon,
   MoonIcon,
-  PackageIcon,
   ReceiptTextIcon,
+  SettingsIcon,
   SunIcon,
   TicketPercentIcon,
   TruckIcon,
@@ -42,11 +44,9 @@ import {
   UsersIcon,
   WarehouseIcon,
 } from "lucide-react";
-import { useState } from "react";
 
 import { authClient } from "../lib/api";
 import { chatStorage } from "./chat";
-import { LanguagesDialog } from "./languages-dialog";
 import type { Organization } from "./organization-switcher";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { useTheme } from "./theme";
@@ -54,17 +54,56 @@ import { useTheme } from "./theme";
 const NAV = [
   { title: "Dashboard", to: "/", icon: ChartSplineIcon },
   { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
-  { title: "Parcels", to: "/parcels", icon: PackageIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
   { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
-  { title: "Locations", to: "/locations", icon: MapPinIcon },
-  { title: "Shipping", to: "/shipping", icon: TruckIcon },
-  { title: "Domains", to: "/domains", icon: GlobeIcon },
-  { title: "Discounts", to: "/discounts", icon: TicketPercentIcon },
   { title: "Customers", to: "/customers", icon: UsersIcon },
-  { title: "Payments", to: "/payments", icon: CreditCardIcon },
-  { title: "Team", to: "/team", icon: UserCogIcon },
+  { title: "Discounts", to: "/discounts", icon: TicketPercentIcon },
 ] as const;
+
+const SETTINGS_NAV = [
+  { title: "Organization", to: "/settings", icon: BuildingIcon },
+  { title: "Team", to: "/settings/team", icon: UserCogIcon },
+  { title: "Locations", to: "/settings/locations", icon: MapPinIcon },
+  { title: "Shipping", to: "/settings/shipping", icon: TruckIcon },
+  { title: "Domains", to: "/settings/domains", icon: GlobeIcon },
+] as const;
+
+const ROOTS: string[] = ["/", "/settings"];
+
+const isWithin = (path: string, to: string) =>
+  path === to || (!ROOTS.includes(to) && path.startsWith(`${to}/`));
+
+function NavItem({
+  active = false,
+  icon: Icon,
+  keepsMenuOpen = false,
+  locked,
+  title,
+  to,
+}: {
+  active?: boolean;
+  icon: LucideIcon;
+  keepsMenuOpen?: boolean;
+  locked: boolean;
+  title: string;
+  to: (typeof NAV | typeof SETTINGS_NAV)[number]["to"];
+}) {
+  const { setOpenMobile } = useSidebar();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        disabled={locked}
+        isActive={active}
+        onClick={keepsMenuOpen ? undefined : () => setOpenMobile(false)}
+        render={locked ? undefined : <Link to={to} />}
+        tooltip={locked ? undefined : title}
+      >
+        <Icon />
+        <span>{title}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
 
 export function AppSidebar({
   organization,
@@ -75,10 +114,11 @@ export function AppSidebar({
   organizations: Organization[];
   user: (typeof authClient.$Infer.Session)["user"];
 }) {
-  const [path] = useRouter().currentHref.split("?");
+  const [path = "/"] = useRouter().currentHref.split("?");
+  const locked = !user.twoFactorEnabled;
+  const inSettings = path === "/settings" || path.startsWith("/settings/");
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
-  const [languagesOpen, setLanguagesOpen] = useState(false);
   const initials = user.name
     .split(" ")
     .map((part) => part[0])
@@ -97,30 +137,37 @@ export function AppSidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu className="gap-1">
-            {NAV.map((item) => (
-              <SidebarMenuItem key={item.to}>
-                <SidebarMenuButton
-                  disabled={!user.twoFactorEnabled}
-                  isActive={
-                    item.to === "/"
-                      ? path === "/"
-                      : path === item.to || path?.startsWith(`${item.to}/`)
-                  }
-                  render={
-                    user.twoFactorEnabled ? <Link to={item.to} /> : undefined
-                  }
-                  tooltip={user.twoFactorEnabled ? item.title : undefined}
-                >
-                  <item.icon />
-                  <span>{item.title}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+            {inSettings ? (
+              <NavItem
+                icon={ArrowLeftIcon}
+                keepsMenuOpen
+                locked={locked}
+                title="Back"
+                to="/"
+              />
+            ) : null}
+            {(inSettings ? SETTINGS_NAV : NAV).map((item) => (
+              <NavItem
+                {...item}
+                active={isWithin(path, item.to)}
+                key={item.to}
+                locked={locked}
+              />
             ))}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
+          {inSettings ? null : (
+            <NavItem
+              icon={SettingsIcon}
+              keepsMenuOpen
+              locked={locked}
+              title="Settings"
+              to="/settings"
+            />
+          )}
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
@@ -147,22 +194,13 @@ export function AppSidebar({
                   <DropdownMenuItem
                     render={
                       <Link
-                        search={
-                          user.twoFactorEnabled ? {} : { tab: "security" }
-                        }
+                        search={locked ? { tab: "security" } : {}}
                         to="/account"
                       />
                     }
                   >
                     <CircleUserIcon />
                     Account
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!user.twoFactorEnabled}
-                    onClick={() => setLanguagesOpen(true)}
-                  >
-                    <LanguagesIcon />
-                    Languages
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() =>
@@ -189,9 +227,6 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />
-      {user.twoFactorEnabled ? (
-        <LanguagesDialog onOpenChange={setLanguagesOpen} open={languagesOpen} />
-      ) : null}
     </Sidebar>
   );
 }

@@ -10,13 +10,6 @@ import {
   ComboboxList,
 } from "@rechop/ui/components/combobox";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@rechop/ui/components/dialog";
-import {
   Field,
   FieldDescription,
   FieldLabel,
@@ -25,11 +18,12 @@ import { useRouter } from "@teyik0/furin/link";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import { api } from "../lib/api";
-import { languageName, useLocales } from "../lib/locales";
-import { useAsk } from "./chat";
-import { ConfirmDelete } from "./confirm-delete";
-import { toastProblem } from "./toaster";
+import { useAsk } from "../../../../components/chat";
+import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { SettingsCard } from "../../../../components/settings-card";
+import { toastProblem } from "../../../../components/toaster";
+import { api } from "../../../../lib/api";
+import { languageName, useLocales } from "../../../../lib/locales";
 
 type Locale = LocaleModel.localeResult;
 
@@ -40,13 +34,7 @@ function statusOf({ enabled, isDefault }: Locale) {
   return enabled ? "Live" : "Not live";
 }
 
-function LanguageRow({
-  language,
-  onClose,
-}: {
-  language: Locale;
-  onClose: () => void;
-}) {
+function LanguageRow({ language }: { language: Locale }) {
   const { refresh } = useRouter();
   const ask = useAsk();
   const [pending, startTransition] = useTransition();
@@ -60,12 +48,10 @@ function LanguageRow({
             duration: 15_000,
             action: {
               label: "Translate with AI",
-              onClick: () => {
-                onClose();
+              onClick: () =>
                 ask(
                   `Translate the catalog into ${name} (${language.code}), then put ${name} live. The store said: "${error.value.detail}"`,
-                );
-              },
+                ),
             },
           });
           return;
@@ -77,7 +63,7 @@ function LanguageRow({
       await refresh();
     });
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
       <span className="flex min-w-0 flex-1 items-baseline gap-2 font-medium">
         {name}
         <span className="text-muted-foreground font-mono text-xs uppercase">
@@ -199,36 +185,21 @@ function AddLanguage() {
   );
 }
 
-export function LanguagesDialog({
-  onOpenChange,
-  open,
-}: {
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
-}) {
+export function LanguagesCard() {
   const { locales } = useLocales();
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Languages</DialogTitle>
-          <DialogDescription>
-            The store shows the default language; every live language is
-            complete and served by the API and to shopping agents. Prices, stock
-            and images are shared; names and descriptions are translated.
-          </DialogDescription>
-        </DialogHeader>
-        <ul aria-label="Languages" className="divide-y border-y">
-          {locales.map((language) => (
-            <LanguageRow
-              key={language.code}
-              language={language}
-              onClose={() => onOpenChange(false)}
-            />
-          ))}
-        </ul>
+    <SettingsCard
+      description="Stores show the default language; every live language is complete and served by the API and to shopping agents. Prices, stock and images are shared; names and descriptions are translated."
+      title="Languages"
+    >
+      <ul aria-label="Languages" className="divide-y border-t">
+        {locales.map((language) => (
+          <LanguageRow key={language.code} language={language} />
+        ))}
+      </ul>
+      <div className="border-t px-4 py-4">
         <AddLanguage />
-      </DialogContent>
-    </Dialog>
+      </div>
+    </SettingsCard>
   );
 }

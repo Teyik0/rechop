@@ -1,11 +1,11 @@
 import { Await, defer, defineRoute } from "@teyik0/furin";
 
-import { Page } from "../../../components/page";
-import { ListSkeleton } from "../../../components/skeletons";
-import { api } from "../../../lib/api";
+import { Page } from "../../../../components/page";
+import { ListSkeleton } from "../../../../components/skeletons";
+import { api } from "../../../../lib/api";
 import { StoreSites } from "./components/store-sites";
 
-export const route = defineRoute("/(dashboard)/domains/")
+export const route = defineRoute("/(dashboard)/settings/domains/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const sites = (async () => {
@@ -21,7 +21,7 @@ export const route = defineRoute("/(dashboard)/domains/")
   })
   .head(() => ({ meta: [{ title: "Domains — Rechop" }] }))
   .page(({ sites }) => (
-    <Page title="Domains">
+    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Domains">
       <Await fallback={<ListSkeleton />} resolve={sites}>
         {() => <StoreSites />}
       </Await>

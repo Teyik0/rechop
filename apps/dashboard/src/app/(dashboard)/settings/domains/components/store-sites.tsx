@@ -14,11 +14,11 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDelete } from "../../../../components/confirm-delete";
-import { SettingsCard } from "../../../../components/settings-card";
-import { toastProblem } from "../../../../components/toaster";
-import { api } from "../../../../lib/api";
-import { formatList } from "../../../../lib/format";
+import { ConfirmDelete } from "../../../../../components/confirm-delete";
+import { SettingsCard } from "../../../../../components/settings-card";
+import { toastProblem } from "../../../../../components/toaster";
+import { api } from "../../../../../lib/api";
+import { formatList } from "../../../../../lib/format";
 
 type Store = StoreModel.storeListItem;
 type Site = StoreModel.storeSite;

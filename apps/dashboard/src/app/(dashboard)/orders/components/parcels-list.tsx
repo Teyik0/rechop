@@ -1,86 +1,56 @@
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
-import type * as StoreModel from "@rechop/server/modules/stores/model";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@rechop/ui/components/empty";
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@rechop/ui/components/toggle-group";
 import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
-import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
+import { Link, useRouter } from "@teyik0/furin/link";
 import { useEffect, useRef } from "react";
 
-import { SearchInput, useQueryState } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
-import { LocationFilter } from "../../../../components/location-filter";
 import { RowsSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { formatAgo, formatCount } from "../../../../lib/format";
-import { isOverdue, ParcelState } from "../../orders/components/order-status";
-import { ParcelBody } from "../../orders/components/parcel-body";
-import { ShippingAddress } from "../../orders/components/shipping-address";
-import { useOrder } from "../../orders/components/use-order";
-import { NUMBER_SIGN, SHIPPING } from "../../orders/constants";
-import type { Listed, Step } from "../constants";
-import {
-  ALL_LOCATIONS,
-  EMPTY,
-  LOCATION_COOKIE,
-  PAGE_SIZE,
-  pageQuery,
-  STEPS,
-} from "../constants";
+import { formatAgo } from "../../../../lib/format";
+import { useStores } from "../../../../lib/stores";
+import type { Step } from "../constants";
+import { NOTHING_AT, PAGE_SIZE } from "../constants";
+import type { OrdersQuery } from "../query";
+import { facetsOf, listOf, pageQuery } from "../query";
+import { isOverdue, MoneyBadges, ParcelState } from "./order-status";
+import { ParcelBody } from "./parcel-body";
+import { ShippingAddress } from "./shipping-address";
+import { useOrder } from "./use-order";
 
 type Location = LocationModel.locationResult;
 type Order = OrderModel.orderResult;
-type Store = Pick<StoreModel.storeResult, "id" | "name">;
-
-interface ParcelsQuery {
-  locationId?: string;
-  q?: string;
-  shipping?: Step;
-}
-
-const toQ = (value: string) =>
-  value.trim().replace(NUMBER_SIGN, "") || undefined;
-
-const remember = (locationId: string) =>
-  cookieStore.set({
-    name: LOCATION_COOKIE,
-    value: locationId,
-    path: "/",
-    sameSite: "lax",
-    expires: Date.now() + 31_536_000_000,
-  });
 
 export function ParcelsList({
-  listed,
+  filtered,
   query,
   stale,
-  stores,
+  step,
+  total,
 }: {
-  listed: Listed;
-  query: ParcelsQuery;
+  filtered: boolean;
+  query: OrdersQuery;
   stale: boolean;
-  stores: Store[];
+  step: Step;
+  total: OrderModel.facets["shipping"][Step];
 }) {
-  const { locationId, q } = listed;
-  const [step] = listed.shipping;
+  const stores = useStores();
+  const listed = listOf(query);
+  const { inventoryId, locationId } = listed;
   const { isNavigating } = useRouter();
   const outdated = isNavigating || stale;
   const pageAt = (index: number) =>
     api.orders.get.live({ query: pageQuery(listed, index) });
-  const countsAt = () =>
-    api.orders.facets.get.live({ query: { locationId, q } });
+  const countsAt = () => api.orders.facets.get.live({ query: facetsOf(query) });
   const { pages, ...infinite } = useInfiniteQuery(pageAt, {
     next: (last) => last.length === PAGE_SIZE,
   });
-  const { data: facets } = useQuery(countsAt());
   const { data: locations = [] } = useQuery(api.locations.get.live());
   const orders = [
     ...new Map(pages.flat().map((order) => [order.id, order])).values(),
@@ -94,8 +64,7 @@ export function ParcelsList({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <Toolbar facets={facets} query={query} />
+    <>
       {pages.length || infinite.error ? (
         <div
           aria-busy={outdated}
@@ -107,6 +76,7 @@ export function ParcelsList({
               {orders.map((order) => (
                 <OrderParcels
                   initial={order}
+                  inventoryId={inventoryId}
                   key={order.id}
                   locationId={locationId}
                   locations={locations}
@@ -122,18 +92,14 @@ export function ParcelsList({
             </ul>
           ) : null}
           {orders.length || infinite.error ? (
-            <LoadMore
-              {...infinite}
-              loaded={orders.length}
-              total={facets?.shipping[step]}
-            />
+            <LoadMore {...infinite} loaded={orders.length} total={total} />
           ) : (
             <Empty className="border">
               <EmptyHeader>
-                <EmptyTitle>{EMPTY[step]}</EmptyTitle>
+                <EmptyTitle>{NOTHING_AT[step]}</EmptyTitle>
                 <EmptyDescription>
-                  {q
-                    ? `No order matches “${q}” at this step.`
+                  {filtered
+                    ? "No order at this step matches the filters."
                     : "Paid orders appear here when a parcel reaches this step."}
                 </EmptyDescription>
               </EmptyHeader>
@@ -143,79 +109,25 @@ export function ParcelsList({
       ) : (
         <RowsSkeleton />
       )}
-    </div>
+    </>
   );
 }
 
-function Toolbar({
-  facets,
-  query,
-}: {
-  facets: OrderModel.facets | undefined;
-  query: ParcelsQuery;
-}) {
-  const navigate = useNavigate();
-  const [current, update] = useQueryState(query, (search) =>
-    navigate({ to: "/parcels", search, replace: true }),
-  );
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <LocationFilter
-        onChange={async (picked) => {
-          const locationId = picked ?? ALL_LOCATIONS;
-          await remember(locationId);
-          update({ locationId });
-        }}
-        value={
-          current.locationId === ALL_LOCATIONS ? undefined : current.locationId
-        }
-      />
-      <ToggleGroup
-        aria-label="Step"
-        className="bg-muted max-w-full overflow-x-auto p-0.5"
-        onValueChange={([value]) => {
-          const shipping = STEPS.find((step) => step === value);
-          if (shipping) {
-            update({ shipping });
-          }
-        }}
-        spacing={0.5}
-        value={[current.shipping ?? "PENDING"]}
-      >
-        {STEPS.map((step) => (
-          <ToggleGroupItem
-            className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
-            key={step}
-            value={step}
-          >
-            {SHIPPING[step]}
-            {facets ? (
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatCount(facets.shipping[step])}
-              </span>
-            ) : null}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <SearchInput
-        aria-label="Search orders"
-        maxLength={100}
-        name="q"
-        normalize={toQ}
-        onSearch={(q) => update({ q })}
-        placeholder="Order number, email or name…"
-        value={current.q}
-      />
-    </div>
-  );
+interface Scope {
+  inventoryId: string | undefined;
+  locationId: string | undefined;
+  step: Step;
 }
 
-const shownOf = (order: Order, step: Step, locationId: string | undefined) => {
-  if (order.status !== "PAID" || (!locationId && order.shipping !== step)) {
+const shownOf = (order: Order, { inventoryId, locationId, step }: Scope) => {
+  const whole = !(inventoryId || locationId);
+  if (order.status !== "PAID" || (whole && order.shipping !== step)) {
     return [];
   }
   return order.fulfillments.flatMap((parcel, index) =>
-    !locationId || (parcel.location.id === locationId && parcel.status === step)
+    whole ||
+    (parcel.status === step &&
+      (!locationId || parcel.location.id === locationId))
       ? [{ parcel, place: index + 1 }]
       : [],
   );
@@ -223,24 +135,24 @@ const shownOf = (order: Order, step: Step, locationId: string | undefined) => {
 
 function OrderParcels({
   initial,
+  inventoryId,
   locationId,
   locations,
   reload,
   step,
   store,
-}: {
+}: Scope & {
   initial: Order;
-  locationId: string | undefined;
   locations: Location[];
   reload: () => Promise<void>;
-  step: Step;
   store: string | undefined;
 }) {
+  const scope = { inventoryId, locationId, step };
   const row = useRef<HTMLLIElement>(null);
   const toFocus = useRef<HTMLElement | null>(null);
   const changed = (next: Order) => {
     const item = row.current;
-    if (shownOf(next, step, locationId).length) {
+    if (shownOf(next, scope).length) {
       toFocus.current = item;
       return;
     }
@@ -260,7 +172,7 @@ function OrderParcels({
     toFocus.current = null;
   });
   const several = order.fulfillments.length > 1;
-  const parcels = shownOf(order, step, locationId);
+  const parcels = shownOf(order, scope);
   if (!parcels.length) {
     return null;
   }
@@ -269,7 +181,7 @@ function OrderParcels({
   return (
     <li
       aria-label={`Order #${order.number}`}
-      className="focus-visible:bg-primary/5 grid gap-x-6 gap-y-3 px-4 py-4 text-sm outline-none @2xl/main:grid-cols-[6rem_11rem_minmax(0,1fr)]"
+      className="focus-visible:bg-primary/5 grid gap-x-6 gap-y-3 px-4 py-4 text-sm outline-none @2xl/main:grid-cols-[8rem_11rem_minmax(0,1fr)]"
       ref={row}
       tabIndex={-1}
     >
@@ -295,6 +207,9 @@ function OrderParcels({
             </time>
           </p>
         ) : null}
+        <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
+          <MoneyBadges order={order} />
+        </div>
       </div>
       <ShippingAddress address={order.shippingAddress} />
       <ul className="flex min-w-0 flex-col gap-5">

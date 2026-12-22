@@ -44,7 +44,7 @@ import {
 } from "./constants";
 import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderBadges } from "./orders/components/order-status";
-import { ALL_LOCATIONS } from "./parcels/constants";
+import { ALL_LOCATIONS } from "./orders/constants";
 
 export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
@@ -363,7 +363,7 @@ function NeedsAttention({
           <Link
             className={ROW_LINK}
             search={{ locationId: ALL_LOCATIONS, shipping: "PENDING" }}
-            to="/parcels"
+            to="/orders"
           >
             To prepare
           </Link>
@@ -376,7 +376,7 @@ function NeedsAttention({
           <Link
             className={ROW_LINK}
             search={{ locationId: ALL_LOCATIONS, shipping: "PREPARED" }}
-            to="/parcels"
+            to="/orders"
           >
             To ship
           </Link>

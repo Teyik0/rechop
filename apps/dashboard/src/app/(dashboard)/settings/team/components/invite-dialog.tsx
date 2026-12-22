@@ -28,7 +28,7 @@ import { UserPlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { authClient } from "../../../../lib/api";
+import { authClient } from "../../../../../lib/api";
 import { ROLES } from "../constants";
 import { teamError } from "./team-error";
 

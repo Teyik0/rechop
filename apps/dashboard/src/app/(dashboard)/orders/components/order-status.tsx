@@ -62,17 +62,21 @@ const moneyBadges = (order: Money) => [
     : []),
 ];
 
+export function MoneyBadges({ order }: { order: Money }) {
+  return moneyBadges(order).map(([label, className]) => (
+    <Badge className={className} key={label}>
+      {label}
+    </Badge>
+  ));
+}
+
 export function OrderBadges({ order }: { order: Money }) {
   return (
     <span className="flex flex-wrap items-center gap-1">
       <Badge className={ORDER_BADGE[order.status]}>
         {paidLate(order) ? "Cancelled" : STATUS[order.status]}
       </Badge>
-      {moneyBadges(order).map(([label, className]) => (
-        <Badge className={className} key={label}>
-          {label}
-        </Badge>
-      ))}
+      <MoneyBadges order={order} />
     </span>
   );
 }
