@@ -9,7 +9,7 @@ import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { authHandler } from "@rechop/server/plugins/auth.plugin";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import {
   localeTable,
@@ -21,6 +21,7 @@ import {
   stockPoolLocationTable,
   stockPoolTable,
   storeTable,
+  userTable,
 } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import { lastEmailTo } from "./utils/auth-services";
@@ -36,9 +37,11 @@ import {
   mockUtapi,
   ownStock,
   randomLowerString,
+  runBlocked,
   shippingAddress,
   shopOrigin,
   translated,
+  waitFor,
 } from "./utils/helper";
 
 const password = "a-long-unique-test-passphrase";
@@ -258,6 +261,83 @@ describe.concurrent("merchant signup", () => {
         memberTable,
         eq(memberTable.userId, merchant.userId),
       ),
+    ).toBe(1);
+  });
+
+  test("opens one store when one account submits the form twice at once", async () => {
+    const { cookie, email } = await signUp();
+    const [user] = await testDb.db.query.user.findMany({ where: { email } });
+    expectDefined(user);
+    const bodies = [store(), store()] as const;
+    const [first, second] = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: userTable.id })
+          .from(userTable)
+          .where(eq(userTable.id, user.id))
+          .for("update"),
+      () =>
+        Promise.all([
+          organizationAs(cookie).post(bodies[0]),
+          organizationAs(cookie).post(bodies[1]),
+        ]),
+      async () => {
+        await waitFor(async () => {
+          const waiting = await testDb.db.execute(
+            sql`select 1 from pg_stat_activity
+              where wait_event_type = 'Lock' and datname = current_database()
+                and query ilike 'select "id" from "user"%'`,
+          );
+          expect(waiting.length).toBeGreaterThanOrEqual(2);
+        });
+      },
+    );
+    const [won, lost] = first.data ? [first, second] : [second, first];
+    expect(won.status).toBe(201);
+    expect(lost.error).toMatchObject({
+      status: 409,
+      value: { code: "ALREADY_MERCHANT" },
+    });
+    expect(
+      await testDb.db.$count(memberTable, eq(memberTable.userId, user.id)),
+    ).toBe(1);
+    expect(
+      await testDb.db.$count(
+        storeTable,
+        inArray(
+          storeTable.handle,
+          bodies.map(({ handle }) => handle),
+        ),
+      ),
+    ).toBe(1);
+  });
+
+  test("gives a handle to one of two accounts that take it at once", async () => {
+    const accounts = await Promise.all([signUp(), signUp()]);
+    const body = store();
+    const opened = await Promise.all(
+      accounts.map(({ cookie }) => organizationAs(cookie).post(body)),
+    );
+    expect(opened.map(({ status }) => status).toSorted()).toEqual([201, 409]);
+    const lost = opened.find(({ status }) => status === 409);
+    expect(lost?.error).toMatchObject({
+      value: { code: "STORE_HANDLE_TAKEN" },
+    });
+    const users = await testDb.db.query.user.findMany({
+      where: { email: { in: accounts.map(({ email }) => email) } },
+    });
+    expect(
+      await testDb.db.$count(
+        memberTable,
+        inArray(
+          memberTable.userId,
+          users.map(({ id }) => id),
+        ),
+      ),
+    ).toBe(1);
+    expect(
+      await testDb.db.$count(storeTable, eq(storeTable.handle, body.handle)),
     ).toBe(1);
   });
 

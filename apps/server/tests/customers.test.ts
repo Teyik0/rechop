@@ -31,16 +31,20 @@ import {
   expectSingle,
   file,
   LOCALE,
+  mockStripe,
   mockUtapi,
   named,
   ownStock,
   randomLowerString,
   runBlocked,
+  shippingAddress,
+  stockOf,
   translated,
   waitFor,
 } from "./utils/helper";
 import { serveDomains } from "./utils/stores";
 
+await mockStripe();
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
 
@@ -382,6 +386,58 @@ describe.concurrent("customer sheets", () => {
         .from(cartTable)
         .where(eq(cartTable.customerId, sheet.id)),
     ).toEqual([]);
+  });
+
+  test("keeps the order of a checkout whose account is deleted while it runs", async () => {
+    const shopper = await createShopper(testDb);
+    const variant = await createTestVariant(testDb, { stock: 3 });
+    const filled = await shopper.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      query,
+    );
+    expect(filled.error).toBeNull();
+    const [sheet] = await sheetsOf(shopper.userId);
+    expectDefined(sheet);
+    const [placed] = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: customerTable.id })
+          .from(customerTable)
+          .where(eq(customerTable.id, sheet.id))
+          .for("update"),
+      () =>
+        Promise.all([
+          shopper.checkout.post({ shippingAddress }, query),
+          removeAccount(shopper.userId),
+        ]),
+      async () => {
+        await waitFor(async () => {
+          const waiting = await testDb.db.execute(
+            sql`select distinct query like 'delete%' from pg_stat_activity
+              where wait_event_type = 'Lock' and datname = current_database()
+                and query similar to '(delete from "user"|insert into "Order"|select "id" from "Customer")%'`,
+          );
+          expect(waiting.length).toBe(2);
+        });
+      },
+    );
+    expect(placed.status).toBe(201);
+    expectDefined(placed.data);
+    const listed = await orders.orders.get({
+      query: { customerId: sheet.id },
+    });
+    expect(listed.data).toEqual([
+      expect.objectContaining({
+        id: placed.data.order.id,
+        status: "PENDING",
+        customer: { id: sheet.id, name: null, email: null },
+      }),
+    ]);
+    expect(await stockOf(testDb, variant.id)).toBe(2);
+    expect(
+      await testDb.db.$count(cartTable, eq(cartTable.customerId, sheet.id)),
+    ).toBe(0);
   });
 
   test("hides members and accounts that never shopped at the merchant", async () => {
