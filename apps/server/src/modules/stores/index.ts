@@ -64,6 +64,9 @@ const adminRouter = new Elysia({
       });
       if (!(outcome instanceof Error)) {
         invalidate("/stores");
+        invalidate("/products");
+        invalidate("/products/facets");
+        invalidate("/stores/:storeId/products");
         invalidate("/stock-pools");
       }
       return outcome;

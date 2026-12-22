@@ -8,20 +8,21 @@ import { StoreEditor } from "../components/store-editor";
 export const route = defineRoute("/(dashboard)/settings/stores/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params }) => {
-    const [store, pools] = await Promise.all([
-      api.stores({ storeId: params.id }).get({ headers: { cookie } }),
+    const [stores, pools] = await Promise.all([
+      api.stores.get.live({ headers: { cookie } }),
       api["stock-pools"].get({ headers: { cookie } }),
     ]);
-    if (store.error) {
-      if (store.error.status === 404 || store.error.status === 422) {
-        notFound();
-      }
-      throw store.error;
+    if (stores.error) {
+      throw stores.error;
     }
     if (pools.error) {
       throw pools.error;
     }
-    return { pools: pools.data, store: store.data };
+    const store = stores.data.find(({ id }) => id === params.id);
+    if (!store) {
+      notFound();
+    }
+    return { pools: pools.data, store, stores: stores.data };
   })
   .head(({ store }) => ({ meta: [{ title: `${store.name} — Rechop` }] }))
   .page(({ pools, store }) => (

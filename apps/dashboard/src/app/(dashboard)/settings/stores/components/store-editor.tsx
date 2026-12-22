@@ -29,9 +29,17 @@ import {
   focusFirstError,
   submitOnce,
   useAppForm,
+  useSelector,
 } from "@rechop/ui/components/form";
+import { useQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
-import { useCallback, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from "react";
 import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../../components/chat";
@@ -40,8 +48,7 @@ import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
 import { formatCount } from "../../../../../lib/format";
 import { languageName, useLocales } from "../../../../../lib/locales";
-import { usePriceLists } from "../../../../../lib/prices";
-import { useStores } from "../../../../../lib/stores";
+import { priceGroups } from "../../../../../lib/prices";
 import { UnsavedBar } from "../../../products/components/product-editor";
 import type { StoreForm } from "./store-chat-form";
 import { filledStore, storeFormSchema, storeFormTool } from "./store-chat-form";
@@ -67,6 +74,14 @@ const ASSORTMENT_HINTS = {
   ALL: "New products included. Remove some from it on Products.",
   SELECTED: "It sells nothing until you add products to it on Products.",
 };
+
+const assortmentHint = (
+  assortment: StoreFields["assortment"],
+  store?: SavedStore,
+) =>
+  assortment === "SELECTED" && store?.assortment === "SELECTED"
+    ? "Add or remove some on Products."
+    : ASSORTMENT_HINTS[assortment];
 
 const inOrder = (codes: languageCode[], live: languageCode[]) =>
   live.filter((code) => codes.includes(code));
@@ -133,13 +148,27 @@ export function StoreEditor({
   store?: SavedStore;
 }) {
   const { navigate, refresh } = useRouter();
-  const lists = usePriceLists();
-  const names = new Map(useStores().map(({ id, name }) => [id, name]));
+  const { data: stores } = useQuery(api.stores.get.live());
+  const lists = useMemo(() => priceGroups(stores ?? []), [stores]);
+  const names = new Map(stores?.map(({ id, name }) => [id, name]));
   const { locale, locales } = useLocales();
   const live = locales.filter(({ enabled }) => enabled).map(({ code }) => code);
   const liveCodes = live.join();
-  const [store, setStore] = useState(loaded);
-  const [asked, setAsked] = useState<StoreFields | null>(null);
+  const [saved, setSaved] = useState(loaded);
+  const latest = stores?.find(({ id }) => id === saved?.id);
+  const sharing = latest?.sharesPricesWith;
+  const store = useMemo(
+    () =>
+      saved && {
+        ...saved,
+        sharesPricesWith: sharing ?? saved.sharesPricesWith,
+      },
+    [saved, sharing],
+  );
+  const [asked, setAsked] = useState<{
+    lost: string[];
+    value: StoreFields;
+  } | null>(null);
   const [saving, startSaving] = useTransition();
   const [blank] = useState((): StoreFields => {
     const currency = lists[0]?.currency ?? "EUR";
@@ -159,9 +188,18 @@ export function StoreEditor({
     defaultValues: store ? fieldsOf(store, live) : blank,
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
-      if (store && losses(store, storeEdits(store, value)).length) {
-        setAsked(value);
-        return;
+      if (store) {
+        const { data, error } = await api.stores.get();
+        if (error) {
+          toastProblem(error.value);
+          return;
+        }
+        const current = data.find(({ id }) => id === store.id) ?? store;
+        const lost = losses(current, storeEdits(store, value));
+        if (lost.length) {
+          setAsked({ lost, value });
+          return;
+        }
       }
       await save(value);
     },
@@ -191,21 +229,33 @@ export function StoreEditor({
       toastProblem(error.value);
       return;
     }
-    setStore(data);
+    setSaved(data);
     form.reset(fieldsOf(data, live));
     toast.success("Store saved.");
     await refresh();
   };
+
+  const untouched = useSelector(
+    form.store,
+    ({ isDefaultValue }) => isDefaultValue,
+  );
+  useEffect(() => {
+    if (untouched && saved && latest && latest.version > saved.version) {
+      setSaved(latest);
+      form.reset(fieldsOf(latest, liveCodes.split(",") as languageCode[]));
+    }
+  }, [form, latest, liveCodes, saved, untouched]);
 
   const toForm = useCallback(
     (fields: Partial<StoreForm>) => ({
       ...filledStore(fields, form.state.values, {
         lists,
         live: liveCodes.split(",") as languageCode[],
+        pools: pools.map(({ id }) => id),
         store,
       }),
     }),
-    [form, lists, liveCodes, store],
+    [form, lists, liveCodes, pools, store],
   );
   const recap = useCallback(() => form.state.values, [form]);
   const aiFilled = useChatForm(form, {
@@ -389,7 +439,7 @@ export function StoreEditor({
                   <form.AppField name="assortment">
                     {(field) => (
                       <field.SelectField
-                        description={ASSORTMENT_HINTS[field.state.value]}
+                        description={assortmentHint(field.state.value, store)}
                         items={ASSORTMENT_ITEMS}
                         label={label("Products", "assortment")}
                       />
@@ -442,9 +492,7 @@ export function StoreEditor({
           <AlertDialogHeader>
             <AlertDialogTitle>Save These Changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              {store && asked
-                ? losses(store, storeEdits(store, asked)).join(" ")
-                : null}
+              {asked?.lost.join(" ")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -453,7 +501,7 @@ export function StoreEditor({
               onClick={() => {
                 if (asked) {
                   setAsked(null);
-                  startSaving(() => save(asked));
+                  startSaving(() => save(asked.value));
                 }
               }}
               variant="destructive"

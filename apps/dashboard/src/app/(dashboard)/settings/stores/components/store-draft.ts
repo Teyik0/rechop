@@ -5,7 +5,7 @@ import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { formatList } from "../../../../../lib/format";
 import type { PriceList } from "../../../../../lib/prices";
 
-export type SavedStore = StoreModel.storeResult;
+export type SavedStore = StoreModel.storeListItem;
 
 export interface StoreFields {
   assortment: StoreModel.assortment;
@@ -175,6 +175,9 @@ export const losses = (
     ? [
         `The prices ${store.name} has today are deleted. No other store uses them.`,
       ]
+    : []),
+  ...(prices && priceKey(prices) === EMPTY
+    ? [`${store.name} sells nothing until its products are priced.`]
     : []),
   ...(assortment === "SELECTED"
     ? [`${store.name} sells nothing until you add products to it on Products.`]

@@ -55,7 +55,14 @@ const ask = async (question: string) => {
       t.Partial(storeFormSchema(false), { additionalProperties: false }),
     ),
   }).server((fields) => {
-    form = { ...form, ...filledStore(fields, form, { lists, live: [LOCALE] }) };
+    form = {
+      ...form,
+      ...filledStore(fields, form, {
+        lists,
+        live: [LOCALE],
+        pools: [euros.stockPoolId],
+      }),
+    };
     return { filled: Object.keys(fields), form };
   });
   const { calls } = await asker(api, member, [tool])(question);

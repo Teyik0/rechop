@@ -49,8 +49,14 @@ export function filledStore(
   {
     lists,
     live,
+    pools,
     store,
-  }: { lists: PriceList[]; live: languageCode[]; store?: SavedStore },
+  }: {
+    lists: PriceList[];
+    live: languageCode[];
+    pools: string[];
+    store?: SavedStore;
+  },
 ): Partial<StoreFields> {
   const { locales, prices, ...rest } = fields;
   const offline = locales?.filter((code) => !live.includes(code)) ?? [];
@@ -62,6 +68,17 @@ export function filledStore(
   const sold = fields.currency ?? current.currency;
   const served = live.filter((code) => (locales ?? []).includes(code));
   const [first] = served;
+  const offered = first ? served : current.locales;
+  if (fields.defaultLocale && !offered.includes(fields.defaultLocale)) {
+    throw new Error(
+      `The store does not serve ${fields.defaultLocale}: defaultLocale is one of ${offered.join(", ")}, or add it to locales.`,
+    );
+  }
+  if (fields.stockPoolId && !pools.includes(fields.stockPoolId)) {
+    throw new Error(
+      `No stock pool ${fields.stockPoolId}: take one from list_stock_pools.`,
+    );
+  }
   const followsName =
     !store && fields.name && current.handle === handleOf(current.name);
   return {

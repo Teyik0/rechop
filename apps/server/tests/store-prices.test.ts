@@ -4,11 +4,8 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
-import type * as PriceListModel from "@rechop/server/modules/price-lists/model";
-import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
-import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { eq } from "drizzle-orm";
 
 import { priceListTable, productTable, storeTable } from "../drizzle/schema";
@@ -35,15 +32,13 @@ import {
   shopperAt,
   translated,
 } from "./utils/helper";
+import { merchantTools } from "./utils/merchant";
 import { serveDomains, shopPriceListId } from "./utils/stores";
 
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
 const query = { query: { locale: LOCALE } };
 const cookie = await createSessionCookie(testDb);
-const member = { headers: { cookie } };
-const { products } = treaty(productsRouter, member);
-const { stores } = treaty(storeRouter, member);
 const anyone = treaty(storeRouter);
 
 let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -57,44 +52,13 @@ afterAll(async () => {
   await expectNoDrift(testDb);
 });
 
-const createStore = (
-  options: Pick<Partial<StoreModel.postBody>, "currency" | "prices"> = {},
-) => createShop(cookie, options);
+const { createProduct, createStore, editPrices, pricesOf, products, stores } =
+  merchantTools(testDb, cookie);
 
-const createProduct = async (prices: PriceListModel.priceEntry[]) => {
-  const category = await createTestCategory({ testDb });
-  const { data, error } = await products.post({
-    translations: translated(`cumin ${randomLowerString(8)}`),
-    status: "PUBLISHED",
-    categoryId: category.id,
-    images: [{ position: 0, file: file(image) }],
-    ...ownStock([
-      { prices, inventory: { quantity: 10 }, attributeValueIds: [] },
-    ]),
-  });
-  expect(error).toBeNull();
-  expectSingle(data);
-  const [variant] = data.variants;
-  expectDefined(variant);
-  return { product: data, variant };
+const newMerchant = async () => {
+  const merchant = await createMember(testDb);
+  return merchantTools(testDb, merchant.cookie, merchant.organizationId);
 };
-
-const pricesOf = async (productId: string) => {
-  const { data, error } = await products({ id: productId }).get(query);
-  expect(error).toBeNull();
-  expectSingle(data);
-  return data.variants[0]?.prices;
-};
-
-const editPrices = async (
-  product: { id: string; version: number },
-  variantId: string,
-  prices: PriceListModel.PriceEdits,
-) =>
-  await products({ id: product.id }).patch(
-    { variants: { update: [{ id: variantId, prices }] } },
-    { headers: { "x-version": product.version } },
-  );
 
 const shelf = async (storeId: string, name: string) => {
   const { data, error } = await anyone
@@ -430,20 +394,26 @@ describe.concurrent("Store prices", () => {
   });
 
   test("checks a price edit against the prices a store has once it is locked", async () => {
+    const merchant = await newMerchant();
     for (const _ of [1, 2, 3]) {
       // biome-ignore lint/performance/noAwaitInLoops: each round races one edit against one change of prices
-      const [base, own] = await Promise.all([createStore(), createStore()]);
-      const { product, variant } = await createProduct([
+      const [base, own] = await Promise.all([
+        merchant.createStore(),
+        merchant.createStore(),
+      ]);
+      const { product, variant } = await merchant.createProduct([
         { storeId: base.id, amount: 500 },
       ]);
       const [created, joined] = await Promise.all([
-        editPrices(product, variant.id, {
+        merchant.editPrices(product, variant.id, {
           create: [{ storeId: own.id, amount: 700 }],
         }),
-        stores({ storeId: own.id }).patch(
-          { prices: { shareWith: base.id } },
-          { headers: { "x-version": own.version } },
-        ),
+        merchant
+          .stores({ storeId: own.id })
+          .patch(
+            { prices: { shareWith: base.id } },
+            { headers: { "x-version": own.version } },
+          ),
       ]);
       expect(joined.error).toBeNull();
       if (created.error) {
@@ -452,7 +422,7 @@ describe.concurrent("Store prices", () => {
           value: { code: "PRICE_ALREADY_EXISTS", ids: [variant.id, own.id] },
         });
       }
-      expect(await pricesOf(product.id)).toMatchObject({
+      expect(await merchant.pricesOf(product.id)).toMatchObject({
         [base.id]: 500,
         [own.id]: 500,
       });
@@ -460,16 +430,17 @@ describe.concurrent("Store prices", () => {
   });
 
   test("copies a store's prices while products it prices are deleted", async () => {
+    const merchant = await newMerchant();
     for (const _ of [1, 2, 3]) {
       // biome-ignore lint/performance/noAwaitInLoops: each round races one copy against the deletes
-      const base = await createStore();
+      const base = await merchant.createStore();
       const made = await Promise.all(
         Array.from({ length: 4 }, () =>
-          createProduct([{ storeId: base.id, amount: 300 }]),
+          merchant.createProduct([{ storeId: base.id, amount: 300 }]),
         ),
       );
       const [copy, ...deleted] = await Promise.all([
-        stores.post({
+        merchant.stores.post({
           name: `Shop ${randomLowerString(8)}`,
           handle: `shop-${randomLowerString(10)}`,
           locales: [LOCALE],
@@ -477,7 +448,9 @@ describe.concurrent("Store prices", () => {
           currency: "EUR",
           prices: { copyFrom: base.id },
         }),
-        ...made.map(({ product }) => products({ id: product.id }).delete()),
+        ...made.map(({ product }) =>
+          merchant.products({ id: product.id }).delete(),
+        ),
       ]);
       expect(copy.error).toBeNull();
       for (const { error } of deleted) {
@@ -959,55 +932,58 @@ describe.concurrent("Store prices", () => {
     }
   });
   test("lets one of two stores leaving a shared list drop the only prices of a published product", async () => {
+    const merchant = await newMerchant();
     for (const _ of [1, 2, 3]) {
       // biome-ignore lint/performance/noAwaitInLoops: each round races two stores leaving the list they share
-      const first = await createStore();
-      const second = await createStore({ prices: { shareWith: first.id } });
-      const { product } = await createProduct([
+      const first = await merchant.createStore();
+      const second = await merchant.createStore({
+        prices: { shareWith: first.id },
+      });
+      const { product } = await merchant.createProduct([
         { storeId: first.id, amount: 400 },
       ]);
       const outcomes = await Promise.all(
         [first, second].map(({ id, version }) =>
-          stores({ storeId: id }).patch(
-            { prices: {} },
-            { headers: { "x-version": version } },
-          ),
+          merchant
+            .stores({ storeId: id })
+            .patch({ prices: {} }, { headers: { "x-version": version } }),
         ),
       );
       expect(outcomes.map(({ status }) => status).toSorted()).toEqual([
         200, 409,
       ]);
-      const left = await pricesOf(product.id);
+      const left = await merchant.pricesOf(product.id);
       expect(Object.values(left ?? {})).toEqual([400]);
     }
     await expectNoDrift(testDb);
   });
 
   test("copies prices into two stores that each drop the other's copied products, without a deadlock", async () => {
+    const merchant = await newMerchant();
     for (const _ of [1, 2, 3]) {
       // biome-ignore lint/performance/noAwaitInLoops: each round races two crossed copies on fresh stores
       const [first, second, third, fourth] = await Promise.all([
-        createStore(),
-        createStore(),
-        createStore(),
-        createStore(),
+        merchant.createStore(),
+        merchant.createStore(),
+        merchant.createStore(),
+        merchant.createStore(),
       ]);
-      await createProduct([
+      await merchant.createProduct([
         { storeId: second.id, amount: 400 },
         { storeId: third.id, amount: 401 },
       ]);
-      await createProduct([
+      await merchant.createProduct([
         { storeId: first.id, amount: 500 },
         { storeId: fourth.id, amount: 501 },
       ]);
       const outcomes = await Promise.all([
-        stores({ storeId: first.id }).patch(
+        merchant.stores({ storeId: first.id }).patch(
           {
             prices: { copyFrom: third.id },
           },
           { headers: { "x-version": first.version } },
         ),
-        stores({ storeId: second.id }).patch(
+        merchant.stores({ storeId: second.id }).patch(
           {
             prices: { copyFrom: fourth.id },
           },
@@ -1020,24 +996,25 @@ describe.concurrent("Store prices", () => {
   });
 
   test("copies different prices into two stores at once, without a deadlock", async () => {
+    const merchant = await newMerchant();
     for (const _ of [1, 2, 3]) {
       // biome-ignore lint/performance/noAwaitInLoops: each round races two copies on fresh stores
       const [first, second, third, fourth] = await Promise.all([
-        createStore(),
-        createStore(),
-        createStore(),
-        createStore(),
+        merchant.createStore(),
+        merchant.createStore(),
+        merchant.createStore(),
+        merchant.createStore(),
       ]);
-      await createProduct([{ storeId: third.id, amount: 400 }]);
-      await createProduct([{ storeId: fourth.id, amount: 500 }]);
+      await merchant.createProduct([{ storeId: third.id, amount: 400 }]);
+      await merchant.createProduct([{ storeId: fourth.id, amount: 500 }]);
       const outcomes = await Promise.all([
-        stores({ storeId: first.id }).patch(
+        merchant.stores({ storeId: first.id }).patch(
           {
             prices: { copyFrom: third.id },
           },
           { headers: { "x-version": first.version } },
         ),
-        stores({ storeId: second.id }).patch(
+        merchant.stores({ storeId: second.id }).patch(
           {
             prices: { copyFrom: fourth.id },
           },
