@@ -1,12 +1,16 @@
 import "./globals.css";
 import "../lib/i18n";
+import { originOf } from "@rechop/server/lib/hosts/origins";
+import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
 import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
 import { languageOf, Languages } from "../components/languages";
+import { OpeningHours } from "../components/opening-hours";
 import { api } from "../lib/api";
 import { shopLocales } from "../lib/locales";
+import { localBusiness } from "../lib/opening-hours";
 import type { ShippingOffer } from "../lib/shipping";
 import { shippingOf, shippingPromise } from "../lib/shipping";
 import { m } from "../paraglide/messages";
@@ -21,96 +25,121 @@ export const route = defineRootRoute()
       }
       throw error;
     }
+    const places = await api.stores({ storeId: store.id }).locations.get();
+    if (places.error) {
+      throw places.error;
+    }
     return {
       languages: shopLocales(store.locales).locales.map(languageOf),
+      locations: places.data.map(withIsoDays),
       shipping: shippingOf(store),
       storeId: store.id,
       storeName: store.name,
+      url: originOf(site),
     };
   })
-  .layout(({ children, languages, locale, shipping, storeId, storeName }) => (
-    <html
-      className="scroll-smooth scheme-light motion-reduce:scroll-auto"
-      lang={locale}
-    >
-      <head>
-        <meta content="#4b4c4d" name="theme-color" />
-        <link
-          as="font"
-          crossOrigin=""
-          href="/public/fonts/hanken-grotesk.woff2"
-          rel="preload"
-          type="font/woff2"
-        />
-        <link
-          as="image"
-          fetchPriority="high"
-          href="/public/img/clouds.webp"
-          rel="preload"
-          type="image/webp"
-        />
-        <link
-          as="image"
-          href="/public/img/grain.webp"
-          rel="preload"
-          type="image/webp"
-        />
-        <style>{FONTS}</style>
-        <HeadContent />
-      </head>
-      <body className="group/body bg-fog text-ink text-[15px]/[1.6] antialiased">
-        <a
-          className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
-          href="#contenu"
-        >
-          {m.common_skip_to_content()}
-        </a>
-        <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
-          <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
-            <Banner shipping={shipping} />
-          </p>
-          <nav
-            aria-label={m.common_main_nav()}
-            className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
+  .head(({ locations, storeName, url }) => ({
+    scripts: locations
+      .flatMap((location) => localBusiness(location, { storeName, url }) ?? [])
+      .map((business) => ({
+        type: "application/ld+json",
+        children: JSON.stringify(business).replaceAll("<", "\\u003c"),
+      })),
+  }))
+  .layout(
+    ({
+      children,
+      languages,
+      locale,
+      locations,
+      shipping,
+      storeId,
+      storeName,
+    }) => (
+      <html
+        className="scroll-smooth scheme-light motion-reduce:scroll-auto"
+        lang={locale}
+      >
+        <head>
+          <meta content="#4b4c4d" name="theme-color" />
+          <link
+            as="font"
+            crossOrigin=""
+            href="/public/fonts/hanken-grotesk.woff2"
+            rel="preload"
+            type="font/woff2"
+          />
+          <link
+            as="image"
+            fetchPriority="high"
+            href="/public/img/clouds.webp"
+            rel="preload"
+            type="image/webp"
+          />
+          <link
+            as="image"
+            href="/public/img/grain.webp"
+            rel="preload"
+            type="image/webp"
+          />
+          <style>{FONTS}</style>
+          <HeadContent />
+        </head>
+        <body className="group/body bg-fog text-ink text-[15px]/[1.6] antialiased">
+          <a
+            className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
+            href="#contenu"
           >
-            <Link
-              className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
-              to="/"
-              translate="no"
+            {m.common_skip_to_content()}
+          </a>
+          <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
+            <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
+              <Banner shipping={shipping} />
+            </p>
+            <nav
+              aria-label={m.common_main_nav()}
+              className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
             >
-              {storeName}
-            </Link>
-            <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
-              <Link className={navLink} to="/collection">
-                {m.common_nav_catalog()}
-              </Link>
               <Link
-                className={`${navLink} max-sm:hidden`}
-                search={{ kind: "BUNDLE" }}
-                to="/collection"
+                className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
+                to="/"
+                translate="no"
               >
-                {m.common_nav_packs()}
+                {storeName}
               </Link>
-              <Link className={navLink} to="/account">
-                {m.common_nav_account()}
-              </Link>
-              <CartLink className={navLink} storeId={storeId} />
-              <Languages languages={languages} />
-            </span>
-          </nav>
-        </header>
-        <main id="contenu">{children}</main>
-        <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
-          <p className={`${logo} text-bone`} translate="no">
-            {storeName}
-          </p>
-          <p>{m.common_footer_tagline()}</p>
-          <p className="text-label uppercase">© 2026 {storeName}</p>
-        </footer>
-        <Scripts />
-      </body>
-    </html>
-  ));
+              <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
+                <Link className={navLink} to="/collection">
+                  {m.common_nav_catalog()}
+                </Link>
+                <Link
+                  className={`${navLink} max-sm:hidden`}
+                  search={{ kind: "BUNDLE" }}
+                  to="/collection"
+                >
+                  {m.common_nav_packs()}
+                </Link>
+                <Link className={navLink} to="/account">
+                  {m.common_nav_account()}
+                </Link>
+                <CartLink className={navLink} storeId={storeId} />
+                <Languages languages={languages} />
+              </span>
+            </nav>
+          </header>
+          <main id="contenu">{children}</main>
+          <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
+            <OpeningHours locations={locations} />
+            <p className={`${logo} text-bone`} translate="no">
+              {storeName}
+            </p>
+            <p>{m.common_footer_tagline()}</p>
+            <p className="text-label uppercase">© 2026 {storeName}</p>
+          </footer>
+          <Scripts />
+        </body>
+      </html>
+    ),
+  );
 
 function Banner({ shipping }: { shipping: ShippingOffer }) {
   const promise = shippingPromise(shipping);

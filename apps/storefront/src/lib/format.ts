@@ -81,3 +81,36 @@ const regions = perLocale(
 );
 
 export const countryName = (code: string) => regions().of(code) ?? code;
+
+const weekday = perLocale(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" }),
+);
+const MONDAY = Date.UTC(2024, 0, 1);
+const DAY_MS = 86_400_000;
+
+export const formatWeekday = (index: number) =>
+  weekday().format(new Date(MONDAY + index * DAY_MS));
+
+const calendarDay = perLocale(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }),
+);
+
+export const formatDay = (date: string) => calendarDay().format(new Date(date));
+
+const fullDay = perLocale(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+      weekday: "long",
+    }),
+);
+
+export const formatFullDay = (date: string) => fullDay().format(new Date(date));

@@ -10,6 +10,7 @@ import {
 } from "../../../../drizzle/schema";
 import { LocationUnknown } from "../errors";
 import type * as LocationModel from "../model";
+import { exceptionsOf, readExceptions } from "./opening";
 import { lockLocations, poolLocations } from "./queries";
 
 export async function readLocations(
@@ -20,29 +21,31 @@ export async function readLocations(
     .select({
       id: locationTable.id,
       name: locationTable.name,
+      address: locationTable.address,
+      hours: locationTable.hours,
       createdAt: locationTable.createdAt,
       updatedAt: locationTable.updatedAt,
     })
     .from(locationTable)
     .where(locationId ? eq(locationTable.id, locationId) : undefined)
     .orderBy(asc(locationTable.createdAt), asc(locationTable.id));
-  const pooled = locations.length
-    ? await tx
-        .select({
-          locationId: stockPoolLocationTable.locationId,
-          stockPoolId: stockPoolLocationTable.stockPoolId,
-        })
-        .from(stockPoolLocationTable)
-        .where(
-          inArray(
-            stockPoolLocationTable.locationId,
-            locations.map(({ id }) => id),
-          ),
-        )
-        .orderBy(asc(stockPoolLocationTable.stockPoolId))
-    : [];
+  const ids = locations.map(({ id }) => id);
+  const [pooled, exceptions] = ids.length
+    ? await Promise.all([
+        tx
+          .select({
+            locationId: stockPoolLocationTable.locationId,
+            stockPoolId: stockPoolLocationTable.stockPoolId,
+          })
+          .from(stockPoolLocationTable)
+          .where(inArray(stockPoolLocationTable.locationId, ids))
+          .orderBy(asc(stockPoolLocationTable.stockPoolId)),
+        readExceptions(tx, ids),
+      ])
+    : [[], []];
   return locations.map((location) => ({
     ...location,
+    exceptions: exceptionsOf(location, exceptions),
     pools: pooled.flatMap(({ locationId: owner, stockPoolId }) =>
       owner === location.id ? [stockPoolId] : [],
     ),

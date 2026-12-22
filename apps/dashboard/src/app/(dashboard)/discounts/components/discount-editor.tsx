@@ -83,6 +83,7 @@ import { toast } from "sonner";
 import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
+import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
 import {
   currencySign,
@@ -104,10 +105,7 @@ import {
 } from "../../../../lib/locales";
 import type { Store } from "../../../../lib/stores";
 import { useStores } from "../../../../lib/stores";
-import {
-  problemMessage,
-  UnsavedBar,
-} from "../../products/components/product-editor";
+import { problemMessage } from "../../products/components/product-editor";
 import type { DraftAmount } from "./amounts";
 import {
   amountBreak,

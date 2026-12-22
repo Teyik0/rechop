@@ -6,6 +6,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   doublePrecision,
   foreignKey,
   index,
@@ -25,7 +26,11 @@ import {
 
 import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
-import { MAX_LOCATION_NAME } from "../src/modules/locations/constants";
+import {
+  MAX_EXCEPTION_LABEL,
+  MAX_LOCATION_NAME,
+} from "../src/modules/locations/constants";
+import type * as LocationModel from "../src/modules/locations/model";
 import type { orderResult } from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
@@ -847,6 +852,8 @@ export const locationTable = pgTable(
     id: uuid().primaryKey(),
     organizationId: tenant(),
     name: text().notNull(),
+    address: jsonb().$type<LocationModel.address>(),
+    hours: jsonb().$type<LocationModel.hours>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -868,6 +875,35 @@ export const locationTable = pgTable(
     check(
       "Location_name_check",
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_LOCATION_NAME))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const locationExceptionTable = pgTable(
+  "LocationException",
+  {
+    id: uuid().primaryKey(),
+    locationId: uuid().notNull(),
+    organizationId: tenant(),
+    startsOn: date().notNull(),
+    endsOn: date().notNull(),
+    label: text(),
+    ranges: jsonb().$type<LocationModel.range[]>().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.locationId, table.organizationId],
+      foreignColumns: [locationTable.id, locationTable.organizationId],
+      name: "LocationException_locationId_fkey",
+    }).onDelete("cascade"),
+    check(
+      "LocationException_dates_check",
+      sql`${table.startsOn} <= ${table.endsOn}`,
+    ),
+    check(
+      "LocationException_label_check",
+      sql`char_length(${table.label}) between 1 and ${sql.raw(String(MAX_EXCEPTION_LABEL))}`,
     ),
     tenantRows(table),
   ],

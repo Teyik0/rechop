@@ -14,5 +14,12 @@
   "common_shipping_from": "from {amount}",
   "common_shipping_free": "Free shipping",
   "common_shipping_free_from": "on orders from {amount}",
-  "common_shipping_free_always": "on every order"
+  "common_shipping_free_always": "on every order",
+  "common_hours_title": "Visit us",
+  "common_hours_special": "Special hours",
+  "common_hours_closed": "Closed",
+  "common_hours_open_until": "Open until {time}",
+  "common_hours_opens_today": "Closed, opens at {time}",
+  "common_hours_opens_tomorrow": "Closed, opens tomorrow at {time}",
+  "common_hours_opens_on": "Closed, opens {date} at {time}"
 }

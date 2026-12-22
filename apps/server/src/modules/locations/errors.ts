@@ -1,7 +1,7 @@
 import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
-import { MAX_LOCATIONS, MAX_STOCK_POOLS } from "./constants";
+import { MAX_EXCEPTIONS, MAX_LOCATIONS, MAX_STOCK_POOLS } from "./constants";
 
 export class LocationNotFound extends HTTPError.id(
   "LOCATION_NOT_FOUND",
@@ -116,4 +116,52 @@ export class StockPoolLimit extends HTTPError.id(
 ) {
   static readonly constraints = ["23514:StockPool_limit_check"];
   override readonly detail = `An organization has at most ${MAX_STOCK_POOLS} stock pools`;
+}
+
+export class ExceptionUnknown extends unresolved("EXCEPTION_NOT_FOUND") {
+  constructor(operation: "delete" | "update", ids: string[]) {
+    super(
+      `exceptions.${operation}`,
+      `This location has no current or coming exception ${ids.join(", ")}. Use exception ids from list_locations.`,
+      { ids },
+    );
+  }
+}
+
+export class ExceptionPast extends unresolved("EXCEPTION_PAST") {
+  constructor(operation: "create" | "update", endsOn: string, today: string) {
+    super(
+      `exceptions.${operation}`,
+      `An exception that ends on ${endsOn} is already over: it is ${today} at this location. Check the year.`,
+    );
+  }
+}
+
+export class ExceptionDates extends HTTPError.id(
+  "EXCEPTION_DATES",
+  "Unprocessable Content",
+) {
+  static readonly constraints = ["23514:LocationException_dates_check"];
+  override readonly detail = "An exception ends on or after the day it starts";
+}
+
+export class ExceptionsOverlap extends HTTPError.id(
+  "EXCEPTIONS_OVERLAP",
+  "Conflict",
+) {
+  static readonly constraints = ["23P01:LocationException_overlap"];
+  override readonly detail =
+    "Two exceptions of this location would share a day: change or delete one of them in the same call";
+}
+
+export class ExceptionLimit extends HTTPError.id(
+  "EXCEPTION_LIMIT",
+  "Conflict",
+) {
+  override readonly detail = `A location has at most ${MAX_EXCEPTIONS} current and coming exceptions`;
+}
+
+export class HoursMissing extends HTTPError.id("HOURS_MISSING", "Conflict") {
+  override readonly detail =
+    "An exception replaces the weekly hours, and this location has none: send hours in the same call";
 }

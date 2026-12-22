@@ -367,6 +367,7 @@ describe.concurrent("MCP", () => {
       Object.fromEntries(shop.map(({ name, scope }) => [name, scope])),
     ).toEqual({
       list_languages: "shop:read",
+      list_locations: "shop:read",
       list_products: "shop:read",
       get_product_by_slug: "shop:read",
       get_product: "shop:read",

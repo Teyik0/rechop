@@ -1,0 +1,365 @@
+import type * as LocationModel from "@rechop/server/modules/locations/model";
+import { COUNTRIES } from "@rechop/server/modules/stores/constants";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@rechop/ui/components/card";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@rechop/ui/components/combobox";
+import { Field, FieldGroup, FieldLabel } from "@rechop/ui/components/field";
+import {
+  focusFirstError,
+  submitOnce,
+  useAppForm,
+  validateOnSubmitThenChange,
+} from "@rechop/ui/components/form";
+import { Switch } from "@rechop/ui/components/switch";
+import { useMinute } from "@rechop/ui/hooks/use-minute";
+import { useNavigate } from "@teyik0/furin/link";
+import type { ReactNode } from "react";
+import { useCallback, useState } from "react";
+import { toast } from "sonner";
+
+import { AiFilled, useChatForm } from "../../../../../components/chat";
+import { ConfirmDelete } from "../../../../../components/confirm-delete";
+import { UnsavedBar } from "../../../../../components/unsaved-bar";
+import { api } from "../../../../../lib/api";
+import { countryName } from "../../../../../lib/format";
+import {
+  filledFrom,
+  locationFormTool,
+  locationRecap,
+} from "./location-chat-form";
+import type { LocationForm } from "./location-chat-form";
+import type { LocationDraft } from "./location-draft";
+import { draftOf, editsOf, problemsOf } from "./location-draft";
+import { toastRefusal } from "./location-refusals";
+import { CustomerView } from "./opening-status";
+import { SpecialDatesField } from "./special-dates-field";
+import { WeekField } from "./week-field";
+
+const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
+  countryName(a).localeCompare(countryName(b)),
+);
+const TIME_ZONES = Intl.supportedValuesOf("timeZone");
+
+const DELETE_NOTE =
+  "It is refused while the location holds stock, once an order reserved or shipped stock there, or if it is the only location of a stock pool. This cannot be undone.";
+
+function Picker<Value extends string>({
+  empty,
+  id,
+  items,
+  label,
+  nameOf,
+  onChange,
+  value,
+}: {
+  empty: string;
+  id: string;
+  items: readonly Value[];
+  label: ReactNode;
+  nameOf: (item: Value) => string;
+  onChange: (value: Value) => void;
+  value: Value;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Combobox
+        items={items}
+        itemToStringLabel={nameOf}
+        onValueChange={(picked: Value | null) => {
+          if (picked) {
+            onChange(picked);
+          }
+        }}
+        value={value}
+      >
+        <ComboboxInput autoComplete="off" id={id} />
+        <ComboboxContent>
+          <ComboboxEmpty>{empty}</ComboboxEmpty>
+          <ComboboxList>
+            {(item: Value) => (
+              <ComboboxItem key={item} value={item}>
+                {nameOf(item)}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+    </Field>
+  );
+}
+
+const zoneName = (timeZone: string) => timeZone.replaceAll("_", " ");
+
+const messageOf = (meta: { errors: unknown[] } | undefined) => {
+  const [error] = meta?.errors ?? [];
+  return typeof error === "object" && error && "message" in error
+    ? String(error.message)
+    : undefined;
+};
+
+export function LocationEditor({
+  initial,
+}: {
+  initial: LocationModel.locationResult;
+}) {
+  const navigate = useNavigate();
+  const now = useMinute();
+  const [saved, setSaved] = useState(initial);
+  const place = api.locations({ locationId: saved.id });
+
+  const form = useAppForm({
+    defaultValues: draftOf(saved),
+    validationLogic: validateOnSubmitThenChange,
+    validators: {
+      onDynamic: ({ value }: { value: LocationDraft }) => problemsOf(value),
+    },
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async ({ value, formApi }) => {
+      const { data, error } = await place.patch(editsOf(saved, value));
+      if (error) {
+        toastRefusal(error.value);
+        return;
+      }
+      setSaved(data);
+      formApi.reset(draftOf(data));
+      toast.success("Location saved.");
+    },
+  });
+
+  const toForm = useCallback(
+    (fields: Partial<LocationForm>) => ({
+      ...filledFrom(fields, form.state.values),
+    }),
+    [form],
+  );
+  const recap = useCallback(() => locationRecap(form.state.values), [form]);
+  const aiFilled = useChatForm(form, { ...locationFormTool, toForm, recap });
+  const titled = (text: string, field: keyof LocationDraft) => (
+    <span className="flex items-center">
+      {text}
+      <AiFilled when={aiFilled.has(field)} />
+    </span>
+  );
+
+  return (
+    <form
+      action={submitOnce(form)}
+      className="mx-auto grid w-full max-w-5xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_18rem]"
+      noValidate
+    >
+      <div className="grid gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Location</CardTitle>
+            <CardDescription>
+              A warehouse or a shop that holds stock. The address is optional,
+              and customers see it with the opening hours.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <form.AppField name="name">
+                {(field) => (
+                  <field.TextField
+                    autoComplete="off"
+                    label={titled("Name", "name")}
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="address.line1">
+                {(field) => (
+                  <field.TextField
+                    autoComplete="off"
+                    label={titled("Address", "address")}
+                    placeholder="12 rue Mercière"
+                  />
+                )}
+              </form.AppField>
+              <form.AppField name="address.line2">
+                {(field) => (
+                  <field.TextField
+                    autoComplete="off"
+                    label="Apartment, floor, building"
+                  />
+                )}
+              </form.AppField>
+              <div className="grid gap-4 sm:grid-cols-[8rem_1fr_1fr]">
+                <form.AppField name="address.postalCode">
+                  {(field) => (
+                    <field.TextField autoComplete="off" label="Postal code" />
+                  )}
+                </form.AppField>
+                <form.AppField name="address.city">
+                  {(field) => (
+                    <field.TextField autoComplete="off" label="City" />
+                  )}
+                </form.AppField>
+                <form.Field name="address.country">
+                  {(field) => (
+                    <Picker<StoreModel.country>
+                      empty="No country found."
+                      id="address.country"
+                      items={BY_NAME}
+                      label="Country"
+                      nameOf={countryName}
+                      onChange={field.handleChange}
+                      value={field.state.value}
+                    />
+                  )}
+                </form.Field>
+              </div>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <form.Subscribe
+          selector={({ fieldMeta, values }) => ({ fieldMeta, values })}
+        >
+          {({ fieldMeta, values }) => {
+            const problemOf = (field: string) =>
+              messageOf(
+                (fieldMeta as Record<string, { errors: unknown[] }>)[field],
+              );
+            return (
+              <>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{titled("Opening Hours", "week")}</CardTitle>
+                    <CardDescription>
+                      {values.shown
+                        ? "Every store that sells from this location shows it on its site."
+                        : "Off: no store shows this location to its customers."}
+                    </CardDescription>
+                    <CardAction>
+                      <form.Field name="shown">
+                        {(field) => (
+                          <Switch
+                            aria-label="Show opening hours"
+                            checked={field.state.value}
+                            onCheckedChange={(shown) =>
+                              field.handleChange(shown)
+                            }
+                          />
+                        )}
+                      </form.Field>
+                    </CardAction>
+                  </CardHeader>
+                  {values.shown ? (
+                    <CardContent className="grid gap-4">
+                      <WeekField
+                        onChange={(week) => form.setFieldValue("week", week)}
+                        problemOf={(day) => problemOf(`week.${day}`)}
+                        value={values.week}
+                      />
+                      <Picker
+                        empty="No time zone found."
+                        id="timeZone"
+                        items={TIME_ZONES}
+                        label={titled("Time zone", "timeZone")}
+                        nameOf={zoneName}
+                        onChange={(timeZone) =>
+                          form.setFieldValue("timeZone", timeZone)
+                        }
+                        value={values.timeZone}
+                      />
+                    </CardContent>
+                  ) : null}
+                </Card>
+                {values.shown ? (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>
+                        {titled("Special Dates", "exceptions")}
+                      </CardTitle>
+                      <CardDescription>
+                        Holidays or other hours, instead of the usual week.
+                        Online orders stay open while the location is closed.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <SpecialDatesField
+                        onChange={(exceptions) =>
+                          form.setFieldValue("exceptions", exceptions)
+                        }
+                        problemOf={(index) => problemOf(`exceptions[${index}]`)}
+                        timeZone={values.timeZone}
+                        value={values.exceptions}
+                      />
+                    </CardContent>
+                  </Card>
+                ) : null}
+              </>
+            );
+          }}
+        </form.Subscribe>
+      </div>
+
+      <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
+        <form.Subscribe selector={({ values }) => values}>
+          {(values) =>
+            values.shown ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Customers See</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CustomerView draft={values} now={now} />
+                </CardContent>
+              </Card>
+            ) : null
+          }
+        </form.Subscribe>
+        <Card>
+          <CardHeader>
+            <CardTitle>Delete Location</CardTitle>
+            <CardDescription>{DELETE_NOTE}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ConfirmDelete
+              description={DELETE_NOTE}
+              kind="Location"
+              name={saved.name}
+              onConfirm={async () => {
+                const { error } = await place.delete();
+                if (error) {
+                  toastRefusal(error.value);
+                  return;
+                }
+                toast.success("Location deleted.");
+                await navigate({ to: "/settings/locations", replace: true });
+              }}
+              size="sm"
+            />
+          </CardContent>
+        </Card>
+      </aside>
+
+      <form.Subscribe selector={({ isDefaultValue }) => isDefaultValue}>
+        {(unchanged) =>
+          unchanged ? null : (
+            <UnsavedBar
+              creating={false}
+              noun="Location"
+              onDiscard={() => form.reset()}
+            />
+          )
+        }
+      </form.Subscribe>
+    </form>
+  );
+}

@@ -7,6 +7,8 @@ import { Elysia } from "elysia";
 import * as CategoryModel from "../categories/model";
 import { categoryService } from "../categories/service";
 import { resolveCategory } from "../locales/resolve";
+import * as LocationModel from "../locations/model";
+import { locationService } from "../locations/service";
 import { mcpPlugin } from "../mcp/tools";
 import { publicItem, shopPick } from "../products/helpers/public";
 import * as ProductModel from "../products/model";
@@ -160,6 +162,20 @@ const storefrontRouter = new Elysia({
       },
     },
     ({ shop }) => storeService.locales(shop),
+  )
+  .get(
+    "/:storeId/locations",
+    {
+      liveStore: true,
+      response: { 200: LocationModel.publicLocations },
+      mcp: {
+        name: "list_locations",
+        audience: ["shop"],
+        description:
+          "List the places of this shop a customer can visit: name, address, weekly opening hours in the time zone of the place, and the current and coming exceptions, such as holidays. An exception replaces the weekly hours from startsOn to endsOn, both included, and empty ranges mean closed. Online orders stay open while a place is closed.",
+      },
+    },
+    async ({ shop }) => await locationService.published(shop),
   )
   .get(
     "/:storeId/products",
