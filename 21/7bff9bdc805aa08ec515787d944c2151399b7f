@@ -59,6 +59,7 @@ apps/dashboard/src/app/(dashboard)/settings/team/constants.ts
   s_50745c36da7c7f::t_cd1b73c925166d 1-19
 apps/server/src/modules/mcp/instructions.ts
   s_50745c36da7c7f::t_4504bc848dfc3b 9-10,13
+  s_50745c36da7c7f::t_aabcfe180eff52 17
 apps/dashboard/src/app/(dashboard)/settings/constants.ts
   s_50745c36da7c7f::t_c470d2742c20a6 1-49
 apps/dashboard/src/app/(dashboard)/orders/page.tsx
@@ -77,6 +78,10 @@ apps/dashboard/src/app/(dashboard)/settings/shipping/components/rate-dialog.tsx
   s_50745c36da7c7f::t_cd1b73c925166d 1-87,91-177,178,180-184,186-321
 apps/dashboard/src/app/(dashboard)/orders/components/parcels-list.tsx
   s_50745c36da7c7f::t_6f5c5edcb5bbf2 1-21,23-183,185-209,213-250
+  s_50745c36da7c7f::t_0308ddc764eea5 184
+  s_50745c36da7c7f::t_7d645d9540864b 22,210-212
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_50745c36da7c7f::t_7d645d9540864b 65-72,79
 ---
 {
   "schema_version": "authorship/3.0.0",
