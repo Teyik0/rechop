@@ -1,0 +1,56 @@
+apps/server/.env.example
+  s_78848a0a2c18a5::t_58a384371743d7 8
+apps/server/tests/orders/webhook.test.ts
+  s_78848a0a2c18a5::t_58a384371743d7 531-549
+infra/README.md
+  s_78848a0a2c18a5::t_58a384371743d7 72,127
+apps/server/tests/orders/discounts.test.ts
+  s_78848a0a2c18a5::t_58a384371743d7 25,667-770
+  s_78848a0a2c18a5::t_2f3b48396b2500 771
+apps/server/load/stripe-webhook.ts
+  s_78848a0a2c18a5::t_58a384371743d7 3,19-20
+  s_78848a0a2c18a5::t_017940f0eb8191 21-22
+apps/server/src/modules/payments/service.ts
+  s_78848a0a2c18a5::t_58a384371743d7 8,115-118
+.github/neon/masking-rules.json
+  s_78848a0a2c18a5::t_58a384371743d7 65-68
+  s_78848a0a2c18a5::t_d1bf05df6c953d 64
+.github/workflows/preview.yaml
+  s_78848a0a2c18a5::t_58a384371743d7 153-165
+apps/server/tests/env.test.ts
+  s_78848a0a2c18a5::t_58a384371743d7 1-61
+apps/server/tests/payments.test.ts
+  s_78848a0a2c18a5::t_58a384371743d7 713-741
+apps/server/src/lib/stripe-key.ts
+  s_78848a0a2c18a5::t_58a384371743d7 1-3
+infra/pack.sh
+  s_78848a0a2c18a5::t_58a384371743d7 18-19
+apps/server/tests/utils/address-validation.ts
+  s_78848a0a2c18a5::t_58a384371743d7 23-24,27,30,42,45,47,49-58,60-61
+AGENTS.md
+  s_78848a0a2c18a5::t_58a384371743d7 26
+apps/server/src/lib/env.ts
+  s_78848a0a2c18a5::t_58a384371743d7 5-6,10,35,57-63,67-96
+.github/workflows/production.yaml
+  s_78848a0a2c18a5::t_58a384371743d7 92
+apps/server/src/modules/orders/service.ts
+  s_78848a0a2c18a5::t_58a384371743d7 221-227,275,290,294,324,462
+apps/server/tests/utils/helper.ts
+  s_78848a0a2c18a5::t_58a384371743d7 1829,1834,1848
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d35ec6cb80f6bcc178853e632b8e16d346f6aa2",
+  "prompts": {},
+  "sessions": {
+    "s_78848a0a2c18a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3fdf72af-4ebc-4dbe-a4ac-bcc73fbc6c28",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
