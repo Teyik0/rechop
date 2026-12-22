@@ -175,14 +175,14 @@ function Countries({
 }
 
 function RateForm({
-  group,
   onDone,
-  store,
+  ...latest
 }: {
   group?: Group;
   onDone: () => void;
   store: Store;
 }) {
+  const [{ group, store }] = useState(latest);
   const form = useAppForm({
     defaultValues: {
       amount: group ? group.amount / 100 : Number.NaN,
