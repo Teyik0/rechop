@@ -91,6 +91,10 @@ jobs:
           API_URL: http://localhost:3001
         run: bunx furin typegen
 
+      - name: Generate landing route types
+        working-directory: apps/landing
+        run: bunx furin typegen
+
       - name: Type check
         run: bun check
 
@@ -167,6 +171,8 @@ jobs:
             path: apps/dashboard
           - name: storefront
             path: apps/storefront
+          - name: landing
+            path: apps/landing
 
     steps:
       - uses: actions/checkout@v6

@@ -108,7 +108,7 @@ const statusesDuring = async (
 
 describe("preview", () => {
   test(
-    "answers on its three addresses, and only there",
+    "answers on its four addresses, and only there",
     async () => {
       const { code, output } = await deploy(
         "preview",
@@ -117,10 +117,11 @@ describe("preview", () => {
       );
       expect(output).toContain("✓ pr-1 runs");
       expect(code).toBe(0);
-      const [app, api, shop, missing, unknown] = await Promise.all([
+      const [app, api, shop, site, missing, unknown] = await Promise.all([
         preview("dashboard-pr-1", "/signin"),
         preview("api-pr-1", "/health"),
         preview("spice-world-pr-1", "/fr/collection"),
+        preview("landing-pr-1", "/fr"),
         preview("dashboard-pr-2"),
         preview("www"),
       ]);
@@ -128,9 +129,10 @@ describe("preview", () => {
         app.status,
         api.status,
         shop.status,
+        site.status,
         missing.status,
         unknown.status,
-      ]).toEqual([200, 200, 200, 502, 404]);
+      ]).toEqual([200, 200, 200, 200, 502, 404]);
     },
     SLOW,
   );
@@ -152,7 +154,7 @@ describe("preview", () => {
       );
       expect(Object.keys(statuses)).toEqual(["200"]);
       expect(await release("pr-1")).not.toBe(before);
-      expect(await active("rechop-preview@pr-1-")).toHaveLength(3);
+      expect(await active("rechop-preview@pr-1-")).toHaveLength(4);
       expect((await preview("dashboard-pr-1", asset)).status).toBe(200);
       await next.delete();
     },
@@ -175,8 +177,30 @@ describe("preview", () => {
       expect(output).toContain("does not answer /health");
       expect(code).toBe(1);
       expect(await release("pr-1")).toBe(before);
-      expect(await active("rechop-preview@pr-1-")).toHaveLength(3);
+      expect(await active("rechop-preview@pr-1-")).toHaveLength(4);
       expect((await preview("api-pr-1", "/health")).status).toBe(200);
+    },
+    SLOW,
+  );
+
+  test(
+    "runs a release made before the landing, then one that has it",
+    async () => {
+      const older = await changed((folder) =>
+        rm(`${folder}/landing`, { recursive: true }),
+      );
+      expect(
+        await deploy("preview", ["up", "pr-1", COMMIT], older),
+      ).toMatchObject({ code: 0 });
+      await older.delete();
+      expect(await active("rechop-preview@pr-1-")).toHaveLength(3);
+      expect((await preview("landing-pr-1", "/fr")).status).toBe(502);
+      expect((await preview("dashboard-pr-1", "/signin")).status).toBe(200);
+      expect(
+        await deploy("preview", ["up", "pr-1", COMMIT], archive),
+      ).toMatchObject({ code: 0 });
+      expect(await active("rechop-preview@pr-1-")).toHaveLength(4);
+      expect((await preview("landing-pr-1", "/fr")).status).toBe(200);
     },
     SLOW,
   );
@@ -260,7 +284,7 @@ describe("production", () => {
     get(`${LINKS}/production/${name}.sock`, "http://api.internal/health");
 
   test("serves the shop from two API processes", async () => {
-    expect(await active("rechop-production@")).toHaveLength(4);
+    expect(await active("rechop-production@")).toHaveLength(5);
     expect((await shop()).status).toBe(200);
     expect((await health("api-1")).status).toBe(200);
     expect((await health("api-2")).status).toBe(200);
@@ -321,7 +345,7 @@ describe("production", () => {
         .slice("production-".length)
         .replace("-app", "")}/storefront/client/only-next.js`;
       expect(await Bun.file(kept).exists()).toBe(true);
-      expect(await active("rechop-production@")).toHaveLength(4);
+      expect(await active("rechop-production@")).toHaveLength(5);
       expect(
         await deploy("production", ["rollback", "production"]),
       ).toMatchObject({ code: 1 });

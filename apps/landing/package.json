@@ -1,0 +1,25 @@
+{
+  "name": "@rechop/landing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot src/server.ts",
+    "build": "furin build --target bun",
+    "start": "NODE_ENV=production .furin/build/bun/server"
+  },
+  "dependencies": {
+    "@teyik0/furin": "catalog:",
+    "elysia": "catalog:",
+    "evlog": "catalog:",
+    "exact-mirror": "1.2.8",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typebox": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "bun-plugin-tailwind": "^0.1.2",
+    "tailwindcss": "^4.3.5"
+  }
+}

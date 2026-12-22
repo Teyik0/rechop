@@ -59,6 +59,14 @@ export default $config({
         title: "Furin Storefront",
       },
     });
+    new sst.x.DevCommand("Landing", {
+      dev: {
+        autostart: true,
+        command: "bun run dev",
+        directory: "apps/landing",
+        title: "Furin Landing",
+      },
+    });
     return { NEON_PROJECT_ID: neonProject.id, ...tunnel, ...backups };
   },
 });
@@ -133,6 +141,18 @@ function cloudflareTunnel() {
   const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;
   const domain = "rechop.app";
   const { zoneId } = cloudflare.getZoneOutput({ filter: { name: domain } });
+  const media = new cloudflare.R2Bucket("rechop-media", {
+    accountId,
+    name: "rechop-media",
+  });
+  new cloudflare.R2CustomDomain("rechop-media-domain", {
+    accountId,
+    bucketName: media.name,
+    domain: `media.${domain}`,
+    enabled: true,
+    minTls: "1.2",
+    zoneId,
+  });
   const sockets = "unix:/var/lib/rechop/production";
   const tunnel = new cloudflare.ZeroTrustTunnelCloudflared("rechop-tunnel", {
     accountId,
@@ -145,8 +165,9 @@ function cloudflareTunnel() {
     kind: "zone",
     phase: "http_request_dynamic_redirect",
     rules: [
-      { from: "app", to: "dashboard" },
-      { from: "shop", to: "spice-world" },
+      { from: "app", to: `dashboard.${domain}` },
+      { from: "shop", to: `spice-world.${domain}` },
+      { from: "www", to: domain },
     ].map(({ from, to }) => ({
       ref: `moved_${from}`,
       expression: `http.host eq "${from}.${domain}"`,
@@ -155,7 +176,7 @@ function cloudflareTunnel() {
         fromValue: {
           statusCode: 308,
           targetUrl: {
-            expression: `concat("https://${to}.${domain}", http.request.uri.path)`,
+            expression: `concat("https://${to}", http.request.uri.path)`,
           },
           preserveQueryString: true,
         },
@@ -169,6 +190,7 @@ function cloudflareTunnel() {
       tunnelId: tunnel.id,
       config: {
         ingresses: [
+          { hostname: domain, service: `${sockets}/site.sock` },
           { hostname: `dashboard.${domain}`, service: `${sockets}/app.sock` },
           {
             hostname: `spice-world.${domain}`,
@@ -186,15 +208,16 @@ function cloudflareTunnel() {
     { dependsOn: [movedHosts] },
   );
   const dns = [
-    { record: "dashboard", resource: "app" },
-    { record: "spice-world", resource: "shop" },
-    { record: "ssh", resource: "ssh" },
-    { record: "*", resource: "previews" },
+    { name: domain, resource: "site" },
+    { name: `dashboard.${domain}`, resource: "app" },
+    { name: `spice-world.${domain}`, resource: "shop" },
+    { name: `ssh.${domain}`, resource: "ssh" },
+    { name: `*.${domain}`, resource: "previews" },
   ];
-  for (const { record, resource } of dns) {
+  for (const { name, resource } of dns) {
     new cloudflare.DnsRecord(`rechop-dns-${resource}`, {
       zoneId,
-      name: `${record}.${domain}`,
+      name,
       type: "CNAME",
       content: $interpolate`${tunnel.id}.cfargotunnel.com`,
       proxied: true,

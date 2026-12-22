@@ -1,6 +1,6 @@
 # Rechop
 
-Bun monorepo: `apps/server` (Elysia, Drizzle, Better Auth, Stripe), `apps/dashboard` and `apps/storefront` (React on Furin, Eden Treaty), `packages/ui` (shadcn), `packages/emails`.
+Bun monorepo: `apps/server` (Elysia, Drizzle, Better Auth, Stripe), `apps/dashboard` and `apps/storefront` (React on Furin, Eden Treaty), `apps/landing` (public site of Rechop, React on Furin, no API), `packages/ui` (shadcn), `packages/emails`.
 
 Verify a change with `bun check <file>`, `bun run biome check <file>`, and from `apps/server`, `bun run test tests/<file>` for the test files you touched.
 
@@ -40,7 +40,7 @@ A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by
 ## Working environment
 
 - One thread, one worktree from `origin/main`, one PR. Never commit from a checkout another session uses.
-- `bun scripts/thread-env.ts up` gives the worktree its own Postgres and points its `apps/server/.env` at it (`--copy-dev` fills it with a copy of the dev database, for browser checks and queries at real size). The pre-push hook runs against it. Never migrate or seed the shared dev database, and never push with `--no-verify`.
+- `bun scripts/thread-env.ts up` gives the worktree its own Postgres and points its `apps/server/.env` at it (`--copy-dev` fills it with a copy of the dev database, for browser checks and queries at real size). The server tests run against it; the pre-push hook only builds, and CI runs the whole suite. Never migrate or seed the shared dev database, and never push with `--no-verify`.
 - `bun scripts/worktree-clean.ts` lists the worktrees and branches whose PR is merged; `--apply` removes them with their `.thread-env` database, so dump any local data you want to keep first.
 
 ## New features
