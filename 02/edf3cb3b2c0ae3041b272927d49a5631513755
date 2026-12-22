@@ -1,0 +1,58 @@
+apps/landing/src/components/rush.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-9
+apps/landing/src/components/network.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-6
+apps/server/src/modules/mcp/instructions.ts
+  s_2796860b5cadb2::t_e2e1c3fac17eac 9
+apps/landing/src/components/store-rules.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-3
+packages/ui/package.json
+  s_2796860b5cadb2::t_e2e1c3fac17eac 11-13
+apps/dashboard/src/app/(login)/components/store-block.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-67
+packages/ui/src/iso/geometry.ts
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-111
+apps/landing/src/components/city.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-2
+packages/ui/src/iso/goods.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-116
+apps/dashboard/src/app/(login)/layout.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 3-5,10,13,15-16,19-23,30-32
+apps/landing/src/components/packs.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-2
+apps/landing/src/components/stock-modes.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-2
+packages/ui/src/iso/solids.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-70
+apps/dashboard/public/fonts/OFL.txt
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-93
+apps/landing/src/components/assistant.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-4
+packages/ui/src/iso/shop.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-198
+packages/ui/src/iso/warehouse.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 1-170
+apps/landing/package.json
+  s_2796860b5cadb2::t_e2e1c3fac17eac 11
+apps/dashboard/src/components/app-sidebar.tsx
+  s_2796860b5cadb2::t_e2e1c3fac17eac 121,183,197-202
+  s_2796860b5cadb2::t_7a8d06e0035c72 203
+bun.lock
+  s_2796860b5cadb2::t_dbc0d602d03ce0 57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "02edf3cb3b2c0ae3041b272927d49a5631513755",
+  "prompts": {},
+  "sessions": {
+    "s_2796860b5cadb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3dea3b1-c10b-487b-946a-3a29c266cd52",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
