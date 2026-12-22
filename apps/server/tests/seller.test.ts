@@ -114,6 +114,18 @@ describe.concurrent("Legal identity", () => {
   test.each<[string, Partial<SellerModel.putBody>, string]>([
     ["a mistyped SIREN", { siren: "732829321" }, "does not exist"],
     ["the SIREN of the demo", { siren: "000000000" }, "does not exist"],
+    ["a SIREN with spaces", { siren: "732 829 320" }, "without spaces"],
+    ["a phone without digits", { phone: "......" }, "phone number"],
+    [
+      "a null byte in the address",
+      { address: { ...business.address, city: "a\u0000b" } },
+      "Enter the city",
+    ],
+    [
+      "a VAT number with a wrong key",
+      { vatExempt: false, vatNumber: `FR00${business.siren}` },
+      "not the one of this SIREN",
+    ],
     ["a company without capital", { shareCapital: null }, "share capital"],
     ["a sole trader with capital", { legalForm: "EI" }, "has no share capital"],
     ["VAT without a number", { vatExempt: false }, "VAT number"],
@@ -126,7 +138,9 @@ describe.concurrent("Legal identity", () => {
     const { organizationId, seller } = await merchant();
     const { error } = await seller.put({ ...business, ...change }, FIRST);
     expect(error?.status).toBe(422);
-    expect(JSON.stringify(error?.value)).toContain(detail);
+    expect(error?.value).toMatchObject({
+      detail: expect.stringContaining(detail),
+    });
     expect(await rowOf(organizationId)).toBeUndefined();
   });
 

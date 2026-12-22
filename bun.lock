@@ -54,6 +54,7 @@
     "apps/landing": {
       "name": "@rechop/landing",
       "dependencies": {
+        "@rechop/ui": "workspace:*",
         "@teyik0/furin": "catalog:",
         "elysia": "catalog:",
         "evlog": "catalog:",

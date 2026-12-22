@@ -1,10 +1,16 @@
+import type { Point } from "@rechop/ui/iso/geometry";
+import {
+  CREAM,
+  SAFFRON,
+  shade,
+  topFace,
+  translate,
+} from "@rechop/ui/iso/geometry";
+import { Blocks } from "@rechop/ui/iso/solids";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import type { Content } from "../content/model";
-import type { Point } from "../iso/geometry";
-import { CREAM, SAFFRON, shade, topFace, translate } from "../iso/geometry";
-import { Blocks } from "../iso/solids";
 
 const SIDES: readonly ((along: number, away: number) => Point)[] = [
   (along, away) => ({ x: -away, y: 0, z: along }),

@@ -1,9 +1,9 @@
+import { BASIL, PEPPER } from "@rechop/ui/iso/geometry";
+import { Blocks, Drum } from "@rechop/ui/iso/solids";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
 import type { Content } from "../content/model";
-import { BASIL, PEPPER } from "../iso/geometry";
-import { Blocks, Drum } from "../iso/solids";
 
 const BASIL_IN_STOCK = 216;
 const SPOTS = [

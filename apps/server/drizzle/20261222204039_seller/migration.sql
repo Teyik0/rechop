@@ -1,4 +1,4 @@
-CREATE TYPE "LegalForm" AS ENUM('EI', 'EURL', 'SARL', 'SASU', 'SAS', 'SA', 'SNC');--> statement-breakpoint
+CREATE TYPE "LegalForm" AS ENUM('EI', 'EURL', 'SARL', 'SASU', 'SAS', 'SA', 'SNC', 'EARL', 'GAEC', 'SCEA');--> statement-breakpoint
 CREATE TABLE "Seller" (
 	"organizationId" text PRIMARY KEY DEFAULT nullif(current_setting('app.organization_id', true), ''),
 	"legalName" text NOT NULL,

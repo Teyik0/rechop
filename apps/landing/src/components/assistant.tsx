@@ -1,11 +1,11 @@
+import { project, SAFFRON, translate } from "@rechop/ui/iso/geometry";
+import { Shop } from "@rechop/ui/iso/shop";
+import { Blocks } from "@rechop/ui/iso/solids";
+import { Truck, Warehouse } from "@rechop/ui/iso/warehouse";
 import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 
 import type { Content } from "../content/model";
-import { project, SAFFRON, translate } from "../iso/geometry";
-import { Shop } from "../iso/shop";
-import { Blocks } from "../iso/solids";
-import { Truck, Warehouse } from "../iso/warehouse";
 import { buttonStyles } from "./buttons";
 
 const HUB = { x: 0, y: 0, z: -6 };

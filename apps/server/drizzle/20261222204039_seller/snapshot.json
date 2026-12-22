@@ -109,7 +109,10 @@
           "SASU",
           "SAS",
           "SA",
-          "SNC"
+          "SNC",
+        "EARL",
+        "GAEC",
+        "SCEA"
         ],
         "entityType": "enums"
       }

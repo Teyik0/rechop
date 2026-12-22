@@ -4,7 +4,12 @@ import { t } from "../shared";
 import { LEGAL_FORMS } from "./constants";
 
 const line = (maxLength: number, error: string, description?: string) =>
-  t.String({ pattern: "\\S", maxLength, error, description });
+  t.String({
+    pattern: "^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$",
+    maxLength,
+    error,
+    description,
+  });
 
 const passesLuhn = (digits: string) =>
   [...digits].toReversed().reduce((sum, digit, index) => {
@@ -14,16 +19,22 @@ const passesLuhn = (digits: string) =>
     10 ===
   0;
 
+const vatKey = (digits: string) =>
+  String((12 + 3 * (Number(digits) % 97)) % 97).padStart(2, "0");
+
+const NO_SIREN =
+  "This SIREN does not exist: check its 9 digits, without spaces.";
+
 const sirenDigits = t.String({
   pattern: "^\\d{9}$",
   description: "The SIREN of the business: 9 digits, without spaces.",
-  error: "Check the SIREN: its 9 digits, without spaces.",
+  error: NO_SIREN,
 });
 
 export const siren = t.Refine(
   sirenDigits,
   (digits: string) => Number(digits) > 0 && passesLuhn(digits),
-  () => "This SIREN does not exist: check its 9 digits.",
+  () => NO_SIREN,
 );
 
 export const address = t.ObjectClosed(
@@ -85,7 +96,7 @@ const identity = {
   }),
   vatNumber: t.Nullable(
     t.String({
-      pattern: "^FR[0-9A-Z]{2}\\d{9}$",
+      pattern: "^FR\\d{11}$",
       description:
         "The French VAT number, required for a business that charges VAT.",
       error: "Enter a French VAT number, such as FR40303265045.",
@@ -98,7 +109,8 @@ const identity = {
     error: "Enter an email address.",
   }),
   phone: t.String({
-    pattern: "^\\+?[0-9 ().-]{6,30}$",
+    pattern: "^\\+?(?:[ ().-]*\\d){6,15}$",
+    maxLength: 30,
     error: "Enter a phone number.",
   }),
   publisher: line(
@@ -139,7 +151,7 @@ const problemOf = ({
   if (!(vatExempt || vatNumber)) {
     return "A business that charges VAT needs its VAT number.";
   }
-  return vatNumber && !vatNumber.endsWith(number)
+  return vatNumber && vatNumber !== `FR${vatKey(number)}${number}`
     ? "This VAT number is not the one of this SIREN."
     : "";
 };
