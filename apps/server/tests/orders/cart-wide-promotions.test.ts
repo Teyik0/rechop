@@ -125,6 +125,9 @@ describe.concurrent("Cart-wide promotions", () => {
         amount_off: 1800,
         name: expect.stringMatching(BOTH_PROMOTIONS),
       }),
+      expect.objectContaining({
+        stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
+      }),
     );
     await expectNoDrift(testDb);
   });

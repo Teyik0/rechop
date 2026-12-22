@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 
@@ -17,6 +16,7 @@ import {
   LOCALE,
   mockStripe,
   payOrder,
+  refundEvent,
   shippingAddress,
   stockOf,
 } from "../utils/helper";
@@ -63,9 +63,10 @@ describe.concurrent("order refunds", () => {
       status: "REFUNDED",
       closedAt: expect.any(Date),
     });
-    expect(stripe.refund).toHaveBeenCalledWith({
-      payment_intent: paymentIntentId,
-    });
+    expect(stripe.refund).toHaveBeenCalledWith(
+      { payment_intent: paymentIntentId },
+      { stripeAccount: `acct_test_${testDb.shopOrganizationId}` },
+    );
     expect(await stockOf(testDb, variant.id)).toBe(10);
     expect(stale).toEqual([]);
   });
@@ -121,8 +122,8 @@ describe.concurrent("order refunds", () => {
     const [first, second, ...webhooks] = await Promise.all([
       refund(order.id),
       refund(order.id),
-      orderService.handleOrderRefunded(paymentIntentId),
-      orderService.handleOrderRefunded(paymentIntentId),
+      refundEvent(order, paymentIntentId),
+      refundEvent(order, paymentIntentId),
     ]);
     for (const { data, error } of [first, second]) {
       expect(data ?? error).toMatchObject(
@@ -132,7 +133,7 @@ describe.concurrent("order refunds", () => {
       );
     }
     for (const result of webhooks) {
-      expect(result).toMatchObject({ id: order.id, status: "REFUNDED" });
+      expect(result.status).toBe(200);
     }
     expect(
       await testDb.db.query.order.findFirst({ where: { id: order.id } }),
@@ -152,7 +153,7 @@ describe.concurrent("order refunds", () => {
     stripe.refundOutcomes.set(paymentIntentId, outcome);
     const { error } = await refund(order.id);
     expect(error).toMatchObject({
-      status: 502,
+      status: 503,
       value: { code: "REFUND_FAILED" },
     });
     expect(
@@ -207,15 +208,16 @@ describe.concurrent("order refunds", () => {
       status: 409,
       value: { code: "NO_PAYMENT_TO_REFUND" },
     });
-    expect(stripe.refund).not.toHaveBeenCalledWith({
-      payment_intent: paymentIntentId,
-    });
+    expect(stripe.refund).not.toHaveBeenCalledWith(
+      { payment_intent: paymentIntentId },
+      expect.anything(),
+    );
   });
 
-  test("returns ORDER_NOT_FOUND for an unknown payment", async () => {
-    expect(
-      await orderService.handleOrderRefunded(`pi_${crypto.randomUUID()}`),
-    ).toMatchObject({ status: 404, code: "ORDER_NOT_FOUND" });
+  test("makes Stripe retry the refund of an unknown payment", async () => {
+    const { order } = await paidOrder();
+    const response = await refundEvent(order, `pi_${crypto.randomUUID()}`);
+    expect(response.status).toBe(500);
   });
 });
 

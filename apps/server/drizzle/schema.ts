@@ -27,6 +27,7 @@ import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import { MAX_LOCATION_NAME } from "../src/modules/locations/constants";
 import type { orderResult } from "../src/modules/orders/model";
+import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import type { COUNTRIES } from "../src/modules/stores/constants";
 import {
@@ -168,6 +169,10 @@ export const stockState = pgEnum("StockState", ["out", "low", "in"]);
 export const currency = pgEnum("Currency", CURRENCIES);
 export const assortment = pgEnum("Assortment", ASSORTMENTS);
 export const memberRole = pgEnum("MemberRole", ["owner", "member"]);
+export const paymentAccountStatus = pgEnum(
+  "PaymentAccountStatus",
+  PAYMENT_ACCOUNT_STATUSES,
+);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -435,6 +440,31 @@ export const imageDeletionTable = pgTable(
   (table) => [index("ImageDeletion_notBefore_idx").on(table.notBefore)],
 );
 
+export const paymentAccountTable = pgTable(
+  "PaymentAccount",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    stripeAccountId: text().notNull(),
+    status: paymentAccountStatus().default("ACTION_REQUIRED").notNull(),
+    dueBy: timestamp({ precision: 3, withTimezone: true }),
+    reads: integer().default(0).notNull(),
+    syncedRead: integer().default(0).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    organizationReference(table, "PaymentAccount"),
+    uniqueIndex("PaymentAccount_organizationId_key").on(table.organizationId),
+    uniqueIndex("PaymentAccount_stripeAccountId_key").on(table.stripeAccountId),
+    uniqueIndex("PaymentAccount_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    tenantRows(table),
+  ],
+);
+
 export const orderTable = pgTable(
   "Order",
   {
@@ -463,6 +493,8 @@ export const orderTable = pgTable(
     discountCode: text(),
     discountAmount: integer().default(0).notNull(),
     stripeCouponId: text(),
+    paymentAccountId: uuid().notNull(),
+    applicationFeeAmount: integer().notNull(),
   },
   (table) => [
     foreignKey({
@@ -486,6 +518,25 @@ export const orderTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
+    foreignKey({
+      columns: [table.paymentAccountId, table.organizationId],
+      foreignColumns: [
+        paymentAccountTable.id,
+        paymentAccountTable.organizationId,
+      ],
+      name: "Order_paymentAccountId_fkey",
+    }).onDelete("restrict"),
+    index("Order_paymentAccountId_status_idx").on(
+      table.paymentAccountId,
+      table.status,
+    ),
+    check(
+      "Order_applicationFee_check",
+      sql`${table.applicationFeeAmount} between 0 and ${table.totalAmount}`,
+    ),
+    uniqueIndex("Order_storeId_customerId_pending_key")
+      .on(table.storeId, table.customerId)
+      .where(sql`${table.status} = 'PENDING'`),
     index("Order_discountCodeId_idx").on(table.discountCodeId),
     uniqueIndex("Order_id_organizationId_key").on(
       table.id,
@@ -1436,7 +1487,6 @@ export const userTable = pgTable(
     banned: boolean(),
     banReason: text(),
     banExpires: timestamp({ precision: 3, withTimezone: true }),
-    stripeCustomerId: text(),
     twoFactorEnabled: boolean().default(false).notNull(),
     lastLoginMethod: text(),
   },
@@ -1444,10 +1494,6 @@ export const userTable = pgTable(
     uniqueIndex("user_email_key").using("btree", table.email.asc().nullsLast()),
     index("user_email_trgm_idx").using("gin", table.email.op("gin_trgm_ops")),
     index("user_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
-    uniqueIndex("user_stripeCustomerId_key").using(
-      "btree",
-      table.stripeCustomerId.asc().nullsLast(),
-    ),
   ],
 );
 

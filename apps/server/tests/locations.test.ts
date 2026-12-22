@@ -13,7 +13,7 @@ import { MAX_LOCATIONS } from "@rechop/server/modules/locations/constants";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -21,7 +21,6 @@ import {
   locationTable,
   orderItemInventoryTable,
   orderItemTable,
-  orderTable,
   stockPoolTable,
   storeTable,
 } from "../drizzle/schema";
@@ -190,10 +189,19 @@ const openShop = async (
     cookie: customer ?? (await createSessionCookie(testDb, "customer")),
     [PUBLIC_ORIGIN_HEADER]: originOf(host),
   };
+  const newcomer = async () =>
+    await shopperAt(
+      {
+        cookie: await createSessionCookie(testDb, "customer"),
+        [PUBLIC_ORIGIN_HEADER]: originOf(host),
+      },
+      store.id,
+    );
   return {
     id: store.id,
     stockPoolId: store.stockPoolId,
     shop: anyone.stores({ storeId: store.id }),
+    newcomer,
     ...(await shopperAt(headers, store.id)),
   };
 };
@@ -231,10 +239,13 @@ const transfer = (
   quantity: number,
 ) => inventories({ id: inventoryId }).transfers.post({ from, to, quantity });
 
-const buyAll = (
-  { order }: Shop,
+const buyAll = async (
+  { newcomer }: Shop,
   items: { quantity: number; variantId: string }[],
-) => order({ items, shippingAddress, locale: LOCALE });
+) => {
+  const { order } = await newcomer();
+  return await order({ items, shippingAddress, locale: LOCALE });
+};
 
 const buy = (shop: Shop, variantId: string, quantity: number) =>
   buyAll(shop, [{ variantId, quantity }]);
@@ -1327,14 +1338,14 @@ describe.concurrent("Stock locations", () => {
       return data.lines.map(({ issue, available }) => ({ issue, available }));
     };
     await Promise.all([fill(store), fill(neighbour)]);
-    const { data: left } = await buy(store, packVariant.id, 2);
+    const packOrder = {
+      items: [{ variantId: packVariant.id, quantity: 2 }],
+      shippingAddress,
+      locale: LOCALE,
+    };
+    const { data: left } = await store.order(packOrder);
     expectDefined(left);
     const short = [{ issue: "INSUFFICIENT_STOCK" as const, available: 0 }];
-    expect(await issueIn(store)).toEqual(short);
-    await testDb.db
-      .update(orderTable)
-      .set({ createdAt: sql`now() - interval '1 minute'` })
-      .where(eq(orderTable.id, left.order.id));
     expect(await issueIn(store)).toEqual([{ issue: null, available: null }]);
     expect(await issueIn(neighbour)).toEqual(short);
 
@@ -1344,7 +1355,7 @@ describe.concurrent("Stock locations", () => {
     expect(await issueIn(store)).toEqual(short);
     expect((await move(pool.id)).error).toBeNull();
 
-    expect((await buy(store, packVariant.id, 2)).status).toBe(201);
+    expect((await store.order(packOrder)).status).toBe(201);
     await expectNoDrift(testDb);
   });
 

@@ -5,7 +5,6 @@ import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
 import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
 import { eq, inArray } from "drizzle-orm";
@@ -30,12 +29,13 @@ import {
   expectDefined,
   expectNoDrift,
   expectSingle,
+  expireOrder,
   file,
   LOCALE,
   mockStripe,
   mockUtapi,
+  payOrder,
   randomLowerString,
-  sessionOf,
   shippingAddress,
   translated,
 } from "./utils/helper";
@@ -893,10 +893,7 @@ describe.concurrent("Inventory routes", () => {
     expect(reserved.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
     const { order } = checkout;
-    await orderService.cancelPending(
-      await sessionOf(testDb, order.id),
-      order.id,
-    );
+    await expireOrder(order);
     expect((await one.get()).data?.quantity).toBe(10);
     await productsApi.products({ id: variant.productId }).delete();
     expect((await one.delete()).status).toBe(200);
@@ -915,12 +912,7 @@ describe.concurrent("Inventory routes", () => {
     });
     expectDefined(checkout);
     const { order } = checkout;
-    await orderService.handleOrderPaid(
-      await sessionOf(testDb, order.id),
-      order.id,
-      null,
-      order.totalAmount,
-    );
+    await payOrder(order, { payment_intent: null });
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
     const prepared = await ordersApi

@@ -80,7 +80,11 @@ jobs:
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }} # reaches production: only before the packages are installed
         run: |
-          neon() { curl -sSf -H "Authorization: Bearer $NEON_API_KEY" -H 'Content-Type: application/json' "$@"; }
+          neon() {
+            local body
+            body=$(curl -sS --fail-with-body -H "Authorization: Bearer $NEON_API_KEY" -H 'Content-Type: application/json' "$@") || { echo "Neon: $body" >&2; return 1; }
+            printf '%s\n' "$body"
+          }
           drop() {
             neon "$NEON_API/branches" | jq -r --arg n "$STAGE" '.branches[] | select(.name == $n) | .id' \
               | xargs -r -I{} curl -sSf -X DELETE -H "Authorization: Bearer $NEON_API_KEY" "$NEON_API/branches/{}" > /dev/null
@@ -145,6 +149,16 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "spice-world-$STAGE.$DOMAIN"
 
+      # Its own Connect endpoint, so the preview gets the events of every merchant but acts only on its own sessions.
+      - name: Open the Stripe webhook
+        working-directory: apps/server
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          secret=$(bun load/stripe-webhook.ts "https://dashboard-$STAGE.$DOMAIN/api/stripe/webhook")
+          echo "::add-mask::$secret"
+          echo "PR_STRIPE_CONNECT_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV"
+
       - name: Pack the release
         run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
@@ -164,7 +178,7 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_CONNECT_WEBHOOK_SECRET: ${{ env.PR_STRIPE_CONNECT_WEBHOOK_SECRET }}
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
 
       - uses: ./.github/actions/server
@@ -198,6 +212,21 @@ jobs:
         env: *server
         with:
           command: down ${{ env.STAGE }}
+
+      - uses: oven-sh/setup-bun@v2
+        if: always()
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+        if: always()
+
+      - name: Close the Stripe webhook
+        if: always()
+        working-directory: apps/server
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: bun load/stripe-webhook.ts --remove "https://dashboard-$STAGE.$DOMAIN/api/stripe/webhook"
 
       - name: Delete PR database
         if: always()

@@ -52,7 +52,12 @@ const addressForm = (locale: Locale, shipped: country) =>
     }),
   );
 
-const NOT_CART = ["ADDRESS_NOT_FOUND", "STRIPE_UNAVAILABLE"];
+const NOT_CART = [
+  "ADDRESS_NOT_FOUND",
+  "STRIPE_UNAVAILABLE",
+  "PAYMENTS_NOT_READY",
+  "CHECKOUT_IN_PROGRESS",
+];
 
 const WITH_REGION = new Set<country>([
   "AR",

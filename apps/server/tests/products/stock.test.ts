@@ -4,7 +4,6 @@ import { treaty } from "@elysia/eden";
 import { MAX_STOCK } from "@rechop/server/modules/inventories/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
 import {
   refreshListing,
@@ -26,7 +25,13 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
-import { priced, priceOf, spiceWorldStoreId, testDb } from "../setup";
+import {
+  priced,
+  priceOf,
+  spiceWorldPaymentAccountId,
+  spiceWorldStoreId,
+  testDb,
+} from "../setup";
 import { listingDrift, usageDrift } from "../utils/drift";
 import {
   createLinkedVariant,
@@ -37,6 +42,7 @@ import {
   expectDefined,
   expectNoDrift,
   expectSingle,
+  expireOrder,
   file,
   holdStock,
   inLocale,
@@ -164,6 +170,8 @@ const orderOf = async (
     const storeId = await merchantStoreId(tx);
     await tx.insert(orderTable).values({
       id: orderId,
+      paymentAccountId: spiceWorldPaymentAccountId,
+      applicationFeeAmount: 0,
       storeId,
       number: await nextOrderNumber(tx, storeId),
       customerId: await testCustomer(tx, userId),
@@ -1302,7 +1310,7 @@ describe.concurrent("Product stock", () => {
         where: { id: orderId },
       });
       expectDefined(order);
-      await orderService.cancelPending(order.stripeSessionId, orderId);
+      await expireOrder(order);
       const { status } = await api.products({ id: product.id }).delete();
       expect(status).toBe(200);
     });

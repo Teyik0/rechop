@@ -2,35 +2,17 @@ import { addressValidation } from "@rechop/server/lib/address-validation";
 import type { Purge } from "@rechop/server/lib/cdn";
 import { purge } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
-import {
-  catchConstraints,
-  orderTenant,
-  paymentTenant,
-  SNAPSHOT,
-  withTenant,
-} from "@rechop/server/lib/db";
+import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gte,
-  inArray,
-  lt,
-  or,
-  sql,
-} from "drizzle-orm";
-import { QueryBuilder } from "drizzle-orm/pg-core";
+import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
+import type Stripe from "stripe";
 
 import {
   discountCodeTable,
-  discountTable,
-  orderDiscountTable,
   orderTable,
+  paymentAccountTable,
   productVariantTable,
   storeTable,
 } from "../../../drizzle/schema";
@@ -44,6 +26,16 @@ import { availableLocale } from "../locales/helpers/queries";
 import type { languageCode } from "../locales/model";
 import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
+import {
+  PaymentAccountDisconnected,
+  PaymentsNotReady,
+} from "../payments/errors";
+import type { Payee } from "../payments/helpers/account";
+import {
+  orderAccount,
+  ownAccount,
+  stillActive,
+} from "../payments/helpers/account";
 import type { StorePricing } from "../price-lists/model";
 import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
@@ -55,6 +47,7 @@ import { CHECKOUT_HOLD_MS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
   AddressUnconfirmed,
+  CheckoutInProgress,
   ChoiceOutOfStock,
   NoPaymentToRefund,
   OrderAlreadyPaid,
@@ -87,11 +80,15 @@ import {
 import { couponName, moveUses } from "./helpers/discounts";
 import {
   heldBy,
+  heldOrders,
   lockReplaced,
+  overlapping,
   releaseReplaced,
   replaceable,
   stockIn,
+  unlessOverlapped,
 } from "./helpers/holds";
+import type { CheckoutStart, Holder } from "./helpers/holds";
 import { moveParcel } from "./helpers/move";
 import { nextOrderNumber } from "./helpers/number";
 import {
@@ -100,10 +97,12 @@ import {
   sendShipped,
 } from "./helpers/order-emails";
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
+import { accountOf, applicationFeeOf, pendingOf } from "./helpers/payee";
 import {
   find,
   findMany,
   forShopper,
+  insertGiven,
   listConditions,
   listFilter,
   now,
@@ -146,6 +145,7 @@ export const orderService = {
     discountCode,
     origin,
     expected,
+    start,
   }: Pick<OrderModel.checkoutBody, "addressConfirmed" | "expected"> & {
     discountCode?: string;
     email: string;
@@ -158,17 +158,29 @@ export const orderService = {
     storeId: string;
     customerId: string;
     userId: string;
+    start: CheckoutStart;
   }) {
-    const unavailable = await withTenant(
+    const account = await withTenant(
       organizationId,
-      async (tx) =>
-        (await availableLocale(tx, locale)) ??
-        (await countryRefusal(tx, storeId, shippingAddress)),
+      async (tx) => {
+        const refused =
+          (await availableLocale(tx, locale)) ??
+          (await countryRefusal(tx, storeId, shippingAddress));
+        if (refused) {
+          return refused;
+        }
+        const own = await ownAccount(tx);
+        if (own?.status !== "ACTIVE") {
+          return new PaymentsNotReady();
+        }
+        return own;
+      },
       SNAPSHOT,
     );
-    if (unavailable) {
-      return unavailable;
+    if (account instanceof Error) {
+      return account;
     }
+    const onAccount = { stripeAccount: account.stripeAccountId };
     const verdict = await addressValidation.check(shippingAddress);
     if (verdict === "FIX") {
       return new AddressNotFound();
@@ -207,7 +219,11 @@ export const orderService = {
           if (pricing instanceof Error) {
             return pricing;
           }
-          const offers = await readCode(tx, pricing, replaceable(customerId));
+          const offers = await readCode(
+            tx,
+            pricing,
+            replaceable({ customerId, storeId }),
+          );
           if (offers instanceof Error) {
             return offers;
           }
@@ -239,11 +255,9 @@ export const orderService = {
       }
       return quoted;
     };
-    if (discountCode) {
-      const limited = await limitAttempts(userId, ip);
-      if (limited) {
-        return limited;
-      }
+    const limited = discountCode && (await limitAttempts(userId, ip));
+    if (limited) {
+      return limited;
     }
     let quote = await quoteCart();
     if (
@@ -266,7 +280,11 @@ export const orderService = {
     }
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
+    const applicationFeeAmount = applicationFeeOf(quote.totalAmount);
     const checkout = await createStripeCheckout({
+      ...onAccount,
+      orderId,
+      applicationFeeAmount,
       items: stripeItems(
         quote,
         await withTenant(
@@ -279,7 +297,6 @@ export const orderService = {
         ),
         locale,
       ),
-      metadata: { orderId },
       email,
       expiresAt,
       origin,
@@ -296,20 +313,22 @@ export const orderService = {
     let replacedCoupons: string[] = [];
     let placed = false;
     try {
-      const closed = await this.closeHolds(organizationId, customerId, {
-        storeId,
-        discountCode,
-        automaticIds: quote.promotions.flatMap((promotion) =>
-          promotion.code === null && promotion.status === "applied"
-            ? [promotion.discountId]
-            : [],
-        ),
-      });
+      const { closed, inProgress } = await this.closeHolds(
+        organizationId,
+        { customerId, storeId },
+        start,
+      );
+      if (inProgress) {
+        return new CheckoutInProgress();
+      }
       const result = await settle(() =>
         catchConstraints(
-          [DiscountExhausted, DiscountHeld],
+          [CheckoutInProgress, DiscountExhausted, DiscountHeld],
           withTenant(organizationId, async (tx) => {
             const replaced = await lockReplaced(tx, closed);
+            if (!(await stillActive(tx, account.id))) {
+              return new PaymentsNotReady();
+            }
             const pricing = await shippedPricing(
               tx,
               storeId,
@@ -345,11 +364,11 @@ export const orderService = {
             await lockPicked(tx, pickedProducts(seen.plans), {
               memberships: false,
             });
-            const offers = await readCode(
+            const offers = await unlessOverlapped(
               tx,
-              pricing,
-              replaced.releasing,
-              true,
+              { customerId, storeId },
+              start,
+              () => readCode(tx, pricing, replaced.releasing, true),
             );
             if (offers instanceof Error) {
               return offers;
@@ -396,6 +415,7 @@ export const orderService = {
               customerId,
               locale,
               currency: pricing.currency,
+              paymentAccountId: account.id,
               stripeSessionId: checkout.id,
               expiresAt,
               subtotalAmount: cart.subtotalAmount,
@@ -405,22 +425,10 @@ export const orderService = {
               discountCode: cart.code?.code,
               stripeCouponId: checkout.couponId,
               totalAmount: cart.totalAmount,
+              applicationFeeAmount,
               shippingAddress,
             });
-            const given = cart.promotions.filter(
-              (promotion) => promotion.status === "applied",
-            );
-            if (given.length) {
-              await tx.insert(orderDiscountTable).values(
-                given.map(({ discountId, name, amount, shippingAmount }) => ({
-                  orderId,
-                  discountId,
-                  name,
-                  amount,
-                  shippingAmount,
-                })),
-              );
-            }
+            await insertGiven(tx, orderId, cart.promotions);
             await insertOrderRows(tx, {
               ...rows,
               ...splitParcels(
@@ -436,10 +444,19 @@ export const orderService = {
       );
       placed = !(result instanceof Error);
       if (result instanceof Error) {
-        return result;
+        return await this.namingOverlap(
+          result,
+          organizationId,
+          { customerId, storeId },
+          start,
+        );
       }
       await purge(organizationId, restocked);
-      await Promise.all(replacedCoupons.map(deleteStripeCoupon));
+      await Promise.all(
+        replacedCoupons.map((couponId) =>
+          deleteStripeCoupon(couponId, onAccount),
+        ),
+      );
       return status("Created", {
         order: forShopper(
           (await findOwnOrder(organizationId, {
@@ -450,98 +467,119 @@ export const orderService = {
       });
     } finally {
       if (!placed) {
-        await expireUnused(checkout.id);
+        await expireUnused(checkout.id, onAccount);
         if (checkout.couponId) {
-          await deleteStripeCoupon(checkout.couponId);
+          await deleteStripeCoupon(checkout.couponId, onAccount);
         }
       }
     }
   },
 
-  async closeHolds(
+  async overlapped(
     organizationId: string,
-    customerId: string,
-    {
-      storeId,
-      discountCode,
-      automaticIds,
-    }: { storeId: string; discountCode?: string; automaticIds: string[] },
+    holder: Holder,
+    start: CheckoutStart,
   ) {
-    const ofCode = discountCode
-      ? inArray(
-          orderTable.discountCodeId,
-          new QueryBuilder()
-            .select({ id: discountCodeTable.id })
-            .from(discountCodeTable)
-            .innerJoin(
-              discountTable,
-              eq(discountTable.id, discountCodeTable.discountId),
-            )
-            .where(
-              or(
-                eq(discountCodeTable.code, discountCode),
-                and(
-                  eq(discountTable.oncePerCustomer, true),
-                  inArray(
-                    discountCodeTable.discountId,
-                    new QueryBuilder()
-                      .select({ id: discountCodeTable.discountId })
-                      .from(discountCodeTable)
-                      .where(eq(discountCodeTable.code, discountCode)),
-                  ),
-                ),
-              ),
-            ),
-        )
-      : undefined;
-    const ofAutomatic = automaticIds.length
-      ? inArray(
-          orderTable.id,
-          new QueryBuilder()
-            .select({ id: orderDiscountTable.orderId })
-            .from(orderDiscountTable)
-            .innerJoin(
-              discountTable,
-              eq(discountTable.id, orderDiscountTable.discountId),
-            )
-            .where(
-              and(
-                inArray(discountTable.id, automaticIds),
-                eq(discountTable.automatic, true),
-                eq(discountTable.oncePerCustomer, true),
-              ),
-            ),
-        )
-      : undefined;
-    const held = await withTenant(organizationId, (tx) =>
-      tx
-        .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
-        .from(orderTable)
-        .where(
-          and(
-            replaceable(customerId),
-            or(eq(orderTable.storeId, storeId), ofCode, ofAutomatic),
-          ),
-        ),
+    const newer = await withTenant(organizationId, (tx) =>
+      heldOrders(tx, overlapping(holder, start)),
     );
-    const closed = await Promise.all(
-      held.map(async ({ id, sessionId }) => {
+    await Promise.all(
+      newer.map(async ({ id, sessionId, status: reached, ...account }) => {
+        if (reached !== "PENDING") {
+          return;
+        }
+        const payee = { organizationId, ...account };
         try {
-          return (await closeStripeCheckout(sessionId)) ? [id] : [];
+          const session = await checkoutSession(sessionId, accountOf(payee));
+          await this.settlePaid(payee, id, session);
         } catch (error) {
-          log.warn({ message: "Held order not released", id, error });
-          return [];
+          log.warn({ message: "Overlapping order not settled", id, error });
         }
       }),
     );
-    return closed.flat();
+    return newer.length > 0;
+  },
+
+  async namingOverlap<Refusal extends Error>(
+    refusal: Refusal,
+    organizationId: string,
+    holder: Holder,
+    start: CheckoutStart,
+  ) {
+    return (await this.overlapped(organizationId, holder, start))
+      ? new CheckoutInProgress()
+      : refusal;
+  },
+
+  async closeHolds(
+    organizationId: string,
+    holder: Holder,
+    start: CheckoutStart,
+  ) {
+    if (await this.overlapped(organizationId, holder, start)) {
+      return { closed: [], inProgress: true };
+    }
+    const held = await withTenant(organizationId, (tx) =>
+      heldOrders(
+        tx,
+        sql`${replaceable(holder)} and ${inArray(orderTable.id, start.standing)}`,
+      ),
+    );
+    const outcomes = await Promise.all(
+      held.map(async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
+        const payee = { organizationId, paymentAccountId, stripeAccountId };
+        try {
+          if (await closeStripeCheckout(sessionId, accountOf(payee))) {
+            return { closed: [id], paid: false };
+          }
+          const session = await checkoutSession(sessionId, accountOf(payee));
+          return {
+            closed: [],
+            paid: await this.settlePaid(payee, id, session),
+          };
+        } catch (error) {
+          log.warn({ message: "Held order not released", id, error });
+          return { closed: [], paid: false };
+        }
+      }),
+    );
+    return {
+      closed: outcomes.flatMap(({ closed }) => closed),
+      inProgress: outcomes.some(({ paid }) => paid),
+    };
+  },
+
+  async settlePaid(payee: Payee, id: string, session: Stripe.Checkout.Session) {
+    if (session.status !== "complete" || session.payment_status === "unpaid") {
+      return false;
+    }
+    const paid = await this.handleOrderPaid(payee, {
+      id,
+      stripeSessionId: session.id,
+      stripePaymentIntentId:
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : null,
+      amountTotal: session.amount_total,
+    });
+    return !(paid instanceof Error);
   },
 
   async reconcileExpired(organizationId: string, discountCode?: string) {
     const stale = await withTenant(organizationId, (tx) =>
       tx
-        .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
+        .select({
+          id: orderTable.id,
+          sessionId: orderTable.stripeSessionId,
+          paymentAccountId: paymentAccountTable.id,
+          stripeAccountId: paymentAccountTable.stripeAccountId,
+          disconnected: sql<boolean>`${paymentAccountTable.status} = 'DISCONNECTED'`,
+        })
         .from(orderTable)
+        .innerJoin(
+          paymentAccountTable,
+          eq(paymentAccountTable.id, orderTable.paymentAccountId),
+        )
         .where(
           and(
             eq(orderTable.status, "PENDING"),
@@ -561,56 +599,65 @@ export const orderService = {
         .limit(STALE_BATCH),
     );
     await Promise.all(
-      stale.map(async ({ id, sessionId }) => {
-        try {
-          const session = await checkoutSession(sessionId);
-          if (
-            session.status === "complete" &&
-            session.payment_status !== "unpaid"
-          ) {
-            await this.handleOrderPaid(
-              sessionId,
-              id,
-              typeof session.payment_intent === "string"
-                ? session.payment_intent
-                : null,
-              session.amount_total,
-              organizationId,
-            );
+      stale.map(
+        async ({
+          id,
+          sessionId,
+          paymentAccountId,
+          stripeAccountId,
+          disconnected,
+        }) => {
+          const payee = { organizationId, paymentAccountId, stripeAccountId };
+          try {
+            if (disconnected) {
+              await this.cancelPending(
+                payee,
+                { id, stripeSessionId: sessionId },
+                { onStripe: false },
+              );
+              return;
+            }
+            const session = await checkoutSession(sessionId, accountOf(payee));
+            await this.settlePaid(payee, id, session);
+            if (session.status === "expired") {
+              await this.cancelPending(payee, {
+                id,
+                stripeSessionId: sessionId,
+              });
+            }
+          } catch (error) {
+            log.warn({ message: "Expired order not settled", id, error });
           }
-          if (session.status === "expired") {
-            await this.cancelPending(sessionId, id, organizationId);
-          }
-        } catch (error) {
-          log.warn({ message: "Expired order not settled", id, error });
-        }
-      }),
+        },
+      ),
     );
   },
 
   async handleOrderPaid(
-    stripeSessionId: string,
-    id: string,
-    stripePaymentIntentId: string | null,
-    amountTotal: number | null,
-    known?: string,
+    payee: Payee,
+    {
+      id,
+      stripeSessionId,
+      stripePaymentIntentId,
+      amountTotal,
+    }: {
+      amountTotal: number | null;
+      id: string;
+      stripePaymentIntentId: string | null;
+      stripeSessionId: string;
+    },
   ) {
     if (amountTotal === null) {
       return new PaymentAmountMissing();
     }
-    const organizationId = known ?? (await orderTenant(id));
-    if (!organizationId) {
-      return new OrderNotFound();
-    }
+    const { organizationId } = payee;
     const paid = await withTenant(organizationId, async (tx) => {
       const [order] = await tx
         .update(orderTable)
         .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
         .where(
           and(
-            eq(orderTable.id, id),
-            eq(orderTable.stripeSessionId, stripeSessionId),
-            eq(orderTable.status, "PENDING"),
+            pendingOf(payee, { id, stripeSessionId }),
             eq(orderTable.totalAmount, amountTotal),
           ),
         )
@@ -631,7 +678,7 @@ export const orderService = {
       paidAmount.record(amountTotal, { currency: paid.currency });
     }
     if (paid?.couponId) {
-      await deleteStripeCoupon(paid.couponId);
+      await deleteStripeCoupon(paid.couponId, accountOf(payee));
     }
     const order = await findOwnOrder(organizationId, { id, stripeSessionId });
     if (!order) {
@@ -644,33 +691,32 @@ export const orderService = {
       log.error({ message: "Paid amount differs from the order total", id });
       if (
         !stripePaymentIntentId ||
-        (await refundStripePayment(stripePaymentIntentId)) === "succeeded"
+        (await refundStripePayment(stripePaymentIntentId, accountOf(payee))) ===
+          "succeeded"
       ) {
-        await this.cancelPending(stripeSessionId, id, organizationId);
+        await this.cancelPending(payee, { id, stripeSessionId });
       }
       return new PaymentAmountMismatch();
+    }
+    if (order.status === "CANCELLED" && order.totalAmount === amountTotal) {
+      log.error({ message: "Payment received for a cancelled order", id });
     }
     return order;
   },
 
-  async cancelPending(stripeSessionId: string, id: string, known?: string) {
-    const organizationId = known ?? (await orderTenant(id));
-    if (!organizationId) {
-      return;
-    }
+  async cancelPending(
+    payee: Payee,
+    where: { id: string; stripeSessionId?: string },
+    { onStripe = true } = {},
+  ) {
+    const { organizationId } = payee;
     const { restocked, couponId } = await withTenant(
       organizationId,
       async (tx) => {
         const [cancelled] = await tx
           .update(orderTable)
           .set({ status: "CANCELLED", closedAt: now })
-          .where(
-            and(
-              eq(orderTable.id, id),
-              eq(orderTable.stripeSessionId, stripeSessionId),
-              eq(orderTable.status, "PENDING"),
-            ),
-          )
+          .where(pendingOf(payee, where))
           .returning({
             couponId: orderTable.stripeCouponId,
             codeId: orderTable.discountCodeId,
@@ -678,16 +724,33 @@ export const orderService = {
         if (!cancelled) {
           return { restocked: {}, couponId: null };
         }
-        const taken = await lockUnshipped(tx, id);
+        const taken = await lockUnshipped(tx, where.id);
         await moveUses(tx, cancelled.codeId, -1);
-        const released = await putBack(tx, id, taken, organizationId);
+        const released = await putBack(tx, where.id, taken, organizationId);
         return { restocked: released, couponId: cancelled.couponId };
       },
     );
     await purge(organizationId, restocked);
-    if (couponId) {
-      await deleteStripeCoupon(couponId);
+    if (couponId && onStripe) {
+      await deleteStripeCoupon(couponId, accountOf(payee));
     }
+  },
+
+  async cancelDisconnected(payee: Payee) {
+    const pending = await withTenant(
+      payee.organizationId,
+      (tx) =>
+        tx
+          .select({ id: orderTable.id })
+          .from(orderTable)
+          .where(pendingOf(payee, {})),
+      SNAPSHOT,
+    );
+    await Promise.all(
+      pending.map(({ id }) =>
+        this.cancelPending(payee, { id }, { onStripe: false }),
+      ),
+    );
   },
 
   async get({
@@ -955,11 +1018,35 @@ export const orderService = {
     if (refused) {
       return refused;
     }
+    const account = await withTenant(
+      organizationId,
+      (tx) => orderAccount(tx, id),
+      SNAPSHOT,
+    );
+    if (!account) {
+      return new OrderNotFound();
+    }
+    const payee = {
+      organizationId,
+      paymentAccountId: account.id,
+      stripeAccountId: account.stripeAccountId,
+    };
+    const disconnected = account.status === "DISCONNECTED";
+    if (disconnected && orderStatus !== "CANCELLED") {
+      return new PaymentAccountDisconnected();
+    }
     if (orderStatus === "CANCELLED") {
-      if (!(await closeStripeCheckout(current.stripeSessionId))) {
+      if (!(
+        disconnected ||
+        (await closeStripeCheckout(current.stripeSessionId, accountOf(payee)))
+      )) {
         return new OrderAlreadyPaid();
       }
-      await this.cancelPending(current.stripeSessionId, id, organizationId);
+      await this.cancelPending(
+        payee,
+        { id, stripeSessionId: current.stripeSessionId },
+        { onStripe: !disconnected },
+      );
       return (
         (await findOwnOrder(organizationId, { id })) ?? new OrderNotFound()
       );
@@ -968,12 +1055,12 @@ export const orderService = {
     if (!stripePaymentIntentId) {
       return new NoPaymentToRefund();
     }
-    const refund = await refundStripePayment(stripePaymentIntentId);
+    const refund = await refundStripePayment(
+      stripePaymentIntentId,
+      accountOf(payee),
+    );
     if (refund === "succeeded") {
-      return await this.handleOrderRefunded(
-        stripePaymentIntentId,
-        organizationId,
-      );
+      return await this.handleOrderRefunded(payee, stripePaymentIntentId);
     }
     return refund === "pending" || refund === "requires_action"
       ? new RefundPending()
@@ -1042,12 +1129,8 @@ export const orderService = {
     return moved.order;
   },
 
-  async handleOrderRefunded(stripePaymentIntentId: string, known?: string) {
-    const organizationId =
-      known ?? (await paymentTenant(stripePaymentIntentId));
-    if (!organizationId) {
-      return new OrderNotFound();
-    }
+  async handleOrderRefunded(payee: Payee, stripePaymentIntentId: string) {
+    const { organizationId } = payee;
     const { moved, ...restocked } = await withTenant(
       organizationId,
       async (tx) => {
@@ -1056,6 +1139,7 @@ export const orderService = {
           .set({ status: "REFUNDED", closedAt: now })
           .where(
             and(
+              eq(orderTable.paymentAccountId, payee.paymentAccountId),
               eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
               paidStatus,
             ),
