@@ -1,0 +1,25 @@
+apps/server/tests/tear/pack-cart.tear.ts
+  s_74db66a75b1859::t_0235d3edbf696b 112-113,313-317,319
+  s_74db66a75b1859::t_0ac6d93a1c80fe 331-332
+  s_74db66a75b1859::t_35c7dfda37926e 264,288,299
+apps/server/tests/tear/isolation.tear.ts
+  s_74db66a75b1859::t_456cd1b9929447 342
+  s_74db66a75b1859::t_0ac6d93a1c80fe 336-337
+  s_74db66a75b1859::t_12d49b6ef8167f 334-335,343
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3c3f66be0ba98dff6b436ca76cf90b03d0ea9b8",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
