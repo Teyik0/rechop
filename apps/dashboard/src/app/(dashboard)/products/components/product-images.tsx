@@ -288,7 +288,7 @@ export function ProductImages({
               <ImagePlusIcon className="size-5" />
               Add images
               <input
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 aria-invalid={invalid}
                 aria-label="Add images"
                 className="absolute inset-0 cursor-pointer opacity-0"
@@ -371,7 +371,7 @@ function ImageTile({
           >
             <RefreshCwIcon />
             <input
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               aria-label="Replace image"
               className="sr-only"
               onChange={(e) => {

@@ -19,39 +19,49 @@ import {
 import type { ImageSource } from "./shared";
 
 const PARALLEL_SOURCES = 4;
-const DOWNLOADS_MS = 45_000;
+const CONVERSIONS_MS = 45_000;
 
-async function convertSource(
-  { file, url }: ImageSource,
-  deadline: AbortSignal,
-) {
-  if (file) {
-    return await convertImage(file);
+async function convertFile(file: File, deadline: AbortSignal) {
+  if (deadline.aborted) {
+    return new UploadFailed();
   }
   try {
-    return await convertImage(await fetchPublicFile(url as string, deadline));
+    return await convertImage(file);
   } catch (error) {
-    console.error(
-      "Image download failed",
-      new URL(url as string).origin,
-      error,
-    );
-    return new ImageUrlUnreachable([url as string]);
+    if (isUnreadable(error)) {
+      return new InvalidImage(file.name);
+    }
+    throw error;
+  }
+}
+
+async function convertUrl(url: string, deadline: AbortSignal) {
+  try {
+    return await convertImage(await fetchPublicFile(url, deadline));
+  } catch (error) {
+    console.error("Image download failed", new URL(url).origin, error);
+    return new ImageUrlUnreachable([url]);
   }
 }
 
 async function convertAll(sources: ImageSource[]) {
-  const deadline = AbortSignal.timeout(DOWNLOADS_MS);
+  const deadline = AbortSignal.timeout(CONVERSIONS_MS);
   const converted = new Map<number, SizedImage>();
   const unreachable = new Set<string>();
   const queue = [...sources.entries()];
+  let failed: InvalidImage | UploadFailed | undefined;
   const work = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
-      const [index, source] = next;
+      const [index, { file, url }] = next;
       // biome-ignore lint/performance/noAwaitInLoops: each worker holds one image in memory at a time
-      const image = await convertSource(source, deadline);
+      const image = await (file
+        ? convertFile(file, deadline)
+        : convertUrl(url as string, deadline));
       if (image instanceof ImageUrlUnreachable) {
         unreachable.add(image.urls[0] as string);
+      } else if (image instanceof Error) {
+        failed ??= image;
+        queue.length = 0;
       } else {
         converted.set(index, image);
       }
@@ -61,10 +71,10 @@ async function convertAll(sources: ImageSource[]) {
     await Promise.all(Array.from({ length: PARALLEL_SOURCES }, work));
   } catch (error) {
     queue.length = 0;
-    if (isUnreadable(error)) {
-      return new InvalidImage();
-    }
     throw error;
+  }
+  if (failed) {
+    return failed;
   }
   return unreachable.size
     ? new ImageUrlUnreachable([...unreachable])

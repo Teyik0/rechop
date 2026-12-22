@@ -61,7 +61,7 @@ async function publicAddress(url: URL, signal: AbortSignal) {
   const addresses = isIP(host)
     ? [host]
     : await unlessAborted(network.resolve(host), signal);
-  const [address] = addresses;
+  const address = addresses.find((one) => isIP(one) === 4) ?? addresses[0];
   if (!(address && addresses.every(isPublic))) {
     throw new Error(`Not a public address: ${host}`);
   }
@@ -93,7 +93,7 @@ export async function fetchPublicFile(address: string, deadline: AbortSignal) {
     const response = await network.request(pinned, {
       decompress: false,
       headers: {
-        accept: "image/*",
+        accept: "image/webp,image/jpeg,image/png",
         "accept-encoding": "identity",
         host: url.host,
         "user-agent": "Mozilla/5.0 (compatible; Rechop; +https://rechop.app)",

@@ -99,6 +99,7 @@ const SIZES = ["thumb", "medium", "large"] as const;
 type ImageSize = keyof typeof IMAGE_SIZES;
 
 const MAX_PIXELS = 50_000_000;
+const MAX_SIDE = 20_000;
 const PARALLEL_UPLOADS = 8;
 const UPLOADS_MS = 40_000;
 
@@ -147,6 +148,11 @@ const admit = () => {
 
 export async function convertImage(source: Blob): Promise<SizedImage> {
   const { width, height } = await source.image().metadata();
+  if (Math.max(width, height) > MAX_SIDE) {
+    throw Object.assign(new Error("Image is too wide or too tall"), {
+      code: "ERR_IMAGE_TOO_MANY_PIXELS",
+    });
+  }
   const pixels = Math.min(width * height, MAX_PIXELS);
   const { promise, resolve: start } = Promise.withResolvers<void>();
   waiting.push({ pixels, start });

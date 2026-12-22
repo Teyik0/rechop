@@ -62,7 +62,7 @@ const refusal = (url: string) => ({
   status: 422,
   value: {
     code: "IMAGE_URL_UNREACHABLE",
-    detail: `Nothing was saved: no image could be read from ${url}. Each address must be public, start with https:// and return an image of up to 7 MB and 50 megapixels within 10 seconds, without signing in.`,
+    detail: `Nothing was saved: no image could be read from ${url}. Each address must be public, start with https:// and return a JPEG, PNG or WebP of up to 7 MB and 50 megapixels within 10 seconds, without signing in.`,
   },
 });
 
@@ -149,6 +149,17 @@ describe.concurrent("Images downloaded by address", () => {
       redirect: "manual",
       tls: { serverName: host },
     });
+  });
+
+  it("prefers the IPv4 address of a name that has both", async () => {
+    const host = named(["2606:2800:21f:cb07:6820:80da:af6b:8b2c", "8.8.4.4"]);
+    remote.answers.set(
+      `https://${host}/a.webp`,
+      () => new Response(Bun.file(photo)),
+    );
+    const { error } = await post({ url: `https://${host}/a.webp` });
+    expect(error).toBeNull();
+    expect(asked(host).map(([url]) => url.hostname)).toEqual(["8.8.4.4"]);
   });
 
   it("follows a redirect to a public address, and checks each step again", async () => {

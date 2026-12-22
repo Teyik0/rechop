@@ -66,16 +66,23 @@ const foundByTarget = (pages: FoundComponents[], locale: languageCode) =>
 const amountsOf = (entries: PackForm["variants"][number]["prices"] = []) =>
   Object.fromEntries(entries.map(({ storeId, amount }) => [storeId, amount]));
 
+const sameName =
+  (draft: VariantDraft) =>
+  ({ names }: PackForm["variants"][number]) =>
+    names.some(({ locale, name }) => draft.names[locale]?.trim() === name);
+
 const imagesFor = (
-  { names }: PackForm["variants"][number],
+  variants: PackForm["variants"],
   index: number,
   current: VariantDraft[],
-) =>
-  (
-    current.find((draft) =>
-      names.some(({ locale, name }) => draft.names[locale]?.trim() === name),
-    ) ?? current[index]
-  )?.images ?? [];
+) => {
+  const variant = variants[index] as PackForm["variants"][number];
+  const named = current.find((draft) => sameName(draft)(variant));
+  const inPlace = current[index];
+  const renamed =
+    inPlace && !variants.some(sameName(inPlace)) ? inPlace : undefined;
+  return (named ?? renamed)?.images ?? [];
+};
 
 const filledVariants = (
   variants: PackForm["variants"],
@@ -96,7 +103,7 @@ const filledVariants = (
         variant.names.map(({ locale, name }) => [locale, name]),
       ),
     ),
-    images: imagesFor(variant, index, current),
+    images: imagesFor(variants, index, current),
     prices: amountsOf(variant.prices),
     sku: variant.sku ?? "",
     slots: variant.slots.map(({ quantity, options }) => ({

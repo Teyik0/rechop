@@ -798,7 +798,7 @@ function CategoryImage({
           </>
         )}
         <input
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           aria-invalid={invalid}
           className="absolute inset-0 cursor-pointer opacity-0"
           id="file"

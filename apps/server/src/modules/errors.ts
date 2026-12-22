@@ -1,8 +1,11 @@
 import { HTTPError } from "elysia";
 
 export class InvalidImage extends HTTPError.id("INVALID_IMAGE", "Bad Request") {
-  override readonly detail =
-    "Image cannot be decoded: send a JPEG, PNG, WebP or AVIF of up to 50 megapixels";
+  constructor(name: string) {
+    super(
+      `${name} cannot be decoded: send a JPEG, PNG or WebP of up to 50 megapixels, 20,000 pixels a side at most`,
+    );
+  }
 }
 
 export class ImageUrlUnreachable extends HTTPError.id(
@@ -13,7 +16,7 @@ export class ImageUrlUnreachable extends HTTPError.id(
 
   constructor(urls: string[]) {
     super(
-      `Nothing was saved: no image could be read from ${urls.join(", ")}. Each address must be public, start with https:// and return an image of up to 7 MB and 50 megapixels within 10 seconds, without signing in.`,
+      `Nothing was saved: no image could be read from ${urls.join(", ")}. Each address must be public, start with https:// and return a JPEG, PNG or WebP of up to 7 MB and 50 megapixels within 10 seconds, without signing in.`,
     );
     this.urls = urls;
   }
