@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { stripeClient } from "@rechop/server/lib/stripe";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
-import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 
 import { priced, testDb } from "../setup";
 import {
@@ -22,7 +20,7 @@ import {
   named,
   randomLowerString,
   sentSlots,
-  sessionOf,
+  sessionEvent,
   shippingAddress,
   stockOf,
   translated,
@@ -40,38 +38,6 @@ const inventory = async (id: string) => {
   expectDefined(row);
   return { onHand: row.onHand, reserved: row.reserved };
 };
-
-const send = async (type: string, session: Record<string, unknown>) => {
-  const payload = JSON.stringify({
-    id: `evt_${crypto.randomUUID()}`,
-    object: "event",
-    type,
-    data: { object: { mode: "payment", ...session } },
-  });
-  const response = await authPlugin.auth.handler(
-    new Request("http://localhost:3000/api/auth/stripe/webhook", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "stripe-signature":
-          await stripeClient.webhooks.generateTestHeaderStringAsync({
-            payload,
-            secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
-          }),
-      },
-      body: payload,
-    }),
-  );
-  return response.status;
-};
-
-const paidSession = async (order: { id: string; totalAmount: number }) => ({
-  id: await sessionOf(testDb, order.id),
-  metadata: { orderId: order.id },
-  payment_status: "paid",
-  payment_intent: `pi_${order.id}`,
-  amount_total: order.totalAmount,
-});
 
 describe.concurrent("Checkout of a pack", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -309,9 +275,9 @@ describe.concurrent("Checkout of a pack", () => {
     const { b, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 3 }]);
     expect(await stockOf(testDb, b.id)).toBe(5);
-    expect(
-      await send("checkout.session.expired", await paidSession(order)),
-    ).toBe(200);
+    expect((await sessionEvent("checkout.session.expired", order)).status).toBe(
+      200,
+    );
     expect(await stockOf(testDb, b.id)).toBe(8);
     expect(await inventory(box.id)).toEqual({ onHand: 5, reserved: 0 });
     await expectNoDrift(testDb);
@@ -321,7 +287,7 @@ describe.concurrent("Checkout of a pack", () => {
     const { a, b, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 1 }]);
     expect(
-      await send("checkout.session.completed", await paidSession(order)),
+      (await sessionEvent("checkout.session.completed", order)).status,
     ).toBe(200);
     const [parcel] = order.fulfillments;
     expectDefined(parcel);

@@ -1,0 +1,842 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { originOf } from "@rechop/server/lib/hosts/origins";
+import { categoryRouter } from "@rechop/server/modules/categories";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { APPLICATION_FEE_BPS } from "@rechop/server/modules/orders/constants";
+import { paymentRouter } from "@rechop/server/modules/payments";
+import { productsRouter } from "@rechop/server/modules/products";
+import { eq, sql } from "drizzle-orm";
+
+import { customerTable, inventoryTable } from "../drizzle/schema";
+import { testDb } from "./setup";
+import {
+  createMember,
+  createMerchantOrder,
+  createSession,
+  createShop,
+  createShopper,
+  createTestOrder,
+  createTestUser,
+  createTestVariant,
+  enableTwoFactor,
+  expectDefined,
+  expectNoDrift,
+  expectSingle,
+  file,
+  LOCALE,
+  meetAtStripe,
+  mockStripe,
+  mockUtapi,
+  named,
+  openPayments,
+  ownStock,
+  payOrder,
+  randomLowerString,
+  runBlocked,
+  sendStripeEvent,
+  sessionOf,
+  shippingAddress,
+  stockOf,
+  stripeAccountOf,
+  translated,
+  waitFor,
+} from "./utils/helper";
+import { serveDomains } from "./utils/stores";
+
+await mockUtapi();
+const image = `${import.meta.dir}/public/cumin.webp`;
+const query = { query: { locale: LOCALE } };
+
+const MORE_THAN_THE_POOL = 25;
+
+const merchant = async () => {
+  const { cookie, organizationId } = await createMember(testDb);
+  return {
+    cookie,
+    organizationId,
+    payments: treaty(paymentRouter, { headers: { cookie } }),
+  };
+};
+
+const merchantProduct = async (cookie: string) => {
+  const headers = { headers: { cookie } };
+  const shop = await createShop(cookie);
+  const { data: category, error: refused } = await treaty(
+    categoryRouter,
+    headers,
+  ).categories.post({
+    translations: named(`épices ${randomLowerString(8)}`),
+    file: file(image),
+  });
+  expect(refused).toBeNull();
+  expectDefined(category);
+  const name = `cumin ${randomLowerString(8)}`;
+  const { data, error } = await treaty(productsRouter, headers).products.post({
+    translations: translated(name),
+    status: "PUBLISHED",
+    categoryId: category.id,
+    ...ownStock([
+      {
+        prices: [{ storeId: shop.id, amount: 500 }],
+        sku: crypto.randomUUID(),
+        inventory: { quantity: 1 },
+        attributeValueIds: [],
+      },
+    ]),
+    images: [{ position: 0, file: file(image) }],
+  });
+  expect(error).toBeNull();
+  expectSingle(data);
+  const [variant] = data.variants;
+  expectDefined(variant);
+  const host = `${shop.handle}.example.com`;
+  await serveDomains(testDb, shop.id, { add: [host] });
+  return { shop, origin: originOf(host), variantId: variant.id, name };
+};
+
+const joinTeam = async (organizationId: string, role: "owner" | "member") => {
+  const { auth } = await import("@rechop/server/plugins/auth.plugin");
+  const { userId, cookie } = await createSession(testDb, "customer");
+  await auth.api.addMember({ body: { userId, organizationId, role } });
+  await enableTwoFactor(testDb, userId);
+  await auth.api.setActiveOrganization({
+    body: { organizationId },
+    headers: new Headers({ cookie }),
+  });
+  return treaty(paymentRouter, { headers: { cookie } });
+};
+
+const accountRow = async (organizationId: string) =>
+  await testDb.db.query.paymentAccount.findFirst({
+    columns: { stripeAccountId: true, status: true },
+    where: { organizationId },
+  });
+
+describe.concurrent("Payment account", () => {
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+
+  beforeAll(async () => {
+    stripe = await mockStripe();
+  });
+
+  afterAll(() => {
+    stripe.restore();
+  });
+
+  test("is opened by an owner, in the country given, then onboarded on Stripe", async () => {
+    const { organizationId, payments } = await merchant();
+    const none = await payments["payment-account"].get();
+    expect(none.error?.value).toMatchObject({
+      code: "PAYMENT_ACCOUNT_NOT_FOUND",
+    });
+    const missing = await payments["payment-account"].link.post({});
+    expect(missing.status).toBe(422);
+    expect(missing.error?.value).toMatchObject({ code: "COUNTRY_REQUIRED" });
+
+    const { data, error } = await payments["payment-account"].link.post({
+      country: "FR",
+    });
+    expect(error).toBeNull();
+    const opened = await accountRow(organizationId);
+    expectDefined(opened);
+    expect(data).toEqual({
+      url: `https://connect.stripe.com/account_onboarding/${opened.stripeAccountId}`,
+    });
+    expect(stripe.openAccount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dashboard: "full",
+        identity: { country: "fr" },
+        defaults: {
+          responsibilities: {
+            fees_collector: "stripe",
+            losses_collector: "stripe",
+          },
+        },
+        metadata: { organizationId },
+      }),
+      {
+        idempotencyKey: expect.stringContaining(
+          `payment-account:${(await import("@rechop/server/lib/env")).deployment}:`,
+        ),
+        maxNetworkRetries: 5,
+      },
+    );
+    const toComplete = {
+      status: "ACTION_REQUIRED",
+      dueBy: new Date("2027-01-31T00:00:00.000Z"),
+    } as const;
+    expect((await payments["payment-account"].get()).data).toEqual(toComplete);
+    expect(
+      (await payments["payment-account"].get({ query: { refresh: true } }))
+        .data,
+    ).toEqual(toComplete);
+
+    stripe.cardPayments.set(opened.stripeAccountId, "active");
+    const updated = await sendStripeEvent({
+      type: "account.updated",
+      account: opened.stripeAccountId,
+      object: { object: "account", id: opened.stripeAccountId },
+    });
+    expect(updated.status).toBe(200);
+    expect(await accountRow(organizationId)).toMatchObject({
+      status: "ACTIVE",
+    });
+    expect((await payments["payment-account"].get()).data).toEqual({
+      status: "ACTIVE",
+      dueBy: null,
+    });
+    expect((await payments["payment-account"].link.post({})).data).toEqual({
+      url: `https://connect.stripe.com/account_dashboard/${opened.stripeAccountId}`,
+    });
+  });
+
+  test("a refused country is named, and another one then opens the account", async () => {
+    const { organizationId, payments } = await merchant();
+    const refused = await payments["payment-account"].link.post({
+      country: "KP",
+    });
+    expect(refused.error?.status).toBe(422);
+    expect(refused.error?.value).toMatchObject({
+      code: "COUNTRY_NOT_SUPPORTED",
+    });
+    expect(await accountRow(organizationId)).toBeUndefined();
+    const { error } = await payments["payment-account"].link.post({
+      country: "FR",
+    });
+    expect(error).toBeNull();
+    expect(await accountRow(organizationId)).toBeDefined();
+  });
+
+  test("a Stripe that does not answer is a 503, which keeps its code through Cloudflare, and opens nothing", async () => {
+    const { organizationId, payments } = await merchant();
+    stripe.downFor.add(organizationId);
+    const { error } = await payments["payment-account"].link.post({
+      country: "FR",
+    });
+    expect(error).toMatchObject({
+      status: 503,
+      value: { code: "STRIPE_ACCOUNT_UNAVAILABLE" },
+    });
+    expect(await accountRow(organizationId)).toBeUndefined();
+  });
+
+  test("a slow Stripe holds no connection: another merchant is served while its reads hang", async () => {
+    const [slow, other] = await Promise.all([merchant(), merchant()]);
+    const [slowAccount] = await Promise.all([
+      openPayments(testDb, slow),
+      openPayments(testDb, other),
+    ]);
+    const reads = stripe.readAccount.mock.calls.length;
+    expect((await slow.payments["payment-account"].get()).data).toMatchObject({
+      status: "ACTIVE",
+    });
+    expect(
+      stripe.readAccount.mock.calls
+        .slice(reads)
+        .filter(([id]) => id === slowAccount),
+    ).toEqual([]);
+
+    const hung = Promise.withResolvers<void>();
+    const allReading = Promise.withResolvers<void>();
+    let reading = 0;
+    stripe.afterReadAccount.set(slowAccount, () => {
+      reading += 1;
+      if (reading === MORE_THAN_THE_POOL) {
+        allReading.resolve();
+      }
+      return hung.promise;
+    });
+    const refreshes = Array.from({ length: MORE_THAN_THE_POOL }, () =>
+      slow.payments["payment-account"].get({ query: { refresh: true } }),
+    );
+    await allReading.promise;
+    const { data } = await other.payments["payment-account"].get({
+      query: { refresh: true },
+    });
+    expect(data).toMatchObject({ status: "ACTIVE" });
+    hung.resolve();
+    for (const { error } of await Promise.all(refreshes)) {
+      expect(error).toBeNull();
+    }
+  });
+
+  test("a state read earlier never overwrites one read later", async () => {
+    const owner = await merchant();
+    const stripeAccount = await openPayments(testDb, owner);
+    stripe.cardPayments.set(stripeAccount, "pending");
+    const held = Promise.withResolvers<void>();
+    const arrived = Promise.withResolvers<void>();
+    stripe.afterReadAccount.set(stripeAccount, () => {
+      stripe.afterReadAccount.delete(stripeAccount);
+      arrived.resolve();
+      return held.promise;
+    });
+    const early = owner.payments["payment-account"].get({
+      query: { refresh: true },
+    });
+    await arrived.promise;
+    stripe.cardPayments.set(stripeAccount, "rejected");
+    const late = await owner.payments["payment-account"].get({
+      query: { refresh: true },
+    });
+    expect(late.data).toMatchObject({ status: "REJECTED" });
+    held.resolve();
+    expect((await early).data).toMatchObject({ status: "REJECTED" });
+    expect(await accountRow(owner.organizationId)).toMatchObject({
+      status: "REJECTED",
+    });
+  });
+
+  test("refuses a member who is not an owner", async () => {
+    const { organizationId } = await merchant();
+    const member = await joinTeam(organizationId, "member");
+    const refused = await member["payment-account"].link.post({
+      country: "FR",
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.error?.value).toMatchObject({
+      code: "PAYMENT_ACCOUNT_OWNER_REQUIRED",
+    });
+    expect(await accountRow(organizationId)).toBeUndefined();
+  });
+
+  test("gives two owners opening it together one account", async () => {
+    const { organizationId, payments } = await merchant();
+    const second = await joinTeam(organizationId, "owner");
+    const both = await Promise.all([
+      payments["payment-account"].link.post({ country: "FR" }),
+      second["payment-account"].link.post({ country: "FR" }),
+    ]);
+    for (const { error } of both) {
+      expect(error).toBeNull();
+    }
+    expect(
+      await testDb.db.query.paymentAccount.findMany({
+        where: { organizationId },
+      }),
+    ).toHaveLength(1);
+  });
+
+  test("a store whose merchant cannot take payments refuses checkout, before any session or reservation", async () => {
+    const { cookie, payments } = await merchant();
+    const { shop, origin, variantId } = await merchantProduct(cookie);
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    const refuse = async () => {
+      const { error } = await buyer.order({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress,
+      });
+      expect(error?.status).toBe(409);
+      expect(error?.value).toMatchObject({ code: "PAYMENTS_NOT_READY" });
+    };
+    await refuse();
+    await payments["payment-account"].link.post({ country: "FR" });
+    await refuse();
+    expect(
+      await testDb.db.query.order.findMany({ where: { storeId: shop.id } }),
+    ).toEqual([]);
+    expect(await stockOf(testDb, variantId)).toBe(1);
+  });
+
+  test("a store collects on its merchant's account, with Rechop's fee", async () => {
+    const { cookie, organizationId } = await merchant();
+    const { shop, origin, variantId } = await merchantProduct(cookie);
+    const stripeAccount = await openPayments(testDb, {
+      cookie,
+      organizationId,
+    });
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    const { data, error } = await buyer.order({
+      items: [{ variantId, quantity: 1 }],
+      shippingAddress,
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    const { order } = data;
+    const fee = Math.round((order.totalAmount * APPLICATION_FEE_BPS) / 10_000);
+    expect(fee).toBe(Math.round(order.totalAmount * 0.02));
+    const sessionId = await sessionOf(testDb, order.id);
+    expect(stripe.sessionAccounts.get(sessionId)).toBe(stripeAccount);
+    const call = stripe.create.mock.calls.find(
+      ([params]) => params?.metadata?.orderId === order.id,
+    );
+    expectDefined(call);
+    expect(call[0]?.payment_intent_data).toMatchObject({
+      application_fee_amount: fee,
+      metadata: { orderId: order.id },
+    });
+    expect(call[1]).toEqual({
+      stripeAccount,
+      idempotencyKey: `checkout:${order.id}`,
+    });
+
+    await payOrder(order);
+    const admin = treaty(ordersRouter, { headers: { cookie } });
+    const { data: paid } = await admin.orders({ id: order.id }).get();
+    expect(paid).toMatchObject({ status: "PAID", applicationFeeAmount: fee });
+    const { data: refunded } = await admin
+      .orders({ id: order.id })
+      .status.patch({ status: "REFUNDED" });
+    expect(refunded).toMatchObject({
+      status: "REFUNDED",
+      applicationFeeAmount: fee,
+    });
+    expect(stripe.refund).toHaveBeenCalledWith(
+      { payment_intent: `pi_${order.id}` },
+      { stripeAccount },
+    );
+  });
+
+  test("a disconnected account cancels its unpaid orders and refuses refunds", async () => {
+    const { cookie, organizationId, payments } = await merchant();
+    const { variantId } = await merchantProduct(cookie);
+    const userId = await createTestUser(testDb);
+    const pending = await createMerchantOrder(testDb, {
+      organizationId,
+      userId,
+      variantId,
+    });
+    expect(await stockOf(testDb, variantId)).toBe(0);
+    const stripeAccount = await stripeAccountOf(testDb, pending.id);
+    const disconnected = await sendStripeEvent({
+      type: "account.application.deauthorized",
+      account: stripeAccount,
+      object: { object: "application", id: "ca_rechop" },
+    });
+    expect(disconnected.status).toBe(200);
+    expect(await accountRow(organizationId)).toMatchObject({
+      status: "DISCONNECTED",
+    });
+    const order = await testDb.db.query.order.findFirst({
+      columns: { status: true },
+      where: { id: pending.id },
+    });
+    expect(order).toEqual({ status: "CANCELLED" });
+    expect(await stockOf(testDb, variantId)).toBe(1);
+
+    stripe.cardPayments.set(stripeAccount, "active");
+    await sendStripeEvent({
+      type: "account.updated",
+      account: stripeAccount,
+      object: { object: "account", id: stripeAccount },
+    });
+    expect(await accountRow(organizationId)).toMatchObject({
+      status: "DISCONNECTED",
+    });
+    const late = await createMerchantOrder(testDb, {
+      organizationId,
+      userId: await createTestUser(testDb),
+      variantId,
+    });
+    expect(await stockOf(testDb, variantId)).toBe(0);
+    const admin = treaty(ordersRouter, { headers: { cookie } });
+    const { data: cancelled } = await admin
+      .orders({ id: late.id })
+      .status.patch({ status: "CANCELLED" });
+    expect(cancelled).toMatchObject({ status: "CANCELLED" });
+    expect(
+      stripe.expire.mock.calls.filter(([id]) => id === late.stripeSessionId),
+    ).toEqual([]);
+    expect(await stockOf(testDb, variantId)).toBe(1);
+    const link = await payments["payment-account"].link.post({});
+    expect(link.error?.value).toMatchObject({
+      code: "PAYMENT_ACCOUNT_DISCONNECTED",
+    });
+  });
+
+  test("an account disconnected while a checkout opens its Stripe page refuses that checkout", async () => {
+    const { cookie, organizationId } = await merchant();
+    const { shop, origin, variantId, name } = await merchantProduct(cookie);
+    const stripeAccount = await openPayments(testDb, {
+      cookie,
+      organizationId,
+    });
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    stripe.beforeCreate.set(name, async () => {
+      const { status } = await sendStripeEvent({
+        type: "account.application.deauthorized",
+        account: stripeAccount,
+        object: { object: "application", id: "ca_rechop" },
+      });
+      expect(status).toBe(200);
+    });
+    const { error } = await buyer.order({
+      items: [{ variantId, quantity: 1 }],
+      shippingAddress,
+    });
+    expect(error?.status).toBe(409);
+    expect(error?.value).toMatchObject({ code: "PAYMENTS_NOT_READY" });
+    expect(
+      await testDb.db.query.order.findMany({ where: { storeId: shop.id } }),
+    ).toEqual([]);
+    expect(await stockOf(testDb, variantId)).toBe(1);
+  });
+
+  test("an event sent from one merchant's account never touches another merchant's order", async () => {
+    const [ours, theirs] = await Promise.all([merchant(), merchant()]);
+    const { variantId } = await merchantProduct(ours.cookie);
+    const order = await createMerchantOrder(testDb, {
+      organizationId: ours.organizationId,
+      userId: await createTestUser(testDb),
+      variantId,
+    });
+    const { cookie: theirCookie, organizationId: theirId } = theirs;
+    const theirAccount = await openPayments(testDb, {
+      cookie: theirCookie,
+      organizationId: theirId,
+    });
+    const { deployment } = await import("@rechop/server/lib/env");
+    const replies = await Promise.all(
+      ["checkout.session.completed", "checkout.session.expired"].map((type) =>
+        sendStripeEvent({
+          type,
+          account: theirAccount,
+          object: {
+            mode: "payment",
+            id: order.stripeSessionId,
+            metadata: { orderId: order.id, deployment },
+            payment_status: "paid",
+            payment_intent: `pi_${order.id}`,
+            amount_total: order.totalAmount,
+          },
+        }),
+      ),
+    );
+    expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+    expect(
+      await testDb.db.query.order.findFirst({
+        columns: { status: true },
+        where: { id: order.id },
+      }),
+    ).toEqual({ status: "PENDING" });
+    expect(await stockOf(testDb, variantId)).toBe(0);
+    await sendStripeEvent({
+      type: "checkout.session.expired",
+      account: await stripeAccountOf(testDb, order.id),
+      object: {
+        mode: "payment",
+        id: order.stripeSessionId,
+        metadata: { orderId: order.id, deployment },
+      },
+    });
+  });
+});
+
+describe.concurrent("One unpaid order per customer and store", () => {
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+
+  beforeAll(async () => {
+    stripe = await mockStripe();
+  });
+
+  afterAll(() => {
+    stripe.restore();
+  });
+
+  const statusOf = async (id: string) =>
+    (
+      await testDb.db.query.order.findFirst({
+        columns: { status: true },
+        where: { id },
+      })
+    )?.status;
+
+  const filledShopper = async (variantId: string) => {
+    const shopper = await createShopper(testDb);
+    const { error } = await shopper.cart.patch(
+      { items: { add: [{ variantId, quantity: 1 }] } },
+      query,
+    );
+    expect(error).toBeNull();
+    return shopper;
+  };
+
+  test("a second checkout cancels the first and closes its Stripe page at once", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const first = await shopper.checkout.post({ shippingAddress }, query);
+    expectDefined(first.data);
+    const firstSession = await sessionOf(testDb, first.data.order.id);
+    const second = await shopper.checkout.post({ shippingAddress }, query);
+    expect(second.error).toBeNull();
+    expectDefined(second.data);
+    expect(await statusOf(first.data.order.id)).toBe("CANCELLED");
+    expect(stripe.statuses.get(firstSession)).toBe("expired");
+    expect(stripe.expire).toHaveBeenCalledWith(
+      firstSession,
+      {},
+      { stripeAccount: await stripeAccountOf(testDb, first.data.order.id) },
+    );
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
+  test("a checkout that overlaps another is refused, even when the other ends first, and leaves that one open", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const arrived = Promise.withResolvers<void>();
+    const firstDone = Promise.withResolvers<void>();
+    let calls = 0;
+    stripe.beforeCreate.set(variant.productName, () => {
+      calls += 1;
+      if (calls === 1) {
+        return arrived.promise;
+      }
+      arrived.resolve();
+      return firstDone.promise;
+    });
+    const replies = [
+      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ shippingAddress }, query),
+    ];
+    await Promise.race(replies);
+    firstDone.resolve();
+    const both = await Promise.all(replies);
+    const placed = both.flatMap(({ data }) => (data ? [data.order.id] : []));
+    expect(placed).toHaveLength(1);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await Promise.all(placed.map(statusOf))).toEqual(["PENDING"]);
+    const user = await testDb.db.query.user.findFirst({
+      columns: { email: true },
+      where: { id: shopper.userId },
+    });
+    expectDefined(user);
+    const sessions = await Promise.all(
+      stripe.create.mock.calls.flatMap(([params], index) =>
+        params?.customer_email === user.email
+          ? [
+              stripe.create.mock.results[index]?.value as Promise<{
+                id: string;
+              }>,
+            ]
+          : [],
+      ),
+    );
+    expect(sessions).toHaveLength(2);
+    const open = sessions.filter(
+      ({ id }) => stripe.statuses.get(id) === "open",
+    );
+    expect(open).toHaveLength(1);
+    const pending = await testDb.db.query.order.findMany({
+      columns: { stripeSessionId: true },
+      where: { status: "PENDING", customer: { userId: shopper.userId } },
+    });
+    expect(pending.map(({ stripeSessionId }) => stripeSessionId)).toEqual(
+      open.map(({ id }) => id),
+    );
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
+  test("of two checkouts for the last unit, the other is told one is open, not that stock is short", async () => {
+    const variant = await createTestVariant(testDb, { stock: 1 });
+    const shopper = await filledShopper(variant.id);
+    meetAtStripe(stripe.beforeCreate, variant.productName, 2);
+    const both = await Promise.all([
+      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ shippingAddress }, query),
+    ]);
+    expect(both.filter(({ data }) => data)).toHaveLength(1);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await stockOf(testDb, variant.id)).toBe(0);
+  });
+
+  test("a checkout refused because another was placed settles that one if it is already paid", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const arrived = Promise.withResolvers<void>();
+    const firstPaid = Promise.withResolvers<void>();
+    let calls = 0;
+    stripe.beforeCreate.set(variant.productName, () => {
+      calls += 1;
+      if (calls === 1) {
+        return arrived.promise;
+      }
+      arrived.resolve();
+      return firstPaid.promise;
+    });
+    const replies = [
+      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ shippingAddress }, query),
+    ];
+    const { data } = await Promise.race(replies);
+    expectDefined(data);
+    const session = await sessionOf(testDb, data.order.id);
+    stripe.statuses.set(session, "complete");
+    firstPaid.resolve();
+    const both = await Promise.all(replies);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await statusOf(data.order.id)).toBe("PAID");
+    expect(stripe.statuses.get(session)).toBe("complete");
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
+  test("a checkout is refused when the one it overlaps was already recorded as paid", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const arrived = Promise.withResolvers<void>();
+    const firstPaid = Promise.withResolvers<void>();
+    let calls = 0;
+    stripe.beforeCreate.set(variant.productName, () => {
+      calls += 1;
+      if (calls === 1) {
+        return arrived.promise;
+      }
+      arrived.resolve();
+      return firstPaid.promise;
+    });
+    const replies = [
+      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ shippingAddress }, query),
+    ];
+    const { data } = await Promise.race(replies);
+    expectDefined(data);
+    await payOrder(data.order);
+    expect(await statusOf(data.order.id)).toBe("PAID");
+    firstPaid.resolve();
+    const both = await Promise.all(replies);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
+  test("of two checkouts waiting for the last unit, the refused one settles the other, already paid", async () => {
+    const variant = await createTestVariant(testDb, { stock: 1 });
+    const shopper = await filledShopper(variant.id);
+    const { inventoryId } = variant;
+    const both = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: inventoryTable.id })
+          .from(inventoryTable)
+          .where(eq(inventoryTable.id, inventoryId))
+          .for("update"),
+      () =>
+        Promise.all([
+          shopper.checkout.post({ shippingAddress }, query),
+          shopper.checkout.post({ shippingAddress }, query),
+        ]),
+      async (tx) => {
+        const [holder] = await tx.execute<{ pid: number }>(
+          sql`select pg_backend_pid() as pid`,
+        );
+        await waitFor(async () => {
+          const waiting = await testDb.db.execute(
+            sql`with first as (select pid from pg_stat_activity where ${holder?.pid}::int = any(pg_blocking_pids(pid)))
+              select pid from first union select pid from pg_stat_activity where pg_blocking_pids(pid) && array(select pid from first)`,
+          );
+          expect(waiting.length).toBe(2);
+        });
+        const sessions = await Promise.all(
+          stripe.create.mock.calls.flatMap((call, index) =>
+            JSON.stringify(call).includes(variant.productName)
+              ? [stripe.create.mock.results[index]?.value]
+              : [],
+          ),
+        );
+        for (const { id } of sessions as { id: string }[]) {
+          stripe.statuses.set(id, "complete");
+        }
+      },
+    );
+    const placed = both.flatMap(({ data }) => (data ? [data.order.id] : []));
+    expect(placed).toHaveLength(1);
+    expect(both.map(({ error }) => error)).toContainEqual(
+      expect.objectContaining({
+        status: 409,
+        value: expect.objectContaining({ code: "CHECKOUT_IN_PROGRESS" }),
+      }),
+    );
+    expect(await Promise.all(placed.map(statusOf))).toEqual(["PAID"]);
+    expect(await stockOf(testDb, variant.id)).toBe(0);
+  });
+
+  test("a checkout is refused when the order it would replace is paid while it opens its Stripe page", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const first = await shopper.checkout.post({ shippingAddress }, query);
+    expectDefined(first.data);
+    const { order } = first.data;
+    stripe.beforeCreate.set(variant.productName, () => payOrder(order));
+    const second = await shopper.checkout.post({ shippingAddress }, query);
+    expect(second.error).toMatchObject({
+      status: 409,
+      value: { code: "CHECKOUT_IN_PROGRESS" },
+    });
+    expect(await statusOf(order.id)).toBe("PAID");
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+    stripe.beforeCreate.delete(variant.productName);
+    const { error } = await shopper.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      query,
+    );
+    expect(error).toBeNull();
+    const next = await shopper.checkout.post({ shippingAddress }, query);
+    expect(next.error).toBeNull();
+    expect(await statusOf(order.id)).toBe("PAID");
+  });
+
+  test("a checkout is refused when another order is paid while it waits for the customer", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const { error } = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: customerTable.id })
+          .from(customerTable)
+          .where(eq(customerTable.userId, shopper.userId))
+          .for("no key update"),
+      () => shopper.checkout.post({ shippingAddress }, query),
+      () => createTestOrder(testDb, shopper.userId, "PAID"),
+    );
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "CHECKOUT_IN_PROGRESS" },
+    });
+    expect(await stockOf(testDb, variant.id)).toBe(5);
+  });
+
+  test("a checkout after the first one was paid is refused, and settles that payment even without its webhook", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const first = await shopper.checkout.post({ shippingAddress }, query);
+    expectDefined(first.data);
+    const { order } = first.data;
+    stripe.statuses.set(await sessionOf(testDb, order.id), "complete");
+    const second = await shopper.checkout.post({ shippingAddress }, query);
+    expect(second.error?.status).toBe(409);
+    expect(second.error?.value).toMatchObject({
+      code: "CHECKOUT_IN_PROGRESS",
+    });
+    expect(await statusOf(order.id)).toBe("PAID");
+    await payOrder(order);
+    expect(await statusOf(order.id)).toBe("PAID");
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+});
+
+afterAll(() => expectNoDrift(testDb));

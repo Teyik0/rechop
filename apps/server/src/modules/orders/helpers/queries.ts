@@ -61,7 +61,11 @@ const stockColumns = {
 };
 
 const findOptions = {
-  columns: { organizationId: false as const, stripeCouponId: false as const },
+  columns: {
+    organizationId: false as const,
+    paymentAccountId: false as const,
+    stripeCouponId: false as const,
+  },
   extras: { shipping: shownShipping },
   with: {
     fulfillments: {
@@ -119,6 +123,7 @@ const findOptions = {
 };
 
 export const forShopper = ({
+  applicationFeeAmount,
   customer,
   fulfillments,
   stripePaymentIntentId,
@@ -252,3 +257,21 @@ export const listConditions = ({
 
 export const listFilter = (query: Parameters<typeof listConditions>[0]) =>
   and(...Object.values(listConditions(query)));
+
+export async function insertGiven(
+  tx: Tx,
+  orderId: string,
+  promotions: (Omit<typeof orderDiscountTable.$inferInsert, "orderId"> & {
+    status: string;
+  })[],
+) {
+  const given = promotions.flatMap(
+    ({ status, discountId, name, amount, shippingAmount }) =>
+      status === "applied"
+        ? [{ orderId, discountId, name, amount, shippingAmount }]
+        : [],
+  );
+  if (given.length) {
+    await tx.insert(orderDiscountTable).values(given);
+  }
+}

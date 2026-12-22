@@ -117,9 +117,18 @@ export class AddressUnconfirmed extends HTTPError.id(
     "This shipping address could not be verified: retry with addressConfirmed once the user confirms it";
 }
 
+export class CheckoutInProgress extends HTTPError.id(
+  "CHECKOUT_IN_PROGRESS",
+  "Conflict",
+) {
+  static readonly constraints = ["23505:Order_storeId_customerId_pending_key"];
+  override readonly detail =
+    "Another checkout of this customer in this store is open or being paid: pay it, or start again once it closes";
+}
+
 export class StripeUnavailable extends HTTPError.id(
   "STRIPE_UNAVAILABLE",
-  "Bad Gateway",
+  "Service Unavailable",
 ) {
   override readonly detail = "Stripe checkout could not be created";
 }
@@ -207,7 +216,10 @@ export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {
     "Stripe is processing the refund: the order becomes refunded once Stripe confirms it";
 }
 
-export class RefundFailed extends HTTPError.id("REFUND_FAILED", "Bad Gateway") {
+export class RefundFailed extends HTTPError.id(
+  "REFUND_FAILED",
+  "Service Unavailable",
+) {
   override readonly detail = "Stripe refund could not be created";
 }
 

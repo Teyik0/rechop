@@ -31,7 +31,7 @@ const envSchema = t.Refine(
     SOCKET_PATH: t.Optional(t.String({ minLength: 1 })),
     STOREFRONT_SOCKET: t.Optional(t.String({ minLength: 1 })),
     STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
-    STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
+    STRIPE_CONNECT_WEBHOOK_SECRET: t.String({ minLength: 1 }),
     STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
     RESEND_API_KEY: t.String(),
 
@@ -80,7 +80,7 @@ function validateEnv(): EnvSchema {
       PROXY_SECRET: process.env.PROXY_SECRET,
       BEHIND_EDGE: process.env.BEHIND_EDGE,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
-      STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+      STRIPE_CONNECT_WEBHOOK_SECRET: process.env.STRIPE_CONNECT_WEBHOOK_SECRET,
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
       NODE_ENV: Bun.env.NODE_ENV,
       PORT: process.env.PORT,
@@ -102,3 +102,5 @@ export const authIssuer = (url: string) => new URL("/api/auth", url).href;
 export const mcpResourceUrl = new URL("/mcp", env.DASHBOARD_URL).href;
 
 export const apiUrl = new URL("/api", env.DASHBOARD_URL).href;
+
+export const deployment = new URL(env.BETTER_AUTH_URL).host;

@@ -6,7 +6,6 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { i18n, locales } from "@better-auth/i18n";
 import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
-import { stripe } from "@better-auth/stripe";
 import { PLATFORM } from "@rechop/emails/src/_components/brand";
 import ChangeEmailVerification, {
   changeEmailSubject,
@@ -40,7 +39,6 @@ import {
   SHOP_SCOPES,
 } from "@rechop/server/lib/scopes";
 import { fromProxy } from "@rechop/server/lib/shopper-ip";
-import { stripeClient } from "@rechop/server/lib/stripe";
 import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
 import {
   APIError,
@@ -64,12 +62,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
 import { Resend } from "resend";
-import type Stripe from "stripe";
 
 import { memberTable, userTable } from "../../drizzle/schema";
-import { stripeEvents } from "../modules/orders/metrics";
-import { orderService } from "../modules/orders/service";
-import { isFullyRefunded } from "../modules/orders/stripe";
 import {
   memberRoles,
   organizationAccess,
@@ -634,26 +628,6 @@ export const auth = betterAuth({
       productionURL: env.BETTER_AUTH_PRODUCTION_URL ?? env.BETTER_AUTH_URL,
       secret: env.OAUTH_PROXY_SECRET,
     }),
-    stripe({
-      stripeClient,
-      stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
-      createCustomerOnSignUp: true,
-      onEvent: async (event: Stripe.Event) => {
-        try {
-          await handleStripeEvent(event);
-        } catch (error) {
-          stripeEvents.add(1, {
-            "stripe.event.type": event.type,
-            "error.type":
-              error instanceof Error && error.cause instanceof Error
-                ? error.cause.name
-                : "unexpected",
-          });
-          throw error;
-        }
-        stripeEvents.add(1, { "stripe.event.type": event.type });
-      },
-    }),
     i18n({
       translations: {
         en: locales.en,
@@ -907,49 +881,3 @@ export const betterAuthPlugin = new Elysia({
       },
     }),
   });
-
-async function handleStripeEvent(event: Stripe.Event) {
-  switch (event.type) {
-    case "checkout.session.completed": {
-      const { id, metadata, payment_intent, payment_status, amount_total } =
-        event.data.object;
-      if (payment_status !== "unpaid" && metadata?.orderId) {
-        const order = await orderService.handleOrderPaid(
-          id,
-          metadata.orderId,
-          typeof payment_intent === "string" ? payment_intent : null,
-          amount_total,
-        );
-        if (order instanceof Error) {
-          throw new Error(order.detail, { cause: order }); // Better Auth answers 400: Stripe retries
-        }
-      }
-      break;
-    }
-    case "checkout.session.async_payment_failed":
-    case "checkout.session.expired": {
-      const { id, metadata } = event.data.object;
-      if (metadata?.orderId) {
-        await orderService.cancelPending(id, metadata.orderId);
-      }
-      break;
-    }
-    case "refund.created":
-    case "refund.updated": {
-      const { charge, payment_intent, status } = event.data.object;
-      if (
-        status === "succeeded" &&
-        typeof payment_intent === "string" &&
-        typeof charge === "string" &&
-        (await isFullyRefunded(charge))
-      ) {
-        const order = await orderService.handleOrderRefunded(payment_intent);
-        if (order instanceof Error) {
-          throw new Error(order.detail, { cause: order });
-        }
-      }
-      break;
-    }
-    default:
-  }
-}

@@ -430,6 +430,10 @@ export const orderResult = t.ObjectClosed({
   subtotalAmount: t.Integer(),
   taxAmount: t.Integer(),
   totalAmount: t.Integer(),
+  applicationFeeAmount: t.Integer({
+    description:
+      "Rechop's fee on this order, in its currency's smallest unit, taken by Stripe from the payment: it stays with Rechop when the order is refunded.",
+  }),
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
   discountAmount: t.Integer(),
@@ -459,6 +463,7 @@ export const listResult = t.Array(orderResult, { maxItems: TAKE_MAX });
 
 export const shopperOrder = t.ObjectClosed({
   ...t.Omit(orderResult, [
+    "applicationFeeAmount",
     "customer",
     "stripeSessionId",
     "stripePaymentIntentId",

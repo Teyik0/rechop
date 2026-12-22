@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { stripeClient } from "@rechop/server/lib/stripe";
+import { deployment } from "@rechop/server/lib/env";
 import type { OrderStatus } from "@rechop/server/modules/orders/model";
-import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 
 import { testDb } from "../setup";
 import {
@@ -11,6 +10,8 @@ import {
   expectDefined,
   expectNoDrift,
   mockStripe,
+  sendStripeEvent,
+  stripeAccountOf,
 } from "../utils/helper";
 import { recordPurges } from "../utils/storefront";
 
@@ -28,36 +29,22 @@ describe.concurrent("Stripe webhook", () => {
     stripe.restore();
   });
 
-  const createOrder = (status?: OrderStatus) =>
-    createTestOrder(testDb, userId, status);
+  const createOrder = async (status?: OrderStatus) =>
+    createTestOrder(testDb, await createTestUser(testDb), status);
 
   const send = async (
     type: string,
     session: Record<string, unknown>,
-    secret = Bun.env.STRIPE_WEBHOOK_SECRET as string,
-  ) => {
-    const payload = JSON.stringify({
-      id: `evt_${crypto.randomUUID()}`,
-      object: "event",
-      type,
-      data: { object: { mode: "payment", ...session } },
-    });
-    const response = await authPlugin.auth.handler(
-      new Request("http://localhost:3000/api/auth/stripe/webhook", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "stripe-signature":
-            await stripeClient.webhooks.generateTestHeaderStringAsync({
-              payload,
-              secret,
-            }),
-        },
-        body: payload,
-      }),
-    );
-    return response.status;
-  };
+    secret?: string,
+  ) =>
+    (
+      await sendStripeEvent({
+        type,
+        account: await stripeAccountOf(testDb, String(session.orderId)),
+        object: { mode: "payment", ...session, orderId: undefined },
+        secret,
+      })
+    ).status;
 
   const expectOrder = async (
     id: string,
@@ -73,8 +60,9 @@ describe.concurrent("Stripe webhook", () => {
     stripeSessionId: string;
     totalAmount: number;
   }) => ({
+    orderId: order.id,
     id: order.stripeSessionId,
-    metadata: { orderId: order.id },
+    metadata: { orderId: order.id, deployment },
     payment_status: "paid",
     payment_intent: `pi_${order.id}`,
     amount_total: order.totalAmount,
@@ -117,7 +105,13 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("an expired checkout of the last unit refreshes its page and the listings", async () => {
-    const order = await createTestOrder(testDb, userId, "PENDING", {}, 1);
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "PENDING",
+      {},
+      1,
+    );
     const { result, stale } = await recordPurges(() =>
       send("checkout.session.expired", sessionOf(order)),
     );
@@ -142,13 +136,15 @@ describe.concurrent("Stripe webhook", () => {
       ...sessionOf(order),
       amount_total: order.totalAmount - 1,
     };
-    expect(await send("checkout.session.completed", mismatched)).toBe(400);
+    expect(await send("checkout.session.completed", mismatched)).toBe(500);
     await expectOrder(order.id, { status: "CANCELLED" });
     expect(await send("checkout.session.completed", mismatched)).toBe(200);
     await expectOrder(order.id, { status: "CANCELLED" });
     expect(
       stripe.refund.mock.calls.filter(
-        ([params]) => params?.payment_intent === mismatched.payment_intent,
+        ([params, options]) =>
+          params?.payment_intent === mismatched.payment_intent &&
+          options?.stripeAccount === `acct_test_${testDb.shopOrganizationId}`,
       ),
     ).toHaveLength(1);
   });
@@ -164,7 +160,7 @@ describe.concurrent("Stripe webhook", () => {
       stripe.refundOutcomes.set(mismatched.payment_intent, () =>
         Promise.resolve({ status }),
       );
-      expect(await send("checkout.session.completed", mismatched)).toBe(400);
+      expect(await send("checkout.session.completed", mismatched)).toBe(500);
       await expectOrder(order.id, { status: "PENDING" });
     },
   );
@@ -176,27 +172,28 @@ describe.concurrent("Stripe webhook", () => {
         ...sessionOf(order),
         amount_total: null,
       }),
-    ).toBe(400);
+    ).toBe(500);
     await expectOrder(order.id, { status: "PENDING" });
   });
 
-  test("session and order mismatch is rejected and writes nothing", async () => {
+  test("session and order mismatch is ignored and writes nothing", async () => {
     const order = await createOrder();
     const other = await createOrder();
     expect(
       await send("checkout.session.completed", {
         ...sessionOf(order),
-        metadata: { orderId: other.id },
+        metadata: { orderId: other.id, deployment },
       }),
-    ).toBe(400);
+    ).toBe(200);
     await expectOrder(order.id, { status: "PENDING" });
     await expectOrder(other.id, { status: "PENDING" });
   });
 
   const refundOf = (
-    order: { stripePaymentIntentId: string | null },
+    order: { id: string; stripePaymentIntentId: string | null },
     status = "succeeded",
   ) => ({
+    orderId: order.id,
     object: "refund",
     charge: `ch_${order.stripePaymentIntentId}`,
     payment_intent: order.stripePaymentIntentId,
@@ -245,11 +242,52 @@ describe.concurrent("Stripe webhook", () => {
       ...order,
       stripePaymentIntentId: session.payment_intent,
     });
-    expect(await send("refund.created", refund)).toBe(400);
+    expect(await send("refund.created", refund)).toBe(500);
     await expectOrder(order.id, { status: "PENDING" });
     expect(await send("checkout.session.completed", session)).toBe(200);
     expect(await send("refund.created", refund)).toBe(200);
     await expectOrder(order.id, { status: "REFUNDED" });
+  });
+
+  test("an event of an unknown account, or of the platform, changes nothing", async () => {
+    const order = await createOrder();
+    const { orderId, ...session } = sessionOf(order);
+    const responses = await Promise.all(
+      [`acct_${crypto.randomUUID()}`, undefined].map((account) =>
+        sendStripeEvent({
+          type: "checkout.session.completed",
+          account,
+          object: { mode: "payment", ...session },
+        }),
+      ),
+    );
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    await expectOrder(orderId, { status: "PENDING" });
+  });
+
+  test("an event of another deployment, or without its mark, changes nothing", async () => {
+    const order = await createOrder();
+    const paid = await createOrder("PAID");
+    const marks = [
+      { orderId: order.id, deployment: "dashboard-pr-1.rechop.app" },
+      { orderId: order.id },
+    ];
+    const statuses = await Promise.all(
+      marks.flatMap((metadata) =>
+        (
+          ["checkout.session.completed", "checkout.session.expired"] as const
+        ).map((type) => send(type, { ...sessionOf(order), metadata })),
+      ),
+    );
+    expect(statuses).toEqual([200, 200, 200, 200]);
+    await expectOrder(order.id, { status: "PENDING" });
+    const refund = refundOf({
+      id: paid.id,
+      stripePaymentIntentId: `pi_${paid.id}`,
+    });
+    stripe.chargeDeployments.set(refund.charge, "dashboard-pr-1.rechop.app");
+    expect(await send("refund.created", refund)).toBe(200);
+    await expectOrder(paid.id, { status: "PAID" });
   });
 
   test("an invalid signature is rejected", async () => {

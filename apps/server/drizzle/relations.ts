@@ -11,6 +11,7 @@ const tables = {
   comment: schema.commentTable,
   image: schema.imageTable,
   order: schema.orderTable,
+  paymentAccount: schema.paymentAccountTable,
   customer: schema.customerTable,
   orderItem: schema.orderItemTable,
   product: schema.productTable,
@@ -279,6 +280,11 @@ export const relations = defineRelations(tables, (r) => ({
     customer: r.one.customer({
       from: r.order.customerId,
       to: r.customer.id,
+      optional: false,
+    }),
+    paymentAccount: r.one.paymentAccount({
+      from: r.order.paymentAccountId,
+      to: r.paymentAccount.id,
       optional: false,
     }),
     productVariants: r.many.productVariant({

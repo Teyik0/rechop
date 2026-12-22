@@ -61,3 +61,10 @@ export const TOTAL_SORTS: OrderSort[] = [
   ["totalAmount", "desc", "Highest First"],
   ["totalAmount", "asc", "Lowest First"],
 ];
+
+export const FEE_NOTE: Record<OrderModel.OrderStatus, string> = {
+  PENDING: ", taken by Stripe once paid.",
+  PAID: ", taken by Stripe from the payment.",
+  REFUNDED: ", kept on the refund.",
+  CANCELLED: "",
+};

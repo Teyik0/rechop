@@ -77,7 +77,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 5. Before the domain serves merchants:
    - `DATABASE_URL=<production url of the owner role> bun load/serve-domain.ts spice-world spice-world.<domain>` from `apps/server`
    - Google OAuth: the redirect `https://dashboard.<domain>/api/auth/callback/google`
-   - Stripe: the webhook address and its new signing secret
+   - Stripe: a Connect webhook endpoint ("connected accounts" events) at `https://dashboard.<domain>/api/stripe/webhook` with the events of `CONNECT_EVENTS` (`apps/server/src/modules/payments/constants.ts`) and `STRIPE_API_VERSION`, then its signing secret as `STRIPE_CONNECT_WEBHOOK_SECRET` in the `Production` environment: the API does not start without it
    - Google Maps browser key: the shop domains
    - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then `from` in `auth.plugin.tsx` and `orders/service.ts`
    - Passkeys are tied to the domain: accounts that have one must add it again
@@ -122,6 +122,7 @@ After a real loss, give `RESTORE_URL` a new empty database of the Neon project, 
 ## To know
 
 - **Cloudflare keeps the shop's public pages.** The rule `rechop-shop-cache` in `sst.config.ts` covers `spice-world.<domain>` and only keeps what the storefront declares public: carts and accounts are `no-store`. Each write empties the shop's pages through `cacheTagPurger` (`apps/storefront/src/lib/edge.ts`), and each deploy empties everything. The free plan gives back five purges a minute after the first 25: past that, changes leave together and may show up to 12 seconds later, and a purge that keeps failing is logged while pages expire by themselves. Previews are not cached. A merchant's own domain on this zone must be added to the rule.
+- **Previews share production's Stripe key and its connected accounts.** Each preview opens its own Connect endpoint (`load/stripe-webhook.ts`) and deletes it when its PR closes; Stripe allows 16 endpoints, so at most about 15 PRs can be open at once. The preview database copies production's `PaymentAccount` rows, so before production takes live payments, previews must get a test-mode key of their own.
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.

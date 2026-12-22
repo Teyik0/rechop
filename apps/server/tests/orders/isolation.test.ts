@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
@@ -11,7 +10,6 @@ import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 import { asc, eq } from "drizzle-orm";
 
 import { orderTable } from "../../drizzle/schema";
@@ -34,7 +32,10 @@ import {
   mockUtapi,
   named,
   ownStock,
+  payOrder,
   randomLowerString,
+  refundEvent,
+  sessionEvent,
   shippingAddress,
   shopOrigin,
   shopperAt,
@@ -80,30 +81,6 @@ const foreignProduct = async (name = `cumin ${randomLowerString(8)}`) => {
   const [variant] = data.variants;
   expectDefined(variant);
   return { cookie, organizationId, product: data, variantId: variant.id };
-};
-
-const send = async (type: string, session: Record<string, unknown>) => {
-  const payload = JSON.stringify({
-    id: `evt_${crypto.randomUUID()}`,
-    object: "event",
-    type,
-    data: { object: { mode: "payment", ...session } },
-  });
-  const response = await authPlugin.auth.handler(
-    new Request("http://localhost:3000/api/auth/stripe/webhook", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "stripe-signature":
-          await stripeClient.webhooks.generateTestHeaderStringAsync({
-            payload,
-            secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
-          }),
-      },
-      body: payload,
-    }),
-  );
-  return response.status;
 };
 
 describe.concurrent("Sales isolation", () => {
@@ -165,12 +142,9 @@ describe.concurrent("Sales isolation", () => {
     });
     expect(await stockOf(testDb, variantId)).toBe(0);
     const { result, stale } = await recordPurges(() =>
-      send("checkout.session.expired", {
-        id: expiring.stripeSessionId,
-        metadata: { orderId: expiring.id },
-      }),
+      sessionEvent("checkout.session.expired", expiring),
     );
-    expect(result).toBe(200);
+    expect(result.status).toBe(200);
     expect(stale).toEqual([
       `org:${organizationId}:products`,
       `product:${product.id}`,
@@ -181,15 +155,7 @@ describe.concurrent("Sales isolation", () => {
       userId,
       variantId,
     });
-    expect(
-      await send("checkout.session.completed", {
-        id: paying.stripeSessionId,
-        metadata: { orderId: paying.id },
-        payment_status: "paid",
-        payment_intent: `pi_${paying.id}`,
-        amount_total: paying.totalAmount,
-      }),
-    ).toBe(200);
+    await payOrder(paying);
     const orders = await testDb.db.query.order.findMany({
       where: { id: { in: [expiring.id, paying.id] } },
       columns: { id: true, status: true },
@@ -200,14 +166,7 @@ describe.concurrent("Sales isolation", () => {
       { id: paying.id, status: "PAID" },
     ]);
     expect(await stockOf(testDb, variantId)).toBe(0);
-    expect(
-      await send("refund.created", {
-        object: "refund",
-        charge: `ch_${paying.id}`,
-        payment_intent: `pi_${paying.id}`,
-        status: "succeeded",
-      }),
-    ).toBe(200);
+    expect((await refundEvent(paying, `pi_${paying.id}`)).status).toBe(200);
     const refunded = await testDb.db.query.order.findFirst({
       where: { id: paying.id },
       columns: { status: true },

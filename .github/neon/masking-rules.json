@@ -10,11 +10,6 @@
     "masking_function": "anon.dummy_first_name()"
   },
   { "table_name": "user", "column_name": "image", "masking_value": "NULL" },
-  {
-    "table_name": "user",
-    "column_name": "stripeCustomerId",
-    "masking_value": "NULL"
-  },
   { "table_name": "user", "column_name": "banReason", "masking_value": "NULL" },
   {
     "table_name": "session",

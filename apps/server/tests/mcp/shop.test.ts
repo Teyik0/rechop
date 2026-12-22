@@ -437,6 +437,9 @@ describe.concurrent("shop MCP", () => {
         cancel_url: `${shop}/${LOCALE}/cart`,
         metadata: expect.objectContaining({ orderId: first.body.order.id }),
       }),
+      expect.objectContaining({
+        stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
+      }),
     );
 
     const again = await call("checkout_cart", {});
