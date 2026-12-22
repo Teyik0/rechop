@@ -18,7 +18,7 @@ import {
   editedTexts,
   translationProblems,
 } from "../locales/helpers/translations";
-import { perCurrencyTotals } from "../orders/helpers/sales";
+import { keptAmount, perCurrencyTotals } from "../orders/helpers/sales";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { writeFailures } from "./constants";
 import {
@@ -178,9 +178,7 @@ export const discountService = {
               currency: orderTable.currency,
               discountGiven:
                 sql<number>`sum(${orderTable.discountAmount})`.mapWith(Number),
-              revenue: sql<number>`sum(${orderTable.totalAmount})`.mapWith(
-                Number,
-              ),
+              revenue: sql<number>`sum(${keptAmount})`.mapWith(Number),
             })
             .from(orderTable)
             .where(recent)

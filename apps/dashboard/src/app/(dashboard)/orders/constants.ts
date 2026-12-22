@@ -33,6 +33,18 @@ export const SHIPPING = {
   DELIVERED: "Delivered",
 } satisfies Record<OrderModel.ShippingStatus, string>;
 
+export const STEPS = ["PENDING", "PREPARED", "SHIPPED"] as const;
+export type Step = (typeof STEPS)[number];
+
+export const NOTHING_AT = {
+  PENDING: "Nothing to prepare",
+  PREPARED: "Nothing to ship",
+  SHIPPED: "Nothing on its way",
+} satisfies Record<Step, string>;
+
+export const LOCATION_COOKIE = "orders_location";
+export const ALL_LOCATIONS = "all";
+
 export const PERIODS = {
   "1d": "Last 24 Hours",
   "7d": "Last 7 Days",

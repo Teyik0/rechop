@@ -11,7 +11,7 @@ export interface AccountState {
 
 const INCLUDE = ["configuration.merchant", "requirements"] as const;
 
-const back = () => new URL("/payments", env.DASHBOARD_URL).href;
+const back = () => new URL("/settings", env.DASHBOARD_URL).href;
 
 const COUNTRY_REFUSALS = new Set([
   "capability_not_available_for_entity_type_in_country",

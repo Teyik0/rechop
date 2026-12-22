@@ -17,6 +17,9 @@ or {
       `paidAt`,
       `closedAt`,
       `stripePaymentIntentId`,
+      `refundedAmount`,
+      `disputed`,
+      `lostAmount`,
       `updatedAt`
     },
     register_diagnostic(span=$member, message="Order snapshot column: written once at checkout, never updated")

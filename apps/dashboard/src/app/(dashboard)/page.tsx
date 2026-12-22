@@ -43,8 +43,8 @@ import {
   VIEW_ALL,
 } from "./constants";
 import { OrderRow } from "./orders/components/order-row";
-import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
-import { ALL_LOCATIONS } from "./parcels/constants";
+import { isOverdue, OrderBadges } from "./orders/components/order-status";
+import { ALL_LOCATIONS } from "./orders/constants";
 
 export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
@@ -363,7 +363,7 @@ function NeedsAttention({
           <Link
             className={ROW_LINK}
             search={{ locationId: ALL_LOCATIONS, shipping: "PENDING" }}
-            to="/parcels"
+            to="/orders"
           >
             To prepare
           </Link>
@@ -376,7 +376,7 @@ function NeedsAttention({
           <Link
             className={ROW_LINK}
             search={{ locationId: ALL_LOCATIONS, shipping: "PREPARED" }}
-            to="/parcels"
+            to="/orders"
           >
             To ship
           </Link>
@@ -448,7 +448,7 @@ function RecentOrderList({ orders }: { orders: OrderModel.orderResult[] }) {
         {orders.map((order) => (
           <OrderRow key={order.id} order={order}>
             <TableCell className="hidden sm:table-cell">
-              <OrderStatusBadge status={order.status} />
+              <OrderBadges order={order} />
             </TableCell>
           </OrderRow>
         ))}

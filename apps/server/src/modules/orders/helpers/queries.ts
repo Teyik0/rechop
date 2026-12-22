@@ -121,7 +121,9 @@ const findOptions = {
 export const forShopper = ({
   applicationFeeAmount,
   customer,
+  disputed,
   fulfillments,
+  lostAmount,
   stripePaymentIntentId,
   stripeSessionId,
   ...order

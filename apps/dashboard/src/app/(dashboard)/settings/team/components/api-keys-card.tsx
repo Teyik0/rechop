@@ -36,11 +36,11 @@ import {
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { SettingsCard } from "../../../../components/settings-card";
-import { toastProblem } from "../../../../components/toaster";
-import { api } from "../../../../lib/api";
-import { formatDate } from "../../../../lib/format";
-import { scopeLabels } from "../../account/components/apps-card";
+import { SettingsCard } from "../../../../../components/settings-card";
+import { toastProblem } from "../../../../../components/toaster";
+import { api } from "../../../../../lib/api";
+import { formatDate } from "../../../../../lib/format";
+import { scopeLabels } from "../../../account/components/apps-card";
 
 const ACCESS = [
   { value: "mcp:read", label: "Read only" },

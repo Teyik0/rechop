@@ -107,7 +107,7 @@ export const FAQ_CASES: FaqCase[] = [
     question:
       "We only ship to France today. Can I also ship to Belgium, at 7.90 €, and make it free from 80 € for Belgium only?",
     facts: [
-      "Yes for Belgium at 7.90 €: a flat rate per country, added on the Shipping screen or by the assistant with update_store.",
+      "Yes for Belgium at 7.90 €: a flat rate per country, added on Settings > Shipping or by the assistant with update_store.",
       "Free shipping from an amount cannot be set for Belgium only: its minimum counts for every country of the store.",
     ],
     errors: [

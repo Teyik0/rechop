@@ -23,11 +23,11 @@ import { ChevronDownIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import type { Organization } from "../../../../components/organization-switcher";
-import { SettingsCard } from "../../../../components/settings-card";
-import { UserAvatar } from "../../../../components/user-avatar";
-import { authClient } from "../../../../lib/api";
-import { formatAgo, formatList } from "../../../../lib/format";
+import type { Organization } from "../../../../../components/organization-switcher";
+import { SettingsCard } from "../../../../../components/settings-card";
+import { UserAvatar } from "../../../../../components/user-avatar";
+import { authClient } from "../../../../../lib/api";
+import { formatAgo, formatList } from "../../../../../lib/format";
 import { ROLES } from "../constants";
 import { InviteDialog } from "./invite-dialog";
 import { toastTeamError } from "./team-error";

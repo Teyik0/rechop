@@ -31,7 +31,7 @@ import {
   orderTable,
 } from "../../../../drizzle/schema";
 import type { Texts } from "../../locales/helpers/translations";
-import { perCurrencyTotals } from "../../orders/helpers/sales";
+import { keptAmount, perCurrencyTotals } from "../../orders/helpers/sales";
 import type { uuidGuard } from "../../shared";
 import { likePattern } from "../../shared";
 import type * as DiscountModel from "../model";
@@ -235,7 +235,7 @@ export async function find(id: string, tx: Tx) {
             sql<number>`sum(${orderDiscountTable.amount} + ${orderDiscountTable.shippingAmount})`.mapWith(
               Number,
             ),
-          revenue: sql<number>`sum(${orderTable.totalAmount})`.mapWith(Number),
+          revenue: sql<number>`sum(${keptAmount})`.mapWith(Number),
         })
         .from(orderDiscountTable)
         .innerJoin(orderTable, eq(orderTable.id, orderDiscountTable.orderId))

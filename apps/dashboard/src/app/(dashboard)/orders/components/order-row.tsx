@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { ROW_LINK } from "../../../../components/row-link";
 import { customerName, formatAgo, formatPrice } from "../../../../lib/format";
+import { keptOf } from "./order-status";
 
 export function OrderRow({
   children,
@@ -44,6 +45,11 @@ export function OrderRow({
         className={`pr-4 text-right font-medium tabular-nums ${order.status === "REFUNDED" || order.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}
       >
         {formatPrice(order.totalAmount, order.currency)}
+        {order.status === "PAID" && keptOf(order) < order.totalAmount ? (
+          <span className="text-muted-foreground block text-xs font-normal">
+            {formatPrice(keptOf(order), order.currency)} kept
+          </span>
+        ) : null}
       </TableCell>
     </TableRow>
   );

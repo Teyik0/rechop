@@ -500,6 +500,9 @@ export const orderTable = pgTable(
     stripeCouponId: text(),
     paymentAccountId: uuid().notNull(),
     applicationFeeAmount: integer().notNull(),
+    refundedAmount: integer().default(0).notNull(),
+    disputed: boolean().default(false).notNull(),
+    lostAmount: integer().default(0).notNull(),
   },
   (table) => [
     foreignKey({
@@ -538,6 +541,10 @@ export const orderTable = pgTable(
     check(
       "Order_applicationFee_check",
       sql`${table.applicationFeeAmount} between 0 and ${table.totalAmount}`,
+    ),
+    check(
+      "Order_returned_check",
+      sql`${table.refundedAmount} >= 0 and ${table.lostAmount} >= 0 and ${table.refundedAmount} + ${table.lostAmount} <= ${table.totalAmount}`,
     ),
     uniqueIndex("Order_storeId_customerId_pending_key")
       .on(table.storeId, table.customerId)

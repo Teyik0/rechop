@@ -90,7 +90,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "revenue",
         description:
-          "Revenue for a period, one series per currency (never converted, in its smallest unit): one entry per day (revenue and paid orders) plus the previous period's total. Use for money totals and daily trends; to compare two periods day by day, take one period covering both (90 days at most) and split its days, since the previous period comes as a total only. Use order_facets for counts and delays.",
+          "Revenue for a period, one series per currency (never converted, in its smallest unit): one entry per day (revenue and paid orders) plus the previous period's total. Refunds, partial ones included, and lost disputes are taken off the day the order was placed. Use for money totals and daily trends; to compare two periods day by day, take one period covering both (90 days at most) and split its days, since the previous period comes as a total only. Use order_facets for counts and delays.",
       },
     },
     async ({ query, organizationId }) =>
@@ -122,7 +122,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "update_order_status",
         description:
-          "Close an order: PENDING to CANCELLED (closes its Stripe checkout), PAID to REFUNDED (refunds the customer in full through Stripe and puts the stock of the parcels not shipped yet back on sale). Confirm with the user before refunding. Preparing and shipping move its parcels: update_fulfillment.",
+          "Close an order: PENDING to CANCELLED (closes its Stripe checkout), PAID to REFUNDED (refunds the customer all that is left of the payment through Stripe and puts the stock of the parcels not shipped yet back on sale). Confirm with the user before refunding. Preparing and shipping move its parcels: update_fulfillment.",
         destructive: true,
       },
     },

@@ -1,5 +1,5 @@
 import type { languageCode } from "@rechop/server/modules/locales/model";
-import * as OrderModel from "@rechop/server/modules/orders/model";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
@@ -30,10 +30,9 @@ import {
   ToggleGroupItem,
 } from "@rechop/ui/components/toggle-group";
 import { Await, defer, defineRoute } from "@teyik0/furin";
-import { useInfiniteQuery } from "@teyik0/furin/client";
+import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
-import { t } from "elysia";
-import { CalendarIcon, ListFilterIcon } from "lucide-react";
+import { CalendarIcon, CreditCardIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import type { QueryState } from "../../../components/filters";
@@ -43,13 +42,13 @@ import {
   FilterGroup,
   MenuCount,
   SearchInput,
-  Shortcut,
   SortMenu,
   useQueryState,
 } from "../../../components/filters";
 import { LoadMore } from "../../../components/load-more";
+import { LocationFilter } from "../../../components/location-filter";
 import { Page } from "../../../components/page";
-import { ListSkeleton } from "../../../components/skeletons";
+import { ListSkeleton, TableSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
@@ -57,20 +56,23 @@ import {
   customerName,
   formatAgo,
   formatAmounts,
+  formatAverages,
   formatCount,
 } from "../../../lib/format";
 import { OrderRow } from "./components/order-row";
 import {
   countOf,
   isOverdue,
-  OrderStatusBadge,
+  OrderBadges,
   ShippingState,
 } from "./components/order-status";
+import { ParcelsList } from "./components/parcels-list";
 import {
+  ALL_LOCATIONS,
   DATE_SORTS,
+  LOCATION_COOKIE,
   NUMBER_SIGN,
   PAGE_SIZE,
-  PAID_STATUSES,
   PERIOD_KEYS,
   PERIODS,
   SHIPPING,
@@ -80,48 +82,74 @@ import {
   STATUSES,
   TOTAL_SORTS,
 } from "./constants";
+import type { OrdersQuery } from "./query";
+import {
+  facetsOf,
+  isBare,
+  listOf,
+  locationOf,
+  ordersQuery,
+  pageQuery,
+  shownStatuses,
+  stepOf,
+} from "./query";
 
 export const route = defineRoute("/(dashboard)/orders/")
-  .config({
-    mode: "ssr",
-    query: t.Omit(
-      OrderModel.getQuery,
-      ["skip", "take", "storeId", "locationId"],
-      { additionalProperties: false },
-    ),
-  })
-  .loader(({ headers: { cookie }, locale, query }) => {
-    const listed = { ...query, status: shownStatuses(query) };
-    const list = (async () => {
-      const [orders, facets, names] = await Promise.all([
-        api.orders.get.live({
-          query: { ...listed, skip: 0, take: PAGE_SIZE },
+  .config({ mode: "ssr", query: ordersQuery })
+  .loader(
+    async ({
+      cookie: cookies,
+      headers: { cookie },
+      locale,
+      query,
+      redirect,
+    }) => {
+      const remembered = cookies[LOCATION_COOKIE]?.value;
+      if (remembered && isBare(query)) {
+        const { data: locations } = await api.locations.get.live({
           headers: { cookie },
-        }),
-        api.orders.facets.get.live({
-          query: {
-            q: listed.q,
-            customerId: listed.customerId,
-            status: listed.status,
-            shipping: listed.shipping,
-            period: listed.period,
-            inventoryId: listed.inventoryId,
-            discountId: listed.discountId,
-          },
-          headers: { cookie },
-        }),
-        filterNames(listed, cookie, locale),
-      ]);
-      if (orders.error) {
-        throw orders.error;
+        });
+        const location =
+          locations && locations.length > 1
+            ? locations.find(({ id }) => id === remembered)
+            : undefined;
+        if (location) {
+          throw redirect(`/orders?locationId=${location.id}`);
+        }
       }
-      if (facets.error) {
-        throw facets.error;
-      }
-      return { facets: facets.data, listed, names };
-    })();
-    return defer({ list });
-  })
+      const list = (async () => {
+        const [orders, facets, locations, names] = await Promise.all([
+          api.orders.get.live({
+            query: pageQuery(listOf(query)),
+            headers: { cookie },
+          }),
+          api.orders.facets.get.live({
+            query: facetsOf(query),
+            headers: { cookie },
+          }),
+          api.locations.get.live({ headers: { cookie } }),
+          filterNames(query, cookie, locale),
+        ]);
+        if (orders.error) {
+          throw orders.error;
+        }
+        if (facets.error) {
+          throw facets.error;
+        }
+        if (locations.error) {
+          throw locations.error;
+        }
+        return {
+          facets: facets.data,
+          locations: locations.data,
+          names,
+          orders: orders.data,
+          shown: query,
+        };
+      })();
+      return defer({ list });
+    },
+  )
   .head(() => ({ meta: [{ title: "Orders — Rechop" }] }))
   .page(({ list, query }) => (
     <Page title="Orders">
@@ -163,10 +191,6 @@ async function filterNames(
 
 const toQ = (value: string) =>
   value.trim().replace(NUMBER_SIGN, "") || undefined;
-type OrdersQuery = Omit<OrderModel.getQuery, "skip" | "take">;
-
-const shownStatuses = ({ q, status }: OrdersQuery) =>
-  status ?? (q ? undefined : PAID_STATUSES);
 
 function statsOf(
   facets: OrderModel.facets,
@@ -184,12 +208,7 @@ function statsOf(
     },
     {
       label: "Average Order · 30 Days",
-      value: formatAmounts(
-        facets.revenue.map(({ amount, currency, orders }) => ({
-          amount: Math.round(amount / orders),
-          currency,
-        })),
-      ),
+      value: formatAverages(facets.revenue),
       hint: `${formatCount(facets.paidOrders)} paid`,
     },
     {
@@ -216,11 +235,6 @@ function toggled<T>(list: T[] | undefined, value: T, checked: boolean) {
   return next.size ? [...next] : undefined;
 }
 
-const statusesOf = (values: string[]) => {
-  const picked = STATUSES.filter((status) => values.includes(status));
-  return picked.length ? picked : undefined;
-};
-
 interface OrdersState {
   facets: OrderModel.facets;
   state: QueryState<OrdersQuery>;
@@ -238,30 +252,113 @@ function Orders({
 }: {
   list: Promise<{
     facets: OrderModel.facets;
-    listed: OrdersQuery;
     names: FilterNames;
+    shown: OrdersQuery;
   }>;
   query: OrdersQuery;
 }) {
   const navigate = useNavigate();
   const state = useQueryState(query, (search) =>
-    navigate({ to: "/orders", search, replace: true }),
+    navigate({
+      to: "/orders",
+      search: isBare(search) ? { locationId: ALL_LOCATIONS } : search,
+      replace: true,
+    }),
   );
   return (
-    <Await fallback={<ListSkeleton />} resolve={list}>
-      {({ facets, listed, names }, stale) => (
-        <>
-          <Stats items={statsOf(facets)} />
-          <OrdersToolbar facets={facets} names={names} state={state} />
-          <OrdersTable
-            facets={facets}
-            listed={listed}
-            stale={stale}
-            state={state}
-          />
-        </>
+    <Await
+      fallback={query.shipping ? <TableSkeleton /> : <ListSkeleton />}
+      resolve={list}
+    >
+      {(loaded, stale) => (
+        <OrdersView {...loaded} stale={stale} state={state} />
       )}
     </Await>
+  );
+}
+
+function OrdersView({
+  facets: loaded,
+  names,
+  shown,
+  stale,
+  state,
+}: OrdersState & { names: FilterNames; shown: OrdersQuery; stale: boolean }) {
+  const { data: facets = loaded } = useQuery(
+    api.orders.facets.get.live({ query: facetsOf(shown) }),
+  );
+  const step = stepOf(shown);
+  const total = shown.shipping
+    ? facets.shipping[shown.shipping]
+    : countOf(facets, shownStatuses(shown) ?? STATUSES);
+  const filtered = Boolean(
+    shown.q ||
+    shown.status ||
+    shown.period ||
+    shown.customerId ||
+    shown.inventoryId ||
+    shown.discountId,
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <StepTabs facets={facets} state={state} />
+      {shown.shipping ? null : <Stats items={statsOf(facets)} />}
+      <OrdersToolbar
+        facets={facets}
+        names={names}
+        state={state}
+        total={total}
+      />
+      {step ? (
+        <ParcelsList
+          filtered={filtered}
+          query={shown}
+          stale={stale}
+          step={step}
+          total={total}
+        />
+      ) : (
+        <OrdersTable
+          facets={facets}
+          filtered={filtered || Boolean(shown.shipping)}
+          shown={shown}
+          stale={stale}
+          state={state}
+          total={total}
+        />
+      )}
+    </div>
+  );
+}
+
+function StepTabs({ facets, state: [current, update] }: OrdersState) {
+  const all = countOf(facets, shownStatuses({ q: current.q }) ?? STATUSES);
+  return (
+    <ToggleGroup
+      aria-label="Step"
+      className="bg-muted max-w-full self-start overflow-x-auto p-0.5"
+      onValueChange={([value = current.shipping]) =>
+        update({
+          shipping: SHIPPING_STATUSES.find((step) => step === value),
+          status: undefined,
+        })
+      }
+      spacing={0.5}
+      value={[current.shipping ?? "ALL"]}
+    >
+      {(["ALL", ...SHIPPING_STATUSES] as const).map((step) => (
+        <ToggleGroupItem
+          className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+          key={step}
+          value={step}
+        >
+          {step === "ALL" ? "All" : SHIPPING[step]}
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {formatCount(step === "ALL" ? all : facets.shipping[step])}
+          </span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }
 
@@ -280,28 +377,6 @@ function StatusFilter({ facets, state: [current, update] }: OrdersState) {
         >
           {STATUS[status]}
           <MenuCount value={facets.status[status]} />
-        </DropdownMenuCheckboxItem>
-      ))}
-    </FilterGroup>
-  );
-}
-
-function ShippingFilter({ facets, state: [current, update] }: OrdersState) {
-  return (
-    <FilterGroup>
-      {SHIPPING_STATUSES.map((shipping) => (
-        <DropdownMenuCheckboxItem
-          checked={current.shipping?.includes(shipping) ?? false}
-          className={MENU_ITEM}
-          key={shipping}
-          onCheckedChange={(checked) =>
-            update({
-              shipping: toggled(current.shipping, shipping, checked),
-            })
-          }
-        >
-          {SHIPPING[shipping]}
-          <MenuCount value={facets.shipping[shipping]} />
         </DropdownMenuCheckboxItem>
       ))}
     </FilterGroup>
@@ -336,17 +411,31 @@ function PeriodFilter({
   );
 }
 
+const remember = async (locationId: string | undefined) => {
+  if (!locationId) {
+    await cookieStore.delete(LOCATION_COOKIE);
+    return;
+  }
+  await cookieStore.set({
+    name: LOCATION_COOKIE,
+    value: locationId,
+    path: "/",
+    sameSite: "lax",
+    expires: Date.now() + 31_536_000_000,
+  });
+};
+
 function OrdersToolbar({
   facets,
   names,
   state,
-}: OrdersState & { names: FilterNames }) {
+  total,
+}: OrdersState & {
+  names: FilterNames;
+  total: OrderModel.facets["shipping"]["PENDING"];
+}) {
   const [current, update] = state;
-  const statuses = shownStatuses(current) ?? STATUSES;
-  const everything = statuses.length === STATUSES.length;
-  const shown = countOf(facets, statuses);
-  const toPrepare =
-    current.shipping?.length === 1 && current.shipping[0] === "PENDING";
+  const { invalidatePrefetch } = useRouter();
 
   return (
     <div className="flex flex-col gap-3">
@@ -360,52 +449,28 @@ function OrdersToolbar({
           placeholder="Order number, email or name…"
           value={current.q}
         />
-        <ToggleGroup
-          aria-label="Status"
-          className="bg-muted max-w-full overflow-x-auto p-0.5"
-          multiple
-          onValueChange={(values) =>
-            update({
-              status:
-                !everything && values.includes("ALL")
-                  ? STATUSES
-                  : statusesOf(values),
-            })
-          }
-          spacing={0.5}
-          value={everything ? ["ALL"] : statuses}
-        >
-          {(["ALL", ...STATUSES] as const).map((status) => (
-            <ToggleGroupItem
-              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
-              key={status}
-              value={status}
-            >
-              {status === "ALL" ? "All" : STATUS[status]}
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatCount(
-                  status === "ALL"
-                    ? countOf(facets, STATUSES)
-                    : facets.status[status],
-                )}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
-            <ListFilterIcon data-icon="inline-start" />
-            Shipping
-            {current.shipping ? (
-              <span className="tabular-nums">· {current.shipping.length}</span>
-            ) : null}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className={MENU_CONTENT}>
-            <ShippingFilter facets={facets} state={state} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <LocationFilter
+          onChange={async (locationId) => {
+            await remember(locationId);
+            invalidatePrefetch("/orders", "page");
+            update({ locationId: locationId ?? ALL_LOCATIONS });
+          }}
+          value={locationOf(current)}
+        />
+        {current.shipping ? null : (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" />}>
+              <CreditCardIcon data-icon="inline-start" />
+              Payment
+              {current.status ? (
+                <span className="tabular-nums">· {current.status.length}</span>
+              ) : null}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className={MENU_CONTENT}>
+              <StatusFilter facets={facets} state={state} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
             <CalendarIcon data-icon="inline-start" />
@@ -415,12 +480,14 @@ function OrdersToolbar({
             <PeriodFilter state={state} />
           </DropdownMenuContent>
         </DropdownMenu>
-        <SortMenu
-          onChange={update}
-          sortBy={current.sortBy ?? "createdAt"}
-          sortDir={current.sortDir ?? "desc"}
-          sorts={SORTS}
-        />
+        {stepOf(current) ? null : (
+          <SortMenu
+            onChange={update}
+            sortBy={current.sortBy ?? "createdAt"}
+            sortDir={current.sortDir ?? "desc"}
+            sorts={SORTS}
+          />
+        )}
       </div>
       <ActiveFilters
         chips={[
@@ -460,13 +527,11 @@ function OrdersToolbar({
                 },
               ]
             : []),
-          ...(current.shipping ?? []).map((shipping) => ({
-            key: shipping,
-            text: `Shipping: ${SHIPPING[shipping]}`,
+          ...(current.status ?? []).map((status) => ({
+            key: status,
+            text: `Payment: ${STATUS[status]}`,
             onRemove: () =>
-              update({
-                shipping: toggled(current.shipping, shipping, false),
-              }),
+              update({ status: toggled(current.status, status, false) }),
           })),
           ...(current.period
             ? [
@@ -482,7 +547,6 @@ function OrdersToolbar({
           update({
             q: undefined,
             status: undefined,
-            shipping: undefined,
             period: undefined,
             customerId: undefined,
             inventoryId: undefined,
@@ -490,22 +554,8 @@ function OrdersToolbar({
           })
         }
       >
-        <span className="tabular-nums">{formatCount(shown)}</span>{" "}
-        {shown === 1 ? "order" : "orders"}
-        {facets.shipping.PENDING && !current.status?.includes("PENDING") ? (
-          <>
-            {" · "}
-            <Shortcut
-              active={toPrepare}
-              className="text-warning"
-              onClick={() =>
-                update({ shipping: toPrepare ? undefined : ["PENDING"] })
-              }
-            >
-              {formatCount(facets.shipping.PENDING)} to prepare
-            </Shortcut>
-          </>
-        ) : null}
+        <span className="tabular-nums">{formatCount(total)}</span>{" "}
+        {total === 1 ? "order" : "orders"}
       </ActiveFilters>
     </div>
   );
@@ -513,10 +563,17 @@ function OrdersToolbar({
 
 function OrdersTable({
   facets,
-  listed,
+  filtered,
+  shown,
   stale,
   state,
-}: OrdersState & { listed: OrdersQuery; stale: boolean }) {
+  total,
+}: OrdersState & {
+  filtered: boolean;
+  shown: OrdersQuery;
+  stale: boolean;
+  total: OrderModel.facets["shipping"]["PENDING"];
+}) {
   const [current, update] = state;
   const sorting = {
     sortBy: current.sortBy ?? "createdAt",
@@ -525,10 +582,7 @@ function OrdersTable({
   };
   const { isNavigating } = useRouter();
   const infinite = useInfiniteQuery(
-    (index) =>
-      api.orders.get.live({
-        query: { ...listed, skip: index * PAGE_SIZE, take: PAGE_SIZE },
-      }),
+    (index) => api.orders.get.live({ query: pageQuery(listOf(shown), index) }),
     { next: (last) => last.length === PAGE_SIZE },
   );
   const orders = [
@@ -536,7 +590,6 @@ function OrdersTable({
       infinite.pages.flat().map((order) => [order.id, order]),
     ).values(),
   ];
-  const total = countOf(facets, listed.status ?? STATUSES);
 
   if (orders.length === 0 && !infinite.error) {
     return (
@@ -544,13 +597,7 @@ function OrdersTable({
         <EmptyHeader>
           <EmptyTitle>No orders found</EmptyTitle>
           <EmptyDescription>
-            {listed.q ||
-            current.status ||
-            listed.shipping ||
-            listed.period ||
-            listed.customerId ||
-            listed.inventoryId ||
-            listed.discountId
+            {filtered
               ? "Try another search, or clear the filters."
               : "Orders appear here once customers pay."}
           </EmptyDescription>
@@ -581,18 +628,18 @@ function OrdersTable({
               <TableHead>Customer</TableHead>
               <TableHead className="hidden md:table-cell">Items</TableHead>
               <TableHead>
-                <ColumnHeader filtered={Boolean(current.status)} title="Status">
-                  <StatusFilter facets={facets} state={state} />
-                </ColumnHeader>
+                {shown.shipping ? (
+                  "Payment"
+                ) : (
+                  <ColumnHeader
+                    filtered={Boolean(current.status)}
+                    title="Payment"
+                  >
+                    <StatusFilter facets={facets} state={state} />
+                  </ColumnHeader>
+                )}
               </TableHead>
-              <TableHead className="hidden sm:table-cell">
-                <ColumnHeader
-                  filtered={Boolean(current.shipping)}
-                  title="Shipping"
-                >
-                  <ShippingFilter facets={facets} state={state} />
-                </ColumnHeader>
-              </TableHead>
+              <TableHead className="hidden sm:table-cell">Shipping</TableHead>
               <TableHead className="pr-4 text-right">
                 <ColumnHeader
                   align="end"
@@ -610,7 +657,7 @@ function OrdersTable({
                   <Thumbnails items={order.items} />
                 </TableCell>
                 <TableCell>
-                  <OrderStatusBadge status={order.status} />
+                  <OrderBadges order={order} />
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">
                   <ShippingState {...order} />

@@ -427,6 +427,8 @@ export const createShopper = async (testDb: TestDatabase) => {
 
 export type Shopper = Awaited<ReturnType<typeof createShopper>>;
 
+export const WHOLE_PAYMENT = 1_000_000_000;
+
 const createStripeMock = async () => {
   const [{ stripeClient }, { deployment }] = await Promise.all([
     import("@rechop/server/lib/stripe"),
@@ -457,25 +459,67 @@ const createStripeMock = async () => {
   const beforeCreate = new Map<string, () => Promise<unknown>>();
   const beforeExpire = new Map<string, () => Promise<unknown>>();
   const beforeDeleteCoupon = new Map<string, () => Promise<unknown>>();
-  const refundedCharges = new Map<string, boolean>();
-  const chargeDeployments = new Map<string, string>();
-  const retrieveCharge = spyOn(
-    stripeClient.charges,
+  const refunds = new Map<string, { amount: number; status: string }[]>();
+  const disputes = new Map<string, { amount: number; status: string }[]>();
+  const paymentDeployments = new Map<string, string>();
+  const afterListRefunds = new Map<string, () => Promise<unknown>>();
+  const beforeRetrievePayment = new Map<string, () => Promise<unknown>>();
+  const fees = new Map<
+    string,
+    { amount: number; amount_refunded: number; id: string }
+  >();
+  const listRefunds = spyOn(stripeClient.refunds, "list").mockImplementation(((
+    { payment_intent = "" }: Stripe.RefundListParams,
+    options?: Stripe.RequestOptions,
+  ) => {
+    onAccount(options);
+    return {
+      autoPagingToArray: async () => {
+        const rows = refunds.get(payment_intent) ?? [];
+        const next = afterListRefunds.get(payment_intent);
+        afterListRefunds.delete(payment_intent);
+        await next?.();
+        return rows;
+      },
+    };
+  }) as never);
+  const listDisputes = spyOn(stripeClient.disputes, "list").mockImplementation(
+    ((
+      { payment_intent = "" }: Stripe.DisputeListParams,
+      options?: Stripe.RequestOptions,
+    ) => {
+      onAccount(options);
+      return {
+        autoPagingToArray: () =>
+          Promise.resolve(disputes.get(payment_intent) ?? []),
+      };
+    }) as never,
+  );
+  const retrievePayment = spyOn(
+    stripeClient.paymentIntents,
     "retrieve",
-  ).mockImplementation(((
+  ).mockImplementation((async (
     id: string,
     _params: unknown,
     options?: Stripe.RequestOptions,
   ) => {
     onAccount(options);
-    return Promise.resolve({
+    const next = beforeRetrievePayment.get(id);
+    beforeRetrievePayment.delete(id);
+    await next?.();
+    return {
       id,
-      refunded: refundedCharges.get(id) ?? true,
-      payment_intent: {
-        metadata: { deployment: chargeDeployments.get(id) ?? deployment },
+      metadata: {
+        orderId: id.replace("pi_", ""),
+        deployment: paymentDeployments.get(id) ?? deployment,
       },
-    });
+      latest_charge: { application_fee: fees.get(id) ?? null },
+    };
   }) as never);
+  const returnFee = spyOn(
+    stripeClient.applicationFees,
+    "createRefund",
+  ).mockResolvedValue({} as never);
   const refundOutcomes = new Map<
     string,
     () => Promise<Pick<Stripe.Refund, "status">>
@@ -551,16 +595,17 @@ const createStripeMock = async () => {
   }) as never);
   const refund = spyOn(stripeClient.refunds, "create").mockImplementation(
     (async (
-      { payment_intent }: Stripe.RefundCreateParams,
+      { payment_intent = "" }: Stripe.RefundCreateParams,
       options?: Stripe.RequestOptions,
     ) => {
       onAccount(options);
-      const outcome = await refundOutcomes.get(payment_intent ?? "")?.();
-      return {
-        id: `re_${crypto.randomUUID()}`,
-        status: "succeeded",
-        ...outcome,
-      };
+      const status =
+        (await refundOutcomes.get(payment_intent)?.())?.status ?? "succeeded";
+      refunds.set(payment_intent, [
+        ...(refunds.get(payment_intent) ?? []),
+        { amount: WHOLE_PAYMENT, status },
+      ]);
+      return { id: `re_${crypto.randomUUID()}`, status };
     }) as never,
   );
   const { accounts, accountLinks } = stripeClient.v2.core;
@@ -642,23 +687,28 @@ const createStripeMock = async () => {
       url: `https://connect.stripe.com/${params.use_case.type}/${params.account}`,
     })) as never);
   return {
+    afterListRefunds,
     afterReadAccount,
     beforeCreate,
     beforeDeleteCoupon,
     beforeExpire,
+    beforeRetrievePayment,
     cardPayments,
-    chargeDeployments,
     coupons,
     create,
     downFor,
     deleteCoupon,
+    disputes,
     expire,
+    fees,
     linkAccount,
     openAccount,
+    paymentDeployments,
     readAccount,
     refund,
     refundOutcomes,
-    refundedCharges,
+    refunds,
+    returnFee,
     sessionAccounts,
     statuses,
     restore: () => {
@@ -670,7 +720,10 @@ const createStripeMock = async () => {
         retrieve,
         expire,
         refund,
-        retrieveCharge,
+        listRefunds,
+        listDisputes,
+        retrievePayment,
+        returnFee,
         openAccount,
         readAccount,
         linkAccount,
@@ -1230,6 +1283,8 @@ export const seenByStaff = (
 ): OrderModel.orderResult => ({
   ...order,
   applicationFeeAmount: Math.round(order.totalAmount / 50),
+  disputed: false,
+  lostAmount: 0,
   customer: {
     id: expect.any(String),
     name: expect.any(String),
@@ -1509,6 +1564,10 @@ export const createTestOrder = async (
           status === "PAID" || status === "REFUNDED"
             ? (values.createdAt ?? new Date())
             : null,
+        refundedAmount:
+          status === "REFUNDED"
+            ? (values.totalAmount ?? variant.price + 500)
+            : 0,
         ...values,
       })
       .returning();
@@ -1860,12 +1919,15 @@ export const refundEvent = async (
   paymentIntentId: string,
 ) => {
   const { testDb } = await import("../setup");
+  const { refunds } = await mockStripe();
+  refunds.set(paymentIntentId, [
+    { amount: WHOLE_PAYMENT, status: "succeeded" },
+  ]);
   return await sendStripeEvent({
     type: "refund.created",
     account: await stripeAccountOf(testDb, order.id),
     object: {
       object: "refund",
-      charge: `ch_${paymentIntentId}`,
       payment_intent: paymentIntentId,
       status: "succeeded",
     },

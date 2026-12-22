@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { customerRouter } from "@rechop/server/modules/customers";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import type { OrderStatus } from "@rechop/server/modules/orders/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
@@ -113,6 +114,47 @@ describe.concurrent("orders revenue", () => {
       [30, 7870, 8090],
       [90, 31_960, 0],
     ]);
+  });
+
+  test("takes off refunds and lost disputes, and gives a failed refund back", async () => {
+    const userId = await createTestUser(testDb);
+    const placed = daysAgo(3);
+    const gbp = {
+      currency: "GBP" as const,
+      totalAmount: 1000,
+      createdAt: placed,
+    };
+    await createTestOrder(testDb, userId, "PAID", {
+      ...gbp,
+      refundedAmount: 300,
+      lostAmount: 200,
+    });
+    await createTestOrder(testDb, userId, "REFUNDED", {
+      ...gbp,
+      refundedAmount: 400,
+    });
+    await createTestOrder(testDb, userId, "REFUNDED", {
+      ...gbp,
+      currency: "CHF",
+    });
+    const customerId = await customerIdOf(testDb, userId);
+    const [revenue, facets, customer] = await Promise.all([
+      admin.orders.revenue.get({ query: { period: "7d" } }),
+      admin.orders.facets.get({ query: { customerId } }),
+      treaty(customerRouter, {
+        headers: { cookie: await createSessionCookie(testDb) },
+      })
+        .customers({ id: customerId })
+        .get(),
+    ]);
+    const kept = [{ currency: "GBP" as const, amount: 1100, orders: 1 }];
+    expect(
+      revenue.data?.currencies
+        .find(({ currency }) => currency === "GBP")
+        ?.days.at(-4),
+    ).toEqual({ date: shopDate(placed), revenue: 1100, orders: 1 });
+    expect(facets.data).toMatchObject({ revenue: kept, paidOrders: 1 });
+    expect(customer.data).toMatchObject({ ordersCount: 1, totalSpent: kept });
   });
 
   test("keeps each currency apart, never adding dollars to euros", async () => {
