@@ -1,9 +1,9 @@
+import { CREAM, INK, OAK, SAFFRON, TERRACOTTA } from "@rechop/ui/iso/geometry";
+import { Blocks, Drum } from "@rechop/ui/iso/solids";
 import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 
 import type { Content, StockMode } from "../content/model";
-import { CREAM, INK, OAK, SAFFRON, TERRACOTTA } from "../iso/geometry";
-import { Blocks, Drum } from "../iso/solids";
 
 type Mode = StockMode["id"];
 interface Crate {

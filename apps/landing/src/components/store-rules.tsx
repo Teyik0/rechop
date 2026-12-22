@@ -1,6 +1,7 @@
+import type { Assortment } from "@rechop/ui/iso/goods";
+import { Shop } from "@rechop/ui/iso/shop";
+
 import type { Content } from "../content/model";
-import type { Assortment } from "../iso/goods";
-import { Shop } from "../iso/shop";
 
 const SHOPS: { assortment: Assortment; name: string }[] = [
   { name: "Pro", assortment: "boxes" },

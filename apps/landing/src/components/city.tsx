@@ -1,5 +1,5 @@
-import type { Assortment } from "../iso/goods";
-import { Shop } from "../iso/shop";
+import type { Assortment } from "@rechop/ui/iso/goods";
+import { Shop } from "@rechop/ui/iso/shop";
 
 const KINDS: Assortment[] = ["jars", "mugs", "clothes", "boxes"];
 const PLOTS = Array.from({ length: 7 }, (_, row) =>

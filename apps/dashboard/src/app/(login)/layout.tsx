@@ -1,29 +1,25 @@
 import { defineRoute } from "@teyik0/furin";
 
+import { Logo } from "../../components/logo";
+import { StoreBlock } from "./components/store-block";
+
 export const route = defineRoute("/(login)")
   .config({ mode: "ssg" })
   .layout(({ children }) => (
     <main className="grid min-h-svh lg:grid-cols-[1fr_minmax(28rem,40%)]">
+      <style>{FONT}</style>
       <aside
         aria-hidden="true"
-        className="relative hidden flex-col justify-between overflow-hidden bg-stone-900 p-12 text-white lg:flex"
+        className="sticky top-0 hidden h-svh flex-col overflow-hidden bg-[#f6ead6] p-12 font-['Hanken_Grotesk',sans-serif] text-[#2b241f] lg:flex"
       >
-        <picture className="absolute inset-0">
-          <source srcSet="/public/spices.avif" type="image/avif" />
-          <img
-            alt=""
-            className="size-full object-cover object-top-right"
-            height={1024}
-            src="/public/spices.webp"
-            width={1024}
-          />
-        </picture>
-        <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-black/40" />
-        <p className="relative font-mono text-xs tracking-[0.3em] uppercase opacity-70">
-          Back Office
-        </p>
-        <p className="relative text-7xl font-semibold tracking-tighter text-balance">
+        <p className="flex items-center gap-2.5 text-xl font-extrabold tracking-[-0.03em]">
+          <Logo className="size-8" />
           Rechop
+        </p>
+        <StoreBlock className="mx-auto min-h-0 w-full max-w-200 flex-1 overflow-visible" />
+        <p className="text-[clamp(1.75rem,2.6vw,3rem)] leading-[1.02] font-extrabold tracking-[-0.035em]">
+          One store today.{" "}
+          <span className="text-[#c8603a]">Five tomorrow.</span>
         </p>
       </aside>
       <div className="flex items-center justify-center px-6 py-12">
@@ -31,3 +27,6 @@ export const route = defineRoute("/(login)")
       </div>
     </main>
   ));
+
+const FONT =
+  "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format('woff2');font-weight:100 900;font-display:swap}";
