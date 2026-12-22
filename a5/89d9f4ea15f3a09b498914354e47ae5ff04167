@@ -1,0 +1,25 @@
+apps/server/tests/tear/README.md
+  s_74db66a75b1859::t_3123e45dcf31da 40-41
+apps/server/tests/tear/assembly.tear.ts
+  s_74db66a75b1859::t_9f58e0a148b6d2 23,91
+apps/server/tests/tear/inventory-levels.tear.ts
+  s_74db66a75b1859::t_d5c598ba421906 31,88
+apps/server/tests/tear/rounds.ts
+  s_74db66a75b1859::t_94cd3a285f6ec0 69-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a589d9f4ea15f3a09b498914354e47ae5ff04167",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
