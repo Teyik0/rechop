@@ -1,0 +1,135 @@
+apps/server/src/modules/stores/model.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 8,11,47,164,256
+  s_2796860b5cadb2::t_89f8352b22d985 34-46
+AGENTS.md
+  s_2796860b5cadb2::t_4eaf0301d2b59b 20-21
+infra/README.md
+  s_2796860b5cadb2::t_8f2001636e6714 131
+  s_2796860b5cadb2::t_2c8fcc253f5c07 84
+apps/server/src/modules/orders/helpers/queries.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 23,63,65,72,74,123,129-131
+apps/server/src/modules/stores/index.ts
+  s_2796860b5cadb2::t_0dca6beac63d35 42,78
+apps/server/src/modules/mcp/instructions.ts
+  s_2796860b5cadb2::t_1702b5a34286a8 9,11,17
+apps/server/src/modules/orders/helpers/expired.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 1-7,13-15,17-33,35-37
+  s_2796860b5cadb2::t_dc10c24461633b 8-12,16,34,38-43
+apps/server/tests/utils/auth-services.ts
+  s_2796860b5cadb2::t_3c1a766445d817 5-9,11-15,33-35,37,40-54
+  s_2796860b5cadb2::t_2af7f1e925a416 10,36
+.github/workflows/preview.yaml
+  s_2796860b5cadb2::t_0dca6beac63d35 135-142
+apps/server/src/modules/stores/helpers/writes.ts
+  s_2796860b5cadb2::t_6029ad6c51d7fd 14-18
+  s_2796860b5cadb2::t_7d406fccf9a60b 24-29
+.github/neon/masking-rules.json
+  s_2796860b5cadb2::t_0dca6beac63d35 75-78
+  s_2796860b5cadb2::t_8d00238c33c594 74
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_2796860b5cadb2::t_89f8352b22d985 21,24,26,37,40,49,52-67,71,81-83,86-87,94,100
+apps/server/drizzle/20261222203901_order_sweep/snapshot.json
+  s_2796860b5cadb2::t_1a72e725756cee 1-204
+apps/server/src/modules/orders/stripe.ts
+  s_2796860b5cadb2::t_13e1fe1b873ccd 7,11,179-191
+  s_2796860b5cadb2::t_84ae872b04169d 192-193
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/contact-dialog.tsx
+  s_2796860b5cadb2::t_89f8352b22d985 1-114
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/shipping-rates.tsx
+  s_2796860b5cadb2::t_89f8352b22d985 18,157-185
+apps/server/src/modules/orders/constants.ts
+  s_2796860b5cadb2::t_13e1fe1b873ccd 9-10
+apps/server/src/modules/orders/service.ts
+  s_2796860b5cadb2::t_dc10c24461633b 597,602-603,609
+  s_2796860b5cadb2::t_7d406fccf9a60b 81,95,124,577-590,592-596,598-601,604-608,610-613,615,649-664,704,712-717,747-758,1184,1186-1187,1189
+  s_2796860b5cadb2::t_2ace042d335a26 82
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_2796860b5cadb2::t_7d406fccf9a60b 11,20-25,27-31,33,38-39,42-43,46,48-53,55,60,62-63,87,93,96,103
+apps/server/load/seed.data.ts
+  s_2796860b5cadb2::t_0dca6beac63d35 895,905
+lint/order-snapshot.grit
+  s_2796860b5cadb2::t_0dca6beac63d35 23
+apps/server/src/modules/orders/sweep.ts
+  s_2796860b5cadb2::t_89f8352b22d985 1-6
+  s_2796860b5cadb2::t_7d406fccf9a60b 7-90
+apps/server/src/modules/payments/constants.ts
+  s_2796860b5cadb2::t_13e1fe1b873ccd 9,18-24
+  s_2796860b5cadb2::t_a04ef7750bd3a2 25-26
+apps/server/drizzle/20261222203901_order_sweep/migration.sql
+  s_2796860b5cadb2::t_1a72e725756cee 1-3,7
+  s_2796860b5cadb2::t_13e1fe1b873ccd 4-6,8-9,11-20
+  s_2796860b5cadb2::t_6029ad6c51d7fd 10
+apps/dashboard/src/app/(dashboard)/orders/components/parcels-list.tsx
+  s_2796860b5cadb2::t_89f8352b22d985 22,211
+apps/server/tests/utils/helper.ts
+  s_2796860b5cadb2::t_3c1a766445d817 456-466,470,592-594,599,710-714,747,1313
+  s_2796860b5cadb2::t_89f8352b22d985 1324
+  s_2796860b5cadb2::t_2af7f1e925a416 467-469
+packages/emails/src/order-confirmed.tsx
+  s_2796860b5cadb2::t_0dca6beac63d35 151-155
+apps/server/src/modules/stores/helpers/prices.ts
+  s_2796860b5cadb2::t_dda8969b77f78b 36,63
+apps/server/src/lib/db/index.ts
+  s_2796860b5cadb2::t_13e1fe1b873ccd 96-97,99-102
+  s_2796860b5cadb2::t_6029ad6c51d7fd 98
+packages/emails/src/order-shipped.tsx
+  s_2796860b5cadb2::t_0dca6beac63d35 95-99
+apps/server/tests/utils/foreign.ts
+  s_2796860b5cadb2::t_932b9ef90b4e7e 1-56
+  s_2796860b5cadb2::t_c039847f754618 57-58
+apps/server/src/modules/stores/service.ts
+  s_2796860b5cadb2::t_6029ad6c51d7fd 63,193
+  s_2796860b5cadb2::t_0dca6beac63d35 106,194,202,208-210
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_2796860b5cadb2::t_89f8352b22d985 33,45,56,169-174
+apps/server/tests/orders/sweep.test.ts
+  s_2796860b5cadb2::t_aa4d10d7d822e4 42,89,111,122,165,185
+  s_2796860b5cadb2::t_82576af6a7ef4d 1-41,43-88,90-110,112-121,123-164,166-184,186-224,227,246,254-255,260-262,266-267,288-289,291,300,303,305,307,315-317,319-320,334,336-337,348,351,354,357-358
+  s_2796860b5cadb2::t_2231c453a3da26 225-226,228-245,247-253,256-259,263-265,268-287,290,292-299,301-302,304,306,308-314,318,321-333,335,338-347,349-350,352-353,355-356,359-397
+apps/server/src/index.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 5,12,60-62
+  s_2796860b5cadb2::t_ed10f2159e26ff 63
+packages/emails/src/_components/layout.tsx
+  s_2796860b5cadb2::t_0dca6beac63d35 22-26,59-70
+apps/server/tests/orders/webhook.test.ts
+  s_2796860b5cadb2::t_927b0b2cbbe495 372-376,378
+apps/server/src/modules/orders/model.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 334-337,453-456,490
+apps/server/src/modules/stores/constants.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 18-22
+apps/server/tests/stores.test.ts
+  s_2796860b5cadb2::t_16830d5bface5b 292-309,311-336
+  s_2796860b5cadb2::t_dc10c24461633b 310
+lint/derived-data-writers.grit
+  s_2796860b5cadb2::t_0dca6beac63d35 57-58,60,136-140
+  s_2796860b5cadb2::t_15d23ce0bcf1cc 141
+apps/server/drizzle/schema.ts
+  s_2796860b5cadb2::t_1a72e725756cee 508,581-585,1422,1448-1452,1807
+packages/emails/src/_components/brand.ts
+  s_2796860b5cadb2::t_0dca6beac63d35 6
+apps/server/src/modules/stores/helpers/queries.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 20
+apps/server/src/modules/orders/helpers/unsent.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 1-44
+apps/server/src/modules/orders/helpers/notify.ts
+  s_2796860b5cadb2::t_7d406fccf9a60b 1-3,5-48,56-71,79-84
+  s_2796860b5cadb2::t_927b0b2cbbe495 4,49-55,72-78
+apps/server/tests/orders/isolation.test.ts
+  s_2796860b5cadb2::t_ffb20713cf4378 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "19eb29c127da033543ac0913af5a18ef3217c145",
+  "prompts": {},
+  "sessions": {
+    "s_2796860b5cadb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3dea3b1-c10b-487b-946a-3a29c266cd52",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
