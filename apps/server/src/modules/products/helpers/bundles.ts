@@ -210,36 +210,60 @@ export async function bundleLinks(
     );
 }
 
+const heldBy = (tx: Pick<Tx, "selectDistinct">) =>
+  tx
+    .selectDistinct({
+      productId: bundleSlotOptionTable.componentProductId,
+      collectionId: bundleSlotOptionTable.collectionId,
+      packId: productTable.id,
+      status: productTable.status,
+    })
+    .from(bundleSlotOptionTable)
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
+    .innerJoin(
+      productTable,
+      eq(productTable.id, bundleSlotTable.bundleProductId),
+    );
+
 export async function packedProducts(
   tx: Pick<Tx, "selectDistinct">,
   products: { collections?: References; id: string }[],
+  next = new Map<string, ProductModel.productStatus>(),
 ) {
   const { componentProductId, collectionId } = bundleSlotOptionTable;
-  const member = collectionProductTable;
   const ids = products.map(({ id }) => id);
-  const joined = products.flatMap(({ collections }) => collections?.add ?? []);
-  const components = await tx
-    .selectDistinct({ id: componentProductId })
-    .from(bundleSlotOptionTable)
-    .where(inArray(componentProductId, ids));
   const members = await tx
-    .selectDistinct({ id: member.productId, collectionId: member.collectionId })
-    .from(member)
-    .innerJoin(bundleSlotOptionTable, eq(collectionId, member.collectionId))
-    .where(inArray(member.productId, ids));
-  const offered = joined.length
-    ? await tx
-        .selectDistinct({ id: collectionId })
-        .from(bundleSlotOptionTable)
-        .where(inArray(collectionId, joined))
-    : [];
-  const held = new Set(components.map(({ id }) => id));
-  const offers = new Set(offered.map(({ id }) => id));
+    .selectDistinct({
+      id: collectionProductTable.productId,
+      collectionId: collectionProductTable.collectionId,
+    })
+    .from(collectionProductTable)
+    .where(inArray(collectionProductTable.productId, ids));
+  const collectionIds = [
+    ...members.map((member) => member.collectionId),
+    ...products.flatMap(({ collections }) => collections?.add ?? []),
+  ];
+  const holdings = await heldBy(tx).where(
+    or(inArray(componentProductId, ids), inArray(collectionId, collectionIds)),
+  );
+  const live = holdings.filter(
+    ({ packId, status }) => (next.get(packId) ?? status) !== "ARCHIVED",
+  );
+  const held = new Set(live.map(({ productId }) => productId));
+  const offers = new Set(live.map((holding) => holding.collectionId));
   return new Set(
     products.flatMap(({ id, collections: { add = [], remove = [] } = {} }) =>
       held.has(id) ||
       add.some((one) => offers.has(one)) ||
-      members.some((one) => one.id === id && !remove.includes(one.collectionId))
+      members.some(
+        (one) =>
+          one.id === id &&
+          offers.has(one.collectionId) &&
+          !remove.includes(one.collectionId),
+      )
         ? [id]
         : [],
     ),

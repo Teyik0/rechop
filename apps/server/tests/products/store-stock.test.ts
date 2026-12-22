@@ -473,7 +473,10 @@ describe.concurrent("Stock of a store on the products list", () => {
     ];
     const { error } = await m
       .stores({ storeId: store.id })
-      .patch({ products: { remove: [removed.id] } });
+      .patch(
+        { products: { remove: [removed.id] } },
+        { headers: { "x-version": store.version } },
+      );
     expect(error).toBeNull();
 
     const shown = await m.shelf(store.id);
@@ -510,7 +513,10 @@ describe.concurrent("Stock of a store on the products list", () => {
     ]);
     await m
       .stores({ storeId: selected.id })
-      .patch({ products: { add: [removed.id] } });
+      .patch(
+        { products: { add: [removed.id] } },
+        { headers: { "x-version": selected.version } },
+      );
     expect(await m.states(selected.id, [sold.id, removed.id])).toEqual([
       null,
       "low",
@@ -637,17 +643,24 @@ describe.concurrent("Stock of a store on the products list", () => {
     const away = await m.openStore([m.lyon.id]);
     const product = await m.own({ paris: 10, lyon: 2 }, [home.id]);
     const ids = [product.id];
-    const { error: anchored } = await m
+    const { data: shared, error: anchored } = await m
       .stores({ storeId: away.id })
-      .patch({ prices: { shareWith: home.id } });
+      .patch(
+        { prices: { shareWith: home.id } },
+        { headers: { "x-version": away.version } },
+      );
     expect(anchored).toBeNull();
+    expectDefined(shared);
     expect(await m.states(away.id, ids)).toEqual(["low"]);
 
+    let homeVersion = home.version;
     const join = async (stockPoolId: string) => {
-      const { error } = await m
+      const { data, error } = await m
         .stores({ storeId: home.id })
-        .patch({ stockPoolId });
+        .patch({ stockPoolId }, { headers: { "x-version": homeVersion } });
       expect(error).toBeNull();
+      expectDefined(data);
+      homeVersion = data.version;
     };
     await join(away.stockPoolId);
     expect(await m.states(home.id, ids)).toEqual(["low"]);
@@ -660,14 +673,18 @@ describe.concurrent("Stock of a store on the products list", () => {
     expect(await m.states(home.id, ids)).toEqual(["out"]);
     expect(await m.states(away.id, ids)).toEqual(["in"]);
 
-    const { error: copied } = await m
+    const { data: own, error: copied } = await m
       .stores({ storeId: away.id })
-      .patch({ prices: { copyFrom: away.id } });
+      .patch(
+        { prices: { copyFrom: away.id } },
+        { headers: { "x-version": shared.version } },
+      );
     expect(copied).toBeNull();
+    expectDefined(own);
     expect(await m.states(away.id, ids)).toEqual(["in"]);
     const { error: emptied } = await m
       .stores({ storeId: away.id })
-      .patch({ prices: {} });
+      .patch({ prices: {} }, { headers: { "x-version": own.version } });
     expect(emptied).toBeNull();
     expect(await m.states(away.id, ids)).toEqual([null]);
   });
@@ -787,7 +804,10 @@ describe.concurrent("Stock of a store on the products list", () => {
       () =>
         m
           .stores({ storeId: store.id })
-          .patch({ prices: { copyFrom: other.id } }),
+          .patch(
+            { prices: { copyFrom: other.id } },
+            { headers: { "x-version": store.version } },
+          ),
       async (tx) => {
         racing.push(Promise.resolve(pool.patch({ locations: [m.lyon.id] })));
         await waitFor(async () => {
@@ -852,7 +872,10 @@ describe.concurrent("Stock of a store on the products list", () => {
       );
     const { error } = await m
       .stores({ storeId: store.id })
-      .patch({ products: { remove: [left.id] } });
+      .patch(
+        { products: { remove: [left.id] } },
+        { headers: { "x-version": store.version } },
+      );
     expect(error).toBeNull();
     await m.shelf(store.id);
 

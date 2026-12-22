@@ -135,7 +135,10 @@ describe.concurrent("storefront purges", () => {
     const theirs = await recordPurges(() =>
       treaty(storeRouter, { headers: { cookie } })
         .stores({ storeId: other.id })
-        .patch({ name: "Renamed" }),
+        .patch(
+          { name: "Renamed" },
+          { headers: { "x-version": other.version } },
+        ),
     );
     expect([mine.result.status, theirs.result.status]).toEqual([200, 200]);
     expect(mine.hosts).toEqual(
@@ -182,11 +185,16 @@ describe.concurrent("storefront purges", () => {
     expectDefined(product);
     const opened = await createShop(admin.headers.cookie);
     const { stores } = treaty(storeRouter, admin);
+    let { version } = opened;
     const edit = async (body: StoreModel.patchBody) => {
       const { result, stale, gone } = await recordPurges(() =>
-        stores({ storeId: opened.id }).patch(body),
+        stores({ storeId: opened.id }).patch(body, {
+          headers: { "x-version": version },
+        }),
       );
       expect(result.error).toBeNull();
+      expectDefined(result.data);
+      ({ version } = result.data);
       return { stale, gone };
     };
     const page = [`store:${opened.id}`];

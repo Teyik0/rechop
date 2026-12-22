@@ -1,3 +1,4 @@
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import * as OrderModel from "@rechop/server/modules/orders/model";
 import { Button } from "@rechop/ui/components/button";
 import {
@@ -93,7 +94,7 @@ export const route = defineRoute("/(dashboard)/orders/")
   .loader(({ headers: { cookie }, locale, query }) => {
     const listed = { ...query, status: shownStatuses(query) };
     const list = (async () => {
-      const [orders, facets, stock, discount] = await Promise.all([
+      const [orders, facets, names] = await Promise.all([
         api.orders.get.live({
           query: { ...listed, skip: 0, take: PAGE_SIZE },
           headers: { cookie },
@@ -110,16 +111,7 @@ export const route = defineRoute("/(dashboard)/orders/")
           },
           headers: { cookie },
         }),
-        listed.inventoryId
-          ? api.inventories({ id: listed.inventoryId }).get.live({
-              headers: { cookie },
-            })
-          : undefined,
-        listed.discountId
-          ? api.discounts({ id: listed.discountId }).get.live({
-              headers: { cookie },
-            })
-          : undefined,
+        filterNames(listed, cookie, locale),
       ]);
       if (orders.error) {
         throw orders.error;
@@ -127,21 +119,7 @@ export const route = defineRoute("/(dashboard)/orders/")
       if (facets.error) {
         throw facets.error;
       }
-      if (stock?.error && stock.error.status !== 404) {
-        throw stock.error;
-      }
-      if (discount?.error && discount.error.status !== 404) {
-        throw discount.error;
-      }
-      return {
-        facets: facets.data,
-        listed,
-        names: {
-          customer: orders.data[0] && customerName(orders.data[0].customer),
-          stock: stock?.data?.name,
-          discount: discount?.data?.name[await locale],
-        },
-      };
+      return { facets: facets.data, listed, names };
     })();
     return defer({ list });
   })
@@ -151,6 +129,38 @@ export const route = defineRoute("/(dashboard)/orders/")
       <Orders list={list} query={query} />
     </Page>
   ));
+
+async function filterNames(
+  { customerId, discountId, inventoryId }: OrdersQuery,
+  cookie: string | undefined,
+  locale: Promise<languageCode>,
+): Promise<FilterNames> {
+  const [customer, stock, discount] = await Promise.all([
+    customerId
+      ? api.customers({ id: customerId }).get.live({ headers: { cookie } })
+      : undefined,
+    inventoryId
+      ? api.inventories({ id: inventoryId }).get.live({ headers: { cookie } })
+      : undefined,
+    discountId
+      ? api.discounts({ id: discountId }).get.live({ headers: { cookie } })
+      : undefined,
+  ]);
+  if (customer?.error && customer.error.status !== 404) {
+    throw customer.error;
+  }
+  if (stock?.error && stock.error.status !== 404) {
+    throw stock.error;
+  }
+  if (discount?.error && discount.error.status !== 404) {
+    throw discount.error;
+  }
+  return {
+    customer: customer?.data ? customerName(customer.data) : undefined,
+    stock: stock?.data?.name,
+    discount: discount?.data?.name[await locale],
+  };
+}
 
 const toQ = (value: string) =>
   value.trim().replace(NUMBER_SIGN, "") || undefined;
@@ -252,15 +262,16 @@ function Orders({
 }
 
 function StatusFilter({ facets, state: [current, update] }: OrdersState) {
+  const shown = shownStatuses(current) ?? STATUSES;
   return (
     <FilterGroup>
       {STATUSES.map((status) => (
         <DropdownMenuCheckboxItem
-          checked={current.status?.includes(status) ?? false}
+          checked={shown.includes(status)}
           className={MENU_ITEM}
           key={status}
           onCheckedChange={(checked) =>
-            update({ status: toggled(current.status, status, checked) })
+            update({ status: toggled(shown, status, checked) })
           }
         >
           {STATUS[status]}
@@ -327,8 +338,9 @@ function OrdersToolbar({
   state,
 }: OrdersState & { names: FilterNames }) {
   const [current, update] = state;
-  const all = countOf(facets, shownStatuses({ q: current.q }) ?? STATUSES);
-  const shown = countOf(facets, shownStatuses(current) ?? STATUSES);
+  const statuses = shownStatuses(current) ?? STATUSES;
+  const everything = statuses.length === STATUSES.length;
+  const shown = countOf(facets, statuses);
   const toPrepare =
     current.shipping?.length === 1 && current.shipping[0] === "PENDING";
 
@@ -351,13 +363,13 @@ function OrdersToolbar({
           onValueChange={(values) =>
             update({
               status:
-                current.status && values.includes("ALL")
-                  ? undefined
+                !everything && values.includes("ALL")
+                  ? STATUSES
                   : statusesOf(values),
             })
           }
           spacing={0.5}
-          value={current.status ?? ["ALL"]}
+          value={everything ? ["ALL"] : statuses}
         >
           {(["ALL", ...STATUSES] as const).map((status) => (
             <ToggleGroupItem
@@ -367,7 +379,11 @@ function OrdersToolbar({
             >
               {status === "ALL" ? "All" : STATUS[status]}
               <span className="text-muted-foreground text-xs tabular-nums">
-                {formatCount(status === "ALL" ? all : facets.status[status])}
+                {formatCount(
+                  status === "ALL"
+                    ? countOf(facets, STATUSES)
+                    : facets.status[status],
+                )}
               </span>
             </ToggleGroupItem>
           ))}
@@ -408,7 +424,7 @@ function OrdersToolbar({
             ? [
                 {
                   key: "customerId",
-                  text: `Customer: ${names.customer || "no match"}`,
+                  text: `Customer: ${names.customer ?? "not found"}`,
                   onRemove: () => update({ customerId: undefined }),
                 },
               ]
@@ -461,6 +477,7 @@ function OrdersToolbar({
         onClear={() =>
           update({
             q: undefined,
+            status: undefined,
             shipping: undefined,
             period: undefined,
             customerId: undefined,

@@ -310,6 +310,52 @@ describe.concurrent("Discount routes", () => {
     expect(missing.error?.value).toMatchObject({ code: "DISCOUNT_NOT_FOUND" });
   });
 
+  test("a PATCH that changes nothing keeps the version, a stale one is still refused", async () => {
+    const variant = await createTestVariant(testDb);
+    const created = await create({
+      appliesTo: "ITEMS",
+      targets: [{ variantId: variant.id }],
+      amounts: [{ currency: "EUR", minSubtotal: 2000 }],
+      combinable: true,
+    });
+    const same = {
+      ...ruleOf(created),
+      combinable: created.combinable,
+      translations: { update: [{ locale: LOCALE, name: NAME }] },
+    } as DiscountModel.patchBody;
+    const first = await api
+      .discounts({ id: created.id })
+      .patch(same, { headers: { "x-version": created.version } });
+    expect(first.error).toBeNull();
+    expect(first.data).toMatchObject({
+      version: created.version,
+      updatedAt: created.updatedAt,
+      combinable: true,
+      targets: [{ type: "variant", id: variant.id }],
+    });
+    const again = await api
+      .discounts({ id: created.id })
+      .patch(same, { headers: { "x-version": created.version } });
+    expect(again.data?.version).toBe(created.version);
+    const changed = await api
+      .discounts({ id: created.id })
+      .patch(
+        { ...same, combinable: false },
+        { headers: { "x-version": created.version } },
+      );
+    expect(changed.data).toMatchObject({
+      combinable: false,
+      version: created.version + 1,
+    });
+    const stale = await api
+      .discounts({ id: created.id })
+      .patch(same, { headers: { "x-version": created.version } });
+    expect(stale.error?.value).toMatchObject({
+      code: "VERSION_CONFLICT",
+      version: created.version + 1,
+    });
+  });
+
   test("takes back a free shipping rule as it reads it, null percent included", async () => {
     const created = await create({ kind: "FREE_SHIPPING", percent: undefined });
     expect(created.percent).toBeNull();

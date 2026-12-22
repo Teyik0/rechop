@@ -369,9 +369,6 @@ export const orderService = {
               )
               .orderBy(asc(productVariantTable.id))
               .for("share");
-            await lockPicked(tx, pickedProducts(seen.plans), {
-              memberships: false,
-            });
             const offers = await unlessOverlapped(
               tx,
               { customerId, storeId },
@@ -381,6 +378,9 @@ export const orderService = {
             if (offers instanceof Error) {
               return offers;
             }
+            await lockPicked(tx, pickedProducts(seen.plans), {
+              memberships: false,
+            });
             const read = await readLines(
               tx,
               quoteItems,
@@ -729,13 +729,21 @@ export const orderService = {
     }: { amountTotal: number; stripePaymentIntentId: string },
   ) {
     const { id } = order;
-    log.warn({ message: "Payment of a cancelled order refunded", id });
     const recorded = order.totalAmount === amountTotal;
-    if (recorded) {
-      await withTenant(payee.organizationId, (tx) =>
-        recordLatePayment(tx, id, stripePaymentIntentId),
-      );
+    const account = await withTenant(payee.organizationId, async (tx) => {
+      if (recorded) {
+        await recordLatePayment(tx, id, stripePaymentIntentId);
+      }
+      return await orderAccount(tx, id);
+    });
+    if (account?.status === "DISCONNECTED") {
+      log.error({
+        message: "Late payment out of reach, to refund by hand",
+        id,
+      });
+      return order;
     }
+    log.warn({ message: "Payment of a cancelled order refunded", id });
     const refund = await refundStripePayment(
       stripePaymentIntentId,
       accountOf(payee),

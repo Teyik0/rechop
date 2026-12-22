@@ -85,7 +85,9 @@ const editsOf = (
 };
 
 const save = async (store: Store, shipping: StoreModel.shippingEdits) => {
-  const { error } = await api.stores({ storeId: store.id }).patch({ shipping });
+  const { error } = await api
+    .stores({ storeId: store.id })
+    .patch({ shipping }, { headers: { "x-version": store.version } });
   if (error) {
     toastProblem(error.value);
     return false;
@@ -173,14 +175,14 @@ function Countries({
 }
 
 function RateForm({
-  group,
   onDone,
-  store,
+  ...latest
 }: {
   group?: Group;
   onDone: () => void;
   store: Store;
 }) {
+  const [{ group, store }] = useState(latest);
   const form = useAppForm({
     defaultValues: {
       amount: group ? group.amount / 100 : Number.NaN,

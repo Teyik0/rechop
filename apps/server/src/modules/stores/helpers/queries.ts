@@ -21,6 +21,7 @@ const storeColumns = {
   currency: storeTable.currency,
   assortment: storeTable.assortment,
   stockPoolId: storeTable.stockPoolId,
+  version: storeTable.version,
   createdAt: storeTable.createdAt,
   updatedAt: storeTable.updatedAt,
 };

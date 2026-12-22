@@ -20,6 +20,7 @@ import type { HTTPError } from "elysia";
 
 import {
   bundleSlotOptionTable,
+  bundleSlotTable,
   collectionProductTable,
   priceListTable,
   priceTable,
@@ -314,7 +315,10 @@ export async function publishedOnlyIn(
 ) {
   const other = alias(priceTable, "other");
   const sibling = alias(productVariantTable, "sibling");
-  const { componentProductId, collectionId } = bundleSlotOptionTable;
+  const pack = alias(productTable, "pack");
+  const { componentProductId, collectionId, slotId } = bundleSlotOptionTable;
+  const inSlot = eq(bundleSlotTable.id, slotId);
+  const inPack = eq(pack.id, bundleSlotTable.bundleProductId);
   const alone = and(
     eq(productTable.status, "PUBLISHED"),
     inArray(productTable.id, pricedProducts(tx, [priceListId])),
@@ -323,7 +327,9 @@ export async function publishedOnlyIn(
       tx
         .select({ id: sql<string>`${componentProductId}` })
         .from(bundleSlotOptionTable)
-        .where(isNotNull(componentProductId)),
+        .innerJoin(bundleSlotTable, inSlot)
+        .innerJoin(pack, inPack)
+        .where(and(isNotNull(componentProductId), ne(pack.status, "ARCHIVED"))),
     ),
     notInArray(
       productTable.id,
@@ -333,7 +339,10 @@ export async function publishedOnlyIn(
         .innerJoin(
           bundleSlotOptionTable,
           eq(collectionId, collectionProductTable.collectionId),
-        ),
+        )
+        .innerJoin(bundleSlotTable, inSlot)
+        .innerJoin(pack, inPack)
+        .where(ne(pack.status, "ARCHIVED")),
     ),
     not(
       exists(

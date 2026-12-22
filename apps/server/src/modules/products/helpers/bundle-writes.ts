@@ -20,6 +20,7 @@ import {
   editedTexts,
   translationProblems,
 } from "../../locales/helpers/translations";
+import type { StoreLists } from "../../price-lists/helpers/prices";
 import { pricedStores, storeLists } from "../../price-lists/helpers/prices";
 import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
@@ -98,40 +99,38 @@ const BUNDLE_FAILURES = [
   BundleOptionTwice,
 ] as const;
 
-const pricing = ({ variants }: ProductModel.bundleResult) =>
-  variants.map(({ prices, slots }) => ({
-    prices,
-    surcharges: slots.map(({ options }) =>
-      options.map(({ surcharges }) => surcharges),
-    ),
-  }));
-
 const lockBundlePrices = async (
   tx: Tx,
   vOps: ProductModel.bundleVariantOperations,
-  current?: ProductModel.bundleResult,
+  current?: { pack: ProductModel.bundleResult; seen: StoreLists },
 ) => {
-  const refused = await lockPricedStores(
-    tx,
-    pricedIn(vOps),
-    current?.variants.flatMap(({ prices }) => Object.keys(prices)),
+  const priced = pricedStores(pricedIn(vOps));
+  const held = (current?.pack.variants ?? []).flatMap(({ prices }) =>
+    Object.keys(prices),
   );
+  const refused = await lockPricedStores(tx, pricedIn(vOps), held);
   if (refused instanceof Error) {
     return refused;
   }
-  const lists = await storeLists(tx);
-  if (current && pricedStores(pricedIn(vOps)).length) {
-    const held = await find({ id: current.id }, tx);
-    if (held?.kind !== "BUNDLE" || held.version !== current.version) {
-      return await staleProduct(tx, current.id, current.version);
+  if (!current) {
+    return surchargeProblem(resultingVariants([], vOps, await storeLists(tx)));
+  }
+  const { pack, seen } = current;
+  if (priced.length) {
+    const [saved] = await tx
+      .select({ version: productTable.version })
+      .from(productTable)
+      .where(eq(productTable.id, pack.id));
+    if (saved?.version !== pack.version) {
+      return await staleProduct(tx, pack.id, pack.version);
     }
-    if (!Bun.deepEquals(pricing(held), pricing(current))) {
+    const stores = [...new Set([...priced, ...held])];
+    const now = await storeLists(tx, stores);
+    if (stores.some((storeId) => now.get(storeId) !== seen.get(storeId))) {
       return new CatalogBusy();
     }
   }
-  return surchargeProblem(
-    resultingVariants(current?.variants ?? [], vOps, lists),
-  );
+  return surchargeProblem(resultingVariants(pack.variants, vOps, seen));
 };
 
 const nameProblems = (
@@ -393,6 +392,7 @@ type BundlePatch = ProductModel.patchBody & ExpectedVersion;
 async function reviewBundlePatch(
   organizationId: string,
   current: ProductModel.bundleResult,
+  lists: StoreLists,
   {
     translations,
     status: requestedStatus,
@@ -435,11 +435,10 @@ async function reviewBundlePatch(
   } = sentComponents(sentOps, changes);
   const texts = editedTranslations(current.translations, translations);
   const edited = translations && texts;
-  const [lists, components, missing, locales] = await withTenant(
+  const [components, missing, locales] = await withTenant(
     organizationId,
     (tx) =>
       Promise.all([
-        storeLists(tx),
         readComponents(tx, variantIds),
         missingReferences(tx, {
           collectionIds: referenced(collections),
@@ -510,6 +509,7 @@ type Reviewed = Exclude<
 async function lockBundlePatch(
   tx: Tx,
   current: ProductModel.bundleResult,
+  seen: StoreLists,
   { status: requestedStatus, collections }: BundlePatch,
   {
     vOps,
@@ -535,7 +535,10 @@ async function lockBundlePatch(
   if (untranslated) {
     return untranslated;
   }
-  const priceProblem = await lockBundlePrices(tx, vOps, current);
+  const priceProblem = await lockBundlePrices(tx, vOps, {
+    pack: current,
+    seen,
+  });
   if (priceProblem) {
     return priceProblem;
   }
@@ -605,12 +608,18 @@ async function lockBundlePatch(
 export async function patchBundle(
   organizationId: string,
   current: ProductModel.bundleResult,
+  lists: StoreLists,
   body: BundlePatch,
 ) {
   const { id } = current;
   const { translations, status: requestedStatus, images: iOps } = body;
   const { collections, expectedVersion } = body;
-  const reviewed = await reviewBundlePatch(organizationId, current, body);
+  const reviewed = await reviewBundlePatch(
+    organizationId,
+    current,
+    lists,
+    body,
+  );
   if (reviewed instanceof Error || reviewed === current) {
     return reviewed;
   }
@@ -632,6 +641,7 @@ export async function patchBundle(
         const ready = await lockBundlePatch(
           tx,
           current,
+          lists,
           body,
           reviewed as Reviewed,
         );

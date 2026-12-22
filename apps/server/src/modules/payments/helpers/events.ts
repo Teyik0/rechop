@@ -1,4 +1,5 @@
 import { withTenant } from "@rechop/server/lib/db";
+import { log } from "evlog";
 import type Stripe from "stripe";
 
 import { OrderNotFound } from "../../orders/errors";
@@ -6,6 +7,22 @@ import { orderService } from "../../orders/service";
 import { ours } from "../../orders/stripe";
 import type { Payee } from "./account";
 import { disconnectPaymentAccount, refreshPaymentAccount } from "./account";
+
+async function followPayment(
+  paymentIntent: Stripe.Refund["payment_intent"],
+  payee: Payee,
+) {
+  if (typeof paymentIntent !== "string") {
+    return;
+  }
+  const order = await orderService.syncPayment(payee, paymentIntent);
+  if (
+    order instanceof Error &&
+    (await orderService.awaitsPayment(payee, paymentIntent))
+  ) {
+    throw new Error(order.detail, { cause: order });
+  }
+}
 
 export async function settleEvent(event: Stripe.Event, payee: Payee) {
   switch (event.type) {
@@ -58,20 +75,15 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
     case "charge.dispute.updated":
     case "refund.created":
     case "refund.failed":
-    case "refund.updated": {
-      const { payment_intent } = event.data.object;
-      if (typeof payment_intent !== "string") {
-        return;
+    case "refund.updated":
+      if (event.type === "refund.failed") {
+        log.error({
+          message: "Stripe refund failed",
+          payment_intent: event.data.object.payment_intent,
+        });
       }
-      const order = await orderService.syncPayment(payee, payment_intent);
-      if (
-        order instanceof Error &&
-        (await orderService.awaitsPayment(payee, payment_intent))
-      ) {
-        throw new Error(order.detail, { cause: order });
-      }
+      await followPayment(event.data.object.payment_intent, payee);
       return;
-    }
     default:
   }
 }

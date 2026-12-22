@@ -21,7 +21,11 @@ import type { UnwrapSchema } from "elysia";
 import Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
-import type { discountTable } from "../../drizzle/schema";
+import type {
+  apikeyTable,
+  discountTable,
+  sessionTable,
+} from "../../drizzle/schema";
 import {
   attributeTable,
   attributeTranslationTable,
@@ -57,24 +61,7 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
-import {
-  allocationDrift,
-  bundleStockDrift,
-  cartKeyDrift,
-  discountAmountDrift,
-  discountUsedDrift,
-  fulfillmentDrift,
-  levelDrift,
-  listingDrift,
-  orderDiscountDrift,
-  orderNumberDrift,
-  priceListListingDrift,
-  reservedDrift,
-  storeStockDrift,
-  surchargeDrift,
-  unusedPriceListDrift,
-  usageDrift,
-} from "./drift";
+import { allDrifts } from "./drift";
 import { openTestPayments } from "./stores";
 
 export const LOCALE = "fr" as const;
@@ -287,7 +274,7 @@ export const createSession = async (
     .getSetCookie()
     .map((one) => one.split(";")[0])
     .join("; ");
-  return { userId: user.id, organizationId, cookie };
+  return { userId: user.id, email, organizationId, cookie };
 };
 
 const joinOrganization = async (
@@ -1331,22 +1318,8 @@ export const sentSlots = ({
   }));
 
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
-  expect(await listingDrift(testDb)).toEqual([]);
-  expect(await priceListListingDrift(testDb)).toEqual([]);
-  expect(await unusedPriceListDrift(testDb)).toEqual([]);
-  expect(await surchargeDrift(testDb)).toEqual([]);
-  expect(await levelDrift(testDb)).toEqual([]);
-  expect(await usageDrift(testDb)).toEqual([]);
-  expect(await reservedDrift(testDb)).toEqual([]);
-  expect(await fulfillmentDrift(testDb)).toEqual([]);
-  expect(await discountUsedDrift(testDb)).toEqual([]);
-  expect(await discountAmountDrift(testDb)).toEqual([]);
-  expect(await bundleStockDrift(testDb)).toEqual([]);
-  expect(await allocationDrift(testDb)).toEqual([]);
-  expect(await cartKeyDrift(testDb)).toEqual([]);
-  expect(await orderDiscountDrift(testDb)).toEqual([]);
-  expect(await orderNumberDrift(testDb)).toEqual([]);
-  expect(await storeStockDrift(testDb)).toEqual([]);
+  const drifts = await allDrifts(testDb);
+  expect(Object.entries(drifts).filter(([, rows]) => rows.length)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */
@@ -1924,10 +1897,12 @@ export const openPayments = async (
 };
 
 type Lockable =
+  | typeof apikeyTable
   | typeof discountTable
   | typeof inventoryTable
   | typeof locationTable
   | typeof orderTable
+  | typeof sessionTable
   | typeof stockPoolTable
   | typeof storeTable;
 

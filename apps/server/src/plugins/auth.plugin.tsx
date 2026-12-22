@@ -61,6 +61,7 @@ import {
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
+import { log as events } from "evlog";
 import { Resend } from "resend";
 
 import { memberTable, userTable } from "../../drizzle/schema";
@@ -405,7 +406,7 @@ export const auth = betterAuth({
     },
     onPasswordReset: async ({ user }, request) => {
       const brand = await brandOf(request);
-      await resend.emails.send({
+      const { error } = await resend.emails.send({
         from: sender(brand.name),
         to: [user.email],
         subject: passwordResetSubject(brand),
@@ -416,6 +417,13 @@ export const auth = betterAuth({
           />
         ),
       });
+      if (error) {
+        events.error({
+          action: "password_reset_notice",
+          userId: user.id,
+          error: error.message,
+        });
+      }
     },
   },
   emailVerification: {

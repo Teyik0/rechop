@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import { deployment } from "@rechop/server/lib/env";
 import type { OrderStatus } from "@rechop/server/modules/orders/model";
+import { log } from "evlog";
 import Stripe from "stripe";
 
 import type { orderTable } from "../../drizzle/schema";
@@ -273,7 +274,13 @@ describe.concurrent("Stripe webhook", () => {
     });
     expect(await send("refund.created", refundOf(order, "pending"))).toBe(200);
     await expectOrder(order.id, { status: "PAID" });
-    expect(await send("refund.updated", refundOf(order, "failed"))).toBe(200);
+    const logged = spyOn(log, "error");
+    const failed = refundOf(order, "failed");
+    expect(await send("refund.failed", failed)).toBe(200);
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_intent: failed.payment_intent }),
+    );
+    logged.mockRestore();
     await expectOrder(order.id, { status: "PAID" });
     expect(await send("refund.updated", refundOf(order))).toBe(200);
     await expectOrder(order.id, { status: "REFUNDED" });
@@ -467,6 +474,42 @@ describe.concurrent("Stripe webhook", () => {
     expect(await send("checkout.session.completed", session)).toBe(200);
     expect(await send("refund.created", refund)).toBe(200);
     await expectOrder(order.id, { status: "REFUNDED" });
+  });
+
+  test("a payment completed after its checkout was cancelled is refunded once, also when delivered twice", async () => {
+    const order = await createOrder();
+    const session = sessionOf(order);
+    expect(await send("checkout.session.expired", session)).toBe(200);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      stripePaymentIntentId: session.payment_intent,
+      refundedAmount: order.totalAmount,
+    });
+    expect(refundsOf(session.payment_intent)).toHaveLength(1);
+  });
+
+  test("a failed refund of a payment completed after its cancel is retried with the event", async () => {
+    const order = await createOrder();
+    const session = sessionOf(order);
+    expect(await send("checkout.session.expired", session)).toBe(200);
+    stripe.refundOutcomes.set(session.payment_intent, () =>
+      Promise.resolve({ status: "failed" }),
+    );
+    expect(await send("checkout.session.completed", session)).toBe(500);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      refundedAmount: 0,
+    });
+    stripe.refundOutcomes.delete(session.payment_intent);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      stripePaymentIntentId: session.payment_intent,
+      refundedAmount: order.totalAmount,
+    });
+    expect(refundsOf(session.payment_intent)).toHaveLength(2);
   });
 
   test("an event of an unknown account, or of the platform, changes nothing", async () => {

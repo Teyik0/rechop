@@ -52,7 +52,7 @@ async function send(
       throw error;
     }
   } catch (error) {
-    log.warn({ message: "Order email not sent", id: order.id, error });
+    log.error({ message: "Order email not sent", id: order.id, error });
   }
 }
 

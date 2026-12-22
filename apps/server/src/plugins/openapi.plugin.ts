@@ -1,27 +1,23 @@
-import path from "node:path";
-
-import { fromTypes, openapi } from "@elysia/openapi";
-import { env } from "@rechop/server/lib/env";
+import { openapi } from "@elysia/openapi";
+import { apiUrl } from "@rechop/server/lib/env";
 import { Elysia, t } from "elysia";
 
 import { auth, betterAuthPlugin } from "./auth.plugin";
 
-const projectRoot = path.join(import.meta.dir, "../..");
 const { authCookies } = await auth.$context;
 
+const OPENAPI_URL = `${apiUrl}/openapi`;
+
 export const openApiConfig = openapi({
-  references: fromTypes("src/index.ts", {
-    projectRoot,
-    tmpRoot: path.join(projectRoot, "node_modules/.cache/elysia-openapi"), // Deleted on every generation: must stay a dedicated directory.
-  }),
   documentation: {
+    servers: [{ url: apiUrl }],
     components: {
       securitySchemes: {
         google: {
           type: "oauth2",
           flows: {
             implicit: {
-              authorizationUrl: `${env.BETTER_AUTH_URL}/openapi/login`,
+              authorizationUrl: `${OPENAPI_URL}/login`,
               scopes: {},
             },
           },
@@ -50,13 +46,13 @@ export const openApiLogin = new Elysia({ normalize: false })
     async ({ query, request: { headers }, redirect, set, user }) => {
       const state = encodeURIComponent(query.state);
       if (user) {
-        return redirect(`/openapi#access_token=cookie&state=${state}`);
+        return redirect(`${OPENAPI_URL}#access_token=cookie&state=${state}`);
       }
       const { headers: authHeaders, response } = await auth.api.signInSocial({
         body: {
           provider: "google",
-          callbackURL: `/openapi/login?state=${state}`,
-          errorCallbackURL: "/openapi",
+          callbackURL: `${OPENAPI_URL}/login?state=${state}`,
+          errorCallbackURL: OPENAPI_URL,
         },
         headers,
         returnHeaders: true,

@@ -69,7 +69,7 @@ const open = async (
   shipping: StoreModel.shippingRate[] = EUROPE,
   sold: currency = "EUR",
 ) => {
-  const { id, handle } = await createShop(cookie, {
+  const { id, handle, version } = await createShop(cookie, {
     currency: sold,
     prices: {},
     shipping,
@@ -97,7 +97,7 @@ const open = async (
         ),
     };
   };
-  return { id, host, customer };
+  return { id, version, host, customer };
 };
 
 const sell = async (storeId: string, amount: number) => {
@@ -280,10 +280,18 @@ describe.concurrent("Shipping per store and country", () => {
       { items: { add: [{ variantId, quantity: 1 }] } },
       { query },
     );
-    const raise = (amount: number) =>
-      stores({ storeId: shop.id }).patch({
-        shipping: { update: [{ country: "FR", amount }] },
-      });
+    let { version } = shop;
+    const raise = async (amount: number) => {
+      const { data, error } = await stores({ storeId: shop.id }).patch(
+        {
+          shipping: { update: [{ country: "FR", amount }] },
+        },
+        { headers: { "x-version": version } },
+      );
+      expect(error).toBeNull();
+      expectDefined(data);
+      ({ version } = data);
+    };
     await raise(590);
     expect(await pay("FR", 1490)).toMatchObject(refused(409, "PRICE_CHANGED"));
     stripe.beforeCreate.set(name, () => raise(690));
@@ -512,14 +520,17 @@ describe.concurrent("Shipping per store and country", () => {
 
 describe.concurrent("Shipping rates of a store", () => {
   test("adds, changes and removes countries in one patch", async () => {
-    const { id } = await open();
-    const { data, error } = await stores({ storeId: id }).patch({
-      shipping: {
-        create: [{ country: "LU", amount: 600 }],
-        update: [{ country: "BE", amount: 700 }],
-        delete: ["CH"],
+    const { id, version } = await open();
+    const { data, error } = await stores({ storeId: id }).patch(
+      {
+        shipping: {
+          create: [{ country: "LU", amount: 600 }],
+          update: [{ country: "BE", amount: 700 }],
+          delete: ["CH"],
+        },
       },
-    });
+      { headers: { "x-version": version } },
+    );
     expect(error).toBeNull();
     const shipping = [
       { country: "BE", amount: 700 },
@@ -534,16 +545,25 @@ describe.concurrent("Shipping rates of a store", () => {
   });
 
   test("refuses a country twice, one already there and one that is not", async () => {
-    const { id } = await open();
+    const { id, version } = await open();
     const shop = stores({ storeId: id });
     const [taken, unknown, twice] = await Promise.all([
-      shop.patch({ shipping: { create: [{ country: "FR", amount: 1 }] } }),
-      shop.patch({
-        shipping: { update: [{ country: "US", amount: 1 }], delete: ["IT"] },
-      }),
-      shop.patch({
-        shipping: { update: [{ country: "FR", amount: 1 }], delete: ["FR"] },
-      }),
+      shop.patch(
+        { shipping: { create: [{ country: "FR", amount: 1 }] } },
+        { headers: { "x-version": version } },
+      ),
+      shop.patch(
+        {
+          shipping: { update: [{ country: "US", amount: 1 }], delete: ["IT"] },
+        },
+        { headers: { "x-version": version } },
+      ),
+      shop.patch(
+        {
+          shipping: { update: [{ country: "FR", amount: 1 }], delete: ["FR"] },
+        },
+        { headers: { "x-version": version } },
+      ),
     ]);
     expect(taken).toMatchObject(refused(409, "SHIPPING_RATE_EXISTS"));
     expect(unknown.error).toMatchObject({
@@ -561,16 +581,19 @@ describe.concurrent("Shipping rates of a store", () => {
   });
 
   test("an empty patch writes nothing", async () => {
-    const { id } = await open();
+    const { id, version } = await open();
     const rows = () =>
       testDb.db
         .select({ country: shippingRateTable.country, at: shippingRateTable })
         .from(shippingRateTable)
         .where(eq(shippingRateTable.storeId, id));
     const before = await rows();
-    const { error } = await stores({ storeId: id }).patch({
-      shipping: { update: [{ country: "FR", amount: 490 }], create: [] },
-    });
+    const { error } = await stores({ storeId: id }).patch(
+      {
+        shipping: { update: [{ country: "FR", amount: 490 }], create: [] },
+      },
+      { headers: { "x-version": version } },
+    );
     expect(error).toBeNull();
     expect(await rows()).toEqual(before);
   });

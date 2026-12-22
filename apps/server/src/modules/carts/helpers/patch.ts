@@ -6,7 +6,8 @@ import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
 import { configKey } from "../../orders/helpers/bundles";
-import { amountTooLarge } from "../../orders/helpers/cart";
+import type { CartItem, ReadLines } from "../../orders/helpers/cart";
+import { amountTooLarge, checkLines } from "../../orders/helpers/cart";
 import { sumLines } from "../../orders/helpers/totals";
 import { storePricing } from "../../price-lists/helpers/queries";
 import {
@@ -17,7 +18,7 @@ import {
 import type * as CartModel from "../model";
 import { lockChoices, reviewChoices } from "./choices";
 import type { CartKey, PricedItem } from "./queries";
-import { checkItems, keyed, lockCart, ofCart, readItems } from "./queries";
+import { keyed, lockCart, ofCart, readHeldLines, readItems } from "./queries";
 import type { CartLineWrite } from "./selections";
 
 export async function patchedItems(
@@ -52,13 +53,18 @@ export async function patchedItems(
     return rejected;
   }
   const quantityOf = new Map(set.map(({ id, quantity }) => [id, quantity]));
+  const heldBefore = new Map(current.map(({ id, quantity }) => [id, quantity]));
   const next: (PricedItem & { configKey: string })[] = current.flatMap(
     (line) =>
       removed.has(line.id)
         ? []
         : [{ ...line, quantity: quantityOf.get(line.id) ?? line.quantity }],
   );
-  const touched = new Set(next.filter(({ id }) => quantityOf.has(id ?? "")));
+  const raised = new Set(
+    next.filter(
+      ({ id, quantity }) => quantity > (heldBefore.get(id ?? "") ?? 0),
+    ),
+  );
   const writes: CartLineWrite[] = added.map((item, index) => {
     const selections = reviewed[index]?.selections ?? [];
     const key = configKey(selections);
@@ -67,11 +73,11 @@ export async function patchedItems(
     );
     if (held) {
       held.quantity += item.quantity;
-      touched.add(held);
+      raised.add(held);
     } else {
       const line = { ...item, id: null, configKey: key, addedBy: null };
       next.push(line);
-      touched.add(line);
+      raised.add(line);
     }
     return { variantId: item.variantId, quantity: item.quantity, selections };
   });
@@ -82,27 +88,42 @@ export async function patchedItems(
     );
   }
   const result = { next, writes };
-  if (!touched.size) {
+  if (!raised.size) {
     return result;
   }
   const pricing = await storePricing(tx, cart.storeId);
   if (pricing instanceof Error) {
     return pricing;
   }
-  const priced = keyed(next);
-  const { lines, issues } = await checkItems(
+  const before = keyed(
+    current.flatMap((line) =>
+      removed.has(line.id)
+        ? []
+        : [
+            {
+              ...line,
+              quantity: Math.min(
+                line.quantity,
+                quantityOf.get(line.id) ?? line.quantity,
+              ),
+            },
+          ],
+    ),
+  );
+  const after = keyed(next).map((line, index) => ({
+    ...line,
+    raised: raised.has(next[index] as (typeof next)[number]),
+  }));
+  const read = await readHeldLines(
     tx,
-    priced,
+    [...before, ...after.filter(({ id }) => id === null)],
     locale,
     { ...pricing, rate: null },
     cart,
   );
-  const issue = priced
-    .filter((_, index) => touched.has(next[index] as (typeof next)[number]))
-    .map(({ key }) => issues.get(key))
-    .find(Boolean);
+  const { lines, issues } = checkLines(after, read);
   return (
-    issue ??
+    shortOf(after, issues, checkLines(before, read).issues, read) ??
     amountTooLarge(
       sumLines(
         lines.filter(({ key }) => !issues.has(key)),
@@ -139,4 +160,28 @@ export async function editLines(
       .set({ quantity, addedBy })
       .where(and(ofCart(cartItemTable, cart), eq(cartItemTable.id, id)));
   }
+}
+
+function shortOf(
+  after: (CartItem & { raised: boolean })[],
+  issues: ReturnType<typeof checkLines>["issues"],
+  wasShort: Map<string, Error>,
+  read: ReadLines,
+) {
+  const own = after.find((line) => line.raised && issues.has(line.key));
+  if (own) {
+    return issues.get(own.key);
+  }
+  const kept = (line: (typeof after)[number]) =>
+    !(line.raised || wasShort.has(line.key));
+  const shorted = after.find((line) => kept(line) && issues.has(line.key));
+  if (!shorted) {
+    return;
+  }
+  const yielded = checkLines(
+    [...after.filter(kept), ...after.filter((line) => !kept(line))],
+    read,
+  ).issues;
+  const yielding = after.find((line) => line.raised && yielded.has(line.key));
+  return (yielding && yielded.get(yielding.key)) ?? issues.get(shorted.key);
 }

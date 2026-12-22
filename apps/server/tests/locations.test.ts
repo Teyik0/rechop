@@ -199,6 +199,7 @@ const openShop = async (
     );
   return {
     id: store.id,
+    version: store.version,
     stockPoolId: store.stockPoolId,
     shop: anyone.stores({ storeId: store.id }),
     newcomer,
@@ -394,8 +395,12 @@ describe.concurrent("Stock locations", () => {
       (await pools.post({ name: "Mixte", locations: [theirPlace.id] })).error,
     ).toMatchObject({ status: 422, value: { code: "LOCATION_NOT_FOUND" } });
     expect(
-      (await stores({ storeId: store.id }).patch({ stockPoolId: theirPool }))
-        .error,
+      (
+        await stores({ storeId: store.id }).patch(
+          { stockPoolId: theirPool },
+          { headers: { "x-version": store.version } },
+        )
+      ).error,
     ).toMatchObject({
       status: 422,
       value: {
@@ -1349,11 +1354,16 @@ describe.concurrent("Stock locations", () => {
     expect(await issueIn(store)).toEqual([{ issue: null, available: null }]);
     expect(await issueIn(neighbour)).toEqual(short);
 
-    const move = (stockPoolId: string) =>
-      stores({ storeId: store.id }).patch({ stockPoolId });
-    expect((await move(elsewhere.id)).error).toBeNull();
+    const move = (stockPoolId: string, version: number) =>
+      stores({ storeId: store.id }).patch(
+        { stockPoolId },
+        { headers: { "x-version": version } },
+      );
+    const relocated = await move(elsewhere.id, store.version);
+    expect(relocated.error).toBeNull();
+    expectDefined(relocated.data);
     expect(await issueIn(store)).toEqual(short);
-    expect((await move(pool.id)).error).toBeNull();
+    expect((await move(pool.id, relocated.data.version)).error).toBeNull();
 
     expect((await store.order(packOrder)).status).toBe(201);
     await expectNoDrift(testDb);
@@ -1480,11 +1490,15 @@ describe.concurrent("Stock locations", () => {
     const store = await openShop();
     expect(await stateIn(store, product.id)).toBe("in");
 
-    const { data: moved, error } = await stores({ storeId: store.id }).patch({
-      stockPoolId: pool.id,
-    });
+    const { data: moved, error } = await stores({ storeId: store.id }).patch(
+      {
+        stockPoolId: pool.id,
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(error).toBeNull();
-    expect(moved?.stockPoolId).toBe(pool.id);
+    expectDefined(moved);
+    expect(moved.stockPoolId).toBe(pool.id);
     expect(await stateIn(store, product.id)).toBe("out");
     expect(
       (await pools({ stockPoolId: pool.id }).delete()).error,
@@ -1492,11 +1506,14 @@ describe.concurrent("Stock locations", () => {
     const missing = crypto.randomUUID();
     expect(
       (
-        await stores({ storeId: store.id }).patch({
-          name: "Renamed in vain",
-          stockPoolId: missing,
-          products: { add: [missing] },
-        })
+        await stores({ storeId: store.id }).patch(
+          {
+            name: "Renamed in vain",
+            stockPoolId: missing,
+            products: { add: [missing] },
+          },
+          { headers: { "x-version": moved.version } },
+        )
       ).error,
     ).toMatchObject({
       status: 422,
@@ -1519,7 +1536,10 @@ describe.concurrent("Stock locations", () => {
       stockPoolId: pool.id,
     });
 
-    await stores({ storeId: store.id }).patch({ stockPoolId: mainPoolId });
+    await stores({ storeId: store.id }).patch(
+      { stockPoolId: mainPoolId },
+      { headers: { "x-version": moved.version } },
+    );
     expect(await stateIn(store, product.id)).toBe("in");
     expect((await pools({ stockPoolId: pool.id }).delete()).error).toBeNull();
     expect((await pools({ stockPoolId: pool.id }).get()).status).toBe(404);
@@ -1607,7 +1627,11 @@ describe.concurrent("Stock locations", () => {
       storeTable,
       store.id,
       () => buy(store, product.variantId, 2),
-      () => stores({ storeId: store.id }).patch({ stockPoolId: empty.id }),
+      () =>
+        stores({ storeId: store.id }).patch(
+          { stockPoolId: empty.id },
+          { headers: { "x-version": store.version } },
+        ),
     );
     expect(moved.error).toBeNull();
     expect([201, 409]).toContain(bought.status);
