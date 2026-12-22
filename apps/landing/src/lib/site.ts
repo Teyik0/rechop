@@ -9,3 +9,8 @@ export const LANGUAGES = [
   ["en", "English"],
   ["fr", "Français"],
 ] as const satisfies readonly (readonly [SiteLocale, string])[];
+
+export const FILMS = {
+  en: "https://media.rechop.app/film/rechop-en-258d3e79.mp4",
+  fr: "https://media.rechop.app/film/rechop-fr-21d77b23.mp4",
+} as const satisfies Record<SiteLocale, string>;

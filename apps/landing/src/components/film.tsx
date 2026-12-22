@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import type { Content } from "../content/model";
 import type { SiteLocale } from "../lib/site";
+import { FILMS } from "../lib/site";
 
 export function Film({
   film,
@@ -23,7 +24,7 @@ export function Film({
         poster={`/public/film/poster-${locale}.webp`}
         preload="none"
         ref={video}
-        src={`/public/film/rechop-${locale}.mp4`}
+        src={FILMS[locale]}
       >
         <track
           kind="captions"

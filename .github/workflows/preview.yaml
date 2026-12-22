@@ -58,7 +58,7 @@ jobs:
       contents: read
       pull-requests: write # preview URLs comment
     env:
-      ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }} # left unmasked so the admin can sign in to previews
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }} # kept as it is in the database, so the admin can sign in to previews
       COMMIT: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v6

@@ -75,6 +75,18 @@ function cloudflareTunnel() {
   const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;
   const domain = "rechop.app";
   const { zoneId } = cloudflare.getZoneOutput({ filter: { name: domain } });
+  const media = new cloudflare.R2Bucket("rechop-media", {
+    accountId,
+    name: "rechop-media",
+  });
+  new cloudflare.R2CustomDomain("rechop-media-domain", {
+    accountId,
+    bucketName: media.name,
+    domain: `media.${domain}`,
+    enabled: true,
+    minTls: "1.2",
+    zoneId,
+  });
   const sockets = "unix:/var/lib/rechop/production";
   const tunnel = new cloudflare.ZeroTrustTunnelCloudflared("rechop-tunnel", {
     accountId,
