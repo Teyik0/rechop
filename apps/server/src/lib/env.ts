@@ -32,7 +32,7 @@ const settings = t.Refine(
     PORT: t.String({ default: "3001" }),
     SOCKET_PATH: t.Optional(t.String({ minLength: 1 })),
     STOREFRONT_SOCKET: t.Optional(t.String({ minLength: 1 })),
-    STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
+    STRIPE_SECRET_KEY: t.String({ pattern: "^(sk|rk)_(test|live)_" }),
     STRIPE_CONNECT_WEBHOOK_SECRET: t.String({ minLength: 1 }),
     RESEND_API_KEY: t.String(),
 

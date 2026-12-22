@@ -48,6 +48,12 @@ describe.concurrent("Stripe key", () => {
     },
   );
 
+  test("a key of neither mode is refused, and never shown", async () => {
+    const outcome = await starts("preview", " sk_live_env");
+    expect(outcome).toContain("/STRIPE_SECRET_KEY must match pattern");
+    expect(outcome).not.toContain("sk_live_env");
+  });
+
   test("a live key starts in production", async () => {
     expect(await starts("production", "sk_live_env")).toBe("starts");
     expect(await starts("production", "rk_live_env")).toBe("starts");
