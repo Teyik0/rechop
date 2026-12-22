@@ -620,3 +620,63 @@ describe.concurrent("Pack prices per store", () => {
     });
   });
 });
+
+describe.concurrent("A pack whose prices a new store comes to share", () => {
+  const sharedPack = async () => {
+    const base = await createShop(cookie);
+    const sister = await createShop(cookie, { prices: { shareWith: base.id } });
+    const spices = await Promise.all([
+      spice({ [base.id]: 400 }),
+      spice({ [base.id]: 800 }),
+    ]);
+    const pack = await createPack(
+      duo({ [base.id]: 1000 }, spices, { [base.id]: 250 }),
+    );
+    return {
+      sister,
+      pack,
+      join: () => createShop(cookie, { prices: { shareWith: base.id } }),
+      reprice: () =>
+        editPack(pack, {
+          prices: { update: [{ storeId: base.id, amount: 1400 }] },
+        }),
+      expectRepriced: async (joined: string) =>
+        expect((await readPack(pack.id)).variant.prices).toEqual({
+          [base.id]: 1400,
+          [sister.id]: 1400,
+          [joined]: 1400,
+        }),
+    };
+  };
+
+  test("reprices the pack while a store is created on its price list", async () => {
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        const { expectRepriced, join, reprice } = await sharedPack();
+        const [joined, repriced] = await Promise.all([join(), reprice()]);
+        expect(repriced.error).toBeNull();
+        await expectRepriced(joined.id);
+      }),
+    );
+  });
+
+  test("reprices the pack once the store created meanwhile is saved", async () => {
+    const { expectRepriced, join, reprice, sister } = await sharedPack();
+    let joined = "";
+    const repriced = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: storeTable.id })
+          .from(storeTable)
+          .where(eq(storeTable.id, sister.id))
+          .for("update"),
+      reprice,
+      async () => {
+        joined = (await join()).id;
+      },
+    );
+    expect(repriced.error).toBeNull();
+    await expectRepriced(joined);
+  });
+});
