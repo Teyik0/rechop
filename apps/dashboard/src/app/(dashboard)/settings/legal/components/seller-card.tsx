@@ -10,12 +10,16 @@ import {
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
+import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
 import { CAPITAL, FORM_LABELS, VAT_CHOICES, VAT_NUMBER } from "../constants";
+import type { LegalForm } from "./legal-chat-form";
+import { legalFormTool } from "./legal-chat-form";
 
 const { properties } = SellerModel.publicSeller;
 
@@ -119,6 +123,46 @@ export function SellerCard({
     },
   });
 
+  const toForm = useCallback(
+    ({
+      address,
+      mediator,
+      packagingId,
+      shareCapital,
+      vatExempt,
+      vatNumber,
+      ...fields
+    }: Partial<LegalForm>) => ({
+      ...fields,
+      ...(address && {
+        address: { ...form.getFieldValue("address"), ...address },
+      }),
+      ...(mediator && {
+        mediator: { ...form.getFieldValue("mediator"), ...mediator },
+      }),
+      ...(packagingId !== undefined && { packagingId: packagingId ?? "" }),
+      ...(shareCapital !== undefined && {
+        shareCapital: String(shareCapital ?? ""),
+      }),
+      ...(vatExempt !== undefined && { vat: vatExempt ? "EXEMPT" : "CHARGED" }),
+      ...(vatNumber !== undefined && { vatNumber: vatNumber ?? "" }),
+    }),
+    [form],
+  );
+  const recap = useCallback(() => form.state.values, [form]);
+  const aiFilled = useChatForm(form, {
+    ...legalFormTool,
+    toForm,
+    recap,
+    enabled: canManage,
+  });
+  const label = (text: string, field: keyof FormValues) => (
+    <>
+      {text}
+      <AiFilled when={aiFilled.has(field)} />
+    </>
+  );
+
   return (
     <form action={submitOnce(form)} noValidate>
       <SettingsCard
@@ -142,7 +186,10 @@ export function SellerCard({
               <FieldGroup>
                 <form.AppField name="legalForm">
                   {(field) => (
-                    <field.SelectField items={forms} label="Legal form" />
+                    <field.SelectField
+                      items={forms}
+                      label={label("Legal form", "legalForm")}
+                    />
                   )}
                 </form.AppField>
                 <form.AppField name="legalName">
@@ -150,7 +197,7 @@ export function SellerCard({
                     <field.TextField
                       autoComplete="organization"
                       description="The registered name, or your first and last name as a sole trader."
-                      label="Name of the business"
+                      label={label("Name of the business", "legalName")}
                     />
                   )}
                 </form.AppField>
@@ -174,7 +221,10 @@ export function SellerCard({
                         {(field) => (
                           <field.TextField
                             inputMode="numeric"
-                            label="Share capital, in euros"
+                            label={label(
+                              "Share capital, in euros",
+                              "shareCapital",
+                            )}
                             placeholder="1000"
                           />
                         )}
@@ -187,7 +237,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         inputMode="numeric"
-                        label="SIREN"
+                        label={label("SIREN", "siren")}
                         placeholder="123456789"
                       />
                     )}
@@ -195,7 +245,7 @@ export function SellerCard({
                   <form.AppField name="registry">
                     {(field) => (
                       <field.TextField
-                        label="Registered at"
+                        label={label("Registered at", "registry")}
                         placeholder="RCS Lyon, or RNE"
                       />
                     )}
@@ -206,7 +256,7 @@ export function SellerCard({
                     <field.TextField
                       autoComplete="name"
                       description="The person who answers for what your stores publish: you, or the legal representative."
-                      label="Publication director"
+                      label={label("Publication director", "publisher")}
                     />
                   )}
                 </form.AppField>
@@ -225,7 +275,7 @@ export function SellerCard({
                           : "Rechop does not compute VAT yet: your stores refuse checkout until it does."
                       }
                       items={VAT_CHOICES}
-                      label="Do you charge VAT?"
+                      label={label("Do you charge VAT?", "vat")}
                     />
                   )}
                 </form.AppField>
@@ -248,11 +298,12 @@ export function SellerCard({
                       {(field) => (
                         <field.TextField
                           autoCapitalize="characters"
-                          label={
+                          label={label(
                             charged
                               ? "VAT number"
-                              : "VAT number, if you have one"
-                          }
+                              : "VAT number, if you have one",
+                            "vatNumber",
+                          )}
                           placeholder="FR40303265045"
                           spellCheck={false}
                         />
@@ -270,7 +321,7 @@ export function SellerCard({
                   {(field) => (
                     <field.TextField
                       autoComplete="address-line1"
-                      label="Registered address"
+                      label={label("Registered address", "address")}
                       placeholder="12 rue des Épices"
                     />
                   )}
@@ -307,7 +358,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         autoComplete="email"
-                        label="Email for customers"
+                        label={label("Email for customers", "email")}
                         type="email"
                       />
                     )}
@@ -316,7 +367,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         autoComplete="tel"
-                        label="Phone for customers"
+                        label={label("Phone for customers", "phone")}
                         type="tel"
                       />
                     )}
@@ -333,7 +384,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         description="Selling to consumers in France requires joining one."
-                        label="Consumer mediator"
+                        label={label("Consumer mediator", "mediator")}
                       />
                     )}
                   </form.AppField>
@@ -351,7 +402,10 @@ export function SellerCard({
                   {(field) => (
                     <field.TextField
                       description="The unique identifier your packaging eco-organisation gave you."
-                      label="Packaging identifier (optional)"
+                      label={label(
+                        "Packaging identifier (optional)",
+                        "packagingId",
+                      )}
                       placeholder="FR123456_01ABCD"
                     />
                   )}

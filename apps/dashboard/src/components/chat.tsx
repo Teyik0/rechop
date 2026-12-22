@@ -204,6 +204,7 @@ export function useChatForm<Schema extends TObject>(
     toForm = asIs,
     recap,
     clears = NO_CLEARS,
+    enabled = true,
   }: {
     name: string;
     description: string;
@@ -214,6 +215,7 @@ export function useChatForm<Schema extends TObject>(
     ) => Record<string, unknown> | Promise<Record<string, unknown>>;
     recap?: () => unknown;
     clears?: Record<string, string[]>;
+    enabled?: boolean;
   },
 ) {
   const { setTools, setStarters } = use(ChatContext);
@@ -228,6 +230,9 @@ export function useChatForm<Schema extends TObject>(
   );
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
     const tool = toolDefinition({
       name,
       description,
@@ -258,13 +263,26 @@ export function useChatForm<Schema extends TObject>(
     });
     setTools((tools) => [...tools, tool]);
     return () => setTools((tools) => tools.filter((other) => other !== tool));
-  }, [form, name, description, schema, toForm, recap, clears, setTools]);
+  }, [
+    form,
+    name,
+    description,
+    schema,
+    toForm,
+    recap,
+    clears,
+    enabled,
+    setTools,
+  ]);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
     setStarters((starters) => [...starters, starter]);
     return () =>
       setStarters((starters) => starters.filter((other) => other !== starter));
-  }, [starter, setStarters]);
+  }, [starter, enabled, setStarters]);
 
   return new Set(kept);
 }
