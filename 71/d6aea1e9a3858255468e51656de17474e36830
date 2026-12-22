@@ -1,0 +1,57 @@
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_065eaa46cf7787::t_a4b80aa3ffc774 65-68,116,223,318-327
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_065eaa46cf7787::t_a4b80aa3ffc774 39-42
+apps/server/tests/orders/refund.test.ts
+  s_065eaa46cf7787::t_867b69ecae8dd5 20,23,245-298
+  s_065eaa46cf7787::t_748ef33e481bae 299
+apps/dashboard/src/lib/format.ts
+  s_065eaa46cf7787::t_e46251a46613e4 45-46
+  s_065eaa46cf7787::t_338dacc3c10ec5 41-43
+  s_065eaa46cf7787::t_867b69ecae8dd5 44,47-48
+apps/server/tests/utils/helper.ts
+  s_065eaa46cf7787::t_867b69ecae8dd5 444,659
+  s_065eaa46cf7787::t_c60ec7e9c706cd 470,476-479,485
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_065eaa46cf7787::t_867b69ecae8dd5 59,178
+apps/dashboard/src/app/(dashboard)/customers/[id]/page.tsx
+  s_065eaa46cf7787::t_867b69ecae8dd5 12,72
+apps/server/tests/orders/webhook.test.ts
+  s_065eaa46cf7787::t_c60ec7e9c706cd 5
+  s_065eaa46cf7787::t_10f3ab0889c5d0 66-67,70-72
+  s_065eaa46cf7787::t_338dacc3c10ec5 177-179,194-196,406-407
+  s_065eaa46cf7787::t_867b69ecae8dd5 61-65,68-69,73,157-164,172-176,180-193,197-202,332-333,338-369,411-428
+  s_065eaa46cf7787::t_353ee14653a72e 429
+apps/server/src/modules/orders/helpers/payment-state.ts
+  s_065eaa46cf7787::t_a4b80aa3ffc774 48,50-51,57
+AGENTS.md
+  s_065eaa46cf7787::t_a4b80aa3ffc774 24
+apps/server/tests/orders/discounts.test.ts
+  s_065eaa46cf7787::t_c7f77bb5840f6b 1127
+apps/server/load/seed.data.ts
+  s_065eaa46cf7787::t_10f3ab0889c5d0 1093
+  s_065eaa46cf7787::t_c60ec7e9c706cd 142-143
+  s_065eaa46cf7787::t_867b69ecae8dd5 1092,1124,1127-1129,1131
+apps/server/src/modules/mcp/instructions.ts
+  s_065eaa46cf7787::t_a4b80aa3ffc774 17
+apps/server/src/modules/orders/service.ts
+  s_065eaa46cf7787::t_a4b80aa3ffc774 702-704,715-718,725-729,731,733-738,744-749,1111-1119,1233-1236
+apps/server/src/modules/orders/model.ts
+  s_065eaa46cf7787::t_338dacc3c10ec5 446-447
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "71d6aea1e9a3858255468e51656de17474e36830",
+  "prompts": {},
+  "sessions": {
+    "s_065eaa46cf7787": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d9acac7a-e6bd-4aa3-9070-3fa423633b6e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
