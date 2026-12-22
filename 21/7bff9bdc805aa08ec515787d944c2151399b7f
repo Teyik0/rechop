@@ -1,0 +1,96 @@
+apps/dashboard/src/app/(dashboard)/settings/team/components/api-keys-card.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-368
+apps/dashboard/src/app/(dashboard)/orders/query.ts
+  s_50745c36da7c7f::t_c470d2742c20a6 1-18,22-68
+  s_50745c36da7c7f::t_55f023bcbe0f3b 19-21
+apps/dashboard/src/app/(dashboard)/orders/constants.ts
+  s_50745c36da7c7f::t_c470d2742c20a6 36-47
+apps/server/src/modules/payments/errors.ts
+  s_50745c36da7c7f::t_4504bc848dfc3b 8
+apps/dashboard/src/app/(dashboard)/settings/components/payment-account-card.tsx
+  s_50745c36da7c7f::t_c470d2742c20a6 1-128
+apps/dashboard/src/components/app-sidebar.tsx
+  s_50745c36da7c7f::t_2cb729dc08dcdc 26,28,30,39,60-68,71-78,80-85,87-90,92-96,98-107,117-119,140-142,144-155,162-164,166-170,197
+  s_50745c36da7c7f::t_3689ab6adbbdea 97
+  s_50745c36da7c7f::t_ea8d5629345f20 23,79,86,91,143,165
+apps/server/src/modules/payments/helpers/stripe.ts
+  s_50745c36da7c7f::t_4504bc848dfc3b 14
+apps/dashboard/src/app/(dashboard)/settings/shipping/page.tsx
+  s_50745c36da7c7f::t_2cb729dc08dcdc 32
+  s_50745c36da7c7f::t_cd1b73c925166d 1-31,33-37
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_50745c36da7c7f::t_c470d2742c20a6 47,366,379
+apps/dashboard/src/app/(dashboard)/settings/shipping/constants.ts
+  s_50745c36da7c7f::t_cd1b73c925166d 1-6
+apps/dashboard/src/app/(dashboard)/settings/locations/page.tsx
+  s_50745c36da7c7f::t_2cb729dc08dcdc 28
+  s_50745c36da7c7f::t_cd1b73c925166d 1-27,29-33
+apps/dashboard/src/app/(dashboard)/settings/team/components/team-error.ts
+  s_50745c36da7c7f::t_cd1b73c925166d 1-15
+apps/dashboard/src/app/(dashboard)/settings/team/page.tsx
+  s_50745c36da7c7f::t_2cb729dc08dcdc 26
+  s_50745c36da7c7f::t_cd1b73c925166d 1-25,27-52
+apps/server/src/modules/payments/index.ts
+  s_50745c36da7c7f::t_4504bc848dfc3b 28
+apps/dashboard/src/app/(dashboard)/settings/page.tsx
+  s_50745c36da7c7f::t_2cb729dc08dcdc 1-35,37-55
+  s_50745c36da7c7f::t_55f023bcbe0f3b 36
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-84,89-146,151-243
+apps/dashboard/src/app/(dashboard)/settings/domains/page.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-23,25-29
+  s_50745c36da7c7f::t_2cb729dc08dcdc 24
+apps/dashboard/src/app/(dashboard)/settings/team/components/members-card.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-310
+apps/dashboard/src/app/(dashboard)/settings/team/components/invitations-card.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-111
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/shipping-rates.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-10,16-184
+  s_50745c36da7c7f::t_6f5c5edcb5bbf2 11-15
+apps/dashboard/src/app/(dashboard)/settings/team/components/invite-dialog.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-157
+apps/dashboard/tests/faq-cases.ts
+  s_50745c36da7c7f::t_4504bc848dfc3b 110
+apps/dashboard/src/app/(dashboard)/settings/locations/components/locations-table.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-318
+apps/server/load/README.md
+  s_50745c36da7c7f::t_4504bc848dfc3b 31
+apps/dashboard/src/app/(dashboard)/settings/team/constants.ts
+  s_50745c36da7c7f::t_cd1b73c925166d 1-19
+apps/server/src/modules/mcp/instructions.ts
+  s_50745c36da7c7f::t_4504bc848dfc3b 9-10,13
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_50745c36da7c7f::t_c470d2742c20a6 1-49
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_50745c36da7c7f::t_6ba0de6e19a009 2,33,35,49,51,69,71,73,85-87,89-95,98-107,109,111-118,120,122-130,132-141,142-144,146-152,256,269-274,280-339,346-364,414-427,432-436,452-454,456-473,483-490,530-532,534,549,557-558,566-567,570-576,585,600,631-640,642
+  s_50745c36da7c7f::t_55f023bcbe0f3b 88,108,121,131,145,262-266,340-345
+  s_50745c36da7c7f::t_20248bf2325cc8 438,455
+apps/dashboard/src/app/(dashboard)/components/open-your-store.tsx
+  s_50745c36da7c7f::t_2cb729dc08dcdc 72,80
+apps/dashboard/src/app/(dashboard)/settings/components/languages-card.tsx
+  s_50745c36da7c7f::t_2cb729dc08dcdc 1-205
+apps/dashboard/src/app/(dashboard)/settings/locations/constants.ts
+  s_50745c36da7c7f::t_cd1b73c925166d 1-26
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_50745c36da7c7f::t_c470d2742c20a6 681
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/rate-dialog.tsx
+  s_50745c36da7c7f::t_cd1b73c925166d 1-87,91-177,178,180-184,186-321
+apps/dashboard/src/app/(dashboard)/orders/components/parcels-list.tsx
+  s_50745c36da7c7f::t_6f5c5edcb5bbf2 1-21,23-183,185-209,213-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "217bff9bdc805aa08ec515787d944c2151399b7f",
+  "prompts": {},
+  "sessions": {
+    "s_50745c36da7c7f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d602fd1b-5849-477b-99a6-0fac0eb8bf5b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
