@@ -331,13 +331,16 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
       s.shops[index] ?? { lines: [], total: 0, orders: [] };
     return [
       ...PARTIES.filter((i) => shop(i).lines.length).map((i) =>
-        choice<StoreAct>({ op: "checkout", shop: i, total: shop(i).total }, 4),
+        choice<StoreAct>({ op: "checkout", shop: i, total: shop(i).total }, 7),
       ),
-      ...PARTIES.map((i) => choice<StoreAct>({ op: "add", shop: i }, 2)),
+      ...PARTIES.map((i) =>
+        choice<StoreAct>({ op: "add", shop: i }, shop(i).lines.length ? 1 : 6),
+      ),
       ...PARTIES.flatMap((i) =>
         shop(i)
           .orders.filter(({ status }) => status === "PENDING")
-          .map((order) => choice<StoreAct>({ op: "pay", shop: i, order }, 2)),
+          .slice(0, 1)
+          .map((order) => choice<StoreAct>({ op: "pay", shop: i, order }, 3)),
       ),
       ...PARTIES.flatMap((i) =>
         shop(other(i)).lines.map(({ id }) =>

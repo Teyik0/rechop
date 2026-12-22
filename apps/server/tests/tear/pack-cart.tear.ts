@@ -109,8 +109,8 @@ const actOn = async (app: App, a: Act): Promise<Reply> => {
     ].filter(({ quantity }) => quantity > 0);
     const item = { variantId: app.pack.variantId, quantity: 1, selections };
     const { cart } = app.shoppers[a.shop];
-    const sent = await cart.patch({ items: { add: [item] } }, query);
-    const { error, status } = sent;
+    const add = { items: { add: [item] } };
+    const { error, status } = await cart.patch(add, query);
     return { status, code: codeOf(error), placed: null };
   }
   if (a.op === "checkout") {
@@ -261,8 +261,7 @@ const heldOf = (cart: Cart, b: number) =>
 const checkCarts = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   const s = w.snapshots.packs;
   assertNoDrift(s.drifts);
-  const round = roundOf(w);
-  const { before } = round;
+  const { before, of } = roundOf(w);
   for (const shop of SHOPS) {
     const lines = s.carts[shop]?.lines ?? [];
     const surcharge = s.surcharges[shop] ?? 0;
@@ -285,8 +284,8 @@ const checkCarts = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     expect(ids, "orders-in-their-store").toEqual(placedIds);
     const open = listed.some(({ status }) => status === "PENDING");
     assert(open || !ids.length, "replaced-only-by-another-order", `${ids}`);
-    const adds = round.of("add").filter((r) => r.shop === shop);
     for (const b of before ? [0, 1, 2] : []) {
+      const adds = of("add").filter((r) => r.shop === shop);
       const same = adds.filter((r) => r.need === b);
       if (same.length === 2) {
         w.collect("same-pick-race");
@@ -297,7 +296,7 @@ const checkCarts = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
       );
     }
   }
-  return round;
+  return roundOf(w);
 };
 
 export default test<Act, State, Hosts>({
@@ -311,12 +310,13 @@ export default test<Act, State, Hosts>({
   choices: ({ snapshots: { packs: s } }) => [
     ...SHOPS.map((shop) => {
       const base = SURCHARGES[shop];
-      const raised = s.surcharges[shop] === base ? base + 7 : base;
-      const to = s.surcharges.with(shop, raised);
-      const { slot, version } = s;
-      return choice<Act>({ op: "surcharge", shop, to, slot, version }, 2);
+      const next = s.surcharges[shop] === base ? base + 7 : base;
+      const to = s.surcharges.with(shop, next);
+      const edit = { shop, to, slot: s.slot, version: s.version };
+      const weight = heldOf(s.carts[shop], 1) ? 7 : 1;
+      return choice<Act>({ op: "surcharge", ...edit }, weight);
     }),
-    ...shopping(s, [0, 1], [3, 3]),
+    ...shopping(s, [0, 1], [3, 5]),
   ],
   act,
   reply(w, sent, raw) {
@@ -328,8 +328,8 @@ export default test<Act, State, Hosts>({
     const sent = edits.find(({ status }) => status === 200)?.to;
     const stored = [...(sent ?? before?.surcharges ?? SURCHARGES)];
     expect(w.snapshots.packs.surcharges, "surcharge-stored").toEqual(stored);
-    const quiet = checkouts.length === replies.length ? checkouts : [];
-    const lost = quiet.find(({ status }) => status !== 201);
+    const alone = checkouts.length === replies.length ? checkouts : [];
+    const lost = alone.find(({ status }) => status !== 201);
     assert(!lost, "quiet-checkout-places", JSON.stringify(lost));
     if (edits.length === 2) {
       assertOneWinner(edits, STALE, "edit-one-winner");
