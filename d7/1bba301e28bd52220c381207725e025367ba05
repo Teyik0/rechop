@@ -1,0 +1,41 @@
+infra/systemd/rechop-app@.service
+  s_78848a0a2c18a5::t_85afc88768ffca 34
+apps/server/src/modules/uploads.ts
+  s_78848a0a2c18a5::t_85afc88768ffca 22,24-28,30-34,36-38,40,42-43,48,52,55,57-59,62-64,76-78
+apps/dashboard/src/app/(dashboard)/products/components/product-images.tsx
+  s_78848a0a2c18a5::t_60fc27da8fea0a 291,374
+apps/server/tests/upload-limits.test.ts
+  s_78848a0a2c18a5::t_8a8c9515ba9436 17,27,31,36-37,63-65
+apps/server/src/lib/remote-file.ts
+  s_78848a0a2c18a5::t_85afc88768ffca 64,96
+apps/dashboard/src/app/(dashboard)/products/components/pack-chat-form.ts
+  s_78848a0a2c18a5::t_85afc88768ffca 69-73,75,78-85,106
+apps/server/tests/products/remote-images.test.ts
+  s_78848a0a2c18a5::t_60fc27da8fea0a 154-164
+  s_78848a0a2c18a5::t_85afc88768ffca 65
+apps/server/tests/categories/images.test.ts
+  s_78848a0a2c18a5::t_60fc27da8fea0a 2,32-51,218-231
+  s_78848a0a2c18a5::t_213fd5164fea8c 232
+apps/server/src/modules/errors.ts
+  s_78848a0a2c18a5::t_85afc88768ffca 4-8,19
+apps/server/src/lib/images.ts
+  s_78848a0a2c18a5::t_85afc88768ffca 102,151-155
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_78848a0a2c18a5::t_60fc27da8fea0a 801
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d71bba301e28bd52220c381207725e025367ba05",
+  "prompts": {},
+  "sessions": {
+    "s_78848a0a2c18a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3fdf72af-4ebc-4dbe-a4ac-bcc73fbc6c28",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
