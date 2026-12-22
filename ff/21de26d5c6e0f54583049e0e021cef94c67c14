@@ -1,0 +1,24 @@
+apps/server/tests/utils/address-validation.ts
+  s_0c13c73abe04b4::t_3f7ffd23455c9f 23-24,27,30,42,45,47,49-58,60-61
+apps/server/src/modules/orders/service.ts
+  s_0c13c73abe04b4::t_f3dd544b2e3e64 221-227,290,294,462
+apps/server/tests/orders/discounts.test.ts
+  s_0c13c73abe04b4::t_3f7ffd23455c9f 25,667-748
+  s_0c13c73abe04b4::t_89b1a2542f4e28 749
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff21de26d5c6e0f54583049e0e021cef94c67c14",
+  "prompts": {},
+  "sessions": {
+    "s_0c13c73abe04b4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "341145fc-bd26-43b5-8505-22a7af7272b2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
