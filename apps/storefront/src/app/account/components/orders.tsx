@@ -282,6 +282,12 @@ function OrderDetail({ order }: { order: shopperOrder }) {
             <dd className="border-line text-ink mt-1 border-t pt-2.5 text-[17px]">
               {formatPrice(order.totalAmount, order.currency)}
             </dd>
+            {order.refundedAmount ? (
+              <>
+                <dt>{m.account_order_refunded()}</dt>
+                <dd>−{formatPrice(order.refundedAmount, order.currency)}</dd>
+              </>
+            ) : null}
           </dl>
         </div>
       </div>

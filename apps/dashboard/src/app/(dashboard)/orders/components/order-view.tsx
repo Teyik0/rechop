@@ -35,7 +35,13 @@ import {
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
 import { Copyable } from "./copyable";
 import { Parcels } from "./order-parcels";
-import { OrderStatusBadge, ShippingState } from "./order-status";
+import {
+  keptOf,
+  OrderBadges,
+  paidLate,
+  refundDue,
+  ShippingState,
+} from "./order-status";
 import { ShippingAddress } from "./shipping-address";
 import { useOrder } from "./use-order";
 
@@ -70,7 +76,7 @@ export function OrderView({ initial }: { initial: Order }) {
             <h1 className="font-mono text-2xl font-semibold tracking-tight tabular-nums">
               #{order.number}
             </h1>
-            <OrderStatusBadge status={order.status} />
+            <OrderBadges order={order} />
             {order.shipping ? <ShippingState {...order} /> : null}
           </div>
           <p className="text-muted-foreground text-sm">
@@ -103,10 +109,10 @@ export function OrderView({ initial }: { initial: Order }) {
               title={`Cancel order #${order.number}?`}
             />
           ) : null}
-          {next.includes("REFUNDED") ? (
+          {next.includes("REFUNDED") && !order.disputed && keptOf(order) ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(order.totalAmount, order.currency)} to ${order.customer.name || "the customer"}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${order.customer.name || "the customer"}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
@@ -191,6 +197,7 @@ export function OrderView({ initial }: { initial: Order }) {
                     : "No Stripe payment."}
                 </span>
               )}
+              <PaymentNotes order={order} />
               {order.status === "CANCELLED" ? null : (
                 <p className="text-muted-foreground mt-2 text-xs tabular-nums">
                   Rechop fee{" "}
@@ -204,6 +211,24 @@ export function OrderView({ initial }: { initial: Order }) {
       </div>
     </div>
   );
+}
+
+function PaymentNotes({ order }: { order: Order }) {
+  const notes = [
+    order.disputed &&
+      "The customer contests this payment with their bank. Answer from your Stripe Dashboard: Stripe refuses any refund while the dispute is open.",
+    refundDue(order) &&
+      `${formatPrice(keptOf(order), order.currency)} did not reach the customer yet. Follow the refund in your Stripe Dashboard, or pay them back another way if it failed.`,
+    order.status === "PAID" &&
+      order.stripePaymentIntentId &&
+      !order.disputed &&
+      "To refund a part of it, open the payment in your Stripe Dashboard: this order follows.",
+  ].filter(Boolean);
+  return notes.map((note) => (
+    <p className="text-muted-foreground mt-2 text-xs" key={note as string}>
+      {note}
+    </p>
+  ));
 }
 
 const STEP = {
@@ -246,7 +271,16 @@ const stepsOf = (order: Order): Step[] => {
     ];
   }
   if (order.status === "CANCELLED") {
-    return [{ name: "Not Paid", at: order.closedAt, state: "closed" }];
+    return paidLate(order)
+      ? [
+          { name: "Cancelled", at: order.closedAt, state: "closed" },
+          {
+            name: refundDue(order) ? "Paid Late" : "Paid Late, Refunded",
+            at: order.paidAt,
+            state: "refunded",
+          },
+        ]
+      : [{ name: "Not Paid", at: order.closedAt, state: "closed" }];
   }
   const refunded = order.status === "REFUNDED";
   const parcels = order.fulfillments.filter(
@@ -413,6 +447,14 @@ function Items({ order }: { order: Order }) {
     ["Shipping", formatPrice(order.shippingAmount, order.currency)],
     ["Tax", formatPrice(order.taxAmount, order.currency)],
   ] as const;
+  const returned = (
+    [
+      ["Refunded", order.refundedAmount],
+      ["Lost in a dispute", order.lostAmount],
+    ] as const
+  ).flatMap(([name, amount]) =>
+    amount ? [[name, `−${formatPrice(amount, order.currency)}`] as const] : [],
+  );
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="border-b py-3">
@@ -509,6 +551,12 @@ function Items({ order }: { order: Order }) {
         <dd className="mt-1.5 border-t border-dashed pt-2.5 text-right text-base font-semibold">
           {formatPrice(order.totalAmount, order.currency)}
         </dd>
+        {returned.map(([name, amount]) => (
+          <div className="contents" key={name}>
+            <dt className="text-muted-foreground">{name}</dt>
+            <dd className="text-right">{amount}</dd>
+          </div>
+        ))}
       </dl>
     </Card>
   );

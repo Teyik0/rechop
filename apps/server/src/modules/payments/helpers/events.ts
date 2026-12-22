@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 
 import { OrderNotFound } from "../../orders/errors";
 import { orderService } from "../../orders/service";
-import { isFullyRefunded, ours } from "../../orders/stripe";
+import { ours } from "../../orders/stripe";
 import type { Payee } from "./account";
 import { disconnectPaymentAccount, refreshPaymentAccount } from "./account";
 
@@ -53,24 +53,22 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
       }
       return;
     }
+    case "charge.dispute.closed":
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
     case "refund.created":
+    case "refund.failed":
     case "refund.updated": {
-      const { charge, payment_intent, status } = event.data.object;
+      const { payment_intent } = event.data.object;
+      if (typeof payment_intent !== "string") {
+        return;
+      }
+      const order = await orderService.syncPayment(payee, payment_intent);
       if (
-        status === "succeeded" &&
-        typeof payment_intent === "string" &&
-        typeof charge === "string" &&
-        (await isFullyRefunded(charge, {
-          stripeAccount: payee.stripeAccountId,
-        }))
+        order instanceof Error &&
+        (await orderService.awaitsPayment(payee, payment_intent))
       ) {
-        const order = await orderService.handleOrderRefunded(
-          payee,
-          payment_intent,
-        );
-        if (order instanceof Error) {
-          throw new Error(order.detail, { cause: order });
-        }
+        throw new Error(order.detail, { cause: order });
       }
       return;
     }

@@ -4,7 +4,7 @@ import { purge } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
 import type Stripe from "stripe";
@@ -43,7 +43,7 @@ import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
 import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
-import { CHECKOUT_HOLD_MS, STALE_BATCH } from "./constants";
+import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
   AddressUnconfirmed,
@@ -51,6 +51,7 @@ import {
   ChoiceOutOfStock,
   NoPaymentToRefund,
   OrderAlreadyPaid,
+  OrderDisputed,
   OrderNotFound,
   PaymentAmountMismatch,
   PaymentAmountMissing,
@@ -99,6 +100,11 @@ import {
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
 import { accountOf, applicationFeeOf, pendingOf } from "./helpers/payee";
 import {
+  readOrderVersion,
+  recordLatePayment,
+  writePaymentState,
+} from "./helpers/payment-state";
+import {
   find,
   findMany,
   forShopper,
@@ -113,7 +119,7 @@ import {
   sinceShopDay,
   zone,
 } from "./helpers/queries";
-import { largestFirst } from "./helpers/sales";
+import { everPaid, keptAmount, largestFirst } from "./helpers/sales";
 import { reachedIn, shippingPerOrder } from "./helpers/shipping";
 import { splitParcels } from "./helpers/split";
 import { findOwnOrder } from "./helpers/tenants";
@@ -126,8 +132,10 @@ import {
   createStripeCheckout,
   deleteStripeCoupon,
   expireUnused,
+  paidOrderId,
   refundStripePayment,
   stripeItems,
+  stripePaymentState,
 } from "./stripe";
 
 export const orderService = {
@@ -698,10 +706,34 @@ export const orderService = {
       }
       return new PaymentAmountMismatch();
     }
-    if (order.status === "CANCELLED" && order.totalAmount === amountTotal) {
-      log.error({ message: "Payment received for a cancelled order", id });
+    if (
+      order.status === "CANCELLED" &&
+      order.totalAmount === amountTotal &&
+      order.refundedAmount < order.totalAmount &&
+      stripePaymentIntentId
+    ) {
+      return await this.refundLatePayment(payee, id, stripePaymentIntentId);
     }
     return order;
+  },
+
+  async refundLatePayment(
+    payee: Payee,
+    id: string,
+    stripePaymentIntentId: string,
+  ) {
+    log.warn({ message: "Payment of a cancelled order refunded", id });
+    await withTenant(payee.organizationId, (tx) =>
+      recordLatePayment(tx, id, stripePaymentIntentId),
+    );
+    const refund = await refundStripePayment(
+      stripePaymentIntentId,
+      accountOf(payee),
+      { withFee: true },
+    );
+    return refund === null || refund === "failed"
+      ? new RefundFailed()
+      : await this.syncPayment(payee, stripePaymentIntentId);
   },
 
   async cancelPending(
@@ -828,7 +860,7 @@ export const orderService = {
     discountId,
     ...filters
   }: OrderModel.facetsQuery & { organizationId: string }) {
-    const { totalAmount, createdAt } = orderTable;
+    const { createdAt } = orderTable;
     const progress = shippingPerOrder({ inventoryId, locationId });
     const { status: byStatus, period } = listConditions(filters);
     const is = (orderStatus: OrderModel.OrderStatus) =>
@@ -844,7 +876,7 @@ export const orderService = {
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
-      sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)`.mapWith(
+      sql<number>`coalesce(sum(${keptAmount}) filter (where ${where}), 0)`.mapWith(
         Number,
       );
     const searched = listFilter({
@@ -895,15 +927,15 @@ export const orderService = {
             .select({
               currency: orderTable.currency,
               recent: summed(recent),
-              recentOrders: counted(recent),
+              recentOrders: counted(paidStatus, recent),
               previous: summed(previous),
-              previousOrders: counted(previous),
+              previousOrders: counted(paidStatus, previous),
             })
             .from(orderTable)
             .where(
               and(
                 searched,
-                paidStatus,
+                everPaid,
                 gte(createdAt, sinceShopDay(2 * days - 1)),
               ),
             )
@@ -917,7 +949,7 @@ export const orderService = {
     ) =>
       largestFirst(
         byCurrency.flatMap((sums) =>
-          sums[orders]
+          sums[orders] || sums[amount]
             ? [
                 {
                   currency: sums.currency,
@@ -939,9 +971,9 @@ export const orderService = {
     organizationId,
     period,
   }: OrderModel.revenueQuery & { organizationId: string }) {
-    const { createdAt, id, totalAmount } = orderTable;
+    const { createdAt } = orderTable;
     const days = OrderModel.REVENUE_DAYS[period];
-    const since = and(paidStatus, gte(createdAt, sinceShopDay(2 * days - 1)));
+    const since = and(everPaid, gte(createdAt, sinceShopDay(2 * days - 1)));
     const rows = await withTenant(
       organizationId,
       (tx) =>
@@ -949,10 +981,10 @@ export const orderService = {
           .select({
             currency: sql<OrderModel.orderResult["currency"]>`sold.currency`,
             date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
-            revenue: sql<number>`coalesce(sum(${totalAmount}), 0)`.mapWith(
+            revenue: sql<number>`coalesce(sum(${keptAmount}), 0)`.mapWith(
               Number,
             ),
-            orders: count(id),
+            orders: sql<number>`(count(*) filter (where ${paidStatus}))::int`,
           })
           .from(
             sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day
@@ -963,7 +995,7 @@ export const orderService = {
                   tx
                     .select({ currency: orderTable.currency })
                     .from(orderTable)
-                    .where(paidStatus),
+                    .where(everPaid),
                 )}) as sold`,
           )
           .leftJoin(
@@ -1059,8 +1091,14 @@ export const orderService = {
       stripePaymentIntentId,
       accountOf(payee),
     );
+    if (refund === "disputed") {
+      return new OrderDisputed();
+    }
     if (refund === "succeeded") {
-      return await this.handleOrderRefunded(payee, stripePaymentIntentId);
+      const order = await this.syncPayment(payee, stripePaymentIntentId);
+      return order instanceof Error || order.status === "REFUNDED"
+        ? order
+        : new RefundPending();
     }
     return refund === "pending" || refund === "requires_action"
       ? new RefundPending()
@@ -1129,42 +1167,51 @@ export const orderService = {
     return moved.order;
   },
 
-  async handleOrderRefunded(payee: Payee, stripePaymentIntentId: string) {
+  async syncPayment(
+    payee: Payee,
+    stripePaymentIntentId: string,
+    readsLeft = PAYMENT_READS,
+  ): Promise<OrderModel.orderResult | OrderNotFound> {
+    if (readsLeft === 0) {
+      throw new Error("The order kept changing while its payment was read");
+    }
     const { organizationId } = payee;
-    const { moved, ...restocked } = await withTenant(
-      organizationId,
-      async (tx) => {
-        const [refunded] = await tx
-          .update(orderTable)
-          .set({ status: "REFUNDED", closedAt: now })
-          .where(
-            and(
-              eq(orderTable.paymentAccountId, payee.paymentAccountId),
-              eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
-              paidStatus,
-            ),
-          )
-          .returning({ id: orderTable.id });
-        if (!refunded) {
-          return { moved: false };
-        }
-        const taken = await lockUnshipped(tx, refunded.id);
-        return {
-          moved: true,
-          ...(await putBack(tx, refunded.id, taken, organizationId)),
-        };
-      },
+    const seen = await withTenant(organizationId, (tx) =>
+      readOrderVersion(tx, payee, stripePaymentIntentId),
     );
-    if (moved) {
+    if (!seen) {
+      return new OrderNotFound();
+    }
+    const state = await stripePaymentState(
+      stripePaymentIntentId,
+      accountOf(payee),
+    );
+    const written = await withTenant(organizationId, (tx) =>
+      writePaymentState(tx, payee, seen, state),
+    );
+    if (!written) {
+      return await this.syncPayment(
+        payee,
+        stripePaymentIntentId,
+        readsLeft - 1,
+      );
+    }
+    if (written.closes) {
       refundedOrders.add(1);
     }
-    await purge(organizationId, restocked);
+    await purge(organizationId, written.restocked);
     return (
-      (await withTenant(
-        organizationId,
-        async (tx) => await find({ stripePaymentIntentId }, tx),
-        SNAPSHOT,
-      )) ?? new OrderNotFound()
+      (await findOwnOrder(organizationId, { id: seen.id })) ??
+      new OrderNotFound()
     );
+  },
+
+  async awaitsPayment(payee: Payee, stripePaymentIntentId: string) {
+    const id = await paidOrderId(stripePaymentIntentId, accountOf(payee));
+    const order =
+      id === undefined
+        ? undefined
+        : await findOwnOrder(payee.organizationId, { id });
+    return order?.status === "PENDING";
   },
 };

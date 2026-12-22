@@ -19,6 +19,7 @@ import {
   refundEvent,
   shippingAddress,
   stockOf,
+  WHOLE_PAYMENT,
 } from "../utils/helper";
 import { recordPurges } from "../utils/storefront";
 
@@ -164,6 +165,9 @@ describe.concurrent("order refunds", () => {
 
   test("marks the order refunded when Stripe already refunded the charge", async () => {
     const { order, paymentIntentId, variant } = await paidOrder();
+    stripe.refunds.set(paymentIntentId, [
+      { amount: WHOLE_PAYMENT, status: "succeeded" },
+    ]);
     stripe.refundOutcomes.set(paymentIntentId, () =>
       Promise.reject(
         new Stripe.errors.StripeInvalidRequestError({
@@ -214,10 +218,56 @@ describe.concurrent("order refunds", () => {
     );
   });
 
-  test("makes Stripe retry the refund of an unknown payment", async () => {
+  test("says that Stripe refunds no contested payment, and writes nothing", async () => {
+    const { order, paymentIntentId, variant } = await paidOrder();
+    stripe.refundOutcomes.set(paymentIntentId, () =>
+      Promise.reject(
+        new Stripe.errors.StripeInvalidRequestError({
+          code: "charge_disputed",
+          message: "This charge has been charged back.",
+          type: "invalid_request_error",
+        }),
+      ),
+    );
+    const { error } = await refund(order.id);
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "ORDER_DISPUTED" },
+    });
+    expect(
+      await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+    ).toMatchObject({ status: "PAID", closedAt: null });
+    expect(await stockOf(testDb, variant.id)).toBe(7);
+  });
+
+  test("ignores the refund of a payment no order holds", async () => {
     const { order } = await paidOrder();
     const response = await refundEvent(order, `pi_${crypto.randomUUID()}`);
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(200);
+  });
+
+  test("shows a customer what they got back, never the dispute", async () => {
+    const [variant, shopper] = await Promise.all([
+      createTestVariant(testDb, { stock: 10 }),
+      createShopper(testDb),
+    ]);
+    const { data } = await shopper.order({
+      items: [{ variantId: variant.id, quantity: 1 }],
+      shippingAddress,
+      locale: LOCALE,
+    });
+    expectDefined(data);
+    await payOrder(data.order);
+    await testDb.db
+      .update(orderTable)
+      .set({ refundedAmount: 100, disputed: true, lostAmount: 50 })
+      .where(eq(orderTable.id, data.order.id));
+    const [placed] = (await shopper.orders.get({ query: {} })).data ?? [];
+    expect(placed).toMatchObject({ status: "PAID", refundedAmount: 100 });
+    expect(placed).not.toContainAnyKeys(["disputed", "lostAmount"]);
+    expect(
+      (await admin.orders({ id: data.order.id }).get()).data,
+    ).toMatchObject({ refundedAmount: 100, disputed: true, lostAmount: 50 });
   });
 });
 

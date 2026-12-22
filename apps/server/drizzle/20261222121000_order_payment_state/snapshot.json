@@ -1,0 +1,148 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ca355713-7175-45d6-ac86-b3852da16ed5",
+  "prevIds": [
+    "7ec85654-a814-431a-a41e-03a210a47d18",
+    "cbca1d17-54a8-468f-8a0c-aa1cff937313",
+    "3a6aec4d-fcd8-44da-84bf-51d899a7d729"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "refundedAmount"
+      ],
+      "writes": [
+        "s|col|public.Order.refundedAmount",
+        "n|col|public.Order.refundedAmount",
+        "e|col|public.Order.refundedAmount"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "disputed"
+      ],
+      "writes": [
+        "s|col|public.Order.disputed",
+        "n|col|public.Order.disputed",
+        "e|col|public.Order.disputed"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "lostAmount"
+      ],
+      "writes": [
+        "s|col|public.Order.lostAmount",
+        "n|col|public.Order.lostAmount",
+        "e|col|public.Order.lostAmount"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_returned_check",
+        "n|ck|public.Order.Order_returned_check",
+        "e|ck|public.Order.Order_returned_check",
+        "n|con|public.Order.Order_returned_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.refundedAmount",
+        "n|col|public.Order.lostAmount",
+        "n|col|public.Order.totalAmount"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "refundedAmount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "disputed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "lostAmount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_returned_check",
+        "value": "\"refundedAmount\" >= 0 and \"lostAmount\" >= 0 and \"refundedAmount\" + \"lostAmount\" <= \"totalAmount\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

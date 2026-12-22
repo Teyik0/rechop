@@ -39,6 +39,7 @@
   "account_status_shipped": "Expédiée",
   "account_status_delivered": "Livrée",
   "account_order_cancelled_on": "Annulée le {date}.",
+  "account_order_refunded": "Remboursé",
   "account_order_refunded_on": "Remboursée le {date}.",
   "account_step_paid": "Payée",
   "account_step_prepared": "Préparée",

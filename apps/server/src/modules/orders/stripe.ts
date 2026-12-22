@@ -4,7 +4,7 @@ import Stripe from "stripe";
 import { deployment } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
 import type { languageCode } from "../locales/model";
-import { SHIPPING_LABEL, STRIPE_LOCALES } from "./constants";
+import { CLOSED_DISPUTES, SHIPPING_LABEL, STRIPE_LOCALES } from "./constants";
 import type { CartLine } from "./helpers/cart";
 
 export interface CheckoutItem {
@@ -141,35 +141,64 @@ export async function closeStripeCheckout(
   }
 }
 
-export async function isFullyRefunded(chargeId: string, options: OnAccount) {
-  const { refunded, payment_intent } = await stripeClient.charges.retrieve(
-    chargeId,
-    { expand: ["payment_intent"] },
+export interface StripePaymentState {
+  disputed: boolean;
+  lost: number;
+  refunded: number;
+}
+
+export async function stripePaymentState(
+  paymentIntentId: string,
+  options: OnAccount,
+): Promise<StripePaymentState> {
+  const payment = { payment_intent: paymentIntentId, limit: 100 };
+  const [refunds, disputes] = await Promise.all([
+    stripeClient.refunds.list(payment, options),
+    stripeClient.disputes.list(payment, options),
+  ]);
+  const sum = (rows: { amount: number; status: string | null }[], of: string) =>
+    rows.reduce(
+      (total, { amount, status }) => total + (status === of ? amount : 0),
+      0,
+    );
+  return {
+    refunded: sum(refunds.data, "succeeded"),
+    disputed: disputes.data.some(({ status }) => !CLOSED_DISPUTES.has(status)),
+    lost: sum(disputes.data, "lost"),
+  };
+}
+
+export async function paidOrderId(paymentIntentId: string, options: OnAccount) {
+  const { metadata } = await stripeClient.paymentIntents.retrieve(
+    paymentIntentId,
+    {},
     options,
   );
-  return (
-    refunded &&
-    typeof payment_intent === "object" &&
-    ours(payment_intent?.metadata)
-  );
+  return ours(metadata) ? metadata.orderId : undefined;
 }
 
 export async function refundStripePayment(
   paymentIntentId: string,
   options: OnAccount,
+  { withFee = false } = {},
 ) {
   try {
     const { status } = await stripeClient.refunds.create(
-      { payment_intent: paymentIntentId },
+      {
+        payment_intent: paymentIntentId,
+        ...(withFee && { refund_application_fee: true }),
+      },
       options,
     );
     return status;
   } catch (error) {
-    if (
-      error instanceof Stripe.errors.StripeError &&
-      error.code === "charge_already_refunded"
-    ) {
+    const code =
+      error instanceof Stripe.errors.StripeError ? error.code : undefined;
+    if (code === "charge_already_refunded") {
       return "succeeded";
+    }
+    if (code === "charge_disputed") {
+      return "disputed";
     }
     log.error({ message: "Stripe refund failed", paymentIntentId, error });
     return null;

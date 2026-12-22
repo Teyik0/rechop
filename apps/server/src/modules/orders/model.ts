@@ -434,6 +434,17 @@ export const orderResult = t.ObjectClosed({
     description:
       "Rechop's fee on this order, in its currency's smallest unit, taken by Stripe from the payment: it stays with Rechop when the order is refunded.",
   }),
+  refundedAmount: t.Integer({
+    description:
+      "What the customer got back so far, copied from Stripe: less than totalAmount after a partial refund, which the merchant makes in their own Stripe Dashboard. Less than totalAmount on a REFUNDED order when a refund failed afterwards: the customer is still owed the rest.",
+  }),
+  disputed: t.Boolean({
+    description:
+      "true while the customer contests the payment with their bank: the merchant answers in their own Stripe Dashboard.",
+  }),
+  lostAmount: t.Integer({
+    description: "What the merchant lost to the disputes the bank decided.",
+  }),
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
   discountAmount: t.Integer(),
@@ -465,6 +476,8 @@ export const shopperOrder = t.ObjectClosed({
   ...t.Omit(orderResult, [
     "applicationFeeAmount",
     "customer",
+    "disputed",
+    "lostAmount",
     "stripeSessionId",
     "stripePaymentIntentId",
   ]).properties,

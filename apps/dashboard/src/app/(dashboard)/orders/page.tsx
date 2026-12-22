@@ -62,7 +62,7 @@ import { OrderRow } from "./components/order-row";
 import {
   countOf,
   isOverdue,
-  OrderStatusBadge,
+  OrderBadges,
   ShippingState,
 } from "./components/order-status";
 import {
@@ -593,7 +593,7 @@ function OrdersTable({
                   <Thumbnails items={order.items} />
                 </TableCell>
                 <TableCell>
-                  <OrderStatusBadge status={order.status} />
+                  <OrderBadges order={order} />
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">
                   <ShippingState {...order} />

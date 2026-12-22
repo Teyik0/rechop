@@ -211,6 +211,11 @@ export class NoPaymentToRefund extends HTTPError.id(
   override readonly detail = "The order has no Stripe payment to refund";
 }
 
+export class OrderDisputed extends HTTPError.id("ORDER_DISPUTED", "Conflict") {
+  override readonly detail =
+    "The customer contests this payment with their bank, so Stripe refuses to refund it: follow the dispute in the merchant's Stripe Dashboard";
+}
+
 export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {
   override readonly detail =
     "Stripe is processing the refund: the order becomes refunded once Stripe confirms it";

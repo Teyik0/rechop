@@ -9,7 +9,6 @@ import {
   not,
   or,
   sql,
-  sum,
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
@@ -20,12 +19,15 @@ import {
   orderTable,
   userTable,
 } from "../../../../drizzle/schema";
-import { perCurrency } from "../../orders/helpers/sales";
+import { everPaid, keptAmount, perCurrency } from "../../orders/helpers/sales";
 import type { currency, sales } from "../../price-lists/model";
 import { likePattern } from "../../shared";
 import type * as CustomerModel from "../model";
 
 const paid = eq(orderTable.status, "PAID");
+
+const spentAmount = sql<number>`sum(${keptAmount})`;
+const paidCount = sql<number>`(count(*) filter (where ${paid}))::int`;
 
 const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
   new QueryBuilder()
@@ -41,11 +43,16 @@ export const listColumns = {
   createdAt: customerTable.createdAt,
   ordersCount: sql`${paidOrders({ value: count() })}`.mapWith(Number),
   totalSpent: perCurrency<sales>(
-    paidOrders({
-      currency: orderTable.currency,
-      amount: sql<number>`sum(${orderTable.totalAmount})`.as("amount"),
-      orders: sql<number>`count(*)::int`.as("orders"),
-    }).groupBy(orderTable.currency),
+    new QueryBuilder()
+      .select({
+        currency: orderTable.currency,
+        amount: spentAmount.as("amount"),
+        orders: paidCount.as("orders"),
+      })
+      .from(orderTable)
+      .where(and(eq(orderTable.customerId, customerTable.id), everPaid))
+      .groupBy(orderTable.currency)
+      .having(or(gt(paidCount, 0), gt(spentAmount, 0))),
   ),
   lastOrderAt: sql<Date | null>`${paidOrders({
     value: max(orderTable.createdAt),
@@ -67,21 +74,21 @@ export const spentIn = (spent: currency) =>
   new QueryBuilder()
     .select({
       customerId: orderTable.customerId,
-      amount: sum(orderTable.totalAmount).as("amount"),
+      amount: spentAmount.as("amount"),
     })
     .from(orderTable)
-    .where(and(paid, eq(orderTable.currency, spent)))
+    .where(and(everPaid, eq(orderTable.currency, spent)))
     .groupBy(orderTable.customerId)
     .as("spent");
 
 export const spentBy = (spent: currency) =>
   sql`coalesce((${new QueryBuilder()
-    .select({ amount: sum(orderTable.totalAmount) })
+    .select({ amount: spentAmount })
     .from(orderTable)
     .where(
       and(
         eq(orderTable.customerId, customerTable.id),
-        paid,
+        everPaid,
         eq(orderTable.currency, spent),
       ),
     )}), 0)`;

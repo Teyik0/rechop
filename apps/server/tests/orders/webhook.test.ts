@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { deployment } from "@rechop/server/lib/env";
 import type { OrderStatus } from "@rechop/server/modules/orders/model";
 
+import type { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createTestOrder,
@@ -12,6 +13,7 @@ import {
   mockStripe,
   sendStripeEvent,
   stripeAccountOf,
+  WHOLE_PAYMENT,
 } from "../utils/helper";
 import { recordPurges } from "../utils/storefront";
 
@@ -48,7 +50,7 @@ describe.concurrent("Stripe webhook", () => {
 
   const expectOrder = async (
     id: string,
-    expected: { status: OrderStatus; stripePaymentIntentId?: string | null },
+    expected: Partial<typeof orderTable.$inferSelect>,
   ) => {
     const order = await testDb.db.query.order.findFirst({ where: { id } });
     expectDefined(order);
@@ -139,7 +141,13 @@ describe.concurrent("Stripe webhook", () => {
     expect(await send("checkout.session.completed", mismatched)).toBe(500);
     await expectOrder(order.id, { status: "CANCELLED" });
     expect(await send("checkout.session.completed", mismatched)).toBe(200);
-    await expectOrder(order.id, { status: "CANCELLED" });
+    expect(
+      await send("refund.created", {
+        orderId: order.id,
+        payment_intent: mismatched.payment_intent,
+      }),
+    ).toBe(200);
+    await expectOrder(order.id, { status: "CANCELLED", refundedAmount: 0 });
     expect(
       stripe.refund.mock.calls.filter(
         ([params, options]) =>
@@ -192,13 +200,17 @@ describe.concurrent("Stripe webhook", () => {
   const refundOf = (
     order: { id: string; stripePaymentIntentId: string | null },
     status = "succeeded",
-  ) => ({
-    orderId: order.id,
-    object: "refund",
-    charge: `ch_${order.stripePaymentIntentId}`,
-    payment_intent: order.stripePaymentIntentId,
-    status,
-  });
+    amount = WHOLE_PAYMENT,
+  ) => {
+    expectDefined(order.stripePaymentIntentId);
+    stripe.refunds.set(order.stripePaymentIntentId, [{ amount, status }]);
+    return {
+      orderId: order.id,
+      object: "refund",
+      payment_intent: order.stripePaymentIntentId,
+      status,
+    };
+  };
 
   test("a succeeded refund marks the order REFUNDED, also when delivered twice", async () => {
     const order = await createTestOrder(testDb, userId, "PAID", {
@@ -226,13 +238,106 @@ describe.concurrent("Stripe webhook", () => {
     const order = await createTestOrder(testDb, userId, "PAID", {
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
-    const refund = refundOf(order);
-    stripe.refundedCharges.set(refund.charge, false);
-    expect(await send("refund.created", refund)).toBe(200);
-    await expectOrder(order.id, { status: "PAID" });
-    stripe.refundedCharges.set(refund.charge, true);
-    expect(await send("refund.created", refund)).toBe(200);
-    await expectOrder(order.id, { status: "REFUNDED" });
+    const part = refundOf(order, "succeeded", 100);
+    expect(await send("refund.created", part)).toBe(200);
+    await expectOrder(order.id, { status: "PAID", refundedAmount: 100 });
+    stripe.refunds.set(part.payment_intent, [
+      { amount: 100, status: "succeeded" },
+      { amount: order.totalAmount - 100, status: "succeeded" },
+    ]);
+    expect(await send("refund.created", part)).toBe(200);
+    await expectOrder(order.id, {
+      status: "REFUNDED",
+      refundedAmount: order.totalAmount,
+    });
+  });
+
+  test("a refund that fails after it succeeded is owed again", async () => {
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
+    });
+    expect(await send("refund.created", refundOf(order))).toBe(200);
+    expect(await send("refund.failed", refundOf(order, "failed"))).toBe(200);
+    await expectOrder(order.id, { status: "REFUNDED", refundedAmount: 0 });
+  });
+
+  test("a dispute is open, then won, or lost for what the bank took back", async () => {
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
+    });
+    const { stripePaymentIntentId } = order;
+    expectDefined(stripePaymentIntentId);
+    const dispute = async (type: string, status: string, amount = 100) => {
+      stripe.disputes.set(stripePaymentIntentId, [{ amount, status }]);
+      return await send(`charge.dispute.${type}`, {
+        orderId: order.id,
+        payment_intent: stripePaymentIntentId,
+      });
+    };
+    expect(await dispute("created", "needs_response")).toBe(200);
+    await expectOrder(order.id, { status: "PAID", disputed: true });
+    expect(await dispute("updated", "under_review")).toBe(200);
+    await expectOrder(order.id, { disputed: true, lostAmount: 0 });
+    expect(await dispute("closed", "won")).toBe(200);
+    await expectOrder(order.id, { disputed: false, lostAmount: 0 });
+    expect(await dispute("closed", "lost")).toBe(200);
+    await expectOrder(order.id, { disputed: false, lostAmount: 100 });
+    expect(await dispute("closed", "lost", WHOLE_PAYMENT)).toBe(200);
+    await expectOrder(order.id, {
+      status: "PAID",
+      lostAmount: order.totalAmount,
+    });
+  });
+
+  test("a slow read of Stripe never overwrites a newer one", async () => {
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
+    });
+    const { stripePaymentIntentId } = order;
+    expectDefined(stripePaymentIntentId);
+    const first = refundOf(order, "succeeded", 100);
+    stripe.afterListRefunds.set(stripePaymentIntentId, async () => {
+      const second = refundOf(order, "succeeded", 300);
+      expect(await send("refund.created", second)).toBe(200);
+      await expectOrder(order.id, { refundedAmount: 300 });
+    });
+    expect(await send("refund.created", first)).toBe(200);
+    expect(stripe.afterListRefunds.has(stripePaymentIntentId)).toBe(false);
+    await expectOrder(order.id, { status: "PAID", refundedAmount: 300 });
+  });
+
+  test("a payment that reaches a cancelled order is refunded once, fee included", async () => {
+    const order = await createOrder("CANCELLED");
+    const session = sessionOf(order);
+    stripe.refundOutcomes.set(session.payment_intent, () =>
+      Promise.reject(new Error("down")),
+    );
+    expect(await send("checkout.session.completed", session)).toBe(500);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      stripePaymentIntentId: session.payment_intent,
+      refundedAmount: 0,
+    });
+    stripe.refundOutcomes.delete(session.payment_intent);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      refundedAmount: order.totalAmount,
+    });
+    expect(
+      stripe.refund.mock.calls.filter(
+        ([params]) => params?.payment_intent === session.payment_intent,
+      ),
+    ).toEqual(
+      [1, 2].map(() => [
+        {
+          payment_intent: session.payment_intent,
+          refund_application_fee: true,
+        },
+        { stripeAccount: `acct_test_${testDb.shopOrganizationId}` },
+      ]),
+    );
   });
 
   test("a refund delivered before its payment is retried until the order is paid", async () => {
@@ -285,7 +390,10 @@ describe.concurrent("Stripe webhook", () => {
       id: paid.id,
       stripePaymentIntentId: `pi_${paid.id}`,
     });
-    stripe.chargeDeployments.set(refund.charge, "dashboard-pr-1.rechop.app");
+    stripe.paymentDeployments.set(
+      refund.payment_intent,
+      "dashboard-pr-1.rechop.app",
+    );
     expect(await send("refund.created", refund)).toBe(200);
     await expectOrder(paid.id, { status: "PAID" });
   });

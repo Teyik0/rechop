@@ -1118,6 +1118,10 @@ async function seedOrders(
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
+        refundedAmount:
+          order.status === "REFUNDED"
+            ? cart.subtotalAmount + cart.shippingAmount
+            : 0,
         paymentAccountId,
         applicationFeeAmount: applicationFeeOf(
           cart.subtotalAmount + cart.shippingAmount,
