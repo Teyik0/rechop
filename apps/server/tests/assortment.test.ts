@@ -94,6 +94,7 @@ const openShop = async () => {
   };
   return {
     id: store.id,
+    version: store.version,
     shop: anyone.stores({ storeId: store.id }),
     ...(await shopperAt(headers, store.id)),
   };
@@ -131,15 +132,25 @@ describe.concurrent("Store assortment", () => {
     );
     expect(held).toBeNull();
 
-    const { data: edited, error } = await stores({ storeId: store.id }).patch({
-      products: { remove: [removed.id] },
-    });
+    const { data: edited, error } = await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [removed.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(error).toBeNull();
+    expectDefined(edited);
     expect(edited).toMatchObject({ assortment: "ALL", exceptions: 1 });
-    const again = await stores({ storeId: store.id }).patch({
-      products: { remove: [removed.id] },
+    const again = await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [removed.id] },
+      },
+      { headers: { "x-version": edited.version } },
+    );
+    expect(again.data).toMatchObject({
+      exceptions: 1,
+      version: edited.version,
     });
-    expect(again.data).toMatchObject({ exceptions: 1 });
 
     expect(await shelved(store, both)).toEqual([kept.id]);
     expect(await shelved(other, both)).toEqual(both);
@@ -201,9 +212,12 @@ describe.concurrent("Store assortment", () => {
     });
     expect(facets?.status.ALL).toEqual({ count: 1, more: false });
 
-    const { data: back } = await stores({ storeId: store.id }).patch({
-      products: { add: [removed.id] },
-    });
+    const { data: back } = await stores({ storeId: store.id }).patch(
+      {
+        products: { add: [removed.id] },
+      },
+      { headers: { "x-version": edited.version } },
+    );
     expect(back).toMatchObject({ exceptions: 0 });
     expect(await shelved(store, both)).toEqual(both);
     expect(await pageStatus(store, removed.id)).toBe(200);
@@ -217,8 +231,12 @@ describe.concurrent("Store assortment", () => {
     ]);
     const { data: selected, error } = await stores({
       storeId: store.id,
-    }).patch({ assortment: "SELECTED", products: { add: [chosen.id] } });
+    }).patch(
+      { assortment: "SELECTED", products: { add: [chosen.id] } },
+      { headers: { "x-version": store.version } },
+    );
     expect(error).toBeNull();
+    expectDefined(selected);
     expect(selected).toMatchObject({ assortment: "SELECTED", exceptions: 1 });
 
     const later = await createProduct();
@@ -241,15 +259,22 @@ describe.concurrent("Store assortment", () => {
     );
     expect(taken).toBeNull();
 
-    const { data: emptied } = await stores({ storeId: store.id }).patch({
-      products: { remove: [chosen.id] },
-    });
+    const { data: emptied } = await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [chosen.id] },
+      },
+      { headers: { "x-version": selected.version } },
+    );
+    expectDefined(emptied);
     expect(emptied).toMatchObject({ assortment: "SELECTED", exceptions: 0 });
     expect(await shelved(store, all)).toEqual([]);
 
-    const { data: reopened } = await stores({ storeId: store.id }).patch({
-      assortment: "ALL",
-    });
+    const { data: reopened } = await stores({ storeId: store.id }).patch(
+      {
+        assortment: "ALL",
+      },
+      { headers: { "x-version": emptied.version } },
+    );
     expect(reopened).toMatchObject({ assortment: "ALL", exceptions: 0 });
     expect(await shelved(store, all)).toEqual(all.toSorted());
   });
@@ -260,20 +285,34 @@ describe.concurrent("Store assortment", () => {
       createProduct(),
       createProduct(),
     ]);
-    const { data: all } = await stores({ storeId: store.id }).patch({
-      products: { remove: [first.id], add: [second.id] },
-    });
+    const { data: all } = await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [first.id], add: [second.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
+    expectDefined(all);
     expect(all).toMatchObject({ assortment: "ALL", exceptions: 1 });
-    const { data: selected } = await stores({ storeId: store.id }).patch({
-      assortment: "SELECTED",
-      products: { add: [second.id], remove: [first.id] },
-    });
+    const { data: selected } = await stores({ storeId: store.id }).patch(
+      {
+        assortment: "SELECTED",
+        products: { add: [second.id], remove: [first.id] },
+      },
+      { headers: { "x-version": all.version } },
+    );
+    expectDefined(selected);
     expect(selected).toMatchObject({ assortment: "SELECTED", exceptions: 1 });
     expect(await shelved(store, [first.id, second.id])).toEqual([second.id]);
-    const same = await stores({ storeId: store.id }).patch({
-      assortment: "SELECTED",
+    const same = await stores({ storeId: store.id }).patch(
+      {
+        assortment: "SELECTED",
+      },
+      { headers: { "x-version": selected.version } },
+    );
+    expect(same.data).toMatchObject({
+      exceptions: 1,
+      version: selected.version,
     });
-    expect(same.data).toMatchObject({ exceptions: 1 });
   });
 
   test("a store keeps a pack it carries, whatever it does with the pack's contents", async () => {
@@ -300,9 +339,13 @@ describe.concurrent("Store assortment", () => {
     });
     expect(error).toBeNull();
     expectDefined(pack);
-    await stores({ storeId: store.id }).patch({
-      products: { remove: [salt.id] },
-    });
+    const { data: trimmed } = await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [salt.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
+    expectDefined(trimmed);
     expect(await pageStatus(store, pack.id)).toBe(200);
     const { data: component } = await store.shop
       .products({ id: salt.id })
@@ -320,9 +363,12 @@ describe.concurrent("Store assortment", () => {
     });
     expect(bought).toBeNull();
 
-    await stores({ storeId: store.id }).patch({
-      products: { remove: [pack.id] },
-    });
+    await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [pack.id] },
+      },
+      { headers: { "x-version": trimmed.version } },
+    );
     expect(await pageStatus(store, pack.id)).toBe(404);
     expect(await pageStatus(store, salt.id)).toBe(404);
     expect(await pageStatus(store, pepper.id)).toBe(200);
@@ -379,9 +425,12 @@ describe.concurrent("Store assortment", () => {
     );
     expect(held).toBeNull();
 
-    await stores({ storeId: store.id }).patch({
-      products: { remove: [gift.id] },
-    });
+    await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [gift.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(statusIn(await quote(1))).toBeUndefined();
     const reached = await quote(2);
     expect(statusIn(reached)).toBeUndefined();
@@ -444,15 +493,22 @@ describe.concurrent("Store assortment", () => {
     ]);
     expect((await comments(pepper.id)).status).toBe(200);
 
-    await stores({ storeId: store.id }).patch({
-      products: { remove: [pepper.id] },
-    });
+    const { data: trimmed } = await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [pepper.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
+    expectDefined(trimmed);
     expect(await pageStatus(store, pepper.id)).toBe(200);
     expect((await comments(pepper.id)).status).toBe(200);
 
-    await stores({ storeId: store.id }).patch({
-      products: { remove: [sold.id] },
-    });
+    await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [sold.id] },
+      },
+      { headers: { "x-version": trimmed.version } },
+    );
     expect((await picks()).status).toBe(404);
     expect((await comments(sold.id)).status).toBe(404);
     expect(await pageStatus(store, pepper.id)).toBe(404);
@@ -462,9 +518,12 @@ describe.concurrent("Store assortment", () => {
 
   test("lists stores without counting their exceptions, and counts them for one store", async () => {
     const [store, product] = await Promise.all([openShop(), createProduct()]);
-    await stores({ storeId: store.id }).patch({
-      products: { remove: [product.id] },
-    });
+    await stores({ storeId: store.id }).patch(
+      {
+        products: { remove: [product.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     const { data: listed } = await stores.get();
     const item = listed?.find(({ id }) => id === store.id);
     expect(item).toMatchObject({ assortment: "ALL" });
@@ -477,10 +536,13 @@ describe.concurrent("Store assortment", () => {
     const [store, product] = await Promise.all([openShop(), createProduct()]);
     const ghost = Bun.randomUUIDv7();
     const gone = Bun.randomUUIDv7();
-    const unknown = await stores({ storeId: store.id }).patch({
-      name: "Renamed in vain",
-      products: { add: [ghost], remove: [product.id, gone] },
-    });
+    const unknown = await stores({ storeId: store.id }).patch(
+      {
+        name: "Renamed in vain",
+        products: { add: [ghost], remove: [product.id, gone] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(unknown.error).toMatchObject({
       status: 422,
       value: {
@@ -496,10 +558,13 @@ describe.concurrent("Store assortment", () => {
         },
       },
     });
-    const both = await stores({ storeId: store.id }).patch({
-      prices: { shareWith: ghost },
-      products: { add: [ghost] },
-    });
+    const both = await stores({ storeId: store.id }).patch(
+      {
+        prices: { shareWith: ghost },
+        products: { add: [ghost] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(both.error).toMatchObject({
       status: 422,
       value: {
@@ -516,18 +581,24 @@ describe.concurrent("Store assortment", () => {
     expect(untouched).toMatchObject({ exceptions: 0 });
     expect(untouched?.name).not.toBe("Renamed in vain");
 
-    const twice = await stores({ storeId: store.id }).patch({
-      products: { add: [product.id], remove: [product.id] },
-    });
+    const twice = await stores({ storeId: store.id }).patch(
+      {
+        products: { add: [product.id], remove: [product.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(twice.error?.status).toBe(422);
 
     const stranger = await createMember(testDb);
     const theirs = treaty(storeRouter, {
       headers: { cookie: stranger.cookie },
     }).stores;
-    const foreign = await theirs({ storeId: store.id }).patch({
-      products: { add: [product.id] },
-    });
+    const foreign = await theirs({ storeId: store.id }).patch(
+      {
+        products: { add: [product.id] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(foreign.error?.status).toBe(404);
     const { data: own, error: opened } = await theirs.post({
       name: "Elsewhere",
@@ -538,9 +609,12 @@ describe.concurrent("Store assortment", () => {
     });
     expect(opened).toBeNull();
     expectDefined(own);
-    const stolen = await theirs({ storeId: own.id }).patch({
-      products: { remove: [product.id] },
-    });
+    const stolen = await theirs({ storeId: own.id }).patch(
+      {
+        products: { remove: [product.id] },
+      },
+      { headers: { "x-version": own.version } },
+    );
     expect(stolen.error).toMatchObject({
       status: 422,
       value: {
@@ -570,9 +644,12 @@ describe.concurrent("Store assortment", () => {
   test("a checkout and a removal of its product never both win unnoticed", async () => {
     const [store, product] = await Promise.all([openShop(), createProduct()]);
     const [removal, checkout] = await Promise.all([
-      stores({ storeId: store.id }).patch({
-        products: { remove: [product.id] },
-      }),
+      stores({ storeId: store.id }).patch(
+        {
+          products: { remove: [product.id] },
+        },
+        { headers: { "x-version": store.version } },
+      ),
       store.order({
         items: [{ variantId: product.variant.id, quantity: 1 }],
         shippingAddress,

@@ -13,6 +13,7 @@ export const CONNECT_EVENTS = [
   "checkout.session.completed",
   "checkout.session.expired",
   "refund.created",
+  "refund.failed",
   "refund.updated",
 ] as const;
 

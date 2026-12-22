@@ -207,7 +207,7 @@ export function ProductsTable({
   facets: ProductModel.facets | undefined;
   query: ProductsQuery;
   stale: boolean;
-  store?: Pick<StoreModel.storeResult, "currency" | "id" | "name">;
+  store?: Pick<StoreModel.storeResult, "currency" | "id" | "name" | "version">;
 }) {
   const total = facets?.status[query.status ?? "ALL"];
   const alerts = facets?.preparing ? undefined : facets?.stock;

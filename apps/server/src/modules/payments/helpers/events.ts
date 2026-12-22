@@ -1,11 +1,33 @@
 import { withTenant } from "@rechop/server/lib/db";
+import { log } from "evlog";
 import type Stripe from "stripe";
 
 import { OrderNotFound } from "../../orders/errors";
+import { accountOf } from "../../orders/helpers/payee";
 import { orderService } from "../../orders/service";
 import { isFullyRefunded, ours } from "../../orders/stripe";
 import type { Payee } from "./account";
 import { disconnectPaymentAccount, refreshPaymentAccount } from "./account";
+
+async function settleRefund(
+  { charge, payment_intent, status }: Stripe.Refund,
+  payee: Payee,
+) {
+  if (status === "failed") {
+    log.error({ message: "Stripe refund failed", payment_intent });
+  }
+  if (
+    status === "succeeded" &&
+    typeof payment_intent === "string" &&
+    typeof charge === "string" &&
+    (await isFullyRefunded(charge, accountOf(payee)))
+  ) {
+    const order = await orderService.handleOrderRefunded(payee, payment_intent);
+    if (order instanceof Error) {
+      throw new Error(order.detail, { cause: order });
+    }
+  }
+}
 
 export async function settleEvent(event: Stripe.Event, payee: Payee) {
   switch (event.type) {
@@ -54,26 +76,10 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
       return;
     }
     case "refund.created":
-    case "refund.updated": {
-      const { charge, payment_intent, status } = event.data.object;
-      if (
-        status === "succeeded" &&
-        typeof payment_intent === "string" &&
-        typeof charge === "string" &&
-        (await isFullyRefunded(charge, {
-          stripeAccount: payee.stripeAccountId,
-        }))
-      ) {
-        const order = await orderService.handleOrderRefunded(
-          payee,
-          payment_intent,
-        );
-        if (order instanceof Error) {
-          throw new Error(order.detail, { cause: order });
-        }
-      }
+    case "refund.failed":
+    case "refund.updated":
+      await settleRefund(event.data.object, payee);
       return;
-    }
     default:
   }
 }

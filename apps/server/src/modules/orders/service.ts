@@ -67,6 +67,7 @@ import {
   pickedProducts,
   planVariants,
 } from "./helpers/bundles";
+import { refundCancelledPayment } from "./helpers/cancelled";
 import type { CartItem } from "./helpers/cart";
 import {
   lineInventories,
@@ -361,9 +362,6 @@ export const orderService = {
               )
               .orderBy(asc(productVariantTable.id))
               .for("share");
-            await lockPicked(tx, pickedProducts(seen.plans), {
-              memberships: false,
-            });
             const offers = await unlessOverlapped(
               tx,
               { customerId, storeId },
@@ -373,6 +371,9 @@ export const orderService = {
             if (offers instanceof Error) {
               return offers;
             }
+            await lockPicked(tx, pickedProducts(seen.plans), {
+              memberships: false,
+            });
             const read = await readLines(
               tx,
               quoteItems,
@@ -700,6 +701,10 @@ export const orderService = {
     }
     if (order.status === "CANCELLED" && order.totalAmount === amountTotal) {
       log.error({ message: "Payment received for a cancelled order", id });
+      if (stripePaymentIntentId && !order.stripePaymentIntentId) {
+        const refund = { id, stripeSessionId, stripePaymentIntentId };
+        return (await refundCancelledPayment(payee, refund)) ?? order;
+      }
     }
     return order;
   },

@@ -36,6 +36,7 @@ import {
   searched,
   state,
 } from "./helpers/queries";
+import { lockRule, sameRule } from "./helpers/rule";
 import { lockOfferStores, setReach } from "./helpers/stores";
 import {
   giftProblem,
@@ -318,30 +319,40 @@ export const discountService = {
         if (gift) {
           return gift;
         }
-        const [updated] = await tx
-          .update(discountTable)
-          .set({
-            combinable: false,
-            minQuantity: 1,
-            getQuantity: null,
-            gift: false,
-            ...discount,
-            percent,
-            version: sql`${discountTable.version} + 1`,
-          })
-          .where(
-            and(
-              eq(discountTable.id, id),
-              eq(discountTable.version, expectedVersion),
-            ),
-          )
-          .returning({ id: discountTable.id });
-        if (!updated) {
-          const current = await find(id, tx);
-          return current
-            ? new VersionConflict("discount", expectedVersion, current.version)
-            : new DiscountNotFound();
+        const current = await lockRule(tx, id);
+        if (!current) {
+          return new DiscountNotFound();
         }
+        if (current.version !== expectedVersion) {
+          return new VersionConflict(
+            "discount",
+            expectedVersion,
+            current.version,
+          );
+        }
+        const columns = {
+          combinable: false,
+          minQuantity: 1,
+          getQuantity: null,
+          gift: false,
+          ...discount,
+          percent,
+        };
+        if (
+          sameRule(current, {
+            columns,
+            amounts,
+            storeIds,
+            targets,
+            translations,
+          })
+        ) {
+          return (await find(id, tx)) as DiscountModel.discountResult;
+        }
+        await tx
+          .update(discountTable)
+          .set({ ...columns, version: sql`${discountTable.version} + 1` })
+          .where(eq(discountTable.id, id));
         await setReach(tx, id, { amounts, storeIds });
         await setTargets(tx, id, targets);
         if (translations) {

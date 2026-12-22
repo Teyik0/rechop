@@ -82,7 +82,10 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
   const remove = async () => {
     const { error } = await api
       .stores({ storeId: store.id })
-      .patch({ sites: { remove: [site.host] } });
+      .patch(
+        { sites: { remove: [site.host] } },
+        { headers: { "x-version": store.version } },
+      );
     if (error) {
       toastProblem(error.value);
       return;
@@ -141,7 +144,10 @@ function AddSite({ store }: { store: Store }) {
       const host = hostOf(value.host);
       const { error } = await api
         .stores({ storeId: store.id })
-        .patch({ sites: { add: [host] } });
+        .patch(
+          { sites: { add: [host] } },
+          { headers: { "x-version": store.version } },
+        );
       if (error) {
         toastProblem(error.value);
         return;

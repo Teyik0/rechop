@@ -6,7 +6,7 @@ import { forgetSites } from "@rechop/server/lib/hosts/sites";
 import { and, eq } from "drizzle-orm";
 import { status } from "elysia";
 
-import { storeSiteTable, storeTable } from "../../../drizzle/schema";
+import { storeSiteTable } from "../../../drizzle/schema";
 import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
 import { lockPool, unknownPools } from "../locations/helpers/queries";
@@ -16,6 +16,7 @@ import {
   lockReshelved,
   openShelf,
 } from "../products/helpers/shelf-fill";
+import type { ExpectedVersion } from "../shared";
 import {
   DnsUnavailable,
   SiteNotFound,
@@ -32,7 +33,7 @@ import { createStore } from "./helpers/create";
 import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
 import {
   dropPriceList,
-  lockPricedStore,
+  lockEditedStore,
   lockPrices,
   placePrices,
   pricesProblems,
@@ -59,6 +60,7 @@ import {
   removeSites,
 } from "./helpers/site-writes";
 import { proofOf } from "./helpers/sites";
+import { writeStore } from "./helpers/writes";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -110,17 +112,25 @@ export const storeService = {
     products = {},
     shipping = {},
     sites = {},
+    expectedVersion,
   }: StoreModel.storeParams &
-    StoreModel.patchBody & { organizationId: string }) {
+    StoreModel.patchBody &
+    ExpectedVersion & { organizationId: string }) {
     const outcome = await settleCopy(
       catchConstraints(
         [StoreCurrencyMismatch, StoreProductUnknown],
         withTenant(organizationId, async (tx) => {
           const live = await lockLiveLocales(tx);
-          const { store, source } = await lockPricedStore(tx, storeId, prices);
-          if (!store) {
-            return new StoreNotFound();
+          const edited = await lockEditedStore(
+            tx,
+            storeId,
+            prices,
+            expectedVersion,
+          );
+          if (edited instanceof Error) {
+            return edited;
           }
+          const { store, source } = edited;
           const sold = currency ?? store.currency;
           const { problems, ...localePlan } = planLocales({
             current: await servedLocales(tx, storeId),
@@ -149,7 +159,7 @@ export const storeService = {
           const lists = await lockPrices(tx, store, prices, source);
           const pool = await lockPool(tx, stockPoolId ?? store.stockPoolId);
           if (pool instanceof Error) {
-            return pool;
+            return patchProblem([pool]);
           }
           const reshelved = await lockReshelved(tx, store, {
             stockPoolId: pool,
@@ -157,7 +167,7 @@ export const storeService = {
           });
           const placed = await placePrices(tx, sold, lists, products);
           if (placed instanceof Error) {
-            return placed;
+            return patchProblem([placed]);
           }
           const { priceListId, repriced, unpriced } = placed;
           const { released } = lists;
@@ -181,18 +191,18 @@ export const storeService = {
 
           await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
           await dropRates(tx, storeId, rates.replaced);
-          if (changed) {
-            await tx
-              .update(storeTable)
-              .set({
-                name: name ?? store.name,
-                priceListId,
-                currency: sold,
-                assortment: mode,
-                stockPoolId: pool,
-              })
-              .where(eq(storeTable.id, storeId));
-          }
+          await writeStore(
+            tx,
+            storeId,
+            {
+              name: name ?? store.name,
+              priceListId,
+              currency: sold,
+              assortment: mode,
+              stockPoolId: pool,
+            },
+            changed || sitePlan.claimed.length + sitePlan.dropped.length > 0,
+          );
           await addRates(tx, storeId, sold, rates.written);
           await removeSites(tx, storeId, sitePlan.dropped);
           await claimSites(tx, storeId, sitePlan.claimed);

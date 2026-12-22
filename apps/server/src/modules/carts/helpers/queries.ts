@@ -20,7 +20,6 @@ import { ChoiceIncomplete, ChoiceUnavailable } from "../../orders/errors";
 import type { Plan } from "../../orders/helpers/bundles";
 import type { CartItem, ShippedPricing } from "../../orders/helpers/cart";
 import {
-  checkLines,
   quoteLines,
   readLines,
   readOffered,
@@ -149,22 +148,20 @@ export const readCode = async (tx: Tx, key: CartKey) => {
   return cart?.code;
 };
 
-export async function checkItems(
+export const readHeldLines = async (
   tx: Tx,
   items: (CartItem & { selections?: OrderModel.choice[] })[],
   locale: languageCode,
   pricing: ShippedPricing,
   cart: CartKey,
-) {
-  const read = await readLines(
+) =>
+  await readLines(
     tx,
     items,
     locale,
     pricing,
     await heldBy(tx, cart, pricing.stockPoolId),
   );
-  return { ...checkLines(items, read), plans: read.plans };
-}
 
 const readProducts = (tx: Tx, productIds: string[], locale: languageCode) =>
   tx

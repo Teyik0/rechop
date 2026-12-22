@@ -821,3 +821,22 @@ export const storeStockDrift = async ({ db }: Reader) => {
   }
   return found;
 };
+
+export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
+  listing: await listingDrift(reader),
+  priceListListing: await priceListListingDrift(reader),
+  unusedPriceList: await unusedPriceListDrift(reader),
+  surcharge: await surchargeDrift(reader),
+  level: await levelDrift(reader),
+  usage: await usageDrift(reader),
+  reserved: await reservedDrift(reader),
+  fulfillment: await fulfillmentDrift(reader),
+  discountUsed: await discountUsedDrift(reader),
+  discountAmount: await discountAmountDrift(reader),
+  orderDiscount: await orderDiscountDrift(reader),
+  bundleStock: await bundleStockDrift(reader),
+  allocation: await allocationDrift(reader),
+  orderNumber: await orderNumberDrift(reader),
+  cartKey: await cartKeyDrift(reader),
+  storeStock: await storeStockDrift(reader),
+});

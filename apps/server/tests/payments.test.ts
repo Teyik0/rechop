@@ -32,6 +32,7 @@ import {
   named,
   openPayments,
   ownStock,
+  paidSession,
   payOrder,
   randomLowerString,
   runBlocked,
@@ -417,6 +418,18 @@ describe.concurrent("Payment account", () => {
     });
     expect(order).toEqual({ status: "CANCELLED" });
     expect(await stockOf(testDb, variantId)).toBe(1);
+    const session = await paidSession(pending);
+    const paidLate = await sendStripeEvent({
+      type: "checkout.session.completed",
+      account: stripeAccount,
+      object: session,
+    });
+    expect(paidLate.status).toBe(200);
+    expect(
+      stripe.refund.mock.calls.filter(
+        ([params]) => params?.payment_intent === session.payment_intent,
+      ),
+    ).toEqual([]);
 
     stripe.cardPayments.set(stripeAccount, "active");
     await sendStripeEvent({

@@ -373,7 +373,7 @@ export async function reviewBulk(
   );
   const problems: ProductModel.bulkProblem[] = [];
   const collections = await knownCollections(tx, products);
-  const packed = await packedProducts(tx, products);
+  const packed = await packedProducts(tx, products, next);
   const translations: TranslationChange[] = [];
   const memberships: ({ productId: string } & References)[] = [];
   const renames: VariantRename[] = [];

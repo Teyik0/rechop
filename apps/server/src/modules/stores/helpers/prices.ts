@@ -9,7 +9,7 @@ import {
   priceTable,
   storeTable,
 } from "../../../../drizzle/schema";
-import { CatalogBusy } from "../../errors";
+import { CatalogBusy, VersionConflict } from "../../errors";
 import { PRODUCT_WRITE_BATCH } from "../../price-lists/constants";
 import {
   bumpProducts,
@@ -24,6 +24,7 @@ import { refreshListing } from "../../products/helpers/listing";
 import type { References } from "../../shared";
 import {
   StoreCurrencyMismatch,
+  StoreNotFound,
   StorePricesSellPublished,
   StoreUnknown,
 } from "../errors";
@@ -37,6 +38,7 @@ export interface PricedStore {
   name: string;
   priceListId: string;
   stockPoolId: string;
+  version: number;
 }
 
 type PricePlan = { keep: string } | { share: string } | { copyFrom?: string };
@@ -61,6 +63,7 @@ export async function lockPricedStore(
         currency: storeTable.currency,
         assortment: storeTable.assortment,
         stockPoolId: storeTable.stockPoolId,
+        version: storeTable.version,
       })
       .from(storeTable)
       .where(eq(storeTable.id, id))
@@ -73,6 +76,21 @@ export async function lockPricedStore(
     store: locked.get(storeId),
     source: sourceId ? locked.get(sourceId) : undefined,
   };
+}
+
+export async function lockEditedStore(
+  tx: Pick<Tx, "select">,
+  storeId: string,
+  prices: StoreModel.storePrices | undefined,
+  expectedVersion: number,
+) {
+  const { store, source } = await lockPricedStore(tx, storeId, prices);
+  if (!store) {
+    return new StoreNotFound();
+  }
+  return store.version === expectedVersion
+    ? { store, source }
+    : new VersionConflict("store", expectedVersion, store.version);
 }
 
 export function pricesProblems(

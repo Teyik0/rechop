@@ -18,7 +18,13 @@ type Parcel = Order["fulfillments"][number];
 
 const MOVABLE: OrderModel.FulfillmentStatus[] = ["PENDING", "PREPARED"];
 
-const reachedAt = ({ deliveredAt, preparedAt, shippedAt }: Parcel) => {
+const reachedAt = (
+  { deliveredAt, preparedAt, shippedAt, status }: Parcel,
+  closedAt: Order["closedAt"],
+) => {
+  if (status === "CANCELLED") {
+    return closedAt && (["Cancelled", closedAt] as const);
+  }
   if (deliveredAt) {
     return ["Delivered", deliveredAt] as const;
   }
@@ -55,7 +61,7 @@ export function ParcelBody({
   parcel: Parcel;
   pending: boolean;
 }) {
-  const reached = reachedAt(parcel);
+  const reached = reachedAt(parcel, order.closedAt);
   return (
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col gap-1">

@@ -166,28 +166,37 @@ describe.concurrent("Stores", () => {
 
   test("keeps the default language, unless another one becomes the default in the same call", async () => {
     const store = await createStore({ served: [LOCALE, ENGLISH] });
-    const refused = await stores({ storeId: store.id }).patch({
-      locales: { remove: [LOCALE] },
-    });
+    const refused = await stores({ storeId: store.id }).patch(
+      {
+        locales: { remove: [LOCALE] },
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(refused.error).toMatchObject({
       status: 409,
       value: { code: "STORE_LOCALE_IS_DEFAULT" },
     });
 
-    const { data, error } = await stores({ storeId: store.id }).patch({
-      locales: { remove: [LOCALE] },
-      defaultLocale: ENGLISH,
-    });
+    const { data, error } = await stores({ storeId: store.id }).patch(
+      {
+        locales: { remove: [LOCALE] },
+        defaultLocale: ENGLISH,
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(error).toBeNull();
     expect(data?.locales).toEqual([{ code: ENGLISH, isDefault: true }]);
   });
 
   test("lists every language a store cannot serve at once", async () => {
     const store = await createStore();
-    const { error } = await stores({ storeId: store.id }).patch({
-      locales: { add: ["de"] },
-      defaultLocale: "it",
-    });
+    const { error } = await stores({ storeId: store.id }).patch(
+      {
+        locales: { add: ["de"] },
+        defaultLocale: "it",
+      },
+      { headers: { "x-version": store.version } },
+    );
     expect(error).toMatchObject({
       status: 422,
       value: {
@@ -213,12 +222,71 @@ describe.concurrent("Stores", () => {
   test("changes nothing for an empty patch", async () => {
     const store = await createStore();
     const { result, stale, gone, hosts } = await recordPurges(() =>
-      stores({ storeId: store.id }).patch({
-        locales: { add: [LOCALE], remove: [] },
-      }),
+      stores({ storeId: store.id }).patch(
+        {
+          locales: { add: [LOCALE], remove: [] },
+        },
+        { headers: { "x-version": store.version } },
+      ),
     );
     expect(result.data).toEqual(store);
     expect([...stale, ...gone, ...hosts]).toEqual([]);
+  });
+
+  test("writes a store under the version it was read at, and keeps it when nothing changes", async () => {
+    const store = await createStore();
+    const at = (version: number) => ({ headers: { "x-version": version } });
+    const renamed = await stores({ storeId: store.id }).patch(
+      { name: `${store.name} renamed` },
+      at(store.version),
+    );
+    expect(renamed.error).toBeNull();
+    expectDefined(renamed.data);
+    expect(renamed.data.version).toBe(store.version + 1);
+
+    const same = await stores({ storeId: store.id }).patch(
+      {
+        name: renamed.data.name,
+        locales: { add: [LOCALE] },
+        products: {},
+        sites: { remove: [domain()] },
+      },
+      at(renamed.data.version),
+    );
+    expect(same.error).toBeNull();
+    expect(same.data).toEqual(renamed.data);
+
+    const stale = await stores({ storeId: store.id }).patch(
+      { name: "written over" },
+      at(store.version),
+    );
+    expect(stale.error).toMatchObject({
+      status: 409,
+      value: { code: "VERSION_CONFLICT", version: renamed.data.version },
+    });
+
+    const site = domain();
+    const raced = await Promise.all([
+      stores({ storeId: store.id }).patch(
+        { sites: { add: [site] } },
+        at(renamed.data.version),
+      ),
+      stores({ storeId: store.id }).patch(
+        { name: "second writer" },
+        at(renamed.data.version),
+      ),
+    ]);
+    expect(raced.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    const { data: read } = await stores({ storeId: store.id }).get();
+    expect(read?.version).toBe(renamed.data.version + 1);
+    expect(
+      read?.name === "second writer" ||
+        read?.sites.some(({ host }) => host === site),
+    ).toBe(true);
+    expect(
+      read?.name === "second writer" &&
+        read.sites.some(({ host }) => host === site),
+    ).toBe(false);
   });
 
   test("purges the store pages, and drops a language it stops serving", async () => {
@@ -226,7 +294,10 @@ describe.concurrent("Stores", () => {
     const [host] = store.domains;
     expectDefined(host);
     const { result, stale, gone, hosts } = await recordPurges(() =>
-      stores({ storeId: store.id }).patch({ locales: { remove: [ENGLISH] } }),
+      stores({ storeId: store.id }).patch(
+        { locales: { remove: [ENGLISH] } },
+        { headers: { "x-version": store.version } },
+      ),
     );
     expect(result.error).toBeNull();
     expect(hosts).toContain(`host:${host}`);
@@ -245,9 +316,12 @@ describe.concurrent("Stores", () => {
         defaultLocale: LOCALE,
         domains: [host],
       } as never),
-      stores({ storeId: store.id }).patch({
-        domains: { add: [host] },
-      } as never),
+      stores({ storeId: store.id }).patch(
+        {
+          domains: { add: [host] },
+        } as never,
+        { headers: { "x-version": store.version } },
+      ),
     ]);
     expect(created.error).toMatchObject({ status: 422 });
     expect(patched.error).toMatchObject({ status: 422 });
@@ -418,7 +492,12 @@ describe.concurrent("Stores", () => {
     });
     const [read, patched, listed, refused] = await Promise.all([
       outsider.stores({ storeId: store.id }).get(),
-      outsider.stores({ storeId: store.id }).patch({ name: "taken over" }),
+      outsider
+        .stores({ storeId: store.id })
+        .patch(
+          { name: "taken over" },
+          { headers: { "x-version": store.version } },
+        ),
       outsider.stores.get(),
       customer.stores.get(),
     ]);

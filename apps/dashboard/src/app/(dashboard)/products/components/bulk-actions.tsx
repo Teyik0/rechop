@@ -39,17 +39,18 @@ function announceAssortment(
 ) {
   const moved = products.filter((product) => product.carried !== carried);
   const unpriced = moved.filter(({ priceMin }) => priceMin === null).length;
+  const count = `${moved.length} ${moved.length === 1 ? "product" : "products"}`;
   if (!moved.length) {
     toast.info(
       `Every selected product is already ${carried ? "in" : "out of"} the store.`,
     );
   } else if (carried && unpriced) {
     toast.warning(
-      `${moved.length} products added to the store. ${unpriced} of them have no price in it, so it does not sell them yet.`,
+      `${count} added to the store. ${unpriced} of them have no price in it, so it does not sell them yet.`,
     );
   } else {
     toast.success(
-      `${moved.length} products ${carried ? "added to" : "removed from"} the store.`,
+      `${count} ${carried ? "added to" : "removed from"} the store.`,
     );
   }
 }
@@ -66,17 +67,23 @@ export function BulkActions({
     version: number;
   }[];
   onDone: () => void;
-  store?: { id: string; name: string };
+  store?: { id: string; name: string; version: number };
 }) {
   const [change, setChange] = useState<Change | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const assort = (storeId: string, carried: boolean) =>
+  const assort = (
+    { id: storeId, version }: { id: string; version: number },
+    carried: boolean,
+  ) =>
     startTransition(async () => {
       const ids = products.map(({ id }) => id);
-      const { error } = await api.stores({ storeId }).patch({
-        products: carried ? { add: ids } : { remove: ids },
-      });
+      const { error } = await api
+        .stores({ storeId })
+        .patch(
+          { products: carried ? { add: ids } : { remove: ids } },
+          { headers: { "x-version": version } },
+        );
       setChange(null);
       if (error) {
         toastProblem(error.value);
@@ -93,7 +100,7 @@ export function BulkActions({
       }
       if ("carried" in change) {
         if (store) {
-          assort(store.id, change.carried);
+          assort(store, change.carried);
         }
         return;
       }

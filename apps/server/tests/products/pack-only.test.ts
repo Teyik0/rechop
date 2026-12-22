@@ -297,6 +297,38 @@ describe.concurrent("Variants sold only inside packs", () => {
     await expectNoDrift(testDb);
   });
 
+  it("never lets an archived pack stand in for a price", async () => {
+    const { product } = await spice([{ prices: [] }], "DRAFT");
+    const [variant] = product.variants;
+    expectDefined(variant);
+    await pack([variant.id], "ARCHIVED");
+    const publish = { status: "PUBLISHED" as const };
+    const required = { code: "PUBLISH_PRICE_REQUIRED" };
+    expect((await patched(product, publish)).error).toMatchObject({
+      status: 400,
+      value: required,
+    });
+    const draft = await pack([variant.id], "DRAFT");
+    const { error: archived } = await api.products.bulk.patch({
+      products: [
+        { id: product.id, version: product.version, ...publish },
+        { id: draft.id, version: draft.version, status: "ARCHIVED" },
+      ],
+    });
+    expect(archived).toMatchObject({
+      status: 422,
+      value: {
+        details: {
+          products: expect.arrayContaining([
+            expect.objectContaining({ id: product.id, ...required }),
+          ]),
+        },
+      },
+    });
+    expect((await patched(product, publish)).error).toBeNull();
+    await expectNoDrift(testDb);
+  });
+
   it("takes the last price off a published product only while a pack holds it", async () => {
     const { product } = await spice([
       { prices: priced(300) },
@@ -371,7 +403,14 @@ describe.concurrent("Variants sold only inside packs", () => {
       { prices: [{ storeId: own.id, amount: 400 }] },
     ]);
     const { stores } = treaty(storeRouter, { headers });
-    const empty = () => stores({ storeId: own.id }).patch({ prices: {} });
+    const empty = () =>
+      stores({ storeId: own.id }).patch(
+        { prices: {} },
+        { headers: { "x-version": own.version } },
+      );
+    await pack([product.variants[0]?.id ?? ""], "ARCHIVED", [
+      { storeId: other.id, amount: 1500 },
+    ]);
     expect((await empty()).error).toMatchObject({
       status: 409,
       value: { code: "STORE_PRICES_SELL_PUBLISHED", ids: [product.id] },

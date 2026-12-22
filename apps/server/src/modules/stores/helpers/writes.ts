@@ -1,14 +1,32 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
 import { IDENTITY_SCOPES, SHOP_SCOPES } from "@rechop/server/lib/scopes";
-import { and, eq, inArray, not } from "drizzle-orm";
+import { and, eq, inArray, not, sql } from "drizzle-orm";
 
 import {
   oauthResourceTable,
   storeDomainTable,
   storeLocaleTable,
+  storeTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+
+export async function writeStore(
+  tx: Pick<Tx, "update">,
+  storeId: string,
+  values: Pick<
+    typeof storeTable.$inferInsert,
+    "name" | "priceListId" | "currency" | "assortment" | "stockPoolId"
+  >,
+  changed: boolean,
+) {
+  if (changed) {
+    await tx
+      .update(storeTable)
+      .set({ ...values, version: sql`${storeTable.version} + 1` })
+      .where(eq(storeTable.id, storeId));
+  }
+}
 
 export async function addDomains(
   tx: Tx,
