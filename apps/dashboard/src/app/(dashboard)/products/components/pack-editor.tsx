@@ -76,10 +76,10 @@ import {
   UnsavedBar,
 } from "./product-editor";
 import {
-  coverProblem,
   draftsOf,
   imageOperations,
   ImagesCard,
+  imagesProblem,
 } from "./product-images";
 import { STATUS_BADGE } from "./products-table";
 
@@ -295,8 +295,8 @@ const textErrors = (translations: Translations): FieldErrors => {
   );
 };
 
-const coverError = ({ images, status }: PackFields): FieldErrors => {
-  const message = coverProblem(images, status);
+const imagesError = ({ images, status }: PackFields): FieldErrors => {
+  const message = imagesProblem(images, status);
   return message ? { images: { message } } : {};
 };
 
@@ -307,7 +307,7 @@ const packErrors = (
   saved: PackDetails | undefined,
 ): FieldErrors => ({
   ...textErrors(value.translations),
-  ...coverError(value),
+  ...imagesError(value),
   ...variantErrors(value.variants, live, lists, saved?.variants),
 });
 
@@ -456,6 +456,7 @@ export function PackEditor({
             return data;
           },
           locale,
+          form.getFieldValue("variants"),
         ),
       };
     },

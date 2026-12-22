@@ -82,10 +82,11 @@ export function validateImages(
       .filter(({ id }) => !vOps.delete?.includes(id))
       .map(({ id, images: saved }) => ({
         id,
+        label: id,
         images: applyVariantImageEdits(saved, edits.get(id)),
       })),
     ...(vOps.create ?? []).map((variant, index) => ({
-      id: `${index + 1} of create`,
+      label: `${index + 1} of create`,
       images: variant.images ?? [],
     })),
   ];
@@ -97,12 +98,12 @@ export function validateImages(
       holders.flatMap((variant) => linkedIds(variant.images)),
     );
     return new ProductImageInUse(
-      holders.map(({ id }) => id),
+      holders,
       deleted.filter((id) => held.has(id)),
     );
   }
   const unordered = shown.find((variant) => !inSequence(variant.images));
   return unordered
-    ? new InvalidImagePositions(unordered.images.length, unordered.id)
+    ? new InvalidImagePositions(unordered.images.length, unordered.label)
     : undefined;
 }

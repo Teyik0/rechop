@@ -84,6 +84,7 @@ const SIZES = ["thumb", "medium", "large"] as const;
 type ImageSize = keyof typeof IMAGE_SIZES;
 
 const MAX_PIXELS = 50_000_000;
+const PARALLEL_UPLOADS = 15;
 
 export interface MultiSizeUploadData {
   large: UploadedFileData;
@@ -173,7 +174,7 @@ export async function uploadConverted(
   );
   let results: UploadFileResult[] = [];
   try {
-    results = await utapi.uploadFiles(files);
+    results = await utapi.uploadFiles(files, { concurrency: PARALLEL_UPLOADS });
   } catch (error) {
     console.error("Image upload failed", error);
   }

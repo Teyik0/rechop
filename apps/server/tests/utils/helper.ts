@@ -215,8 +215,11 @@ export const mockRemoteImages = async () => {
   const { network } = await import("@rechop/server/lib/remote-file");
   const answers = new Map<string, () => Response>();
   const addresses = new Map<string, string[]>();
+  const silent = new Set<string>();
   const resolve = spyOn(network, "resolve").mockImplementation((host) =>
-    Promise.resolve(addresses.get(host) ?? ["93.184.215.14"]),
+    silent.has(host)
+      ? Promise.withResolvers<string[]>().promise
+      : Promise.resolve(addresses.get(host) ?? ["93.184.215.14"]),
   );
   const request = spyOn(network, "request").mockImplementation((url, init) => {
     const host = new Headers(init.headers as Record<string, string>).get(
@@ -239,6 +242,7 @@ export const mockRemoteImages = async () => {
     request,
     resolve,
     serve,
+    silent,
     serveFile: (path: string) => serve(() => new Response(Bun.file(path))),
   };
 };

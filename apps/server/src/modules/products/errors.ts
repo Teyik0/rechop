@@ -271,11 +271,11 @@ export class ProductImageInUse extends HTTPError.id(
 ) {
   readonly ids: string[];
 
-  constructor(variantIds: string[], imageIds: string[]) {
+  constructor(variants: { id?: string; label: string }[], imageIds: string[]) {
     super(
-      `Variants ${variantIds.join(", ")} show image ${imageIds.join(", ")}: take it off them in this same request, under images.delete of each variant, to delete it from the product.`,
+      `Variants ${variants.map(({ label }) => label).join(", ")} show image ${imageIds.join(", ")}: take it off them in this same request, under images.delete of each variant, to delete it from the product.`,
     );
-    this.ids = variantIds;
+    this.ids = variants.flatMap(({ id }) => id ?? []);
   }
 
   override extension() {

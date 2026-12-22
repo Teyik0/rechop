@@ -209,6 +209,7 @@ export const imageUrl = base.String({
   pattern: "^https://",
 });
 
+export const MAX_FILES_BYTES = 90_000_000;
 export const imageFile = base.File({ type: "image/*", maxSize: "7m" });
 export const imageLink = base.String({
   format: "url",

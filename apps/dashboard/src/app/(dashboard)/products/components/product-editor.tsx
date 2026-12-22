@@ -89,10 +89,10 @@ import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import { packOnly, soldInPack, unsoldText } from "./pack-only";
 import type { ImageDraft } from "./product-images";
 import {
-  coverProblem,
   draftsOf,
   imageOperations,
   ImagesCard,
+  imagesProblem,
 } from "./product-images";
 import { variantName } from "./product-quick-edit";
 import {
@@ -177,7 +177,7 @@ const sentSchema: typeof editorSchema = {
       const body = value as UnwrapSchema<typeof editorBody> & {
         images: ImageDraft[];
       };
-      const cover = coverProblem(body.images, body.status ?? "DRAFT");
+      const imageIssue = imagesProblem(body.images, body.status ?? "DRAFT");
       const unsent = unsentStocks(body.stock);
       const result = editorSchema["~standard"].validate({
         ...body,
@@ -187,7 +187,7 @@ const sentSchema: typeof editorSchema = {
         return result;
       }
       const issues = [
-        ...(cover ? [{ message: cover, path: ["images"] }] : []),
+        ...(imageIssue ? [{ message: imageIssue, path: ["images"] }] : []),
         ...(result.issues ?? []).filter(
           ({ path = [] }) =>
             !(path[1] === "stocks" && unsent.has(Number(path[2]))),

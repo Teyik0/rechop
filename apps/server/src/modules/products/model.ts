@@ -47,7 +47,7 @@ import {
 
 export const MAX_IMAGES_PER_PRODUCT = 50;
 export const MAX_BULK_PRODUCTS = 100;
-const MAX_OPERATIONS = 100;
+export const MAX_OPERATIONS = 100;
 export const MAX_BUNDLE_SLOTS = 20;
 export const MAX_SLOT_QUANTITY = 100;
 export const MAX_SLOT_OPTIONS = 20;
@@ -610,7 +610,7 @@ const productCreate = {
       t.Array(imageCreate, {
         maxItems: MAX_IMAGES_PER_PRODUCT,
         description:
-          "Every image of the product, those of its variants included, each as file or url. Positions are 0 to n-1, each used once: 0 is the cover. A PUBLISHED product needs at least one; a draft may have none.",
+          "Every image of the product, those of its variants included, each as file or url. Positions are 0 to n-1, each used once: 0 is the cover. A PUBLISHED product needs at least one; a draft may have none. The files of one request total at most 90 MB: send the others as url, or in a later update.",
         error: `Add up to ${MAX_IMAGES_PER_PRODUCT} images.`,
       }),
       inSequence,

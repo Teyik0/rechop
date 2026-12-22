@@ -60,6 +60,7 @@ async function convertAll(sources: ImageSource[]) {
   try {
     await Promise.all(Array.from({ length: PARALLEL_SOURCES }, work));
   } catch (error) {
+    queue.length = 0;
     if (isUnreadable(error)) {
       return new InvalidImage();
     }

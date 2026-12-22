@@ -46,12 +46,21 @@ export const network = {
     (await lookup(host, { all: true })).map(({ address }) => address),
 };
 
-async function publicAddress(url: URL) {
+const unlessAborted = <T>(work: Promise<T>, signal: AbortSignal) => {
+  const { promise, reject } = Promise.withResolvers<never>();
+  signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  return Promise.race([work, promise]);
+};
+
+async function publicAddress(url: URL, signal: AbortSignal) {
+  signal.throwIfAborted();
   if (url.protocol !== "https:" || url.port || url.username || url.password) {
     throw new Error(`Refused address: ${url.origin}`);
   }
   const host = url.hostname.replace(/^\[|\]$/gu, "");
-  const addresses = isIP(host) ? [host] : await network.resolve(host);
+  const addresses = isIP(host)
+    ? [host]
+    : await unlessAborted(network.resolve(host), signal);
   const [address] = addresses;
   if (!(address && addresses.every(isPublic))) {
     throw new Error(`Not a public address: ${host}`);
@@ -77,13 +86,15 @@ export async function fetchPublicFile(address: string, deadline: AbortSignal) {
   let url = new URL(address);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: each redirect depends on the answer before it
-    const target = await publicAddress(url);
+    const target = await publicAddress(url, signal);
     const pinned = new URL(url);
     pinned.hostname =
       isIP(target.address) === 6 ? `[${target.address}]` : target.address;
     const response = await network.request(pinned, {
+      decompress: false,
       headers: {
         accept: "image/*",
+        "accept-encoding": "identity",
         host: url.host,
         "user-agent": "Mozilla/5.0 (compatible; Rechop; +https://rechop.app)",
       },
@@ -101,6 +112,10 @@ export async function fetchPublicFile(address: string, deadline: AbortSignal) {
     if (!(response.ok && response.body)) {
       await response.body?.cancel();
       throw new Error(`Remote file answered ${response.status}`);
+    }
+    if (response.headers.has("content-encoding")) {
+      await response.body.cancel();
+      throw new Error("Remote file is compressed");
     }
     return await readBounded(response.body);
   }

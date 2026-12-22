@@ -5,7 +5,7 @@ import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import * as ProductModel from "@rechop/server/modules/products/model";
 import type { ImageResult } from "@rechop/server/modules/shared";
-import { imageFile } from "@rechop/server/modules/shared";
+import { imageFile, MAX_FILES_BYTES } from "@rechop/server/modules/shared";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button, buttonVariants } from "@rechop/ui/components/button";
 import {
@@ -138,13 +138,20 @@ const announcements = Accessibility.configure({
   },
 });
 
-export const coverProblem = (
+export const imagesProblem = (
   images: ImageDraft[],
   status: ProductModel.productStatus,
-) =>
-  status === "PUBLISHED" && images.length === 0
+) => {
+  if (
+    images.reduce((sum, { file }) => sum + (file?.size ?? 0), 0) >
+    MAX_FILES_BYTES
+  ) {
+    return `The new images weigh more than ${MAX_FILES_BYTES / 1_000_000} MB together: save some of them first, then add the others.`;
+  }
+  return status === "PUBLISHED" && images.length === 0
     ? "Add an image to publish, or keep it as a draft."
     : undefined;
+};
 
 export function DraftImage({
   className,

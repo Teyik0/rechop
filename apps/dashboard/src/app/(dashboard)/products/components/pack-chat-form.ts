@@ -21,7 +21,7 @@ const packForm = t.Object(
       t.Omit(ProductModel.bundleVariantCreate, ["images"], {
         additionalProperties: false,
       }),
-      { minItems: 1 },
+      { minItems: 1, maxItems: ProductModel.MAX_OPERATIONS },
     ),
   },
   { additionalProperties: false },
@@ -35,7 +35,7 @@ export const packFormTool = {
     prompt: "Fill the pack form: ",
   },
   description:
-    "Fill the pack form open in the dashboard. It does not save: the user adds the images, which a published pack needs, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose; an option that costs more takes surcharges, one per store that prices the variant (0 where it is included), and the others none. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
+    "Fill the pack form open in the dashboard. It does not save: the user adds the images, which a published pack needs, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose; an option that costs more takes surcharges, one per store that prices the variant (0 where it is included), and the others none. variants replaces every variant of the form; one with the same name keeps its images. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
   schema: packForm,
 };
 
@@ -66,9 +66,21 @@ const foundByTarget = (pages: FoundComponents[], locale: languageCode) =>
 const amountsOf = (entries: PackForm["variants"][number]["prices"] = []) =>
   Object.fromEntries(entries.map(({ storeId, amount }) => [storeId, amount]));
 
+const imagesFor = (
+  { names }: PackForm["variants"][number],
+  index: number,
+  current: VariantDraft[],
+) =>
+  (
+    current.find((draft) =>
+      names.some(({ locale, name }) => draft.names[locale]?.trim() === name),
+    ) ?? current[index]
+  )?.images ?? [];
+
 const filledVariants = (
   variants: PackForm["variants"],
   found: Map<string, OptionDraft>,
+  current: VariantDraft[],
 ): VariantDraft[] => {
   const missing = targetsOf(variants).filter(
     (target) => !found.has(targetKey(target)),
@@ -78,13 +90,16 @@ const filledVariants = (
       `Nothing matches ${missing.map((target) => JSON.stringify(target)).join(", ")}: take each id, and its kind, from search_pack_components.`,
     );
   }
-  return variants.map(({ names, prices, sku = "", slots }) => ({
+  return variants.map((variant, index) => ({
     ...newVariant(
-      Object.fromEntries(names.map(({ locale, name }) => [locale, name])),
+      Object.fromEntries(
+        variant.names.map(({ locale, name }) => [locale, name]),
+      ),
     ),
-    prices: amountsOf(prices),
-    sku,
-    slots: slots.map(({ quantity, options }) => ({
+    images: imagesFor(variant, index, current),
+    prices: amountsOf(variant.prices),
+    sku: variant.sku ?? "",
+    slots: variant.slots.map(({ quantity, options }) => ({
       key: crypto.randomUUID(),
       quantity,
       options: options.flatMap((target) => {
@@ -107,6 +122,7 @@ export const filledFrom = async (
   variants: PackForm["variants"],
   read: (ids: string[]) => Promise<FoundComponents>,
   locale: languageCode,
+  current: VariantDraft[],
 ) => {
   const ids = targetIds(variants);
   const pages = await Promise.all(
@@ -121,12 +137,13 @@ export const filledFrom = async (
         ),
     ),
   );
-  return filledVariants(variants, foundByTarget(pages, locale));
+  return filledVariants(variants, foundByTarget(pages, locale), current);
 };
 
 export const packRecap = (variants: VariantDraft[]) => ({
   variants: variants.map((variant) => ({
     names: variant.names,
+    images: variant.images.length,
     prices: priceEntries(variant.prices),
     boughtApart: Object.fromEntries(
       Object.keys(variant.prices).map((storeId) => [

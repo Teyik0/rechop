@@ -200,6 +200,28 @@ describe.concurrent("Images downloaded by address", () => {
     expect(sent).toBeLessThan(MAX_REMOTE_BYTES * 2);
   });
 
+  it("refuses a compressed answer, which could expand past the limit", async () => {
+    const url = remote.serve(
+      () =>
+        new Response(Bun.gzipSync(new Uint8Array(1000)), {
+          headers: { "content-encoding": "gzip" },
+        }),
+    );
+    const { error } = await post({ url });
+    expect(error).toMatchObject(refusal(url));
+    const [[, init] = []] = asked(new URL(url).host);
+    expect(init).toMatchObject({ decompress: false });
+  });
+
+  it("gives up on a name server that never answers", async () => {
+    const host = `${crypto.randomUUID()}.example.com`;
+    remote.silent.add(host);
+    const url = `https://${host}/a.jpg`;
+    const { error } = await post({ url });
+    expect(error).toMatchObject(refusal(url));
+    expect(asked(host)).toEqual([]);
+  });
+
   it("refuses a small file that declares a huge image, sent or downloaded", async () => {
     const bomb = blankPng(8000);
     expect(bomb.length).toBeLessThan(50_000);
