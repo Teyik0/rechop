@@ -18,8 +18,9 @@ Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── d
 | `pack.sh`        | Puts the four builds and their settings in the archive `rechop-deploy up` reads                                         |
 | `systemd/`       | The units: one instance per process                                                                                     |
 | `server.test.ts` | Runs on a real server in CI (job `Deploy to a server`)                                                                  |
+| `backup.ts`      | Copies the production database, encrypted, and restores a copy. Runs from GitHub, never on this server                  |
 
-The tunnel, its routes, the DNS records and the SSH access policy are in `sst.config.ts`.
+The tunnel, its routes, the DNS records, the SSH access policy and the bucket of the backups are in `sst.config.ts`.
 
 ## Every day
 
@@ -83,6 +84,41 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    - Passkeys are tied to the domain: accounts that have one must add it again
 
 6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall. To run the setup again, or when the tunnel is down, open it there for your address alone, then close it; the provider's web console works without it.
+
+## Backups
+
+Each night, `backup.yaml` copies the whole production database as its owner, the only role row security does not bind, counts that every row of every table is in the copy, encrypts it for one public key and stores it in the R2 bucket `rechop-backups`, in the European Union. The bucket refuses to delete or replace a copy for 30 days, even to the token that writes it, then deletes it at 31.
+
+A run fails when a row is missing, when the copy weighs less than half the one before, or when it reads more than 100 MB: 30 such nights take 3 of the 5 GB a month after which Neon's free plan suspends the database. It then sends an email twice: from GitHub, and from the Axiom monitor "Prod — 5xx responses" (`path` is `/backup`). A run GitHub never starts sends nothing: GitHub stops the schedule after 60 days without activity in the repository.
+
+### Restore
+
+Needs `brew install age postgresql@18`, the private key, and a copy downloaded from the bucket in Cloudflare (R2, `rechop-backups`, `postgres/`). The target must be an empty database: here a local one, to rehearse.
+
+```bash
+export PATH="$(brew --prefix postgresql@18)/bin:$PATH"
+initdb -D /tmp/restore -U neondb_owner --auth=trust && pg_ctl -D /tmp/restore -o '-p 5499' -w start
+createdb -h 127.0.0.1 -p 5499 -U neondb_owner restored
+export RESTORE_URL=postgres://neondb_owner@127.0.0.1:5499/restored
+bun infra/backup.ts restore <copy>.dump.age <private key file>     # prints the rows of each table, fails if one is missing
+cd apps/server && DATABASE_URL=$RESTORE_URL APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts     # rechop_app only reads inside a merchant
+```
+
+Then delete everything: `pg_ctl -D /tmp/restore -m immediate stop; rm -r /tmp/restore <copy>.dump.age`.
+
+After a real loss, give `RESTORE_URL` a new empty database of the Neon project, owned by `neondb_owner`, through its direct address (without `-pooler`). Check it, point the two `database_name=neondb` of `production.yaml` and `backup.yaml` at it, and run the "Production" workflow. What was written after the copy is lost: compare the orders with Stripe.
+
+### First installation
+
+1. The key pair, on your computer. Without the private key every copy is lost: keep it in your password manager and in a second place offline, never in GitHub nor on the server.
+
+   ```bash
+   age-keygen -o rechop-backup.key
+   age-keygen -y rechop-backup.key | gh variable set BACKUP_RECIPIENT --env Production
+   ```
+
+2. `bunx sst diff --stage production`, then `bunx sst deploy --stage production`: it prints `BACKUP_ENDPOINT`, `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY`, each a secret of the `Production` environment.
+3. Once `backup.yaml` is on `main`, `gh workflow run backup.yaml`. Run it a first time before setting the secrets: it fails, and both emails must arrive. Then set them, run it again and restore that copy.
 
 ## To know
 

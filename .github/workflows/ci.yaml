@@ -245,6 +245,11 @@ jobs:
           url=$(APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts)
           echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
+      - uses: ./.github/actions/backup-tools
+
+      - name: Back up and restore
+        run: bun test infra/backup.test.ts
+
       - name: Build
         env:
           API_URL: http://api.internal # the server sets the real one, these builds prerender nothing

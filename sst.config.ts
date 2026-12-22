@@ -32,6 +32,8 @@ export default $config({
       type: "read_write",
     });
     const tunnel = $app.stage === "production" ? cloudflareTunnel() : undefined;
+    const backups =
+      $app.stage === "production" ? await databaseBackups() : undefined;
     // Auto-start dev servers
     new sst.x.DevCommand("Server", {
       dev: {
@@ -65,11 +67,75 @@ export default $config({
         title: "Furin Landing",
       },
     });
-    return { NEON_PROJECT_ID: neonProject.id, ...tunnel };
+    return { NEON_PROJECT_ID: neonProject.id, ...tunnel, ...backups };
   },
 });
 
 const CACHE_PURGE = "e17beae8b8cb423a99b1730f21238bed";
+const BUCKET_ITEM_WRITE = "2efd5506f9c8494dacb1fa10a3e7d5b6";
+const DAY_SECONDS = 86_400;
+
+async function databaseBackups() {
+  const { createHash } = await import("node:crypto");
+  const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;
+  const jurisdiction = "eu";
+  const bucket = new cloudflare.R2Bucket("rechop-backups", {
+    accountId,
+    name: "rechop-backups",
+    jurisdiction,
+  });
+  new cloudflare.R2BucketLock("rechop-backups-lock", {
+    accountId,
+    bucketName: bucket.name,
+    jurisdiction,
+    rules: [
+      {
+        id: "keep-30-days",
+        enabled: true,
+        prefix: "",
+        condition: { type: "Age", maxAgeSeconds: 30 * DAY_SECONDS },
+      },
+    ],
+  });
+  new cloudflare.R2BucketLifecycle("rechop-backups-expiry", {
+    accountId,
+    bucketName: bucket.name,
+    jurisdiction,
+    rules: [
+      {
+        id: "delete-after-31-days",
+        enabled: true,
+        conditions: { prefix: "" },
+        deleteObjectsTransition: {
+          condition: { type: "Age", maxAge: 31 * DAY_SECONDS },
+        },
+      },
+    ],
+  });
+  const token = new cloudflare.AccountToken("rechop-backups-token", {
+    accountId,
+    name: "rechop-backups",
+    policies: [
+      {
+        effect: "allow",
+        permissionGroups: [{ id: BUCKET_ITEM_WRITE }],
+        resources: bucket.name.apply((name) =>
+          JSON.stringify({
+            [`com.cloudflare.edge.r2.bucket.${accountId}_${jurisdiction}_${name}`]:
+              "*",
+          }),
+        ),
+      },
+    ],
+  });
+  return {
+    BACKUP_ENDPOINT: `https://${accountId}.${jurisdiction}.r2.cloudflarestorage.com`,
+    BACKUP_ACCESS_KEY_ID: token.id,
+    BACKUP_SECRET_ACCESS_KEY: token.value.apply((value) =>
+      createHash("sha256").update(value).digest("hex"),
+    ),
+  };
+}
 
 function cloudflareTunnel() {
   const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;

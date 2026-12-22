@@ -1,10 +1,22 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["bombardier", "brew", "journalctl", "ss", "stripe"],
+  "ignoreBinaries": [
+    "age-keygen",
+    "bombardier",
+    "brew",
+    "journalctl",
+    "pg_dump",
+    "pg_restore",
+    "ss",
+    "stripe"
+  ],
   "workspaces": {
     ".": {
-      "entry": ["infra/{deploy,gateway,server.test}.ts", "scripts/*.ts"],
+      "entry": [
+        "infra/{backup,backup.test,deploy,gateway,server.test}.ts",
+        "scripts/*.ts"
+      ],
       "project": ["infra/*.ts", "scripts/*.ts"],
       "ignoreDependencies": ["sst"]
     },
