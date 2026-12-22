@@ -18,6 +18,7 @@
   "common_hours_title": "Visit us",
   "common_hours_special": "Special hours",
   "common_hours_closed": "Closed",
+  "common_hours_open": "Open",
   "common_hours_open_until": "Open until {time}",
   "common_hours_opens_today": "Closed, opens at {time}",
   "common_hours_opens_tomorrow": "Closed, opens tomorrow at {time}",

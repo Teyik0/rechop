@@ -100,14 +100,24 @@ export const hours = t.ObjectClosed({
 });
 export type hours = UnwrapSchema<typeof hours>;
 
+const DATE_ALONE =
+  /^\s*\d{1,4}[/\s-]\d{1,2}[/\s-]\d{2,4}(?:[\sT][\d:.+\sAPMZ-]*)?$/u;
+export const isWorded = (text: string) => !DATE_ALONE.test(text);
+export const WORDED = "Write the note in words: its dates already show.";
+
 const day = t.String({
   format: "date",
+  pattern: "^[1-9]",
   error: "Enter a date.",
   description: "Calendar day at the place, YYYY-MM-DD.",
 });
 
 const label = t.Nullable(
-  t.String({ minLength: 1, maxLength: MAX_EXCEPTION_LABEL }),
+  t.Refine(
+    t.String({ minLength: 1, maxLength: MAX_EXCEPTION_LABEL }),
+    isWorded,
+    () => WORDED,
+  ),
   {
     description:
       "Why, shown to customers as written in every language; null for none.",
@@ -142,6 +152,10 @@ export const locationResult = t.ObjectClosed({
       "The weekly opening hours; null while the location publishes none, and then no store shows it.",
   }),
   exceptions,
+  version: t.Integer({
+    description:
+      "Changes with every update of the location, but not when its stock moves: send it back as x-version to update it.",
+  }),
   pools: t.Array(uuid, {
     maxItems: MAX_STOCK_POOLS,
     description: "The stock pools that sell what this location holds.",

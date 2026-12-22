@@ -8,8 +8,9 @@ import {
   locationTable,
   stockPoolTable,
 } from "../../../drizzle/schema";
-import { patchProblem } from "../errors";
+import { patchProblem, VersionConflict } from "../errors";
 import { fillShelves, restartShelves } from "../products/helpers/shelf-fill";
+import type { ExpectedVersion } from "../shared";
 import type { Shop } from "../stores/helpers/queries";
 import {
   ExceptionDates,
@@ -92,15 +93,18 @@ export const locationService = {
   async patch({
     organizationId,
     locationId,
+    expectedVersion,
     exceptions = {},
     ...fields
-  }: LocationModel.locationParams &
+  }: ExpectedVersion &
+    LocationModel.locationParams &
     LocationModel.patchBody & { organizationId: string }) {
     const outcome = await catchConstraints(
       [LocationNameTaken, ExceptionDates, ExceptionsOverlap],
       withTenant(organizationId, async (tx) => {
-        const [location] = await tx
+        const [found] = await tx
           .select({
+            version: locationTable.version,
             name: locationTable.name,
             address: locationTable.address,
             hours: locationTable.hours,
@@ -108,8 +112,12 @@ export const locationService = {
           .from(locationTable)
           .where(eq(locationTable.id, locationId))
           .for("no key update");
-        if (!location) {
+        if (!found) {
           return new LocationNotFound();
+        }
+        const { version, ...location } = found;
+        if (version !== expectedVersion) {
+          return new VersionConflict("location", expectedVersion, version);
         }
         const next = { ...location, ...fields };
         const { problems, ...plan } = await planExceptions(
@@ -127,7 +135,7 @@ export const locationService = {
         if (changed) {
           await tx
             .update(locationTable)
-            .set(next)
+            .set({ ...next, version: version + 1 })
             .where(eq(locationTable.id, locationId));
         }
         const shown = Boolean(location.hours ?? next.hours);

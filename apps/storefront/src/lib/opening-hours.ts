@@ -8,14 +8,6 @@ import { formatDay, formatFullDay, formatWeekday } from "./format";
 
 export const formatTime = (time: string) => (time === "24:00" ? "00:00" : time);
 
-export const formatRanges = (ranges: LocationModel.range[]) =>
-  ranges
-    .map(
-      ({ opens, closes }) =>
-        `${formatTime(opens)}\u00A0–\u00A0${formatTime(closes)}`,
-    )
-    .join(", ") || m.common_hours_closed();
-
 export const formatDays = (
   from: (typeof WEEKDAYS)[number],
   to: (typeof WEEKDAYS)[number],
@@ -32,7 +24,9 @@ export function statusOf(place: Place, now: Date) {
   if (state.open) {
     return {
       open: true,
-      text: m.common_hours_open_until({ time: formatTime(state.closes) }),
+      text: state.closes
+        ? m.common_hours_open_until({ time: formatTime(state.closes) })
+        : m.common_hours_open(),
       today: state.today,
     };
   }

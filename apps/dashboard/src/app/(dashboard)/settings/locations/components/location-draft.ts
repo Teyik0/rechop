@@ -4,7 +4,11 @@ import {
   WEEKDAYS,
 } from "@rechop/server/modules/locations/constants";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
-import { inOrder } from "@rechop/server/modules/locations/model";
+import {
+  inOrder,
+  isWorded,
+  WORDED,
+} from "@rechop/server/modules/locations/model";
 import {
   addDays,
   withIsoDays,
@@ -171,6 +175,12 @@ const periodProblem = (
 ) => {
   if (!(startsOn && endsOn)) {
     return "Pick the dates.";
+  }
+  if (endsOn < startsOn) {
+    return "The last day comes before the first one.";
+  }
+  if (!isWorded(label.trim())) {
+    return WORDED;
   }
   if (label.trim().length > MAX_EXCEPTION_LABEL) {
     return `Keep the note under ${MAX_EXCEPTION_LABEL} characters.`;

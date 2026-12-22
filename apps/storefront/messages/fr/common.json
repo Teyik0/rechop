@@ -18,6 +18,7 @@
   "common_hours_title": "Nous rendre visite",
   "common_hours_special": "Horaires exceptionnels",
   "common_hours_closed": "Fermé",
+  "common_hours_open": "Ouvert",
   "common_hours_open_until": "Ouvert jusqu’à {time}",
   "common_hours_opens_today": "Fermé, ouvre à {time}",
   "common_hours_opens_tomorrow": "Fermé, ouvre demain à {time}",

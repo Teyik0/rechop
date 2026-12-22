@@ -49,6 +49,19 @@ export function dayHours({ exceptions, hours }: Place, date: string) {
   };
 }
 
+function closingTime(place: Place, date: string, closes: string) {
+  if (closes !== "24:00") {
+    return closes;
+  }
+  const night = dayHours(place, addDays(date, 1)).ranges.find(
+    ({ opens }) => opens === "00:00",
+  );
+  if (!night) {
+    return closes;
+  }
+  return night.closes === "24:00" ? undefined : night.closes;
+}
+
 export function openState(place: Place, now: Date) {
   const { date, time } = localNow(place.hours.timeZone, now);
   const today = dayHours(place, date);
@@ -56,7 +69,11 @@ export function openState(place: Place, now: Date) {
     ({ opens, closes }) => opens <= time && time < closes,
   );
   if (current) {
-    return { open: true as const, closes: current.closes, today: date };
+    return {
+      open: true as const,
+      closes: closingTime(place, date, current.closes),
+      today: date,
+    };
   }
   for (let ahead = 0; ahead <= LONGEST_SEARCH_DAYS; ahead += 1) {
     const on = addDays(date, ahead);

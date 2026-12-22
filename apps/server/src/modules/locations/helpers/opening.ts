@@ -124,6 +124,15 @@ interface ExceptionPlan {
   update: LocationModel.exception[];
 }
 
+function unknownIn(
+  known: Set<string>,
+  operation: "delete" | "update",
+  ids: string[],
+) {
+  const unknown = ids.filter((id) => !known.has(id));
+  return unknown.length ? [new ExceptionUnknown(operation, unknown)] : [];
+}
+
 export async function planExceptions(
   tx: Pick<Tx, "select">,
   locationId: string,
@@ -132,8 +141,17 @@ export async function planExceptions(
 ): Promise<ExceptionPlan> {
   const rows = await readExceptions(tx, [locationId]);
   if (!hours) {
+    const known = new Set(rows.map(({ id }) => id));
     return {
-      problems: create.length ? [new HoursMissing()] : [],
+      problems: [
+        ...unknownIn(
+          known,
+          "update",
+          update.map(({ id }) => id),
+        ),
+        ...unknownIn(known, "delete", removed),
+        ...(create.length ? [new HoursMissing()] : []),
+      ],
       create: [],
       update: [],
       removed: rows.map(({ id }) => id),
@@ -143,9 +161,7 @@ export async function planExceptions(
   const current = new Map(
     exceptionsOf({ hours, id: locationId }, rows).map((row) => [row.id, row]),
   );
-  const unknown = (ids: string[]) => ids.filter((id) => !current.has(id));
-  const unknownUpdates = unknown(update.map(({ id }) => id));
-  const unknownDeletes = unknown(removed);
+  const known = new Set(current.keys());
   const added = create.map(({ label = null, ...period }) => ({
     ...period,
     id: Bun.randomUUIDv7(),
@@ -165,12 +181,12 @@ export async function planExceptions(
       .map(({ endsOn }) => new ExceptionPast(operation, endsOn, today));
   return {
     problems: [
-      ...(unknownUpdates.length
-        ? [new ExceptionUnknown("update", unknownUpdates)]
-        : []),
-      ...(unknownDeletes.length
-        ? [new ExceptionUnknown("delete", unknownDeletes)]
-        : []),
+      ...unknownIn(
+        known,
+        "update",
+        update.map(({ id }) => id),
+      ),
+      ...unknownIn(known, "delete", removed),
       ...past("create", added),
       ...past("update", edited),
       ...(current.size + added.length - removed.length > MAX_EXCEPTIONS

@@ -12,12 +12,17 @@ import { addressOf, DAY_NAMES } from "./location-draft";
 
 const timeOf = (time: string) => (time === "24:00" ? "midnight" : time);
 
-export const formatRanges = (ranges: LocationModel.range[]) =>
-  ranges
-    .map(
-      ({ opens, closes }) => `${timeOf(opens)}\u00A0–\u00A0${timeOf(closes)}`,
-    )
-    .join(", ") || "Closed";
+const Ranges = ({ ranges }: { ranges: LocationModel.range[] }) =>
+  ranges.length
+    ? ranges.map(({ opens, closes }) => (
+        <span
+          className="inline-block whitespace-nowrap not-last:mr-3"
+          key={opens}
+        >
+          {timeOf(opens)} – {timeOf(closes)}
+        </span>
+      ))
+    : "Closed";
 
 export const formatPeriod = ({
   endsOn,
@@ -33,7 +38,10 @@ export const formatPeriod = ({
 function statusOf(place: Place, now: Date) {
   const state = openState(place, now);
   if (state.open) {
-    return { open: true, text: `Open until ${timeOf(state.closes)}` };
+    return {
+      open: true,
+      text: state.closes ? `Open until ${timeOf(state.closes)}` : "Open",
+    };
   }
   if (!state.next) {
     return { open: false, text: "Closed" };
@@ -90,9 +98,9 @@ export function CustomerView({
   };
   const today = now && openState(place, now).today;
   const reason = today && dayHours(place, today).exception?.label;
-  const coming = place.exceptions.filter(
-    ({ endsOn }) => !today || endsOn >= today,
-  );
+  const coming = place.exceptions
+    .filter(({ endsOn }) => !today || endsOn >= today)
+    .toSorted((a, b) => a.startsOn.localeCompare(b.startsOn));
   return (
     <div className="grid gap-3 text-sm">
       <div className="grid gap-0.5">
@@ -119,7 +127,9 @@ export function CustomerView({
                 ? DAY_NAMES[from]
                 : `${DAY_NAMES[from].slice(0, 3)} – ${DAY_NAMES[to].slice(0, 3)}`}
             </dt>
-            <dd>{formatRanges(ranges)}</dd>
+            <dd>
+              <Ranges ranges={ranges} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -131,7 +141,7 @@ export function CustomerView({
                 {period.startsOn ? formatPeriod(period) : "New date"}
               </dt>
               <dd className="wrap-anywhere">
-                {formatRanges(period.ranges)}
+                <Ranges ranges={period.ranges} />
                 {period.label ? ` · ${period.label}` : ""}
               </dd>
             </div>

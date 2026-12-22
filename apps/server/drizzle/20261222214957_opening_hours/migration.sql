@@ -14,6 +14,7 @@ CREATE TABLE "LocationException" (
 ALTER TABLE "LocationException" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "Location" ADD COLUMN "address" jsonb;--> statement-breakpoint
 ALTER TABLE "Location" ADD COLUMN "hours" jsonb;--> statement-breakpoint
+ALTER TABLE "Location" ADD COLUMN "version" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "LocationException" ADD CONSTRAINT "LocationException_locationId_fkey" FOREIGN KEY ("locationId","organizationId") REFERENCES "Location"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint
 CREATE POLICY "tenant" ON "LocationException" AS PERMISSIVE FOR ALL TO public USING ("LocationException"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 -- One answer per day: checked at commit, so one edit can swap the dates of two exceptions.

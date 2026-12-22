@@ -33,6 +33,7 @@ import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { ConfirmDelete } from "../../../../../components/confirm-delete";
+import { Page } from "../../../../../components/page";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
 import { countryName } from "../../../../../lib/format";
@@ -103,6 +104,20 @@ function Picker<Value extends string>({
   );
 }
 
+function hoursNote(shown: boolean, { hours }: LocationModel.locationResult) {
+  if (shown) {
+    return "Every store that sells from this location shows it on its site.";
+  }
+  return hours ? (
+    <span className="text-destructive">
+      Saving takes this location off your stores’ sites and deletes its hours
+      and its special dates.
+    </span>
+  ) : (
+    "Off: no store shows this location to its customers."
+  );
+}
+
 const zoneName = (timeZone: string) => timeZone.replaceAll("_", " ");
 
 const messageOf = (meta: { errors: unknown[] } | undefined) => {
@@ -130,7 +145,9 @@ export function LocationEditor({
     },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value, formApi }) => {
-      const { data, error } = await place.patch(editsOf(saved, value));
+      const { data, error } = await place.patch(editsOf(saved, value), {
+        headers: { "x-version": saved.version },
+      });
       if (error) {
         toastRefusal(error.value);
         return;
@@ -157,209 +174,217 @@ export function LocationEditor({
   );
 
   return (
-    <form
-      action={submitOnce(form)}
-      className="mx-auto grid w-full max-w-5xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_18rem]"
-      noValidate
+    <Page
+      parents={[
+        { label: "Settings", to: "/settings" },
+        { label: "Locations", to: "/settings/locations" },
+      ]}
+      title={saved.name}
     >
-      <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Location</CardTitle>
-            <CardDescription>
-              A warehouse or a shop that holds stock. The address is optional,
-              and customers see it with the opening hours.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              <form.AppField name="name">
-                {(field) => (
-                  <field.TextField
-                    autoComplete="off"
-                    label={titled("Name", "name")}
-                  />
-                )}
-              </form.AppField>
-              <form.AppField name="address.line1">
-                {(field) => (
-                  <field.TextField
-                    autoComplete="off"
-                    label={titled("Address", "address")}
-                    placeholder="12 rue Mercière"
-                  />
-                )}
-              </form.AppField>
-              <form.AppField name="address.line2">
-                {(field) => (
-                  <field.TextField
-                    autoComplete="off"
-                    label="Apartment, floor, building"
-                  />
-                )}
-              </form.AppField>
-              <div className="grid gap-4 sm:grid-cols-[8rem_1fr_1fr]">
-                <form.AppField name="address.postalCode">
+      <form
+        action={submitOnce(form)}
+        className="mx-auto grid w-full max-w-5xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_18rem]"
+        noValidate
+      >
+        <div className="grid gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Location</CardTitle>
+              <CardDescription>
+                A warehouse or a shop that holds stock. The address is optional,
+                and customers see it with the opening hours.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FieldGroup>
+                <form.AppField name="name">
                   {(field) => (
-                    <field.TextField autoComplete="off" label="Postal code" />
-                  )}
-                </form.AppField>
-                <form.AppField name="address.city">
-                  {(field) => (
-                    <field.TextField autoComplete="off" label="City" />
-                  )}
-                </form.AppField>
-                <form.Field name="address.country">
-                  {(field) => (
-                    <Picker<StoreModel.country>
-                      empty="No country found."
-                      id="address.country"
-                      items={BY_NAME}
-                      label="Country"
-                      nameOf={countryName}
-                      onChange={field.handleChange}
-                      value={field.state.value}
+                    <field.TextField
+                      autoComplete="off"
+                      label={titled("Name", "name")}
                     />
                   )}
-                </form.Field>
-              </div>
-            </FieldGroup>
-          </CardContent>
-        </Card>
+                </form.AppField>
+                <form.AppField name="address.line1">
+                  {(field) => (
+                    <field.TextField
+                      autoComplete="off"
+                      label={titled("Address", "address")}
+                      placeholder="12 rue Mercière"
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField name="address.line2">
+                  {(field) => (
+                    <field.TextField
+                      autoComplete="off"
+                      label="Apartment, floor, building"
+                    />
+                  )}
+                </form.AppField>
+                <div className="grid gap-4 sm:grid-cols-[8rem_1fr_1fr]">
+                  <form.AppField name="address.postalCode">
+                    {(field) => (
+                      <field.TextField autoComplete="off" label="Postal code" />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="address.city">
+                    {(field) => (
+                      <field.TextField autoComplete="off" label="City" />
+                    )}
+                  </form.AppField>
+                  <form.Field name="address.country">
+                    {(field) => (
+                      <Picker<StoreModel.country>
+                        empty="No country found."
+                        id="address.country"
+                        items={BY_NAME}
+                        label="Country"
+                        nameOf={countryName}
+                        onChange={field.handleChange}
+                        value={field.state.value}
+                      />
+                    )}
+                  </form.Field>
+                </div>
+              </FieldGroup>
+            </CardContent>
+          </Card>
 
-        <form.Subscribe
-          selector={({ fieldMeta, values }) => ({ fieldMeta, values })}
-        >
-          {({ fieldMeta, values }) => {
-            const problemOf = (field: string) =>
-              messageOf(
-                (fieldMeta as Record<string, { errors: unknown[] }>)[field],
-              );
-            return (
-              <>
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{titled("Opening Hours", "week")}</CardTitle>
-                    <CardDescription>
-                      {values.shown
-                        ? "Every store that sells from this location shows it on its site."
-                        : "Off: no store shows this location to its customers."}
-                    </CardDescription>
-                    <CardAction>
-                      <form.Field name="shown">
-                        {(field) => (
-                          <Switch
-                            aria-label="Show opening hours"
-                            checked={field.state.value}
-                            onCheckedChange={(shown) =>
-                              field.handleChange(shown)
-                            }
-                          />
-                        )}
-                      </form.Field>
-                    </CardAction>
-                  </CardHeader>
-                  {values.shown ? (
-                    <CardContent className="grid gap-4">
-                      <WeekField
-                        onChange={(week) => form.setFieldValue("week", week)}
-                        problemOf={(day) => problemOf(`week.${day}`)}
-                        value={values.week}
-                      />
-                      <Picker
-                        empty="No time zone found."
-                        id="timeZone"
-                        items={TIME_ZONES}
-                        label={titled("Time zone", "timeZone")}
-                        nameOf={zoneName}
-                        onChange={(timeZone) =>
-                          form.setFieldValue("timeZone", timeZone)
-                        }
-                        value={values.timeZone}
-                      />
-                    </CardContent>
-                  ) : null}
-                </Card>
-                {values.shown ? (
+          <form.Subscribe
+            selector={({ fieldMeta, values }) => ({ fieldMeta, values })}
+          >
+            {({ fieldMeta, values }) => {
+              const problemOf = (field: string) =>
+                messageOf(
+                  (fieldMeta as Record<string, { errors: unknown[] }>)[field],
+                );
+              return (
+                <>
                   <Card>
                     <CardHeader>
-                      <CardTitle>
-                        {titled("Special Dates", "exceptions")}
-                      </CardTitle>
+                      <CardTitle>{titled("Opening Hours", "week")}</CardTitle>
                       <CardDescription>
-                        Holidays or other hours, instead of the usual week.
-                        Online orders stay open while the location is closed.
+                        {hoursNote(values.shown, saved)}
                       </CardDescription>
+                      <CardAction>
+                        <form.Field name="shown">
+                          {(field) => (
+                            <Switch
+                              aria-label="Show opening hours"
+                              checked={field.state.value}
+                              onCheckedChange={(shown) =>
+                                field.handleChange(shown)
+                              }
+                            />
+                          )}
+                        </form.Field>
+                      </CardAction>
                     </CardHeader>
-                    <CardContent>
-                      <SpecialDatesField
-                        onChange={(exceptions) =>
-                          form.setFieldValue("exceptions", exceptions)
-                        }
-                        problemOf={(index) => problemOf(`exceptions[${index}]`)}
-                        timeZone={values.timeZone}
-                        value={values.exceptions}
-                      />
-                    </CardContent>
+                    {values.shown ? (
+                      <CardContent className="grid gap-4">
+                        <WeekField
+                          onChange={(week) => form.setFieldValue("week", week)}
+                          problemOf={(day) => problemOf(`week.${day}`)}
+                          value={values.week}
+                        />
+                        <Picker
+                          empty="No time zone found."
+                          id="timeZone"
+                          items={TIME_ZONES}
+                          label={titled("Time zone", "timeZone")}
+                          nameOf={zoneName}
+                          onChange={(timeZone) =>
+                            form.setFieldValue("timeZone", timeZone)
+                          }
+                          value={values.timeZone}
+                        />
+                      </CardContent>
+                    ) : null}
                   </Card>
-                ) : null}
-              </>
-            );
-          }}
-        </form.Subscribe>
-      </div>
+                  {values.shown ? (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>
+                          {titled("Special Dates", "exceptions")}
+                        </CardTitle>
+                        <CardDescription>
+                          Holidays or other hours, instead of the usual week.
+                          Online orders stay open while the location is closed.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <SpecialDatesField
+                          onChange={(exceptions) =>
+                            form.setFieldValue("exceptions", exceptions)
+                          }
+                          problemOf={(index) =>
+                            problemOf(`exceptions[${index}]`)
+                          }
+                          timeZone={values.timeZone}
+                          value={values.exceptions}
+                        />
+                      </CardContent>
+                    </Card>
+                  ) : null}
+                </>
+              );
+            }}
+          </form.Subscribe>
+        </div>
 
-      <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
-        <form.Subscribe selector={({ values }) => values}>
-          {(values) =>
-            values.shown ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Customers See</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <CustomerView draft={values} now={now} />
-                </CardContent>
-              </Card>
-            ) : null
+        <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
+          <form.Subscribe selector={({ values }) => values}>
+            {(values) =>
+              values.shown ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Customers See</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <CustomerView draft={values} now={now} />
+                  </CardContent>
+                </Card>
+              ) : null
+            }
+          </form.Subscribe>
+          <Card>
+            <CardHeader>
+              <CardTitle>Delete Location</CardTitle>
+              <CardDescription>{DELETE_NOTE}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ConfirmDelete
+                description={DELETE_NOTE}
+                kind="Location"
+                name={saved.name}
+                onConfirm={async () => {
+                  const { error } = await place.delete();
+                  if (error) {
+                    toastRefusal(error.value);
+                    return;
+                  }
+                  toast.success("Location deleted.");
+                  await navigate({ to: "/settings/locations", replace: true });
+                }}
+                size="sm"
+              />
+            </CardContent>
+          </Card>
+        </aside>
+
+        <form.Subscribe selector={({ isDefaultValue }) => isDefaultValue}>
+          {(unchanged) =>
+            unchanged ? null : (
+              <UnsavedBar
+                creating={false}
+                noun="Location"
+                onDiscard={() => form.reset()}
+              />
+            )
           }
         </form.Subscribe>
-        <Card>
-          <CardHeader>
-            <CardTitle>Delete Location</CardTitle>
-            <CardDescription>{DELETE_NOTE}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ConfirmDelete
-              description={DELETE_NOTE}
-              kind="Location"
-              name={saved.name}
-              onConfirm={async () => {
-                const { error } = await place.delete();
-                if (error) {
-                  toastRefusal(error.value);
-                  return;
-                }
-                toast.success("Location deleted.");
-                await navigate({ to: "/settings/locations", replace: true });
-              }}
-              size="sm"
-            />
-          </CardContent>
-        </Card>
-      </aside>
-
-      <form.Subscribe selector={({ isDefaultValue }) => isDefaultValue}>
-        {(unchanged) =>
-          unchanged ? null : (
-            <UnsavedBar
-              creating={false}
-              noun="Location"
-              onDiscard={() => form.reset()}
-            />
-          )
-        }
-      </form.Subscribe>
-    </form>
+      </form>
+    </Page>
   );
 }

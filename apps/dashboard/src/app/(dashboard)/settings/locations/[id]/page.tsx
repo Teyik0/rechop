@@ -2,7 +2,6 @@ import { uuid } from "@rechop/server/modules/shared";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
-import { Page } from "../../../../../components/page";
 import { api } from "../../../../../lib/api";
 import { LocationEditor } from "../components/location-editor";
 
@@ -11,7 +10,7 @@ export const route = defineRoute("/(dashboard)/settings/locations/$id/")
   .loader(async ({ headers: { cookie }, params: { id } }) => {
     const { data, error } = await api
       .locations({ locationId: id })
-      .get({ headers: { cookie } });
+      .get.live({ headers: { cookie } });
     if (error) {
       if (error.status === 404) {
         notFound();
@@ -24,13 +23,8 @@ export const route = defineRoute("/(dashboard)/settings/locations/$id/")
     meta: [{ title: `${location.name} — Rechop` }],
   }))
   .page(({ location }) => (
-    <Page
-      parents={[
-        { label: "Settings", to: "/settings" },
-        { label: "Locations", to: "/settings/locations" },
-      ]}
-      title={location.name}
-    >
-      <LocationEditor initial={location} key={location.id} />
-    </Page>
+    <LocationEditor
+      initial={location}
+      key={`${location.id}:${location.version}`}
+    />
   ));

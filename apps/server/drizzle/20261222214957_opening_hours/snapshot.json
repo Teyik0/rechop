@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "f8139f0e-6e38-49fc-8a24-367140b5e83e",
+  "id": "e422e6b9-554a-49af-bcae-a44af8106817",
   "prevIds": [
     "0729f7da-ae56-4dc4-9330-991cf4474b90",
     "2dde821f-4ed9-4ca1-9c94-3aac47b85c7f"
@@ -57,6 +57,24 @@
         "s|col|public.Location.hours",
         "n|col|public.Location.hours",
         "e|col|public.Location.hours"
+      ],
+      "reads": [
+        "n|tbl|public.Location",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Location",
+        "version"
+      ],
+      "writes": [
+        "s|col|public.Location.version",
+        "n|col|public.Location.version",
+        "e|col|public.Location.version"
       ],
       "reads": [
         "n|tbl|public.Location",
@@ -256,6 +274,22 @@
         "notNull": false,
         "dimensions": 0,
         "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Location",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
         "generated": null,
         "identity": null,
         "entityType": "columns"

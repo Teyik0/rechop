@@ -6,7 +6,7 @@ import { countryName } from "../lib/format";
 import {
   formatDays,
   formatPeriod,
-  formatRanges,
+  formatTime,
   statusOf,
 } from "../lib/opening-hours";
 import { m } from "../paraglide/messages";
@@ -32,6 +32,18 @@ export function OpeningHours({ locations }: { locations: Location[] }) {
     </section>
   ) : null;
 }
+
+const Ranges = ({ ranges }: { ranges: LocationModel.range[] }) =>
+  ranges.length
+    ? ranges.map(({ opens, closes }) => (
+        <span
+          className="inline-block whitespace-nowrap not-last:mr-4"
+          key={opens}
+        >
+          {formatTime(opens)} – {formatTime(closes)}
+        </span>
+      ))
+    : m.common_hours_closed();
 
 function PlaceHours({ location }: { location: Location }) {
   const { address, exceptions, hours, name } = location;
@@ -77,7 +89,9 @@ function PlaceHours({ location }: { location: Location }) {
         {weekLines(hours.week).map(({ from, ranges, to }) => (
           <div className="contents" key={from}>
             <dt className="first-letter:uppercase">{formatDays(from, to)}</dt>
-            <dd className="text-pebble">{formatRanges(ranges)}</dd>
+            <dd className="text-pebble">
+              <Ranges ranges={ranges} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -89,7 +103,7 @@ function PlaceHours({ location }: { location: Location }) {
               <div key={exception.id}>
                 <dt>{formatPeriod(exception)}</dt>
                 <dd className="text-pebble wrap-anywhere">
-                  {formatRanges(exception.ranges)}
+                  <Ranges ranges={exception.ranges} />
                   {exception.label ? ` · ${exception.label}` : ""}
                 </dd>
               </div>

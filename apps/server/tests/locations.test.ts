@@ -361,7 +361,12 @@ describe.concurrent("Stock locations", () => {
     );
     expect((await theirs({ locationId: place.id }).get()).status).toBe(404);
     expect(
-      (await theirs({ locationId: place.id }).patch({ name: "Volé" })).status,
+      (
+        await theirs({ locationId: place.id }).patch(
+          { name: "Volé" },
+          { headers: { "x-version": place.version } },
+        )
+      ).status,
     ).toBe(404);
     expect((await theirs({ locationId: place.id }).delete()).status).toBe(404);
     expect(
@@ -431,11 +436,16 @@ describe.concurrent("Stock locations", () => {
     const name = `Magasin ${randomLowerString(10)}`;
     const { data: renamed, error } = await locations({
       locationId: place.id,
-    }).patch({ name });
+    }).patch({ name }, { headers: { "x-version": place.version } });
     expect(error).toBeNull();
     expect(renamed).toMatchObject({ id: place.id, name });
     expect(
-      (await locations({ locationId: main.id }).patch({ name })).error,
+      (
+        await locations({ locationId: main.id }).patch(
+          { name },
+          { headers: { "x-version": main.version } },
+        )
+      ).error,
     ).toMatchObject({ status: 409, value: { code: "LOCATION_NAME_TAKEN" } });
     expect(
       (await locations({ locationId: place.id }).delete()).error,

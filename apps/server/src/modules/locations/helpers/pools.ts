@@ -23,6 +23,7 @@ export async function readLocations(
       name: locationTable.name,
       address: locationTable.address,
       hours: locationTable.hours,
+      version: locationTable.version,
       createdAt: locationTable.createdAt,
       updatedAt: locationTable.updatedAt,
     })

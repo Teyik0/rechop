@@ -854,6 +854,7 @@ export const locationTable = pgTable(
     name: text().notNull(),
     address: jsonb().$type<LocationModel.address>(),
     hours: jsonb().$type<LocationModel.hours>(),
+    version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

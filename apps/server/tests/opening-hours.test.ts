@@ -86,7 +86,17 @@ const openPlace = async (publish = true) => {
     stockPoolId: pool.id,
   });
   expectDefined(store);
-  const place = locations({ locationId: location.id });
+  const route = locations({ locationId: location.id });
+  const place = {
+    get: () => route.get(),
+    delete: () => route.delete(),
+    patch: async (body: LocationModel.patchBody) => {
+      const { data: read } = await route.get();
+      return await route.patch(body, {
+        headers: { "x-version": read?.version ?? 1 },
+      });
+    },
+  };
   if (publish) {
     const { error } = await place.patch({ hours: HOURS });
     expect(error).toBeNull();
@@ -99,7 +109,7 @@ const openPlace = async (publish = true) => {
     expectDefined(data);
     return data.map(withIsoDays);
   };
-  return { location, place, pool, published, store };
+  return { location, place, pool, published, route, store };
 };
 
 const periods = (location: { exceptions: LocationModel.exception[] } | null) =>
@@ -165,6 +175,7 @@ describe.concurrent("Opening hours", () => {
     expect(same.result.error).toBeNull();
     expect(same.stale).toEqual([]);
     expect(same.result.data?.updatedAt).toEqual(before?.updatedAt);
+    expect(same.result.data?.version).toBe(before?.version);
   });
 
   test("edits exceptions one by one, and two can swap their dates in one call", async () => {
@@ -203,7 +214,7 @@ describe.concurrent("Opening hours", () => {
   });
 
   test("refuses two exceptions on one day, in one call, in two calls and at the same time", async () => {
-    const { location, place } = await openPlace();
+    const { location, place, route } = await openPlace();
     expect(
       (
         await place.patch({
@@ -212,8 +223,13 @@ describe.concurrent("Opening hours", () => {
       ).error,
     ).toMatchObject({ status: 409, value: { code: "EXCEPTIONS_OVERLAP" } });
 
+    const { data: read } = await place.get();
+    expectDefined(read);
     const add = (from: number, to: number) =>
-      place.patch({ exceptions: { create: [closed(from, to)] } });
+      route.patch(
+        { exceptions: { create: [closed(from, to)] } },
+        { headers: { "x-version": read.version } },
+      );
     const answers = await race(
       testDb,
       locationTable,
@@ -222,10 +238,33 @@ describe.concurrent("Opening hours", () => {
       () => add(3, 6),
     );
     expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 409]);
-    expect((await add(2, 5)).error?.value).toMatchObject({
-      code: "EXCEPTIONS_OVERLAP",
+    expect(answers.find(({ error }) => error)?.error?.value).toMatchObject({
+      code: "VERSION_CONFLICT",
+      version: read.version + 1,
     });
+    expect(
+      (await place.patch({ exceptions: { create: [closed(2, 5)] } })).error
+        ?.value,
+    ).toMatchObject({ code: "EXCEPTIONS_OVERLAP" });
     expect((await place.get()).data?.exceptions).toHaveLength(1);
+  });
+
+  test("refuses the week of a form opened before another save", async () => {
+    const { place, route } = await openPlace();
+    const { data: opened } = await place.get();
+    expectDefined(opened);
+    const headers = { "x-version": opened.version };
+    const closedOn = (day: "fri" | "tue") => ({
+      hours: { ...HOURS, week: { ...HOURS.week, [day]: [] } },
+    });
+    expect((await route.patch(closedOn("tue"), { headers })).status).toBe(200);
+    expect(
+      (await route.patch(closedOn("fri"), { headers })).error,
+    ).toMatchObject({ status: 409, value: { code: "VERSION_CONFLICT" } });
+    expect((await place.get()).data?.hours?.week).toMatchObject({
+      tue: [],
+      fri: SPLIT,
+    });
   });
 
   test("lists every exception that does not resolve, and saves nothing", async () => {
@@ -266,6 +305,20 @@ describe.concurrent("Opening hours", () => {
   test("refuses an exception without a week, one that ends before it starts, and one too many", async () => {
     const { place } = await openPlace(false);
     const create = [closed(1, 1)];
+    const update = [{ id: Bun.randomUUIDv7(), label: "x" }];
+    const unresolved = await Promise.all([
+      place.patch({ exceptions: { update } }),
+      place.patch({ hours: null, exceptions: { update } }),
+    ]);
+    for (const { error } of unresolved) {
+      expect(error).toMatchObject({
+        status: 422,
+        value: {
+          code: "PATCH_REJECTED",
+          details: { problems: [{ code: "EXCEPTION_NOT_FOUND" }] },
+        },
+      });
+    }
     expect((await place.patch({ exceptions: { create } })).error).toMatchObject(
       { status: 409, value: { code: "HOURS_MISSING" } },
     );
@@ -331,12 +384,28 @@ describe.concurrent("Opening hours", () => {
     ).toBe(422);
   });
 
+  test.each([
+    ["a year before 1000", { startsOn: "0000-01-01", endsOn: "0000-01-02" }],
+    ["a day that does not exist", { startsOn: "2027-02-30" }],
+    ["a note that is only a date", { label: "01/01/2027" }],
+    ["a note that is only a date and a time", { label: "2027-01-01 10:00" }],
+  ])("refuses %s", async (_, edit) => {
+    const { place } = await openPlace();
+    const { status } = await place.patch({
+      exceptions: { create: [{ ...closed(1, 2), ...edit }] },
+    });
+    expect(status).toBe(422);
+  });
+
   test("keeps the hours of one merchant away from another", async () => {
     const { location, published } = await openPlace();
     const { cookie } = await createMember(testDb);
     const theirs = treaty(locationRouter, { headers: { cookie } }).locations;
     const theirPlace = theirs({ locationId: location.id });
-    expect((await theirPlace.patch({ hours: null })).status).toBe(404);
+    expect(
+      (await theirPlace.patch({ hours: null }, { headers: { "x-version": 2 } }))
+        .status,
+    ).toBe(404);
     const { data: shown } = await anyone
       .stores({ storeId: spiceWorldStoreId })
       .locations.get();
@@ -344,19 +413,40 @@ describe.concurrent("Opening hours", () => {
     expect(await published()).toHaveLength(1);
   });
 
-  test("a store stops showing a deleted location, or one its pool no longer lists", async () => {
+  test("a store shows the places of its pool, whatever changes them", async () => {
     const { location, place, pool, published, store } = await openPlace();
-    const { data: spare } = await locations.post({
-      name: `Dépôt ${randomLowerString(10)}`,
-    });
-    expectDefined(spare);
-    await pools({ stockPoolId: pool.id }).patch({
-      locations: [spare.id, location.id],
-    });
+    const other = await openPlace();
+    const shown = async () => (await published()).map(({ id }) => id);
+    const setPool = (locationIds: string[]) =>
+      recordPurges(() =>
+        pools({ stockPoolId: pool.id }).patch({ locations: locationIds }),
+      );
+
+    const added = await setPool([other.location.id, location.id]);
+    expect(added.stale).toEqual([`store:${store.id}`]);
+    expect(await shown()).toEqual([other.location.id, location.id]);
+
+    const left = await setPool([other.location.id]);
+    expect(left.stale).toEqual([`store:${store.id}`]);
+    expect(await shown()).toEqual([other.location.id]);
+
+    await setPool([other.location.id, location.id]);
     const removed = await recordPurges(() => place.delete());
     expect(removed.result.error).toBeNull();
     expect(removed.stale).toEqual([`store:${store.id}`]);
-    expect(await published()).toEqual([]);
+    expect(await shown()).toEqual([other.location.id]);
+
+    const { data: read } = await stores({ storeId: other.store.id }).get();
+    expectDefined(read);
+    const moved = await recordPurges(() =>
+      stores({ storeId: other.store.id }).patch(
+        { stockPoolId: pool.id },
+        { headers: { "x-version": read.version } },
+      ),
+    );
+    expect(moved.result.error).toBeNull();
+    expect(moved.stale).toContain(`store:${other.store.id}`);
+    expect(await other.published()).toHaveLength(1);
   });
 });
 
@@ -407,6 +497,28 @@ describe("openState", () => {
       open: false,
       next: { at: "10:00", ahead: 0 },
     });
+  });
+
+  test("a night that goes on after midnight closes when it really does", () => {
+    const night = (sat: LocationModel.range[]) => ({
+      exceptions: [],
+      hours: {
+        ...HOURS,
+        week: {
+          ...HOURS.week,
+          fri: [{ opens: "18:00", closes: "24:00" }],
+          sat,
+        },
+      },
+    });
+    const friday = new Date("2026-07-03T21:00:00Z");
+    const closing = (sat: LocationModel.range[]) => {
+      const state = openState(night(sat), friday);
+      return state.open ? state.closes : "closed";
+    };
+    expect(closing([{ opens: "00:00", closes: "02:00" }])).toBe("02:00");
+    expect(closing([{ opens: "10:00", closes: "19:00" }])).toBe("24:00");
+    expect(closing([{ opens: "00:00", closes: "24:00" }])).toBeUndefined();
   });
 
   test("a place that never opens has no next opening", () => {
