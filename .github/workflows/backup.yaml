@@ -1,0 +1,59 @@
+name: Backup
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+# The logs of this repository are public: they name tables and sizes, never a row nor a count.
+jobs:
+  database:
+    name: Copy the production database
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: Production
+      deployment: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
+      - uses: ./.github/actions/backup-tools
+
+      - name: Copy, encrypt and store
+        env:
+          BACKUP_RECIPIENT: ${{ vars.BACKUP_RECIPIENT }} # the public key, only its owner can decrypt
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}
+          S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_SECRET_ACCESS_KEY }}
+          S3_ENDPOINT: ${{ secrets.BACKUP_ENDPOINT }}
+          S3_BUCKET: rechop-backups
+        run: |
+          url=$(curl -sSf -H "Authorization: Bearer $NEON_API_KEY" \
+            "$NEON_API/connection_uri?database_name=neondb&role_name=neondb_owner&pooled=false" | jq -r .uri)
+          test -n "$url" && test "$url" != null
+          echo "::add-mask::$url"
+          DATABASE_URL=$url bun infra/backup.ts copy
+
+      # A status of 500 reaches the Axiom monitor "Prod — 5xx responses", which sends an email.
+      - name: Report to Axiom
+        if: always()
+        env:
+          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
+          STATUS: ${{ job.status == 'success' && 200 || 500 }}
+        run: |
+          curl --fail --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
+            --header "Authorization: Bearer $AXIOM_TOKEN" \
+            --json "[{\"environment\":\"production\",\"service\":\"rechop-backup\",\"path\":\"/backup\",\"status\":$STATUS}]" \
+            https://api.axiom.co/v1/datasets/rechop-logs/ingest

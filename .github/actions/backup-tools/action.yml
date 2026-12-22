@@ -1,0 +1,16 @@
+name: Install the backup tools
+description: Puts pg_dump 18, the version of the production database, and age on the path
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        AGE: age-v1.4.0-linux-amd64.tar.gz
+        AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+      run: |
+        sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+        sudo apt-get install --yes --no-install-recommends postgresql-client-18 >/dev/null
+        curl -fsSL "https://github.com/FiloSottile/age/releases/download/v1.4.0/$AGE" -o "$RUNNER_TEMP/$AGE"
+        echo "$AGE_SHA256  $RUNNER_TEMP/$AGE" | sha256sum --check --quiet
+        tar --extract --gzip --file "$RUNNER_TEMP/$AGE" --directory "$RUNNER_TEMP"
+        printf '%s\n' /usr/lib/postgresql/18/bin "$RUNNER_TEMP/age" >>"$GITHUB_PATH"
