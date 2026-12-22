@@ -150,4 +150,4 @@ jobs:
       - name: Check production from the Internet
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
-            "https://dashboard.$DOMAIN/signin" "https://spice-world.$DOMAIN/fr"
+            "https://dashboard.$DOMAIN/signin" "https://spice-world.$DOMAIN/fr" "https://$DOMAIN/fr"

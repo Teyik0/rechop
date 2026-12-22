@@ -33,6 +33,10 @@
       "project": ["src/**/*.{ts,tsx,css}"],
       "ignoreDependencies": ["@inlang/plugin-message-format"]
     },
+    "apps/landing": {
+      "entry": ["furin.config.ts", "src/app/**/{page,layout}.tsx"],
+      "project": ["src/**/*.{ts,tsx,css}"]
+    },
     "packages/emails": {
       "ignoreDependencies": ["css-tree"]
     },

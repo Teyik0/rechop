@@ -5,7 +5,8 @@ One Debian server runs production and the pull request previews: one executable 
 ```
 Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── dashboard ─┐
                                      ├─ shop.sock ──── storefront ┼── api-1.sock, api-2.sock ── Neon
-                                     ├─ gateway ────── dashboard-pr-N, spice-world-pr-N, api-pr-N
+                                     ├─ site.sock ──── landing, on the bare domain and without the API
+                                     ├─ gateway ────── dashboard-pr-N, spice-world-pr-N, landing-pr-N, api-pr-N
                                      └─ ssh ────────── rechop-deploy, for the CI
 ```
 
@@ -14,7 +15,7 @@ Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── d
 | `setup.sh`       | Prepares the server. Can be run again, which restarts the tunnel: a few seconds without traffic                         |
 | `deploy.ts`      | `rechop-deploy` on the server: starts a release next to the old one, moves the links once it answers, stops the old one |
 | `gateway.ts`     | Sends `dashboard-pr-80.<domain>` to the dashboard of `pr-80`, and so on                                                 |
-| `pack.sh`        | Puts the three builds and their settings in the archive `rechop-deploy up` reads                                        |
+| `pack.sh`        | Puts the four builds and their settings in the archive `rechop-deploy up` reads                                         |
 | `systemd/`       | The units: one instance per process                                                                                     |
 | `server.test.ts` | Runs on a real server in CI (job `Deploy to a server`)                                                                  |
 | `backup.ts`      | Copies the production database, encrypted, and restores a copy. Runs from GitHub, never on this server                  |
@@ -126,5 +127,12 @@ After a real loss, give `RESTORE_URL` a new empty database of the Neon project, 
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
-- **`app.<domain>` and `shop.<domain>` are the former addresses.** Cloudflare redirects them, path and query kept, to `dashboard.<domain>` and `spice-world.<domain>` (`rechop-moved-hosts` in `sst.config.ts`). Stripe and the MCP clients need the new address: Stripe follows no redirect, and a token is only valid for the address it was issued for.
+- **`app.<domain>` and `shop.<domain>` are the former addresses.** Cloudflare redirects them, path and query kept, to `dashboard.<domain>` and `spice-world.<domain>`, and `www.<domain>` to `<domain>` (`rechop-moved-hosts` in `sst.config.ts`). Stripe and the MCP clients need the new address: Stripe follows no redirect, and a token is only valid for the address it was issued for.
+- **The landing's film is on R2**, in the bucket `rechop-media` served by `media.<domain>`: Cloudflare's terms want videos on its own storage, not passed through its cache from this server. Browsers keep a file for a year, so a new film gets a new name, then `FILMS` in `apps/landing/src/lib/site.ts` changes:
+
+  ```bash
+  bunx wrangler r2 object put rechop-media/film/rechop-fr-<start of its SHA-256>.mp4 --remote --file <file> \
+    --content-type video/mp4 --cache-control 'public, max-age=31536000, immutable'
+  ```
+
 - **`*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, not another subdomain of this one.

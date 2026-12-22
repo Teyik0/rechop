@@ -1,0 +1,78 @@
+export type Title = readonly [string, string];
+
+export interface Feature {
+  text: string;
+  title: string;
+}
+
+export interface StockMode {
+  id: "custom" | "packaging" | "shared" | "untracked" | "variant";
+  name: string;
+  text: string;
+}
+
+export interface Content {
+  assistant: {
+    answer: string;
+    approve: string;
+    approved: string;
+    approvedText: string;
+    change: string;
+    details: readonly (readonly [string, string])[];
+    question: string;
+    reset: string;
+    text: string;
+    title: Title;
+  };
+  extras: { features: readonly Feature[]; title: Title };
+  film: { captions: string; play: string; text: string; title: Title };
+  final: { text: string; title: Title };
+  footer: { language: string; tagline: string };
+  hero: {
+    done: string;
+    network: string;
+    steps: readonly [string, string, string];
+    text: string;
+    title: Title;
+    watch: string;
+  };
+  meta: { description: string; title: string };
+  nav: {
+    film: string;
+    label: string;
+    product: string;
+    signIn: string;
+    signUp: string;
+    skip: string;
+    stock: string;
+    stores: string;
+  };
+  packs: {
+    basil: string;
+    fewer: string;
+    more: string;
+    ready: string;
+    text: string;
+    title: Title;
+    zaatar: string;
+  };
+  product: {
+    languages: string;
+    text: string;
+    title: Title;
+    variants: readonly (readonly [string, number])[];
+  };
+  rush: {
+    figures: readonly (readonly [string, string])[];
+    note: string;
+    replay: string;
+    text: string;
+  };
+  stock: {
+    crates: { jars: string; pouches: string };
+    modes: readonly StockMode[];
+    text: string;
+    title: Title;
+  };
+  stores: { features: readonly Feature[]; text: string; title: Title };
+}
