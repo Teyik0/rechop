@@ -130,7 +130,7 @@ export const locationService = {
         if (problem) {
           return problem;
         }
-        const edited = await writeExceptions(tx, locationId, next.hours, plan);
+        const edited = await writeExceptions(tx, locationId, plan);
         const changed = edited || !Bun.deepEquals(location, next);
         if (changed) {
           await tx

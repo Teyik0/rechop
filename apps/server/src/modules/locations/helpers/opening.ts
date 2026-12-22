@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import {
   locationExceptionTable,
@@ -117,6 +117,7 @@ type Edits = NonNullable<LocationModel.patchBody["exceptions"]>;
 
 interface ExceptionPlan {
   create: LocationModel.exception[];
+  expired: string[];
   problems: (
     ExceptionLimit | ExceptionPast | ExceptionUnknown | HoursMissing
   )[];
@@ -153,14 +154,17 @@ export async function planExceptions(
         ...(create.length ? [new HoursMissing()] : []),
       ],
       create: [],
+      expired: [],
       update: [],
       removed: rows.map(({ id }) => id),
     };
   }
   const today = todayAt(hours);
-  const current = new Map(
-    exceptionsOf({ hours, id: locationId }, rows).map((row) => [row.id, row]),
+  const { current: live = [], expired = [] } = Object.groupBy(
+    rows,
+    ({ endsOn }) => (endsOn < today ? "expired" : "current"),
   );
+  const current = new Map(live.map((row) => [row.id, row]));
   const known = new Set(current.keys());
   const added = create.map(({ label = null, ...period }) => ({
     ...period,
@@ -194,6 +198,7 @@ export async function planExceptions(
         : []),
     ],
     create: added,
+    expired: expired.map(({ id }) => id),
     update: edited,
     removed,
   };
@@ -202,29 +207,19 @@ export async function planExceptions(
 export async function writeExceptions(
   tx: Pick<Tx, "delete" | "insert" | "update">,
   locationId: string,
-  hours: LocationModel.hours | null,
-  { create, update, removed }: Omit<ExceptionPlan, "problems">,
+  { create, expired, update, removed }: Omit<ExceptionPlan, "problems">,
 ) {
   if (create.length + update.length + removed.length === 0) {
     return false;
   }
-  if (removed.length) {
+  const gone = [...removed, ...expired];
+  if (gone.length) {
     await tx
       .delete(locationExceptionTable)
       .where(
         and(
           eq(locationExceptionTable.locationId, locationId),
-          inArray(locationExceptionTable.id, removed),
-        ),
-      );
-  }
-  if (hours) {
-    await tx
-      .delete(locationExceptionTable)
-      .where(
-        and(
-          eq(locationExceptionTable.locationId, locationId),
-          lt(locationExceptionTable.endsOn, todayAt(hours)),
+          inArray(locationExceptionTable.id, gone),
         ),
       );
   }

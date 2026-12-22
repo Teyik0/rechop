@@ -66,6 +66,10 @@ export function filledFrom(
     ...period,
     label: period.label ?? "",
   }));
+  const { date: today } = localNow(
+    fields.timeZone ?? current.timeZone,
+    new Date(),
+  );
   const visible = shown ?? (week || added.length ? true : undefined);
   return {
     ...fields,
@@ -75,7 +79,7 @@ export function filledFrom(
     ...(specialDates
       ? {
           exceptions: added.reduce(
-            withPeriod,
+            (periods, period) => withPeriod(periods, period, today),
             current.exceptions.filter(
               (period) => !removed.has(period.startsOn),
             ),

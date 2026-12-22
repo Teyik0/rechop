@@ -46,7 +46,13 @@ import {
 } from "./location-chat-form";
 import type { LocationForm } from "./location-chat-form";
 import type { LocationDraft } from "./location-draft";
-import { draftOf, editsOf, problemsOf } from "./location-draft";
+import {
+  draftOf,
+  editsOf,
+  problemsOf,
+  rebased,
+  weekWhen,
+} from "./location-draft";
 import { toastRefusal } from "./location-refusals";
 import { CustomerView } from "./opening-status";
 import { SpecialDatesField } from "./special-dates-field";
@@ -155,8 +161,11 @@ export function LocationEditor({
         toastRefusal(error.value);
         return;
       }
+      const draft = draftOf(data);
+      const current = rebased(draft, value, formApi.state.values);
       setSaved(data);
-      formApi.reset(draftOf(data));
+      formApi.reset(draft);
+      formApi.reset(current, { keepDefaultValues: true });
       toast.success("Location saved.");
       await refresh();
     },
@@ -289,9 +298,12 @@ export function LocationEditor({
                             <Switch
                               aria-label="Show opening hours"
                               checked={field.state.value}
-                              onCheckedChange={(shown) =>
-                                field.handleChange(shown)
-                              }
+                              onCheckedChange={(shown) => {
+                                field.handleChange(shown);
+                                form.setFieldValue("week", (week) =>
+                                  weekWhen(shown, week),
+                                );
+                              }}
                             />
                           )}
                         </form.Field>

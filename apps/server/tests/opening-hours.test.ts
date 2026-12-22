@@ -213,6 +213,23 @@ describe.concurrent("Opening hours", () => {
     ]);
   });
 
+  test("an edit of the exceptions removes those that ended", async () => {
+    const { place } = await openPlace();
+    const west = { ...HOURS, timeZone: "Pacific/Pago_Pago" };
+    const day = localNow(west.timeZone, new Date()).date;
+    const { data: before } = await place.patch({
+      hours: west,
+      exceptions: { create: [{ startsOn: day, endsOn: day, ranges: [] }] },
+    });
+    expect(periods(before)).toEqual([[day, day]]);
+    await place.patch({
+      hours: { ...HOURS, timeZone: "Pacific/Kiritimati" },
+      exceptions: { create: [closed(30, 31)] },
+    });
+    const { data: after } = await place.patch({ hours: west });
+    expect(periods(after)).toEqual([[inDays(30), inDays(31)]]);
+  });
+
   test("refuses two exceptions on one day, in one call, in two calls and at the same time", async () => {
     const { location, place, route } = await openPlace();
     expect(

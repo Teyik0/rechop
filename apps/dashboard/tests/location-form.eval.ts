@@ -15,6 +15,7 @@ import {
   locationRecap,
 } from "../src/app/(dashboard)/settings/locations/components/location-chat-form";
 import type { LocationDraft } from "../src/app/(dashboard)/settings/locations/components/location-draft";
+import { draftOf } from "../src/app/(dashboard)/settings/locations/components/location-draft";
 
 const member = await createMember(testDb);
 const { name, description, schema } = locationFormTool;
@@ -27,14 +28,17 @@ const CLOSED: LocationDraft["week"] = {
   sat: [],
   sun: [],
 };
-const EMPTY: LocationDraft = {
+const EMPTY = draftOf({
+  id: Bun.randomUUIDv7(),
   name: "Boutique",
-  address: { line1: "", line2: "", postalCode: "", city: "", country: "FR" },
-  shown: false,
-  timeZone: "Europe/Paris",
-  week: CLOSED,
+  address: null,
+  hours: null,
   exceptions: [],
-};
+  version: 1,
+  pools: [],
+  createdAt: new Date(),
+  updatedAt: new Date(),
+});
 
 const ask = async (question: string, initial: LocationDraft) => {
   let draft = initial;
@@ -54,11 +58,8 @@ const ask = async (question: string, initial: LocationDraft) => {
 };
 
 const { date: today } = localNow("Europe/Paris", new Date());
-const nextOn = (monthDay: string) => {
-  const year = Number(today.slice(0, 4));
-  const thisYear = `${year}-${monthDay}`;
-  return thisYear >= today ? thisYear : `${year + 1}-${monthDay}`;
-};
+const thisYear = Number(today.slice(0, 4));
+const holidayYear = `${thisYear}-08-02` >= today ? thisYear : thisYear + 1;
 
 const SPLIT = [
   { opens: "10:00", closes: "13:00" },
@@ -101,11 +102,19 @@ const cases: {
         ["08-11", "08-15", []],
       ].map(([startsOn, endsOn, ranges]) =>
         expect.objectContaining({
-          startsOn: nextOn(String(startsOn)),
-          endsOn: nextOn(String(endsOn)),
+          startsOn: `${holidayYear}-${startsOn}`,
+          endsOn: `${holidayYear}-${endsOn}`,
           ranges,
         }),
       ),
+    },
+  },
+  {
+    id: "a single day where no hours were published",
+    request: "on ouvre seulement le mardi de 9h à 12h",
+    expected: {
+      shown: true,
+      week: { ...CLOSED, tue: [{ opens: "09:00", closes: "12:00" }] },
     },
   },
   {

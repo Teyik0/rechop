@@ -65,6 +65,23 @@ const USUAL_WEEK: Week = {
   sun: [],
 };
 
+const CLOSED_WEEK: Week = {
+  mon: [],
+  tue: [],
+  wed: [],
+  thu: [],
+  fri: [],
+  sat: [],
+  sun: [],
+};
+
+export function weekWhen(shown: boolean, week: Week) {
+  const [from, to] = shown
+    ? [CLOSED_WEEK, USUAL_WEEK]
+    : [USUAL_WEEK, CLOSED_WEEK];
+  return Value.Equal(week, from) ? to : week;
+}
+
 export function draftOf(location: LocationModel.locationResult): LocationDraft {
   const { address, exceptions, hours, name } = withIsoDays(location);
   return {
@@ -78,7 +95,7 @@ export function draftOf(location: LocationModel.locationResult): LocationDraft {
     },
     shown: hours !== null,
     timeZone: hours?.timeZone ?? SHOP_TIME_ZONE,
-    week: hours?.week ?? USUAL_WEEK,
+    week: hours?.week ?? CLOSED_WEEK,
     exceptions: exceptions.map((exception) => ({
       ...exception,
       label: exception.label ?? "",
@@ -224,14 +241,29 @@ export function problemsOf(draft: LocationDraft) {
 const byDate = (a: PeriodDraft, b: PeriodDraft) =>
   a.startsOn.localeCompare(b.startsOn);
 
-export const withPeriod = (periods: PeriodDraft[], added: PeriodDraft) =>
+export function rebased(
+  saved: LocationDraft,
+  sent: LocationDraft,
+  current: LocationDraft,
+): LocationDraft {
+  const later = Object.entries(current).filter(
+    ([field, value]) => !Value.Equal(value, sent[field as keyof LocationDraft]),
+  );
+  return { ...saved, ...Object.fromEntries(later) };
+}
+
+export const withPeriod = (
+  periods: PeriodDraft[],
+  added: PeriodDraft,
+  today: string,
+) =>
   [
     ...periods.flatMap((period) => {
       if (period.endsOn < added.startsOn || added.endsOn < period.startsOn) {
         return [period];
       }
       const { id, ...copy } = period;
-      const before = period.startsOn < added.startsOn;
+      const before = period.startsOn < added.startsOn && today < added.startsOn;
       return [
         ...(before ? [{ ...period, endsOn: addDays(added.startsOn, -1) }] : []),
         ...(added.endsOn < period.endsOn
