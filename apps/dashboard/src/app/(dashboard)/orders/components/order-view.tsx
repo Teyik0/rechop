@@ -32,7 +32,7 @@ import {
   formatDateTime,
   formatPrice,
 } from "../../../../lib/format";
-import { SHIPPING_STATUSES } from "../constants";
+import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
 import { Copyable } from "./copyable";
 import { Parcels } from "./order-parcels";
 import { OrderStatusBadge, ShippingState } from "./order-status";
@@ -190,6 +190,13 @@ export function OrderView({ initial }: { initial: Order }) {
                     ? "Awaiting payment on Stripe."
                     : "No Stripe payment."}
                 </span>
+              )}
+              {order.status === "CANCELLED" ? null : (
+                <p className="text-muted-foreground mt-2 text-xs tabular-nums">
+                  Rechop fee{" "}
+                  {formatPrice(order.applicationFeeAmount, order.currency)}
+                  {FEE_NOTE[order.status]}
+                </p>
               )}
             </CardContent>
           </Card>

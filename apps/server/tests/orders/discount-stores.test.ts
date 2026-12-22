@@ -28,6 +28,7 @@ import {
   mockUtapi,
   named,
   ownStock,
+  payOrder,
   randomLowerString,
   shippingAddress,
   shopperAt,
@@ -309,6 +310,8 @@ describe.concurrent("Discounts per store", () => {
     const variantId = await sell([euros, pounds]);
     const first = await checkout(euros, variantId, 3, code.code);
     expect(first.error).toBeNull();
+    expectDefined(first.data);
+    await payOrder(first.data.order);
     const again = await checkout(pounds, variantId, 3, code.code);
     expect(again.error).toMatchObject({
       status: 409,

@@ -57,6 +57,7 @@ import {
   orderTable,
   organizationTable,
   passkeyTable,
+  paymentAccountTable,
   priceListTable,
   priceTable,
   productTable,
@@ -97,7 +98,13 @@ import {
   readLines,
   readStock,
 } from "../src/modules/orders/helpers/cart";
+import { applicationFeeOf } from "../src/modules/orders/helpers/payee";
 import { splitParcels } from "../src/modules/orders/helpers/split";
+import { addPaymentAccount } from "../src/modules/payments/helpers/account";
+import {
+  openStripeAccount,
+  stateOf,
+} from "../src/modules/payments/helpers/stripe";
 import { InsufficientStock } from "../src/modules/products/errors";
 import { refreshBundleStock } from "../src/modules/products/helpers/bundle-stock";
 import {
@@ -124,6 +131,7 @@ const db = drizzle({ client: new SQL(env.DATABASE_URL), relations });
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const NUM_PRODUCTS = Number(Bun.argv[2] ?? 100_000);
+const OFFLINE = Bun.argv.includes("--offline");
 const NUM_PACKS = Math.floor(NUM_PRODUCTS * 0.03);
 const NUM_SINGLES = NUM_PRODUCTS - NUM_PACKS;
 const HOT_PACKS = Math.ceil(NUM_PACKS / 6);
@@ -461,12 +469,13 @@ const inLayout = (
   productId: SQLWrapper,
   [low, high]: readonly [number, number],
 ) => between(bucketOf(productId), low, high);
-const AUTH_TABLES = new Set<unknown>([
+const KEPT_TABLES = new Set<unknown>([
   accountTable,
   invitationTable,
   memberTable,
   organizationTable,
   passkeyTable,
+  paymentAccountTable,
   sessionTable,
   twoFactorTable,
   userTable,
@@ -659,6 +668,41 @@ async function seedOrganization(tx: Tx) {
   await setTenant(tx, organization.id);
   return organization.id;
 }
+
+async function seedPaymentAccount(tx: Tx, organizationId: string) {
+  const kept = await tx.query.paymentAccount.findFirst({
+    columns: { id: true },
+    where: { organizationId },
+  });
+  if (kept) {
+    return;
+  }
+  if (OFFLINE) {
+    await addPaymentAccount(tx, `acct_seed_${organizationId}`, {
+      status: "ACTIVE",
+      dueBy: null,
+    });
+    return;
+  }
+  const account = await openStripeAccount({ organizationId, country: "FR" });
+  await addPaymentAccount(tx, account.id, stateOf(account));
+}
+
+const readPaymentAccountId = async (tx: Tx) => {
+  const [account] = await tx
+    .select({ id: paymentAccountTable.id })
+    .from(paymentAccountTable)
+    .where(
+      eq(
+        paymentAccountTable.organizationId,
+        sql`current_setting('app.organization_id')`,
+      ),
+    );
+  if (!account) {
+    throw new Error("The Spice World payment account is missing.");
+  }
+  return account.id;
+};
 
 const STOCK = { poolId: "", locationId: "" };
 
@@ -970,6 +1014,7 @@ async function seedOrders(
   packed: Packed,
 ) {
   const storeId = await readStoreId(tx);
+  const paymentAccountId = await readPaymentAccountId(tx);
   const packs = new Set(packIds);
   const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
@@ -1073,6 +1118,10 @@ async function seedOrders(
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
+        paymentAccountId,
+        applicationFeeAmount: applicationFeeOf(
+          cart.subtotalAmount + cart.shippingAmount,
+        ),
       },
       items: lines,
       children,
@@ -2283,11 +2332,13 @@ async function main() {
   await db.transaction(async (tx) => {
     await tx.execute(
       sql`truncate ${sql.join(
-        tables.filter((table) => !AUTH_TABLES.has(table)),
+        tables.filter((table) => !KEPT_TABLES.has(table)),
         sql`, `,
       )} restart identity cascade`,
     );
-    await replaceAdmin(tx, await seedOrganization(tx));
+    const organizationId = await seedOrganization(tx);
+    await replaceAdmin(tx, organizationId);
+    await seedPaymentAccount(tx, organizationId);
     await tx.insert(localeTable).values(
       LOCALES.map((code) => ({
         code,

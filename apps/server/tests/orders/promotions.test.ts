@@ -5,9 +5,8 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import {
   discountCodeTable,
@@ -24,8 +23,8 @@ import {
   LOCALE,
   mockStripe,
   named,
+  payOrder,
   randomLowerString,
-  sessionOf,
   shippingAddress,
   shopOrigin,
   stockOf,
@@ -160,6 +159,9 @@ describe.concurrent("Promotions", () => {
     });
     expect(stripe.coupons).toHaveBeenCalledWith(
       expect.objectContaining({ amount_off: 300, name: inLocale(promo.name) }),
+      expect.objectContaining({
+        stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
+      }),
     );
     await expectNoDrift(testDb);
   });
@@ -458,6 +460,7 @@ describe.concurrent("Promotions", () => {
         shippingAmount: 0,
       },
     ]);
+    await payOrder(first);
     const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({ discountAmount: 0, promotions: [] });
     await expectNoDrift(testDb);
@@ -562,10 +565,6 @@ describe.concurrent("Promotions", () => {
     });
     await set(api, [{ variantId: spice.id, quantity: 1 }]);
     const left = await checkout(api);
-    await testDb.db
-      .update(orderTable)
-      .set({ createdAt: sql`now() - interval '1 minute'` })
-      .where(eq(orderTable.id, left.id));
     const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({ discountAmount: 300 });
     const back = await checkout(api);
@@ -682,13 +681,9 @@ describe.concurrent("Promotions", () => {
     ]);
     const order = await checkout(api);
     expect(order).toMatchObject({ discountAmount: 600 });
+    await payOrder(order, { payment_intent: `pi_${crypto.randomUUID()}` });
     expect(
-      await orderService.handleOrderPaid(
-        await sessionOf(testDb, order.id),
-        order.id,
-        `pi_${crypto.randomUUID()}`,
-        order.totalAmount,
-      ),
+      await testDb.db.query.order.findFirst({ where: { id: order.id } }),
     ).toMatchObject({ status: "PAID" });
     const stats = await Promise.all(
       [small, big].map(async ({ id }) => {

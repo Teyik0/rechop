@@ -358,7 +358,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
       });
 
       test("normal user cannot update order status", async () => {
-        const order = await createTestOrder(testDb, normalUser.user.id);
+        const order = await createTestOrder(testDb, normalUser.user.id, "PAID");
 
         // Normal user cannot update order status
         const { data, status } = await ordersApi
@@ -382,7 +382,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
       test("a member can view all orders", async () => {
         await Promise.all([
-          createTestOrder(testDb, normalUser.user.id),
+          createTestOrder(testDb, normalUser.user.id, "PAID"),
           createTestOrder(testDb, adminUser.user.id, "PAID"),
         ]);
 

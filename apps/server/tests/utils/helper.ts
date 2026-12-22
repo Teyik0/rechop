@@ -2,7 +2,7 @@ import { expect, spyOn } from "bun:test";
 import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
-import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
 import type * as CartModel from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
@@ -18,7 +18,7 @@ import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import type { UnwrapSchema } from "elysia";
-import type Stripe from "stripe";
+import Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
 import type {
@@ -46,6 +46,7 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  paymentAccountTable,
   priceListTable,
   priceTable,
   productTable,
@@ -61,6 +62,7 @@ import {
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
 import { allDrifts } from "./drift";
+import { openTestPayments } from "./stores";
 
 export const LOCALE = "fr" as const;
 
@@ -224,7 +226,6 @@ export const enableTwoFactor = async ({ db }: TestDatabase, userId: string) => {
     .where(eq(userTable.id, userId));
 };
 
-/** Inserted directly: auth.api.createUser would create a Stripe customer. */
 export const createTestUser = async ({ db }: TestDatabase) => {
   const id = crypto.randomUUID();
   await db
@@ -251,7 +252,7 @@ export const createSession = async (
     organization?: "shop" | "own";
   } = {},
 ) => {
-  await mockStripe(); // createUser would create a real Stripe customer
+  await mockStripe();
   const { auth } = await import("@rechop/server/plugins/auth.plugin");
   const email = `${randomLowerString()}@example.com`;
   const { user } = await auth.api.createUser({
@@ -391,33 +392,65 @@ export const createShopper = async (testDb: TestDatabase) => {
 
 export type Shopper = Awaited<ReturnType<typeof createShopper>>;
 
-/** Third party: replaces every Stripe call made by checkout and sign-up. */
 const createStripeMock = async () => {
-  const { stripeClient } = await import("@rechop/server/lib/stripe");
+  const [{ stripeClient }, { deployment }] = await Promise.all([
+    import("@rechop/server/lib/stripe"),
+    import("@rechop/server/lib/env"),
+  ]);
+  const onAccount = (options?: Stripe.RequestOptions) => {
+    if (!options?.stripeAccount) {
+      throw new Error("Stripe call made on the platform account");
+    }
+    return options.stripeAccount;
+  };
+  const owned = (
+    owners: Map<string, string>,
+    id: string,
+    options?: Stripe.RequestOptions,
+  ) => {
+    const account = onAccount(options);
+    const owner = owners.get(id);
+    if (owner && owner !== account) {
+      throw new Error(`No such object: '${id}' on ${account}`);
+    }
+  };
   const statuses = new Map<string, "open" | "complete" | "expired">();
   const amounts = new Map<string, number>();
   const couponAmounts = new Map<string, number>();
+  const sessionAccounts = new Map<string, string>();
+  const couponAccounts = new Map<string, string>();
   const beforeCreate = new Map<string, () => Promise<unknown>>();
   const beforeExpire = new Map<string, () => Promise<unknown>>();
   const beforeDeleteCoupon = new Map<string, () => Promise<unknown>>();
   const refundedCharges = new Map<string, boolean>();
+  const chargeDeployments = new Map<string, string>();
   const retrieveCharge = spyOn(
     stripeClient.charges,
     "retrieve",
-  ).mockImplementation(((id: string) =>
-    Promise.resolve({
+  ).mockImplementation(((
+    id: string,
+    _params: unknown,
+    options?: Stripe.RequestOptions,
+  ) => {
+    onAccount(options);
+    return Promise.resolve({
       id,
       refunded: refundedCharges.get(id) ?? true,
-    })) as never);
+      payment_intent: {
+        metadata: { deployment: chargeDeployments.get(id) ?? deployment },
+      },
+    });
+  }) as never);
   const refundOutcomes = new Map<
     string,
     () => Promise<Pick<Stripe.Refund, "status">>
   >();
   const { sessions } = stripeClient.checkout;
-  const create = spyOn(sessions, "create").mockImplementation((async ({
-    line_items = [],
-    discounts = [],
-  }: Stripe.Checkout.SessionCreateParams) => {
+  const create = spyOn(sessions, "create").mockImplementation((async (
+    { line_items = [], discounts = [] }: Stripe.Checkout.SessionCreateParams,
+    options?: Stripe.RequestOptions,
+  ) => {
+    const account = onAccount(options);
     await Promise.all(
       line_items.map(({ price_data }) =>
         beforeCreate.get(price_data?.product_data?.name ?? "")?.(),
@@ -425,6 +458,7 @@ const createStripeMock = async () => {
     );
     const id = `cs_test_${crypto.randomUUID()}`;
     statuses.set(id, "open");
+    sessionAccounts.set(id, account);
     amounts.set(
       id,
       line_items.reduce(
@@ -439,30 +473,40 @@ const createStripeMock = async () => {
     );
     return { id, url: "https://checkout.example.com", status: "open" };
   }) as never);
-  const coupons = spyOn(stripeClient.coupons, "create").mockImplementation((({
-    amount_off,
-  }: Stripe.CouponCreateParams) => {
+  const coupons = spyOn(stripeClient.coupons, "create").mockImplementation(((
+    { amount_off }: Stripe.CouponCreateParams,
+    options?: Stripe.RequestOptions,
+  ) => {
     const id = `co_${crypto.randomUUID()}`;
+    couponAccounts.set(id, onAccount(options));
     couponAmounts.set(id, amount_off ?? 0);
     return Promise.resolve({ id });
   }) as never);
   const deleteCoupon = spyOn(stripeClient.coupons, "del").mockImplementation(
-    (async (id: string) => {
+    (async (id: string, _params: unknown, options?: Stripe.RequestOptions) => {
+      owned(couponAccounts, id, options);
       await beforeDeleteCoupon.get(id)?.();
       return { id, deleted: true };
     }) as never,
   );
   const retrieve = spyOn(sessions, "retrieve").mockImplementation(((
     id: string,
-  ) =>
-    Promise.resolve({
+    _params: unknown,
+    options?: Stripe.RequestOptions,
+  ) => {
+    owned(sessionAccounts, id, options);
+    return Promise.resolve({
       id,
       status: statuses.get(id),
       amount_total: amounts.get(id) ?? null,
-    })) as never);
+    });
+  }) as never);
   const expire = spyOn(sessions, "expire").mockImplementation((async (
     id: string,
+    _params: unknown,
+    options?: Stripe.RequestOptions,
   ) => {
+    owned(sessionAccounts, id, options);
     await beforeExpire.get(id)?.();
     if (statuses.get(id) !== "open") {
       throw new Error("Only an open Checkout Session can be expired");
@@ -471,7 +515,11 @@ const createStripeMock = async () => {
     return { id, status: "expired" };
   }) as never);
   const refund = spyOn(stripeClient.refunds, "create").mockImplementation(
-    (async ({ payment_intent }: Stripe.RefundCreateParams) => {
+    (async (
+      { payment_intent }: Stripe.RefundCreateParams,
+      options?: Stripe.RequestOptions,
+    ) => {
+      onAccount(options);
       const outcome = await refundOutcomes.get(payment_intent ?? "")?.();
       return {
         id: `re_${crypto.randomUUID()}`,
@@ -480,30 +528,103 @@ const createStripeMock = async () => {
       };
     }) as never,
   );
-  const search = spyOn(stripeClient.customers, "search").mockImplementation(
-    (() => Promise.resolve({ data: [] })) as never,
-  );
-  const createCustomer = spyOn(
-    stripeClient.customers,
-    "create",
-  ).mockImplementation((() =>
-    Promise.resolve({ id: `cus_${crypto.randomUUID()}` })) as never);
-  const retrieveCustomer = spyOn(
-    stripeClient.customers,
-    "retrieve",
-  ).mockImplementation(((id: string) =>
-    Promise.resolve({ id, deleted: true })) as never);
+  const { accounts, accountLinks } = stripeClient.v2.core;
+  const cardPayments = new Map<string, "active" | "pending" | "rejected">();
+  const accountOf = (id: string, include: readonly string[] = []) => ({
+    id,
+    configuration: include.includes("configuration.merchant")
+      ? {
+          merchant: {
+            capabilities: {
+              card_payments: { status: cardPayments.get(id) ?? "pending" },
+            },
+          },
+        }
+      : null,
+    requirements: include.includes("requirements")
+      ? {
+          summary: {
+            minimum_deadline:
+              cardPayments.get(id) === "active"
+                ? undefined
+                : { status: "currently_due", time: "2027-01-31T00:00:00.000Z" },
+          },
+        }
+      : null,
+  });
+  const accountIds = new Map<string, { id: string; params: string }>();
+  const downFor = new Set<string>();
+  const openAccount = spyOn(accounts, "create").mockImplementation(((
+    params: Stripe.V2.Core.AccountCreateParams,
+    options?: Stripe.RequestOptions,
+  ) => {
+    const key = options?.idempotencyKey ?? crypto.randomUUID();
+    const sent = JSON.stringify(params);
+    if (sent.includes('"contact_email"') || sent.includes('"display_name"')) {
+      return Promise.reject(
+        new Error("Connect platforms based in FR send these by account token"),
+      );
+    }
+    if ([...downFor].some((organizationId) => sent.includes(organizationId))) {
+      return Promise.reject(
+        new Stripe.errors.StripeAPIError({ message: "down" }),
+      );
+    }
+    const known = accountIds.get(key);
+    if (known && known.params !== sent) {
+      return Promise.reject(
+        new Error(
+          "Keys for idempotent requests can only be used with the same parameters",
+        ),
+      );
+    }
+    const id = known?.id ?? `acct_${crypto.randomUUID()}`;
+    accountIds.set(key, { id, params: sent });
+    if (sent.includes('"country":"kp"')) {
+      return Promise.reject(
+        new Stripe.errors.StripeInvalidRequestError({
+          code: "capability_not_available_in_country",
+          message: "Requested capability is not available in your country.",
+          type: "invalid_request_error",
+        }),
+      );
+    }
+    return Promise.resolve(accountOf(id, params.include));
+  }) as never);
+  const afterReadAccount = new Map<string, () => Promise<unknown>>();
+  const readAccount = spyOn(accounts, "retrieve").mockImplementation((async (
+    id: string,
+    params?: Stripe.V2.Core.AccountRetrieveParams,
+  ) => {
+    const account = accountOf(id, params?.include);
+    await afterReadAccount.get(id)?.();
+    return account;
+  }) as never);
+  const linkAccount = spyOn(accountLinks, "create").mockImplementation(((
+    params: Stripe.V2.Core.AccountLinkCreateParams,
+  ) =>
+    Promise.resolve({
+      url: `https://connect.stripe.com/${params.use_case.type}/${params.account}`,
+    })) as never);
   return {
+    afterReadAccount,
     beforeCreate,
     beforeDeleteCoupon,
     beforeExpire,
+    cardPayments,
+    chargeDeployments,
     coupons,
     create,
+    downFor,
     deleteCoupon,
     expire,
+    linkAccount,
+    openAccount,
+    readAccount,
     refund,
     refundOutcomes,
     refundedCharges,
+    sessionAccounts,
     statuses,
     restore: () => {
       activeStripe = undefined;
@@ -514,10 +635,10 @@ const createStripeMock = async () => {
         retrieve,
         expire,
         refund,
-        search,
-        createCustomer,
-        retrieveCustomer,
         retrieveCharge,
+        openAccount,
+        readAccount,
+        linkAccount,
       ]) {
         spy.mockRestore();
       }
@@ -964,12 +1085,29 @@ export const createTestVariant = async (
 ) => {
   const [product] = await createTestProducts(testDb, 1, status);
   expectDefined(product);
-  return await insertVariant(testDb.db, {
+  const variant = await insertVariant(testDb.db, {
     productId: product.id,
     price,
     stock,
     lowStockAt,
     sku: crypto.randomUUID(),
+  });
+  return { ...variant, productName: product.name };
+};
+
+export const meetAtStripe = (
+  beforeCreate: Map<string, () => Promise<unknown>>,
+  productName: string,
+  count: number,
+) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let arrived = 0;
+  beforeCreate.set(productName, () => {
+    arrived += 1;
+    if (arrived === count) {
+      resolve();
+    }
+    return promise;
   });
 };
 
@@ -1027,6 +1165,7 @@ export const seenByStaff = (
   order: OrderModel.shopperOrder,
 ): OrderModel.orderResult => ({
   ...order,
+  applicationFeeAmount: Math.round(order.totalAmount / 50),
   customer: {
     id: expect.any(String),
     name: expect.any(String),
@@ -1278,12 +1417,18 @@ export const createTestOrder = async (
   stock = 10,
 ) => {
   const variant = await createTestVariant(testDb, { stock });
+  const paymentAccountId = await openTestPayments(
+    testDb,
+    testDb.shopOrganizationId,
+  );
   return await testDb.db.transaction(async (tx) => {
     const storeId = values.storeId ?? (await merchantStoreId(tx));
     const [order] = await tx
       .insert(orderTable)
       .values({
         id: Bun.randomUUIDv7(),
+        paymentAccountId,
+        applicationFeeAmount: 0,
         storeId,
         number: await nextOrderNumber(tx, storeId),
         customerId: await testCustomer(tx, userId),
@@ -1440,8 +1585,9 @@ export const createMerchantOrder = async (
     userId,
     variantId,
   }: { organizationId: string; userId: string; variantId: string },
-) =>
-  await testDb.db.transaction(async (tx) => {
+) => {
+  const paymentAccountId = await openTestPayments(testDb, organizationId);
+  return await testDb.db.transaction(async (tx) => {
     await setTenant(tx, organizationId);
     const [variant] = await tx
       .select({
@@ -1463,6 +1609,8 @@ export const createMerchantOrder = async (
       .insert(orderTable)
       .values({
         id: Bun.randomUUIDv7(),
+        paymentAccountId,
+        applicationFeeAmount: 0,
         storeId,
         number: await nextOrderNumber(tx, storeId),
         customerId: await testCustomer(tx, userId),
@@ -1498,6 +1646,7 @@ export const createMerchantOrder = async (
     await refreshListing(tx, [variant.productId]);
     return { ...order, fulfillmentId };
   });
+};
 
 export const createShop = async (
   cookie: string,
@@ -1537,49 +1686,152 @@ export const sessionOf = async ({ db }: TestDatabase, orderId: string) => {
   return order.stripeSessionId;
 };
 
-export const sendStripeEvent = async (
-  type: Stripe.Event["type"],
-  object: Record<string, unknown>,
-  ip?: string,
+export const stripeAccountOf = async (
+  { db }: Pick<TestDatabase, "db">,
+  orderId: string,
 ) => {
-  const [{ stripeClient }, { auth }] = await Promise.all([
+  const [account] = await db
+    .select({ stripeAccountId: paymentAccountTable.stripeAccountId })
+    .from(orderTable)
+    .innerJoin(
+      paymentAccountTable,
+      eq(paymentAccountTable.id, orderTable.paymentAccountId),
+    )
+    .where(eq(orderTable.id, orderId));
+  expectDefined(account);
+  return account.stripeAccountId;
+};
+
+export const sendStripeEvent = async ({
+  type,
+  account,
+  object,
+  secret,
+}: {
+  account?: string;
+  object: Record<string, unknown>;
+  secret?: string;
+  type: string;
+}) => {
+  const [{ stripeClient }, { paymentRouter }, { env }] = await Promise.all([
     import("@rechop/server/lib/stripe"),
-    import("@rechop/server/plugins/auth.plugin"),
+    import("@rechop/server/modules/payments"),
+    import("@rechop/server/lib/env"),
   ]);
   const payload = JSON.stringify({
     id: `evt_${crypto.randomUUID()}`,
     object: "event",
     type,
+    ...(account && { account }),
     data: { object },
   });
-  return await auth.handler(
-    new Request("http://localhost:3000/api/auth/stripe/webhook", {
+  const response = await paymentRouter.handle(
+    new Request("http://localhost/stripe/webhook", {
       method: "POST",
       headers: {
         "content-type": "application/json",
         "stripe-signature":
           await stripeClient.webhooks.generateTestHeaderStringAsync({
             payload,
-            secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
+            secret: secret ?? env.STRIPE_CONNECT_WEBHOOK_SECRET,
           }),
-        ...(ip && { [EDGE_IP_HEADER]: ip }),
       },
       body: payload,
     }),
   );
+  return response;
 };
 
-export const payOrder = async (order: { id: string; totalAmount: number }) => {
-  const { testDb } = await import("../setup");
-  const response = await sendStripeEvent("checkout.session.completed", {
+export const paidSession = async (order: {
+  id: string;
+  totalAmount?: number;
+}) => {
+  const [{ testDb }, { deployment }] = await Promise.all([
+    import("../setup"),
+    import("@rechop/server/lib/env"),
+  ]);
+  return {
     mode: "payment",
     id: await sessionOf(testDb, order.id),
-    metadata: { orderId: order.id },
+    metadata: { orderId: order.id, deployment },
     payment_status: "paid",
     payment_intent: `pi_${order.id}`,
-    amount_total: order.totalAmount,
+    amount_total: order.totalAmount ?? null,
+  };
+};
+
+export const sessionEvent = async (
+  type:
+    | "checkout.session.completed"
+    | "checkout.session.expired"
+    | "checkout.session.async_payment_failed",
+  order: { id: string; totalAmount?: number },
+  session: Record<string, unknown> = {},
+) => {
+  const { testDb } = await import("../setup");
+  return await sendStripeEvent({
+    type,
+    account: await stripeAccountOf(testDb, order.id),
+    object: { ...(await paidSession(order)), ...session },
+  });
+};
+
+export const payOrder = async (
+  order: { id: string; totalAmount: number },
+  session: Record<string, unknown> = {},
+) => {
+  const response = await sessionEvent(
+    "checkout.session.completed",
+    order,
+    session,
+  );
+  expect(response.status).toBe(200);
+};
+
+export const expireOrder = async (order: { id: string }) =>
+  expect((await sessionEvent("checkout.session.expired", order)).status).toBe(
+    200,
+  );
+
+export const refundEvent = async (
+  order: { id: string },
+  paymentIntentId: string,
+) => {
+  const { testDb } = await import("../setup");
+  return await sendStripeEvent({
+    type: "refund.created",
+    account: await stripeAccountOf(testDb, order.id),
+    object: {
+      object: "refund",
+      charge: `ch_${paymentIntentId}`,
+      payment_intent: paymentIntentId,
+      status: "succeeded",
+    },
+  });
+};
+
+export const openPayments = async (
+  testDb: TestDatabase,
+  { cookie, organizationId }: { cookie: string; organizationId: string },
+) => {
+  const { paymentRouter } = await import("@rechop/server/modules/payments");
+  const api = treaty(paymentRouter, { headers: { cookie } });
+  const { error } = await api["payment-account"].link.post({ country: "FR" });
+  expect(error).toBeNull();
+  const account = await testDb.db.query.paymentAccount.findFirst({
+    columns: { stripeAccountId: true },
+    where: { organizationId },
+  });
+  expectDefined(account);
+  const stripe = await mockStripe();
+  stripe.cardPayments.set(account.stripeAccountId, "active");
+  const response = await sendStripeEvent({
+    type: "account.updated",
+    account: account.stripeAccountId,
+    object: { object: "account", id: account.stripeAccountId },
   });
   expect(response.status).toBe(200);
+  return account.stripeAccountId;
 };
 
 type Lockable =

@@ -9,12 +9,13 @@ import { ROW } from "../constants";
 
 export interface setupState {
   hasProduct: boolean;
+  paid: boolean;
   priced: boolean;
   ships: boolean;
 }
 
-export const setupDone = ({ hasProduct, priced, ships }: setupState) =>
-  hasProduct && priced && ships;
+export const setupDone = ({ hasProduct, paid, priced, ships }: setupState) =>
+  hasProduct && paid && priced && ships;
 
 function Step({
   children,
@@ -53,7 +54,7 @@ function Step({
   );
 }
 
-export function OpenYourStore({ hasProduct, priced, ships }: setupState) {
+export function OpenYourStore({ hasProduct, paid, priced, ships }: setupState) {
   return (
     <Panel title="Open Your Store">
       <ol className="divide-y">
@@ -72,8 +73,13 @@ export function OpenYourStore({ hasProduct, priced, ships }: setupState) {
             Add a shipping rate
           </Link>
         </Step>
-        <Step hint="Get paid for your orders." soon>
-          Turn on payments
+        <Step
+          done={paid}
+          hint="Your stores refuse checkout until your Stripe account is active."
+        >
+          <Link className={ROW_LINK} to="/payments">
+            Turn on payments
+          </Link>
         </Step>
         <Step
           hint={

@@ -5,11 +5,10 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { orderTable, productTable } from "../../drizzle/schema";
+import { productTable } from "../../drizzle/schema";
 import { priced, spiceWorldStoreId, testDb } from "../setup";
 import { DOUBTFUL_STREET } from "../utils/address-validation";
 import {
@@ -22,6 +21,7 @@ import {
   LOCALE,
   mockStripe,
   named,
+  payOrder,
   randomLowerString,
   sessionOf,
   shippingAddress,
@@ -938,17 +938,6 @@ describe.concurrent("cart", () => {
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
     expectDefined(first.data);
-    const { data: held } = await api
-      .stores({ storeId: spiceWorldStoreId })
-      .cart.get({
-        query: { locale: LOCALE },
-      });
-    expect(held?.discount?.problem).toBeString();
-
-    await testDb.db
-      .update(orderTable)
-      .set({ createdAt: sql`now() - interval '1 minute'` })
-      .where(eq(orderTable.id, first.data.order.id));
     const { data: released } = await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.get({
@@ -1027,10 +1016,6 @@ describe.concurrent("cart", () => {
     await Promise.all([fill(back), fill(other)]);
     const { data: left } = await checkout(back);
     expectDefined(left);
-    await testDb.db
-      .update(orderTable)
-      .set({ createdAt: sql`now() - interval '1 minute'` })
-      .where(eq(orderTable.id, left.order.id));
 
     expect(await cartOf(back)).toMatchObject({
       lines: [{ variantId: variant.id, issue: null }],
@@ -1078,6 +1063,9 @@ describe.concurrent("cart", () => {
       expect.objectContaining({
         success_url: `${shop}/${LOCALE}/checkout/success`,
         cancel_url: `${shop}/${LOCALE}/cart`,
+      }),
+      expect.objectContaining({
+        stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
       }),
     );
     const direct = treaty(cartRouter, {
@@ -1173,12 +1161,7 @@ describe.concurrent("cart", () => {
       },
       { query: { locale: LOCALE } },
     );
-    await orderService.handleOrderPaid(
-      await sessionOf(testDb, data.order.id),
-      data.order.id,
-      `pi_${data.order.id}`,
-      data.order.totalAmount,
-    );
+    await payOrder(data.order);
     const after = await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.get({ query: { locale: LOCALE } });

@@ -2,16 +2,31 @@ import { withTenant } from "@rechop/server/lib/db";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { orderTable } from "../../../../drizzle/schema";
+import type { Payee } from "../../payments/helpers/account";
+import { orderAccount } from "../../payments/helpers/account";
 import { RefundFailed } from "../errors";
 import { refundStripePayment } from "../stripe";
+import { accountOf } from "./payee";
 
 export async function refundCancelledPayment(
-  organizationId: string,
-  stripeSessionId: string,
-  id: string,
-  stripePaymentIntentId: string,
+  payee: Payee,
+  {
+    id,
+    stripeSessionId,
+    stripePaymentIntentId,
+  }: { id: string; stripePaymentIntentId: string; stripeSessionId: string },
 ) {
-  const refunded = await refundStripePayment(stripePaymentIntentId);
+  const { organizationId } = payee;
+  const account = await withTenant(organizationId, (tx) =>
+    orderAccount(tx, id),
+  );
+  if (account?.status === "DISCONNECTED") {
+    return null;
+  }
+  const refunded = await refundStripePayment(
+    stripePaymentIntentId,
+    accountOf(payee),
+  );
   if (refunded !== "succeeded" && refunded !== "pending") {
     return new RefundFailed();
   }

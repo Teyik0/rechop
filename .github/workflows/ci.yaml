@@ -213,7 +213,7 @@ jobs:
       SHOP_HOST: spice-world.rechop.test
       STRIPE_PUBLISHABLE_KEY: pk_test_dummy
       STRIPE_SECRET_KEY: sk_test_dummy
-      STRIPE_WEBHOOK_SECRET: whsec_dummy
+      STRIPE_CONNECT_WEBHOOK_SECRET: whsec_dummy
       UPLOADTHING_TOKEN: dummy
     steps:
       - name: Start Postgres
@@ -234,7 +234,7 @@ jobs:
         run: |
           timeout 60 sh -c 'until docker exec postgres pg_isready -h localhost -U postgres; do sleep 1; done'
           bun run db:migrate
-          bun load/seed.data.ts 100
+          bun load/seed.data.ts 100 --offline
           bun load/serve-domain.ts spice-world spice-world.rechop.test spice-world-pr-1.rechop.test
           url=$(APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts)
           echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"

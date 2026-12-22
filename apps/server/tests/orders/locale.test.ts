@@ -200,8 +200,9 @@ describe.concurrent("checkout locale", () => {
 
   test("snapshots the names in the checkout language and links the default slug", async () => {
     const { variant, fr, en, label } = await translatedVariant();
+    const buyer = await createShopper(testDb);
     const checkout = (locale: languageCode) =>
-      user.order({
+      buyer.order({
         items: [{ variantId: variant.id, quantity: 1 }],
         shippingAddress,
         locale,

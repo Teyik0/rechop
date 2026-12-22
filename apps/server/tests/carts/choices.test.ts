@@ -23,9 +23,9 @@ import {
   mockStripe,
   mockUtapi,
   named,
+  payOrder,
   randomLowerString,
   sentSlots,
-  sessionOf,
   shippingAddress,
   shopOrigin,
   translated,
@@ -960,15 +960,7 @@ describe.concurrent("cart choices", () => {
       ),
     ).toEqual([2, 2, 2, 0]);
     expect(await reservedOf(setup.box.id)).toBe(2);
-
-    const { orderService } =
-      await import("@rechop/server/modules/orders/service");
-    await orderService.handleOrderPaid(
-      await sessionOf(testDb, data.order.id),
-      data.order.id,
-      `pi_${data.order.id}`,
-      data.order.totalAmount,
-    );
+    await payOrder(data.order);
     const { data: after } = await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.get(query);

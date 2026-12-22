@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
@@ -9,7 +9,6 @@ import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -18,7 +17,6 @@ import { eq, inArray } from "drizzle-orm";
 
 import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
 import { priced, spiceWorldStoreId, testDb } from "./setup";
-import type { Shopper } from "./utils/helper";
 import {
   createMember,
   createSessionCookie,
@@ -30,6 +28,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  expireOrder,
   file,
   insertVariant,
   LOCALE,
@@ -38,7 +37,6 @@ import {
   named,
   ownStock,
   randomLowerString,
-  sessionOf,
   shippingAddress,
   translated,
 } from "./utils/helper";
@@ -98,12 +96,6 @@ const catalog = async () => {
 };
 
 describe.concurrent("storefront purges", () => {
-  let shopper: Shopper;
-
-  beforeAll(async () => {
-    shopper = await createShopper(testDb);
-  });
-
   afterAll(() => {
     stripe.restore();
   });
@@ -820,8 +812,10 @@ describe.concurrent("storefront purges", () => {
   });
 
   describe("purges after a stock move", () => {
-    const buy = (variantId: string) =>
-      shopper.order({
+    const buy = async (variantId: string) =>
+      await (
+        await createShopper(testDb)
+      ).order({
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
         locale: LOCALE,
@@ -856,14 +850,9 @@ describe.concurrent("storefront purges", () => {
       const { data: bought } = await buy(variant.id);
       expectDefined(bought);
       const { order } = bought;
-      const sessionId = await sessionOf(testDb, order.id);
       const [first, again] = [
-        await recordPurges(() =>
-          orderService.cancelPending(sessionId, order.id),
-        ),
-        await recordPurges(() =>
-          orderService.cancelPending(sessionId, order.id),
-        ),
+        await recordPurges(() => expireOrder(order)),
+        await recordPurges(() => expireOrder(order)),
       ];
       expect(first.stale).toEqual([
         `org:${org}:products`,
