@@ -8,7 +8,9 @@
     "./theme.css": "./src/styles/theme.css",
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
-    "./hooks/*": "./src/hooks/*.ts"
+    "./hooks/*": "./src/hooks/*.ts",
+    "./iso/geometry": "./src/iso/geometry.ts",
+    "./iso/*": "./src/iso/*.tsx"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

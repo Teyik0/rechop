@@ -1,13 +1,13 @@
+import type { Point } from "@rechop/ui/iso/geometry";
+import { project, SAFFRON, translate } from "@rechop/ui/iso/geometry";
+import type { Assortment } from "@rechop/ui/iso/goods";
+import { Plot, Shop } from "@rechop/ui/iso/shop";
+import { Blocks } from "@rechop/ui/iso/solids";
+import { Truck, Warehouse } from "@rechop/ui/iso/warehouse";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 
 import type { Content } from "../content/model";
-import type { Point } from "../iso/geometry";
-import { project, SAFFRON, translate } from "../iso/geometry";
-import type { Assortment } from "../iso/goods";
-import { Plot, Shop } from "../iso/shop";
-import { Blocks } from "../iso/solids";
-import { Truck, Warehouse } from "../iso/warehouse";
 import { SIGN_UP_URL } from "../lib/site";
 import { buttonStyles } from "./buttons";
 

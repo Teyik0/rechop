@@ -118,6 +118,7 @@ export function AppSidebar({
   const locked = !user.twoFactorEnabled;
   const inSettings = path === "/settings" || path.startsWith("/settings/");
   const navigate = useNavigate();
+  const { isMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const initials = user.name
     .split(" ")
@@ -159,15 +160,6 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
-          {inSettings ? null : (
-            <NavItem
-              icon={SettingsIcon}
-              keepsMenuOpen
-              locked={locked}
-              title="Settings"
-              to="/settings"
-            />
-          )}
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
@@ -188,7 +180,7 @@ export function AppSidebar({
               <DropdownMenuContent
                 align="end"
                 className="min-w-56"
-                side="right"
+                side={isMobile ? "top" : "right"}
               >
                 <DropdownMenuGroup>
                   <DropdownMenuItem
@@ -201,6 +193,13 @@ export function AppSidebar({
                   >
                     <CircleUserIcon />
                     Account
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={locked}
+                    render={locked ? undefined : <Link to="/settings" />}
+                  >
+                    <SettingsIcon />
+                    Settings
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() =>
