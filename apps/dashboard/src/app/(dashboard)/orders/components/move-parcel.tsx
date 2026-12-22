@@ -38,7 +38,7 @@ type Parcel = Order["fulfillments"][number];
 type Locations = LocationModel.locationResult[];
 
 const LOST =
-  "The connection dropped before the answer came back. The order is reloaded: check whether the parcel moved.";
+  "The connection dropped before the answer came back. Reload the order to see whether the parcel moved.";
 
 export interface Refusal {
   status: number;
