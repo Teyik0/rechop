@@ -9,6 +9,7 @@ import {
   customerName,
   formatAgo,
   formatAmounts,
+  formatAverages,
   formatCount,
 } from "../../../../lib/format";
 import { countOf } from "../../orders/components/order-status";
@@ -68,12 +69,7 @@ export const route = defineRoute("/(dashboard)/customers/$id/")
           { label: "Total Spent", value: formatAmounts(customer.totalSpent) },
           {
             label: "Average Order",
-            value: formatAmounts(
-              customer.totalSpent.map(({ amount, currency, orders }) => ({
-                amount: Math.round(amount / orders),
-                currency,
-              })),
-            ),
+            value: formatAverages(customer.totalSpent),
           },
           {
             label: "Last Order",

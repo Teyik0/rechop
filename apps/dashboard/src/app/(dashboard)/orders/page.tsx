@@ -57,13 +57,14 @@ import {
   customerName,
   formatAgo,
   formatAmounts,
+  formatAverages,
   formatCount,
 } from "../../../lib/format";
 import { OrderRow } from "./components/order-row";
 import {
   countOf,
   isOverdue,
-  OrderStatusBadge,
+  OrderBadges,
   ShippingState,
 } from "./components/order-status";
 import {
@@ -184,12 +185,7 @@ function statsOf(
     },
     {
       label: "Average Order · 30 Days",
-      value: formatAmounts(
-        facets.revenue.map(({ amount, currency, orders }) => ({
-          amount: Math.round(amount / orders),
-          currency,
-        })),
-      ),
+      value: formatAverages(facets.revenue),
       hint: `${formatCount(facets.paidOrders)} paid`,
     },
     {
@@ -610,7 +606,7 @@ function OrdersTable({
                   <Thumbnails items={order.items} />
                 </TableCell>
                 <TableCell>
-                  <OrderStatusBadge status={order.status} />
+                  <OrderBadges order={order} />
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">
                   <ShippingState {...order} />

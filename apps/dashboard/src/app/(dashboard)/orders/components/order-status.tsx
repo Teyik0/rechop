@@ -18,12 +18,63 @@ const DOT = {
   CANCELLED: "bg-destructive",
 } satisfies Record<OrderModel.FulfillmentStatus, string>;
 
-export function OrderStatusBadge({
+type Money = Pick<
+  OrderModel.orderResult,
+  | "disputed"
+  | "lostAmount"
+  | "paidAt"
+  | "refundedAmount"
+  | "status"
+  | "totalAmount"
+>;
+
+export const keptOf = ({
+  lostAmount,
+  refundedAmount,
+  totalAmount,
+}: Pick<Money, "lostAmount" | "refundedAmount" | "totalAmount">) =>
+  totalAmount - refundedAmount - lostAmount;
+
+export const refundDue = (order: Money) =>
+  order.status !== "PAID" &&
+  order.paidAt !== null &&
+  !order.disputed &&
+  keptOf(order) > 0;
+
+export const paidLate = ({
+  paidAt,
   status,
-}: {
-  status: OrderModel.OrderStatus;
-}) {
-  return <Badge className={ORDER_BADGE[status]}>{STATUS[status]}</Badge>;
+}: Pick<Money, "paidAt" | "status">) =>
+  status === "CANCELLED" && paidAt !== null;
+
+const WARNING = ORDER_BADGE.PENDING;
+const ALERT = ORDER_BADGE.REFUNDED;
+
+const moneyBadges = (order: Money) => [
+  ...(order.disputed ? [["Disputed", ALERT] as const] : []),
+  ...(order.lostAmount ? [["Dispute Lost", ALERT] as const] : []),
+  ...(refundDue(order) ? [["Refund Due", WARNING] as const] : []),
+  ...(order.status === "PAID" && order.refundedAmount
+    ? [["Partially Refunded", WARNING] as const]
+    : []),
+  ...(paidLate(order) && order.refundedAmount === order.totalAmount
+    ? [["Refunded", ALERT] as const]
+    : []),
+];
+
+export function OrderBadges({ order }: { order: Money }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      <Badge className={ORDER_BADGE[order.status]}>
+        {paidLate(order) ? "Cancelled" : STATUS[order.status]}
+      </Badge>
+      {moneyBadges(order).map(([label, className]) => (
+        <Badge className={className} key={label}>
+          {label}
+        </Badge>
+      ))}
+    </span>
+  );
 }
 
 const STUCK_AFTER = 2 * 86_400_000;

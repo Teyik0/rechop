@@ -38,6 +38,14 @@ export const formatAmounts = (totals: amounts) =>
   totals
     .map((total) => formatPrice(total.amount, total.currency))
     .join(" · ") || "—";
+export const formatAverages = (
+  totals: (amounts[number] & { orders: number })[],
+) =>
+  formatAmounts(
+    totals.flatMap(({ orders, ...total }) =>
+      orders ? [{ ...total, amount: Math.round(total.amount / orders) }] : [],
+    ),
+  );
 const share = new Intl.NumberFormat("fr-FR", {
   style: "percent",
   maximumFractionDigits: 1,

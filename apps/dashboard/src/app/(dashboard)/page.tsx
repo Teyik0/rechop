@@ -43,7 +43,7 @@ import {
   VIEW_ALL,
 } from "./constants";
 import { OrderRow } from "./orders/components/order-row";
-import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
+import { isOverdue, OrderBadges } from "./orders/components/order-status";
 import { ALL_LOCATIONS } from "./parcels/constants";
 
 export const route = defineRoute("/(dashboard)/")
@@ -448,7 +448,7 @@ function RecentOrderList({ orders }: { orders: OrderModel.orderResult[] }) {
         {orders.map((order) => (
           <OrderRow key={order.id} order={order}>
             <TableCell className="hidden sm:table-cell">
-              <OrderStatusBadge status={order.status} />
+              <OrderBadges order={order} />
             </TableCell>
           </OrderRow>
         ))}

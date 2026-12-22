@@ -14,7 +14,7 @@ import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
 import { formatCount, formatDate, formatPrice } from "../../../../lib/format";
 import {
-  OrderStatusBadge,
+  OrderBadges,
   ShippingState,
 } from "../../orders/components/order-status";
 import { PAID_STATUSES, UNPAID_STATUSES } from "../../orders/constants";
@@ -102,7 +102,7 @@ export function CustomerOrders({
                     </time>
                   </TableCell>
                   <TableCell>
-                    <OrderStatusBadge status={order.status} />
+                    <OrderBadges order={order} />
                   </TableCell>
                   <TableCell>
                     <ShippingState {...order} />

@@ -3,29 +3,24 @@ import { log } from "evlog";
 import type Stripe from "stripe";
 
 import { OrderNotFound } from "../../orders/errors";
-import { accountOf } from "../../orders/helpers/payee";
 import { orderService } from "../../orders/service";
-import { isFullyRefunded, ours } from "../../orders/stripe";
+import { ours } from "../../orders/stripe";
 import type { Payee } from "./account";
 import { disconnectPaymentAccount, refreshPaymentAccount } from "./account";
 
-async function settleRefund(
-  { charge, payment_intent, status }: Stripe.Refund,
+async function followPayment(
+  paymentIntent: Stripe.Refund["payment_intent"],
   payee: Payee,
 ) {
-  if (status === "failed") {
-    log.error({ message: "Stripe refund failed", payment_intent });
+  if (typeof paymentIntent !== "string") {
+    return;
   }
+  const order = await orderService.syncPayment(payee, paymentIntent);
   if (
-    status === "succeeded" &&
-    typeof payment_intent === "string" &&
-    typeof charge === "string" &&
-    (await isFullyRefunded(charge, accountOf(payee)))
+    order instanceof Error &&
+    (await orderService.awaitsPayment(payee, paymentIntent))
   ) {
-    const order = await orderService.handleOrderRefunded(payee, payment_intent);
-    if (order instanceof Error) {
-      throw new Error(order.detail, { cause: order });
-    }
+    throw new Error(order.detail, { cause: order });
   }
 }
 
@@ -75,10 +70,19 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
       }
       return;
     }
+    case "charge.dispute.closed":
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
     case "refund.created":
     case "refund.failed":
     case "refund.updated":
-      await settleRefund(event.data.object, payee);
+      if (event.type === "refund.failed") {
+        log.error({
+          message: "Stripe refund failed",
+          payment_intent: event.data.object.payment_intent,
+        });
+      }
+      await followPayment(event.data.object.payment_intent, payee);
       return;
     default:
   }

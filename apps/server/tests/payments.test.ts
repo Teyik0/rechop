@@ -430,6 +430,14 @@ describe.concurrent("Payment account", () => {
         ([params]) => params?.payment_intent === session.payment_intent,
       ),
     ).toEqual([]);
+    expect(
+      await testDb.db.query.order.findFirst({ where: { id: pending.id } }),
+    ).toMatchObject({
+      status: "CANCELLED",
+      paidAt: expect.any(Date),
+      stripePaymentIntentId: session.payment_intent,
+      refundedAmount: 0,
+    });
 
     stripe.cardPayments.set(stripeAccount, "active");
     await sendStripeEvent({

@@ -126,6 +126,12 @@ or {
     writer = `moveUses`,
     message = "DiscountCode.used is derived: only moveUses writes it"
   ),
+  written_only_by(
+    table = `orderTable`,
+    columns = or { `refundedAmount`, `disputed`, `lostAmount` },
+    writer = `writePaymentState`,
+    message = "Order.refundedAmount, disputed and lostAmount copy Stripe: only writePaymentState writes them, from a fresh read"
+  ),
   `$db.$write($table)` as $call where {
     $table <: or { `storeDomainTable`, `oauthResourceTable` },
     $write <: or { `insert`, `update`, `delete` },
