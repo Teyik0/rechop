@@ -19,6 +19,7 @@ const anyone = treaty(storeRouter);
 const CONFLICT = { status: 409, code: "VERSION_CONFLICT" };
 const SELLS_PUBLISHED = "STORE_PRICES_SELL_PUBLISHED";
 const BUSY = "CATALOG_BUSY";
+const UNPRICED = "PUBLISH_PRICE_REQUIRED";
 
 const LATE = 3;
 
@@ -164,7 +165,7 @@ const priceHost = host({
 const lostToWinner = (rs: readonly Outcome[], name: string) => {
   const won = rs.filter(({ status }) => status === 200);
   assert(
-    won.length === 0 ||
+    (won.length === 0 && rs.some(({ code }) => code !== CONFLICT.code)) ||
       (won.length === 1 &&
         rs.every((r) => won.includes(r) || r.code === CONFLICT.code)),
     name,
@@ -291,7 +292,7 @@ export default test<Act, State, Hosts>({
     const list = [CONFLICT.code, SELLS_PUBLISHED, BUSY];
     const refusals: Record<Act["op"], string[]> = {
       price: [CONFLICT.code, "PATCH_REJECTED", BUSY],
-      publish: [CONFLICT.code, "PUBLISH_PRICE_REQUIRED"],
+      publish: [CONFLICT.code, UNPRICED],
       detach: list,
       leave: list,
       join: list,
@@ -352,7 +353,8 @@ export default test<Act, State, Hosts>({
       lostToWinner(pack, "pack-one-winner");
     }
     for (const label of ["price", "publish"] as const) {
-      if (of(label).length && lists.length) {
+      const [sent] = of(label);
+      if (sent && sent.code !== UNPRICED && lists.length) {
         w.collect(`${label}-vs-list`);
       }
     }

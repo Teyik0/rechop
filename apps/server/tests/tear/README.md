@@ -8,7 +8,7 @@ suite: copy its shape.
 
 ## Run
 
-From `apps/server`, with the worktree's Postgres up (`bun scripts/thread-env.ts up`):
+From `apps/server`, with the worktree's Postgres up (`bun scripts/thread-env.ts up`, from the repository root):
 
 ```sh
 bun run test:tear tests/tear/checkout.tear.ts             # every test of a file, 20 runs, a new seed

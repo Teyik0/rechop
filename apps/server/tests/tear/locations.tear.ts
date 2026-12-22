@@ -202,12 +202,16 @@ const checkStock = (s: DeepReadonly<Snap>) => {
 type Sent<Op extends Act["op"]> = DeepReadonly<
   Extract<Act, { op: Op }> & Outcome
 >;
-const checkAlone = (before: DeepReadonly<Snap>, r: DeepReadonly<Reply>) => {
+const checkUnraced = (
+  before: DeepReadonly<Snap>,
+  r: DeepReadonly<Reply>,
+  poolEdited: boolean,
+) => {
   if (r.op === "move") {
     const fits = levelAt(before, r.to).free >= r.parcel.quantity;
     expect(r.status, "move-needs-free-stock").toEqual(fits ? 200 : 409);
   }
-  if (r.op === "delete") {
+  if (r.op === "delete" && !poolEdited) {
     const { locationId: at } = r;
     const empty =
       levelAt(before, at).onHand === 0 &&
@@ -242,7 +246,7 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
   const moves = of("move");
   const rivals = replies.filter(({ op }) => op !== "pool");
   if (rivals[0] && rivals.length === 1) {
-    checkAlone(before, rivals[0]);
+    checkUnraced(before, rivals[0], replies.length > 1);
   }
   for (const { parcel, status, to } of moves) {
     const now = s.parcels.filter(({ orderId }) => orderId === parcel.orderId);

@@ -362,6 +362,7 @@ export const lastPicks = test<Act, State, Hosts>({
   },
   check(w) {
     const { before, of, replies } = checkCarts(w);
+    const isShort = (r: Outcome) => SHORT.includes(r.code ?? "");
     const s = w.snapshots.packs;
     const pending = s.orders.flat().filter((o) => o.status === "PENDING");
     const taken = pending.flatMap(({ id }) => w.state.placed[id]?.lines ?? []);
@@ -373,9 +374,8 @@ export const lastPicks = test<Act, State, Hosts>({
       const cart = before?.carts[x.shop]?.lines ?? [];
       const shorted = x.op === "add" ? addShorts(cart, x.need, left) : null;
       const short = x.op === "add" ? shorted !== null : x.need > left;
-      const won = x.status === 200 || x.status === 201;
-      const lost = x.status === 409 && SHORT.includes(x.code ?? "");
-      assert(short ? lost : won, "quiet-call-sees-stock", `${x.need}`);
+      const met = short ? x.status === 409 && isShort(x) : x.code === null;
+      assert(met, "quiet-call-sees-stock", `${x.need}`);
       if (shorted === "older") {
         w.collect("add-would-short-older-line");
       }
@@ -384,16 +384,16 @@ export const lastPicks = test<Act, State, Hosts>({
     const [one = 0, two = 0] = SHOPS.map((shop) =>
       fresh(shop) ? checkouts.find((r) => r.shop === shop)?.need : 0,
     );
-    if (one && two && Math.max(one, two) <= left && one + two > left) {
+    const contended = Math.max(one, two) <= left && one + two > left;
+    if (one && two && contended && !of("add").length) {
       w.collect("last-picks-race");
       const won = checkouts.filter(({ status }) => status === 201);
       const shops = [...new Set(won.map(({ shop }) => shop))];
       expect(shops.length, "last-picks-one-winner").toEqual(1);
       const lost = checkouts.filter((r) => !shops.includes(r.shop));
-      const short = lost.every(({ code }) => SHORT.includes(code ?? ""));
-      assert(short, "last-picks-loser-short", JSON.stringify(lost));
+      assert(lost.every(isShort), "last-picks-loser-short");
     }
-    if (replies.some(({ code }) => SHORT.includes(code ?? ""))) {
+    if (replies.some(isShort)) {
       w.collect("choice-unavailable");
     }
   },

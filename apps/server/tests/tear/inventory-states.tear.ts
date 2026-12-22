@@ -275,6 +275,11 @@ const checkWrites = (
       "refused-when-short-or-raced",
       JSON.stringify(replies),
     );
+    assert(
+      r.op !== "adjust" || r.delta < 0 || done.includes(r),
+      "added-stock-never-refused",
+      JSON.stringify(r),
+    );
   }
   for (const name of STOCKS) {
     const mine = done.filter((r) => "stock" in r && r.stock === name);

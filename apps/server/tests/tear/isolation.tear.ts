@@ -358,9 +358,10 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
     w.state.round.replies.push({ op: a.op, shop: a.shop, ...r });
     const storeId = w.apps.stores.shops[a.shop].id;
     const placed = r.status === 201 && r.storeId === storeId;
+    const late = r.code === "PRICE_CHANGED" || r.code === "CART_EMPTY";
     const allowed = {
       add: r.status === 200,
-      checkout: placed || (r.status === 409 && r.code === "PRICE_CHANGED"),
+      checkout: placed || (r.status === 409 && late),
       pay: r.status === 200 || r.status === null,
       foreignSet: r.status === 422 && r.code === "PATCH_REJECTED",
     };
@@ -369,8 +370,11 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
   check(w) {
     checkStores(w);
     const { before, of } = roundOf(w);
-    const paying = of("pay").length > 0;
-    for (const shop of before && !paying ? PARTIES : []) {
+    const paid = new Set(of("pay").map(({ shop }) => shop));
+    const empty = of("checkout").filter(({ code }) => code === "CART_EMPTY");
+    const emptied = empty.every(({ shop }) => paid.has(shop));
+    assert(emptied, "cart-emptied-only-by-its-payment");
+    for (const shop of before && !paid.size ? PARTIES : []) {
       const added = of("add").filter((r) => r.shop === shop).length;
       expect(heldIn(w.snapshots.stores.shops[shop]), "adds-stored").toEqual(
         heldIn(before?.shops[shop]) + added,
@@ -381,10 +385,10 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
     if (placed(0) && placed(1)) {
       w.collect("checkout-both");
     }
-    const paid = w.snapshots.stores.shops.filter(({ orders }) =>
+    const sold = w.snapshots.stores.shops.filter(({ orders }) =>
       orders.some(({ status }) => status === "PAID"),
     );
-    if (paid.length === 2) {
+    if (sold.length === 2) {
       w.collect("paid-in-both");
     }
     if (of("foreignSet").length) {

@@ -1,6 +1,7 @@
 import "./env";
 import { pathToFileURL } from "node:url";
 
+import { SQL } from "bun";
 import { setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
@@ -28,16 +29,6 @@ if (!baseUrl) {
 
 const adminUrl = new URL(baseUrl);
 adminUrl.pathname = "/postgres";
-const psql = (...statements: string[]) =>
-  Bun.spawnSync(
-    [
-      "psql",
-      adminUrl.toString(),
-      "-qAt",
-      ...statements.flatMap((statement) => ["-c", statement]),
-    ],
-    { stderr: "ignore" },
-  ).stdout.toString();
 const dropDatabase = (name: string) =>
   `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`;
 
@@ -49,19 +40,25 @@ const isRunning = (pid: number) => {
     return false;
   }
 };
-const dead = psql("SELECT datname FROM pg_database")
-  .split("\n")
-  .filter((name) => {
-    const pid = OWNED.exec(name)?.groups?.pid;
-    return pid !== undefined && !isRunning(Number(pid));
-  });
-if (dead.length) {
-  psql(...dead.map(dropDatabase));
-}
+const admin = new SQL(adminUrl.toString(), { max: 1 });
+const databases: { name: string }[] =
+  await admin`SELECT datname AS name FROM pg_database`;
+const dead = databases.filter(({ name }) => {
+  const pid = OWNED.exec(name)?.groups?.pid;
+  return pid !== undefined && !isRunning(Number(pid));
+});
+await Promise.all(dead.map(({ name }) => admin.unsafe(dropDatabase(name))));
+await admin.close();
 
 export const testDb = await createTestDatabase(`tear_${process.pid}`);
+const psql = Bun.which("psql");
 process.on("exit", () => {
-  psql(dropDatabase(testDb.databaseName));
+  if (psql) {
+    const drop = dropDatabase(testDb.databaseName);
+    Bun.spawnSync([psql, adminUrl.toString(), "-qc", drop], {
+      stderr: "ignore",
+    });
+  }
 });
 export const spiceWorldStoreId = await serveShopHosts(testDb);
 

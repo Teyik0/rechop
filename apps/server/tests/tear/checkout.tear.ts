@@ -180,6 +180,7 @@ const shopHost = (o: { stock: number; code: boolean }) =>
     },
   });
 
+const HOLD_LOST = ["INSUFFICIENT_STOCK", "CART_EMPTY"];
 const state = (): State => ({ round: newRound(), settled: {} });
 const checkouts = ({ carts }: Snap, seen: boolean): Choice<Act>[] =>
   ([0, 1] as const).flatMap((buyer) => {
@@ -277,8 +278,7 @@ const checkOrders = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
 
 export default test<Act, State, Hosts>({
   id: "checkout-holds",
-  description:
-    "Last unit to one buyer; a held order is paid or cancelled once.",
+  description: "One buyer per unit; an order is paid or cancelled once.",
   maxSteps: 10,
   concurrency: 2,
   cover: {
@@ -300,15 +300,18 @@ export default test<Act, State, Hosts>({
         (r.status === 201 &&
           r.placed?.subtotalAmount === PRICE &&
           r.placed.shippingAmount === SHIPPING) ||
-          (r.status === 409 && r.code === "INSUFFICIENT_STOCK"),
+          (r.status === 409 && HOLD_LOST.includes(r.code ?? "")),
         "checkout-outcome",
         JSON.stringify(r),
       );
     }
   },
   check(w) {
-    const { before, of } = checkOrders(w);
+    const { before, of, replies } = checkOrders(w);
     const { left, reserved, orders } = w.snapshots.shop;
+    const paid = replies.some(({ event }) => event?.is === "PAID");
+    const emptied = replies.some(({ code }) => code === "CART_EMPTY");
+    assert(paid || !emptied, "cart-emptied-only-by-a-payment");
     const open = orders.filter(({ status }) => OPEN.includes(status)).length;
     expect({ left, reserved }, "stock-held-by-open-orders").toEqual({
       left: 1 - open,
@@ -327,8 +330,7 @@ export default test<Act, State, Hosts>({
 
 export const offers = test<Act, State, Hosts>({
   id: "checkout-offers",
-  description:
-    "A single-use code to one order; checkout charges what was seen.",
+  description: "One order per code; checkout charges what was seen.",
   maxSteps: 4,
   concurrency: 2,
   cover: { "code-race": 10, "expected-vs-reprice": 10, "price-changed": 10 },

@@ -242,6 +242,11 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
       "refused-when-short-or-raced",
       JSON.stringify(replies),
     );
+    assert(
+      r.op !== "adjust" || r.delta < 0 || done.includes(r),
+      "added-stock-never-refused",
+      JSON.stringify(r),
+    );
   }
   assert(
     !before ||
