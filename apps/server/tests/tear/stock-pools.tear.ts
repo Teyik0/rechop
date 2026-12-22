@@ -77,14 +77,9 @@ const openShop = async () => {
     quantity: STOCK,
     locationId: main,
   });
-  for (const [to, quantity] of [
-    [a, 2],
-    [b, 1],
-    [c, 1],
-  ] as const) {
-    // biome-ignore lint/performance/noAwaitInLoops: one transfer after the other
-    await sendStock(api, item.inventoryId, { from: main, to, quantity });
-  }
+  const send = (to: string, quantity: number) =>
+    sendStock(api, item.inventoryId, { from: main, to, quantity });
+  await Promise.all([send(a, 2), send(b, 1), send(c, 1)]);
   const buyers = await Promise.all([1, 2, 3, 4, 5].map(() => newShopper(shop)));
   const items = [{ variantId: item.variantId, quantity: 1 }];
   await Promise.all(buyers.map((buyer) => fillCart(buyer, items)));
