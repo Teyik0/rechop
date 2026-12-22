@@ -1,0 +1,31 @@
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-chat-form.ts
+  s_6a5132a9b75120::t_09e12e70de2268 69-72,82
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_6a5132a9b75120::t_480546204e1069 68-84,98,244-259,266
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_6a5132a9b75120::t_a7ff4b2390b3e2 49-55,164-165,167-168,301-306
+apps/dashboard/tests/location-form.eval.ts
+  s_6a5132a9b75120::t_1614a057dddd4a 18,31-32,34-35,37-41,61-62,105-106,112-119
+apps/server/src/modules/locations/helpers/opening.ts
+  s_6a5132a9b75120::t_b5364c4928a5f1 2,120,157,163-165,167,201,210,215-216,222
+apps/server/src/modules/locations/service.ts
+  s_6a5132a9b75120::t_1425fcf1e13d2f 133
+apps/server/tests/opening-hours.test.ts
+  s_6a5132a9b75120::t_b764b36dad6fb8 216-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ebbac09bb92c5977f9455ebb38977b43e2e37c39",
+  "prompts": {},
+  "sessions": {
+    "s_6a5132a9b75120": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1dba75fa-0d17-4135-8e7b-e0114fdb0139",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
