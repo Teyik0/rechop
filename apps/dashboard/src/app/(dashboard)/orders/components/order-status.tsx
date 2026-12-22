@@ -57,7 +57,7 @@ const moneyBadges = (order: Money) => [
   ...(order.status === "PAID" && order.refundedAmount
     ? [["Partially Refunded", WARNING] as const]
     : []),
-  ...(paidLate(order) && !refundDue(order)
+  ...(paidLate(order) && order.refundedAmount === order.totalAmount
     ? [["Refunded", ALERT] as const]
     : []),
 ];

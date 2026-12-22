@@ -442,26 +442,35 @@ const createStripeMock = async () => {
   const paymentDeployments = new Map<string, string>();
   const afterListRefunds = new Map<string, () => Promise<unknown>>();
   const beforeRetrievePayment = new Map<string, () => Promise<unknown>>();
-  const listRefunds = spyOn(stripeClient.refunds, "list").mockImplementation(
-    (async (
-      { payment_intent = "" }: Stripe.RefundListParams,
-      options?: Stripe.RequestOptions,
-    ) => {
-      onAccount(options);
-      const data = refunds.get(payment_intent) ?? [];
-      const next = afterListRefunds.get(payment_intent);
-      afterListRefunds.delete(payment_intent);
-      await next?.();
-      return { data };
-    }) as never,
-  );
+  const fees = new Map<
+    string,
+    { amount: number; amount_refunded: number; id: string }
+  >();
+  const listRefunds = spyOn(stripeClient.refunds, "list").mockImplementation(((
+    { payment_intent = "" }: Stripe.RefundListParams,
+    options?: Stripe.RequestOptions,
+  ) => {
+    onAccount(options);
+    return {
+      autoPagingToArray: async () => {
+        const rows = refunds.get(payment_intent) ?? [];
+        const next = afterListRefunds.get(payment_intent);
+        afterListRefunds.delete(payment_intent);
+        await next?.();
+        return rows;
+      },
+    };
+  }) as never);
   const listDisputes = spyOn(stripeClient.disputes, "list").mockImplementation(
     ((
       { payment_intent = "" }: Stripe.DisputeListParams,
       options?: Stripe.RequestOptions,
     ) => {
       onAccount(options);
-      return Promise.resolve({ data: disputes.get(payment_intent) ?? [] });
+      return {
+        autoPagingToArray: () =>
+          Promise.resolve(disputes.get(payment_intent) ?? []),
+      };
     }) as never,
   );
   const retrievePayment = spyOn(
@@ -482,8 +491,13 @@ const createStripeMock = async () => {
         orderId: id.replace("pi_", ""),
         deployment: paymentDeployments.get(id) ?? deployment,
       },
+      latest_charge: { application_fee: fees.get(id) ?? null },
     };
   }) as never);
+  const returnFee = spyOn(
+    stripeClient.applicationFees,
+    "createRefund",
+  ).mockResolvedValue({} as never);
   const refundOutcomes = new Map<
     string,
     () => Promise<Pick<Stripe.Refund, "status">>
@@ -664,6 +678,7 @@ const createStripeMock = async () => {
     deleteCoupon,
     disputes,
     expire,
+    fees,
     linkAccount,
     openAccount,
     paymentDeployments,
@@ -671,6 +686,7 @@ const createStripeMock = async () => {
     refund,
     refundOutcomes,
     refunds,
+    returnFee,
     sessionAccounts,
     statuses,
     restore: () => {
@@ -685,6 +701,7 @@ const createStripeMock = async () => {
         listRefunds,
         listDisputes,
         retrievePayment,
+        returnFee,
         openAccount,
         readAccount,
         linkAccount,

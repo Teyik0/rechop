@@ -279,7 +279,10 @@ const stepsOf = (order: Order): Step[] => {
       ? [
           { name: "Cancelled", at: order.closedAt, state: "closed" },
           {
-            name: refundDue(order) ? "Paid Late" : "Paid Late, Refunded",
+            name:
+              order.refundedAmount === order.totalAmount
+                ? "Paid Late, Refunded"
+                : "Paid Late",
             at: order.paidAt,
             state: "refunded",
           },

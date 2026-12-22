@@ -14,6 +14,7 @@ export const MAX_CHOICE_QUANTITY = 100;
 export const MAX_CHECKOUT_ITEMS = 100;
 
 export const PAYMENT_READS = 10;
+export const MAX_PAYMENT_READ = 10_000;
 
 export const CLOSED_DISPUTES: ReadonlySet<string> =
   new Set<Stripe.Dispute.Status>([

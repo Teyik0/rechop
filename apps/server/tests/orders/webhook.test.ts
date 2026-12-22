@@ -408,6 +408,34 @@ describe.concurrent("Stripe webhook", () => {
     );
   });
 
+  test("a late payment the merchant refunded first gives Rechop's fee back too", async () => {
+    const order = await createOrder("CANCELLED");
+    const session = sessionOf(order);
+    const fee = { id: `fee_${order.id}`, amount: 50, amount_refunded: 0 };
+    stripe.fees.set(session.payment_intent, fee);
+    stripe.refunds.set(session.payment_intent, [
+      { amount: WHOLE_PAYMENT, status: "succeeded" },
+    ]);
+    stripe.refundOutcomes.set(session.payment_intent, () =>
+      Promise.reject(
+        new Stripe.errors.StripeInvalidRequestError({
+          code: "charge_already_refunded",
+          message: "Charge has already been refunded.",
+        }),
+      ),
+    );
+    stripe.returnFee.mockRejectedValueOnce(new Error("down"));
+    expect(await send("checkout.session.completed", session)).toBe(500);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    expect(stripe.returnFee.mock.calls.filter(([id]) => id === fee.id)).toEqual(
+      [[fee.id], [fee.id]],
+    );
+    await expectOrder(order.id, {
+      status: "CANCELLED",
+      refundedAmount: order.totalAmount,
+    });
+  });
+
   test("the pending refund of a late payment is counted once Stripe confirms it", async () => {
     const order = await createOrder("CANCELLED");
     const session = sessionOf(order);
