@@ -1,0 +1,53 @@
+apps/server/src/modules/uploads.ts
+  s_78848a0a2c18a5::t_bd02cf1c1821d9 63
+apps/server/tests/products/remote-images.test.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 203-224
+apps/server/src/lib/remote-file.ts
+  s_78848a0a2c18a5::t_bd02cf1c1821d9 49-56,61-63,89,94,97,116
+  s_78848a0a2c18a5::t_0088c40d6410ee 117-119
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_78848a0a2c18a5::t_d0fa522845d91f 180,190
+  s_78848a0a2c18a5::t_a9857ee1bd2544 95
+apps/server/src/modules/products/model.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 50,613
+apps/server/src/modules/shared.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 212
+apps/server/src/modules/products/validators/images.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 85,89,101,107
+apps/dashboard/src/app/(dashboard)/products/components/pack-chat-form.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 24,38,69-79,83,93,95-97,99-102,125,140,146
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_78848a0a2c18a5::t_d0fa522845d91f 298-299,310,459
+  s_78848a0a2c18a5::t_95a05db735a2cb 82
+apps/server/src/modules/products/errors.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 274,276,278
+apps/dashboard/src/app/(dashboard)/products/components/product-images.tsx
+  s_78848a0a2c18a5::t_d0fa522845d91f 8,141,144-151
+  s_78848a0a2c18a5::t_4cfaf92f4c14f7 154
+apps/server/src/lib/images.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 87,177
+apps/dashboard/src/app/(dashboard)/products/components/chat-form.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 59,90-96,146
+apps/server/tests/utils/helper.ts
+  s_78848a0a2c18a5::t_d0fa522845d91f 231,233-235,258
+apps/dashboard/tests/pack-form.eval.ts
+  s_78848a0a2c18a5::t_4873a12bb6e35d 101
+AGENTS.md
+  s_78848a0a2c18a5::t_d0fa522845d91f 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b3b2bf1d83fa0def1f042e02a8a13cf637c5d56a",
+  "prompts": {},
+  "sessions": {
+    "s_78848a0a2c18a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3fdf72af-4ebc-4dbe-a4ac-bcc73fbc6c28",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
