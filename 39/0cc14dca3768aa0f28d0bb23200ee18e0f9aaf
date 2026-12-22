@@ -1,0 +1,23 @@
+apps/server/tests/upload-limits.test.ts
+  s_78848a0a2c18a5::t_ca38d65c12d70c 1-61
+apps/dashboard/src/app/(dashboard)/products/components/pack-variants.tsx
+  s_78848a0a2c18a5::t_ea1649d8288bf4 838-846
+apps/server/src/lib/images.ts
+  s_78848a0a2c18a5::t_836f63bbf117d5 1-2,65-83,87,102-103,193-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "390cc14dca3768aa0f28d0bb23200ee18e0f9aaf",
+  "prompts": {},
+  "sessions": {
+    "s_78848a0a2c18a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3fdf72af-4ebc-4dbe-a4ac-bcc73fbc6c28",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
