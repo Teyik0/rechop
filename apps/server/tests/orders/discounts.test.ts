@@ -712,6 +712,28 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(again).toMatchObject(refused("DISCOUNT_ALREADY_USED"));
   });
 
+  test("a checkout whose last code attempt went to the one it overlaps is told so, not that it tried too often", async () => {
+    const [shopper, variant, discount] = await Promise.all([
+      createShopper(testDb),
+      createTestVariant(testDb, { price: 1000, stock: 5 }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
+    ]);
+    await fill(shopper, discount.code, { variantId: variant.id, quantity: 1 });
+    await testDb.db
+      .update(rateLimitTable)
+      .set({ count: 9, resetAt: sql`now() + interval '10 minutes'` })
+      .where(eq(rateLimitTable.key, `discount:user:${shopper.userId}`));
+    const { late } = await overlapPaid(shopper);
+    expect(late.status).toBe(409);
+    expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
+    expect(
+      await checkout(shopper, discount.code, {
+        variantId: variant.id,
+        quantity: 1,
+      }),
+    ).toMatchObject(refused("DISCOUNT_ATTEMPTS_EXCEEDED"));
+  });
+
   test("a checkout whose total changed because the one it overlaps was paid is told so, not that prices moved", async () => {
     const [shopper, variant] = await Promise.all([
       createShopper(testDb),

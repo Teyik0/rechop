@@ -710,6 +710,35 @@ describe.concurrent("One unpaid order per customer and store", () => {
     expect(await stockOf(testDb, variant.id)).toBe(4);
   });
 
+  test("a checkout that Stripe fails after another was placed is told one is open", async () => {
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    const shopper = await filledShopper(variant.id);
+    const arrived = Promise.withResolvers<void>();
+    const placed = Promise.withResolvers<void>();
+    let calls = 0;
+    stripe.beforeCreate.set(variant.productName, async () => {
+      calls += 1;
+      if (calls === 1) {
+        arrived.resolve();
+        await placed.promise;
+        throw new Error("Stripe is down");
+      }
+    });
+    const late = Promise.resolve(
+      shopper.checkout.post({ shippingAddress }, query),
+    );
+    await arrived.promise;
+    const { data } = await shopper.checkout.post({ shippingAddress }, query);
+    expectDefined(data);
+    placed.resolve();
+    expect((await late).error).toMatchObject({
+      status: 409,
+      value: { code: "CHECKOUT_IN_PROGRESS" },
+    });
+    expect(await statusOf(data.order.id)).toBe("PENDING");
+    expect(await stockOf(testDb, variant.id)).toBe(4);
+  });
+
   test("a checkout is refused when the one it overlaps was already recorded as paid", async () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     const shopper = await filledShopper(variant.id);

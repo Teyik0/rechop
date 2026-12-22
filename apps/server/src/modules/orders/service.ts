@@ -272,7 +272,7 @@ export const orderService = {
     };
     const limited = discountCode && (await limitAttempts(userId, ip));
     if (limited) {
-      return limited;
+      return await refuse(limited);
     }
     let quote = await quoteCart();
     if (
@@ -321,7 +321,7 @@ export const orderService = {
         : undefined,
     });
     if (!checkout) {
-      return new StripeUnavailable();
+      return await refuse(new StripeUnavailable());
     }
 
     let restocked: Purge = {};
