@@ -72,6 +72,11 @@
     "masking_value": "NULL"
   },
   {
+    "table_name": "Store",
+    "column_name": "contactEmail",
+    "masking_value": "NULL"
+  },
+  {
     "table_name": "PaymentAccount",
     "column_name": "stripeAccountId",
     "masking_function": "anon.dummy_uuidv4()"

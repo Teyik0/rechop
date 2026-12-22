@@ -15,6 +15,7 @@ import {
 } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
 import { LIVE_FREE_SHIPPING } from "../constants";
+import { ContactDialog } from "./contact-dialog";
 import { RateDialog } from "./rate-dialog";
 
 type Store = StoreModel.storeListItem;
@@ -153,6 +154,35 @@ function StoreRates({
           ))}
         </ul>
       ) : null}
+      <div className="flex items-center gap-4 border-t px-4 py-3">
+        <p className="grid min-w-0 flex-1 gap-0.5 text-sm">
+          <span className="font-medium">Reply address</span>
+          <span className="text-muted-foreground text-pretty wrap-anywhere">
+            {store.contactEmail ??
+              "None: a customer who replies to an order email reaches nobody."}
+          </span>
+        </p>
+        <ContactDialog
+          store={store}
+          trigger={
+            store.contactEmail ? (
+              <Button
+                aria-label="Edit the reply address"
+                size="icon-sm"
+                title="Edit"
+                type="button"
+                variant="ghost"
+              >
+                <PencilIcon />
+              </Button>
+            ) : (
+              <Button size="sm" type="button" variant="outline">
+                Add
+              </Button>
+            )
+          }
+        />
+      </div>
     </SettingsCard>
   );
 }

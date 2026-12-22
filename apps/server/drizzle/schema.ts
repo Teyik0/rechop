@@ -505,6 +505,7 @@ export const orderTable = pgTable(
     refundedAmount: integer().default(0).notNull(),
     disputed: boolean().default(false).notNull(),
     lostAmount: integer().default(0).notNull(),
+    confirmedEmailAt: timestamp({ precision: 3, withTimezone: true }),
   },
   (table) => [
     foreignKey({
@@ -577,6 +578,11 @@ export const orderTable = pgTable(
       table.organizationId,
       table.status,
     ),
+    index("Order_confirmation_unsent_idx")
+      .on(table.paidAt)
+      .where(
+        sql`${table.status} = 'PAID' and ${table.confirmedEmailAt} is null`,
+      ),
     uniqueIndex("Order_storeId_number_key").on(table.storeId, table.number),
     check("Order_number_check", sql`${table.number} > 0`),
     uniqueIndex("Order_stripePaymentIntentId_key").using(
@@ -1413,6 +1419,7 @@ export const fulfillmentTable = pgTable(
     trackingNumber: text(),
     preparedAt: timestamp({ precision: 3, withTimezone: true }),
     shippedAt: timestamp({ precision: 3, withTimezone: true }),
+    shippedEmailAt: timestamp({ precision: 3, withTimezone: true }),
     deliveredAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1438,6 +1445,11 @@ export const fulfillmentTable = pgTable(
       .on(table.orderId, table.locationId)
       .where(sql`${table.status} = 'PENDING'`),
     index("Fulfillment_orderId_status_idx").on(table.orderId, table.status),
+    index("Fulfillment_shipping_unsent_idx")
+      .on(table.shippedAt)
+      .where(
+        sql`${table.shippedAt} is not null and ${table.shippedEmailAt} is null`,
+      ),
     index("Fulfillment_organizationId_locationId_status_orderId_idx").on(
       table.organizationId,
       table.locationId,
@@ -1792,6 +1804,7 @@ export const storeTable = pgTable(
     organizationId: tenant(),
     handle: text().notNull(),
     name: text().notNull(),
+    contactEmail: text(),
     priceListId: uuid().notNull(),
     currency: currency().notNull(),
     assortment: assortment().default("ALL").notNull(),

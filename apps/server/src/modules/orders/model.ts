@@ -331,6 +331,10 @@ const fulfillment = t.ObjectClosed({
     { id: uuid, name: t.String() },
     { description: "Where the parcel is prepared and leaves from." },
   ),
+  notEmailed: t.Boolean({
+    description:
+      "true when the parcel shipped but the email with its tracking number could not be sent, after a day of tries: tell the customer at customer.email.",
+  }),
 });
 
 const orderLine = {
@@ -446,6 +450,10 @@ export const orderResult = t.ObjectClosed({
     description:
       "What the merchant lost to the disputes the bank decided. An order whose whole payment came back, refunds and lost disputes together, is REFUNDED.",
   }),
+  notEmailed: t.Boolean({
+    description:
+      "true when the email confirming this paid order could not be sent, after a day of tries: tell the customer at customer.email. Each parcel says the same of its shipping email.",
+  }),
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
   discountAmount: t.Integer(),
@@ -479,6 +487,7 @@ export const shopperOrder = t.ObjectClosed({
     "customer",
     "disputed",
     "lostAmount",
+    "notEmailed",
     "stripeSessionId",
     "stripePaymentIntentId",
   ]).properties,

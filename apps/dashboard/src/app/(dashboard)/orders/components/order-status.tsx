@@ -18,10 +18,12 @@ const DOT = {
   CANCELLED: "bg-destructive",
 } satisfies Record<OrderModel.FulfillmentStatus, string>;
 
-type Money = Pick<
+type Order = Pick<
   OrderModel.orderResult,
   | "disputed"
+  | "fulfillments"
   | "lostAmount"
+  | "notEmailed"
   | "paidAt"
   | "refundedAmount"
   | "status"
@@ -32,10 +34,10 @@ export const keptOf = ({
   lostAmount,
   refundedAmount,
   totalAmount,
-}: Pick<Money, "lostAmount" | "refundedAmount" | "totalAmount">) =>
+}: Pick<Order, "lostAmount" | "refundedAmount" | "totalAmount">) =>
   totalAmount - refundedAmount - lostAmount;
 
-export const refundDue = (order: Money) =>
+export const refundDue = (order: Order) =>
   order.status !== "PAID" &&
   order.paidAt !== null &&
   !order.disputed &&
@@ -44,13 +46,29 @@ export const refundDue = (order: Money) =>
 export const paidLate = ({
   paidAt,
   status,
-}: Pick<Money, "paidAt" | "status">) =>
+}: Pick<Order, "paidAt" | "status">) =>
   status === "CANCELLED" && paidAt !== null;
+
+export const unsentEmails = ({
+  fulfillments,
+  notEmailed,
+}: Pick<Order, "fulfillments" | "notEmailed">) => [
+  ...(notEmailed ? ["its confirmation"] : []),
+  ...fulfillments.flatMap((parcel, index) =>
+    parcel.notEmailed
+      ? [
+          fulfillments.length > 1
+            ? `the tracking number of parcel ${index + 1}`
+            : "its tracking number",
+        ]
+      : [],
+  ),
+];
 
 const WARNING = ORDER_BADGE.PENDING;
 const ALERT = ORDER_BADGE.REFUNDED;
 
-const moneyBadges = (order: Money) => [
+const alertsOf = (order: Order) => [
   ...(order.disputed ? [["Disputed", ALERT] as const] : []),
   ...(order.lostAmount ? [["Dispute Lost", ALERT] as const] : []),
   ...(refundDue(order) ? [["Refund Due", WARNING] as const] : []),
@@ -60,23 +78,26 @@ const moneyBadges = (order: Money) => [
   ...(paidLate(order) && order.refundedAmount === order.totalAmount
     ? [["Refunded", ALERT] as const]
     : []),
+  ...(unsentEmails(order).length
+    ? [["Customer Not Emailed", WARNING] as const]
+    : []),
 ];
 
-export function MoneyBadges({ order }: { order: Money }) {
-  return moneyBadges(order).map(([label, className]) => (
+export function AlertBadges({ order }: { order: Order }) {
+  return alertsOf(order).map(([label, className]) => (
     <Badge className={className} key={label}>
       {label}
     </Badge>
   ));
 }
 
-export function OrderBadges({ order }: { order: Money }) {
+export function OrderBadges({ order }: { order: Order }) {
   return (
     <span className="flex flex-wrap items-center gap-1">
       <Badge className={ORDER_BADGE[order.status]}>
         {paidLate(order) ? "Cancelled" : STATUS[order.status]}
       </Badge>
-      <MoneyBadges order={order} />
+      <AlertBadges order={order} />
     </span>
   );
 }

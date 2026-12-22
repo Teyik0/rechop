@@ -20,6 +20,7 @@ import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
 import type { Holder } from "./holds";
 import { shippingAt, shownShipping, withParcels } from "./shipping";
+import { confirmationGivenUp, shippingGivenUp } from "./unsent";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -59,15 +60,18 @@ const findOptions = {
     organizationId: false as const,
     paymentAccountId: false as const,
     stripeCouponId: false as const,
+    confirmedEmailAt: false as const,
   },
-  extras: { shipping: shownShipping },
+  extras: { shipping: shownShipping, notEmailed: confirmationGivenUp },
   with: {
     fulfillments: {
       columns: {
         orderId: false as const,
         locationId: false as const,
         organizationId: false as const,
+        shippedEmailAt: false as const,
       },
+      extras: { notEmailed: shippingGivenUp },
       with: {
         location: { columns: { id: true as const, name: true as const } },
       },
@@ -116,12 +120,15 @@ export const forShopper = ({
   disputed,
   fulfillments,
   lostAmount,
+  notEmailed,
   stripePaymentIntentId,
   stripeSessionId,
   ...order
 }: OrderModel.orderResult): OrderModel.shopperOrder => ({
   ...order,
-  fulfillments: fulfillments.map(({ location, ...parcel }) => parcel),
+  fulfillments: fulfillments.map(
+    ({ location, notEmailed: unsent, ...parcel }) => parcel,
+  ),
 });
 
 export async function lastAddress(tx: Tx, held: Holder) {

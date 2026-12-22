@@ -2,7 +2,17 @@ export const COMPROMISED_PASSWORD = "compromised-password-42";
 
 export const UNREACHABLE_DOMAIN = "unreachable.example.com";
 
-export const sentEmails: { to: string[]; subject: string; html: string }[] = [];
+export const sentEmails: {
+  html: string;
+  key: string | null;
+  reply_to?: string;
+  subject: string;
+  to: string | string[];
+}[] = [];
+
+export const unreachable = new Set<string>();
+
+const acceptedKeys = new Map<string, { body: string; id: string }>();
 
 const sha1 = (text: string) =>
   new Bun.CryptoHasher("sha1").update(text).digest("hex").toUpperCase();
@@ -20,12 +30,28 @@ globalThis.fetch = Object.assign(
       );
     }
     if (url.host === "api.resend.com" && url.pathname === "/emails") {
-      const sent = JSON.parse(String(init?.body));
-      if (sent.to[0].endsWith(`@${UNREACHABLE_DOMAIN}`)) {
+      const body = String(init?.body);
+      const sent = JSON.parse(body);
+      const key = new Headers(init?.headers).get("idempotency-key");
+      const [to] = [sent.to].flat();
+      if (to.endsWith(`@${UNREACHABLE_DOMAIN}`) || unreachable.has(to)) {
         return Response.json({ message: "Down" }, { status: 500 });
       }
-      sentEmails.push(sent);
-      return Response.json({ id: crypto.randomUUID() });
+      const accepted = key ? acceptedKeys.get(key) : undefined;
+      if (accepted) {
+        return accepted.body === body
+          ? Response.json({ id: accepted.id })
+          : Response.json(
+              { name: "invalid_idempotent_request", message: "Key used" },
+              { status: 409 },
+            );
+      }
+      const id = crypto.randomUUID();
+      if (key) {
+        acceptedKeys.set(key, { body, id });
+      }
+      sentEmails.push({ ...sent, key });
+      return Response.json({ id });
     }
     return await realFetch(input, init);
   },

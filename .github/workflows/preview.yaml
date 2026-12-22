@@ -132,6 +132,14 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun run db:migrate
 
+      # The preview sends no email for production's orders: its sweep would, at each start.
+      - name: Count the copied orders as emailed
+        run: |
+          psql "$PR_DATABASE_URL" --set=ON_ERROR_STOP=1 --single-transaction <<'SQL'
+          update "Order" set "confirmedEmailAt" = "paidAt" where "paidAt" is not null and "confirmedEmailAt" is null;
+          update "Fulfillment" set "shippedEmailAt" = "shippedAt" where "shippedAt" is not null and "shippedEmailAt" is null;
+          SQL
+
       # Copied from production, whose secret encrypts them: the preview creates its own.
       - name: Drop the token signing keys
         run: psql "$PR_DATABASE_URL" --command='delete from jwks'

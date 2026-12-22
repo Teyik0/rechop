@@ -2,13 +2,14 @@ import { rm } from "node:fs/promises";
 
 import { repeatPurgesNow } from "@rechop/server/lib/cdn";
 import { db } from "@rechop/server/lib/db";
-import { env } from "@rechop/server/lib/env";
+import { deployed, env } from "@rechop/server/lib/env";
 import { flushLogs } from "@rechop/server/lib/observability/evlog";
 import {
   instrumentation,
   stopTelemetry,
 } from "@rechop/server/lib/observability/telemetry";
 import { aiRouter } from "@rechop/server/modules/mcp";
+import { startSweeps } from "@rechop/server/modules/orders/sweep";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
@@ -55,6 +56,10 @@ export const app = new Elysia({
 console.log(
   `🦊 Elysia is running at ${env.SOCKET_PATH ?? `${app.server?.hostname}:${app.server?.port}`}`,
 );
+
+if (deployed) {
+  startSweeps();
+}
 
 process.once("SIGTERM", async () => {
   if (env.SOCKET_PATH) {

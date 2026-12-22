@@ -1,0 +1,397 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { deployment } from "@rechop/server/lib/env";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { STALE_BATCH } from "@rechop/server/modules/orders/constants";
+import {
+  rereadPayments,
+  sweepOrders,
+} from "@rechop/server/modules/orders/sweep";
+import { storeRouter } from "@rechop/server/modules/stores";
+import { eq, inArray } from "drizzle-orm";
+
+import {
+  fulfillmentTable,
+  orderTable,
+  paymentAccountTable,
+} from "../../drizzle/schema";
+import { testDb } from "../setup";
+import { sentEmails, unreachable } from "../utils/auth-services";
+import { foreignProduct } from "../utils/foreign";
+import {
+  createMember,
+  createMerchantOrder,
+  createSessionCookie,
+  createTestOrder,
+  createTestUser,
+  expectDefined,
+  expectNoDrift,
+  mockStripe,
+  payOrder,
+  refundEvent,
+  sessionEvent,
+  sessionOf,
+} from "../utils/helper";
+import { advance, openShop, SHIPPED } from "../utils/parcels";
+
+const HOUR = 3_600_000;
+
+const cookie = await createSessionCookie(testDb);
+const { orders } = treaty(ordersRouter, { headers: { cookie } });
+const { stores } = treaty(storeRouter, { headers: { cookie } });
+
+describe("Order sweep", () => {
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+
+  beforeAll(async () => {
+    stripe = await mockStripe();
+  });
+
+  afterAll(() => {
+    stripe.restore();
+  });
+
+  const read = async (id: string) => {
+    const { data, error } = await orders({ id }).get();
+    expect(error).toBeNull();
+    expectDefined(data);
+    return data;
+  };
+
+  const ago = (hours: number) => new Date(Date.now() - hours * HOUR);
+
+  const setOrder = (
+    id: string,
+    values: Partial<typeof orderTable.$inferInsert>,
+  ) => testDb.db.update(orderTable).set(values).where(eq(orderTable.id, id));
+
+  const confirmationsOf = (id: string) =>
+    sentEmails.filter(
+      ({ key }) => key === `${deployment}/order-confirmed/${id}`,
+    );
+
+  const shipmentsOf = (parcelId: string) =>
+    sentEmails.filter(
+      ({ key }) => key === `${deployment}/order-shipped/${parcelId}`,
+    );
+
+  const paidUnheard = async (order: { id: string; totalAmount: number }) => {
+    const session = await sessionOf(testDb, order.id);
+    stripe.statuses.set(session, "complete");
+    stripe.amounts.set(session, order.totalAmount);
+    stripe.paymentIntents.set(session, `pi_${order.id}`);
+    await setOrder(order.id, { expiresAt: ago(1) });
+  };
+
+  const placed = async (status: "PAID" | "PENDING" = "PENDING") =>
+    await createTestOrder(testDb, await createTestUser(testDb), status);
+
+  test.serial(
+    "pays an order whose event was lost, and emails its buyer once",
+    async () => {
+      const shop = await openShop();
+      const pepper = await shop.stockAt({ near: 3 });
+      const order = await shop.place(
+        [{ variantId: pepper.id, quantity: 1 }],
+        false,
+      );
+      expect(order.status).toBe("PENDING");
+      await paidUnheard(order);
+      await Promise.all([sweepOrders(), sweepOrders()]);
+      expect(await read(order.id)).toMatchObject({
+        status: "PAID",
+        stripePaymentIntentId: `pi_${order.id}`,
+        notEmailed: false,
+      });
+      await payOrder(order);
+      await setOrder(order.id, { paidAt: ago(1) });
+      await sweepOrders();
+      expect(confirmationsOf(order.id)).toHaveLength(1);
+      await expectNoDrift(testDb);
+    },
+  );
+
+  test.serial(
+    "cancels an order whose session expired, and leaves one not expired yet",
+    async () => {
+      const [lapsed, live] = await Promise.all([placed(), placed()]);
+      const session = await sessionOf(testDb, lapsed.id);
+      stripe.statuses.set(session, "expired");
+      await setOrder(lapsed.id, { expiresAt: ago(1) });
+      await sweepOrders();
+      expect((await read(lapsed.id)).status).toBe("CANCELLED");
+      expect((await read(live.id)).status).toBe("PENDING");
+      expect(confirmationsOf(lapsed.id)).toEqual([]);
+    },
+  );
+
+  test.serial(
+    "reaches an order behind a full batch Stripe cannot answer for",
+    async () => {
+      const stuck = await Promise.all(
+        Array.from({ length: STALE_BATCH }, () => placed()),
+      );
+      for (const { stripeSessionId } of stuck) {
+        stripe.unreadable.add(stripeSessionId);
+      }
+      await testDb.db
+        .update(orderTable)
+        .set({ expiresAt: ago(1) })
+        .where(
+          inArray(
+            orderTable.id,
+            stuck.map(({ id }) => id),
+          ),
+        );
+      const last = await placed();
+      await paidUnheard(last);
+      await sweepOrders();
+      expect((await read(last.id)).status).toBe("PAID");
+      for (const { stripeSessionId } of stuck) {
+        stripe.unreadable.delete(stripeSessionId);
+        stripe.statuses.set(stripeSessionId, "expired");
+      }
+      await sweepOrders();
+      const left = await Promise.all(stuck.map(({ id }) => read(id)));
+      expect(new Set(left.map(({ status }) => status))).toEqual(
+        new Set(["CANCELLED"]),
+      );
+    },
+  );
+
+  test.serial(
+    "sweeps every merchant, a disconnected one too, without asking Stripe for it",
+    async () => {
+      const merchant = await foreignProduct();
+      const gone = await createMerchantOrder(testDb, {
+        organizationId: merchant.organizationId,
+        userId: await createTestUser(testDb),
+        variantId: merchant.variantId,
+      });
+      stripe.unreadable.add(gone.stripeSessionId);
+      await setOrder(gone.id, { expiresAt: ago(1) });
+      await testDb.db
+        .update(paymentAccountTable)
+        .set({ status: "DISCONNECTED" })
+        .where(eq(paymentAccountTable.id, gone.paymentAccountId));
+      const other = await placed();
+      await paidUnheard(other);
+      await sweepOrders();
+      const { data } = await treaty(ordersRouter, {
+        headers: { cookie: merchant.cookie },
+      })
+        .orders({ id: gone.id })
+        .get();
+      expect(data?.status).toBe("CANCELLED");
+      expect((await read(other.id)).status).toBe("PAID");
+    },
+  );
+
+  test.serial(
+    "sends a confirmation that failed again, once, with the reply address of the store",
+    async () => {
+      const shop = await openShop();
+      const { error } = await stores({ storeId: shop.store.id }).patch(
+        { contactEmail: "bonjour@boutique.example" },
+        { headers: { "x-version": shop.store.version } },
+      );
+      expect(error).toBeNull();
+      const pepper = await shop.stockAt({ near: 3 });
+      const order = await shop.place(
+        [{ variantId: pepper.id, quantity: 1 }],
+        false,
+      );
+      const { email } = order.customer;
+      unreachable.add(email);
+      await payOrder(order);
+      await setOrder(order.id, { paidAt: ago(1) });
+      await sweepOrders();
+      expect(confirmationsOf(order.id)).toEqual([]);
+      expect(await read(order.id)).toMatchObject({
+        status: "PAID",
+        notEmailed: false,
+      });
+      unreachable.delete(email);
+      await Promise.all([sweepOrders(), sweepOrders()]);
+      await sweepOrders();
+      const [sent, ...more] = confirmationsOf(order.id);
+      expect(more).toEqual([]);
+      expect(sent).toMatchObject({
+        reply_to: "bonjour@boutique.example",
+        to: email,
+      });
+      expect(sent?.html).toContain("mailto:bonjour@boutique.example");
+    },
+  );
+
+  test.serial(
+    "counts an email Resend already took with another content as sent",
+    async () => {
+      const order = await placed();
+      await payOrder(order);
+      expect(confirmationsOf(order.id)).toHaveLength(1);
+      await setOrder(order.id, {
+        confirmedEmailAt: null,
+        paidAt: ago(1),
+        shippingAmount: 501,
+      });
+      await sweepOrders();
+      expect(confirmationsOf(order.id)).toHaveLength(1);
+      await setOrder(order.id, { paidAt: ago(30) });
+      expect((await read(order.id)).notEmailed).toBe(false);
+    },
+  );
+
+  test.serial(
+    "confirms no order refunded or cancelled before its email",
+    async () => {
+      const [refunded, cancelled, refundedUnheard] = await Promise.all([
+        placed(),
+        placed(),
+        placed(),
+      ]);
+      const buyers = [refunded, cancelled, refundedUnheard];
+      unreachable.add(refunded.buyerEmail);
+      await payOrder(refunded);
+      unreachable.delete(refunded.buyerEmail);
+      await setOrder(refunded.id, { paidAt: ago(1) });
+      expect((await refundEvent(refunded, `pi_${refunded.id}`)).status).toBe(
+        200,
+      );
+      await sessionEvent("checkout.session.expired", cancelled);
+      stripe.refunds.set(`pi_${refundedUnheard.id}`, [
+        { amount: refundedUnheard.totalAmount, status: "succeeded" },
+      ]);
+      await paidUnheard(refundedUnheard);
+      await sweepOrders();
+      const states = await Promise.all(buyers.map(({ id }) => read(id)));
+      expect(states.map(({ status }) => status)).toEqual([
+        "REFUNDED",
+        "CANCELLED",
+        "REFUNDED",
+      ]);
+      expect(buyers.flatMap(({ id }) => confirmationsOf(id))).toEqual([]);
+      await expectNoDrift(testDb);
+    },
+  );
+
+  test.serial(
+    "gives an email up after 23 hours and says so on the order",
+    async () => {
+      const order = await placed("PAID");
+      await setOrder(order.id, { paidAt: ago(24) });
+      await sweepOrders();
+      expect(confirmationsOf(order.id)).toEqual([]);
+      expect(await read(order.id)).toMatchObject({
+        notEmailed: true,
+        customer: { email: order.buyerEmail },
+        fulfillments: [{ notEmailed: false }],
+      });
+    },
+  );
+
+  test.serial(
+    "sends the email of a shipped parcel again, once, then gives it up",
+    async () => {
+      const [order, late] = await Promise.all([placed("PAID"), placed("PAID")]);
+      const ship = async ({ id, fulfillmentId, buyerEmail }: typeof order) => {
+        unreachable.add(buyerEmail);
+        await advance({ id }, fulfillmentId, { status: "PREPARED" });
+        const { error } = await advance({ id }, fulfillmentId, SHIPPED);
+        expect(error).toBeNull();
+        unreachable.delete(buyerEmail);
+        expect(shipmentsOf(fulfillmentId)).toEqual([]);
+      };
+      const shippedAt = (id: string, at: Date) =>
+        testDb.db
+          .update(fulfillmentTable)
+          .set({ shippedAt: at })
+          .where(eq(fulfillmentTable.id, id));
+      await ship(order);
+      await ship(late);
+      await shippedAt(order.fulfillmentId, ago(1));
+      await shippedAt(late.fulfillmentId, ago(24));
+      await sweepOrders();
+      await sweepOrders();
+      const [sent, ...more] = shipmentsOf(order.fulfillmentId);
+      expect(more).toEqual([]);
+      expect(sent?.html).toContain(SHIPPED.trackingNumber);
+      expect(shipmentsOf(late.fulfillmentId)).toEqual([]);
+      expect((await read(order.id)).fulfillments).toMatchObject([
+        { notEmailed: false },
+      ]);
+      expect((await read(late.id)).fulfillments).toMatchObject([
+        { notEmailed: true },
+      ]);
+    },
+  );
+
+  test.serial(
+    "an email marked as sent while a refund is read only makes it read again",
+    async () => {
+      const order = await placed();
+      unreachable.add(order.buyerEmail);
+      await payOrder(order);
+      unreachable.delete(order.buyerEmail);
+      await setOrder(order.id, { paidAt: ago(1) });
+      const paymentIntentId = `pi_${order.id}`;
+      stripe.refunds.set(paymentIntentId, [
+        { amount: 100, status: "succeeded" },
+      ]);
+      stripe.afterListRefunds.set(paymentIntentId, sweepOrders);
+      stripe.movedPayments.set(`acct_test_${testDb.shopOrganizationId}`, [
+        paymentIntentId,
+      ]);
+      await rereadPayments();
+      expect(confirmationsOf(order.id)).toHaveLength(1);
+      expect(await read(order.id)).toMatchObject({
+        status: "PAID",
+        refundedAmount: 100,
+      });
+    },
+  );
+
+  test.serial(
+    "reads the refunds of the last days again, whatever fails for another merchant or payment",
+    async () => {
+      const [down, disconnected] = await Promise.all([
+        createMember(testDb),
+        createMember(testDb),
+      ]);
+      await testDb.db.insert(paymentAccountTable).values(
+        [down, disconnected].map(({ organizationId }, index) => ({
+          id: Bun.randomUUIDv7(),
+          organizationId,
+          stripeAccountId: `acct_test_${organizationId}`,
+          status: index ? ("DISCONNECTED" as const) : ("ACTIVE" as const),
+        })),
+      );
+      stripe.unreadable.add(`acct_test_${down.organizationId}`);
+      const order = await placed();
+      await payOrder(order);
+      const broken = `pi_${crypto.randomUUID()}`;
+      stripe.refunds.set(`pi_${order.id}`, [
+        { amount: order.totalAmount, status: "succeeded" },
+      ]);
+      stripe.movedPayments.set(`acct_test_${testDb.shopOrganizationId}`, [
+        broken,
+        `pi_${order.id}`,
+      ]);
+      stripe.listEvents.mockClear();
+      await rereadPayments();
+      expect(await read(order.id)).toMatchObject({
+        status: "REFUNDED",
+        refundedAmount: order.totalAmount,
+      });
+      const accounts = stripe.listEvents.mock.calls.map(
+        ([, options]) => options?.stripeAccount,
+      );
+      expect(accounts).toContain(`acct_test_${down.organizationId}`);
+      expect(accounts).not.toContain(
+        `acct_test_${disconnected.organizationId}`,
+      );
+      await expectNoDrift(testDb);
+    },
+  );
+});

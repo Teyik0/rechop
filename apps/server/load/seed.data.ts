@@ -892,6 +892,7 @@ function lifecycle() {
       createdAt,
       expiresAt: new Date(createdAt.getTime() + 35 * 60_000),
       paidAt: at(paid ? Math.min(0.002, ageDays) : undefined),
+      confirmedEmailAt: at(paid ? Math.min(0.002, ageDays) : undefined),
       closedAt: at(CLOSED_AFTER[status]),
     },
     parcel: {
@@ -901,6 +902,7 @@ function lifecycle() {
         reached("PREPARED", "SHIPPED", "DELIVERED") ? 1 : undefined,
       ),
       shippedAt,
+      shippedEmailAt: shippedAt,
       deliveredAt: at(reached("DELIVERED") ? 4 : undefined),
       trackingNumber:
         shippedAt && `LP${Math.round(shippedAt.getTime()).toString(36)}FR`,

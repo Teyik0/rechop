@@ -81,7 +81,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    - Google OAuth: the redirect `https://dashboard.<domain>/api/auth/callback/google`
    - Stripe: a Connect webhook endpoint ("connected accounts" events) at `https://dashboard.<domain>/api/stripe/webhook` with the events of `CONNECT_EVENTS` (`apps/server/src/modules/payments/constants.ts`) and `STRIPE_API_VERSION`, then its signing secret as `STRIPE_CONNECT_WEBHOOK_SECRET` in the `Production` environment: the API does not start without it
    - Google Maps browser key: the shop domains
-   - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then `from` in `auth.plugin.tsx` and `orders/service.ts`
+   - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then the address of `sender` in `apps/server/src/lib/brand.ts`
    - Passkeys are tied to the domain: accounts that have one must add it again
 
 6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall. To run the setup again, or when the tunnel is down, open it there for your address alone, then close it; the provider's web console works without it.
@@ -128,6 +128,7 @@ After a real loss, give `RESTORE_URL` a new empty database of the Neon project, 
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
+- **A lost Stripe event or order email catches up by itself.** The API settles the expired orders and sends the missing emails again every hour, and reads the refunds and disputes of the last days once a day; it also does both when it starts, so restarting it runs them at once. A failure is logged as `Sweep failed`.
 - **`app.<domain>` and `shop.<domain>` are the former addresses.** Cloudflare redirects them, path and query kept, to `dashboard.<domain>` and `spice-world.<domain>`, and `www.<domain>` to `<domain>` (`rechop-moved-hosts` in `sst.config.ts`). Stripe and the MCP clients need the new address: Stripe follows no redirect, and a token is only valid for the address it was issued for.
 - **The landing's film is on R2**, in the bucket `rechop-media` served by `media.<domain>`: Cloudflare's terms want videos on its own storage, not passed through its cache from this server. Browsers keep a file for a year, so a new film gets a new name, then `FILMS` in `apps/landing/src/lib/site.ts` changes:
 

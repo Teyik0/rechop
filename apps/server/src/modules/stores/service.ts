@@ -60,7 +60,7 @@ import {
   removeSites,
 } from "./helpers/site-writes";
 import { proofOf } from "./helpers/sites";
-import { writeStore } from "./helpers/writes";
+import { contactOf, writeStore } from "./helpers/writes";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -103,6 +103,7 @@ export const storeService = {
     organizationId,
     storeId,
     name,
+    contactEmail,
     defaultLocale,
     locales = {},
     prices,
@@ -189,6 +190,8 @@ export const storeService = {
             rates.replaced.length + rates.written.length > 0 ||
             sold !== store.currency;
 
+          const replyTo = contactOf(store, contactEmail);
+
           await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
           await dropRates(tx, storeId, rates.replaced);
           await writeStore(
@@ -196,12 +199,15 @@ export const storeService = {
             storeId,
             {
               name: name ?? store.name,
+              contactEmail: replyTo,
               priceListId,
               currency: sold,
               assortment: mode,
               stockPoolId: pool,
             },
-            changed || sitePlan.claimed.length + sitePlan.dropped.length > 0,
+            changed ||
+              replyTo !== store.contactEmail ||
+              sitePlan.claimed.length + sitePlan.dropped.length > 0,
           );
           await addRates(tx, storeId, sold, rates.written);
           await removeSites(tx, storeId, sitePlan.dropped);

@@ -30,6 +30,7 @@ import {
   customerName,
   formatCount,
   formatDateTime,
+  formatList,
   formatPrice,
 } from "../../../../lib/format";
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
@@ -41,6 +42,7 @@ import {
   paidLate,
   refundDue,
   ShippingState,
+  unsentEmails,
 } from "./order-status";
 import { ShippingAddress } from "./shipping-address";
 import { useOrder } from "./use-order";
@@ -51,6 +53,7 @@ export function OrderView({ initial }: { initial: Order }) {
   const { advance, order, pending, refused, setOrder, startTransition } =
     useOrder(initial);
   const next = OrderModel.NEXT_STATUSES[order.status];
+  const unsent = unsentEmails(order);
 
   const updateStatus = (
     status: OrderModel.updateStatusBody["status"],
@@ -163,6 +166,12 @@ export function OrderView({ initial }: { initial: Order }) {
                   {order.customer.email}
                 </a>
               </Copyable>
+              {unsent.length ? (
+                <p className="text-warning mt-1 text-xs text-pretty">
+                  Not emailed: {formatList(unsent)}. Sending it failed for a
+                  day, so write to them at this address.
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 

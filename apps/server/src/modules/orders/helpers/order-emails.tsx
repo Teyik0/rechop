@@ -8,56 +8,59 @@ import OrderConfirmed, {
 } from "@rechop/emails/src/order-confirmed";
 import OrderShipped, { shippedSubject } from "@rechop/emails/src/order-shipped";
 import { sender } from "@rechop/server/lib/brand";
-import type { Tx } from "@rechop/server/lib/db";
-import { env } from "@rechop/server/lib/env";
-import { eq } from "drizzle-orm";
+import { deployment, env } from "@rechop/server/lib/env";
 import { log } from "evlog";
 import type { ReactNode } from "react";
 import { Resend } from "resend";
 
-import { storeTable } from "../../../../drizzle/schema";
 import type * as OrderModel from "../model";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-export const readStoreName = async (tx: Tx, storeId: string) => {
-  const [store] = await tx
-    .select({ name: storeTable.name })
-    .from(storeTable)
-    .where(eq(storeTable.id, storeId));
-  return store?.name;
-};
+export interface Sender {
+  name: string;
+  replyTo: string | null;
+}
 
-const brandOf = (order: OrderModel.orderResult, storeName: string): Brand => ({
+const ALREADY_SENT = "invalid_idempotent_request";
+
+const brandOf = (
+  order: OrderModel.orderResult,
+  { name, replyTo }: Sender,
+): Brand => ({
+  contactEmail: replyTo,
   language: languageOf(order.locale),
-  name: storeBrandName(storeName),
+  name: storeBrandName(name),
 });
 
 async function send(
   order: OrderModel.orderResult,
-  { name }: Brand,
+  { contactEmail, name }: Brand,
+  key: string,
   email: { react: ReactNode; subject: string },
 ) {
-  try {
-    const { error } = await resend.emails.send({
+  const { error } = await resend.emails.send(
+    {
       from: sender(name),
       to: order.customer.email,
+      replyTo: contactEmail ?? undefined,
       ...email,
-    });
-    if (error) {
-      throw error;
-    }
-  } catch (error) {
-    log.error({ message: "Order email not sent", id: order.id, error });
+    },
+    { idempotencyKey: `${deployment}/${key}` },
+  );
+  if (error && error.name !== ALREADY_SENT) {
+    log.error({ message: "Order email not sent", id: order.id, key, error });
+    return false;
   }
+  return true;
 }
 
 export async function sendConfirmed(
   order: OrderModel.orderResult,
-  storeName: string,
+  from: Sender,
 ) {
-  const brand = brandOf(order, storeName);
-  await send(order, brand, {
+  const brand = brandOf(order, from);
+  return await send(order, brand, `order-confirmed/${order.id}`, {
     subject: confirmedSubject({ brand, order: order.number }),
     react: (
       <OrderConfirmed
@@ -81,23 +84,23 @@ export async function sendConfirmed(
 export async function sendShipped(
   order: OrderModel.orderResult,
   fulfillmentId: string,
-  storeName: string,
+  from: Sender,
 ) {
   const { fulfillments, number } = order;
   const index = fulfillments.findIndex(({ id }) => id === fulfillmentId);
   const parcel = fulfillments[index];
   if (!parcel) {
-    return;
+    return false;
   }
   const shipped = {
-    brand: brandOf(order, storeName),
+    brand: brandOf(order, from),
     items: parcel.items,
     order: number,
     parcel: index + 1,
     parcels: fulfillments.length,
     trackingNumber: parcel.trackingNumber ?? "",
   };
-  await send(order, shipped.brand, {
+  return await send(order, shipped.brand, `order-shipped/${fulfillmentId}`, {
     subject: shippedSubject(shipped),
     react: <OrderShipped {...shipped} />,
   });

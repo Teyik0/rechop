@@ -20,6 +20,7 @@ or {
       `refundedAmount`,
       `disputed`,
       `lostAmount`,
+      `confirmedEmailAt`,
       `updatedAt`
     },
     register_diagnostic(span=$member, message="Order snapshot column: written once at checkout, never updated")

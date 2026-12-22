@@ -6,6 +6,8 @@ import type * as OrderModel from "./model";
 export const FIRST_ORDER_NUMBER = 1001;
 export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
 export const STALE_BATCH = 20;
+export const RESEND_HOURS = 23;
+export const MONEY_EVENTS_DAYS = 4;
 export const APPLICATION_FEE_BPS = 200;
 export const CARD_MINIMUM = 100;
 export const MAX_QUANTITY = 10_000;

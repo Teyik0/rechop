@@ -289,6 +289,51 @@ describe.concurrent("Stores", () => {
     ).toBe(false);
   });
 
+  test("keeps the address the store's customers reply to, without purging its pages", async () => {
+    const store = await createStore();
+    expect(store.contactEmail).toBeNull();
+    const patch = (contactEmail: string | null, version: number) =>
+      stores({ storeId: store.id }).patch(
+        { contactEmail },
+        { headers: { "x-version": version } },
+      );
+    const address = "hello@shop.example.com";
+
+    const { result, stale, gone, hosts } = await recordPurges(() =>
+      patch(address, store.version),
+    );
+    expect(result.error).toBeNull();
+    expectDefined(result.data);
+    expect(result.data).toEqual({
+      ...store,
+      contactEmail: address,
+      updatedAt: result.data.updatedAt,
+      version: store.version + 1,
+    });
+    expect([...stale, ...gone, ...hosts]).toEqual([]);
+
+    const same = await patch(address, result.data.version);
+    expect(same.data).toEqual(result.data);
+
+    const late = await patch(null, store.version);
+    expect(late.error).toMatchObject({
+      status: 409,
+      value: { code: "VERSION_CONFLICT" },
+    });
+
+    const refused = await Promise.all(
+      ["hello", "a@b", "a@b.c", "Shop <a@b.com>", "a@b.com, c@d.com", ""].map(
+        (wrong) => patch(wrong, result.data.version),
+      ),
+    );
+    expect(refused.map(({ status }) => status)).toEqual(refused.map(() => 422));
+
+    const removed = await patch(null, result.data.version);
+    expect(removed.data?.contactEmail).toBeNull();
+    const { data: read } = await stores({ storeId: store.id }).get();
+    expect(read).toEqual(removed.data);
+  });
+
   test("purges the store pages, and drops a language it stops serving", async () => {
     const store = await createStore({ served: [LOCALE, ENGLISH] });
     const [host] = store.domains;
