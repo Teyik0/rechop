@@ -15,6 +15,8 @@ export const PREVIEW_MARK = "-pr-";
 
 export const MAX_STORE_NAME = 100;
 
+export const MAX_STORES = 50;
+
 export const HOST_TTL_MS = 30_000;
 
 export const MAX_STORE_SITES = 10;

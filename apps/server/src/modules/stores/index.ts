@@ -50,9 +50,24 @@ const adminRouter = new Elysia({
       member: true,
       body: StoreModel.postBody,
       response: { 201: StoreModel.storeResult },
+      mcp: {
+        name: "create_store",
+        description:
+          'Create a store, which only an owner can do. handle is its unique name across the platform (lowercase letters, digits and inner hyphens): it can never be changed, so have the user confirm it. locales are the live languages it serves (list_languages), defaultLocale one of them. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } starts from a copy of them; omitted, it has no prices and sells nothing until its variants are priced. assortment: ALL (default) sells every priced product, SELECTED only the ones added with update_store. It sells from the first stock pool unless stockPoolId names another (list_stock_pools), and nothing until it ships to a country: shipping: [{ country, amount }], with amount in the smallest unit of its currency. Example: { name: "Épices Suisse", handle: "epices-suisse", locales: ["fr"], defaultLocale: "fr", currency: "CHF" }.',
+      },
     },
-    async ({ body, organizationId }) =>
-      await storeService.post({ ...body, organizationId }),
+    async ({ body, invalidate, organizationId, role }) => {
+      const outcome = await storeService.post({
+        ...body,
+        organizationId,
+        role,
+      });
+      if (!(outcome instanceof Error)) {
+        invalidate("/stores");
+        invalidate("/stock-pools");
+      }
+      return outcome;
+    },
   )
   .get(
     "/:storeId",

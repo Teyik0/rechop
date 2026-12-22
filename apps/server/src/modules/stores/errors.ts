@@ -2,7 +2,7 @@ import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
 import type { languageCode } from "../locales/model";
-import { MAX_STORE_SITES } from "./constants";
+import { MAX_STORE_SITES, MAX_STORES } from "./constants";
 import type * as StoreModel from "./model";
 import type { country } from "./model";
 
@@ -14,6 +14,18 @@ export class StoreNotFound extends HTTPError.id(
   "Not Found",
 ) {
   override readonly detail = "This store does not exist";
+}
+
+export class StoreOwnerRequired extends HTTPError.id(
+  "STORE_OWNER_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail = "Only an owner creates a store";
+}
+
+export class StoreLimit extends HTTPError.id("STORE_LIMIT", "Conflict") {
+  static readonly constraints = ["23514:Store_limit_check"];
+  override readonly detail = `An organization has at most ${MAX_STORES} stores`;
 }
 
 export class StoreHandleTaken extends HTTPError.id(

@@ -1,0 +1,468 @@
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import type * as LocationModel from "@rechop/server/modules/locations/model";
+import { CURRENCIES } from "@rechop/server/modules/price-lists/constants";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rechop/ui/components/alert-dialog";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@rechop/ui/components/card";
+import { Checkbox } from "@rechop/ui/components/checkbox";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@rechop/ui/components/field";
+import {
+  focusFirstError,
+  submitOnce,
+  useAppForm,
+} from "@rechop/ui/components/form";
+import { Link, useRouter } from "@teyik0/furin/link";
+import { useCallback, useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { AiFilled, useChatForm } from "../../../../../components/chat";
+import { StoreNameFields } from "../../../../../components/store-name-fields";
+import { toastProblem } from "../../../../../components/toaster";
+import { api } from "../../../../../lib/api";
+import { formatCount } from "../../../../../lib/format";
+import { languageName, useLocales } from "../../../../../lib/locales";
+import { usePriceLists } from "../../../../../lib/prices";
+import { useStores } from "../../../../../lib/stores";
+import { UnsavedBar } from "../../../products/components/product-editor";
+import type { StoreForm } from "./store-chat-form";
+import { filledStore, storeFormSchema, storeFormTool } from "./store-chat-form";
+import type { SavedStore, StoreFields } from "./store-draft";
+import {
+  losses,
+  priceHint,
+  priceKey,
+  priceOptions,
+  pricesOfKey,
+  startingPrices,
+  storeEdits,
+} from "./store-draft";
+
+const CURRENCY_ITEMS = CURRENCIES.map((code) => ({ label: code, value: code }));
+
+const ASSORTMENT_ITEMS = [
+  { label: "Every product it prices", value: "ALL" },
+  { label: "Only the products I add", value: "SELECTED" },
+];
+
+const ASSORTMENT_HINTS = {
+  ALL: "New products included. Remove some from it on Products.",
+  SELECTED: "It sells nothing until you add products to it on Products.",
+};
+
+const inOrder = (codes: languageCode[], live: languageCode[]) =>
+  live.filter((code) => codes.includes(code));
+
+const fieldsOf = (store: SavedStore, live: languageCode[]): StoreFields => ({
+  name: store.name,
+  handle: store.handle,
+  currency: store.currency,
+  locales: inOrder(
+    store.locales.map(({ code }) => code),
+    live,
+  ),
+  defaultLocale: store.locales.find(({ isDefault }) => isDefault)?.code ?? "en",
+  prices: null,
+  assortment: store.assortment,
+  stockPoolId: store.stockPoolId,
+});
+
+function StoreFacts({ store }: { store: SavedStore }) {
+  const countries = store.shipping.length;
+  const facts = [
+    ["Handle", store.handle],
+    ["Currency", store.currency],
+  ];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>About</CardTitle>
+        <CardDescription>
+          The handle is permanent. Ask the assistant to change the currency: it
+          empties the prices, and every shipping rate has to be set again.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
+          {facts.map(([term, value]) => (
+            <div className="contents" key={term}>
+              <dt className="text-muted-foreground">{term}</dt>
+              <dd className="break-all">{value}</dd>
+            </div>
+          ))}
+          <dt className="text-muted-foreground">Ships to</dt>
+          <dd>
+            <Link
+              className="underline underline-offset-4"
+              to="/settings/shipping"
+            >
+              {countries
+                ? `${formatCount(countries)} ${countries === 1 ? "country" : "countries"}`
+                : "Nowhere yet, add a rate"}
+            </Link>
+          </dd>
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function StoreEditor({
+  pools,
+  store: loaded,
+}: {
+  pools: LocationModel.stockPoolResult[];
+  store?: SavedStore;
+}) {
+  const { navigate, refresh } = useRouter();
+  const lists = usePriceLists();
+  const names = new Map(useStores().map(({ id, name }) => [id, name]));
+  const { locale, locales } = useLocales();
+  const live = locales.filter(({ enabled }) => enabled).map(({ code }) => code);
+  const liveCodes = live.join();
+  const [store, setStore] = useState(loaded);
+  const [asked, setAsked] = useState<StoreFields | null>(null);
+  const [saving, startSaving] = useTransition();
+  const [blank] = useState((): StoreFields => {
+    const currency = lists[0]?.currency ?? "EUR";
+    return {
+      name: "",
+      handle: "",
+      currency,
+      locales: live,
+      defaultLocale: locale,
+      prices: startingPrices(lists, currency),
+      assortment: "ALL",
+      stockPoolId: pools[0]?.id ?? "",
+    };
+  });
+
+  const form = useAppForm({
+    defaultValues: store ? fieldsOf(store, live) : blank,
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async ({ value }) => {
+      if (store && losses(store, storeEdits(store, value)).length) {
+        setAsked(value);
+        return;
+      }
+      await save(value);
+    },
+  });
+
+  const save = async (value: StoreFields) => {
+    if (!store) {
+      const { data, error } = await api.stores.post({
+        ...value,
+        prices: value.prices ?? {},
+      });
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      toast.success(`${data.name} created. Add its shipping rates next.`);
+      await navigate({ to: "/settings/stores", replace: true });
+      await refresh();
+      return;
+    }
+    const { data, error } = await api
+      .stores({ storeId: store.id })
+      .patch(storeEdits(store, value), {
+        headers: { "x-version": store.version },
+      });
+    if (error) {
+      toastProblem(error.value);
+      return;
+    }
+    setStore(data);
+    form.reset(fieldsOf(data, live));
+    toast.success("Store saved.");
+    await refresh();
+  };
+
+  const toForm = useCallback(
+    (fields: Partial<StoreForm>) => ({
+      ...filledStore(fields, form.state.values, {
+        lists,
+        live: liveCodes.split(",") as languageCode[],
+        store,
+      }),
+    }),
+    [form, lists, liveCodes, store],
+  );
+  const recap = useCallback(() => form.state.values, [form]);
+  const aiFilled = useChatForm(form, {
+    ...storeFormTool,
+    schema: storeFormSchema(Boolean(store)),
+    toForm,
+    recap,
+  });
+  const label = (text: string, field: keyof StoreFields) => (
+    <>
+      {text}
+      <AiFilled when={aiFilled.has(field)} />
+    </>
+  );
+
+  const serve = (code: languageCode, checked: boolean) => {
+    const served = inOrder(
+      checked
+        ? [...form.getFieldValue("locales"), code]
+        : form.getFieldValue("locales").filter((other) => other !== code),
+      live,
+    );
+    form.setFieldValue("locales", served);
+    const [first] = served;
+    if (first && !served.includes(form.getFieldValue("defaultLocale"))) {
+      form.setFieldValue("defaultLocale", first);
+    }
+  };
+
+  return (
+    <form
+      action={submitOnce(form)}
+      className="mx-auto grid w-full max-w-3xl gap-6 pb-20"
+      noValidate
+    >
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {store ? store.name : "New Store"}
+      </h1>
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(busy) => (
+          <fieldset className="contents" disabled={busy || saving}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Details</CardTitle>
+                <CardDescription>
+                  Customers read the name in the store and in its emails.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <StoreNameFields
+                    aiFilled={aiFilled}
+                    fields={{ name: "name", handle: "handle" }}
+                    form={form}
+                    placeholder="Épices Suisse"
+                    withHandle={!store}
+                  />
+                </FieldGroup>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Languages</CardTitle>
+                <CardDescription>
+                  Only live languages can be served. Add or translate one on{" "}
+                  <Link className="underline underline-offset-4" to="/settings">
+                    Organization
+                  </Link>
+                  .
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  <form.Field
+                    name="locales"
+                    validators={{
+                      onSubmit: ({ value }) =>
+                        value.length
+                          ? undefined
+                          : { message: "Pick at least one language." },
+                    }}
+                  >
+                    {({ state }) => (
+                      <Field data-invalid={!state.meta.isValid}>
+                        <FieldLabel>{label("Served in", "locales")}</FieldLabel>
+                        <div className="flex flex-wrap gap-x-5 gap-y-2">
+                          {live.map((code) => (
+                            <label
+                              className="flex items-center gap-2 text-sm"
+                              key={code}
+                            >
+                              <Checkbox
+                                checked={state.value.includes(code)}
+                                name="locales"
+                                onCheckedChange={(checked) =>
+                                  serve(code, checked)
+                                }
+                              />
+                              {languageName(code)}
+                            </label>
+                          ))}
+                        </div>
+                        <FieldError errors={state.meta.errors} />
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Subscribe selector={(state) => state.values.locales}>
+                    {(served) =>
+                      served.length > 1 ? (
+                        <form.AppField name="defaultLocale">
+                          {(field) => (
+                            <field.SelectField
+                              description="Shown first to a customer."
+                              items={served.map((code) => ({
+                                label: languageName(code),
+                                value: code,
+                              }))}
+                              label={label("Default language", "defaultLocale")}
+                            />
+                          )}
+                        </form.AppField>
+                      ) : null
+                    }
+                  </form.Subscribe>
+                </FieldGroup>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>What It Sells</CardTitle>
+                <CardDescription>
+                  Your stores share one catalog. Each has its own orders and
+                  carts.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FieldGroup>
+                  {store ? null : (
+                    <form.AppField name="currency">
+                      {(field) => (
+                        <field.SelectField
+                          items={CURRENCY_ITEMS}
+                          label={label("Currency", "currency")}
+                          onChange={(code) => {
+                            const currency = code as StoreFields["currency"];
+                            field.handleChange(currency);
+                            form.setFieldValue(
+                              "prices",
+                              startingPrices(lists, currency),
+                            );
+                          }}
+                        />
+                      )}
+                    </form.AppField>
+                  )}
+                  <form.Subscribe selector={(state) => state.values.currency}>
+                    {(currency) => (
+                      <form.AppField name="prices">
+                        {(field) => (
+                          <field.SelectField
+                            description={priceHint(field.state.value, store)}
+                            items={priceOptions({
+                              currency,
+                              lists,
+                              names,
+                              prices: field.state.value,
+                              store,
+                            })}
+                            label={label("Prices", "prices")}
+                            onChange={(key) =>
+                              field.handleChange(pricesOfKey(key))
+                            }
+                            value={priceKey(field.state.value)}
+                          />
+                        )}
+                      </form.AppField>
+                    )}
+                  </form.Subscribe>
+                  <form.AppField name="assortment">
+                    {(field) => (
+                      <field.SelectField
+                        description={ASSORTMENT_HINTS[field.state.value]}
+                        items={ASSORTMENT_ITEMS}
+                        label={label("Products", "assortment")}
+                      />
+                    )}
+                  </form.AppField>
+                  {pools.length > 1 ? (
+                    <form.AppField name="stockPoolId">
+                      {(field) => (
+                        <field.SelectField
+                          description="It sells what the locations of this pool hold."
+                          items={pools.map(({ id, name }) => ({
+                            label: name,
+                            value: id,
+                          }))}
+                          label={label("Stock pool", "stockPoolId")}
+                        />
+                      )}
+                    </form.AppField>
+                  ) : null}
+                </FieldGroup>
+              </CardContent>
+            </Card>
+
+            {store ? <StoreFacts store={store} /> : null}
+          </fieldset>
+        )}
+      </form.Subscribe>
+
+      <form.Subscribe selector={(state) => state.isDefaultValue}>
+        {(isDefault) =>
+          store && isDefault ? null : (
+            <UnsavedBar
+              creating={!store}
+              noun="Store"
+              onDiscard={isDefault ? undefined : () => form.reset()}
+            />
+          )
+        }
+      </form.Subscribe>
+
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setAsked(null);
+          }
+        }}
+        open={asked !== null}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save These Changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {store && asked
+                ? losses(store, storeEdits(store, asked)).join(" ")
+                : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (asked) {
+                  setAsked(null);
+                  startSaving(() => save(asked));
+                }
+              }}
+              variant="destructive"
+            >
+              Save Store
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </form>
+  );
+}

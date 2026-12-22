@@ -118,12 +118,17 @@ export function SelectField({
   items,
   label,
   labelEnd,
+  onChange,
   placeholder,
+  value: shown,
 }: Labels & {
   items: { label: string; value: string }[];
+  onChange?: (value: string) => void;
   placeholder?: string;
+  value?: string;
 }) {
   const field = useFieldContext<string>();
+  const selected = shown ?? field.state.value;
   return (
     <LabeledField description={description} label={label} labelEnd={labelEnd}>
       <DropdownMenu>
@@ -138,7 +143,7 @@ export function SelectField({
             />
           }
         >
-          {items.find(({ value }) => value === field.state.value)?.label ?? (
+          {items.find(({ value }) => value === selected)?.label ?? (
             <span className="text-muted-foreground">{placeholder}</span>
           )}
           <ChevronDownIcon className="text-muted-foreground" />
@@ -149,8 +154,8 @@ export function SelectField({
               {label}
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
-              onValueChange={(value: string) => field.handleChange(value)}
-              value={field.state.value}
+              onValueChange={onChange ?? field.handleChange}
+              value={selected}
             >
               {items.map(({ label: text, value }) => (
                 <DropdownMenuRadioItem
