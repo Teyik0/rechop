@@ -150,6 +150,19 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "spice-world-$STAGE.$DOMAIN"
 
+      # Production's accounts are not for the previews' test key: Spice World sells on a permanent test account, the others not at all.
+      - name: Take test payments
+        env:
+          ACCOUNT: ${{ vars.STRIPE_PREVIEW_ACCOUNT }}
+        run: |
+          test -n "$ACCOUNT" || { echo "::error::STRIPE_PREVIEW_ACCOUNT is missing in the Preview environment"; exit 1; }
+          psql "$PR_DATABASE_URL" --set=ON_ERROR_STOP=1 --single-transaction --set=account="$ACCOUNT" <<'SQL'
+          update "PaymentAccount" set "stripeAccountId" = 'acct_copy_' || "id", "status" = 'DISCONNECTED', "dueBy" = null;
+          insert into "PaymentAccount" ("id", "organizationId", "stripeAccountId", "status")
+          select gen_random_uuid(), "organizationId", :'account', 'ACTIVE' from "Store" where "handle" = 'spice-world'
+          on conflict ("organizationId") do update set "stripeAccountId" = excluded."stripeAccountId", "status" = excluded."status";
+          SQL
+
       # Its own Connect endpoint, so the preview gets the events of every merchant but acts only on its own sessions.
       - name: Open the Stripe webhook
         working-directory: apps/server
@@ -177,7 +190,6 @@ jobs:
           GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }} # browser key, restricted to the shop domains
           OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }} # same value as production, for the Google sign-in
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_CONNECT_WEBHOOK_SECRET: ${{ env.PR_STRIPE_CONNECT_WEBHOOK_SECRET }}
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
