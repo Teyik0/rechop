@@ -357,62 +357,71 @@ describe.concurrent("API keys", () => {
     expect((await listCustomers(key)).status).toBe(401);
   });
 
-  test("two deletes of one key: one deletes it, the other finds nothing", async () => {
-    const { cookie, id, key } = await createKey();
+  test.serial(
+    "two deletes of one key: one deletes it, the other finds nothing",
+    async () => {
+      const { cookie, id, key } = await createKey();
 
-    const replies = await race(
-      testDb,
-      apikeyTable,
-      id,
-      () => keys(cookie)({ id }).delete(),
-      () => keys(cookie)({ id }).delete(),
-    );
+      const replies = await race(
+        testDb,
+        apikeyTable,
+        id,
+        () => keys(cookie)({ id }).delete(),
+        () => keys(cookie)({ id }).delete(),
+      );
 
-    expect(replies.map(({ data }) => data).filter(Boolean)).toEqual([{ id }]);
-    expect(replies.map(({ error }) => error).filter(Boolean)).toMatchObject([
-      { status: 404, value: { code: "API_KEY_NOT_FOUND" } },
-    ]);
-    expect(await listKeys(cookie)).toEqual([]);
-    expect((await listCustomers(key)).status).toBe(401);
-  });
+      expect(replies.map(({ data }) => data).filter(Boolean)).toEqual([{ id }]);
+      expect(replies.map(({ error }) => error).filter(Boolean)).toMatchObject([
+        { status: 404, value: { code: "API_KEY_NOT_FOUND" } },
+      ]);
+      expect(await listKeys(cookie)).toEqual([]);
+      expect((await listCustomers(key)).status).toBe(401);
+    },
+  );
 
-  test("a roll then a delete of one key: both apply and no value of it works", async () => {
-    const { cookie, id, key } = await createKey();
+  test.serial(
+    "a roll then a delete of one key: both apply and no value of it works",
+    async () => {
+      const { cookie, id, key } = await createKey();
 
-    const [rolled, deleted] = await inTurn(
-      testDb,
-      apikeyTable,
-      id,
-      () => keys(cookie)({ id }).roll.post(),
-      () => keys(cookie)({ id }).delete(),
-    );
+      const [rolled, deleted] = await inTurn(
+        testDb,
+        apikeyTable,
+        id,
+        () => keys(cookie)({ id }).roll.post(),
+        () => keys(cookie)({ id }).delete(),
+      );
 
-    expect(rolled.data).toEqual({ id, key: expect.stringMatching(API_KEY) });
-    expect(deleted.data).toEqual({ id });
-    expect(await listKeys(cookie)).toEqual([]);
-    const after = await Promise.all(
-      [key, rolled.data?.key ?? ""].map(listCustomers),
-    );
-    expect(after.map(({ status }) => status)).toEqual([401, 401]);
-  });
+      expect(rolled.data).toEqual({ id, key: expect.stringMatching(API_KEY) });
+      expect(deleted.data).toEqual({ id });
+      expect(await listKeys(cookie)).toEqual([]);
+      const after = await Promise.all(
+        [key, rolled.data?.key ?? ""].map(listCustomers),
+      );
+      expect(after.map(({ status }) => status)).toEqual([401, 401]);
+    },
+  );
 
-  test("a delete then a roll of one key: the roll finds nothing to roll", async () => {
-    const { cookie, id, key } = await createKey();
+  test.serial(
+    "a delete then a roll of one key: the roll finds nothing to roll",
+    async () => {
+      const { cookie, id, key } = await createKey();
 
-    const [deleted, rolled] = await inTurn(
-      testDb,
-      apikeyTable,
-      id,
-      () => keys(cookie)({ id }).delete(),
-      () => keys(cookie)({ id }).roll.post(),
-    );
+      const [deleted, rolled] = await inTurn(
+        testDb,
+        apikeyTable,
+        id,
+        () => keys(cookie)({ id }).delete(),
+        () => keys(cookie)({ id }).roll.post(),
+      );
 
-    expect(deleted.data).toEqual({ id });
-    expect(rolled.error).toMatchObject({
-      status: 404,
-      value: { code: "API_KEY_NOT_FOUND" },
-    });
-    expect(await listKeys(cookie)).toEqual([]);
-    expect((await listCustomers(key)).status).toBe(401);
-  });
+      expect(deleted.data).toEqual({ id });
+      expect(rolled.error).toMatchObject({
+        status: 404,
+        value: { code: "API_KEY_NOT_FOUND" },
+      });
+      expect(await listKeys(cookie)).toEqual([]);
+      expect((await listCustomers(key)).status).toBe(401);
+    },
+  );
 });

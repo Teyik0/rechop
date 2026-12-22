@@ -135,29 +135,40 @@ describe.concurrent("account routes", () => {
     ).toEqual([]);
   });
 
-  test("two revokes of one session: one revokes it, the other finds nothing", async () => {
-    const { cookie, current } = await signIn();
-    const other = await insertSession(
-      current.userId,
-      new Date(Date.now() + hour),
-      new Date(),
-    );
-    const client = treaty(accountRouter, { headers: { cookie } });
-    const revoke = () => client.account.sessions({ id: other.id }).delete();
+  test.serial(
+    "two revokes of one session: one revokes it, the other finds nothing",
+    async () => {
+      const { cookie, current } = await signIn();
+      const other = await insertSession(
+        current.userId,
+        new Date(Date.now() + hour),
+        new Date(),
+      );
+      const client = treaty(accountRouter, { headers: { cookie } });
+      const revoke = () => client.account.sessions({ id: other.id }).delete();
 
-    const replies = await race(testDb, sessionTable, other.id, revoke, revoke);
+      const replies = await race(
+        testDb,
+        sessionTable,
+        other.id,
+        revoke,
+        revoke,
+      );
 
-    expect(replies.map(({ status }) => status).toSorted()).toEqual([200, 404]);
-    expect(replies.map(({ error }) => error).filter(Boolean)).toMatchObject([
-      { status: 404, value: { code: "SESSION_NOT_FOUND" } },
-    ]);
-    expect(
-      await testDb.db
-        .select({ id: sessionTable.id })
-        .from(sessionTable)
-        .where(eq(sessionTable.id, other.id)),
-    ).toEqual([]);
-  });
+      expect(replies.map(({ status }) => status).toSorted()).toEqual([
+        200, 404,
+      ]);
+      expect(replies.map(({ error }) => error).filter(Boolean)).toMatchObject([
+        { status: 404, value: { code: "SESSION_NOT_FOUND" } },
+      ]);
+      expect(
+        await testDb.db
+          .select({ id: sessionTable.id })
+          .from(sessionTable)
+          .where(eq(sessionTable.id, other.id)),
+      ).toEqual([]);
+    },
+  );
 
   test("refuses to revoke another user's session", async () => {
     const { cookie } = await signIn();
