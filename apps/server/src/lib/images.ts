@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import { env } from "@rechop/server/lib/env";
 import { and, gt, inArray, isNull, sql } from "drizzle-orm";
 import { UTApi, UTFile } from "uploadthing/server";
@@ -60,16 +62,29 @@ type UTFetch = NonNullable<
   NonNullable<ConstructorParameters<typeof UTApi>[0]>["fetch"]
 >;
 
+async function fetchPatiently(
+  input: string | URL | Request,
+  init?: RequestInit,
+) {
+  const timeout = AbortSignal.timeout(60_000);
+  const signal = init?.signal
+    ? AbortSignal.any([init.signal, timeout])
+    : timeout;
+  let response = await fetch(input, { ...init, signal });
+  while (response.status === 429) {
+    const seconds = Number(response.headers.get("retry-after")) || 1;
+    // biome-ignore lint/performance/noAwaitInLoops: each try waits for the delay the last one was given
+    await response.body?.cancel();
+    await setTimeout(seconds * 1000, undefined, { signal });
+    response = await fetch(input, { ...init, signal });
+  }
+  return response;
+}
+
 export const utapi = new UTApi({
   token: env.UPLOADTHING_TOKEN,
   defaultKeyType: "customId",
-  fetch: ((input: string | URL | Request, init?: RequestInit) => {
-    const timeout = AbortSignal.timeout(60_000);
-    return fetch(input, {
-      ...init,
-      signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
-    });
-  }) as unknown as UTFetch,
+  fetch: fetchPatiently as unknown as UTFetch,
 });
 
 // Image size configurations for multi-size upload
@@ -84,7 +99,8 @@ const SIZES = ["thumb", "medium", "large"] as const;
 type ImageSize = keyof typeof IMAGE_SIZES;
 
 const MAX_PIXELS = 50_000_000;
-const PARALLEL_UPLOADS = 15;
+const PARALLEL_UPLOADS = 8;
+const UPLOADS_MS = 40_000;
 
 export interface MultiSizeUploadData {
   large: UploadedFileData;
@@ -174,7 +190,10 @@ export async function uploadConverted(
   );
   let results: UploadFileResult[] = [];
   try {
-    results = await utapi.uploadFiles(files, { concurrency: PARALLEL_UPLOADS });
+    results = await utapi.uploadFiles(files, {
+      concurrency: PARALLEL_UPLOADS,
+      signal: AbortSignal.timeout(UPLOADS_MS),
+    });
   } catch (error) {
     console.error("Image upload failed", error);
   }

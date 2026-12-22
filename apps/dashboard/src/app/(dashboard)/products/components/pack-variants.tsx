@@ -835,13 +835,15 @@ function VariantFields({
     <div className="grid gap-3 sm:grid-cols-[max-content_minmax(0,2fr)_minmax(0,1fr)]">
       <Field className="w-auto">
         <FieldLabel>Images</FieldLabel>
-        <VariantImages
-          images={images}
-          name={name}
-          onChange={(keys) => onChange({ images: keys })}
-          onImages={onImages}
-          value={variant.images}
-        />
+        <div>
+          <VariantImages
+            images={images}
+            name={name}
+            onChange={(keys) => onChange({ images: keys })}
+            onImages={onImages}
+            value={variant.images}
+          />
+        </div>
       </Field>
       <Field data-invalid={Boolean(nameError)}>
         <FieldLabel htmlFor={`${variant.key}-name`}>
