@@ -474,6 +474,8 @@ export const orderTable = pgTable(
     number: integer().notNull(),
     status: orderStatus().default("PENDING").notNull(),
     customerId: uuid().notNull(),
+    buyerName: text().notNull(),
+    buyerEmail: text().notNull(),
     locale: text().$type<languageCode>().notNull(),
     currency: currency().notNull(),
     createdAt: createdAt(),

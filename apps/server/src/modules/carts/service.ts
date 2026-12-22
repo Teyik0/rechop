@@ -6,7 +6,7 @@ import {
 } from "@rechop/server/lib/db";
 
 import { cartTable } from "../../../drizzle/schema";
-import { customerOf, sheetFor } from "../customers/helpers/sheet";
+import { buyerOf, customerOf, sheetFor } from "../customers/helpers/sheet";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
@@ -268,7 +268,6 @@ export const cartService = {
     ...order
   }: OrderModel.checkoutBody &
     Shopper & {
-      email: string;
       ip?: string | null;
       locale: languageCode;
       origin: string;
@@ -276,13 +275,13 @@ export const cartService = {
     const held = await withTenant(
       organizationId,
       async (tx) => {
-        const customerId = await customerOf(tx, userId);
-        if (!customerId) {
+        const buyer = await buyerOf(tx, userId);
+        if (!buyer) {
           return;
         }
-        const cart = { storeId, customerId };
+        const cart = { storeId, customerId: buyer.customerId };
         return {
-          customerId,
+          buyer,
           items: await readItems(tx, cart),
           discountCode: await readCode(tx, cart),
           address: shippingAddress ?? (await lastAddress(tx, cart)),
@@ -294,7 +293,7 @@ export const cartService = {
     if (!held?.items.length) {
       return new CartEmpty();
     }
-    const { customerId, items, discountCode, address, start } = held;
+    const { buyer, items, discountCode, address, start } = held;
     if (!address) {
       return new ShippingAddressRequired();
     }
@@ -302,7 +301,7 @@ export const cartService = {
       ...order,
       organizationId,
       storeId,
-      customerId,
+      buyer,
       userId,
       shippingAddress: address,
       items: items.map(({ variantId, quantity, selections }) => ({

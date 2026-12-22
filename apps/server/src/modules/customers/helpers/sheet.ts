@@ -2,7 +2,11 @@ import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
 import { and, desc, eq } from "drizzle-orm";
 
-import { customerTable, orderTable } from "../../../../drizzle/schema";
+import {
+  customerTable,
+  orderTable,
+  userTable,
+} from "../../../../drizzle/schema";
 
 const sheetOf = (userId: string) =>
   and(
@@ -16,6 +20,19 @@ export async function customerOf(tx: Pick<Tx, "select">, userId: string) {
     .from(customerTable)
     .where(sheetOf(userId));
   return customer?.id;
+}
+
+export async function buyerOf(tx: Pick<Tx, "select">, userId: string) {
+  const [buyer] = await tx
+    .select({
+      customerId: customerTable.id,
+      name: userTable.name,
+      email: userTable.email,
+    })
+    .from(customerTable)
+    .innerJoin(userTable, eq(userTable.id, customerTable.userId))
+    .where(sheetOf(userId));
+  return buyer;
 }
 
 export async function openCustomer(tx: Tx, userId: string) {

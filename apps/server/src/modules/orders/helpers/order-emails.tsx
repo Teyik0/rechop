@@ -38,14 +38,10 @@ async function send(
   { name }: Brand,
   email: { react: ReactNode; subject: string },
 ) {
-  const to = order.customer.email;
-  if (!to) {
-    return;
-  }
   try {
     const { error } = await resend.emails.send({
       from: sender(name),
-      to,
+      to: order.customer.email,
       ...email,
     });
     if (error) {

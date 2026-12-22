@@ -1368,6 +1368,16 @@ export const testCustomer = async (tx: TenantTx, userId: string) => {
   return (known as { id: string }).id;
 };
 
+export const testBuyer = async (tx: TenantTx, userId: string) => {
+  const customerId = await testCustomer(tx, userId);
+  const [user] = await tx
+    .select({ buyerName: userTable.name, buyerEmail: userTable.email })
+    .from(userTable)
+    .where(eq(userTable.id, userId));
+  expectDefined(user);
+  return { customerId, ...user };
+};
+
 export const customerIdOf = async ({ db }: TestDatabase, userId: string) =>
   await testCustomer(db, userId);
 
@@ -1486,7 +1496,7 @@ export const createTestOrder = async (
         applicationFeeAmount: 0,
         storeId,
         number: await nextOrderNumber(tx, storeId),
-        customerId: await testCustomer(tx, userId),
+        ...(await testBuyer(tx, userId)),
         status,
         locale: LOCALE,
         currency: "EUR",
@@ -1672,7 +1682,7 @@ export const createMerchantOrder = async (
         applicationFeeAmount: 0,
         storeId,
         number: await nextOrderNumber(tx, storeId),
-        customerId: await testCustomer(tx, userId),
+        ...(await testBuyer(tx, userId)),
         locale: LOCALE,
         currency: "EUR",
         expiresAt: new Date(Date.now() + 35 * 60 * 1000),

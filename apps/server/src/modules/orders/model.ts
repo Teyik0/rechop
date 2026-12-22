@@ -377,12 +377,12 @@ export const orderResult = t.ObjectClosed({
   customer: t.ObjectClosed(
     {
       id: uuid,
-      name: t.Nullable(t.String()),
-      email: t.Nullable(t.String()),
+      name: t.String(),
+      email: t.String(),
     },
     {
       description:
-        "Who ordered: name and email are null once they deleted their account.",
+        "Who ordered: name and email are those of the account when the order was placed, kept if it changes or is deleted since.",
     },
   ),
   items: t.ArrayUnbounded(

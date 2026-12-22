@@ -513,8 +513,8 @@ describe.concurrent("orders routes", () => {
       byNumber.data?.filter(
         ({ number, customer: { email, name } }) =>
           number !== paid.number &&
-          !email?.includes(typed) &&
-          !name?.toLowerCase().includes(typed),
+          !email.includes(typed) &&
+          !name.toLowerCase().includes(typed),
       ),
     ).toEqual([]);
     expect(beyondInt.data).toEqual([]);

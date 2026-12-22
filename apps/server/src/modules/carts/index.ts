@@ -157,7 +157,6 @@ const checkoutRouter = new Elysia({
         organizationId: shop.organizationId,
         storeId: shop.id,
         userId: user.id,
-        email: user.email,
         origin,
         ip: shopperIp(
           request,

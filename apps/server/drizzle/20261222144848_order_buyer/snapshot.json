@@ -1,0 +1,82 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0729f7da-ae56-4dc4-9330-991cf4474b90",
+  "prevIds": [
+    "ca355713-7175-45d6-ac86-b3852da16ed5",
+    "7d8cb841-7da8-4ec3-81b6-8150bddfc5b4"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "buyerName"
+      ],
+      "writes": [
+        "s|col|public.Order.buyerName",
+        "n|col|public.Order.buyerName",
+        "e|col|public.Order.buyerName"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "buyerEmail"
+      ],
+      "writes": [
+        "s|col|public.Order.buyerEmail",
+        "n|col|public.Order.buyerEmail",
+        "e|col|public.Order.buyerEmail"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "buyerName",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "buyerEmail",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

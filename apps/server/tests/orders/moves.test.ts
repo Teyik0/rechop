@@ -713,7 +713,7 @@ describe.concurrent("Moving a parcel to another location", () => {
     await bring(order, farParcel.id, "SHIPPED");
     const subjects = () =>
       sentEmails
-        .filter(({ to }) => to.includes(order.customer.email as string))
+        .filter(({ to }) => to.includes(order.customer.email))
         .map(({ subject }) => subject);
     const { name } = shop.store;
     expect(subjects()).toEqual([
