@@ -1,0 +1,24 @@
+apps/server/tests/signup.test.ts
+  s_74db66a75b1859::t_eaade9eb655edf 12,24,40,44,267-342
+  s_74db66a75b1859::t_eb9fa9adcf4aee 343
+apps/server/tests/customers.test.ts
+  s_74db66a75b1859::t_ef0141d213f0b3 34,40-41,47,391-416,418,420-440
+  s_74db66a75b1859::t_c86fad7d71f77d 417,419
+  s_74db66a75b1859::t_328eaf03b5647f 441-442
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "115f00cd2997abe3dfd9ac9e90df53d92be67f3e",
+  "prompts": {},
+  "sessions": {
+    "s_74db66a75b1859": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f834c347-4895-4906-aca8-e10dfa1775cc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
