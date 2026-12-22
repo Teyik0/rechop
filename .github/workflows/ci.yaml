@@ -264,6 +264,12 @@ jobs:
         run: |
           ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/preview"
           cp "$RUNNER_TEMP/preview.pub" infra/deploy-preview.pub
+          # Here Postgres runs on the server itself, which the apps cannot reach in production.
+          for scope in production preview; do
+            sudo mkdir -p "/etc/systemd/system/rechop-$scope@.service.d"
+            printf '[Service]\nIPAddressAllow=127.0.0.1 ::1\n' |
+              sudo tee "/etc/systemd/system/rechop-$scope@.service.d/postgres.conf"
+          done
           sudo infra/setup.sh
           sudo systemctl start ssh
 

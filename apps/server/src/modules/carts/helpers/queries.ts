@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import {
   cartItemSelectionTable,
@@ -29,6 +29,7 @@ import { heldBy, replaceable } from "../../orders/helpers/holds";
 import type * as OrderModel from "../../orders/model";
 import type { StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
+import { coverOf } from "../../products/helpers/covers";
 import type { StoreNotFound } from "../../stores/errors";
 import type { Destination } from "../../stores/helpers/shipping";
 import { shippedPricing } from "../../stores/helpers/shipping";
@@ -163,25 +164,28 @@ export const readHeldLines = async (
     await heldBy(tx, cart, pricing.stockPoolId),
   );
 
-const readProducts = (tx: Tx, productIds: string[], locale: languageCode) =>
+const readShown = (tx: Tx, variantIds: string[], locale: languageCode) =>
   tx
     .select({
-      id: productTranslationTable.productId,
+      variantId: productVariantTable.id,
       slug: productTranslationTable.slug,
-      image: sql<string | null>`(${tx
-        .select({ urlThumb: imageTable.urlThumb })
-        .from(imageTable)
-        .where(eq(imageTable.productId, productTranslationTable.productId))
-        .orderBy(imageTable.position)
-        .limit(1)})`,
+      image: coverOf(
+        {
+          productId: productVariantTable.productId,
+          variantId: productVariantTable.id,
+        },
+        imageTable.urlThumb,
+      ),
     })
-    .from(productTranslationTable)
-    .where(
+    .from(productVariantTable)
+    .innerJoin(
+      productTranslationTable,
       and(
-        inArray(productTranslationTable.productId, productIds),
+        eq(productTranslationTable.productId, productVariantTable.productId),
         eq(productTranslationTable.locale, locale),
       ),
-    );
+    )
+    .where(inArray(productVariantTable.id, variantIds));
 
 const reason = (error: Error & { detail?: string }) =>
   error.detail ?? error.message;
@@ -321,14 +325,16 @@ export async function priceItems(
     ...lines.filter(({ key }) => !isGift(key)),
     ...totals.lines.filter(({ key }) => isGift(key)),
   ];
-  const products = shown.length
-    ? await readProducts(
+  const variants = shown.length
+    ? await readShown(
         tx,
-        [...new Set(shown.map(({ productId }) => productId))],
+        [...new Set(shown.map(({ variantId }) => variantId))],
         locale,
       )
     : [];
-  const productOf = new Map(products.map((product) => [product.id, product]));
+  const variantOf = new Map(
+    variants.map((variant) => [variant.variantId, variant]),
+  );
   const itemOf = new Map(items.map((item) => [item.key, item]));
   const problem = blocking
     ? reason(blocking)
@@ -352,8 +358,8 @@ export async function priceItems(
       contents: contentsView(plans.get(line.key)),
       productId: line.productId,
       productName: line.productName,
-      productSlug: productOf.get(line.productId)?.slug ?? null,
-      productImage: productOf.get(line.productId)?.image ?? null,
+      productSlug: variantOf.get(line.variantId)?.slug ?? null,
+      productImage: variantOf.get(line.variantId)?.image ?? null,
       variantName: line.variantName ?? null,
       variantSku: line.variantSku ?? null,
       unitPrice: line.unitPrice,

@@ -139,7 +139,7 @@ export function PackView({
         className={`${columns} md:px-gutter items-start gap-7 pt-24 md:pt-28`}
         data-header="ink"
       >
-        <Gallery images={pack.images} name={pack.name} />
+        <Gallery images={pack.images} name={pack.name} variant={variant} />
         <div className="px-gutter grid gap-[22px] pt-2 md:px-0">
           <nav
             aria-label={m.catalog_breadcrumb()}

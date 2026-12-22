@@ -62,6 +62,7 @@ import type { PriceList } from "../../../../lib/prices";
 import { usePriceLists, validAmount } from "../../../../lib/prices";
 import { soldInPack, unsoldText } from "./pack-only";
 import { PriceHeads, PriceInputs } from "./price-inputs";
+import type { ImageDraft } from "./product-images";
 import { variantName } from "./product-quick-edit";
 import type { Product } from "./product-view";
 import type { Layout, Stock, StockDraft } from "./stock";
@@ -83,6 +84,7 @@ import {
   switchLayout,
   untracked,
 } from "./stock";
+import { VariantImages } from "./variant-images";
 
 type Row = StockDraft["variants"][number];
 type Attribute = Product["category"]["attributes"][number];
@@ -562,12 +564,14 @@ function VariantStock({
 function VariantRow({
   attributes,
   cols,
+  images,
   index,
   invalid,
   last,
   layout,
   lists,
   onChange,
+  onImages,
   onStock,
   onToggle,
   pick,
@@ -580,12 +584,14 @@ function VariantRow({
 }: {
   attributes: Attribute[];
   cols: string;
+  images: ImageDraft[];
   index: number;
   invalid: Invalid;
   last: boolean;
   lists: PriceList[];
   layout: Layout;
   onChange: (patch: Partial<Row>) => void;
+  onImages: (images: ImageDraft[]) => void;
   onStock: (key: string, patch: Partial<Stock>) => void;
   onToggle: () => void;
   pick: boolean;
@@ -603,6 +609,14 @@ function VariantRow({
     <div
       className={`${cols} ${deleted ? "opacity-50" : ""} ${saved ? "" : "bg-muted/60 -mx-2 rounded-lg px-2 py-2"}`}
     >
+      <VariantImages
+        disabled={deleted}
+        images={images}
+        name={name}
+        onChange={(keys) => onChange({ images: keys })}
+        onImages={onImages}
+        value={row.images}
+      />
       {pick ? (
         <div className="grid min-w-0 gap-1">
           <AttributePicker
@@ -1675,14 +1689,18 @@ const HEADS = {
 
 export function ProductVariants({
   category,
+  images,
   onChange: onDraft,
+  onImages,
   product,
   productName,
   showErrors,
   value,
 }: {
   category: Product["category"];
+  images: ImageDraft[];
   onChange: (value: StockDraft) => void;
+  onImages: (images: ImageDraft[]) => void;
   product?: Product;
   productName: string;
   showErrors: boolean;
@@ -1725,7 +1743,7 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(9rem,1fr)_max-content_7rem_minmax(7rem,13rem)_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+    "grid grid-cols-[2rem_minmax(9rem,1fr)_max-content_7rem_minmax(7rem,13rem)_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
   const [third, fourth] = HEADS[value.layout];
 
   return (
@@ -1761,11 +1779,11 @@ export function ProductVariants({
       <div className="-mx-2 overflow-x-auto px-2">
         <div
           aria-label="Variants"
-          className="grid min-w-[39rem] gap-2"
+          className="grid min-w-[42rem] gap-2"
           role="group"
         >
           <div className={`${cols} text-muted-foreground text-xs`}>
-            <span>Variant</span>
+            <span className="col-start-2">Variant</span>
             <PriceHeads lists={lists} />
             <span>{third}</span>
             <span
@@ -1781,6 +1799,7 @@ export function ProductVariants({
             <VariantRow
               attributes={shape}
               cols={cols}
+              images={images}
               index={i}
               invalid={invalid}
               key={row.id ?? row.key}
@@ -1788,6 +1807,7 @@ export function ProductVariants({
               layout={value.layout}
               lists={lists}
               onChange={(patch) => setRow(i, patch)}
+              onImages={onImages}
               onStock={(key, patch) =>
                 onChange({
                   ...value,

@@ -408,6 +408,11 @@ export const imageTable = pgTable(
       table.id,
       table.organizationId,
     ),
+    uniqueIndex("Image_id_productId_organizationId_key").on(
+      table.id,
+      table.productId,
+      table.organizationId,
+    ),
     uniqueIndex("Image_keyLarge_key").using(
       "btree",
       table.keyLarge.asc().nullsLast(),
@@ -1107,6 +1112,47 @@ export const productVariantTable = pgTable(
       table.productId,
       table.organizationId,
     ),
+    tenantRows(table),
+  ],
+);
+
+export const variantImageTable = pgTable(
+  "VariantImage",
+  {
+    variantId: uuid().notNull(),
+    imageId: uuid().notNull(),
+    productId: uuid().notNull(),
+    organizationId: tenant(),
+    position: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.variantId, table.imageId],
+      name: "VariantImage_pkey",
+    }),
+    foreignKey({
+      columns: [table.variantId, table.productId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "VariantImage_variantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.imageId, table.productId, table.organizationId],
+      foreignColumns: [
+        imageTable.id,
+        imageTable.productId,
+        imageTable.organizationId,
+      ],
+      name: "VariantImage_imageId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    index("VariantImage_variantId_position_idx").on(
+      table.variantId,
+      table.position,
+    ),
+    index("VariantImage_imageId_idx").on(table.imageId),
     tenantRows(table),
   ],
 );

@@ -2,6 +2,7 @@ import type { priceMap } from "../../price-lists/model";
 import { pricesChange } from "../../price-lists/model";
 import type { References } from "../../shared";
 import type * as ProductModel from "../model";
+import { variantImagesChange } from "../model";
 import { hasBundleVariantChanges } from "./bundles";
 
 export function hasProductChanges({
@@ -77,7 +78,8 @@ function hasImageChanges({
       return (
         (imgToUpdate.position !== undefined &&
           imgToUpdate.position !== current.position) ||
-        imgToUpdate.file !== undefined
+        imgToUpdate.file !== undefined ||
+        imgToUpdate.url !== undefined
       );
     });
   }
@@ -92,6 +94,7 @@ function hasVariantChanges({
   vOps?: ProductModel.singleVariantOperations;
   currentVariants: Array<{
     id: string;
+    images: ProductModel.linkedImage[];
     prices: priceMap;
     sku: string | null;
     stock: { inventoryId: string; quantityPerUnit: number }[] | null;
@@ -115,6 +118,7 @@ function hasVariantChanges({
       }
       return (
         pricesChange(current.prices, op.prices) ||
+        variantImagesChange(current.images, op.images) ||
         (op.sku !== undefined && op.sku !== current.sku) ||
         (op.stock !== undefined &&
           !arraysEqual(linkKeys(op.stock), linkKeys(current.stock))) ||

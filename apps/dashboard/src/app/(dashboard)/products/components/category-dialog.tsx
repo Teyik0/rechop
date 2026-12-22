@@ -5,6 +5,7 @@ import {
 } from "@rechop/server/modules/locales/model";
 import { resolveCategory } from "@rechop/server/modules/locales/resolve";
 import {
+  imageFile,
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
   nameLowerPattern,
@@ -52,6 +53,7 @@ import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { Dispatch, ReactElement, SetStateAction } from "react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import type { TOptional } from "typebox";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
@@ -73,7 +75,7 @@ type Category = CategoryModel.categoryResult;
 type Listed = CategoryModel.publicCategoryResult;
 type Names = Texts<string>;
 
-const draftBody = (file: typeof CategoryModel.postBody.properties.file) =>
+const draftBody = (file: typeof imageFile | TOptional<typeof imageFile>) =>
   t.Object({
     name: localized(nameLowerPattern),
     file,
@@ -359,10 +361,8 @@ function CategoryForm({
     },
     validators: {
       onSubmit: category
-        ? standardSchema(
-            draftBody(t.Optional(CategoryModel.postBody.properties.file)),
-          )
-        : standardSchema(draftBody(CategoryModel.postBody.properties.file)),
+        ? standardSchema(draftBody(t.Optional(imageFile)))
+        : standardSchema(draftBody(imageFile)),
     },
     onSubmitInvalid: showFirstError,
     onSubmit: async ({ value: { attributes, file, name } }) => {

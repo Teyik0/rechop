@@ -60,7 +60,7 @@ import {
   surchargeProblem,
 } from "../validators/bundles";
 import { hasProductChanges } from "../validators/has-changes";
-import { validateImages } from "../validators/images";
+import { remainingImages, validateImages } from "../validators/images";
 import { referenceProblems } from "../validators/patch";
 import { refreshBundleStock } from "./bundle-stock";
 import type { ProductOf } from "./bundle-variants";
@@ -242,7 +242,7 @@ export async function postBundle(
     translations,
     status: requestedStatus,
     variants,
-    images,
+    images = [],
     collectionIds,
   }: ProductModel.bundlePostBody,
 ) {
@@ -282,14 +282,16 @@ export async function postBundle(
   const unpriced =
     surchargeProblem(resulting) ??
     choiceCountProblem(resulting) ??
-    (publishing ? bundlePublishProblem(resulting) : undefined);
+    (publishing
+      ? bundlePublishProblem(resulting, images.length > 0)
+      : undefined);
   if (unpriced) {
     return unpriced;
   }
   if (taken) {
     return new ProductNameTaken();
   }
-  const uploaded = await uploadImages(firstName(texts), {
+  const uploaded = await uploadImages(organizationId, firstName(texts), {
     create: images,
   });
   if (uploaded instanceof Error) {
@@ -350,12 +352,15 @@ export async function postBundle(
           [{ productId: id, texts }],
           locales,
         );
-        await writeImages(tx, id, [], { create: images }, uploaded);
+        const imageRefs = await writeImages(tx, id, [], uploaded, {
+          create: images,
+        });
         const created = await insertBundleVariants(
           tx,
           id,
           variants,
           productsOf(components),
+          imageRefs,
         );
         await refreshBundleStock(tx, created);
         await refreshPerUnit(tx, inventoryIds);
@@ -465,7 +470,7 @@ async function reviewBundlePatch(
   ]);
   const invalid =
     rejected ??
-    validateImages({ imagesOps: iOps, currentImages: current.images }) ??
+    validateImages(current, iOps, vOps) ??
     bundleShapeProblem(current.variants, vOps) ??
     surchargeProblem(resulting) ??
     choiceCountProblem(resulting);
@@ -481,9 +486,14 @@ async function reviewBundlePatch(
     return current;
   }
   const publishing = (requestedStatus ?? current.status) === "PUBLISHED";
+  const imagesRemoved = Boolean(iOps?.delete?.length);
   const unpriced =
-    publishing && (requestedStatus || variants)
-      ? bundlePublishProblem(resulting)
+    publishing && (requestedStatus || variants || imagesRemoved)
+      ? bundlePublishProblem(
+          resulting,
+          remainingImages(current.images.length, iOps) > 0 ||
+            !(requestedStatus || imagesRemoved),
+        )
       : undefined;
   return (
     unpriced ?? {
@@ -626,6 +636,7 @@ export async function patchBundle(
   const { vOps, changes, texts, sent, componentProductIds, targets } =
     reviewed as Reviewed;
   const uploaded = await uploadImages(
+    organizationId,
     firstName({ ...current.translations, ...texts }),
     iOps,
   );
@@ -666,7 +677,13 @@ export async function patchBundle(
           [{ productId: id, texts, current: current.translations }],
           ready.locales,
         );
-        await writeImages(tx, id, current.images, iOps, uploaded);
+        const imageRefs = await writeImages(
+          tx,
+          id,
+          current.images,
+          uploaded,
+          iOps,
+        );
         const memberships = collections
           ? await planCollections(tx, [{ productId: id, ...collections }])
           : undefined;
@@ -683,6 +700,7 @@ export async function patchBundle(
           vOps,
           changes,
           productsOf(await readComponents(tx, sent)),
+          imageRefs,
         );
         if (ready.emptied.length) {
           await tx

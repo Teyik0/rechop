@@ -4,10 +4,28 @@ import { useRef, useState } from "react";
 import { shot } from "../../../../lib/styles";
 import { m } from "../../../../paraglide/messages";
 
+type Image = publicProductResult["images"][number];
+
+interface Shown {
+  images: Image[];
+  name: string;
+}
+
 export function Gallery({
   images,
   name,
-}: Pick<publicProductResult, "images" | "name">) {
+  variant,
+}: Shown & { variant?: { images: { imageId: string }[] } }) {
+  const own = (variant?.images ?? []).flatMap(
+    ({ imageId }) => images.find(({ id }) => id === imageId) ?? [],
+  );
+  const shown = own.length ? own : images;
+  return (
+    <Track images={shown} key={shown.map(({ id }) => id).join()} name={name} />
+  );
+}
+
+function Track({ images, name }: Shown) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const many = images.length > 1;

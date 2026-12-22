@@ -27,6 +27,7 @@ interface Problem {
   details?: {
     problems?: { detail: string }[];
     subErrors?: { message: string }[];
+    urls?: string[];
   };
   title?: string;
 }

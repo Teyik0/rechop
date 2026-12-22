@@ -8,9 +8,10 @@ export const LIMITS = {
   "discount:ip": { max: 30, period: "1 minute" },
   "chat:organization": { max: 100, period: "24 hours" },
   "chat:platform": { max: 1000, period: "24 hours" },
+  "image-url:organization": { max: 1000, period: "1 hour" },
 } as const;
 
-export async function overLimit(limit: keyof typeof LIMITS, id = "") {
+export async function overLimit(limit: keyof typeof LIMITS, id = "", uses = 1) {
   const { max, period } = LIMITS[limit];
   await db
     .delete(rateLimitTable)
@@ -19,11 +20,11 @@ export async function overLimit(limit: keyof typeof LIMITS, id = "") {
   const nextReset = sql`now() + ${period}::interval`;
   const [window] = await db
     .insert(rateLimitTable)
-    .values({ key: `${limit}:${id}`, count: 1, resetAt: nextReset })
+    .values({ key: `${limit}:${id}`, count: uses, resetAt: nextReset })
     .onConflictDoUpdate({
       target: rateLimitTable.key,
       set: {
-        count: sql`case when ${ended} then 1 else ${rateLimitTable.count} + 1 end`,
+        count: sql`case when ${ended} then ${uses}::int else ${rateLimitTable.count} + ${uses}::int end`,
         resetAt: sql`case when ${ended} then ${nextReset} else ${rateLimitTable.resetAt} end`,
       },
     })

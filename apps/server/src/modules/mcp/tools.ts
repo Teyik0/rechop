@@ -65,21 +65,35 @@ const needsFile = (schema: unknown): boolean => {
   return (
     node?.["~kind"] === "File" ||
     (node?.items !== undefined && needsFile(node.items)) ||
+    node?.anyOf?.every(needsFile) ||
     (node?.required ?? []).some((name) => needsFile(node?.properties?.[name]))
   );
 };
 
 const fileFields = (schema: unknown, path: string): string[] => {
-  if (needsFile(schema)) {
-    return [path];
+  const node = schema as (ObjectSchema & { "~kind"?: string }) | undefined;
+  return node?.["~kind"] === "File"
+    ? [path]
+    : [
+        ...(node?.anyOf ?? []).flatMap((branch) => fileFields(branch, path)),
+        ...(node?.items === undefined
+          ? []
+          : fileFields(node.items, `${path}[]`)),
+        ...Object.entries(node?.properties ?? {}).flatMap(([name, child]) =>
+          fileFields(child, `${path}.${name}`),
+        ),
+      ];
+};
+
+const withoutFiles = (schema: Record<string, unknown>) => {
+  const { anyOf, ...rest } = schema;
+  if (!Array.isArray(anyOf)) {
+    return schema;
   }
-  const node = schema as ObjectSchema | undefined;
-  return [
-    ...(node?.items === undefined ? [] : fileFields(node.items, `${path}[]`)),
-    ...Object.entries(node?.properties ?? {}).flatMap(([name, child]) =>
-      fileFields(child, `${path}.${name}`),
-    ),
-  ];
+  const branches = anyOf.filter((branch) => !needsFile(branch));
+  return branches.length === 1 && branches.length < anyOf.length
+    ? { ...rest, ...branches[0] }
+    : { ...rest, anyOf: branches };
 };
 
 const json = (value: unknown): unknown => {
@@ -89,7 +103,7 @@ const json = (value: unknown): unknown => {
   if (!value || typeof value !== "object") {
     return value;
   }
-  const schema = value as Record<string, unknown>;
+  const schema = withoutFiles(value as Record<string, unknown>);
   const branches = schema.anyOf ?? schema.oneOf;
   const unportable =
     typeof schema.pattern === "string" &&
@@ -156,9 +170,13 @@ const inputsOf = (route: Route) => {
           ),
           properties: Object.fromEntries(
             names.map((name) => {
-              const options = variants.flatMap(({ properties }) =>
-                properties?.[name] ? [properties[name]] : [],
-              );
+              const options = [
+                ...new Set(
+                  variants.flatMap(
+                    ({ properties }) => properties?.[name] ?? [],
+                  ),
+                ),
+              ];
               return [
                 argument(name),
                 options.length === 1 ? options[0] : { anyOf: options },

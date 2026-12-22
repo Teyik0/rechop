@@ -369,6 +369,22 @@ describe("server", () => {
     expect(secrets.exitCode).not.toBe(0);
   });
 
+  test("keeps the apps off the private network", async () => {
+    const [unit] = await active("rechop-production@");
+    const group = (
+      await $`systemctl show --property=ControlGroup --value ${unit}`.text()
+    ).trim();
+    const [address] = (await $`hostname -I`.text()).split(" ");
+    const connect = `timeout 5 bash -c '</dev/tcp/${address}/5432'`;
+    const run = (script: string) => $`sh -c ${script}`.quiet().nothrow();
+    expect((await run(connect)).exitCode).toBe(0);
+    const inside = await run(
+      `echo $$ > /sys/fs/cgroup${group}/cgroup.procs && echo joined && ${connect}`,
+    );
+    expect(inside.stdout.toString()).toBe("joined\n");
+    expect(inside.exitCode).not.toBe(0);
+  });
+
   test("opens no port", async () => {
     const ports =
       await $`ss --listening --tcp --udp --numeric --processes --no-header`.text();

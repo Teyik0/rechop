@@ -7,6 +7,7 @@ import {
   ProductVariantNotFound,
 } from "../errors";
 import type * as ProductModel from "../model";
+import { variantImageProblems } from "./images";
 import { unknownIds } from "./operations";
 import type { Owner } from "./stock";
 import { ownedBy } from "./stock";
@@ -24,7 +25,12 @@ export function referenceProblems(
     stockOps?: ProductModel.inventoryOperations;
     translations?: ProductModel.productTranslationEdits;
     vOps?: {
-      update?: { id: string; prices?: PriceEdits }[];
+      create?: { images?: ProductModel.variantImage[] }[];
+      update?: {
+        id: string;
+        images?: ProductModel.VariantImageEdits;
+        prices?: PriceEdits;
+      }[];
       delete?: string[];
     };
   },
@@ -46,6 +52,7 @@ export function referenceProblems(
     ...(variants.length ? [new ProductVariantNotFound(variants)] : []),
     ...priceEditProblems(current.variants, vOps?.update ?? []),
     ...(images.length ? [new ProductImageNotFound(images)] : []),
+    ...variantImageProblems(current, vOps),
     ...(stocks.length ? [new ProductStockNotFound(stocks)] : []),
   ];
 }

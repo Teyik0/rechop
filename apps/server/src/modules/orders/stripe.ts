@@ -186,17 +186,17 @@ export const stripeItems = (
     lines: CartLine[];
     shippingAmount: number;
   },
-  covers: { productId: string | null; url: string }[],
+  covers: { url: string | null; variantId: string }[],
   locale: languageCode,
 ) => [
-  ...lines.map(({ productId, productName, unitPrice, quantity }) => ({
+  ...lines.map(({ variantId, productName, unitPrice, quantity }) => ({
     name: productName,
     priceInCents: unitPrice,
     currency,
     quantity,
     images: covers
-      .filter((cover) => cover.productId === productId)
-      .map(({ url }) => url),
+      .filter((cover) => cover.variantId === variantId)
+      .flatMap(({ url }) => url ?? []),
   })),
   ...(shippingAmount
     ? [

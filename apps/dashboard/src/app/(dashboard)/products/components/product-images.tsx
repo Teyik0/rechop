@@ -5,6 +5,7 @@ import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import * as ProductModel from "@rechop/server/modules/products/model";
 import type { ImageResult } from "@rechop/server/modules/shared";
+import { imageFile } from "@rechop/server/modules/shared";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button, buttonVariants } from "@rechop/ui/components/button";
 import {
@@ -22,9 +23,12 @@ import {
   RefreshCwIcon,
   StarIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+
+import { hasEdits } from "../../../../lib/locales";
 
 export interface ImageDraft {
   file?: File;
@@ -43,8 +47,8 @@ export const draftsOf = (images: ImageResult[]): ImageDraft[] =>
 export function imageOperations(images: ImageResult[], drafts: ImageDraft[]) {
   const kept = new Set(drafts.map(({ id }) => id));
   return {
-    create: drafts.flatMap(({ file, id }, position) =>
-      !id && file ? [{ file, position }] : [],
+    create: drafts.flatMap(({ file, id, key }, position) =>
+      !id && file ? [{ ref: key, file, position }] : [],
     ),
     update: drafts.flatMap(({ file, id }, position) => {
       const image = images.find((saved) => saved.id === id);
@@ -56,9 +60,48 @@ export function imageOperations(images: ImageResult[], drafts: ImageDraft[]) {
   } satisfies ProductModel.imageOperations;
 }
 
-const imageCreate = standardSchema(ProductModel.imageCreate)["~standard"];
+export const shownImages = (keys: string[], images: ImageDraft[]) =>
+  keys.flatMap((key) => images.find((image) => image.key === key) ?? []);
+
+export const newVariantImages = (keys: string[], images: ImageDraft[]) =>
+  shownImages(keys, images).map(({ key }, position) => ({
+    ref: key,
+    position,
+  }));
+
+export const variantImages = (
+  keys: string[],
+  images: ImageDraft[],
+): ProductModel.variantImage[] =>
+  shownImages(keys, images).map(({ id, key }, position) =>
+    id ? { imageId: id, position } : { ref: key, position },
+  );
+
+export function variantImageEdits(
+  before: string[],
+  keys: string[],
+  images: ImageDraft[],
+): ProductModel.VariantImageEdits | undefined {
+  const after = variantImages(keys, images);
+  const linked = after.flatMap((image) => ("imageId" in image ? image : []));
+  const edits = {
+    create: after.filter(
+      (image) => !("imageId" in image && before.includes(image.imageId)),
+    ),
+    update: linked.filter(
+      ({ imageId, position }) =>
+        before.includes(imageId) && before.indexOf(imageId) !== position,
+    ),
+    delete: before.filter(
+      (id) => !linked.some(({ imageId }) => imageId === id),
+    ),
+  };
+  return hasEdits(edits) ? edits : undefined;
+}
+
+const imageRule = standardSchema(imageFile)["~standard"];
 function rejection(file: File) {
-  const result = imageCreate.validate({ file, position: 0 });
+  const result = imageRule.validate(file);
   const message = "issues" in result ? result.issues?.[0]?.message : undefined;
   return message ? `${file.name}: ${message}` : undefined;
 }
@@ -95,8 +138,33 @@ const announcements = Accessibility.configure({
   },
 });
 
-export const coverProblem = (images: ImageDraft[], creating: boolean) =>
-  creating && images.length === 0 ? "Add a cover image." : undefined;
+export const coverProblem = (
+  images: ImageDraft[],
+  status: ProductModel.productStatus,
+) =>
+  status === "PUBLISHED" && images.length === 0
+    ? "Add an image to publish, or keep it as a draft."
+    : undefined;
+
+export function DraftImage({
+  className,
+  draft,
+}: {
+  className?: string;
+  draft: ImageDraft;
+}) {
+  const src = useObjectUrl(draft.file) ?? draft.url;
+  return src ? (
+    <img
+      alt=""
+      className={className}
+      decoding="async"
+      height={512}
+      src={src}
+      width={512}
+    />
+  ) : null;
+}
 
 const ACTION =
   "bg-background/85 hover:bg-background size-8 rounded-full backdrop-blur-sm";
@@ -127,6 +195,7 @@ export function ImagesCard({
           disabled={disabled}
           invalid={Boolean(error)}
           onChange={onChange}
+          total={value.length}
           value={value}
         />
         <FieldError className="mt-3">{error}</FieldError>
@@ -138,16 +207,20 @@ export function ImagesCard({
 export function ProductImages({
   disabled = false,
   invalid = false,
+  linked = false,
   onChange,
+  total,
   value,
 }: {
   disabled?: boolean;
   invalid?: boolean;
+  linked?: boolean;
   onChange: (value: ImageDraft[]) => void;
+  total: number;
   value: ImageDraft[];
 }) {
   const add = (files: File[]) => {
-    const room = ProductModel.MAX_IMAGES_PER_PRODUCT - value.length;
+    const room = ProductModel.MAX_IMAGES_PER_PRODUCT - total;
     const errors = files.map(rejection).filter(Boolean);
     if (errors.length || files.length > room) {
       toast.error(
@@ -187,11 +260,10 @@ export function ProductImages({
             draft={draft}
             index={index}
             key={draft.key}
+            linked={linked}
             onCover={() => onChange(arrayMove(value, index, 0))}
-            onRemove={
-              value.length > 1
-                ? () => onChange(value.filter(({ key }) => key !== draft.key))
-                : undefined
+            onRemove={() =>
+              onChange(value.filter(({ key }) => key !== draft.key))
             }
             onReplace={(file) => {
               const error = rejection(file);
@@ -203,7 +275,7 @@ export function ProductImages({
             }}
           />
         ))}
-        {value.length < ProductModel.MAX_IMAGES_PER_PRODUCT ? (
+        {total < ProductModel.MAX_IMAGES_PER_PRODUCT ? (
           <li className="relative">
             <label className="border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
               <ImagePlusIcon className="size-5" />
@@ -233,6 +305,7 @@ function ImageTile({
   disabled,
   draft,
   index,
+  linked,
   onCover,
   onRemove,
   onReplace,
@@ -240,8 +313,9 @@ function ImageTile({
   disabled: boolean;
   draft: ImageDraft;
   index: number;
+  linked: boolean;
   onCover: () => void;
-  onRemove?: () => void;
+  onRemove: () => void;
   onReplace: (file: File) => void;
 }) {
   const { isDragging, ref } = useSortable({
@@ -249,7 +323,6 @@ function ImageTile({
     id: draft.key,
     index,
   });
-  const src = useObjectUrl(draft.file) ?? draft.url;
 
   return (
     <li
@@ -261,16 +334,10 @@ function ImageTile({
       )}
       ref={ref}
     >
-      {src ? (
-        <img
-          alt=""
-          className="pointer-events-none size-full object-cover select-none"
-          decoding="async"
-          height={512}
-          src={src}
-          width={512}
-        />
-      ) : null}
+      <DraftImage
+        className="pointer-events-none size-full object-cover select-none"
+        draft={draft}
+      />
       {index ? null : <Badge className="absolute top-2 left-2">Cover</Badge>}
       <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         {index ? (
@@ -286,42 +353,42 @@ function ImageTile({
             <StarIcon />
           </Button>
         ) : null}
-        <label
-          className={cn(
-            buttonVariants({ size: "icon", variant: "ghost" }),
-            ACTION,
-            "has-focus-visible:ring-ring/50 cursor-pointer has-focus-visible:ring-3",
-          )}
-          title="Replace"
-        >
-          <RefreshCwIcon />
-          <input
-            accept="image/*"
-            aria-label="Replace image"
-            className="sr-only"
-            onChange={(e) => {
-              const [file] = e.target.files ?? [];
-              if (file) {
-                onReplace(file);
-              }
-              e.target.value = "";
-            }}
-            type="file"
-          />
-        </label>
-        {onRemove ? (
-          <Button
-            aria-label="Remove image"
-            className={cn(ACTION, "text-destructive")}
-            onClick={onRemove}
-            size="icon"
-            title="Remove"
-            type="button"
-            variant="ghost"
+        {linked ? null : (
+          <label
+            className={cn(
+              buttonVariants({ size: "icon", variant: "ghost" }),
+              ACTION,
+              "has-focus-visible:ring-ring/50 cursor-pointer has-focus-visible:ring-3",
+            )}
+            title="Replace"
           >
-            <Trash2Icon />
-          </Button>
-        ) : null}
+            <RefreshCwIcon />
+            <input
+              accept="image/*"
+              aria-label="Replace image"
+              className="sr-only"
+              onChange={(e) => {
+                const [file] = e.target.files ?? [];
+                if (file) {
+                  onReplace(file);
+                }
+                e.target.value = "";
+              }}
+              type="file"
+            />
+          </label>
+        )}
+        <Button
+          aria-label={linked ? "Take off this variant" : "Remove image"}
+          className={cn(ACTION, linked ? undefined : "text-destructive")}
+          onClick={onRemove}
+          size="icon"
+          title={linked ? "Take off this variant" : "Remove"}
+          type="button"
+          variant="ghost"
+        >
+          {linked ? <XIcon /> : <Trash2Icon />}
+        </Button>
       </div>
     </li>
   );

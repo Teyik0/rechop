@@ -23,7 +23,7 @@ import {
   oauthRefreshTokenTable,
   userTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSession,
   createSessionCookie,
@@ -31,6 +31,11 @@ import {
   createTestOrder,
   createTestVariant,
   LOCALE,
+  mockRemoteImages,
+  mockUtapi,
+  named,
+  randomLowerString,
+  translated,
 } from "../utils/helper";
 import { SHOP_HOSTS } from "../utils/stores";
 
@@ -57,6 +62,8 @@ const api = new Elysia()
   .use(cartRouter)
   .use(echoRouter);
 const app = aiRouter(api);
+await mockUtapi();
+const remote = await mockRemoteImages();
 
 await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
 
@@ -201,7 +208,9 @@ describe.concurrent("MCP", () => {
       "add_language",
       "count_categories",
       "count_products",
+      "create_category",
       "create_discount",
+      "create_product",
       "delete_category",
       "delete_discount",
       "delete_discount_code",
@@ -271,7 +280,7 @@ describe.concurrent("MCP", () => {
     });
     expect(tools.get("update_product")).toMatchObject({
       description: expect.stringContaining(
-        `File fields are not part of this tool: images.create, images.update[].file. To send them, call PATCH ${apiUrl}/products/:id as multipart/form-data.`,
+        `File fields are not part of this tool: images.create[].file, images.update[].file. To send them, call PATCH ${apiUrl}/products/:id as multipart/form-data.`,
       ),
     });
     expect(tools.get("update_category")).toMatchObject({
@@ -282,9 +291,24 @@ describe.concurrent("MCP", () => {
     expect(tools.get("get_order")).not.toMatchObject({
       description: expect.stringContaining("File fields"),
     });
-    expect(tools.get("update_product")).not.toMatchObject({
-      inputSchema: { properties: { images: { properties: { create: {} } } } },
+    const { inputSchema } = tools.get("create_product") as unknown as {
+      inputSchema: {
+        properties: { images: { items: { properties: object } } };
+        required: string[];
+      };
+    };
+    expect(inputSchema.required).toEqual([
+      "translations",
+      "status",
+      "variants",
+    ]);
+    expect(inputSchema.properties.images).toMatchObject({
+      type: "array",
+      items: { type: "object", required: ["position", "url"] },
     });
+    expect(Object.keys(inputSchema.properties.images.items.properties)).toEqual(
+      ["ref", "position", "url"],
+    );
     expect(tools.get("update_fulfillment")).toMatchObject({
       inputSchema: {
         properties: { status: { anyOf: [{}, {}, {}] } },
@@ -402,6 +426,78 @@ describe.concurrent("MCP", () => {
     expect(byStatus.isError).toBe(false);
     expect(oneStatus.isError).toBe(false);
     expect(Array.isArray(byStock.body)).toBe(true);
+  });
+
+  test("creates a published product, its images and those of its variants in one call", async () => {
+    const [{ token }, category] = await Promise.all([
+      connect({ scope: "mcp:write" }),
+      createTestCategory({
+        testDb,
+        attributeCount: 1,
+        attributeValueCount: 2,
+      }),
+    ]);
+    const values = category.attributes[0]?.values.map(({ id }) => id) ?? [];
+    const cumin = `${import.meta.dir}/../public/cumin.webp`;
+    const shared = remote.serveFile(cumin);
+    const [jar, bag] = [remote.serveFile(cumin), remote.serveFile(cumin)];
+    const created = await callTool(token, "create_product", {
+      status: "PUBLISHED",
+      categoryId: category.id,
+      translations: translated(`mcp pepper ${randomLowerString(8)}`),
+      images: [
+        { url: jar, position: 0, ref: "jar" },
+        { url: bag, position: 1, ref: "bag" },
+        { url: shared, position: 2, ref: "shared" },
+      ],
+      variants: ["jar", "bag"].map((ref, index) => ({
+        attributeValueIds: [values[index]],
+        prices: priced(500),
+        stock: null,
+        images: [
+          { ref, position: 0 },
+          { ref: "shared", position: 1 },
+        ],
+      })),
+    });
+    expect(created.isError).toBe(false);
+    const ids = created.body.images.map(({ id }: { id: string }) => id);
+    expect(ids).toHaveLength(3);
+    expect(created.body).toMatchObject({
+      status: "PUBLISHED",
+      variants: [
+        {
+          images: [
+            { imageId: ids[0], position: 0 },
+            { imageId: ids[2], position: 1 },
+          ],
+        },
+        {
+          images: [
+            { imageId: ids[1], position: 0 },
+            { imageId: ids[2], position: 1 },
+          ],
+        },
+      ],
+    });
+
+    const [withoutUrl, made] = await Promise.all([
+      callTool(token, "create_category", {
+        translations: named(`sans image ${randomLowerString(8)}`),
+      }),
+      callTool(token, "create_category", {
+        translations: named(`avec image ${randomLowerString(8)}`),
+        url: shared,
+      }),
+    ]);
+    expect(withoutUrl).toMatchObject({
+      isError: true,
+      body: { detail: "Send the image of the category, as file or url" },
+    });
+    expect(made).toMatchObject({
+      isError: false,
+      body: { image: { urlLarge: expect.any(String) } },
+    });
   });
 
   test("runs write tools with a version header, a union body and no file", async () => {

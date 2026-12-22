@@ -34,7 +34,7 @@ const visitor = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 const query = { locale: LOCALE };
 
-type BundleVariant = ProductModel.bundleVariantCreate;
+type BundleVariant = ProductModel.bundlePostBody["variants"][number];
 type Bundle = ProductModel.bundleResult;
 type Option = ProductModel.slotOption;
 
@@ -42,7 +42,7 @@ const component = (
   price: number,
   stock: number,
   options: { lowStockAt?: number; status?: "DRAFT" } = {},
-) => createTestVariant(testDb, { price, stock, ...options });
+) => createTestVariant(testDb, { price, stock, cover: true, ...options });
 
 const choiceBox = (
   slots: { quantity: number; options: Option[] }[],
@@ -926,7 +926,7 @@ describe.concurrent("Packs with choices", () => {
           productName: expect.any(Object),
           productSlug: expect.any(Object),
           productStatus: "PUBLISHED",
-          productImage: null,
+          productImage: expect.stringContaining("-thumb.webp"),
           label: null,
           sku: expect.any(String),
           prices: inList(900),

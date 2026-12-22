@@ -9,7 +9,6 @@ import {
   claimUploads,
   enqueueImageCheck,
   uploadColumns,
-  uploadFiles,
 } from "@rechop/server/lib/images";
 import { and, asc, eq, ilike, sql } from "drizzle-orm";
 import { status } from "elysia";
@@ -32,7 +31,8 @@ import {
 import { localeEntries } from "../locales/model";
 import { resolveCategory } from "../locales/resolve";
 import type { ExpectedVersion, uuidGuard } from "../shared";
-import { likePattern, uploadFileErrStatus } from "../shared";
+import { likePattern } from "../shared";
+import { uploadSources } from "../uploads";
 import {
   AttributeNameTaken,
   AttributeValueInUse,
@@ -109,6 +109,7 @@ export const categoryService = {
     organizationId,
     translations,
     file,
+    url,
     attributes = [],
   }: CategoryModel.postBody & { organizationId: string }) {
     const name = createdTexts(translations);
@@ -126,12 +127,13 @@ export const categoryService = {
       return new CategoryNameTaken();
     }
 
-    const { data: images, error: fileError } = await uploadFiles(
+    const images = await uploadSources(
+      organizationId,
       Object.values(name)[0] as string,
-      file,
+      [{ file, url }],
     );
-    if (fileError || images?.length !== 1) {
-      return uploadFileErrStatus(fileError);
+    if (images instanceof Error) {
+      return images;
     }
 
     const id = Bun.randomUUIDv7();
@@ -187,6 +189,7 @@ export const categoryService = {
     id,
     translations,
     file,
+    url,
     attributes,
     values,
     expectedVersion,
@@ -197,7 +200,7 @@ export const categoryService = {
     const edits = { translations, attributes, values };
     let newFile: MultiSizeUploadData | null = null;
 
-    if (file) {
+    if (file ?? url) {
       const existing = await withTenant(organizationId, (tx) =>
         tx.query.category.findFirst({
           where: { id },
@@ -215,15 +218,16 @@ export const categoryService = {
           existing.version,
         );
       }
-      const { data: images, error: fileError } = await uploadFiles(
+      const images = await uploadSources(
+        organizationId,
         [
           ...Object.values(name ?? {}),
           ...existing.translations.map((row) => row.name),
         ].find(Boolean) as string,
-        file,
+        [{ file, url }],
       );
-      if (fileError || images?.length !== 1) {
-        return uploadFileErrStatus(fileError);
+      if (images instanceof Error) {
+        return images;
       }
       newFile = images[0] as MultiSizeUploadData;
     }

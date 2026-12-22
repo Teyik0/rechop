@@ -85,7 +85,7 @@ const duo = (
   [salt, pepper]: readonly [string, string],
   surcharges?: Amounts,
   quantity = 1,
-): ProductModel.bundleVariantCreate => ({
+): ProductModel.bundlePostBody["variants"][number] => ({
   prices: entries(amounts),
   names: named("duo"),
   slots: [
@@ -102,7 +102,9 @@ const duo = (
   ],
 });
 
-const postPack = async (variant: ProductModel.bundleVariantCreate) =>
+const postPack = async (
+  variant: ProductModel.bundlePostBody["variants"][number],
+) =>
   await products.post({
     kind: "BUNDLE",
     translations: translated(`duo ${randomLowerString(8)}`),
@@ -124,7 +126,9 @@ const readPack = async (id: string) => {
   return { version: data.version, variant, slot };
 };
 
-const createPack = async (variant: ProductModel.bundleVariantCreate) => {
+const createPack = async (
+  variant: ProductModel.bundlePostBody["variants"][number],
+) => {
   const { data, error } = await postPack(variant);
   expect(error).toBeNull();
   expectDefined(data);

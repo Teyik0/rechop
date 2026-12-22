@@ -22,6 +22,7 @@ import {
 import type * as ProductModel from "../model";
 import type { ContentChanges, SlotChanges } from "../validators/bundles";
 import { recomposed } from "../validators/bundles";
+import { linkImages, relinkImages } from "./images";
 
 export type ProductOf = Map<string, string>;
 
@@ -122,18 +123,18 @@ export async function insertBundleVariants(
   productId: string,
   variants: ProductModel.bundleVariantCreate[],
   productOf: ProductOf,
+  imageRefs: Map<string, string>,
 ) {
   const rows = variants.map((variant) => ({
     ...variant,
     id: Bun.randomUUIDv7(),
-    productId,
   }));
   if (!rows.length) {
     return [];
   }
   await tx
     .insert(productVariantTable)
-    .values(rows.map(({ names, slots, prices, ...row }) => row));
+    .values(rows.map(({ id, sku }) => ({ id, productId, sku })));
   await insertPrices(
     tx,
     rows.map(({ id, prices }) => ({ variantId: id, prices })),
@@ -150,6 +151,7 @@ export async function insertBundleVariants(
     ),
     productOf,
   );
+  await linkImages(tx, productId, rows, imageRefs);
   return rows.map(({ id }) => id);
 }
 
@@ -355,6 +357,7 @@ export async function writeBundleVariants(
   }: ProductModel.bundleVariantOperations,
   changes: ContentChanges,
   productOf: ProductOf,
+  imageRefs: Map<string, string>,
 ) {
   if (deleted.length) {
     await tx
@@ -393,7 +396,14 @@ export async function writeBundleVariants(
       names ? [{ productId, variantId: id, edits: names }] : [],
     ),
   );
-  const created = await insertBundleVariants(tx, productId, create, productOf);
+  await relinkImages(tx, productId, current, imageRefs, update);
+  const created = await insertBundleVariants(
+    tx,
+    productId,
+    create,
+    productOf,
+    imageRefs,
+  );
   return [
     ...[...changes].flatMap(([id, change]) => (recomposed(change) ? [id] : [])),
     ...created,

@@ -20,6 +20,7 @@ import {
   BundleOptionTwice,
   BundleSlotNotFound,
   InvalidBundle,
+  PublishImageRequired,
   PublishPriceRequired,
   VariantKindMismatch,
   VariantsValidationFailed,
@@ -27,6 +28,7 @@ import {
 import type { Components } from "../helpers/bundles";
 import { isChoiceSlot } from "../helpers/slots";
 import type * as ProductModel from "../model";
+import { variantImagesChange } from "../model";
 
 type BundleVariant = ProductModel.bundleResult["variants"][number];
 type SavedSlot = BundleVariant["slots"][number];
@@ -395,15 +397,19 @@ export function bundleShapeProblem(
   );
 }
 
-export function bundlePublishProblem(variants: { prices: priceMap }[]) {
+export function bundlePublishProblem(
+  variants: { prices: priceMap }[],
+  hasImage: boolean,
+) {
   const priced = variants.some(({ prices }) =>
     Object.values(prices).some((amount) => amount > 0),
   );
-  return priced
-    ? undefined
-    : new PublishPriceRequired(
-        "Cannot publish: at least one variant must have a price greater than 0 in a store",
-      );
+  if (!priced) {
+    return new PublishPriceRequired(
+      "Cannot publish: at least one variant must have a price greater than 0 in a store",
+    );
+  }
+  return hasImage ? undefined : new PublishImageRequired();
 }
 
 const contentOf = (
@@ -468,6 +474,7 @@ export function hasBundleVariantChanges(
     return (
       op.slots !== undefined ||
       pricesChange(variant.prices, op.prices) ||
+      variantImagesChange(variant.images, op.images) ||
       (op.sku !== undefined && op.sku !== variant.sku) ||
       Boolean(names.create?.length || names.delete?.length) ||
       (names.update ?? []).some(

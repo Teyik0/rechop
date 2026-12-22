@@ -14,7 +14,16 @@ import {
 } from "./pack-draft";
 
 const packForm = t.Object(
-  t.Omit(ProductModel.bundlePostBody, ["kind", "images"]).properties,
+  {
+    ...t.Omit(ProductModel.bundlePostBody, ["kind", "images", "variants"])
+      .properties,
+    variants: t.Array(
+      t.Omit(ProductModel.bundleVariantCreate, ["images"], {
+        additionalProperties: false,
+      }),
+      { minItems: 1 },
+    ),
+  },
   { additionalProperties: false },
 );
 export type PackForm = UnwrapSchema<typeof packForm>;
@@ -26,7 +35,7 @@ export const packFormTool = {
     prompt: "Fill the pack form: ",
   },
   description:
-    "Fill the pack form open in the dashboard. It does not save: the user adds a cover image, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose; an option that costs more takes surcharges, one per store that prices the variant (0 where it is included), and the others none. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
+    "Fill the pack form open in the dashboard. It does not save: the user adds the images, which a published pack needs, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose; an option that costs more takes surcharges, one per store that prices the variant (0 where it is included), and the others none. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
   schema: packForm,
 };
 

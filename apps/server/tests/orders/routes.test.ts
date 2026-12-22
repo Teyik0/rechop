@@ -10,7 +10,7 @@ import type {
 } from "@rechop/server/modules/orders/model";
 import { eq } from "drizzle-orm";
 
-import { imageTable, productTable } from "../../drizzle/schema";
+import { productTable, variantImageTable } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import {
   DOUBTFUL_STREET,
@@ -27,6 +27,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  insertImage,
   LOCALE,
   mockStripe,
   payOrder,
@@ -383,79 +384,56 @@ describe.concurrent("orders routes", () => {
     ]);
   });
 
-  test("shows each item with the current first image of its product", async () => {
-    const order = await createTestOrder(testDb, await createTestUser(testDb));
-    const productId = (
-      await testDb.db.query.orderItem.findFirst({
-        where: { orderId: order.id },
-      })
-    )?.productId;
-    expectDefined(productId);
-    const image = (position: number) => {
-      const key = `${crypto.randomUUID()}-${position}`;
-      return {
-        id: Bun.randomUUIDv7(),
-        productId,
-        position,
-        keyThumb: key,
-        keyMedium: key,
-        keyLarge: key,
-        urlThumb: `https://cdn.example.com/${key}-thumb.webp`,
-        urlMedium: `https://cdn.example.com/${key}-medium.webp`,
-        urlLarge: `https://cdn.example.com/${key}-large.webp`,
-      };
-    };
-    const before = await admin.orders({ id: order.id }).get();
-    expect(before.data?.items).toMatchObject([{ productImage: null }]);
-    const [second, first] = [image(1), image(0)];
-    await testDb.db.insert(imageTable).values([second, first]);
-    const after = await admin.orders({ id: order.id }).get();
-    expect(after.data?.items).toMatchObject([{ productImage: first.urlThumb }]);
-  });
-
-  test("shows the first product image on the Stripe checkout", async () => {
+  test("shows an item, its cart line and its Stripe line with the cover of the variant, or else of the product", async () => {
     const [variant, user] = await Promise.all([
       createTestVariant(testDb),
       createShopper(testDb),
     ]);
-    const image = (position: number) => {
-      const key = `${crypto.randomUUID()}-${position}`;
-      return {
-        id: Bun.randomUUIDv7(),
-        productId: variant.productId,
-        position,
-        keyThumb: key,
-        keyMedium: key,
-        keyLarge: key,
-        urlThumb: `https://cdn.example.com/${key}-thumb.webp`,
-        urlMedium: `https://cdn.example.com/${key}-medium.webp`,
-        urlLarge: `https://cdn.example.com/${key}-large.webp`,
-      };
+    const buy = async () => {
+      const { data, error } = await user.order({
+        items: [{ variantId: variant.id, quantity: 1 }],
+        shippingAddress,
+        locale: LOCALE,
+      });
+      expect(error).toBeNull();
+      expectDefined(data);
+      const { data: order } = await admin.orders({ id: data.order.id }).get();
+      const { data: cart } = await user.cart.get(inFrench);
+      return [
+        order?.items.map(({ productImage }) => productImage),
+        cart?.lines.map(({ productImage }) => productImage),
+      ];
     };
-    const [second, first] = [image(1), image(0)];
-    await testDb.db.insert(imageTable).values([second, first]);
-    const { error } = await user.order({
-      items: [{ variantId: variant.id, quantity: 1 }],
-      shippingAddress,
-      locale: LOCALE,
-    });
-    expect(error).toBeNull();
-    expect(stripe.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        line_items: expect.arrayContaining([
-          expect.objectContaining({
-            price_data: expect.objectContaining({
-              product_data: expect.objectContaining({
-                images: [first.urlMedium],
+    const onStripe = (images: string[]) =>
+      expect(stripe.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line_items: expect.arrayContaining([
+            expect.objectContaining({
+              price_data: expect.objectContaining({
+                product_data: expect.objectContaining({ images }),
               }),
             }),
-          }),
-        ]),
-      }),
-      expect.objectContaining({
-        stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
-      }),
-    );
+          ]),
+        }),
+        expect.objectContaining({
+          stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
+        }),
+      );
+    expect(await buy()).toEqual([[null], [null]]);
+
+    const second = await insertImage(testDb, variant.productId, 1);
+    const first = await insertImage(testDb, variant.productId, 0);
+    expect(await buy()).toEqual([[first.urlThumb], [first.urlThumb]]);
+    onStripe([first.urlMedium]);
+
+    await testDb.db.insert(variantImageTable).values({
+      variantId: variant.id,
+      productId: variant.productId,
+      imageId: second.id,
+      position: 0,
+    });
+    expect(await buy()).toEqual([[second.urlThumb], [second.urlThumb]]);
+    onStripe([second.urlMedium]);
   });
 
   test("links each item to the slug of its current product", async () => {

@@ -23,6 +23,7 @@ const tables = {
   stockPoolLocation: schema.stockPoolLocationTable,
   inventoryLevel: schema.inventoryLevelTable,
   productVariant: schema.productVariantTable,
+  variantImage: schema.variantImageTable,
   price: schema.priceTable,
   bundleOptionPrice: schema.bundleOptionPriceTable,
   store: schema.storeTable,
@@ -91,6 +92,10 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.product.id,
     }),
     stock: r.many.variantInventory(),
+    images: r.many.variantImage({
+      from: r.productVariant.id,
+      to: r.variantImage.variantId,
+    }),
     readyStock: r.one.inventory({
       from: r.productVariant.readyStockId,
       to: r.inventory.id,
@@ -110,6 +115,13 @@ export const relations = defineRelations(tables, (r) => ({
     prices: r.many.price({
       from: r.productVariant.id,
       to: r.price.variantId,
+    }),
+  },
+  variantImage: {
+    image: r.one.image({
+      from: r.variantImage.imageId,
+      to: r.image.id,
+      optional: false,
     }),
   },
   price: {
