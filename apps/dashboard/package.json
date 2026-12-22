@@ -6,7 +6,7 @@
     "dev": "bun --hot src/server.ts",
     "build": "furin build --target bun",
     "start": "NODE_ENV=production .furin/build/bun/server",
-    "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts ./tests/pack-form.eval.ts ./tests/faq.eval.ts --preload ../server/tests/setup.ts --timeout=180000"
+    "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts ./tests/pack-form.eval.ts ./tests/store-form.eval.ts ./tests/faq.eval.ts --preload ../server/tests/setup.ts --timeout=180000"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "catalog:",
