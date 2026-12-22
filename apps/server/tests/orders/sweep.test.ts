@@ -277,6 +277,36 @@ describe("Order sweep", () => {
   );
 
   test.serial(
+    "sends no confirmation before the refunds of its payment are read",
+    async () => {
+      const [unread, lost] = await Promise.all([placed(), placed()]);
+      const refund = ({ id, totalAmount }: typeof unread) =>
+        stripe.refunds.set(`pi_${id}`, [
+          { amount: totalAmount, status: "succeeded" },
+        ]);
+
+      stripe.unreadable.add(`pi_${unread.id}`);
+      await payOrder(unread);
+      expect((await read(unread.id)).status).toBe("PAID");
+      expect(confirmationsOf(unread.id)).toEqual([]);
+      stripe.unreadable.delete(`pi_${unread.id}`);
+
+      unreachable.add(lost.buyerEmail);
+      await payOrder(lost);
+      unreachable.delete(lost.buyerEmail);
+      refund(lost);
+
+      await setOrder(unread.id, { paidAt: ago(1) });
+      await setOrder(lost.id, { paidAt: ago(1) });
+      await sweepOrders();
+      expect(confirmationsOf(unread.id)).toHaveLength(1);
+      expect(confirmationsOf(lost.id)).toEqual([]);
+      expect((await read(lost.id)).status).toBe("REFUNDED");
+      await expectNoDrift(testDb);
+    },
+  );
+
+  test.serial(
     "gives an email up after 23 hours and says so on the order",
     async () => {
       const order = await placed("PAID");
@@ -387,6 +417,18 @@ describe("Order sweep", () => {
       const accounts = stripe.listEvents.mock.calls.map(
         ([, options]) => options?.stripeAccount,
       );
+      const [asked] = stripe.listEvents.mock.calls.at(-1) ?? [];
+      expect(asked?.types).toEqual([
+        "charge.dispute.closed",
+        "charge.dispute.created",
+        "charge.dispute.updated",
+        "refund.created",
+        "refund.failed",
+        "refund.updated",
+      ]);
+      expect(asked?.created).toEqual({
+        gte: expect.closeTo((Date.now() - 96 * HOUR) / 1000, -2),
+      });
       expect(accounts).toContain(`acct_test_${down.organizationId}`);
       expect(accounts).not.toContain(
         `acct_test_${disconnected.organizationId}`,

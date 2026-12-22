@@ -22,6 +22,7 @@ export interface Sender {
   replyTo: string | null;
 }
 
+const SEND_MS = 10_000;
 const ALREADY_SENT = "invalid_idempotent_request";
 
 const brandOf = (
@@ -46,7 +47,10 @@ async function send(
       replyTo: contactEmail ?? undefined,
       ...email,
     },
-    { idempotencyKey: `${deployment}/${key}` },
+    {
+      idempotencyKey: `${deployment}/${key}`,
+      signal: AbortSignal.timeout(SEND_MS),
+    },
   );
   if (error && error.name !== ALREADY_SENT) {
     log.error({ message: "Order email not sent", id: order.id, key, error });

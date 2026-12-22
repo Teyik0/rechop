@@ -1,11 +1,17 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
-import { orderTable } from "../../../../drizzle/schema";
+import { orderTable, paymentAccountTable } from "../../../../drizzle/schema";
 import type { Payee } from "../../payments/helpers/account";
 import { APPLICATION_FEE_BPS } from "../constants";
 
 export const applicationFeeOf = (totalAmount: number) =>
   Math.round((totalAmount * APPLICATION_FEE_BPS) / 10_000);
+
+export const payeeColumns = {
+  paymentAccountId: paymentAccountTable.id,
+  stripeAccountId: paymentAccountTable.stripeAccountId,
+  disconnected: sql<boolean>`${paymentAccountTable.status} = 'DISCONNECTED'`,
+};
 
 export const accountOf = ({
   stripeAccountId,

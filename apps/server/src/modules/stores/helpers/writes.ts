@@ -13,8 +13,8 @@ import type { languageCode } from "../../locales/model";
 
 export const contactOf = (
   store: Pick<typeof storeTable.$inferSelect, "contactEmail">,
-  contactEmail = store.contactEmail,
-) => contactEmail;
+  contactEmail: string | null | undefined,
+) => (contactEmail === undefined ? store.contactEmail : contactEmail);
 
 export async function writeStore(
   tx: Pick<Tx, "update">,

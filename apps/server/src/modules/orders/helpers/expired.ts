@@ -4,6 +4,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 
 import { orderTable, paymentAccountTable } from "../../../../drizzle/schema";
 import { STALE_BATCH } from "../constants";
+import { payeeColumns } from "./payee";
 
 export const expiredOrders = (
   tx: Tx,
@@ -15,9 +16,7 @@ export const expiredOrders = (
       id: orderTable.id,
       expiresAt: orderTable.expiresAt,
       sessionId: orderTable.stripeSessionId,
-      paymentAccountId: paymentAccountTable.id,
-      stripeAccountId: paymentAccountTable.stripeAccountId,
-      disconnected: sql<boolean>`${paymentAccountTable.status} = 'DISCONNECTED'`,
+      ...payeeColumns,
     })
     .from(orderTable)
     .innerJoin(

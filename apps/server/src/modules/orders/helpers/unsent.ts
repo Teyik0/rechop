@@ -2,8 +2,13 @@ import type { Tx } from "@rechop/server/lib/db";
 import type { SQLWrapper } from "drizzle-orm";
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
-import { fulfillmentTable, orderTable } from "../../../../drizzle/schema";
+import {
+  fulfillmentTable,
+  orderTable,
+  paymentAccountTable,
+} from "../../../../drizzle/schema";
 import { RESEND_HOURS } from "../constants";
+import { payeeColumns } from "./payee";
 
 const givenUp = sql`now() - make_interval(hours => ${RESEND_HOURS}::int)`;
 
@@ -22,8 +27,16 @@ export const shippingUnsent = and(
 
 export async function unsentEmails(tx: Tx) {
   const confirmations = await tx
-    .select({ id: orderTable.id })
+    .select({
+      id: orderTable.id,
+      stripePaymentIntentId: orderTable.stripePaymentIntentId,
+      ...payeeColumns,
+    })
     .from(orderTable)
+    .innerJoin(
+      paymentAccountTable,
+      eq(paymentAccountTable.id, orderTable.paymentAccountId),
+    )
     .where(and(confirmationUnsent, toResend(orderTable.paidAt)))
     .orderBy(asc(orderTable.paidAt));
   const shipments = await tx

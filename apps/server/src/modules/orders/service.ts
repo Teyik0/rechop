@@ -652,9 +652,10 @@ export const orderService = {
       unsentEmails,
       SNAPSHOT,
     );
-    for (const { id } of confirmations) {
+    for (const { disconnected, ...order } of confirmations) {
+      const payment = disconnected ? null : order.stripePaymentIntentId;
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-      await notifyConfirmed(organizationId, id);
+      await this.confirm({ organizationId, ...order }, order.id, payment);
     }
     for (const parcel of shipments) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
@@ -709,11 +710,8 @@ export const orderService = {
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId, accountOf(payee));
     }
-    if (paid && stripePaymentIntentId) {
-      await this.syncNewPayment(payee, stripePaymentIntentId);
-    }
     if (paid) {
-      await notifyConfirmed(organizationId, id);
+      await this.confirm(payee, id, stripePaymentIntentId);
     }
     const order = await findOwnOrder(organizationId, { id, stripeSessionId });
     if (!order) {
@@ -744,16 +742,24 @@ export const orderService = {
     return order;
   },
 
-  async syncNewPayment(payee: Payee, stripePaymentIntentId: string) {
+  async confirm(
+    payee: Payee,
+    id: string,
+    stripePaymentIntentId: string | null,
+  ) {
     try {
-      await this.syncPayment(payee, stripePaymentIntentId);
+      if (stripePaymentIntentId) {
+        await this.syncPayment(payee, stripePaymentIntentId);
+      }
     } catch (error) {
       log.warn({
-        message: "Refunds and disputes of a new payment not read",
-        stripePaymentIntentId,
+        message: "Order not confirmed yet: its refunds could not be read",
+        id,
         error,
       });
+      return;
     }
+    await notifyConfirmed(payee.organizationId, id);
   },
 
   async refundLatePayment(

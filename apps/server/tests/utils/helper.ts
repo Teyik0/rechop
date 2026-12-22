@@ -490,6 +490,9 @@ const createStripeMock = async () => {
     onAccount(options);
     return {
       autoPagingToArray: async () => {
+        if (unreadable.has(payment_intent)) {
+          throw new Error("Stripe is down for this payment");
+        }
         const rows = refunds.get(payment_intent) ?? [];
         const next = afterListRefunds.get(payment_intent);
         afterListRefunds.delete(payment_intent);
