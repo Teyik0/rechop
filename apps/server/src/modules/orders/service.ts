@@ -3,6 +3,7 @@ import type { Purge } from "@rechop/server/lib/cdn";
 import { purge } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import { overLimit } from "@rechop/server/lib/rate-limit";
 import type { SQL } from "drizzle-orm";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { status } from "elysia";
@@ -568,6 +569,26 @@ export const orderService = {
   },
 
   async settlePaid(payee: Payee, id: string, session: Stripe.Checkout.Session) {
+    const paid = await this.settleSession(payee, id, session);
+    if (paid) {
+      this.emailSoon(payee.organizationId);
+    }
+    return paid;
+  },
+
+  async emailSoon(organizationId: string) {
+    try {
+      await this.sendUnsent(organizationId);
+    } catch (error) {
+      log.error({ message: "Order emails not sent", organizationId, error });
+    }
+  },
+
+  async settleSession(
+    payee: Payee,
+    id: string,
+    session: Stripe.Checkout.Session,
+  ) {
     if (session.status !== "complete" || session.payment_status === "unpaid") {
       return false;
     }
@@ -580,11 +601,7 @@ export const orderService = {
           : null,
       amountTotal: session.amount_total,
     });
-    if (paid instanceof Error) {
-      return false;
-    }
-    await this.confirm(payee, id);
-    return true;
+    return !(paid instanceof Error);
   },
 
   async settleReturn({
@@ -602,7 +619,10 @@ export const orderService = {
       return new OrderNotFound();
     }
     const { id, paymentAccountId, stripeAccountId } = held;
-    if (held.status !== "PENDING") {
+    if (
+      held.status !== "PENDING" ||
+      (await overLimit("return:session", sessionId))
+    ) {
       return { status: held.status };
     }
     const payee = { organizationId, paymentAccountId, stripeAccountId };
@@ -633,6 +653,7 @@ export const orderService = {
       ),
     );
     await this.settleExpired(organizationId, expired);
+    this.emailSoon(organizationId);
   },
 
   async settleAllExpired(
@@ -674,7 +695,7 @@ export const orderService = {
               return;
             }
             const session = await checkoutSession(sessionId, accountOf(payee));
-            await this.settlePaid(payee, id, session);
+            await this.settleSession(payee, id, session);
             if (session.status === "expired") {
               await this.cancelPending(payee, {
                 id,

@@ -186,7 +186,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "send_order_emails",
         description:
-          "Send again the emails of one order that did not leave: its confirmation when notEmailed is true on the order, the tracking number of each parcel whose notEmailed is true. An email already sent is never sent twice, so with nothing missing it does nothing. Returns the order, or ORDER_EMAIL_NOT_SENT when one still cannot be sent: the merchant then writes to customer.email.",
+          "Send again the emails of one order that did not leave: its confirmation when notEmailed is true on the order, the tracking number of each parcel whose notEmailed is true. Only what is missing leaves, so with nothing missing it does nothing. Returns the order, or ORDER_EMAIL_NOT_SENT when one of them still cannot be sent: the merchant then writes to customer.email.",
       },
     },
     async ({ params, organizationId, invalidate }) => {

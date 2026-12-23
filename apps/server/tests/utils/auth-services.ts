@@ -12,6 +12,10 @@ export const sentEmails: {
 
 export const unreachable = new Set<string>();
 
+export const slow = new Map<string, Promise<void>>();
+
+export const tooFast = new Set<string>();
+
 const acceptedKeys = new Map<string, { body: string; id: string }>();
 
 const sha1 = (text: string) =>
@@ -37,6 +41,13 @@ globalThis.fetch = Object.assign(
       if (to.endsWith(`@${UNREACHABLE_DOMAIN}`) || unreachable.has(to)) {
         return Response.json({ message: "Down" }, { status: 500 });
       }
+      if (tooFast.delete(to)) {
+        return Response.json(
+          { name: "rate_limit_exceeded", message: "Too many requests" },
+          { status: 429 },
+        );
+      }
+      await slow.get(to);
       const accepted = key ? acceptedKeys.get(key) : undefined;
       if (accepted) {
         return accepted.body === body

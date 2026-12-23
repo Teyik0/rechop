@@ -34,12 +34,17 @@ const brandOf = (
   name: storeBrandName(name),
 });
 
+const RETRY_MS = 1000;
+const TOO_FAST = "rate_limit_exceeded";
+
 async function send(
   order: OrderModel.orderResult,
-  { contactEmail, name }: Brand,
+  brand: Brand,
   key: string,
   email: { react: ReactNode; subject: string },
-) {
+  triesLeft = 3,
+): Promise<boolean> {
+  const { contactEmail, name } = brand;
   const { error } = await resend.emails.send(
     {
       from: sender(name),
@@ -52,6 +57,10 @@ async function send(
       signal: AbortSignal.timeout(SEND_MS),
     },
   );
+  if (error?.name === TOO_FAST && triesLeft > 1) {
+    await Bun.sleep(RETRY_MS);
+    return await send(order, brand, key, email, triesLeft - 1);
+  }
   if (error && error.name !== ALREADY_SENT) {
     log.error({ message: "Order email not sent", id: order.id, key, error });
     return false;

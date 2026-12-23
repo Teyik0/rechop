@@ -47,7 +47,7 @@
   "checkout_closed_meta_title": "Commande annulée — Spice World",
   "checkout_closed_eyebrow": "Commande annulée",
   "checkout_closed_title": "Cette commande n’est plus en cours.",
-  "checkout_closed_detail": "Si vous avez payé, votre paiement vous est remboursé.",
+  "checkout_closed_detail": "Si vous avez payé, écrivez-nous pour suivre votre remboursement.",
   "checkout_country_label": "Pays",
   "checkout_region_label": "État, province ou région (si besoin)",
   "checkout_delivery_only": "Livraison uniquement : {country}."

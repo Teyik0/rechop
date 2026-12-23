@@ -13,7 +13,7 @@ export const route = defineRoute("/checkout/success/")
       session_id: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
     }),
   })
-  .loader(async ({ query, site }) => {
+  .loader(async ({ log, query, site }) => {
     if (!query.session_id) {
       return { status: "PENDING" as const };
     }
@@ -34,7 +34,10 @@ export const route = defineRoute("/checkout/success/")
       if (returned.error.status === 404) {
         notFound();
       }
-      throw returned.error;
+      log.warn("The returned order could not be read", {
+        checkout: { status: returned.error.status },
+      });
+      return { status: "PENDING" as const };
     }
     return { status: returned.data.status };
   })

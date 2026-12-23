@@ -47,7 +47,7 @@
   "checkout_closed_meta_title": "Order cancelled — Spice World",
   "checkout_closed_eyebrow": "Order cancelled",
   "checkout_closed_title": "This order is no longer open.",
-  "checkout_closed_detail": "If you paid, your payment is refunded to you.",
+  "checkout_closed_detail": "If you paid, write to us to follow your refund.",
   "checkout_country_label": "Country",
   "checkout_region_label": "State, province or region (if needed)",
   "checkout_delivery_only": "Delivery only to: {country}."

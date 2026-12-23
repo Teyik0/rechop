@@ -21,7 +21,7 @@ import {
   sellerTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
-import { sentEmails, unreachable } from "../utils/auth-services";
+import { sentEmails, slow, tooFast, unreachable } from "../utils/auth-services";
 import { foreignProduct } from "../utils/foreign";
 import {
   business,
@@ -224,12 +224,11 @@ describe("Order sweep", () => {
         status: "PAID",
         notEmailed: false,
       });
-      await setOrder(order.id, { paidAt: ago(1) });
       unreachable.add(email);
       await sweepOrders();
       unreachable.delete(email);
       expect(confirmationsOf(order.id)).toEqual([]);
-      expect((await read(order.id)).notEmailed).toBe(true);
+      tooFast.add(email);
       await Promise.all([sweepOrders(), sweepOrders()]);
       await sweepOrders();
       const [sent, ...more] = confirmationsOf(order.id);
@@ -471,10 +470,15 @@ describe("Order sweep", () => {
         expect((await back(storeId, sessionId)).error?.status).toBe(404);
       }
       expect((await read(order.id)).status).toBe("PENDING");
+      const mail = Promise.withResolvers<void>();
+      slow.set(order.customer.email, mail.promise);
       const twice = await Promise.all([
         back(shop.store.id, session),
         back(shop.store.id, session),
       ]);
+      expect(confirmationsOf(order.id)).toEqual([]);
+      mail.resolve();
+      slow.delete(order.customer.email);
       expect(twice.map(({ data }) => data)).toEqual([
         { status: "PAID" },
         { status: "PAID" },
