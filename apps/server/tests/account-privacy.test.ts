@@ -7,6 +7,7 @@ import { customerRouter } from "@rechop/server/modules/customers";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 import { eq, inArray, sql } from "drizzle-orm";
+import { initLogger } from "evlog";
 
 import {
   accountTable,
@@ -28,20 +29,34 @@ import {
   createSession,
   createSessionCookie,
   createTestOrder,
+  createTestStock,
   createTestVariant,
   customerIdOf,
   expectDefined,
   expireOrder,
   LOCALE,
   mockStripe,
+  mockUtapi,
   runBlocked,
   shippingAddress,
   shopOrigin,
   shopperAt,
   waitFor,
 } from "./utils/helper";
+import { postPack } from "./utils/parcels";
 
+await mockUtapi();
 const stripe = await mockStripe();
+const logged: Record<string, unknown>[] = [];
+initLogger({
+  silent: true,
+  drain: ({ event }) => {
+    if (event.action === "account_deleted") {
+      logged.push(event);
+    }
+  },
+});
+afterAll(() => initLogger({ enabled: false }));
 afterAll(() => stripe.restore());
 
 const LINK = /href="(?<link>[^"]*\/account\/delete\?token=[^"]+)"/u;
@@ -298,6 +313,41 @@ describe("account deletion", () => {
     expect(await orderRow(deletedFirst.id)).toMatchObject(forgotten);
   });
 
+  test("logs each deletion once, with the id alone, and no refused one", async () => {
+    const [shopper, removed, refused, admin] = await Promise.all([
+      createSession(testDb, "customer"),
+      createSession(testDb, "customer"),
+      createSession(testDb, "customer"),
+      createSession(testDb, "member", { role: "admin" }),
+    ]);
+    await createTestOrder(testDb, refused.userId);
+    const responses = [
+      await deleteUser(refused.cookie),
+      await deleteUser(shopper.cookie, { token: await askedToken(shopper) }),
+      await authHandler(
+        new Request("http://api.internal/api/auth/admin/remove-user", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: admin.cookie,
+            origin: shopOrigin,
+            [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+          },
+          body: JSON.stringify({ userId: removed.userId }),
+        }),
+      ),
+    ];
+    expect(responses.map(({ status }) => status)).toEqual([409, 200, 200]);
+    await Bun.sleep(50);
+
+    for (const { userId, email } of [shopper, removed]) {
+      const events = logged.filter((event) => event.userId === userId);
+      expect(events).toHaveLength(1);
+      expect(JSON.stringify(events)).not.toContain(email);
+    }
+    expect(logged.some(({ userId }) => userId === refused.userId)).toBe(false);
+  });
+
   test("forgets the invitations sent to its address", async () => {
     const [customer, { organizationId, user }] = await Promise.all([
       createSession(testDb, "customer"),
@@ -375,15 +425,15 @@ describe("account deletion", () => {
     expect(await usersLeft(joined.userId)).toBe(1);
   });
 
-  test("refuses while an order awaits its payment, when asked and when confirmed", async () => {
+  test("refuses while an order awaits its payment, when asked and when confirmed, and the link still works once it expires", async () => {
     const [waiting, late] = await Promise.all([
       createSession(testDb, "customer"),
       createSession(testDb, "customer"),
     ]);
     const token = await askedToken(late);
-    await Promise.all([
-      createTestOrder(testDb, waiting.userId),
+    const [unpaid] = await Promise.all([
       createTestOrder(testDb, late.userId),
+      createTestOrder(testDb, waiting.userId),
     ]);
 
     const responses = await Promise.all([
@@ -400,6 +450,10 @@ describe("account deletion", () => {
     }
     expect(await usersLeft(waiting.userId)).toBe(1);
     expect(await usersLeft(late.userId)).toBe(1);
+
+    await expireOrder(unpaid);
+    expect((await deleteUser(late.cookie, { token })).status).toBe(200);
+    expect(await usersLeft(late.userId)).toBe(0);
   });
 
   test("refuses the link of someone else, a made-up one and a signed-out browser", async () => {
@@ -549,6 +603,75 @@ describe("account export", () => {
     }
     expect(text).not.toContain("password");
     expect(text).not.toContain("cs_test_");
+  });
+
+  test("names what a customer chose in a pack, a variant or a stock", async () => {
+    const [customer, first, second, box, bag] = await Promise.all([
+      createSession(testDb, "customer"),
+      createTestVariant(testDb, { stock: 20 }),
+      createTestVariant(testDb, { stock: 20 }),
+      createTestStock(testDb, { onHand: 20 }),
+      createTestStock(testDb, { onHand: 20 }),
+    ]);
+    const pack = await postPack([
+      {
+        quantity: 1,
+        options: [{ variantId: first.id }, { variantId: second.id }],
+      },
+      {
+        quantity: 1,
+        options: [{ inventoryId: box.id }, { inventoryId: bag.id }],
+      },
+    ]);
+    if (!("slots" in pack)) {
+      throw new Error("Expected a pack");
+    }
+    const options = pack.slots.flatMap((slot) => slot.options);
+    const chosen = options.filter(
+      (option) =>
+        ("variantId" in option && option.variantId === second.id) ||
+        ("inventoryId" in option && option.inventoryId === bag.id),
+    );
+    expect(chosen).toHaveLength(2);
+    const { cart } = await shopperAt(
+      { cookie: customer.cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
+    const added = await cart.patch(
+      {
+        items: {
+          add: [
+            {
+              variantId: pack.id,
+              quantity: 1,
+              selections: chosen.map(({ id }) => ({
+                optionId: id,
+                quantity: 1,
+              })),
+            },
+          ],
+        },
+      },
+      { query: { locale: LOCALE } },
+    );
+    expect(added.error).toBeNull();
+
+    const { data } = await treaty(accountRouter, {
+      headers: { cookie: customer.cookie },
+    }).account.export.get();
+
+    const [item] = data?.merchants[0]?.carts[0]?.items ?? [];
+    expect(item?.choices).toHaveLength(2);
+    expect(item?.choices).toEqual(
+      expect.arrayContaining([
+        {
+          variantId: second.id,
+          productName: expect.any(String),
+          quantity: 1,
+        },
+        { variantId: null, productName: bag.name, quantity: 1 },
+      ]),
+    );
   });
 
   test("answers a new account without a merchant, and refuses a signed-out reader", async () => {

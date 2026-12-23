@@ -33,7 +33,7 @@ const exportedCart = t.ObjectClosed({
       createdAt: t.Date(),
       choices: t.ArrayUnbounded(
         t.ObjectClosed({
-          variantId: uuid,
+          variantId: t.Nullable(uuid),
           productName: t.Nullable(t.String()),
           quantity: t.Integer(),
         }),

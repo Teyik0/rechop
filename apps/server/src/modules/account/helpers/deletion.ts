@@ -56,8 +56,8 @@ export const deletionRefusal = (userId: string) =>
 export const logDeletion = (userId: string) =>
   log.info({ action: "account_deleted", userId });
 
-export const deleteAccount = async (userId: string) => {
-  const outcome = await db.transaction(async (tx) => {
+export const deleteAccount = (userId: string) =>
+  db.transaction(async (tx) => {
     const [account] = await tx
       .select({ id: userTable.id })
       .from(userTable)
@@ -66,11 +66,7 @@ export const deleteAccount = async (userId: string) => {
     const refusal = account && (await refusalOf(tx, userId));
     if (account && !refusal) {
       await tx.delete(userTable).where(eq(userTable.id, userId));
+      logDeletion(userId);
     }
-    return { deleted: account && !refusal, refusal };
+    return refusal;
   });
-  if (outcome.deleted) {
-    logDeletion(userId);
-  }
-  return outcome.refusal;
-};

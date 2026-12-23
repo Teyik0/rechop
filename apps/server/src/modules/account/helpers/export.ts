@@ -1,15 +1,18 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
+  bundleSlotOptionTable,
   cartItemSelectionTable,
   cartItemTable,
   cartTable,
   customerTable,
   discountCodeTable,
+  inventoryTable,
   orderTable,
   organizationTable,
   productTranslationTable,
@@ -19,7 +22,7 @@ import {
 import { inDefaultLocale } from "../../locales/helpers/queries";
 import { findMany, forShopper } from "../../orders/helpers/queries";
 
-const productNameOf = (variantId: AnyPgColumn) =>
+const productNameOf = (variantId: AnyPgColumn | SQL) =>
   sql<string | null>`(${new QueryBuilder()
     .select({ name: productTranslationTable.name })
     .from(productVariantTable)
@@ -31,6 +34,10 @@ const productNameOf = (variantId: AnyPgColumn) =>
       ),
     )
     .where(eq(productVariantTable.id, variantId))})`;
+
+const chosenVariantId = sql<
+  string | null
+>`coalesce(${cartItemSelectionTable.variantId}, ${bundleSlotOptionTable.componentVariantId})`;
 
 const cartsOf = async (tx: Tx, customerId: string) => {
   const carts = await tx
@@ -64,8 +71,10 @@ const cartsOf = async (tx: Tx, customerId: string) => {
   const choices = await tx
     .select({
       cartItemId: cartItemSelectionTable.cartItemId,
-      variantId: sql<string>`${cartItemSelectionTable.variantId}`,
-      productName: productNameOf(cartItemSelectionTable.variantId),
+      variantId: chosenVariantId,
+      productName: sql<
+        string | null
+      >`coalesce(${productNameOf(chosenVariantId)}, ${inventoryTable.name})`,
       quantity: cartItemSelectionTable.quantity,
     })
     .from(cartItemSelectionTable)
@@ -73,13 +82,20 @@ const cartsOf = async (tx: Tx, customerId: string) => {
       cartItemTable,
       eq(cartItemTable.id, cartItemSelectionTable.cartItemId),
     )
-    .where(
-      and(
-        eq(cartItemTable.customerId, customerId),
-        isNotNull(cartItemSelectionTable.variantId),
-      ),
+    .innerJoin(
+      bundleSlotOptionTable,
+      eq(bundleSlotOptionTable.id, cartItemSelectionTable.optionId),
     )
-    .orderBy(asc(cartItemSelectionTable.slotId));
+    .leftJoin(
+      inventoryTable,
+      eq(inventoryTable.id, bundleSlotOptionTable.inventoryId),
+    )
+    .where(eq(cartItemTable.customerId, customerId))
+    .orderBy(
+      asc(cartItemSelectionTable.slotId),
+      asc(cartItemSelectionTable.optionId),
+      asc(cartItemSelectionTable.variantId),
+    );
   return carts.map((cart) => ({
     ...cart,
     items: items

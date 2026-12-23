@@ -365,7 +365,7 @@ export const auth = betterAuth({
             : undefined,
       },
       delete: {
-        after: async ({ id }) => logDeletion(id),
+        before: async ({ id }) => logDeletion(id),
       },
     },
     session: {

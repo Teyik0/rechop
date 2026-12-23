@@ -22,7 +22,7 @@ export const route = defineRoute("/(auth)/account/delete/")
       throw new Error(error.message);
     }
     if (!data) {
-      const returnTo = `/${locale}/account/delete?${new URLSearchParams({ token })}`;
+      const returnTo = `/account/delete?${new URLSearchParams({ token })}`;
       throw redirect(`/${locale}/sign-in?${new URLSearchParams({ returnTo })}`);
     }
     return { email: data.user.email };

@@ -56,8 +56,7 @@ print(json.dumps(bad))`,
   return JSON.parse(stdout.toString()) as string[];
 };
 
-const PERSONAL =
-  /^(?:buyer|customer|email|phone|recipient|shippingAddress|user)/iu;
+const PERSONAL = /^(?:buyer|customer|email|phone|recipient|user)|address/iu;
 
 const personalFields = (response: unknown) =>
   [
@@ -120,7 +119,10 @@ describe.concurrent("tool schemas", () => {
 
     expect(personalFields(responses.get("list_orders"))).toContain("customer");
     expect(Object.fromEntries(found)).toEqual({
-      get_seller: ["email", "phone"],
+      create_location: ["address"],
+      get_seller: ["address", "email", "phone"],
+      list_locations: ["address"],
+      update_location: ["address"],
     });
   });
 
