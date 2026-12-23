@@ -9,7 +9,7 @@ import {
   stopTelemetry,
 } from "@rechop/server/lib/observability/telemetry";
 import { aiRouter } from "@rechop/server/modules/mcp";
-import { startSweeps } from "@rechop/server/modules/orders/sweep";
+import { sweep } from "@rechop/server/modules/orders/sweep";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
@@ -58,7 +58,7 @@ console.log(
 );
 
 if (deployed) {
-  startSweeps();
+  sweep();
 }
 
 process.once("SIGTERM", async () => {

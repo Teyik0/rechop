@@ -92,7 +92,7 @@ export async function createStripeCheckout({
         })),
         mode: "payment",
         expires_at: Math.floor(expiresAt.getTime() / 1000),
-        success_url: new URL(`/${locale}/checkout/success`, origin).href,
+        success_url: `${new URL(`/${locale}/checkout/success`, origin).href}?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: new URL(`/${locale}/cart`, origin).href,
         metadata,
         payment_intent_data: {

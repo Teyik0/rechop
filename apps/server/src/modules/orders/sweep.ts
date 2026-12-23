@@ -4,7 +4,6 @@ import {
   tenantsToSweep,
   withTenant,
 } from "@rechop/server/lib/db";
-import { env } from "@rechop/server/lib/env";
 import { log } from "evlog";
 
 import { organizationTable } from "../../../drizzle/schema";
@@ -13,9 +12,6 @@ import { RESEND_HOURS } from "./constants";
 import { accountOf } from "./helpers/payee";
 import { orderService } from "./service";
 import { recentlyMoved } from "./stripe";
-
-const HOURLY = "0 * * * *";
-const DAILY = "0 3 * * *";
 
 async function attempt(task: string, run: () => Promise<unknown>, about = {}) {
   try {
@@ -80,11 +76,7 @@ export const rereadPayments = () =>
     );
   });
 
-export async function startSweeps() {
-  if (env.NODE_ENV === "production") {
-    Bun.cron(HOURLY, sweepOrders).unref();
-    Bun.cron(DAILY, rereadPayments).unref();
-  }
+export async function sweep() {
   await sweepOrders();
   await rereadPayments();
 }

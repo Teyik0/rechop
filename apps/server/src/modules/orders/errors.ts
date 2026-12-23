@@ -216,6 +216,14 @@ export class OrderDisputed extends HTTPError.id("ORDER_DISPUTED", "Conflict") {
     "The customer contests this payment with their bank, so Stripe refuses to refund it: follow the dispute in the merchant's Stripe Dashboard";
 }
 
+export class OrderEmailNotSent extends HTTPError.id(
+  "ORDER_EMAIL_NOT_SENT",
+  "Service Unavailable",
+) {
+  override readonly detail =
+    "An email of this order could not be sent: retry later, or write to the customer at customer.email";
+}
+
 export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {
   override readonly detail =
     "Stripe is processing the refund: the order becomes refunded once Stripe confirms it";

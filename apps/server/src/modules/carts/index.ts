@@ -11,6 +11,7 @@ import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
 import * as OrderModel from "../orders/model";
+import { orderService } from "../orders/service";
 import { storePlugin } from "../stores/plugin";
 import * as CartModel from "./model";
 import { cartService } from "./service";
@@ -164,6 +165,24 @@ const checkoutRouter = new Elysia({
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
+      }),
+  )
+  .post(
+    "/return",
+    {
+      liveStore: true,
+      body: OrderModel.returnBody,
+      response: { 200: OrderModel.returnResult },
+      detail: {
+        description:
+          "Where a customer back from Stripe stands: reads the session on Stripe when its order is still PENDING and marks it paid, without waiting for the webhook. Knowing the session is enough, so a customer whose agent ordered needs no login.",
+      },
+    },
+    async ({ body, shop }) =>
+      await orderService.settleReturn({
+        ...body,
+        organizationId: shop.organizationId,
+        storeId: shop.id,
       }),
   );
 

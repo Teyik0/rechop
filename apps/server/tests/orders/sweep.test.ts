@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { deployment } from "@rechop/server/lib/env";
+import { cartRouter } from "@rechop/server/modules/carts";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { STALE_BATCH } from "@rechop/server/modules/orders/constants";
 import {
@@ -90,6 +91,17 @@ describe("Order sweep", () => {
 
   const placed = async (status: "PAID" | "PENDING" = "PENDING") =>
     await createTestOrder(testDb, await createTestUser(testDb), status);
+
+  const payUnsent = async (order: {
+    buyerEmail: string;
+    id: string;
+    totalAmount: number;
+  }) => {
+    unreachable.add(order.buyerEmail);
+    const { status } = await sessionEvent("checkout.session.completed", order);
+    unreachable.delete(order.buyerEmail);
+    expect(status).toBe(500);
+  };
 
   test.serial(
     "pays an order whose event was lost, and emails its buyer once",
@@ -207,16 +219,17 @@ describe("Order sweep", () => {
         false,
       );
       const { email } = order.customer;
-      unreachable.add(email);
-      await payOrder(order);
-      await setOrder(order.id, { paidAt: ago(1) });
-      await sweepOrders();
-      expect(confirmationsOf(order.id)).toEqual([]);
+      await payUnsent({ ...order, buyerEmail: email });
       expect(await read(order.id)).toMatchObject({
         status: "PAID",
         notEmailed: false,
       });
+      await setOrder(order.id, { paidAt: ago(1) });
+      unreachable.add(email);
+      await sweepOrders();
       unreachable.delete(email);
+      expect(confirmationsOf(order.id)).toEqual([]);
+      expect((await read(order.id)).notEmailed).toBe(true);
       await Promise.all([sweepOrders(), sweepOrders()]);
       await sweepOrders();
       const [sent, ...more] = confirmationsOf(order.id);
@@ -319,9 +332,7 @@ describe("Order sweep", () => {
         placed(),
       ]);
       const buyers = [refunded, cancelled, refundedUnheard];
-      unreachable.add(refunded.buyerEmail);
-      await payOrder(refunded);
-      unreachable.delete(refunded.buyerEmail);
+      await payUnsent(refunded);
       await setOrder(refunded.id, { paidAt: ago(1) });
       expect((await refundEvent(refunded, `pi_${refunded.id}`)).status).toBe(
         200,
@@ -353,14 +364,13 @@ describe("Order sweep", () => {
         ]);
 
       stripe.unreadable.add(`pi_${unread.id}`);
-      await payOrder(unread);
+      const told = await sessionEvent("checkout.session.completed", unread);
+      expect(told.status).toBe(500);
       expect((await read(unread.id)).status).toBe("PAID");
       expect(confirmationsOf(unread.id)).toEqual([]);
       stripe.unreadable.delete(`pi_${unread.id}`);
 
-      unreachable.add(lost.buyerEmail);
-      await payOrder(lost);
-      unreachable.delete(lost.buyerEmail);
+      await payUnsent(lost);
       refund(lost);
 
       await setOrder(unread.id, { paidAt: ago(1) });
@@ -369,6 +379,108 @@ describe("Order sweep", () => {
       expect(confirmationsOf(unread.id)).toHaveLength(1);
       expect(confirmationsOf(lost.id)).toEqual([]);
       expect((await read(lost.id)).status).toBe("REFUNDED");
+      await expectNoDrift(testDb);
+    },
+  );
+
+  test.serial(
+    "answers Stripe with an error until the confirmation left, then sends no other",
+    async () => {
+      const order = await placed();
+      await payUnsent(order);
+      expect((await read(order.id)).status).toBe("PAID");
+      await payOrder(order);
+      await payOrder(order);
+      expect(confirmationsOf(order.id)).toHaveLength(1);
+      const old = await placed();
+      await payUnsent(old);
+      await setOrder(old.id, { paidAt: ago(24) });
+      await payOrder(old);
+      expect(confirmationsOf(old.id)).toEqual([]);
+    },
+  );
+
+  test.serial(
+    "sends what is missing again when the merchant asks, whatever its age",
+    async () => {
+      const order = await placed();
+      const { buyerEmail, fulfillmentId, id } = order;
+      await payUnsent(order);
+      await advance({ id }, fulfillmentId, { status: "PREPARED" });
+      unreachable.add(buyerEmail);
+      await advance({ id }, fulfillmentId, SHIPPED);
+      await setOrder(id, { paidAt: ago(30) });
+      const refused = await orders({ id }).emails.post();
+      expect(refused.error).toMatchObject({
+        status: 503,
+        value: { code: "ORDER_EMAIL_NOT_SENT" },
+      });
+      unreachable.delete(buyerEmail);
+      const { cookie: stranger } = await foreignProduct();
+      const foreign = await treaty(ordersRouter, {
+        headers: { cookie: stranger },
+      })
+        .orders({ id })
+        .emails.post();
+      expect(foreign.error?.status).toBe(404);
+      expect(confirmationsOf(id)).toEqual([]);
+      for (const _ of [1, 2]) {
+        // biome-ignore lint/performance/noAwaitInLoops: the second call follows the first
+        const { data } = await orders({ id }).emails.post();
+        expect(data).toMatchObject({
+          notEmailed: false,
+          fulfillments: [{ notEmailed: false }],
+        });
+      }
+      expect(confirmationsOf(id)).toHaveLength(1);
+      expect(shipmentsOf(fulfillmentId)).toHaveLength(1);
+    },
+  );
+
+  test.serial(
+    "settles the order of a customer back from Stripe, without login or webhook",
+    async () => {
+      const shop = await openShop();
+      const back = (storeId: string, sessionId: string) =>
+        treaty(cartRouter)
+          .stores({ storeId })
+          .checkout.return.post({ sessionId });
+      const pepper = await shop.stockAt({ near: 3 });
+      const order = await shop.place(
+        [{ variantId: pepper.id, quantity: 1 }],
+        false,
+      );
+      const session = await sessionOf(testDb, order.id);
+      expect((await back(shop.store.id, session)).data).toEqual({
+        status: "PENDING",
+      });
+      stripe.unreadable.add(session);
+      expect((await back(shop.store.id, session)).data).toEqual({
+        status: "PENDING",
+      });
+      stripe.unreadable.delete(session);
+      stripe.statuses.set(session, "complete");
+      stripe.amounts.set(session, order.totalAmount);
+      stripe.paymentIntents.set(session, `pi_${order.id}`);
+      const other = await openShop();
+      for (const [storeId, sessionId] of [
+        [other.store.id, session],
+        [shop.store.id, "cs_unknown"],
+      ] as const) {
+        // biome-ignore lint/performance/noAwaitInLoops: each refusal comes before the payment is read
+        expect((await back(storeId, sessionId)).error?.status).toBe(404);
+      }
+      expect((await read(order.id)).status).toBe("PENDING");
+      const twice = await Promise.all([
+        back(shop.store.id, session),
+        back(shop.store.id, session),
+      ]);
+      expect(twice.map(({ data }) => data)).toEqual([
+        { status: "PAID" },
+        { status: "PAID" },
+      ]);
+      await payOrder(order);
+      expect(confirmationsOf(order.id)).toHaveLength(1);
       await expectNoDrift(testDb);
     },
   );
@@ -392,9 +504,7 @@ describe("Order sweep", () => {
     "sends no confirmation once its 23 hours end during the sweep",
     async () => {
       const order = await placed();
-      unreachable.add(order.buyerEmail);
-      await payOrder(order);
-      unreachable.delete(order.buyerEmail);
+      await payUnsent(order);
       await setOrder(order.id, { paidAt: ago(1) });
       stripe.afterListRefunds.set(`pi_${order.id}`, () =>
         setOrder(order.id, { paidAt: ago(24) }),
@@ -414,9 +524,7 @@ describe("Order sweep", () => {
         userId: await createTestUser(testDb),
         variantId: merchant.variantId,
       });
-      unreachable.add(order.buyerEmail);
-      await payOrder(order);
-      unreachable.delete(order.buyerEmail);
+      await payUnsent(order);
       stripe.refunds.set(`pi_${order.id}`, [
         { amount: order.totalAmount, status: "succeeded" },
       ]);
@@ -437,8 +545,9 @@ describe("Order sweep", () => {
       const ship = async ({ id, fulfillmentId, buyerEmail }: typeof order) => {
         unreachable.add(buyerEmail);
         await advance({ id }, fulfillmentId, { status: "PREPARED" });
-        const { error } = await advance({ id }, fulfillmentId, SHIPPED);
+        const { data, error } = await advance({ id }, fulfillmentId, SHIPPED);
         expect(error).toBeNull();
+        expect(data?.fulfillments).toMatchObject([{ notEmailed: true }]);
         unreachable.delete(buyerEmail);
         expect(shipmentsOf(fulfillmentId)).toEqual([]);
       };
@@ -470,9 +579,7 @@ describe("Order sweep", () => {
     "an email marked as sent while a refund is read only makes it read again",
     async () => {
       const order = await placed();
-      unreachable.add(order.buyerEmail);
-      await payOrder(order);
-      unreachable.delete(order.buyerEmail);
+      await payUnsent(order);
       await setOrder(order.id, { paidAt: ago(1) });
       const paymentIntentId = `pi_${order.id}`;
       stripe.refunds.set(paymentIntentId, [
@@ -536,7 +643,7 @@ describe("Order sweep", () => {
         "refund.updated",
       ]);
       expect(asked?.created).toEqual({
-        gte: expect.closeTo((Date.now() - 96 * HOUR) / 1000, -2),
+        gte: expect.closeTo((Date.now() - 720 * HOUR) / 1000, -2),
       });
       expect(accounts).toContain(`acct_test_${down.organizationId}`);
       expect(accounts).not.toContain(

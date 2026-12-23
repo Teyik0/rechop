@@ -179,6 +179,22 @@ export const ordersRouter = new Elysia({
     },
   )
   .post(
+    "/:id/emails",
+    {
+      member: true,
+      response: { 200: OrderModel.orderResult },
+      mcp: {
+        name: "send_order_emails",
+        description:
+          "Send again the emails of one order that did not leave: its confirmation when notEmailed is true on the order, the tracking number of each parcel whose notEmailed is true. An email already sent is never sent twice, so with nothing missing it does nothing. Returns the order, or ORDER_EMAIL_NOT_SENT when one still cannot be sent: the merchant then writes to customer.email.",
+      },
+    },
+    async ({ params, organizationId, invalidate }) => {
+      invalidate("/orders");
+      return await orderService.sendEmails({ ...params, organizationId });
+    },
+  )
+  .post(
     "/:id/fulfillments/:fulfillmentId/move",
     {
       member: true,

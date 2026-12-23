@@ -436,7 +436,7 @@ describe.concurrent("shop MCP", () => {
     expect(stripe.create).toHaveBeenCalledWith(
       expect.objectContaining({
         customer_email: session.user.email,
-        success_url: `${shop}/${LOCALE}/checkout/success`,
+        success_url: `${shop}/${LOCALE}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${shop}/${LOCALE}/cart`,
         metadata: expect.objectContaining({ orderId: first.body.order.id }),
       }),

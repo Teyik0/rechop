@@ -8,11 +8,9 @@ import {
   paymentAccountTable,
 } from "../../../../drizzle/schema";
 import { RESEND_HOURS } from "../constants";
-import { payeeColumns } from "./payee";
 
-const givenUp = sql`now() - make_interval(hours => ${RESEND_HOURS}::int)`;
-
-const notGivenUp = (since: SQLWrapper) => sql`${since} > ${givenUp}`;
+const notGivenUp = (since: SQLWrapper) =>
+  sql`${since} > now() - make_interval(hours => ${RESEND_HOURS}::int)`;
 
 const settled = (since: SQLWrapper) =>
   sql`${since} < now() - interval '1 minute'`;
@@ -46,8 +44,8 @@ export async function unsentEmails(tx: Tx) {
   const confirmations = await tx
     .select({
       id: orderTable.id,
-      stripePaymentIntentId: orderTable.stripePaymentIntentId,
-      ...payeeColumns,
+      paymentAccountId: paymentAccountTable.id,
+      stripeAccountId: paymentAccountTable.stripeAccountId,
     })
     .from(orderTable)
     .innerJoin(
@@ -67,8 +65,18 @@ export async function unsentEmails(tx: Tx) {
   return { confirmations, shipments };
 }
 
-export const confirmationGivenUp = (order: typeof orderTable) =>
-  sql<boolean>`(${order.status} = 'PAID' and ${order.confirmedEmailAt} is null and coalesce(${order.paidAt} <= ${givenUp}, false))`;
+export const unsentParcels = (tx: Tx, orderId: string) =>
+  tx
+    .select({
+      id: fulfillmentTable.orderId,
+      fulfillmentId: fulfillmentTable.id,
+    })
+    .from(fulfillmentTable)
+    .where(and(eq(fulfillmentTable.orderId, orderId), shippingUnsent))
+    .orderBy(asc(fulfillmentTable.shippedAt));
 
-export const shippingGivenUp = (parcel: typeof fulfillmentTable) =>
-  sql<boolean>`(${parcel.shippedEmailAt} is null and coalesce(${parcel.shippedAt} <= ${givenUp}, false))`;
+export const confirmationMissing = (order: typeof orderTable) =>
+  sql<boolean>`(${order.status} = 'PAID' and ${order.confirmedEmailAt} is null and coalesce(${settled(order.paidAt)}, false))`;
+
+export const shippingMissing = (parcel: typeof fulfillmentTable) =>
+  sql<boolean>`(${parcel.shippedEmailAt} is null and ${parcel.shippedAt} is not null)`;

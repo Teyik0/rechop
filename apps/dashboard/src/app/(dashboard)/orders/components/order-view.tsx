@@ -75,6 +75,17 @@ export function OrderView({ initial }: { initial: Order }) {
       toast.success(done);
     });
 
+  const sendEmails = () =>
+    startTransition(async () => {
+      const { data, error } = await api.orders({ id: order.id }).emails.post();
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      setOrder(data);
+      toast.success(`${customerName(data.customer)} emailed.`);
+    });
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -167,10 +178,20 @@ export function OrderView({ initial }: { initial: Order }) {
                 </a>
               </Copyable>
               {unsent.length ? (
-                <p className="text-warning mt-1 text-xs text-pretty">
-                  Not emailed: {formatList(unsent)}. Sending it failed for a
-                  day, so write to them at this address.
-                </p>
+                <div className="mt-1 flex flex-col items-start gap-2">
+                  <p className="text-warning text-xs text-pretty">
+                    Not emailed: {formatList(unsent)}. Send it again, or write
+                    to them at this address.
+                  </p>
+                  <Button
+                    disabled={pending}
+                    onClick={sendEmails}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Send Again
+                  </Button>
+                </div>
               ) : null}
             </CardContent>
           </Card>

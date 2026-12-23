@@ -52,45 +52,62 @@ const readDue = (organizationId: string, due: SQL | undefined) =>
     SNAPSHOT,
   );
 
-export async function notifyConfirmed(organizationId: string, id: string) {
+export async function notifyConfirmed(
+  organizationId: string,
+  id: string,
+  unsent = confirmationDue,
+) {
   const own = eq(orderTable.id, id);
   try {
-    const due = await readDue(organizationId, and(own, confirmationDue));
-    if (due && (await sendConfirmed(due.order, due.sender))) {
-      await withTenant(organizationId, (tx) =>
-        tx
-          .update(orderTable)
-          .set({
-            confirmedEmailAt: now,
-            updatedAt: sql`${orderTable.updatedAt}`,
-          })
-          .where(and(own, confirmationUnsent)),
-      );
+    const due = await readDue(organizationId, and(own, unsent));
+    if (!due) {
+      return true;
     }
+    if (!(await sendConfirmed(due.order, due.sender))) {
+      return false;
+    }
+    await withTenant(organizationId, (tx) =>
+      tx
+        .update(orderTable)
+        .set({
+          confirmedEmailAt: now,
+          updatedAt: sql`${orderTable.updatedAt}`,
+        })
+        .where(and(own, confirmationUnsent)),
+    );
+    return true;
   } catch (error) {
     log.error({ message: "Order email not sent", id, error });
+    return false;
   }
 }
 
 export async function notifyShipped(
   organizationId: string,
   { id, fulfillmentId }: OrderModel.fulfillmentParams,
+  unsent = shippingDue,
 ) {
   const own = eq(fulfillmentTable.id, fulfillmentId);
   try {
-    const due = await readDue(organizationId, and(own, shippingDue));
-    if (due && (await sendShipped(due.order, fulfillmentId, due.sender))) {
-      await withTenant(organizationId, (tx) =>
-        tx
-          .update(fulfillmentTable)
-          .set({
-            shippedEmailAt: now,
-            updatedAt: sql`${fulfillmentTable.updatedAt}`,
-          })
-          .where(and(own, shippingUnsent)),
-      );
+    const due = await readDue(organizationId, and(own, unsent));
+    if (!due) {
+      return true;
     }
+    if (!(await sendShipped(due.order, fulfillmentId, due.sender))) {
+      return false;
+    }
+    await withTenant(organizationId, (tx) =>
+      tx
+        .update(fulfillmentTable)
+        .set({
+          shippedEmailAt: now,
+          updatedAt: sql`${fulfillmentTable.updatedAt}`,
+        })
+        .where(and(own, shippingUnsent)),
+    );
+    return true;
   } catch (error) {
     log.error({ message: "Order email not sent", id, fulfillmentId, error });
+    return false;
   }
 }

@@ -20,7 +20,7 @@ import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
 import type { Holder } from "./holds";
 import { shippingAt, shownShipping, withParcels } from "./shipping";
-import { confirmationGivenUp, shippingGivenUp } from "./unsent";
+import { confirmationMissing, shippingMissing } from "./unsent";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -62,7 +62,7 @@ const findOptions = {
     stripeCouponId: false as const,
     confirmedEmailAt: false as const,
   },
-  extras: { shipping: shownShipping, notEmailed: confirmationGivenUp },
+  extras: { shipping: shownShipping, notEmailed: confirmationMissing },
   with: {
     fulfillments: {
       columns: {
@@ -71,7 +71,7 @@ const findOptions = {
         organizationId: false as const,
         shippedEmailAt: false as const,
       },
-      extras: { notEmailed: shippingGivenUp },
+      extras: { notEmailed: shippingMissing },
       with: {
         location: { columns: { id: true as const, name: true as const } },
       },

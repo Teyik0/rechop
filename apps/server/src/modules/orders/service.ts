@@ -53,6 +53,7 @@ import {
   NoPaymentToRefund,
   OrderAlreadyPaid,
   OrderDisputed,
+  OrderEmailNotSent,
   OrderNotFound,
   PaymentAmountMismatch,
   PaymentAmountMissing,
@@ -123,7 +124,13 @@ import { reachedIn, shippingPerOrder } from "./helpers/shipping";
 import { splitParcels } from "./helpers/split";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
-import { unsentEmails } from "./helpers/unsent";
+import {
+  confirmationDue,
+  confirmationUnsent,
+  shippingUnsent,
+  unsentEmails,
+  unsentParcels,
+} from "./helpers/unsent";
 import { paidAmount, refundedOrders } from "./metrics";
 import * as OrderModel from "./model";
 import {
@@ -573,7 +580,40 @@ export const orderService = {
           : null,
       amountTotal: session.amount_total,
     });
-    return !(paid instanceof Error);
+    if (paid instanceof Error) {
+      return false;
+    }
+    await this.confirm(payee, id);
+    return true;
+  },
+
+  async settleReturn({
+    organizationId,
+    sessionId,
+    storeId,
+  }: OrderModel.returnBody & { organizationId: string; storeId: string }) {
+    const [held] = await withTenant(organizationId, (tx) =>
+      heldOrders(
+        tx,
+        sql`${eq(orderTable.storeId, storeId)} and ${eq(orderTable.stripeSessionId, sessionId)}`,
+      ),
+    );
+    if (!held) {
+      return new OrderNotFound();
+    }
+    const { id, paymentAccountId, stripeAccountId } = held;
+    if (held.status !== "PENDING") {
+      return { status: held.status };
+    }
+    const payee = { organizationId, paymentAccountId, stripeAccountId };
+    try {
+      const session = await checkoutSession(sessionId, accountOf(payee));
+      await this.settlePaid(payee, id, session);
+    } catch (error) {
+      log.warn({ message: "Returned order not settled", id, error });
+    }
+    const order = await findOwnOrder(organizationId, { id });
+    return order ? { status: order.status } : new OrderNotFound();
   },
 
   async reconcileExpired(organizationId: string, discountCode?: string) {
@@ -655,18 +695,45 @@ export const orderService = {
       unsentEmails,
       SNAPSHOT,
     );
-    for (const { id, stripePaymentIntentId, ...payee } of confirmations) {
+    for (const { id, ...payee } of confirmations) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-      await this.confirm(
-        { organizationId, ...payee },
-        id,
-        stripePaymentIntentId,
-      );
+      await this.confirm({ organizationId, ...payee }, id);
     }
     for (const parcel of shipments) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
       await notifyShipped(organizationId, parcel);
     }
+  },
+
+  async sendEmails({
+    id,
+    organizationId,
+  }: uuidGuard & { organizationId: string }) {
+    const { account, parcels } = await withTenant(
+      organizationId,
+      async (tx) => ({
+        account: await orderAccount(tx, id),
+        parcels: await unsentParcels(tx, id),
+      }),
+      SNAPSHOT,
+    );
+    if (!account) {
+      return new OrderNotFound();
+    }
+    const payee = {
+      organizationId,
+      paymentAccountId: account.id,
+      stripeAccountId: account.stripeAccountId,
+    };
+    let sent = await this.confirm(payee, id, confirmationUnsent);
+    for (const parcel of parcels) {
+      // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
+      const told = await notifyShipped(organizationId, parcel, shippingUnsent);
+      sent &&= told;
+    }
+    return sent
+      ? await this.getById({ id, organizationId })
+      : new OrderEmailNotSent();
   },
 
   async handleOrderPaid(
@@ -716,9 +783,6 @@ export const orderService = {
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId, accountOf(payee));
     }
-    if (paid) {
-      await this.confirm(payee, id, stripePaymentIntentId);
-    }
     const order = await findOwnOrder(organizationId, { id, stripeSessionId });
     if (!order) {
       return new OrderNotFound();
@@ -748,14 +812,20 @@ export const orderService = {
     return order;
   },
 
-  async confirm(
-    payee: Payee,
-    id: string,
-    stripePaymentIntentId: string | null,
-  ) {
+  async confirm(payee: Payee, id: string, unsent = confirmationDue) {
+    const { organizationId } = payee;
+    const [due] = await withTenant(organizationId, (tx) =>
+      tx
+        .select({ stripePaymentIntentId: orderTable.stripePaymentIntentId })
+        .from(orderTable)
+        .where(and(eq(orderTable.id, id), unsent)),
+    );
+    if (!due) {
+      return true;
+    }
     try {
-      if (stripePaymentIntentId) {
-        await this.syncPayment(payee, stripePaymentIntentId);
+      if (due.stripePaymentIntentId) {
+        await this.syncPayment(payee, due.stripePaymentIntentId);
       }
     } catch (error) {
       log.warn({
@@ -763,9 +833,9 @@ export const orderService = {
         id,
         error,
       });
-      return;
+      return false;
     }
-    await notifyConfirmed(payee.organizationId, id);
+    return await notifyConfirmed(organizationId, id, unsent);
   },
 
   async refundLatePayment(
@@ -1197,6 +1267,7 @@ export const orderService = {
     });
     if (!(advanced instanceof Error) && step.status === "SHIPPED") {
       await notifyShipped(organizationId, { id, fulfillmentId });
+      return await this.getById({ id, organizationId });
     }
     return advanced;
   },
