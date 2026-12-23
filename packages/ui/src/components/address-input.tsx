@@ -92,11 +92,11 @@ export function AddressInput({
     if (selection !== latest.current) {
       return;
     }
-    if (address) {
-      onPick({ ...address, line1: address.line1 || hit.main });
-    } else {
-      onValueChange(hit.main);
-    }
+    onPick(
+      address
+        ? { ...address, line1: address.line1 || hit.main }
+        : { line1: hit.main, postalCode: "", city: "", region: "" },
+    );
   };
 
   return (

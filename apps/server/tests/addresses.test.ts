@@ -6,7 +6,12 @@ import { addressRouter } from "@rechop/server/modules/addresses";
 
 import { testDb } from "./setup";
 import { createSessionCookie } from "./utils/helper";
-import { PLACES_OUTAGE, placesReads, placesSearches } from "./utils/places";
+import {
+  PLACES_OUTAGE,
+  PLACES_UNREACHABLE,
+  placesReads,
+  placesSearches,
+} from "./utils/places";
 
 const { addresses } = treaty(addressRouter);
 
@@ -46,23 +51,25 @@ describe.concurrent("address suggestions", () => {
     });
   });
 
-  test("answers an empty list when nothing matches or Google is down", async () => {
+  test("answers an empty list when nothing matches, Google is down or does not answer", async () => {
     const shopper = await signedIn();
 
-    const [unknown, outage] = await Promise.all([
+    const [unknown, outage, unreachable] = await Promise.all([
       addresses.suggestions.post(typed("zzzz", "GB"), shopper),
       addresses.suggestions.post(typed(PLACES_OUTAGE), shopper),
+      addresses.suggestions.post(typed(PLACES_UNREACHABLE), shopper),
     ]);
 
     expect(unknown.data).toEqual([]);
     expect(outage.data).toEqual([]);
+    expect(unreachable.data).toEqual([]);
   });
 
   test("reads a suggestion in the session of its search", async () => {
     const shopper = await signedIn();
     const session = crypto.randomUUID();
-    const read = async (id: string) =>
-      await addresses.read.post({ id, language: "fr", session }, shopper);
+    const read = async (placeId: string) =>
+      await addresses.read.post({ placeId, language: "fr", session }, shopper);
 
     const [lyon, madrid, hamlet] = await Promise.all([
       read("lyon-12"),
@@ -87,7 +94,7 @@ describe.concurrent("address suggestions", () => {
 
   test("refuses a suggestion Google cannot read", async () => {
     const { error } = await addresses.read.post(
-      { id: "gone", language: "fr", session: crypto.randomUUID() },
+      { placeId: "gone", language: "fr", session: crypto.randomUUID() },
       await signedIn(),
     );
 
@@ -97,7 +104,7 @@ describe.concurrent("address suggestions", () => {
 
   test("never lets an id leave the places of Google", async () => {
     const { error } = await addresses.read.post(
-      { id: "../keys", language: "fr", session: crypto.randomUUID() },
+      { placeId: "../keys", language: "fr", session: crypto.randomUUID() },
       await signedIn(),
     );
 
@@ -110,7 +117,7 @@ describe.concurrent("address suggestions", () => {
     const [suggested, read] = await Promise.all([
       addresses.suggestions.post(search),
       addresses.read.post({
-        id: "lyon-12",
+        placeId: "lyon-12",
         language: "fr",
         session: search.session,
       }),
@@ -121,6 +128,12 @@ describe.concurrent("address suggestions", () => {
     expect(
       placesSearches.some(
         ({ sessionToken }) => sessionToken === search.session,
+      ),
+    ).toBe(false);
+    expect(
+      placesReads.some(
+        ({ searchParams }) =>
+          searchParams.get("sessionToken") === search.session,
       ),
     ).toBe(false);
   });
@@ -140,7 +153,7 @@ describe.concurrent("address suggestions", () => {
     const [suggested, read, neighbour] = await Promise.all([
       addresses.suggestions.post(typed("12 rue"), shopper),
       addresses.read.post(
-        { id: "lyon-12", language: "fr", session: crypto.randomUUID() },
+        { placeId: "lyon-12", language: "fr", session: crypto.randomUUID() },
         shopper,
       ),
       addresses.suggestions.post(typed("12 rue"), other),

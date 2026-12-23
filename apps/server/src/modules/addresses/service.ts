@@ -1,7 +1,7 @@
 import { places } from "@rechop/server/lib/places";
-import { overLimit } from "@rechop/server/lib/rate-limit";
 
-import { AddressLimitReached, AddressUnavailable } from "./errors";
+import { AddressUnavailable } from "./errors";
+import { limitSearches } from "./helpers/limit";
 import type * as AddressModel from "./model";
 
 export const addressService = {
@@ -9,20 +9,17 @@ export const addressService = {
     userId,
     ...search
   }: AddressModel.suggestionsBody & { userId: string }) {
-    const over = await overLimit("address:user", userId);
-    return over
-      ? new AddressLimitReached(over.resetAt)
-      : await places.suggest(search);
+    return (await limitSearches(userId)) ?? (await places.suggest(search));
   },
 
   async read({
     userId,
     ...suggestion
   }: AddressModel.readBody & { userId: string }) {
-    const over = await overLimit("address:user", userId);
-    if (over) {
-      return new AddressLimitReached(over.resetAt);
-    }
-    return (await places.read(suggestion)) ?? new AddressUnavailable();
+    return (
+      (await limitSearches(userId)) ??
+      (await places.read(suggestion)) ??
+      new AddressUnavailable()
+    );
   },
 };

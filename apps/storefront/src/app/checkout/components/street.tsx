@@ -39,9 +39,9 @@ export function Street({
         itemClassName="rounded-none"
         placeholder={m.checkout_street_placeholder()}
         popupClassName="rounded-none"
-        read={async (picked, session) => {
+        read={async (placeId, session) => {
           const { data } = await api.addresses.read.post({
-            id: picked,
+            placeId,
             language: locale,
             session,
           });

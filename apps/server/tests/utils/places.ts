@@ -1,6 +1,7 @@
 const PLACES = "https://places.googleapis.com/v1/";
 
 export const PLACES_OUTAGE = "outage";
+export const PLACES_UNREACHABLE = "unreachable";
 
 interface Search {
   includedRegionCodes: string[];
@@ -86,6 +87,9 @@ globalThis.fetch = Object.assign(
       placesSearches.push(search);
       if (search.input === PLACES_OUTAGE) {
         return new Response(null, { status: 503 });
+      }
+      if (search.input === PLACES_UNREACHABLE) {
+        throw new DOMException("The operation timed out.", "TimeoutError");
       }
       const [country = ""] = search.includedRegionCodes;
       return Response.json(

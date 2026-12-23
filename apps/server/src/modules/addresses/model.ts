@@ -30,7 +30,7 @@ export const suggestion = t.ObjectClosed({
 export type suggestion = UnwrapSchema<typeof suggestion>;
 
 export const readBody = t.ObjectClosed({
-  id: t.String({
+  placeId: t.String({
     pattern: "^[A-Za-z0-9_-]+$",
     maxLength: 1000,
     description: "The id of a suggestion.",

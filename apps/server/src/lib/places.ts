@@ -98,11 +98,11 @@ export const places = {
   },
 
   async read({
-    id,
+    placeId,
     language,
     session,
   }: {
-    id: string;
+    placeId: string;
     language: string;
     session: string;
   }) {
@@ -114,7 +114,7 @@ export const places = {
       addressComponents?: Component[];
       formattedAddress?: string;
     }>(
-      `places/${id}?${query}`,
+      `places/${placeId}?${query}`,
       "addressComponents(longText,types),formattedAddress",
     );
     if (!place) {
