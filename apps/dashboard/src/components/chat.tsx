@@ -25,6 +25,7 @@ import {
 import { toolDefinition } from "@tanstack/ai/client";
 import type { AnyClientTool } from "@tanstack/ai/client";
 import { Markdown } from "@tanstack/markdown/react";
+import { useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 import type { UnwrapSchema } from "elysia";
 import {
@@ -343,6 +344,7 @@ function ChatStarters({
 
 export function ChatPanel({ userId }: { userId: string }) {
   const { open, setOpen, tools, starters, asked, ask } = use(ChatContext);
+  const { refresh } = useRouter();
   const overlaid = useIsMobile(DOCKED_FROM);
   const {
     messages,
@@ -361,6 +363,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     threadId: userId,
     persistence: chatStorage,
     tools,
+    onFinish: () => refresh(),
   });
   const approvals = interrupts.filter(
     (interrupt) => interrupt.kind === "server-tool-approval",

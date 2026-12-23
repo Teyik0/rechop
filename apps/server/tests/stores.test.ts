@@ -5,6 +5,7 @@ import { authIssuer, env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { storeRouter } from "@rechop/server/modules/stores";
+import { MAX_STORES } from "@rechop/server/modules/stores/constants";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { SQL } from "bun";
@@ -15,6 +16,7 @@ import { localeTable, storeLocaleTable, storeTable } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import {
   createMember,
+  createSession,
   createSessionCookie,
   expectDefined,
   expectNoDrift,
@@ -525,6 +527,67 @@ describe.concurrent("Stores", () => {
       status: 422,
       value: { code: "STORE_HANDLE_RESERVED" },
     });
+  });
+
+  test("lets only an owner create a store, and a member edit it", async () => {
+    const colleague = await createSession(testDb, "customer", {
+      twoFactor: true,
+    });
+    const organizationId = testDb.shopOrganizationId;
+    await auth.api.addMember({
+      body: { userId: colleague.userId, organizationId, role: "member" },
+    });
+    await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: new Headers({ cookie: colleague.cookie }),
+    });
+    const theirs = treaty(storeRouter, {
+      headers: { cookie: colleague.cookie },
+    }).stores;
+    const handle = `shop-${randomLowerString(10)}`;
+    const store = await createStore();
+
+    const { error } = await theirs.post({
+      name: "Not theirs",
+      handle,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+      currency: "EUR",
+    });
+    expect(error).toMatchObject({
+      status: 403,
+      value: { code: "STORE_OWNER_REQUIRED" },
+    });
+    expect(
+      await testDb.db.$count(storeTable, eq(storeTable.handle, handle)),
+    ).toBe(0);
+
+    const { data: renamed } = await theirs({ storeId: store.id }).patch(
+      { name: "Renamed" },
+      { headers: { "x-version": store.version } },
+    );
+    expect(renamed).toMatchObject({ name: "Renamed", handle: store.handle });
+  });
+
+  test("caps an organization at its store limit, even when they open at once", async () => {
+    const { cookie } = await createMember(testDb);
+    const theirs = treaty(storeRouter, { headers: { cookie } }).stores;
+    const opened = await Promise.all(
+      Array.from({ length: MAX_STORES + 2 }, (_, index) =>
+        theirs.post({
+          name: `Shop ${index}`,
+          handle: `shop-${randomLowerString(10)}`,
+          locales: [LOCALE],
+          defaultLocale: LOCALE,
+          currency: "EUR",
+        }),
+      ),
+    );
+    expect(
+      opened.flatMap(({ error }) => (error ? [error.value] : [])),
+    ).toMatchObject([{ code: "STORE_LIMIT" }, { code: "STORE_LIMIT" }]);
+    const { data: listed } = await theirs.get();
+    expect(listed).toHaveLength(MAX_STORES);
   });
 
   test("keeps each organization's stores to its members", async () => {

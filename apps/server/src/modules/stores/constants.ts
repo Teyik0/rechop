@@ -20,6 +20,8 @@ export const CONTACT_EMAIL =
 
 export const MAX_EMAIL_LENGTH = 254;
 
+export const MAX_STORES = 50;
+
 export const HOST_TTL_MS = 30_000;
 
 export const MAX_STORE_SITES = 10;

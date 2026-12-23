@@ -10,6 +10,7 @@ import { storeSiteTable } from "../../../drizzle/schema";
 import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
 import { lockPool, unknownPools } from "../locations/helpers/queries";
+import type { MemberRole } from "../organizations/helpers/api-keys";
 import { storePricing } from "../price-lists/helpers/queries";
 import {
   fillShelves,
@@ -25,7 +26,9 @@ import {
   StoreCurrencyMismatch,
   StoreHandleReserved,
   StoreHandleTaken,
+  StoreLimit,
   StoreNotFound,
+  StoreOwnerRequired,
   StoreProductUnknown,
 } from "./errors";
 import { unknownProducts, writeAssortment } from "./helpers/assortment-writes";
@@ -82,11 +85,20 @@ export const storeService = {
 
   async post({
     organizationId,
+    role,
     ...input
-  }: StoreModel.postBody & { organizationId: string }) {
+  }: StoreModel.postBody & MemberRole) {
+    if (role !== "owner") {
+      return new StoreOwnerRequired();
+    }
     const store = await settleCopy(
       catchConstraints(
-        [StoreHandleTaken, StoreHandleReserved, StoreCurrencyMismatch],
+        [
+          StoreHandleTaken,
+          StoreHandleReserved,
+          StoreCurrencyMismatch,
+          StoreLimit,
+        ],
         withTenant(organizationId, (tx) =>
           createStore(tx, organizationId, input),
         ),
