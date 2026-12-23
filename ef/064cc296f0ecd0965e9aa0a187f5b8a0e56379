@@ -1,0 +1,39 @@
+infra/README.md
+  s_1ab6fee18ef7e3::t_8537cafefa8724 110,112-115,117
+apps/server/tests/mcp/tool-schemas.test.ts
+  s_1ab6fee18ef7e3::t_1b89eae31ee71c 122-125
+  s_1ab6fee18ef7e3::t_ee624b252a02b0 59
+apps/server/tests/account-privacy.test.ts
+  s_1ab6fee18ef7e3::t_be551a707aa77a 626-628
+  s_1ab6fee18ef7e3::t_9221a5413d29f3 32,39,46,48,428,434,436,453-456,608-625,629-674
+  s_1ab6fee18ef7e3::t_1b89eae31ee71c 10,50-59,316-348
+  s_1ab6fee18ef7e3::t_ebffe330501564 349-350,675-676
+apps/server/src/plugins/auth.plugin.tsx
+  s_1ab6fee18ef7e3::t_586db8a397e752 368
+apps/server/src/modules/account/model.ts
+  s_1ab6fee18ef7e3::t_586db8a397e752 36
+AGENTS.md
+  s_1ab6fee18ef7e3::t_8537cafefa8724 28
+apps/storefront/src/app/(auth)/account/delete/page.tsx
+  s_1ab6fee18ef7e3::t_586db8a397e752 25
+apps/server/src/modules/account/helpers/deletion.ts
+  s_1ab6fee18ef7e3::t_586db8a397e752 59-60,69,71
+apps/server/src/modules/account/helpers/export.ts
+  s_1ab6fee18ef7e3::t_586db8a397e752 3-4,9,15,25,38-41,74-77,85-87,89-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef064cc296f0ecd0965e9aa0a187f5b8a0e56379",
+  "prompts": {},
+  "sessions": {
+    "s_1ab6fee18ef7e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362ba387-ff0b-47c5-853e-812568a4c928",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
