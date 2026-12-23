@@ -45,7 +45,6 @@ export function AddressInput({
   const session = useRef<google.maps.places.AutocompleteSessionToken>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(0);
-  const typed = useRef(value);
   useEffect(
     () => () => {
       latest.current += 1;
@@ -54,19 +53,10 @@ export function AddressInput({
     [],
   );
 
-  useEffect(() => {
-    if (value !== typed.current) {
-      typed.current = value;
-      latest.current += 1;
-      clearTimeout(timer.current);
-      setHits([]);
-    }
-  }, [value]);
-
-  const suggest = async (text: string) => {
+  const suggest = async (typed: string) => {
     latest.current += 1;
     const call = latest.current;
-    if (!mapsKey || text.trim().length < 3) {
+    if (!mapsKey || typed.trim().length < 3) {
       setHits([]);
       return;
     }
@@ -77,7 +67,7 @@ export function AddressInput({
       session.current ??= new places.AutocompleteSessionToken();
       const { suggestions } =
         await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: text,
+          input: typed,
           sessionToken: session.current,
           includedPrimaryTypes: ADDRESS_TYPES,
           language: spoken,
@@ -139,7 +129,6 @@ export function AddressInput({
           return;
         }
         latest.current += 1;
-        typed.current = next;
         onValueChange(next);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => suggest(next), 250);

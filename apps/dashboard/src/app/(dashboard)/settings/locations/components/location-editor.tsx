@@ -153,6 +153,7 @@ export function LocationEditor({
   const { data: locations } = useQuery(api.locations.get.live());
   const now = useMinute();
   const [saved, setSaved] = useState(initial);
+  const [discards, setDiscards] = useState(0);
   const place = api.locations({ locationId: saved.id });
 
   const form = useAppForm({
@@ -252,6 +253,7 @@ export function LocationEditor({
                           aria-invalid={invalid}
                           autoComplete="off"
                           id={name}
+                          key={discards}
                           language={() => navigator.language}
                           mapsKey={mapsKey}
                           name={name}
@@ -445,7 +447,10 @@ export function LocationEditor({
               <UnsavedBar
                 creating={false}
                 noun="Location"
-                onDiscard={() => form.reset()}
+                onDiscard={() => {
+                  form.reset();
+                  setDiscards((count) => count + 1);
+                }}
               />
             )
           }
