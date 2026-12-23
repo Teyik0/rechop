@@ -14,13 +14,12 @@ import { status } from "elysia";
 import { storeSiteTable } from "../../../drizzle/schema";
 import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
+import { LocationLimit, LocationNameTaken } from "../locations/errors";
+import { lockStorePool } from "../locations/helpers/pools";
 import {
-  LocationLimit,
-  LocationNameTaken,
-  StockPoolLimit,
-  StockPoolNameTaken,
-} from "../locations/errors";
-import { lockPool, unknownPools } from "../locations/helpers/queries";
+  lockOrganization,
+  unknownLocations,
+} from "../locations/helpers/queries";
 import type { MemberRole } from "../organizations/helpers/api-keys";
 import { storePricing } from "../price-lists/helpers/queries";
 import {
@@ -111,8 +110,6 @@ export const storeService = {
           StoreLimit,
           LocationNameTaken,
           LocationLimit,
-          StockPoolNameTaken,
-          StockPoolLimit,
         ],
         allOrNothing(organizationId, (tx) =>
           createStore(tx, organizationId, input),
@@ -136,7 +133,7 @@ export const storeService = {
     prices,
     currency,
     assortment,
-    stockPoolId,
+    locations,
     products = {},
     shipping = {},
     sites = {},
@@ -147,7 +144,10 @@ export const storeService = {
     const outcome = await settleCopy(
       catchConstraints(
         [StoreCurrencyMismatch, StoreProductUnknown],
-        withTenant(organizationId, async (tx) => {
+        allOrNothing(organizationId, async (tx) => {
+          if (locations) {
+            await lockOrganization(tx);
+          }
           const live = await lockLiveLocales(tx);
           const edited = await lockEditedStore(
             tx,
@@ -177,7 +177,7 @@ export const storeService = {
             ...rates.problems,
             ...sitePlan.problems,
             ...problems,
-            ...(await unknownPools(tx, stockPoolId)),
+            ...(await unknownLocations(tx, locations)),
             ...(await unknownProducts(tx, products)),
           ]);
           const refused = problem ?? sitePlan.overLimit;
@@ -185,12 +185,16 @@ export const storeService = {
             return refused;
           }
           const lists = await lockPrices(tx, store, prices, source);
-          const pool = await lockPool(tx, stockPoolId ?? store.stockPoolId);
-          if (pool instanceof Error) {
-            return patchProblem([pool]);
+          const stockPoolId = await lockStorePool(
+            tx,
+            store.stockPoolId,
+            locations,
+          );
+          if (stockPoolId instanceof Error) {
+            return patchProblem([stockPoolId]);
           }
           const reshelved = await lockReshelved(tx, store, {
-            stockPoolId: pool,
+            stockPoolId,
             priceListId: lists.target,
           });
           const placed = await placePrices(tx, sold, lists, products);
@@ -219,7 +223,7 @@ export const storeService = {
 
           const replyTo = contactOf(store, contactEmail);
 
-          await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
+          await openShelf(tx, { stockPoolId, priceListId, unpriced });
           await dropRates(tx, storeId, rates.replaced);
           await writeStore(
             tx,
@@ -230,7 +234,7 @@ export const storeService = {
               priceListId,
               currency: sold,
               assortment: mode,
-              stockPoolId: pool,
+              stockPoolId,
             },
             changed ||
               replyTo !== store.contactEmail ||

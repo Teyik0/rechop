@@ -158,6 +158,9 @@ export const hostResult = t.ObjectClosed({
 });
 export type hostResult = UnwrapSchema<typeof hostResult>;
 
+const SOLD_LOCATIONS =
+  "The locations whose stock the store sells, by priority. An order leaves from the first one that holds all of it. Otherwise checkout aims for few split lines, then few locations: step by step, it takes the locations the order already uses, then the one that fits the most whole lines when they are placed one after the other, priority deciding a tie. Another choice could sometimes fit more, so it does not guarantee the fewest. A line is split when no location still holds it whole once the other lines are served.";
+
 export const storeResult = t.ObjectClosed({
   id: uuid,
   handle,
@@ -173,10 +176,9 @@ export const storeResult = t.ObjectClosed({
     description:
       "How many products the assortment lists: the ones removed from the store when it is ALL, the only ones the store sells when it is SELECTED.",
   }),
-  stockPoolId: t.String({
-    format: "uuid",
-    description:
-      "The stock pool the store sells from: what it can sell of a stock is what the pool's locations hold, and an order ships from the first that holds all of it, otherwise from a few of them, the pool's order deciding a tie.",
+  locations: t.Array(uuid, {
+    maxItems: MAX_LOCATIONS,
+    description: SOLD_LOCATIONS,
   }),
   locales,
   shipping,
@@ -246,7 +248,14 @@ export const soldLocations = t.Array(uuid, {
   maxItems: MAX_LOCATIONS,
   uniqueItems: true,
   description:
-    "The existing locations whose stock the store sells, by priority. The store joins the stock pool that sells exactly these, or gets its own.",
+    "The existing locations whose stock the store sells, by priority.",
+});
+
+export const storeLocations = t.Array(uuid, {
+  minItems: 1,
+  maxItems: MAX_LOCATIONS,
+  uniqueItems: true,
+  description: `The whole list, replaced at once. ${SOLD_LOCATIONS}`,
 });
 
 const postProblem = ({
@@ -254,19 +263,14 @@ const postProblem = ({
   locales: served,
   locations,
   newLocation: added,
-  stockPoolId,
 }: {
   defaultLocale: string;
   locales: string[];
   locations?: string[];
   newLocation?: string;
-  stockPoolId?: string;
 }) => {
   if (!served.includes(defaultLocale)) {
     return "defaultLocale must be one of locales.";
-  }
-  if (stockPoolId && (locations || added)) {
-    return "stockPoolId already names the locations: send it alone, or send locations and newLocation.";
   }
   return locations?.length === 0 && !added
     ? "A store sells from at least one location: send its id in locations, or newLocation."
@@ -282,7 +286,6 @@ export const postBody = t.Refine(
     currency,
     prices: t.Optional(storePrices),
     assortment: t.Optional(assortment),
-    stockPoolId: t.Optional(uuid),
     locations: t.Optional(soldLocations),
     newLocation: t.Optional(newLocation),
     shipping: t.Optional(shippingRates),
@@ -300,7 +303,7 @@ export const patchBody = t.ObjectClosed({
   defaultLocale: t.Optional(localeCode),
   locales: t.Optional(t.References("Language", MAX_LOCALES, localeCode)),
   assortment: t.Optional(assortment),
-  stockPoolId: t.Optional(uuid),
+  locations: t.Optional(storeLocations),
   products: t.Optional(t.References("Product", MAX_ASSORTMENT_EDITS)),
   shipping: t.Optional(rateEdits),
   sites: t.Optional(t.References("Site", MAX_STORE_SITES, host)),

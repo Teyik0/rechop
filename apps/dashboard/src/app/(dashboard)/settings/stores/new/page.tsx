@@ -7,17 +7,13 @@ import { StoreEditor } from "../components/store-editor";
 export const route = defineRoute("/(dashboard)/settings/stores/new/")
   .config({ mode: "ssr" })
   .loader(async ({ headers: { cookie }, redirect }) => {
-    const [stores, pools, locations, team] = await Promise.all([
+    const [stores, locations, team] = await Promise.all([
       api.stores.get.live({ headers: { cookie } }),
-      api["stock-pools"].get({ headers: { cookie } }),
-      api.locations.get({ headers: { cookie } }),
+      api.locations.get.live({ headers: { cookie } }),
       api.organization.team.get({ headers: { cookie } }),
     ]);
     if (stores.error) {
       throw stores.error;
-    }
-    if (pools.error) {
-      throw pools.error;
     }
     if (locations.error) {
       throw locations.error;
@@ -30,12 +26,11 @@ export const route = defineRoute("/(dashboard)/settings/stores/new/")
     }
     return {
       locations: locations.data,
-      pools: pools.data,
       stores: stores.data,
     };
   })
   .head(() => ({ meta: [{ title: "New Store — Rechop" }] }))
-  .page(({ locations, pools }) => (
+  .page(() => (
     <Page
       parents={[
         { label: "Settings", to: "/settings" },
@@ -43,6 +38,6 @@ export const route = defineRoute("/(dashboard)/settings/stores/new/")
       ]}
       title="New Store"
     >
-      <StoreEditor locations={locations} pools={pools} />
+      <StoreEditor />
     </Page>
   ));

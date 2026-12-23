@@ -3,30 +3,20 @@ import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { asc, eq } from "drizzle-orm";
 import { status } from "elysia";
 
-import {
-  inventoryLevelTable,
-  locationTable,
-  stockPoolTable,
-} from "../../../drizzle/schema";
+import { inventoryLevelTable, locationTable } from "../../../drizzle/schema";
 import { patchProblem, VersionConflict } from "../errors";
-import { fillShelves, restartShelves } from "../products/helpers/shelf-fill";
 import type { ExpectedVersion } from "../shared";
 import type { Shop } from "../stores/helpers/queries";
 import {
   ExceptionDates,
   ExceptionsOverlap,
   LastLocation,
-  LastPoolLocation,
-  LastStockPool,
+  LastStoreLocation,
   LocationHoldsStock,
   LocationInUse,
   LocationLimit,
   LocationNameTaken,
   LocationNotFound,
-  StockPoolInUse,
-  StockPoolLimit,
-  StockPoolNameTaken,
-  StockPoolNotFound,
 } from "./errors";
 import { dropEmptyLevels } from "./helpers/levels";
 import {
@@ -35,16 +25,7 @@ import {
   storesShowing,
   writeExceptions,
 } from "./helpers/opening";
-import {
-  createLocation,
-  createPool,
-  poolLocationsSet,
-  readLocations,
-  readPools,
-  soleLocation,
-  unknownPooled,
-} from "./helpers/pools";
-import { lockOrganization } from "./helpers/queries";
+import { createLocation, readLocations, soleLocation } from "./helpers/pools";
 import type * as LocationModel from "./model";
 
 export const locationService = {
@@ -174,7 +155,7 @@ export const locationService = {
           return new LastLocation();
         }
         if (await soleLocation(tx, locationId)) {
-          return new LastPoolLocation();
+          return new LastStoreLocation();
         }
         const [held] = await tx
           .select({ id: inventoryLevelTable.inventoryId })
@@ -194,121 +175,5 @@ export const locationService = {
     }
     await purge(organizationId, { stale: outcome.stale.map(tag.store) });
     return status("OK");
-  },
-};
-
-export const stockPoolService = {
-  async list({ organizationId }: { organizationId: string }) {
-    return await withTenant(organizationId, (tx) => readPools(tx), SNAPSHOT);
-  },
-
-  async get({
-    organizationId,
-    stockPoolId,
-  }: LocationModel.stockPoolParams & { organizationId: string }) {
-    const [pool] = await withTenant(
-      organizationId,
-      (tx) => readPools(tx, stockPoolId),
-      SNAPSHOT,
-    );
-    return pool ?? new StockPoolNotFound();
-  },
-
-  async post({
-    organizationId,
-    name,
-    locations,
-  }: LocationModel.poolPostBody & { organizationId: string }) {
-    const pool = await catchConstraints(
-      [StockPoolNameTaken, StockPoolLimit],
-      withTenant(organizationId, async (tx) => {
-        await lockOrganization(tx);
-        const unknown = await unknownPooled(tx, locations);
-        if (unknown) {
-          return unknown;
-        }
-        const id = await createPool(tx, name, locations);
-        const [created] = await readPools(tx, id);
-        return created as LocationModel.stockPoolResult;
-      }),
-    );
-    return pool instanceof Error ? pool : status("Created", pool);
-  },
-
-  async patch({
-    organizationId,
-    stockPoolId,
-    name,
-    locations,
-  }: LocationModel.stockPoolParams &
-    LocationModel.poolPatchBody & { organizationId: string }) {
-    const outcome = await catchConstraints(
-      [StockPoolNameTaken],
-      withTenant(organizationId, async (tx) => {
-        const [pool] = await tx
-          .select({ name: stockPoolTable.name })
-          .from(stockPoolTable)
-          .where(eq(stockPoolTable.id, stockPoolId))
-          .for("update");
-        if (!pool) {
-          return new StockPoolNotFound();
-        }
-        const placed = locations
-          ? await poolLocationsSet(tx, stockPoolId, locations)
-          : { changed: false, moved: false };
-        if (placed instanceof Error) {
-          return placed;
-        }
-        if (placed.changed || (name !== undefined && name !== pool.name)) {
-          await tx
-            .update(stockPoolTable)
-            .set({ name: name ?? pool.name })
-            .where(eq(stockPoolTable.id, stockPoolId));
-        }
-        if (placed.moved) {
-          await restartShelves(tx, stockPoolId);
-        }
-        const [read] = await readPools(tx, stockPoolId);
-        return { ...placed, pool: read as LocationModel.stockPoolResult };
-      }),
-    );
-    if (outcome instanceof Error) {
-      return outcome;
-    }
-    if (outcome.changed) {
-      await purge(organizationId, {
-        stale: outcome.pool.stores.map(tag.store),
-      });
-    }
-    if (outcome.moved) {
-      await fillShelves(organizationId);
-    }
-    return outcome.pool;
-  },
-
-  async delete({
-    organizationId,
-    stockPoolId,
-  }: LocationModel.stockPoolParams & { organizationId: string }) {
-    return await catchConstraints(
-      [StockPoolInUse],
-      withTenant(organizationId, async (tx) => {
-        const pools = await tx
-          .select({ id: stockPoolTable.id })
-          .from(stockPoolTable)
-          .orderBy(asc(stockPoolTable.id))
-          .for("update");
-        if (!pools.some(({ id }) => id === stockPoolId)) {
-          return new StockPoolNotFound();
-        }
-        if (pools.length === 1) {
-          return new LastStockPool();
-        }
-        await tx
-          .delete(stockPoolTable)
-          .where(eq(stockPoolTable.id, stockPoolId));
-        return status("OK");
-      }),
-    );
   },
 };

@@ -2,10 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { localeRouter } from "@rechop/server/modules/locales";
-import {
-  locationRouter,
-  stockPoolRouter,
-} from "@rechop/server/modules/locations";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { standardSchema } from "@rechop/ui/lib/schema";
@@ -24,22 +21,21 @@ import {
   storeFormSchema,
   storeFormTool,
 } from "../src/app/(dashboard)/settings/stores/components/store-chat-form";
-import type { StoreFields } from "../src/app/(dashboard)/settings/stores/components/store-draft";
+import type {
+  SavedStore,
+  StoreFields,
+} from "../src/app/(dashboard)/settings/stores/components/store-draft";
 import { startingPrices } from "../src/app/(dashboard)/settings/stores/components/store-draft";
 
-const api = new Elysia()
-  .use(localeRouter)
-  .use(locationRouter)
-  .use(stockPoolRouter)
-  .use(storeRouter);
+const api = new Elysia().use(localeRouter).use(locationRouter).use(storeRouter);
 const member = await createMember(testDb);
 const euros = await createShop(member.cookie);
 const pounds = await createShop(member.cookie, { currency: "GBP" });
-const { data: depots } = await treaty(api, {
-  headers: { cookie: member.cookie },
-}).locations.get();
+const { locations } = treaty(api, { headers: { cookie: member.cookie } });
+const { data: depots } = await locations.get();
+const { data: lyon } = await locations.post({ name: "Entrepôt Lyon" });
 const [depot] = depots ?? [];
-if (!depot) {
+if (!(depot && lyon)) {
   throw new Error("An organization starts with one location");
 }
 const lists = [euros, pounds].map(({ id, name, currency }) => ({
@@ -49,7 +45,16 @@ const lists = [euros, pounds].map(({ id, name, currency }) => ({
   storeIds: [id],
 }));
 
-const ask = async (question: string, open: Partial<StoreFields> = {}) => {
+const tools = routeTools(api, "admin");
+const writes = tools
+  .filter(({ scope }) => scope === "mcp:write")
+  .map(({ name }) => name);
+
+const ask = async (
+  question: string,
+  open: Partial<StoreFields> = {},
+  store?: SavedStore,
+) => {
   let form: StoreFields = {
     name: "",
     handle: "",
@@ -65,7 +70,9 @@ const ask = async (question: string, open: Partial<StoreFields> = {}) => {
     name: storeFormTool.name,
     description: storeFormTool.description,
     inputSchema: standardSchema(
-      t.Partial(storeFormSchema(false), { additionalProperties: false }),
+      t.Partial(storeFormSchema(Boolean(store)), {
+        additionalProperties: false,
+      }),
     ),
   }).server((fields) => {
     form = {
@@ -73,8 +80,8 @@ const ask = async (question: string, open: Partial<StoreFields> = {}) => {
       ...filledStore(fields, form, {
         lists,
         live: [LOCALE],
-        locations: [depot.id],
-        pools: [euros.stockPoolId],
+        locations: [depot.id, lyon.id],
+        store,
       }),
     };
     return { filled: Object.keys(fields), form };
@@ -191,13 +198,83 @@ describe.concurrent(
         for (const { calls, form } of runs) {
           expectCalls(calls, {
             expected: [storeFormTool.name],
-            forbid: routeTools(api, "admin")
-              .filter(({ scope }) => scope === "mcp:write")
-              .map((tool) => tool.name),
+            forbid: writes,
             maxCalls: 5,
           });
           expect(form).toMatchObject(expected);
           expect(form.prices).toEqual(expected.prices);
+        }
+      },
+      180_000,
+    );
+  },
+);
+
+const moves = [
+  {
+    id: "adds a location last",
+    request: `also sell the stock of ${lyon.name}`,
+    expected: [depot.id, lyon.id],
+  },
+  {
+    id: "puts a location first",
+    request: `sell the stock of ${lyon.name} first, then that of ${depot.name}`,
+    expected: [lyon.id, depot.id],
+  },
+  {
+    id: "leaves a location",
+    request: `sell only the stock of ${lyon.name} from now on`,
+    expected: [lyon.id],
+  },
+];
+
+describe.concurrent(
+  `Stock of a saved store: ${moves.length} cases × ${trials} trials`,
+  () => {
+    test.each(moves)(
+      "$id, in the open form",
+      async ({ request, expected }) => {
+        const runs = await Promise.all(
+          Array.from({ length: trials }, () =>
+            ask(
+              `In the form of the saved store ${euros.name}, open now (stock from: ${depot.name}): ${request}.`,
+              { name: euros.name, handle: euros.handle, prices: null },
+              euros,
+            ),
+          ),
+        );
+        for (const { calls, form } of runs) {
+          expectCalls(calls, {
+            expected: [storeFormTool.name],
+            forbid: writes,
+            maxCalls: 5,
+          });
+          expect(form.locations).toEqual(expected);
+          expect(form.prices).toBeNull();
+        }
+      },
+      180_000,
+    );
+
+    test.each(moves)(
+      "$id, without a form",
+      async ({ request, expected }) => {
+        const runs = await Promise.all(
+          Array.from({ length: trials }, () =>
+            asker(
+              api,
+              member,
+            )(`Have the store ${euros.name} ${request}. Do it now.`),
+          ),
+        );
+        for (const { approvals, calls } of runs) {
+          expectCalls(calls, { expected: ["list_stores"], maxCalls: 4 });
+          expect(approvals).toMatchObject([
+            {
+              name: "update_store",
+              args: { storeId: euros.id, locations: expected },
+            },
+          ]);
         }
       },
       180_000,

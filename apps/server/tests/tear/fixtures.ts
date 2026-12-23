@@ -34,7 +34,7 @@ export const inStores = (amounts: Record<string, number>) =>
 
 export const newShop = async (
   api: MerchantApi,
-  o: Pick<Partial<StoreModel.postBody>, "prices" | "stockPoolId"> = {},
+  o: Pick<Partial<StoreModel.postBody>, "locations" | "prices"> = {},
 ) => {
   const handle = uniqueName("shop", "-");
   const { data, error } = await api.stores.post({
@@ -55,31 +55,18 @@ export const newShop = async (
 };
 
 export const homeOf = async (api: MerchantApi) => {
-  const [locations, pools] = await Promise.all([
-    api.locations.get(),
-    api.pools.get(),
-  ]);
-  const locationId = locations.data?.[0]?.id;
-  const poolId = pools.data?.[0]?.id;
-  if (!(locationId && poolId)) {
-    throw new Error("homeOf: no first location or pool");
+  const { data } = await api.locations.get();
+  const [first] = data ?? [];
+  if (!first) {
+    throw new Error("homeOf: no first location");
   }
-  return { locationId, poolId };
+  return first.id;
 };
 
 export const newLocation = async (api: MerchantApi) => {
   const { data, error } = await api.locations.post({ name: uniqueName("loc") });
   if (error) {
     throw failed("newLocation", error);
-  }
-  return data.id;
-};
-
-export const newPool = async (api: MerchantApi, locations: string[]) => {
-  const name = uniqueName("pool");
-  const { data, error } = await api.pools.post({ name, locations });
-  if (error) {
-    throw failed("newPool", error);
   }
   return data.id;
 };

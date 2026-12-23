@@ -11,7 +11,6 @@ import { newMerchant, newShopper } from "./clients";
 import {
   failed,
   newLocation,
-  newPool,
   newShop,
   newSingle,
   placeOrder,
@@ -95,8 +94,7 @@ const openShop = async () => {
   const { api } = await newMerchant();
   const [near, far] = [await newLocation(api), await newLocation(api)];
   const locations = [near, far];
-  const stockPoolId = await newPool(api, locations);
-  const shop = await newShop(api, { stockPoolId });
+  const shop = await newShop(api, { locations });
   const prices = { [shop.id]: 1000 };
   const x = await newSingle(api, { prices, quantity: 3, locationId: near });
   const y = await newSingle(api, { prices, quantity: 4, locationId: far });

@@ -11,7 +11,7 @@ import {
   stockPoolLocationTable,
   stockPoolTable,
 } from "../../../../drizzle/schema";
-import { LocationUnknown, StockPoolUnknown } from "../errors";
+import { LocationUnknown } from "../errors";
 
 export async function lockOrganization(tx: Pick<Tx, "select">) {
   await tx
@@ -44,7 +44,6 @@ export const leftIn = (
 export async function lockLocations(
   tx: Pick<Tx, "select">,
   ids: readonly string[],
-  mode: "key share" | "update" = "key share",
 ) {
   const locked = ids.length
     ? await tx
@@ -52,7 +51,7 @@ export async function lockLocations(
         .from(locationTable)
         .where(inArray(locationTable.id, [...new Set(ids)]))
         .orderBy(asc(locationTable.id))
-        .for(mode)
+        .for("key share")
     : [];
   return new Set(locked.map(({ id }) => id));
 }
@@ -94,21 +93,21 @@ export async function lockPool(
     .from(stockPoolTable)
     .where(eq(stockPoolTable.id, stockPoolId))
     .for(mode);
-  return pool ? pool.id : new StockPoolUnknown(stockPoolId);
+  return pool?.id;
 }
 
-export async function unknownPools(
+export async function unknownLocations(
   tx: Pick<Tx, "select">,
-  stockPoolId: string | undefined,
+  ids: readonly string[] = [],
 ) {
-  if (!stockPoolId) {
-    return [];
-  }
-  const [pool] = await tx
-    .select({ id: stockPoolTable.id })
-    .from(stockPoolTable)
-    .where(eq(stockPoolTable.id, stockPoolId));
-  return pool ? [] : [new StockPoolUnknown(stockPoolId)];
+  const known = ids.length
+    ? await tx
+        .select({ id: locationTable.id })
+        .from(locationTable)
+        .where(inArray(locationTable.id, [...ids]))
+    : [];
+  const unknown = ids.filter((id) => !known.some((found) => found.id === id));
+  return unknown.length ? [new LocationUnknown("locations", unknown)] : [];
 }
 
 export const poolLocations = async (
@@ -135,17 +134,4 @@ export async function lockSelling(
   const locations = await poolLocations(tx, stockPoolId);
   await lockLocations(tx, [...locations, ...also]);
   return locations;
-}
-
-export async function firstPool(tx: Pick<Tx, "select">) {
-  const [first] = await tx
-    .select({ id: stockPoolTable.id })
-    .from(stockPoolTable)
-    .orderBy(asc(stockPoolTable.createdAt), asc(stockPoolTable.id))
-    .limit(1)
-    .for("share");
-  if (!first) {
-    throw new Error("An organization always keeps one stock pool");
-  }
-  return first.id;
 }

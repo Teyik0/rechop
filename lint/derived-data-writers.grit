@@ -36,12 +36,20 @@ or {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {
       JsFunctionDeclaration(id = `openShelf`),
-      JsFunctionDeclaration(id = `restartShelves`),
       JsFunctionDeclaration(id = `startShelf`),
       JsFunctionDeclaration(id = `fillBatch`),
       JsFunctionDeclaration(id = `clearShelf`)
     },
-    register_diagnostic(span=$call, message="Shelf says how far ShelfListing is filled: only openShelf, restartShelves, startShelf, fillBatch and clearShelf write it")
+    register_diagnostic(span=$call, message="Shelf says how far ShelfListing is filled: only openShelf, startShelf, fillBatch and clearShelf write it")
+  },
+  `$db.$write($table)` as $call where {
+    $table <: or { `stockPoolTable`, `stockPoolLocationTable` },
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `createPool`),
+      JsFunctionDeclaration(id = `dropUnusedPool`)
+    },
+    register_diagnostic(span=$call, message="A stock pool is one list of locations, never edited: only createPool and dropUnusedPool write it")
   },
   `$db.$write(inventoryLevelTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },

@@ -783,9 +783,7 @@ async function seedStore(tx: Tx) {
   }
   await seedOpeningHours(tx, STOCK.locationId);
   if (!pool) {
-    await tx
-      .insert(stockPoolTable)
-      .values({ id: STOCK.poolId, name: "Principal" });
+    await tx.insert(stockPoolTable).values({ id: STOCK.poolId });
     await tx.insert(stockPoolLocationTable).values({
       stockPoolId: STOCK.poolId,
       locationId: STOCK.locationId,

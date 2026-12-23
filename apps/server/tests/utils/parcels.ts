@@ -3,10 +3,7 @@ import { expect } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
-import {
-  locationRouter,
-  stockPoolRouter,
-} from "@rechop/server/modules/locations";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -34,7 +31,6 @@ const member = { headers: { cookie: await createSessionCookie(testDb) } };
 export const { inventories } = treaty(inventoryRouter, member);
 export const { locations } = treaty(locationRouter, member);
 export const { orders } = treaty(ordersRouter, member);
-const pools = treaty(stockPoolRouter, member)["stock-pools"];
 export const { products } = treaty(productsRouter, member);
 const { stores } = treaty(storeRouter, member);
 
@@ -68,11 +64,6 @@ export const openShop = async () => {
     newLocation("Proche"),
     newLocation("Loin"),
   ]);
-  const { data: pool } = await pools.post({
-    name: `Groupe ${randomLowerString(10)}`,
-    locations: [near.id, far.id],
-  });
-  expectDefined(pool);
   const handle = `shop-${randomLowerString(10)}`;
   const { data: store } = await stores.post({
     name: `Shop ${handle}`,
@@ -82,7 +73,7 @@ export const openShop = async () => {
     currency: "EUR",
     shipping: FR_SHIPPING,
     prices: { shareWith: spiceWorldStoreId },
-    stockPoolId: pool.id,
+    locations: [near.id, far.id],
   });
   expectDefined(store);
   await serveDomains(testDb, store.id, { add: [`${handle}.example.com`] });

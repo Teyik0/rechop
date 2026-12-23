@@ -315,7 +315,7 @@ export const facets = t.ObjectClosed({
   }),
   preparing: t.Boolean({
     description:
-      "true while the stock of the store in storeId is being recounted, after its locations, stock pool or prices changed: low, out, the stock filter and the stock sort may be late for a few seconds. Badges and quantities are always exact.",
+      "true while the stock of the store in storeId is being recounted, after its locations or prices changed: low, out, the stock filter and the stock sort may be late for a few seconds. Badges and quantities are always exact.",
   }),
 });
 export type facets = UnwrapSchema<typeof facets>;
@@ -809,7 +809,7 @@ export const productListItem = t.ObjectClosed({
   ...productColumns,
   stockState: t.Nullable(stockState, {
     description:
-      "in, low or out, from every location. With storeId, what that store can sell from the locations of its stock pool, over the variants it prices; null when it does not sell the product: not carried, or no price.",
+      "in, low or out, from every location. With storeId, what that store can sell from the locations it sells from, over the variants it prices; null when it does not sell the product: not carried, or no price.",
   }),
   categoryId: t.Nullable(uuid),
   name: t.String(),

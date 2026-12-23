@@ -3,6 +3,7 @@ import { storeShop } from "@rechop/server/lib/db";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import {
+  stockPoolLocationTable,
   storeDomainTable,
   storeLocaleTable,
   storeProductTable,
@@ -21,7 +22,6 @@ const storeColumns = {
   priceListId: storeTable.priceListId,
   currency: storeTable.currency,
   assortment: storeTable.assortment,
-  stockPoolId: storeTable.stockPoolId,
   version: storeTable.version,
   createdAt: storeTable.createdAt,
   updatedAt: storeTable.updatedAt,
@@ -68,8 +68,23 @@ export async function readStores(
   if (ids.length === 0) {
     return [];
   }
-  const [rates, locales, domains, sites] = await Promise.all([
+  const [rates, places, locales, domains, sites] = await Promise.all([
     readRates(tx, ids),
+    tx
+      .select({
+        storeId: storeTable.id,
+        id: stockPoolLocationTable.locationId,
+      })
+      .from(storeTable)
+      .innerJoin(
+        stockPoolLocationTable,
+        eq(stockPoolLocationTable.stockPoolId, storeTable.stockPoolId),
+      )
+      .where(inArray(storeTable.id, ids))
+      .orderBy(
+        asc(stockPoolLocationTable.priority),
+        asc(stockPoolLocationTable.locationId),
+      ),
     tx
       .select({
         storeId: storeLocaleTable.storeId,
@@ -111,6 +126,9 @@ export async function readStores(
     ...store,
     sharesPricesWith: sharing.flatMap(({ id, priceListId: list }) =>
       list === priceListId && id !== store.id ? [id] : [],
+    ),
+    locations: places.flatMap(({ storeId: seller, id }) =>
+      seller === store.id ? [id] : [],
     ),
     locales: locales.flatMap(({ storeId: owner, ...locale }) =>
       owner === store.id ? [locale] : [],

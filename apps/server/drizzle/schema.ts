@@ -960,28 +960,13 @@ export const stockPoolTable = pgTable(
   {
     id: uuid().primaryKey(),
     organizationId: tenant(),
-    name: text().notNull(),
     createdAt: createdAt(),
-    updatedAt: updatedAt(),
   },
   (table) => [
     organizationReference(table, "StockPool"),
-    uniqueIndex("StockPool_organizationId_name_key").on(
-      table.organizationId,
-      table.name,
-    ),
     uniqueIndex("StockPool_id_organizationId_key").on(
       table.id,
       table.organizationId,
-    ),
-    index("StockPool_organizationId_createdAt_id_idx").on(
-      table.organizationId,
-      table.createdAt,
-      table.id,
-    ),
-    check(
-      "StockPool_name_check",
-      sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_LOCATION_NAME))}`,
     ),
     tenantRows(table),
   ],

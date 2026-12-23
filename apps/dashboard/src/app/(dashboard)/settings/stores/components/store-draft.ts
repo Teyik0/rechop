@@ -17,7 +17,6 @@ export interface StoreFields {
   name: string;
   newLocation?: string;
   prices: StoreModel.storePrices | null;
-  stockPoolId?: string;
 }
 
 const KEPT = "keep";
@@ -163,8 +162,8 @@ export const storeEdits = (
     ...(value.assortment !== store.assortment && {
       assortment: value.assortment,
     }),
-    ...(value.stockPoolId !== store.stockPoolId && {
-      stockPoolId: value.stockPoolId,
+    ...(value.locations.join() !== store.locations.join() && {
+      locations: value.locations,
     }),
   };
 };

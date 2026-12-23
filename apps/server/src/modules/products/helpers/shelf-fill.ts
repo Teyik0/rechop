@@ -9,6 +9,7 @@ import {
   shelfListingTable,
   shelfTable,
 } from "../../../../drizzle/schema";
+import { dropUnusedPool } from "../../locations/helpers/pools";
 import { lockPool } from "../../locations/helpers/queries";
 import {
   SHELF_BATCH,
@@ -67,13 +68,6 @@ export async function openShelf(
       set: { ready: false, filledTo: null },
       setWhere: not(shelfSold(tx)),
     });
-}
-
-export async function restartShelves(tx: Pick<Tx, "update">, poolId: string) {
-  await tx
-    .update(shelfTable)
-    .set({ ready: false, filledTo: null })
-    .where(eq(stockPoolId, poolId));
 }
 
 async function clearShelf(tx: Tx, shelf: ShelfKey) {
@@ -146,7 +140,11 @@ const progress = (tx: Pick<Tx, "select">) => ({
 
 async function nextShelf(tx: Pick<Tx, "select">) {
   const [shelf] = await tx
-    .select({ stockPoolId, priceListId, ...progress(tx) })
+    .select({
+      stockPoolId,
+      priceListId,
+      ...progress(tx),
+    })
     .from(shelfTable)
     .where(or(not(ready), not(shelfSold(tx))))
     .orderBy(desc(shelfSold(tx)), sql`random()`)
@@ -157,7 +155,7 @@ async function nextShelf(tx: Pick<Tx, "select">) {
 async function fillStep(organizationId: string) {
   const next = await withTenant(organizationId, nextShelf);
   if (!next) {
-    return false;
+    return await withTenant(organizationId, dropUnusedPool);
   }
   if (next.pending) {
     await Bun.sleep(SHELF_PAUSE_MS);
