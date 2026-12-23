@@ -3,7 +3,7 @@ import type { Tx } from "@rechop/server/lib/db";
 import type * as ProductModel from "../model";
 import { EMPTY_SHELF, heldBy } from "./public";
 import type { StoreShelf } from "./queries";
-import { find, onShelf } from "./queries";
+import { onShelf } from "./queries";
 import { shelfStates } from "./shelf";
 
 export async function soldBy(
@@ -22,13 +22,4 @@ export async function soldBy(
     rows.flatMap(({ id }) => (id === product.id ? [] : [id])),
   );
   return shelf || sold.size ? { shelf: shelf ?? EMPTY_SHELF, sold } : undefined;
-}
-
-export async function shownBy(tx: Tx, store: StoreShelf, productId: string) {
-  const [shelf] = await onShelf(tx, store, [productId]);
-  if (shelf) {
-    return true;
-  }
-  const product = await find({ id: productId, status: "PUBLISHED" }, tx);
-  return Boolean(product && (await soldBy(tx, store, product)));
 }

@@ -1,0 +1,97 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "878169a7-5220-4f32-8d90-0cb992d41c9f",
+  "prevIds": [
+    "e10a5558-5d59-499d-a02d-5c805ae78519",
+    "e422e6b9-554a-49af-bcae-a44af8106817"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "Comment"
+      ],
+      "writes": [
+        "s|pol|public.Comment.tenant",
+        "n|pol|public.Comment.tenant",
+        "e|pol|public.Comment.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.Comment",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Comment"
+      ],
+      "writes": [
+        "s|tbl|public.Comment",
+        "n|tbl|public.Comment",
+        "e|tbl|public.Comment",
+        "n|rel|public.Comment",
+        "n|type|public.Comment"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"Comment\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Comment\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Comment\",\"text\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Comment\",\"productId\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Comment\",\"userId\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Comment\",\"createdAt\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Comment\",\"updatedAt\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Comment\",\"organizationId\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"Comment\",\"Comment_productId_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"Comment\",\"Comment_userId_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"Comment\",\"Comment_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"public\",\"Comment\",\"tenant\"]"
+    }
+  ]
+}

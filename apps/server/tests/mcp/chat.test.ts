@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { aiRouter, chatAgent } from "@rechop/server/modules/mcp";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
 import { eq } from "drizzle-orm";
@@ -88,6 +89,33 @@ describe.concurrent("chat", () => {
     }).chat.post(run);
 
     expect(response.error).toMatchObject({ status: 401 });
+  });
+
+  test("refuses a conversation that already read an order, before any provider call", async () => {
+    const cookie = await createSessionCookie(testDb);
+    const toolCall = {
+      id: "call",
+      type: "function",
+      function: { name: "list_orders", arguments: "{}" },
+    };
+    const withOrders = aiRouter(new Elysia().use(ordersRouter));
+    const conversation = {
+      ...run,
+      messages: [
+        { id: "1", role: "user", content: "List the orders" },
+        { id: "2", role: "assistant", content: "", toolCalls: [toolCall] },
+        { id: "3", role: "tool", toolCallId: "call", content: "[]" },
+        { id: "4", role: "user", content: "And the oldest?" },
+      ],
+    };
+    const { error } = await treaty(withOrders, {
+      headers: { cookie },
+    }).chat.post(conversation);
+
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "CHAT_HOLDS_BUYERS" },
+    });
   });
 
   test("rejects a run with an empty thread id", async () => {

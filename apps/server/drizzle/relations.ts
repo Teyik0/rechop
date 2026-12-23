@@ -8,7 +8,6 @@ const tables = {
   attribute: schema.attributeTable,
   attributeValue: schema.attributeValueTable,
   category: schema.categoryTable,
-  comment: schema.commentTable,
   image: schema.imageTable,
   order: schema.orderTable,
   paymentAccount: schema.paymentAccountTable,
@@ -208,8 +207,6 @@ export const relations = defineRelations(tables, (r) => ({
   },
   user: {
     accounts: r.many.account(),
-    products: r.many.product(),
-    comments: r.many.comment(),
     customers: r.many.customer(),
     sessions: r.many.session(),
     twoFactors: r.many.twoFactor(),
@@ -249,11 +246,6 @@ export const relations = defineRelations(tables, (r) => ({
     }),
   },
   product: {
-    users: r.many.user({
-      from: r.product.id.through(r.comment.productId),
-      to: r.user.id.through(r.comment.userId),
-    }),
-    comments: r.many.comment(),
     images: r.many.image(),
     category: r.one.category({
       from: r.product.categoryId,
@@ -270,16 +262,6 @@ export const relations = defineRelations(tables, (r) => ({
     translations: r.many.productTranslation({
       from: r.product.id,
       to: r.productTranslation.productId,
-    }),
-  },
-  comment: {
-    product: r.one.product({
-      from: r.comment.productId,
-      to: r.product.id,
-    }),
-    user: r.one.user({
-      from: r.comment.userId,
-      to: r.user.id,
     }),
   },
   customer: {

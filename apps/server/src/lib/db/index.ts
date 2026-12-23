@@ -93,6 +93,13 @@ export async function paymentAccountTenant(stripeAccountId: string) {
   return account;
 }
 
+export async function customerTenants(tx: Pick<Tx, "execute">, userId: string) {
+  const tenants = await tx.execute<{ organizationId: string }>(
+    sql`select * from customer_tenants(${userId})`,
+  );
+  return tenants.map(({ organizationId }) => organizationId);
+}
+
 export async function hostStore(host: string) {
   const [store] = await db.execute<{
     id: string;

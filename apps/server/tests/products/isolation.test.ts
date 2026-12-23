@@ -127,7 +127,6 @@ describe.concurrent("Product isolation", () => {
     const route = mine.products({ id: foreign.id });
     const results = await Promise.all([
       route.get(query),
-      route.comments.get({ query: {} }),
       route.picks({ optionId: crypto.randomUUID() }).get(query),
       mine.products
         .slug({ slug: inLocale(foreign.translations).slug })

@@ -267,12 +267,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
         [draft, archived].flatMap(({ id, slug }) => [
           shop.products({ id }).get({ query: { locale: LOCALE } }),
           shop.products.slug({ slug }).get({ query: { locale: LOCALE } }),
-          shop.products({ id }).comments.get({ query: {} }),
         ]),
       );
-      expect(hidden.map(({ status }) => status)).toEqual([
-        404, 404, 404, 404, 404, 404,
-      ]);
+      expect(hidden.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
 
       const visible = await Promise.all([
         shop.products({ id: published.id }).get({ query: { locale: LOCALE } }),
@@ -283,12 +280,8 @@ describe.concurrent("GET /products - Integration Tests", () => {
         api.products
           .slug({ slug: draft.slug })
           .get({ query: { locale: LOCALE } }),
-        shop.products({ id: published.id }).comments.get({ query: {} }),
-        api.products({ id: draft.id }).comments.get({ query: {} }),
       ]);
-      expect(visible.map(({ status }) => status)).toEqual([
-        200, 200, 200, 200, 200, 200,
-      ]);
+      expect(visible.map(({ status }) => status)).toEqual([200, 200, 200, 200]);
 
       const [listed, total] = await Promise.all([
         shop.products.count.get(),
@@ -394,7 +387,6 @@ describe.concurrent("GET /products - Integration Tests", () => {
         .products({ id: Bun.randomUUIDv7() })
         .get({ query: { locale: LOCALE } }),
       api.products.slug({ slug: "missing" }).get({ query: { locale: LOCALE } }),
-      api.products({ id: Bun.randomUUIDv7() }).comments.get({ query: {} }),
     ]);
     for (const { error } of results) {
       expect(error).toMatchObject({

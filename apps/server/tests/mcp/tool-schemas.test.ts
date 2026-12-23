@@ -56,7 +56,52 @@ print(json.dumps(bad))`,
   return JSON.parse(stdout.toString()) as string[];
 };
 
+const PERSONAL =
+  /^(?:buyer|customer|email|phone|recipient|shippingAddress|user)/iu;
+
+const personalFields = (response: unknown) =>
+  [
+    ...new Set(
+      nodes(response).flatMap(({ properties }) =>
+        Object.keys((properties as Node | undefined) ?? {}),
+      ),
+    ),
+  ].filter((name) => PERSONAL.test(name));
+
+const responses = new Map(
+  api.routes.map(({ hooks }) => [
+    (hooks.detail as { operationId?: string } | undefined)?.operationId,
+    hooks.response as unknown,
+  ]),
+);
+
 describe.concurrent("tool schemas", () => {
+  test("keeps every tool that returns a buyer out of the chat, and in the merchant's MCP server", () => {
+    const admin = routeTools(api, "admin").map(({ name }) => name);
+    const inChat = chatTools.map(({ name }) => name);
+
+    expect(admin.filter((name) => !inChat.includes(name)).sort()).toEqual([
+      "get_order",
+      "list_customers",
+      "list_orders",
+      "move_fulfillment",
+      "update_fulfillment",
+      "update_order_status",
+    ]);
+  });
+
+  test("a chat tool returns no personal field that BUYER_DATA does not mark, but the merchant's own", () => {
+    const found = chatTools.flatMap(({ name }) => {
+      const fields = personalFields(responses.get(name));
+      return fields.length > 0 ? [[name, fields]] : [];
+    });
+
+    expect(personalFields(responses.get("list_orders"))).toContain("customer");
+    expect(Object.fromEntries(found)).toEqual({
+      get_seller: ["email", "phone"],
+    });
+  });
+
   test.each([
     ["chat", chatTools],
     ["MCP", mcpTools],

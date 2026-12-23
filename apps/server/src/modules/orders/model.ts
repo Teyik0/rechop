@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { localeCode } from "../locales/model";
+import { BUYER_DATA } from "../mcp/constants";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
 import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
@@ -381,6 +382,7 @@ export const orderResult = t.ObjectClosed({
       email: t.String(),
     },
     {
+      ...BUYER_DATA,
       description:
         "Who ordered: name and email are those of the account when the order was placed, kept if it changes or is deleted since.",
     },
@@ -418,6 +420,7 @@ export const orderResult = t.ObjectClosed({
       region: t.Optional(t.String()),
       country: t.String(),
     }),
+    BUYER_DATA,
   ),
   shippingAmount: t.Integer(),
   shipping: t.Nullable(ShippingStatus, {

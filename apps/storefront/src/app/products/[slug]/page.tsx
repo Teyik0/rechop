@@ -1,6 +1,5 @@
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type {
-  commentsResult,
   publicProductResult,
   publicSingleResult,
 } from "@rechop/server/modules/products/model";
@@ -12,7 +11,7 @@ import { useState } from "react";
 import { AddToCart } from "../../../components/add-to-cart";
 import { ProductCard } from "../../../components/product-card";
 import { api } from "../../../lib/api";
-import { formatDate, formatPrice } from "../../../lib/format";
+import { formatPrice } from "../../../lib/format";
 import type { ShippingOffer } from "../../../lib/shipping";
 import { shippingOf } from "../../../lib/shipping";
 import { chip } from "../../../lib/styles";
@@ -65,25 +64,18 @@ export const route = defineRoute("/products/$slug/")
         storeName: store.name,
       };
     }
-    const [related, comments] = await Promise.all([
-      shop.products.get({
-        query: {
-          locale,
-          categories: [product.category.id],
-          kind: "SINGLE",
-          take: 5,
-        },
-      }),
-      shop.products({ id: product.id }).comments.get({ query: { take: 15 } }),
-    ]);
+    const related = await shop.products.get({
+      query: {
+        locale,
+        categories: [product.category.id],
+        kind: "SINGLE",
+        take: 5,
+      },
+    });
     if (related.error) {
       throw related.error;
     }
-    if (comments.error) {
-      throw comments.error;
-    }
     return {
-      comments: comments.data,
       kind: "SINGLE" as const,
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
@@ -141,7 +133,6 @@ export const route = defineRoute("/products/$slug/")
     ) : (
       <>
         <ProductView
-          comments={data.comments}
           key={data.product.id}
           locale={data.locale}
           product={data.product}
@@ -209,13 +200,11 @@ const has =
     ids.every((id) => attributeValues.some((value) => value.id === id));
 
 function ProductView({
-  comments,
   locale,
   product,
   shipping,
   storeId,
 }: {
-  comments: commentsResult;
   locale: languageCode;
   product: publicSingleResult;
   shipping: ShippingOffer;
@@ -393,29 +382,6 @@ function ProductView({
             )}
           </dl>
         </div>
-        {comments.total ? (
-          <div>
-            <h2 className="text-title mb-6">
-              {m.catalog_reviews({ total: comments.total })}
-            </h2>
-            <ul className="grid gap-5">
-              {comments.comments.map((comment) => (
-                <li
-                  className="border-line grid gap-1.5 border-b pb-5"
-                  key={comment.id}
-                >
-                  <p>{comment.text}</p>
-                  <p className="text-label uppercase opacity-80">
-                    {comment.user?.name ?? m.catalog_customer()} ·{" "}
-                    <time dateTime={new Date(comment.createdAt).toISOString()}>
-                      {formatDate(comment.createdAt)}
-                    </time>
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
       </section>
     </>
   );

@@ -5,7 +5,7 @@ import { delegatedUsers } from "@rechop/server/plugins/auth.plugin";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 
-import { PATTERN_ONLY_ECMASCRIPT_COMPILES } from "./constants";
+import { BUYER_DATA, PATTERN_ONLY_ECMASCRIPT_COMPILES } from "./constants";
 
 export type Audience = "admin" | "shop";
 export type Scope = "mcp:read" | "mcp:write" | "shop:read" | "shop:write";
@@ -57,6 +57,7 @@ export interface RouteTool {
   description: string;
   inputSchema: StandardSchemaWithJSON<Arguments>;
   name: string;
+  returnsBuyer: boolean;
   scope: Scope;
 }
 
@@ -95,6 +96,12 @@ const withoutFiles = (schema: Record<string, unknown>) => {
     ? { ...rest, ...branches[0] }
     : { ...rest, anyOf: branches };
 };
+
+const holdsBuyer = (schema: unknown): boolean =>
+  typeof schema === "object" &&
+  schema !== null &&
+  (Object.keys(BUYER_DATA).some((mark) => mark in schema) ||
+    Object.values(schema).some(holdsBuyer));
 
 const json = (value: unknown): unknown => {
   if (Array.isArray(value)) {
@@ -275,6 +282,7 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
         ? `${detail.description} File fields are not part of this tool: ${files.join(", ")}. To send them, call ${route.method} ${apiUrl}${route.path} as multipart/form-data.`
         : detail.description,
     scope: `${audience === "shop" ? "shop" : "mcp"}:${route.method === "GET" ? "read" : "write"}`,
+    returnsBuyer: holdsBuyer(route.hooks.response),
     annotations: {
       readOnlyHint: route.method === "GET",
       destructiveHint: route.method === "DELETE" || detail["x-mcp"].destructive,

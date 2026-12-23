@@ -70,8 +70,6 @@
   "catalog_also_in_packs": "Existe en coffret :",
   "catalog_details": "Détails",
   "catalog_family": "Famille",
-  "catalog_reviews": "Avis ({total})",
-  "catalog_customer": "Client",
   "catalog_pack_only": "Vendu uniquement en coffret",
   "catalog_pack_only_in": [
     {

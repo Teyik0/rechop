@@ -9,10 +9,8 @@ import { eq, inArray } from "drizzle-orm";
 import {
   attributeValueTable,
   categoryTable,
-  commentTable,
   imageDeletionTable,
   productTable,
-  userTable,
 } from "../../drizzle/schema";
 import { inList, priced, testDb } from "../setup";
 import {
@@ -289,33 +287,6 @@ describe.concurrent("products", () => {
         .filter((key) => keys.includes(key as string))
         .sort(),
     ).toEqual(keys.sort());
-  });
-
-  it("refuses to delete a product with comments and keeps its images", async () => {
-    const { product } = await setup();
-    const userId = randomLowerString(16);
-    await testDb.db
-      .insert(userTable)
-      .values({ id: userId, name: userId, email: `${userId}@test.dev` });
-    await testDb.db.insert(commentTable).values({
-      id: Bun.randomUUIDv7(),
-      text: "avis",
-      productId: product.id,
-      userId,
-    });
-    const { error } = await api.products({ id: product.id }).delete();
-    expect(error).toMatchObject({
-      status: 409,
-      value: { code: "PRODUCT_HAS_COMMENTS" },
-    });
-    expect(
-      (
-        await api
-          .products({ id: product.id })
-          .get({ query: { locale: LOCALE } })
-      ).data,
-    ).toEqual(product);
-    expect(await queued(product.images.flatMap(imageKeys))).toBe(0);
   });
 
   it("rejects variants of another product, and repeated variants", async () => {
