@@ -38,6 +38,7 @@ export async function createStore(
     shipping = [],
   }: StoreModel.postBody,
 ) {
+  await lockOrganization(tx);
   const live = await lockLiveLocales(tx);
   const offline = locales.filter((code) => !live.has(code));
   if (offline.length > 0) {
@@ -69,7 +70,6 @@ export async function createStore(
     return placed;
   }
   const { priceListId, unpriced } = placed;
-  await lockOrganization(tx);
   const soldFrom =
     pool.id ??
     (await createPool(tx, await freePoolName(tx, name), [

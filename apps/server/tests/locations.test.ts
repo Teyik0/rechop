@@ -1563,6 +1563,19 @@ describe.concurrent("Stock locations", () => {
     expect(again?.stockPoolId).toBe(alone.data.stockPoolId);
   });
 
+  test("stores opened at once on the same locations share one pool", async () => {
+    const depot = await createLocation();
+    const opened = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        stores.post(opening({ locations: [depot.id] })),
+      ),
+    );
+    expect(opened.flatMap(({ error }) => (error ? [error.value] : []))).toEqual(
+      [],
+    );
+    expect(new Set(opened.map(({ data }) => data?.stockPoolId)).size).toBe(1);
+  });
+
   test("a store that cannot open leaves no location and no pool behind", async () => {
     const [taken, open] = await Promise.all([createLocation(), openShop()]);
     const { data: opened } = await stores({ storeId: open.id }).get();
@@ -1606,8 +1619,12 @@ describe.concurrent("Stock locations", () => {
     const [{ data: places }, { data: groups }, { data: listed }] =
       await Promise.all([locations.get(), pools.get(), stores.get()]);
     expect(places?.some((place) => place.name === name)).toBe(false);
-    const names = [...handles, opened.handle];
-    expect(groups?.filter((pool) => names.includes(pool.name))).toEqual([]);
+    const names = [...handles, opened.handle].map((handle) => `Shop ${handle}`);
+    expect(
+      groups?.filter((pool) =>
+        names.some((leaked) => pool.name.startsWith(leaked)),
+      ),
+    ).toEqual([]);
     expect(listed?.filter((store) => handles.includes(store.handle))).toEqual(
       [],
     );

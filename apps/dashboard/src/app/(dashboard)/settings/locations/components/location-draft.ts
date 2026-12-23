@@ -241,15 +241,27 @@ export function problemsOf(draft: LocationDraft) {
 const byDate = (a: PeriodDraft, b: PeriodDraft) =>
   a.startsOn.localeCompare(b.startsOn);
 
+const HOURS_FIELDS = new Set(["timeZone", "week", "exceptions"]);
+
 export function rebased(
   saved: LocationDraft,
   sent: LocationDraft,
   current: LocationDraft,
 ): LocationDraft {
+  const reopened = current.shown && !saved.shown;
   const later = Object.entries(current).filter(
-    ([field, value]) => !Value.Equal(value, sent[field as keyof LocationDraft]),
+    ([field, value]) =>
+      (reopened && HOURS_FIELDS.has(field)) ||
+      !Value.Equal(value, sent[field as keyof LocationDraft]),
   );
-  return { ...saved, ...Object.fromEntries(later) };
+  const next = { ...saved, ...Object.fromEntries(later) };
+  const ids = new Set(saved.exceptions.map(({ id }) => id));
+  return {
+    ...next,
+    exceptions: next.exceptions.map(({ id, ...period }) =>
+      ids.has(id) ? { id, ...period } : period,
+    ),
+  };
 }
 
 export const withPeriod = (

@@ -160,7 +160,6 @@ export async function createLocation(
 }
 
 export async function freePoolName(tx: Pick<Tx, "select">, wanted: string) {
-  await lockOrganization(tx);
   const pools = await tx
     .select({ name: stockPoolTable.name })
     .from(stockPoolTable);
