@@ -81,7 +81,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    - Google OAuth: the redirect `https://dashboard.<domain>/api/auth/callback/google`
    - Stripe: a Connect webhook endpoint ("connected accounts" events) at `https://dashboard.<domain>/api/stripe/webhook` with the events of `CONNECT_EVENTS` (`apps/server/src/modules/payments/constants.ts`) and `STRIPE_API_VERSION`, then its signing secret as `STRIPE_CONNECT_WEBHOOK_SECRET` in the `Production` environment: the API does not start without it
    - Google Maps server key: `Places API (New)` and `Address Validation API` allowed, no website restriction since the API calls Google, as the secret `GOOGLE_ADDRESS_KEY` in both environments
-   - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then `from` in `auth.plugin.tsx` and `orders/service.ts`
+   - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then the address of `sender` in `apps/server/src/lib/brand.ts`
    - Passkeys are tied to the domain: accounts that have one must add it again
 
 6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall. To run the setup again, or when the tunnel is down, open it there for your address alone, then close it; the provider's web console works without it.
@@ -109,6 +109,13 @@ Then delete everything: `pg_ctl -D /tmp/restore -m immediate stop; rm -r /tmp/re
 
 After a real loss, give `RESTORE_URL` a new empty database of the Neon project, owned by `neondb_owner`, through its direct address (without `-pooler`). Check it, point the two `database_name=neondb` of `production.yaml` and `backup.yaml` at it, and run the "Production" workflow. What was written after the copy is lost: compare the orders with Stripe.
 
+Then delete again the accounts their owners deleted after the copy: they are back, and nobody may see them again. Each deletion logs `account_deleted` with the id of the account, never its email. Do it once the "Production" workflow has started the API, which first settles the orders that were awaiting their payment:
+
+1. In Axiom, from the date of the copy: `['rechop-logs'] | where action == "account_deleted" and environment == "production" | project _time, userId`.
+2. One statement per id, on `RESTORE_URL`: `DELETE FROM "user" WHERE id = '<userId>';`. The database does the rest, as it did the first time: sessions, passkeys and carts go, paid orders stay, orders never paid lose their buyer. Running it twice changes nothing. If one is refused because the account was then the only owner of a merchant, name the owner of today first.
+
+Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more than 28 days old: the ids of the first deletions after it may be gone. An older copy is only for reading.
+
 ### First installation
 
 1. The key pair, on your computer. Without the private key every copy is lost: keep it in your password manager and in a second place offline, never in GitHub nor on the server.
@@ -128,6 +135,7 @@ After a real loss, give `RESTORE_URL` a new empty database of the Neon project, 
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
+- **A lost Stripe event or order email catches up by itself.** Stripe sends an event again for 3 days, and the page a customer comes back to settles the order. When the API starts, it settles the expired orders, sends the missing emails of the last 23 hours and reads the refunds and disputes of the last 30 days: after a broken webhook, restart the API to catch up. There is no scheduled job. A failure is logged as `Sweep failed`. After a rollback to a release older than the sweep (#117), run the two `update` of "Count the copied orders as emailed" in `preview.yaml` on the production database before deploying again: that release marks no email as sent, so the next one would send those of the last 23 hours twice.
 - **`app.<domain>` and `shop.<domain>` are the former addresses.** Cloudflare redirects them, path and query kept, to `dashboard.<domain>` and `spice-world.<domain>`, and `www.<domain>` to `<domain>` (`rechop-moved-hosts` in `sst.config.ts`). Stripe and the MCP clients need the new address: Stripe follows no redirect, and a token is only valid for the address it was issued for.
 - **The landing's film is on R2**, in the bucket `rechop-media` served by `media.<domain>`: Cloudflare's terms want videos on its own storage, not passed through its cache from this server. Browsers keep a file for a year, so a new film gets a new name, then `FILMS` in `apps/landing/src/lib/site.ts` changes:
 

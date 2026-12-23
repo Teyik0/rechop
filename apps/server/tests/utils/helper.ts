@@ -348,11 +348,14 @@ const joinOrganization = async (
   return id;
 };
 
-export const createMember = async (testDb: TestDatabase) => {
+export const createMember = async (
+  testDb: TestDatabase,
+  organization: "shop" | "own" = "own",
+) => {
   const { userId, organizationId, cookie } = await createSession(
     testDb,
     "member",
-    { organization: "own" },
+    { organization },
   );
   const [user] = await testDb.db
     .select()
@@ -454,6 +457,21 @@ const createStripeMock = async () => {
   };
   const statuses = new Map<string, "open" | "complete" | "expired">();
   const amounts = new Map<string, number>();
+  const paymentIntents = new Map<string, string>();
+  const unreadable = new Set<string>();
+  const movedPayments = new Map<string, string[]>();
+  const listEvents = spyOn(stripeClient.events, "list").mockImplementation(((
+    _params: unknown,
+    options?: Stripe.RequestOptions,
+  ) => {
+    const account = onAccount(options);
+    if (unreadable.has(account)) {
+      throw new Error("Stripe is down for this account");
+    }
+    return (movedPayments.get(account) ?? []).map((payment_intent) => ({
+      data: { object: { payment_intent } },
+    }));
+  }) as never);
   const couponAmounts = new Map<string, number>();
   const sessionAccounts = new Map<string, string>();
   const couponAccounts = new Map<string, string>();
@@ -476,6 +494,9 @@ const createStripeMock = async () => {
     onAccount(options);
     return {
       autoPagingToArray: async () => {
+        if (unreadable.has(payment_intent)) {
+          throw new Error("Stripe is down for this payment");
+        }
         const rows = refunds.get(payment_intent) ?? [];
         const next = afterListRefunds.get(payment_intent);
         afterListRefunds.delete(payment_intent);
@@ -575,10 +596,14 @@ const createStripeMock = async () => {
     options?: Stripe.RequestOptions,
   ) => {
     owned(sessionAccounts, id, options);
+    if (unreadable.has(id)) {
+      return Promise.reject(new Error("Stripe is down for this session"));
+    }
     return Promise.resolve({
       id,
       status: statuses.get(id),
       amount_total: amounts.get(id) ?? null,
+      payment_intent: paymentIntents.get(id) ?? null,
     });
   }) as never);
   const expire = spyOn(sessions, "expire").mockImplementation((async (
@@ -689,6 +714,11 @@ const createStripeMock = async () => {
     })) as never);
   return {
     afterListRefunds,
+    amounts,
+    listEvents,
+    movedPayments,
+    paymentIntents,
+    unreadable,
     afterReadAccount,
     beforeCreate,
     beforeDeleteCoupon,
@@ -721,6 +751,7 @@ const createStripeMock = async () => {
         retrieve,
         expire,
         refund,
+        listEvents,
         listRefunds,
         listDisputes,
         retrievePayment,
@@ -1286,6 +1317,7 @@ export const seenByStaff = (
   applicationFeeAmount: Math.round(order.totalAmount / 50),
   disputed: false,
   lostAmount: 0,
+  notEmailed: false,
   customer: {
     id: expect.any(String),
     name: expect.any(String),
@@ -1296,6 +1328,7 @@ export const seenByStaff = (
   fulfillments: order.fulfillments.map((parcel) => ({
     ...parcel,
     location: { id: expect.any(String), name: expect.any(String) },
+    notEmailed: false,
   })),
 });
 

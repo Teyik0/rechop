@@ -1061,7 +1061,7 @@ describe.concurrent("cart", () => {
     expect(error).toBeNull();
     expect(stripe.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        success_url: `${shop}/${LOCALE}/checkout/success`,
+        success_url: `${shop}/${LOCALE}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${shop}/${LOCALE}/cart`,
       }),
       expect.objectContaining({

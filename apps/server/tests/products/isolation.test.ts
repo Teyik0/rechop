@@ -135,7 +135,7 @@ describe.concurrent("Product isolation", () => {
       route.delete(),
     ]);
     expect(results.map(({ status }) => status)).toEqual([
-      404, 404, 404, 404, 404, 404,
+      404, 404, 404, 404, 404,
     ]);
     const { data } = await theirs.products({ id: foreign.id }).get(query);
     expect(data).toEqual(foreign);

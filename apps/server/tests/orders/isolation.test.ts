@@ -4,34 +4,29 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
-import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { asc, eq } from "drizzle-orm";
 
 import { orderTable } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
+import { foreignProduct } from "../utils/foreign";
 import {
   createMember,
   createMerchantOrder,
   createSessionCookie,
-  createShop,
   createShopper,
   createTestOrder,
   createTestUser,
   createTestVariant,
   expectDefined,
-  expectSingle,
-  file,
   FR_SHIPPING,
   LOCALE,
   mockStripe,
   mockUtapi,
   named,
-  ownStock,
   payOrder,
   randomLowerString,
   refundEvent,
@@ -40,48 +35,12 @@ import {
   shopOrigin,
   shopperAt,
   stockOf,
-  translated,
 } from "../utils/helper";
 import { recordPurges } from "../utils/storefront";
 import { serveDomains } from "../utils/stores";
 
 await mockUtapi();
-const image = `${import.meta.dir}/../public/cumin.webp`;
 const query = { query: { locale: LOCALE } };
-
-const foreignProduct = async (name = `cumin ${randomLowerString(8)}`) => {
-  const { cookie, organizationId } = await createMember(testDb);
-  const headers = { headers: { cookie } };
-  const shop = await createShop(cookie);
-  const { data: category, error: refused } = await treaty(
-    categoryRouter,
-    headers,
-  ).categories.post({
-    translations: named(`épices ${randomLowerString(8)}`),
-    file: file(image),
-  });
-  expect(refused).toBeNull();
-  expectDefined(category);
-  const { data, error } = await treaty(productsRouter, headers).products.post({
-    translations: translated(name),
-    status: "PUBLISHED",
-    categoryId: category.id,
-    ...ownStock([
-      {
-        prices: [{ storeId: shop.id, amount: 500 }],
-        sku: crypto.randomUUID(),
-        inventory: { quantity: 1 },
-        attributeValueIds: [],
-      },
-    ]),
-    images: [{ position: 0, file: file(image) }],
-  });
-  expect(error).toBeNull();
-  expectSingle(data);
-  const [variant] = data.variants;
-  expectDefined(variant);
-  return { cookie, organizationId, product: data, variantId: variant.id };
-};
 
 describe.concurrent("Sales isolation", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;

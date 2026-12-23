@@ -4,9 +4,11 @@ import Stripe from "stripe";
 import { deployment } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
 import type { languageCode } from "../locales/model";
+import { MONEY_EVENTS } from "../payments/constants";
 import {
   CLOSED_DISPUTES,
   MAX_PAYMENT_READ,
+  MONEY_EVENTS_DAYS,
   SHIPPING_LABEL,
   STRIPE_LOCALES,
 } from "./constants";
@@ -90,7 +92,7 @@ export async function createStripeCheckout({
         })),
         mode: "payment",
         expires_at: Math.floor(expiresAt.getTime() / 1000),
-        success_url: new URL(`/${locale}/checkout/success`, origin).href,
+        success_url: `${new URL(`/${locale}/checkout/success`, origin).href}?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: new URL(`/${locale}/cart`, origin).href,
         metadata,
         payment_intent_data: {
@@ -172,6 +174,21 @@ export async function stripePaymentState(
     disputed: disputes.some(({ status }) => !CLOSED_DISPUTES.has(status)),
     lost: sum(disputes, "lost"),
   };
+}
+
+export async function recentlyMoved(options: OnAccount) {
+  const since = Math.floor(Date.now() / 1000) - MONEY_EVENTS_DAYS * 86_400;
+  const paymentIntentIds = new Set<string>();
+  for await (const { data } of stripeClient.events.list(
+    { types: [...MONEY_EVENTS], created: { gte: since }, limit: 100 },
+    options,
+  )) {
+    const { payment_intent } = data.object as Stripe.Refund | Stripe.Dispute;
+    if (typeof payment_intent === "string") {
+      paymentIntentIds.add(payment_intent);
+    }
+  }
+  return [...paymentIntentIds];
 }
 
 export async function paidOrderId(paymentIntentId: string, options: OnAccount) {

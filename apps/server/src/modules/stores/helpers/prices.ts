@@ -33,6 +33,7 @@ import { lockAssorted } from "./assortment-writes";
 
 export interface PricedStore {
   assortment: StoreModel.assortment;
+  contactEmail: string | null;
   currency: currency;
   id: string;
   name: string;
@@ -59,6 +60,7 @@ export async function lockPricedStore(
       .select({
         id: storeTable.id,
         name: storeTable.name,
+        contactEmail: storeTable.contactEmail,
         priceListId: storeTable.priceListId,
         currency: storeTable.currency,
         assortment: storeTable.assortment,

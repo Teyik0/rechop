@@ -30,6 +30,7 @@ import {
   customerName,
   formatCount,
   formatDateTime,
+  formatList,
   formatPrice,
 } from "../../../../lib/format";
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
@@ -41,6 +42,7 @@ import {
   paidLate,
   refundDue,
   ShippingState,
+  unsentEmails,
 } from "./order-status";
 import { ShippingAddress } from "./shipping-address";
 import { useOrder } from "./use-order";
@@ -51,6 +53,14 @@ export function OrderView({ initial }: { initial: Order }) {
   const { advance, order, pending, refused, setOrder, startTransition } =
     useOrder(initial);
   const next = OrderModel.NEXT_STATUSES[order.status];
+  const unsent = unsentEmails(order);
+
+  const reload = async () => {
+    const { data } = await api.orders({ id: order.id }).get();
+    if (data) {
+      setOrder(data);
+    }
+  };
 
   const updateStatus = (
     status: OrderModel.updateStatusBody["status"],
@@ -62,14 +72,27 @@ export function OrderView({ initial }: { initial: Order }) {
         .status.patch({ status });
       if (error) {
         toastProblem(error.value);
-        const { data: latest } = await api.orders({ id: order.id }).get();
-        if (latest) {
-          setOrder(latest);
-        }
+        await reload();
         return;
       }
       setOrder(data);
       toast.success(done);
+    });
+
+  const sendEmails = () =>
+    startTransition(async () => {
+      const { data, error } = await api.orders({ id: order.id }).emails.post();
+      if (error) {
+        toastProblem(error.value);
+        await reload();
+        return;
+      }
+      setOrder(data);
+      if (data.status === order.status) {
+        toast.success(`${customerName(data.customer)} emailed.`);
+      } else {
+        toast.info("This order was refunded meanwhile: no confirmation sent.");
+      }
     });
 
   return (
@@ -163,6 +186,22 @@ export function OrderView({ initial }: { initial: Order }) {
                   {order.customer.email}
                 </a>
               </Copyable>
+              {unsent.length ? (
+                <div className="mt-1 flex flex-col items-start gap-2">
+                  <p className="text-warning text-xs text-pretty">
+                    Not emailed: {formatList(unsent)}. Send it again, or write
+                    to them at this address.
+                  </p>
+                  <Button
+                    disabled={pending}
+                    onClick={sendEmails}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Send Again
+                  </Button>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 

@@ -238,6 +238,7 @@ describe.concurrent("MCP", () => {
       "revenue",
       "search_discount_targets",
       "search_pack_components",
+      "send_order_emails",
       "update_category",
       "update_discount",
       "update_fulfillment",

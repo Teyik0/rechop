@@ -85,6 +85,7 @@ describe.concurrent("tool schemas", () => {
       "list_customers",
       "list_orders",
       "move_fulfillment",
+      "send_order_emails",
       "update_fulfillment",
       "update_order_status",
     ]);

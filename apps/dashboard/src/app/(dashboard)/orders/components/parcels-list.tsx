@@ -19,7 +19,7 @@ import type { Step } from "../constants";
 import { NOTHING_AT, PAGE_SIZE } from "../constants";
 import type { OrdersQuery } from "../query";
 import { facetsOf, listOf, pageQuery } from "../query";
-import { isOverdue, MoneyBadges, ParcelState } from "./order-status";
+import { AlertBadges, isOverdue, ParcelState } from "./order-status";
 import { ParcelBody } from "./parcel-body";
 import { ShippingAddress } from "./shipping-address";
 import { useOrder } from "./use-order";
@@ -208,7 +208,7 @@ function OrderParcels({
           </p>
         ) : null}
         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
-          <MoneyBadges order={order} />
+          <AlertBadges order={order} />
         </div>
       </div>
       <ShippingAddress address={order.shippingAddress} />

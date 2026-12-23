@@ -17,6 +17,7 @@ const storeColumns = {
   id: storeTable.id,
   handle: storeTable.handle,
   name: storeTable.name,
+  contactEmail: storeTable.contactEmail,
   priceListId: storeTable.priceListId,
   currency: storeTable.currency,
   assortment: storeTable.assortment,

@@ -57,6 +57,11 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
       if (order instanceof Error) {
         throw new Error(order.detail, { cause: order });
       }
+      if (!(await orderService.confirm(payee, order.id))) {
+        throw new Error(
+          "Order not confirmed yet: Stripe sends its event again",
+        );
+      }
       return;
     }
     case "checkout.session.async_payment_failed":

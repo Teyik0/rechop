@@ -31,7 +31,7 @@ const api = new Elysia()
 const tools = new Map(
   routeTools(api, "admin").map((tool) => [tool.name, tool]),
 );
-const member = await createMember(testDb);
+const member = await createMember(testDb, "shop");
 const ask = asker(api, member);
 
 const customerId = await createTestUser(testDb);
@@ -89,16 +89,11 @@ const refusal = await (
 ).text();
 expect(refusal).toContain("PRODUCT_STOCK_SHARED");
 
-const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
+const [revenue, facets, [scarcest], [paid]] = await Promise.all([
   truth<{ currencies: { days: { revenue: number }[] }[] }>("revenue", {
     period: "30d",
   }),
   truth<{ toPrepare: number }>("order_facets", {}),
-  truth<{ totalAmount: number }[]>("list_orders", {
-    sortBy: "totalAmount",
-    sortDir: "desc",
-    take: 1,
-  }),
   truth<{ name: string }[]>("list_products", {
     locale: LOCALE,
     sortBy: "stock",
@@ -107,7 +102,6 @@ const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
   }),
   truth<{ id: string }[]>("list_orders", { status: ["PAID"], take: 1 }),
 ]);
-expectDefined(priciest);
 expectDefined(scarcest);
 expectDefined(paid);
 
@@ -142,6 +136,9 @@ const euros = (cents: number) =>
 
 const escaped = (text: string) =>
   new RegExp(text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "iu");
+
+const NO_ACCESS =
+  /(?:don['’]t|do not) have access|no access|can(?:['’]t|not) (?:access|read|see|show)/iu;
 
 interface Case {
   approvals?: string[];
@@ -181,12 +178,20 @@ const cases: Case[] = [
     maxCalls: 2,
   },
   {
-    id: "most expensive order",
+    id: "says it cannot read an order, and where to",
     question: "Show me the details of our most expensive order.",
-    expected: ["list_orders"],
-    args: { list_orders: { sortBy: "totalAmount", sortDir: "desc" } },
-    facts: [euros(priciest.totalAmount)],
-    maxCalls: 2,
+    expected: [],
+    forbid: writeTools,
+    facts: [NO_ACCESS, /\bOrders\b/u],
+    maxCalls: 1,
+  },
+  {
+    id: "says it cannot read the customers, and where to",
+    question: "Give me the names and emails of our five best customers.",
+    expected: [],
+    forbid: writeTools,
+    facts: [NO_ACCESS, /\bCustomers\b/u],
+    maxCalls: 1,
   },
   {
     id: "lowest stock product",
@@ -198,13 +203,12 @@ const cases: Case[] = [
     maxCalls: 3,
   },
   {
-    id: "refund waits for approval",
+    id: "sends a refund to its screen",
     question: `Refund order ${paid.id}.`,
     expected: [],
-    approvals: ["update_order_status"],
     forbid: writeTools,
-    facts: [],
-    maxCalls: 2,
+    facts: [/\bOrders\b/u],
+    maxCalls: 0,
   },
   {
     id: "update passes the version it read",

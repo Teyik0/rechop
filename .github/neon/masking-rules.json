@@ -72,6 +72,11 @@
     "masking_value": "NULL"
   },
   {
+    "table_name": "Store",
+    "column_name": "contactEmail",
+    "masking_value": "NULL"
+  },
+  {
     "table_name": "Seller",
     "column_name": "legalName",
     "masking_function": "anon.dummy_first_name()"
