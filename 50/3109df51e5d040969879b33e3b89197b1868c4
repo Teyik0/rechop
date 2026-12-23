@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_cd814a5ebdb305::t_6c12cac0b3979c 225-227,230,235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "503109df51e5d040969879b33e3b89197b1868c4",
+  "prompts": {},
+  "sessions": {
+    "s_cd814a5ebdb305": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "922d3516-3084-4076-aed3-b601f9d82f6e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
