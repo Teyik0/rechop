@@ -211,6 +211,7 @@ describe.concurrent("MCP", () => {
       "create_category",
       "create_discount",
       "create_product",
+      "create_store",
       "delete_category",
       "delete_discount",
       "delete_discount_code",

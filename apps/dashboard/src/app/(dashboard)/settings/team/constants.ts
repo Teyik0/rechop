@@ -14,6 +14,6 @@ export const ROLES: {
     value: "owner",
     label: "Owner",
     description:
-      "Also manages the team and the API keys, and can remove other owners.",
+      "Also creates stores, manages the team and the API keys, and can remove other owners.",
   },
 ];

@@ -38,6 +38,7 @@ import {
   ReceiptTextIcon,
   ScaleIcon,
   SettingsIcon,
+  StoreIcon,
   SunIcon,
   TicketPercentIcon,
   TruckIcon,
@@ -63,6 +64,7 @@ const NAV = [
 
 const SETTINGS_NAV = [
   { title: "Organization", to: "/settings", icon: BuildingIcon },
+  { title: "Stores", to: "/settings/stores", icon: StoreIcon },
   { title: "Team", to: "/settings/team", icon: UserCogIcon },
   { title: "Legal", to: "/settings/legal", icon: ScaleIcon },
   { title: "Locations", to: "/settings/locations", icon: MapPinIcon },
