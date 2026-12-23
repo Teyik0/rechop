@@ -222,13 +222,17 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
       await refresh();
       return;
     }
+    const existing = value.locations.filter((id) =>
+      locations.some((location) => location.id === id),
+    );
     const { data, error } = await api
       .stores({ storeId: store.id })
-      .patch(storeEdits(store, value), {
+      .patch(storeEdits(store, { ...value, locations: existing }), {
         headers: { "x-version": store.version },
       });
     if (error) {
       toastProblem(error.value);
+      await refresh();
       return;
     }
     setSaved(data);
