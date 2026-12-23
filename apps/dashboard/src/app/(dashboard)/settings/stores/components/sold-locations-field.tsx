@@ -3,6 +3,13 @@ import { Checkbox } from "@rechop/ui/components/checkbox";
 import { Field, FieldError, FieldLabel } from "@rechop/ui/components/field";
 import type { ReactNode } from "react";
 
+const placed = (sold: string[], id: string, order: string[]) => {
+  const after = sold.findIndex(
+    (other) => order.indexOf(other) > order.indexOf(id),
+  );
+  return sold.toSpliced(after === -1 ? sold.length : after, 0, id);
+};
+
 export function SoldLocationsField({
   errors,
   label,
@@ -16,6 +23,7 @@ export function SoldLocationsField({
   onChange: (sold: string[]) => void;
   sold: string[];
 }) {
+  const order = locations.map(({ id }) => id);
   return (
     <Field data-invalid={errors.length > 0}>
       <FieldLabel>{label}</FieldLabel>
@@ -28,7 +36,7 @@ export function SoldLocationsField({
               onCheckedChange={(checked) =>
                 onChange(
                   checked
-                    ? [...sold, id]
+                    ? placed(sold, id, order)
                     : sold.filter((other) => other !== id),
                 )
               }

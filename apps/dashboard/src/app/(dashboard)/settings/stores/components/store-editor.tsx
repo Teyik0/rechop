@@ -283,6 +283,11 @@ export function StoreEditor({
     </>
   );
 
+  const usual = pools[0]?.locations ?? [];
+  const byPriority = [
+    ...usual.flatMap((id) => locations.filter((place) => place.id === id)),
+    ...locations.filter(({ id }) => !usual.includes(id)),
+  ];
   const poolHint = (poolId?: string) => {
     const pool = pools.find(({ id }) => id === poolId);
     const held = locations.filter(({ id }) => pool?.locations.includes(id));
@@ -480,7 +485,7 @@ export function StoreEditor({
                           <SoldLocationsField
                             errors={state.meta.errors}
                             label={label("Stock from", "locations")}
-                            locations={locations}
+                            locations={byPriority}
                             onChange={handleChange}
                             sold={state.value}
                           />

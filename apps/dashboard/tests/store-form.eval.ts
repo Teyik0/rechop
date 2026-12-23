@@ -49,7 +49,7 @@ const lists = [euros, pounds].map(({ id, name, currency }) => ({
   storeIds: [id],
 }));
 
-const ask = async (question: string) => {
+const ask = async (question: string, open: Partial<StoreFields> = {}) => {
   let form: StoreFields = {
     name: "",
     handle: "",
@@ -59,6 +59,7 @@ const ask = async (question: string) => {
     prices: startingPrices(lists, "EUR"),
     assortment: "ALL",
     locations: [depot.id],
+    ...open,
   };
   const tool = toolDefinition({
     name: storeFormTool.name,
@@ -129,6 +130,36 @@ const cases = [
     },
   },
   {
+    id: "renames the new location, keeping the others",
+    open: {
+      name: "Épices Nice",
+      handle: "epices-nice",
+      newLocation: "Nice shop",
+    },
+    request: "the new location is called Boutique Nice, not Nice shop",
+    expected: {
+      name: "Épices Nice",
+      newLocation: "Boutique Nice",
+      prices: { shareWith: euros.id },
+      locations: [depot.id],
+    },
+  },
+  {
+    id: "drops the new location",
+    open: {
+      name: "Épices Nice",
+      handle: "epices-nice",
+      newLocation: "Nice shop",
+    },
+    request: `in the end no new location, the store sells only the stock of ${depot.name}`,
+    expected: {
+      name: "Épices Nice",
+      newLocation: undefined,
+      prices: { shareWith: euros.id },
+      locations: [depot.id],
+    },
+  },
+  {
     id: "currency no other store sells in",
     request: '"Épices Suisse", in Swiss francs',
     expected: {
@@ -146,10 +177,15 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ request, expected }) => {
+      async ({ open, request, expected }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
-            ask(`Fill the store form: ${request}.`),
+            ask(
+              open
+                ? `In the store form open now (name: ${open.name}, stock from: ${depot.name}, new location: ${open.newLocation}): ${request}.`
+                : `Fill the store form: ${request}.`,
+              open,
+            ),
           ),
         );
         for (const { calls, form } of runs) {

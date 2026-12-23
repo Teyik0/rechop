@@ -1527,7 +1527,7 @@ describe.concurrent("Stock locations", () => {
     expectDefined(added);
     expect(added.pools).toEqual([store.stockPoolId]);
     expect(pool).toMatchObject({
-      name: store.handle,
+      name: store.name,
       locations: [added.id, depot.id],
       stores: [store.id],
     });
@@ -1611,6 +1611,48 @@ describe.concurrent("Stock locations", () => {
     expect(listed?.filter((store) => handles.includes(store.handle))).toEqual(
       [],
     );
+  });
+
+  test("a store opens beside a pool that has its name, and never on another organization's location", async () => {
+    const { cookie } = await createMember(testDb);
+    const { data: foreign } = await treaty(locationRouter, {
+      headers: { cookie },
+    }).locations.get();
+    const [theirs] = foreign ?? [];
+    expectDefined(theirs);
+    const pool = await createPool([main.id]);
+    const { data: store } = await stores.post({
+      ...opening({ newLocation: `Boutique ${randomLowerString(10)}` }),
+      name: pool.name,
+    });
+    expectDefined(store);
+    const own = pools({ stockPoolId: store.stockPoolId });
+    expect((await own.get()).data?.name).toBe(`${pool.name} 2`);
+
+    const { error } = await stores.post(opening({ locations: [theirs.id] }));
+    expect(error).toMatchObject({
+      status: 422,
+      value: { code: "LOCATION_NOT_FOUND", ids: [theirs.id] },
+    });
+  });
+
+  test("two stores opened at once with one handle: one opens, the other is told why", async () => {
+    const { cookie } = await createMember(testDb);
+    const theirs = treaty(storeRouter, { headers: { cookie } }).stores;
+    const pairs = await Promise.all(
+      Array.from({ length: 6 }, (_, index) => {
+        const twin = opening({});
+        return Promise.all([
+          theirs.post({ ...twin, newLocation: `Boutique ${index}` }),
+          theirs.post(twin),
+        ]);
+      }),
+    );
+    for (const pair of pairs) {
+      expect(
+        pair.flatMap(({ error }) => (error ? [error.value] : [])),
+      ).toMatchObject([{ code: "STORE_HANDLE_TAKEN" }]);
+    }
   });
 
   test("stores that open at once, on a shared location or one pool, never block each other", async () => {

@@ -4,8 +4,10 @@ import { storeLocaleTable, storeTable } from "../../../../drizzle/schema";
 import {
   createLocation,
   createPool,
+  freePoolName,
   lockSoldPool,
 } from "../../locations/helpers/pools";
+import { lockOrganization } from "../../locations/helpers/queries";
 import { lockShelves, openShelf } from "../../products/helpers/shelf-fill";
 import { StoreLocaleOffline } from "../errors";
 import type * as StoreModel from "../model";
@@ -67,9 +69,10 @@ export async function createStore(
     return placed;
   }
   const { priceListId, unpriced } = placed;
+  await lockOrganization(tx);
   const soldFrom =
     pool.id ??
-    (await createPool(tx, handle, [
+    (await createPool(tx, await freePoolName(tx, name), [
       ...(newLocation ? [await createLocation(tx, newLocation)] : []),
       ...pool.locations,
     ]));

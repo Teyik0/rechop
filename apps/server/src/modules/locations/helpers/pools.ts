@@ -9,10 +9,17 @@ import {
   storeTable,
 } from "../../../../drizzle/schema";
 import type * as StoreModel from "../../stores/model";
+import { MAX_LOCATION_NAME, MAX_STOCK_POOLS } from "../constants";
 import { LocationUnknown } from "../errors";
 import type * as LocationModel from "../model";
 import { exceptionsOf, readExceptions } from "./opening";
-import { firstPool, lockLocations, lockPool, poolLocations } from "./queries";
+import {
+  firstPool,
+  lockLocations,
+  lockOrganization,
+  lockPool,
+  poolLocations,
+} from "./queries";
 
 const ranked = (stockPoolId: string, locations: string[]) =>
   locations.map((locationId, priority) => ({
@@ -108,7 +115,7 @@ export async function readPools(
 }
 
 export async function unknownPooled(tx: Pick<Tx, "select">, ids: string[]) {
-  const known = await lockLocations(tx, ids, "update");
+  const known = await lockLocations(tx, ids);
   const unknown = ids.filter((id) => !known.has(id));
   return unknown.length ? new LocationUnknown("locations", unknown) : undefined;
 }
@@ -142,17 +149,39 @@ export async function lockSoldPool(
   return (await unknownPooled(tx, locations)) ?? { locations };
 }
 
-export async function createLocation(tx: Pick<Tx, "insert">, name: string) {
+export async function createLocation(
+  tx: Pick<Tx, "select" | "insert">,
+  name: string,
+) {
+  await lockOrganization(tx);
   const id = Bun.randomUUIDv7();
   await tx.insert(locationTable).values({ id, name });
   return id;
 }
 
+export async function freePoolName(tx: Pick<Tx, "select">, wanted: string) {
+  await lockOrganization(tx);
+  const pools = await tx
+    .select({ name: stockPoolTable.name })
+    .from(stockPoolTable);
+  const taken = new Set(pools.map(({ name }) => name));
+  const base = wanted.slice(
+    0,
+    MAX_LOCATION_NAME - ` ${MAX_STOCK_POOLS}`.length,
+  );
+  let free = base;
+  for (let rank = 2; taken.has(free); rank += 1) {
+    free = `${base} ${rank}`;
+  }
+  return free;
+}
+
 export async function createPool(
-  tx: Pick<Tx, "insert">,
+  tx: Pick<Tx, "select" | "insert">,
   name: string,
   locations: string[],
 ) {
+  await lockOrganization(tx);
   const id = Bun.randomUUIDv7();
   await tx.insert(stockPoolTable).values({ id, name });
   await tx.insert(stockPoolLocationTable).values(ranked(id, locations));

@@ -27,7 +27,7 @@ const savedForm = t.ObjectClosed({ ...form, stockPoolId: uuid });
 const newForm = t.ObjectClosed({
   ...form,
   locations: StoreModel.soldLocations,
-  newLocation: StoreModel.newLocation,
+  newLocation: t.Nullable(StoreModel.newLocation),
   handle: StoreModel.handle,
   currency,
 });
@@ -41,7 +41,7 @@ export const storeFormTool = {
     prompt: "Fill the store form: ",
   },
   description:
-    "Fill the store form open in the dashboard. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency, locations and newLocation exist only on a new store, stockPoolId only on a saved one; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. prices: { shareWith: storeId } sells at the prices of another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } starts from a copy of them, or, with the store's own id, stops sharing and keeps its prices; {} starts without prices, for a new store. Without prices, a new store shares those of the first store in its currency, if any. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. On a new store, locations and newLocation say whose stock it sells, sent only when the user says where its stock is: locations is the whole list of ids, by priority, from list_locations; newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. newLocation alone sells only its stock: add locations to also sell that of others. On a saved store, stockPoolId, from list_stock_pools, only when the user names the pool. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. The result shows what the form now holds.",
+    "Fill the store form open in the dashboard. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency, locations and newLocation exist only on a new store, stockPoolId only on a saved one; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. Send prices only when the user speaks of prices: a new store otherwise shares those of the first store in its currency, if any. { shareWith: storeId } is the same prices as another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } only when the user asks for a copy or for prices of its own, starting from that store's, or, with the store's own id, stops sharing and keeps its prices; {} starts without any price, for a new store. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. On a new store, locations and newLocation say whose stock it sells, sent only when the user says where its stock is: locations is the whole list of ids, by priority, from list_locations; newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. adding one with newLocation alone unticks the others: send locations too to also sell their stock. Sending newLocation again renames it, and null removes it. On a saved store, stockPoolId, from list_stock_pools, only when the user names the pool. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. The result shows what the form now holds.",
 };
 
 export const storeFormSchema = (saved: boolean) =>
@@ -64,7 +64,7 @@ export function filledStore(
     store?: SavedStore;
   },
 ): Partial<StoreFields> {
-  const { locales, prices, ...rest } = fields;
+  const { locales, newLocation, prices, ...rest } = fields;
   const offline = locales?.filter((code) => !live.includes(code)) ?? [];
   if (offline.length) {
     throw new Error(
@@ -100,8 +100,9 @@ export function filledStore(
       locales: served,
       ...(!served.includes(current.defaultLocale) && { defaultLocale: first }),
     }),
-    ...(fields.newLocation && { locations: [] }),
+    ...(newLocation && current.newLocation === undefined && { locations: [] }),
     ...rest,
+    ...(newLocation !== undefined && { newLocation: newLocation ?? undefined }),
     ...(prices && { prices: chosenPrices(prices, sold, lists, store) }),
   };
 }
