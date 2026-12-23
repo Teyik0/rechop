@@ -148,7 +148,11 @@ function OrderConfirmed({
 }
 
 OrderConfirmed.PreviewProps = {
-  brand: { language: "fr", name: "Spice World" },
+  brand: {
+    contactEmail: "bonjour@spice-world.example",
+    language: "fr",
+    name: "Spice World",
+  },
   amounts: {
     discount: 300,
     shipping: 500,

@@ -93,6 +93,13 @@ export async function paymentAccountTenant(stripeAccountId: string) {
   return account;
 }
 
+export async function tenantsToSweep(resendHours: number) {
+  const rows = await db.execute<{ organizationId: string }>(
+    sql`select * from tenants_to_sweep(make_interval(hours => ${resendHours}::int))`,
+  );
+  return rows.map(({ organizationId }) => organizationId);
+}
+
 export async function hostStore(host: string) {
   const [store] = await db.execute<{
     id: string;

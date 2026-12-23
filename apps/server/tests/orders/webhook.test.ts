@@ -369,9 +369,13 @@ describe.concurrent("Stripe webhook", () => {
       expect(await send("checkout.session.completed", session)).toBe(200);
     });
     expect(await send("refund.created", refund)).toBe(500);
-    await expectOrder(order.id, { status: "PAID", refundedAmount: 0 });
+    const refunded = {
+      status: "REFUNDED",
+      refundedAmount: order.totalAmount,
+    } as const;
+    await expectOrder(order.id, refunded);
     expect(await send("refund.created", refund)).toBe(200);
-    await expectOrder(order.id, { status: "REFUNDED" });
+    await expectOrder(order.id, refunded);
   });
 
   test("a slow read of Stripe never overwrites a newer one", async () => {

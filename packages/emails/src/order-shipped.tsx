@@ -92,7 +92,11 @@ function OrderShipped({
 }
 
 OrderShipped.PreviewProps = {
-  brand: { language: "fr", name: "Spice World" },
+  brand: {
+    contactEmail: "bonjour@spice-world.example",
+    language: "fr",
+    name: "Spice World",
+  },
   items: [
     {
       orderItemId: "1",

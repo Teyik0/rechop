@@ -19,6 +19,11 @@ const SIGNATURE = {
   fr: (name: string) => `— L'équipe ${name}`,
 };
 
+const CONTACT = {
+  en: "A question? Reply to this email or write to",
+  fr: "Une question ? Répondez à cet e-mail ou écrivez à",
+};
+
 export const paragraph = "text-left text-base leading-6 text-[#525f7f]";
 
 export const divider = "my-5 border-t-[#e6ebf1]";
@@ -51,6 +56,20 @@ export function Layout({
               <Text className={paragraph}>
                 {SIGNATURE[brand.language](brand.name)}
               </Text>
+              {brand.contactEmail ? (
+                <>
+                  <Hr className={divider} />
+                  <Text className="text-left text-sm leading-5 text-[#525f7f]">
+                    {CONTACT[brand.language]}{" "}
+                    <Link
+                      href={`mailto:${encodeURIComponent(brand.contactEmail).replace("%40", "@")}`}
+                    >
+                      {brand.contactEmail}
+                    </Link>
+                    .
+                  </Text>
+                </>
+              ) : null}
             </Section>
           </Container>
         </Body>

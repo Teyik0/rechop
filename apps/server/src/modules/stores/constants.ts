@@ -15,6 +15,11 @@ export const PREVIEW_MARK = "-pr-";
 
 export const MAX_STORE_NAME = 100;
 
+export const CONTACT_EMAIL =
+  /^[\w.%+'-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z][A-Za-z0-9-]+$/u;
+
+export const MAX_EMAIL_LENGTH = 254;
+
 export const MAX_STORES = 50;
 
 export const HOST_TTL_MS = 30_000;

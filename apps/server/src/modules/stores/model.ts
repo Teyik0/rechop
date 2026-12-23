@@ -6,8 +6,10 @@ import { amount, currency } from "../price-lists/model";
 import { repeated, t, uuid } from "../shared";
 import {
   ASSORTMENTS,
+  CONTACT_EMAIL,
   COUNTRIES,
   MAX_ASSORTMENT_EDITS,
+  MAX_EMAIL_LENGTH,
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
   MAX_STORE_SITES,
@@ -29,6 +31,20 @@ export const host = t.String({
 });
 
 export const storeName = t.String({ minLength: 1, maxLength: MAX_STORE_NAME });
+
+const emailAddress = t.String({
+  format: "email",
+  pattern: CONTACT_EMAIL.source,
+  maxLength: MAX_EMAIL_LENGTH,
+  error: "Enter an email address, such as hello@example.com.",
+});
+
+export const contactForm = t.ObjectClosed({ contactEmail: emailAddress });
+
+const contactEmail = t.Nullable(emailAddress, {
+  description:
+    "Where the store's customers write about an order: the reply address of its order emails, shown at their bottom. Null: they reply to the email of the merchant's business, or to nobody until it is filled in.",
+});
 
 export const assortment = t.UnionEnum(ASSORTMENTS, {
   description:
@@ -146,6 +162,7 @@ export const storeResult = t.ObjectClosed({
   id: uuid,
   handle,
   name: storeName,
+  contactEmail,
   currency,
   sharesPricesWith: t.ArrayUnbounded(uuid, {
     description:
@@ -277,6 +294,7 @@ export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.ObjectClosed({
   name: t.Optional(storeName),
+  contactEmail: t.Optional(contactEmail),
   currency: t.Optional(currency),
   prices: t.Optional(storePrices),
   defaultLocale: t.Optional(localeCode),

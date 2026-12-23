@@ -149,6 +149,23 @@ export const checkoutBody = t.ObjectClosed({
 });
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
+export const returnBody = t.ObjectClosed({
+  sessionId: t.String({
+    minLength: 1,
+    maxLength: 255,
+    description:
+      "The Stripe Checkout session of the order, from session_id in the address Stripe sends the customer back to.",
+  }),
+});
+export type returnBody = UnwrapSchema<typeof returnBody>;
+
+export const returnResult = t.ObjectClosed({
+  status: t.Union(OrderStatus.anyOf, {
+    description:
+      "PAID once Stripe took the payment. PENDING: not paid, or Stripe did not answer yet.",
+  }),
+});
+
 export const getQuery = t.ObjectClosed({
   skip,
   take: take(25),
@@ -331,6 +348,10 @@ const fulfillment = t.ObjectClosed({
     { id: uuid, name: t.String() },
     { description: "Where the parcel is prepared and leaves from." },
   ),
+  notEmailed: t.Boolean({
+    description:
+      "true when the parcel shipped but the email with its tracking number was not sent: send it again with send_order_emails, or tell the customer at customer.email.",
+  }),
 });
 
 const orderLine = {
@@ -446,6 +467,10 @@ export const orderResult = t.ObjectClosed({
     description:
       "What the merchant lost to the disputes the bank decided. An order whose whole payment came back, refunds and lost disputes together, is REFUNDED.",
   }),
+  notEmailed: t.Boolean({
+    description:
+      "true when the email confirming this paid order is not sent yet, a minute after the payment: send it again with send_order_emails, or tell the customer at customer.email. Each parcel says the same of its shipping email.",
+  }),
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
   discountAmount: t.Integer(),
@@ -479,6 +504,7 @@ export const shopperOrder = t.ObjectClosed({
     "customer",
     "disputed",
     "lostAmount",
+    "notEmailed",
     "stripeSessionId",
     "stripePaymentIntentId",
   ]).properties,

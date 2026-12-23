@@ -3,6 +3,7 @@ export const LANGUAGES = ["en", "fr"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export interface Brand {
+  contactEmail?: string | null;
   language: Language;
   name: string;
 }

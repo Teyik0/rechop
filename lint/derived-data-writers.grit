@@ -54,9 +54,10 @@ or {
   `$db.update(fulfillmentTable)` as $call where {
     $call <: not within or {
       JsFunctionDeclaration(id = `advanceFulfillment`),
-      JsFunctionDeclaration(id = `cancelParcels`)
+      JsFunctionDeclaration(id = `cancelParcels`),
+      JsFunctionDeclaration(id = `notifyShipped`)
     },
-    register_diagnostic(span=$call, message="A parcel's status moves with its stock: only advanceFulfillment and cancelParcels update Fulfillment")
+    register_diagnostic(span=$call, message="A parcel's status moves with its stock: only advanceFulfillment and cancelParcels update Fulfillment, and notifyShipped its shippedEmailAt, once the email is sent")
   },
   `$db.$write($table)` as $call where {
     $table <: or { `fulfillmentTable`, `orderItemInventoryTable` },
@@ -131,6 +132,12 @@ or {
     columns = or { `refundedAmount`, `disputed`, `lostAmount` },
     writer = `writePaymentState`,
     message = "Order.refundedAmount, disputed and lostAmount copy Stripe: only writePaymentState writes them, from a fresh read"
+  ),
+  written_only_by(
+    table = `orderTable`,
+    columns = `confirmedEmailAt`,
+    writer = `notifyConfirmed`,
+    message = "Order.confirmedEmailAt says the confirmation was sent: only notifyConfirmed writes it, once Resend took the email"
   ),
   `$db.$write($table)` as $call where {
     $table <: or { `storeDomainTable`, `oauthResourceTable` },

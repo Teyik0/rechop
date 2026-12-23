@@ -11,12 +11,22 @@ import {
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
 
+export const contactOf = (
+  store: Pick<typeof storeTable.$inferSelect, "contactEmail">,
+  contactEmail: string | null | undefined,
+) => (contactEmail === undefined ? store.contactEmail : contactEmail);
+
 export async function writeStore(
   tx: Pick<Tx, "update">,
   storeId: string,
   values: Pick<
     typeof storeTable.$inferInsert,
-    "name" | "priceListId" | "currency" | "assortment" | "stockPoolId"
+    | "name"
+    | "contactEmail"
+    | "priceListId"
+    | "currency"
+    | "assortment"
+    | "stockPoolId"
   >,
   changed: boolean,
 ) {
