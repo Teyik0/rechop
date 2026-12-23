@@ -13,9 +13,11 @@ export interface StoreFields {
   defaultLocale: languageCode;
   handle: string;
   locales: languageCode[];
+  locations: string[];
   name: string;
+  newLocation?: string;
   prices: StoreModel.storePrices | null;
-  stockPoolId: string;
+  stockPoolId?: string;
 }
 
 const KEPT = "keep";

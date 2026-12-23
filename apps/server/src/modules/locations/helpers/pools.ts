@@ -8,10 +8,18 @@ import {
   stockPoolTable,
   storeTable,
 } from "../../../../drizzle/schema";
+import type * as StoreModel from "../../stores/model";
 import { LocationUnknown } from "../errors";
 import type * as LocationModel from "../model";
 import { exceptionsOf, readExceptions } from "./opening";
-import { lockLocations, poolLocations } from "./queries";
+import { firstPool, lockLocations, lockPool, poolLocations } from "./queries";
+
+const ranked = (stockPoolId: string, locations: string[]) =>
+  locations.map((locationId, priority) => ({
+    stockPoolId,
+    locationId,
+    priority,
+  }));
 
 export async function readLocations(
   tx: Pick<Tx, "select">,
@@ -99,6 +107,58 @@ export async function readPools(
   }));
 }
 
+export async function unknownPooled(tx: Pick<Tx, "select">, ids: string[]) {
+  const known = await lockLocations(tx, ids, "update");
+  const unknown = ids.filter((id) => !known.has(id));
+  return unknown.length ? new LocationUnknown("locations", unknown) : undefined;
+}
+
+export async function lockSoldPool(
+  tx: Pick<Tx, "select">,
+  {
+    locations = [],
+    newLocation,
+    stockPoolId,
+  }: Pick<StoreModel.postBody, "locations" | "newLocation" | "stockPoolId">,
+) {
+  if (!(locations.length || newLocation)) {
+    const id = stockPoolId
+      ? await lockPool(tx, stockPoolId)
+      : await firstPool(tx);
+    return id instanceof Error ? id : { id };
+  }
+  const same =
+    !newLocation &&
+    (await readPools(tx)).find((pool) =>
+      Bun.deepEquals(pool.locations, locations),
+    );
+  if (same) {
+    const id = await lockPool(tx, same.id);
+    const current = await poolLocations(tx, same.id);
+    if (typeof id === "string" && Bun.deepEquals(current, locations)) {
+      return { id };
+    }
+  }
+  return (await unknownPooled(tx, locations)) ?? { locations };
+}
+
+export async function createLocation(tx: Pick<Tx, "insert">, name: string) {
+  const id = Bun.randomUUIDv7();
+  await tx.insert(locationTable).values({ id, name });
+  return id;
+}
+
+export async function createPool(
+  tx: Pick<Tx, "insert">,
+  name: string,
+  locations: string[],
+) {
+  const id = Bun.randomUUIDv7();
+  await tx.insert(stockPoolTable).values({ id, name });
+  await tx.insert(stockPoolLocationTable).values(ranked(id, locations));
+  return id;
+}
+
 export async function soleLocation(tx: Pick<Tx, "select">, locationId: string) {
   const others = alias(stockPoolLocationTable, "others");
   const [alone] = await tx
@@ -145,13 +205,9 @@ export async function poolLocationsSet(
   await tx
     .delete(stockPoolLocationTable)
     .where(eq(stockPoolLocationTable.stockPoolId, stockPoolId));
-  await tx.insert(stockPoolLocationTable).values(
-    locations.map((locationId, priority) => ({
-      stockPoolId,
-      locationId,
-      priority,
-    })),
-  );
+  await tx
+    .insert(stockPoolLocationTable)
+    .values(ranked(stockPoolId, locations));
   return {
     changed: true,
     moved:

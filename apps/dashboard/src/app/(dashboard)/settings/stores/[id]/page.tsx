@@ -8,9 +8,10 @@ import { StoreEditor } from "../components/store-editor";
 export const route = defineRoute("/(dashboard)/settings/stores/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params }) => {
-    const [stores, pools] = await Promise.all([
+    const [stores, pools, locations] = await Promise.all([
       api.stores.get.live({ headers: { cookie } }),
       api["stock-pools"].get({ headers: { cookie } }),
+      api.locations.get({ headers: { cookie } }),
     ]);
     if (stores.error) {
       throw stores.error;
@@ -18,14 +19,22 @@ export const route = defineRoute("/(dashboard)/settings/stores/$id/")
     if (pools.error) {
       throw pools.error;
     }
+    if (locations.error) {
+      throw locations.error;
+    }
     const store = stores.data.find(({ id }) => id === params.id);
     if (!store) {
       notFound();
     }
-    return { pools: pools.data, store, stores: stores.data };
+    return {
+      locations: locations.data,
+      pools: pools.data,
+      store,
+      stores: stores.data,
+    };
   })
   .head(({ store }) => ({ meta: [{ title: `${store.name} — Rechop` }] }))
-  .page(({ pools, store }) => (
+  .page(({ locations, pools, store }) => (
     <Page
       parents={[
         { label: "Settings", to: "/settings" },
@@ -33,6 +42,11 @@ export const route = defineRoute("/(dashboard)/settings/stores/$id/")
       ]}
       title={store.name}
     >
-      <StoreEditor key={store.id} pools={pools} store={store} />
+      <StoreEditor
+        key={store.id}
+        locations={locations}
+        pools={pools}
+        store={store}
+      />
     </Page>
   ));

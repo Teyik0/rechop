@@ -1,7 +1,11 @@
 import type { Tx } from "@rechop/server/lib/db";
 
 import { storeLocaleTable, storeTable } from "../../../../drizzle/schema";
-import { firstPool, lockPool } from "../../locations/helpers/queries";
+import {
+  createLocation,
+  createPool,
+  lockSoldPool,
+} from "../../locations/helpers/pools";
 import { lockShelves, openShelf } from "../../products/helpers/shelf-fill";
 import { StoreLocaleOffline } from "../errors";
 import type * as StoreModel from "../model";
@@ -27,6 +31,8 @@ export async function createStore(
     prices,
     assortment,
     stockPoolId,
+    locations,
+    newLocation,
     shipping = [],
   }: StoreModel.postBody,
 ) {
@@ -43,21 +49,31 @@ export async function createStore(
     return problem;
   }
   const lists = await lockPrices(tx, undefined, plan, source);
-  const pool = stockPoolId
-    ? await lockPool(tx, stockPoolId)
-    : await firstPool(tx);
+  const pool = await lockSoldPool(tx, {
+    locations,
+    newLocation,
+    stockPoolId,
+  });
   if (pool instanceof Error) {
     return pool;
   }
-  if (lists.target) {
-    await lockShelves(tx, [{ stockPoolId: pool, priceListId: lists.target }]);
+  if (pool.id && lists.target) {
+    await lockShelves(tx, [
+      { stockPoolId: pool.id, priceListId: lists.target },
+    ]);
   }
   const placed = await placePrices(tx, currency, lists);
   if (placed instanceof Error) {
     return placed;
   }
   const { priceListId, unpriced } = placed;
-  await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
+  const soldFrom =
+    pool.id ??
+    (await createPool(tx, handle, [
+      ...(newLocation ? [await createLocation(tx, newLocation)] : []),
+      ...pool.locations,
+    ]));
+  await openShelf(tx, { stockPoolId: soldFrom, priceListId, unpriced });
   await tx.insert(storeTable).values({
     id,
     name,
@@ -65,7 +81,7 @@ export async function createStore(
     priceListId,
     currency,
     assortment: assortment ?? "ALL",
-    stockPoolId: pool,
+    stockPoolId: soldFrom,
   });
   await tx.insert(storeLocaleTable).values(
     locales.map((locale) => ({

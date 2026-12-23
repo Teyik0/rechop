@@ -46,6 +46,7 @@ import {
   shopperAt,
   translated,
 } from "./utils/helper";
+import { merchantTools } from "./utils/merchant";
 import { recordPurges } from "./utils/storefront";
 import { serveDomains } from "./utils/stores";
 
@@ -1489,6 +1490,154 @@ describe.concurrent("Stock locations", () => {
       [stocked.id, 2],
     ]);
     await expectNoDrift(testDb);
+  });
+
+  const opening = (
+    sent: Partial<Parameters<typeof stores.post>[0]>,
+    handle = `shop-${randomLowerString(10)}`,
+  ) => ({
+    name: `Shop ${handle}`,
+    handle,
+    locales: [LOCALE],
+    defaultLocale: LOCALE,
+    currency: "EUR" as const,
+    ...sent,
+  });
+
+  test("a store opens with the locations it sells from, a new one created with it", async () => {
+    const [depot, product] = await Promise.all([
+      createLocation(),
+      createProduct(5),
+    ]);
+    const name = `Boutique ${randomLowerString(10)}`;
+    const { data: store, error } = await stores.post(
+      opening({
+        locations: [depot.id],
+        newLocation: name,
+        prices: { shareWith: spiceWorldStoreId },
+      }),
+    );
+    expect(error).toBeNull();
+    expectDefined(store);
+    const [{ data: pool }, { data: listed }] = await Promise.all([
+      pools({ stockPoolId: store.stockPoolId }).get(),
+      locations.get(),
+    ]);
+    const added = listed?.find((location) => location.name === name);
+    expectDefined(added);
+    expect(added.pools).toEqual([store.stockPoolId]);
+    expect(pool).toMatchObject({
+      name: store.handle,
+      locations: [added.id, depot.id],
+      stores: [store.id],
+    });
+
+    const read = async () =>
+      (
+        await anyone
+          .stores({ storeId: store.id })
+          .products({ id: product.id })
+          .get({ query: { locale: LOCALE } })
+      ).data?.stockState;
+    expect(await read()).toBe("out");
+    await transfer(product.inventoryId, main.id, added.id, 5);
+    expect(await read()).toBe("in");
+  });
+
+  test("stores that open on the same locations sell from one pool", async () => {
+    const [first, second] = await Promise.all([
+      createLocation(),
+      createLocation(),
+    ]);
+    const pool = await createPool([first.id, second.id]);
+    const [same, alone] = await Promise.all([
+      stores.post(opening({ locations: [first.id, second.id] })),
+      stores.post(opening({ locations: [second.id] })),
+    ]);
+    expect(same.data?.stockPoolId).toBe(pool.id);
+    expectDefined(alone.data);
+    expect(alone.data.stockPoolId).not.toBe(pool.id);
+    const { data: again } = await stores.post(
+      opening({ locations: [second.id] }),
+    );
+    expect(again?.stockPoolId).toBe(alone.data.stockPoolId);
+  });
+
+  test("a store that cannot open leaves no location and no pool behind", async () => {
+    const [taken, open] = await Promise.all([createLocation(), openShop()]);
+    const { data: opened } = await stores({ storeId: open.id }).get();
+    expectDefined(opened);
+    const missing = crypto.randomUUID();
+    const name = `Boutique ${randomLowerString(10)}`;
+    const handles = Array.from(
+      { length: 3 },
+      () => `shop-${randomLowerString(10)}`,
+    );
+    const refused = await Promise.all([
+      stores.post(opening({ newLocation: name }, opened.handle)),
+      stores.post(
+        opening({ newLocation: taken.name, locations: [taken.id] }, handles[0]),
+      ),
+      stores.post(
+        opening({ newLocation: name, locations: [missing] }, handles[1]),
+      ),
+      stores.post(
+        opening(
+          { newLocation: name, stockPoolId: opened.stockPoolId },
+          handles[2],
+        ),
+      ),
+      stores.post(opening({ locations: [] }, handles[2])),
+    ]);
+    expect(refused.map(({ error }) => error)).toMatchObject([
+      { status: 409, value: { code: "STORE_HANDLE_TAKEN" } },
+      { status: 409, value: { code: "LOCATION_NAME_TAKEN" } },
+      {
+        status: 422,
+        value: {
+          code: "LOCATION_NOT_FOUND",
+          field: "locations",
+          ids: [missing],
+        },
+      },
+      { status: 422 },
+      { status: 422 },
+    ]);
+    const [{ data: places }, { data: groups }, { data: listed }] =
+      await Promise.all([locations.get(), pools.get(), stores.get()]);
+    expect(places?.some((place) => place.name === name)).toBe(false);
+    const names = [...handles, opened.handle];
+    expect(groups?.filter((pool) => names.includes(pool.name))).toEqual([]);
+    expect(listed?.filter((store) => handles.includes(store.handle))).toEqual(
+      [],
+    );
+  });
+
+  test("stores that open at once, on a shared location or one pool, never block each other", async () => {
+    const { cookie, organizationId } = await createMember(testDb);
+    const theirs = merchantTools(testDb, cookie, organizationId);
+    const source = await theirs.createStore();
+    await theirs.createProduct([{ storeId: source.id, amount: 500 }]);
+    const own = { headers: { cookie } };
+    const { data: listed } = await treaty(locationRouter, own).locations.get();
+    const [shared] = listed ?? [];
+    expectDefined(shared);
+    const opened = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        treaty(storeRouter, own).stores.post(
+          opening({
+            prices: { copyFrom: source.id },
+            ...(index % 2 && {
+              locations: [shared.id],
+              newLocation: `Boutique ${index}`,
+            }),
+          }),
+        ),
+      ),
+    );
+    expect(opened.flatMap(({ error }) => (error ? [error.value] : []))).toEqual(
+      [],
+    );
   });
 
   test("moves a store to another pool, and keeps a pool its stores still use", async () => {

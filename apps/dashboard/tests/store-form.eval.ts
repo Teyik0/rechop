@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { localeRouter } from "@rechop/server/modules/locales";
-import { stockPoolRouter } from "@rechop/server/modules/locations";
+import {
+  locationRouter,
+  stockPoolRouter,
+} from "@rechop/server/modules/locations";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { standardSchema } from "@rechop/ui/lib/schema";
@@ -25,11 +29,19 @@ import { startingPrices } from "../src/app/(dashboard)/settings/stores/component
 
 const api = new Elysia()
   .use(localeRouter)
+  .use(locationRouter)
   .use(stockPoolRouter)
   .use(storeRouter);
 const member = await createMember(testDb);
 const euros = await createShop(member.cookie);
 const pounds = await createShop(member.cookie, { currency: "GBP" });
+const { data: depots } = await treaty(api, {
+  headers: { cookie: member.cookie },
+}).locations.get();
+const [depot] = depots ?? [];
+if (!depot) {
+  throw new Error("An organization starts with one location");
+}
 const lists = [euros, pounds].map(({ id, name, currency }) => ({
   id,
   name,
@@ -46,7 +58,7 @@ const ask = async (question: string) => {
     defaultLocale: LOCALE,
     prices: startingPrices(lists, "EUR"),
     assortment: "ALL",
-    stockPoolId: euros.stockPoolId,
+    locations: [depot.id],
   };
   const tool = toolDefinition({
     name: storeFormTool.name,
@@ -60,6 +72,7 @@ const ask = async (question: string) => {
       ...filledStore(fields, form, {
         lists,
         live: [LOCALE],
+        locations: [depot.id],
         pools: [euros.stockPoolId],
       }),
     };
@@ -79,6 +92,7 @@ const cases = [
       currency: "GBP",
       prices: { shareWith: pounds.id },
       assortment: "ALL",
+      locations: [depot.id],
     },
   },
   {
@@ -90,6 +104,28 @@ const cases = [
       currency: "EUR",
       prices: { copyFrom: euros.id },
       assortment: "SELECTED",
+    },
+  },
+  {
+    id: "its own new location",
+    request: `"Épices Lyon", in euros, which sells only the stock of a new shop called Boutique Lyon`,
+    expected: {
+      name: "Épices Lyon",
+      currency: "EUR",
+      prices: { shareWith: euros.id },
+      newLocation: "Boutique Lyon",
+      locations: [],
+    },
+  },
+  {
+    id: "a new location, then an existing one",
+    request: `"Épices Nantes", in euros, selling the stock of a new shop called Boutique Nantes first, then of ${depot.name}`,
+    expected: {
+      name: "Épices Nantes",
+      currency: "EUR",
+      prices: { shareWith: euros.id },
+      newLocation: "Boutique Nantes",
+      locations: [depot.id],
     },
   },
   {

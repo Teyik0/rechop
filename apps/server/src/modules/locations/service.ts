@@ -23,7 +23,6 @@ import {
   LocationLimit,
   LocationNameTaken,
   LocationNotFound,
-  LocationUnknown,
   StockPoolInUse,
   StockPoolLimit,
   StockPoolNameTaken,
@@ -37,12 +36,14 @@ import {
   writeExceptions,
 } from "./helpers/opening";
 import {
+  createLocation,
+  createPool,
   poolLocationsSet,
   readLocations,
   readPools,
   soleLocation,
+  unknownPooled,
 } from "./helpers/pools";
-import { lockLocations } from "./helpers/queries";
 import type * as LocationModel from "./model";
 
 export const locationService = {
@@ -73,8 +74,7 @@ export const locationService = {
     const location = await catchConstraints(
       [LocationNameTaken, LocationLimit],
       withTenant(organizationId, async (tx) => {
-        const id = Bun.randomUUIDv7();
-        await tx.insert(locationTable).values({ id, name });
+        const id = await createLocation(tx, name);
         const [created] = await readLocations(tx, id);
         return created as LocationModel.locationResult;
       }),
@@ -221,16 +221,11 @@ export const stockPoolService = {
     const pool = await catchConstraints(
       [StockPoolNameTaken, StockPoolLimit],
       withTenant(organizationId, async (tx) => {
-        const known = await lockLocations(tx, locations, "update");
-        const missing = locations.filter(
-          (locationId) => !known.has(locationId),
-        );
-        if (missing.length) {
-          return new LocationUnknown("locations", missing);
+        const unknown = await unknownPooled(tx, locations);
+        if (unknown) {
+          return unknown;
         }
-        const id = Bun.randomUUIDv7();
-        await tx.insert(stockPoolTable).values({ id, name });
-        await poolLocationsSet(tx, id, locations);
+        const id = await createPool(tx, name, locations);
         const [created] = await readPools(tx, id);
         return created as LocationModel.stockPoolResult;
       }),
