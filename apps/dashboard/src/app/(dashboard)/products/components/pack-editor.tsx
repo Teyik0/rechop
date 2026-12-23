@@ -25,6 +25,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../components/chat";
+import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
@@ -73,7 +74,6 @@ import {
   StatusCard,
   textChecks,
   translationEdits,
-  UnsavedBar,
 } from "./product-editor";
 import {
   draftsOf,

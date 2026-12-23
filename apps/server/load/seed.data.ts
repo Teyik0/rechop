@@ -50,6 +50,7 @@ import {
   inventoryTable,
   invitationTable,
   localeTable,
+  locationExceptionTable,
   locationTable,
   memberTable,
   orderItemInventoryTable,
@@ -85,6 +86,7 @@ import type { Selection } from "../src/modules/carts/helpers/choices";
 import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
 import { writeCartSelections } from "../src/modules/carts/helpers/selections";
 import { LANGUAGES } from "../src/modules/locales/model";
+import { addDays, localNow } from "../src/modules/locations/opening-hours";
 import { FIRST_ORDER_NUMBER } from "../src/modules/orders/constants";
 import type { Plans } from "../src/modules/orders/helpers/bundles";
 import {
@@ -711,6 +713,60 @@ const readPaymentAccountId = async (tx: Tx) => {
 
 const STOCK = { poolId: "", locationId: "" };
 
+const SPLIT_DAY = [
+  { opens: "10:00", closes: "13:00" },
+  { opens: "14:30", closes: "19:00" },
+];
+const SHOP_HOURS = {
+  timeZone: "Europe/Paris",
+  week: {
+    mon: [],
+    tue: SPLIT_DAY,
+    wed: SPLIT_DAY,
+    thu: SPLIT_DAY,
+    fri: SPLIT_DAY,
+    sat: [{ opens: "10:00", closes: "19:00" }],
+    sun: [],
+  },
+};
+
+async function seedOpeningHours(tx: Tx, locationId: string) {
+  await tx
+    .update(locationTable)
+    .set({
+      address: {
+        line1: "12 rue des Martyrs",
+        postalCode: "75009",
+        city: "Paris",
+        country: "FR",
+      },
+      hours: SHOP_HOURS,
+    })
+    .where(eq(locationTable.id, locationId));
+  const today = localNow(SHOP_HOURS.timeZone, new Date()).date;
+  await tx
+    .delete(locationExceptionTable)
+    .where(eq(locationExceptionTable.locationId, locationId));
+  await tx.insert(locationExceptionTable).values([
+    {
+      id: nextId(),
+      locationId,
+      startsOn: addDays(today, 10),
+      endsOn: addDays(today, 10),
+      label: "Inventaire",
+      ranges: [{ opens: "10:00", closes: "16:00" }],
+    },
+    {
+      id: nextId(),
+      locationId,
+      startsOn: addDays(today, 11),
+      endsOn: addDays(today, 24),
+      label: "Congés",
+      ranges: [],
+    },
+  ]);
+}
+
 async function seedStore(tx: Tx) {
   const [pool] = await tx
     .select({ id: stockPoolTable.id })
@@ -725,6 +781,7 @@ async function seedStore(tx: Tx) {
       .insert(locationTable)
       .values({ id: STOCK.locationId, name: "Principal" });
   }
+  await seedOpeningHours(tx, STOCK.locationId);
   if (!pool) {
     await tx
       .insert(stockPoolTable)

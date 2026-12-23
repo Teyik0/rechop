@@ -339,6 +339,7 @@ describe.concurrent("shop MCP", () => {
       "get_product",
       "get_product_by_slug",
       "list_languages",
+      "list_locations",
       "list_option_picks",
       "list_product_comments",
       "list_products",

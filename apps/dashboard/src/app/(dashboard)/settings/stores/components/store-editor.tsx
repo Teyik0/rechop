@@ -1,4 +1,5 @@
 import type { languageCode } from "@rechop/server/modules/locales/model";
+import { MAX_LOCATION_NAME } from "@rechop/server/modules/locations/constants";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { CURRENCIES } from "@rechop/server/modules/price-lists/constants";
 import {
@@ -11,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@rechop/ui/components/alert-dialog";
+import { Button } from "@rechop/ui/components/button";
 import {
   Card,
   CardContent,
@@ -33,6 +35,7 @@ import {
 } from "@rechop/ui/components/form";
 import { useQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
+import { PlusIcon } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -45,11 +48,12 @@ import { toast } from "sonner";
 import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { StoreNameFields } from "../../../../../components/store-name-fields";
 import { toastProblem } from "../../../../../components/toaster";
+import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
-import { formatCount } from "../../../../../lib/format";
+import { formatCount, formatList } from "../../../../../lib/format";
 import { languageName, useLocales } from "../../../../../lib/locales";
 import { priceGroups } from "../../../../../lib/prices";
-import { UnsavedBar } from "../../../products/components/product-editor";
+import { SoldLocationsField } from "./sold-locations-field";
 import type { StoreForm } from "./store-chat-form";
 import { filledStore, storeFormSchema, storeFormTool } from "./store-chat-form";
 import type { SavedStore, StoreFields } from "./store-draft";
@@ -95,6 +99,7 @@ const fieldsOf = (store: SavedStore, live: languageCode[]): StoreFields => ({
     live,
   ),
   defaultLocale: store.locales.find(({ isDefault }) => isDefault)?.code ?? "en",
+  locations: [],
   prices: null,
   assortment: store.assortment,
   stockPoolId: store.stockPoolId,
@@ -141,9 +146,11 @@ function StoreFacts({ store }: { store: SavedStore }) {
 }
 
 export function StoreEditor({
+  locations,
   pools,
   store: loaded,
 }: {
+  locations: LocationModel.locationResult[];
   pools: LocationModel.stockPoolResult[];
   store?: SavedStore;
 }) {
@@ -180,7 +187,7 @@ export function StoreEditor({
       defaultLocale: locale,
       prices: startingPrices(lists, currency),
       assortment: "ALL",
-      stockPoolId: pools[0]?.id ?? "",
+      locations: pools[0]?.locations ?? [],
     };
   });
 
@@ -215,7 +222,11 @@ export function StoreEditor({
         toastProblem(error.value);
         return;
       }
-      toast.success(`${data.name} created. Add its shipping rates next.`);
+      toast.success(`${data.name} created. Add its shipping rates next.`, {
+        description: value.newLocation
+          ? `${value.newLocation} is empty: move stock there on Stocks, and add its address and hours on Settings > Locations.`
+          : undefined,
+      });
       await navigate({ to: "/settings/stores", replace: true });
       await refresh();
       return;
@@ -251,11 +262,12 @@ export function StoreEditor({
       ...filledStore(fields, form.state.values, {
         lists,
         live: liveCodes.split(",") as languageCode[],
+        locations: locations.map(({ id }) => id),
         pools: pools.map(({ id }) => id),
         store,
       }),
     }),
-    [form, lists, liveCodes, pools, store],
+    [form, lists, liveCodes, locations, pools, store],
   );
   const recap = useCallback(() => form.state.values, [form]);
   const aiFilled = useChatForm(form, {
@@ -270,6 +282,17 @@ export function StoreEditor({
       <AiFilled when={aiFilled.has(field)} />
     </>
   );
+
+  const usual = pools[0]?.locations ?? [];
+  const byPriority = [
+    ...usual.flatMap((id) => locations.filter((place) => place.id === id)),
+    ...locations.filter(({ id }) => !usual.includes(id)),
+  ];
+  const poolHint = (poolId?: string) => {
+    const pool = pools.find(({ id }) => id === poolId);
+    const held = locations.filter(({ id }) => pool?.locations.includes(id));
+    return `It sells the stock of ${formatList(held.map(({ name }) => name))}.`;
+  };
 
   const serve = (code: languageCode, checked: boolean) => {
     const served = inOrder(
@@ -445,11 +468,78 @@ export function StoreEditor({
                       />
                     )}
                   </form.AppField>
-                  {pools.length > 1 ? (
+                  {store ? null : (
+                    <>
+                      <form.Field
+                        name="locations"
+                        validators={{
+                          onSubmit: ({ fieldApi, value }) =>
+                            value.length ||
+                            fieldApi.form.getFieldValue("newLocation") !==
+                              undefined
+                              ? undefined
+                              : { message: "Pick a location, or add one." },
+                        }}
+                      >
+                        {({ handleChange, state }) => (
+                          <SoldLocationsField
+                            errors={state.meta.errors}
+                            label={label("Stock from", "locations")}
+                            locations={byPriority}
+                            onChange={handleChange}
+                            sold={state.value}
+                          />
+                        )}
+                      </form.Field>
+                      <form.AppField
+                        name="newLocation"
+                        validators={{
+                          onSubmit: ({ value }) =>
+                            value === undefined || value.trim()
+                              ? undefined
+                              : { message: "Name the new location." },
+                        }}
+                      >
+                        {(field) =>
+                          field.state.value === undefined ? (
+                            <Button
+                              className="w-fit"
+                              onClick={() => field.handleChange("")}
+                              size="sm"
+                              type="button"
+                              variant="outline"
+                            >
+                              <PlusIcon data-icon="inline-start" />
+                              New Location
+                            </Button>
+                          ) : (
+                            <field.TextField
+                              autoComplete="off"
+                              description="Created with the store. It holds nothing until you move stock there."
+                              label={label("New location", "newLocation")}
+                              labelEnd={
+                                <Button
+                                  onClick={() => field.handleChange(undefined)}
+                                  size="xs"
+                                  type="button"
+                                  variant="ghost"
+                                >
+                                  Remove
+                                </Button>
+                              }
+                              maxLength={MAX_LOCATION_NAME}
+                              placeholder="Geneva shop…"
+                            />
+                          )
+                        }
+                      </form.AppField>
+                    </>
+                  )}
+                  {store && pools.length > 1 ? (
                     <form.AppField name="stockPoolId">
                       {(field) => (
                         <field.SelectField
-                          description="It sells what the locations of this pool hold."
+                          description={poolHint(field.state.value)}
                           items={pools.map(({ id, name }) => ({
                             label: name,
                             value: id,

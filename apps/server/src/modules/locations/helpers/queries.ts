@@ -1,4 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
+import { currentTenant } from "@rechop/server/lib/db/tenant";
 import type { SQLWrapper } from "drizzle-orm";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias, QueryBuilder } from "drizzle-orm/pg-core";
@@ -6,10 +7,19 @@ import { alias, QueryBuilder } from "drizzle-orm/pg-core";
 import {
   inventoryLevelTable,
   locationTable,
+  organizationTable,
   stockPoolLocationTable,
   stockPoolTable,
 } from "../../../../drizzle/schema";
 import { LocationUnknown, StockPoolUnknown } from "../errors";
+
+export async function lockOrganization(tx: Pick<Tx, "select">) {
+  await tx
+    .select({ id: organizationTable.id })
+    .from(organizationTable)
+    .where(eq(organizationTable.id, currentTenant))
+    .for("no key update");
+}
 
 const pooledLevel = alias(inventoryLevelTable, "pooledLevel");
 const pooledAt = alias(stockPoolLocationTable, "pooledAt");

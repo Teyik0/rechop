@@ -19,7 +19,7 @@ initLogger({
   env: { service: SERVICE_NAME, environment: env.NODE_ENV },
   pretty: !deployed,
   redact: {
-    paths: ["body.shippingAddress"],
+    paths: ["body.shippingAddress", "body.input", "body.placeId"],
     builtins: [
       "creditCard",
       "email",

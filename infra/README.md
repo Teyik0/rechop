@@ -62,7 +62,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
    Leave `TUNNEL_TOKEN` and the keys out later: the server keeps them.
 
-4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. `GOOGLE_MAPS_KEY` is one too: browsers see this key, and as a secret the workflows would not find it. Then, for each of the environments `Production` and `Preview`:
+4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. Then, for each of the environments `Production` and `Preview`:
 
    | Name                                                                  | Value                                                                                       |
    | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    - `DATABASE_URL=<production url of the owner role> bun load/serve-domain.ts spice-world spice-world.<domain>` from `apps/server`
    - Google OAuth: the redirect `https://dashboard.<domain>/api/auth/callback/google`
    - Stripe: a Connect webhook endpoint ("connected accounts" events) at `https://dashboard.<domain>/api/stripe/webhook` with the events of `CONNECT_EVENTS` (`apps/server/src/modules/payments/constants.ts`) and `STRIPE_API_VERSION`, then its signing secret as `STRIPE_CONNECT_WEBHOOK_SECRET` in the `Production` environment: the API does not start without it
-   - Google Maps browser key: the shop domains
+   - Google Maps server key: `Places API (New)` and `Address Validation API` allowed, no website restriction since the API calls Google, as the secret `GOOGLE_ADDRESS_KEY` in both environments
    - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then the address of `sender` in `apps/server/src/lib/brand.ts`
    - Passkeys are tied to the domain: accounts that have one must add it again
 

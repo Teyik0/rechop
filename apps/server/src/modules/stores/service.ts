@@ -1,5 +1,10 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
-import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import {
+  allOrNothing,
+  catchConstraints,
+  SNAPSHOT,
+  withTenant,
+} from "@rechop/server/lib/db";
 import { txtRecords } from "@rechop/server/lib/dns";
 import { storeOfHost } from "@rechop/server/lib/hosts";
 import { forgetSites } from "@rechop/server/lib/hosts/sites";
@@ -9,6 +14,12 @@ import { status } from "elysia";
 import { storeSiteTable } from "../../../drizzle/schema";
 import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
+import {
+  LocationLimit,
+  LocationNameTaken,
+  StockPoolLimit,
+  StockPoolNameTaken,
+} from "../locations/errors";
 import { lockPool, unknownPools } from "../locations/helpers/queries";
 import type { MemberRole } from "../organizations/helpers/api-keys";
 import { storePricing } from "../price-lists/helpers/queries";
@@ -98,8 +109,12 @@ export const storeService = {
           StoreHandleReserved,
           StoreCurrencyMismatch,
           StoreLimit,
+          LocationNameTaken,
+          LocationLimit,
+          StockPoolNameTaken,
+          StockPoolLimit,
         ],
-        withTenant(organizationId, (tx) =>
+        allOrNothing(organizationId, (tx) =>
           createStore(tx, organizationId, input),
         ),
       ),

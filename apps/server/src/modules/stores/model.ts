@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { localeCode, MAX_LOCALES } from "../locales/model";
+import { MAX_LOCATION_NAME, MAX_LOCATIONS } from "../locations/constants";
 import { amount, currency } from "../price-lists/model";
 import { repeated, t, uuid } from "../shared";
 import {
@@ -234,6 +235,44 @@ export const storePrices = t.Union(
 );
 export type storePrices = UnwrapSchema<typeof storePrices>;
 
+export const newLocation = t.String({
+  minLength: 1,
+  maxLength: MAX_LOCATION_NAME,
+  description:
+    "The name of a location to create with the store, which sells its stock before that of the others. It holds nothing yet.",
+});
+
+export const soldLocations = t.Array(uuid, {
+  maxItems: MAX_LOCATIONS,
+  uniqueItems: true,
+  description:
+    "The existing locations whose stock the store sells, by priority. The store joins the stock pool that sells exactly these, or gets its own.",
+});
+
+const postProblem = ({
+  defaultLocale,
+  locales: served,
+  locations,
+  newLocation: added,
+  stockPoolId,
+}: {
+  defaultLocale: string;
+  locales: string[];
+  locations?: string[];
+  newLocation?: string;
+  stockPoolId?: string;
+}) => {
+  if (!served.includes(defaultLocale)) {
+    return "defaultLocale must be one of locales.";
+  }
+  if (stockPoolId && (locations || added)) {
+    return "stockPoolId already names the locations: send it alone, or send locations and newLocation.";
+  }
+  return locations?.length === 0 && !added
+    ? "A store sells from at least one location: send its id in locations, or newLocation."
+    : "";
+};
+
 export const postBody = t.Refine(
   t.ObjectClosed({
     name: storeName,
@@ -244,10 +283,12 @@ export const postBody = t.Refine(
     prices: t.Optional(storePrices),
     assortment: t.Optional(assortment),
     stockPoolId: t.Optional(uuid),
+    locations: t.Optional(soldLocations),
+    newLocation: t.Optional(newLocation),
     shipping: t.Optional(shippingRates),
   }),
-  ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
-  () => "defaultLocale must be one of locales.",
+  (body) => !postProblem(body),
+  postProblem,
 );
 export type postBody = UnwrapSchema<typeof postBody>;
 
