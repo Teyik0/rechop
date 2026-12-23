@@ -8,8 +8,13 @@ import {
   locationTable,
   stockPoolTable,
 } from "../../../drizzle/schema";
+import { patchProblem, VersionConflict } from "../errors";
 import { fillShelves, restartShelves } from "../products/helpers/shelf-fill";
+import type { ExpectedVersion } from "../shared";
+import type { Shop } from "../stores/helpers/queries";
 import {
+  ExceptionDates,
+  ExceptionsOverlap,
   LastLocation,
   LastPoolLocation,
   LastStockPool,
@@ -18,7 +23,6 @@ import {
   LocationLimit,
   LocationNameTaken,
   LocationNotFound,
-  LocationUnknown,
   StockPoolInUse,
   StockPoolLimit,
   StockPoolNameTaken,
@@ -26,12 +30,21 @@ import {
 } from "./errors";
 import { dropEmptyLevels } from "./helpers/levels";
 import {
+  planExceptions,
+  readPublished,
+  storesShowing,
+  writeExceptions,
+} from "./helpers/opening";
+import {
+  createLocation,
+  createPool,
   poolLocationsSet,
   readLocations,
   readPools,
   soleLocation,
+  unknownPooled,
 } from "./helpers/pools";
-import { lockLocations } from "./helpers/queries";
+import { lockOrganization } from "./helpers/queries";
 import type * as LocationModel from "./model";
 
 export const locationService = {
@@ -62,8 +75,7 @@ export const locationService = {
     const location = await catchConstraints(
       [LocationNameTaken, LocationLimit],
       withTenant(organizationId, async (tx) => {
-        const id = Bun.randomUUIDv7();
-        await tx.insert(locationTable).values({ id, name });
+        const id = await createLocation(tx, name);
         const [created] = await readLocations(tx, id);
         return created as LocationModel.locationResult;
       }),
@@ -71,48 +83,91 @@ export const locationService = {
     return location instanceof Error ? location : status("Created", location);
   },
 
+  async published({ id, organizationId }: Shop) {
+    return await withTenant(
+      organizationId,
+      (tx) => readPublished(tx, id),
+      SNAPSHOT,
+    );
+  },
+
   async patch({
     organizationId,
     locationId,
-    name,
-  }: LocationModel.locationParams &
+    expectedVersion,
+    exceptions = {},
+    ...fields
+  }: ExpectedVersion &
+    LocationModel.locationParams &
     LocationModel.patchBody & { organizationId: string }) {
-    return await catchConstraints(
-      [LocationNameTaken],
+    const outcome = await catchConstraints(
+      [LocationNameTaken, ExceptionDates, ExceptionsOverlap],
       withTenant(organizationId, async (tx) => {
-        const [location] = await tx
-          .select({ name: locationTable.name })
+        const [found] = await tx
+          .select({
+            version: locationTable.version,
+            name: locationTable.name,
+            address: locationTable.address,
+            hours: locationTable.hours,
+          })
           .from(locationTable)
           .where(eq(locationTable.id, locationId))
           .for("no key update");
-        if (!location) {
+        if (!found) {
           return new LocationNotFound();
         }
-        if (name !== undefined && name !== location.name) {
+        const { version, ...location } = found;
+        if (version !== expectedVersion) {
+          return new VersionConflict("location", expectedVersion, version);
+        }
+        const next = { ...location, ...fields };
+        const { problems, ...plan } = await planExceptions(
+          tx,
+          locationId,
+          next.hours,
+          exceptions,
+        );
+        const problem = patchProblem(problems);
+        if (problem) {
+          return problem;
+        }
+        const edited = await writeExceptions(tx, locationId, plan);
+        const changed = edited || !Bun.deepEquals(location, next);
+        if (changed) {
           await tx
             .update(locationTable)
-            .set({ name })
+            .set({ ...next, version: version + 1 })
             .where(eq(locationTable.id, locationId));
         }
+        const shown = Boolean(location.hours ?? next.hours);
         const [read] = await readLocations(tx, locationId);
-        return read as LocationModel.locationResult;
+        return {
+          location: read as LocationModel.locationResult,
+          stale: changed && shown ? await storesShowing(tx, locationId) : [],
+        };
       }),
     );
+    if (outcome instanceof Error) {
+      return outcome;
+    }
+    await purge(organizationId, { stale: outcome.stale.map(tag.store) });
+    return outcome.location;
   },
 
   async delete({
     organizationId,
     locationId,
   }: LocationModel.locationParams & { organizationId: string }) {
-    return await catchConstraints(
+    const outcome = await catchConstraints(
       [LocationHoldsStock, LocationInUse],
       withTenant(organizationId, async (tx) => {
         const locations = await tx
-          .select({ id: locationTable.id })
+          .select({ id: locationTable.id, hours: locationTable.hours })
           .from(locationTable)
           .orderBy(asc(locationTable.id))
           .for("update");
-        if (!locations.some(({ id }) => id === locationId)) {
+        const location = locations.find(({ id }) => id === locationId);
+        if (!location) {
           return new LocationNotFound();
         }
         if (locations.length === 1) {
@@ -129,10 +184,16 @@ export const locationService = {
         if (held) {
           await dropEmptyLevels(tx, locationId);
         }
+        const stale = location.hours ? await storesShowing(tx, locationId) : [];
         await tx.delete(locationTable).where(eq(locationTable.id, locationId));
-        return status("OK");
+        return { stale };
       }),
     );
+    if (outcome instanceof Error) {
+      return outcome;
+    }
+    await purge(organizationId, { stale: outcome.stale.map(tag.store) });
+    return status("OK");
   },
 };
 
@@ -161,16 +222,12 @@ export const stockPoolService = {
     const pool = await catchConstraints(
       [StockPoolNameTaken, StockPoolLimit],
       withTenant(organizationId, async (tx) => {
-        const known = await lockLocations(tx, locations, "update");
-        const missing = locations.filter(
-          (locationId) => !known.has(locationId),
-        );
-        if (missing.length) {
-          return new LocationUnknown("locations", missing);
+        await lockOrganization(tx);
+        const unknown = await unknownPooled(tx, locations);
+        if (unknown) {
+          return unknown;
         }
-        const id = Bun.randomUUIDv7();
-        await tx.insert(stockPoolTable).values({ id, name });
-        await poolLocationsSet(tx, id, locations);
+        const id = await createPool(tx, name, locations);
         const [created] = await readPools(tx, id);
         return created as LocationModel.stockPoolResult;
       }),

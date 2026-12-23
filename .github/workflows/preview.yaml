@@ -187,7 +187,6 @@ jobs:
           GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }} # browser key, restricted to the shop domains
           OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }} # same value as production, for the Google sign-in
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}

@@ -14,5 +14,13 @@
   "common_shipping_from": "à partir de {amount}",
   "common_shipping_free": "Livraison offerte",
   "common_shipping_free_from": "dès {amount} d’achat",
-  "common_shipping_free_always": "sans minimum d’achat"
+  "common_shipping_free_always": "sans minimum d’achat",
+  "common_hours_title": "Nous rendre visite",
+  "common_hours_special": "Horaires exceptionnels",
+  "common_hours_closed": "Fermé",
+  "common_hours_open": "Ouvert",
+  "common_hours_open_until": "Ouvert jusqu’à {time}",
+  "common_hours_opens_today": "Fermé, ouvre à {time}",
+  "common_hours_opens_tomorrow": "Fermé, ouvre demain à {time}",
+  "common_hours_opens_on": "Fermé, ouvre {date} à {time}"
 }

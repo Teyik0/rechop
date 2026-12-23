@@ -7,6 +7,8 @@ import { Elysia } from "elysia";
 import * as CategoryModel from "../categories/model";
 import { categoryService } from "../categories/service";
 import { resolveCategory } from "../locales/resolve";
+import * as LocationModel from "../locations/model";
+import { locationService } from "../locations/service";
 import { mcpPlugin } from "../mcp/tools";
 import { publicItem, shopPick } from "../products/helpers/public";
 import * as ProductModel from "../products/model";
@@ -53,7 +55,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "create_store",
         description:
-          'Create a store, which only an owner can do. handle is its unique name across the platform (lowercase letters, digits and inner hyphens): it can never be changed, so have the user confirm it. locales are the live languages it serves (list_languages), defaultLocale one of them. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } starts from a copy of them; omitted, it has no prices and sells nothing until its variants are priced. assortment: ALL (default) sells every priced product, SELECTED only the ones added with update_store. It sells from the first stock pool unless stockPoolId names another (list_stock_pools), and nothing until it ships to a country: shipping: [{ country, amount }], with amount in the smallest unit of its currency. Example: { name: "Épices Suisse", handle: "epices-suisse", locales: ["fr"], defaultLocale: "fr", currency: "CHF" }.',
+          'Create a store, which only an owner can do. handle is its unique name across the platform (lowercase letters, digits and inner hyphens): it can never be changed, so have the user confirm it. locales are the live languages it serves (list_languages), defaultLocale one of them. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } starts from a copy of them; omitted, it has no prices and sells nothing until its variants are priced. assortment: ALL (default) sells every priced product, SELECTED only the ones added with update_store. Ask where its stock is, then send locations, the ids of the ones that exist (list_locations) by priority, newLocation, the name of one to create with the store, empty until stock is moved there (transfer_stock), or both. Everything is created together, or nothing. A store that shares a location sells the same units as the others there. Without any, it sells from the first stock pool, unless stockPoolId names another (list_stock_pools). It sells nothing until it ships to a country: shipping: [{ country, amount }], with amount in the smallest unit of its currency. Example: { name: "Épices Suisse", handle: "epices-suisse", locales: ["fr"], defaultLocale: "fr", currency: "CHF", newLocation: "Boutique Genève" }.',
       },
     },
     async ({ body, invalidate, organizationId, role }) => {
@@ -68,6 +70,10 @@ const adminRouter = new Elysia({
         invalidate("/products/facets");
         invalidate("/stores/:storeId/products");
         invalidate("/stock-pools");
+        if (body.locations || body.newLocation) {
+          invalidate("/locations");
+          invalidate("/inventories/:id/levels");
+        }
       }
       return outcome;
     },
@@ -160,6 +166,20 @@ const storefrontRouter = new Elysia({
       },
     },
     ({ shop }) => storeService.locales(shop),
+  )
+  .get(
+    "/:storeId/locations",
+    {
+      liveStore: true,
+      response: { 200: LocationModel.publicLocations },
+      mcp: {
+        name: "list_locations",
+        audience: ["shop"],
+        description:
+          "List the places of this shop a customer can visit: name, address, weekly opening hours in the time zone of the place, and the current and coming exceptions, such as holidays. An exception replaces the weekly hours from startsOn to endsOn, both included, and empty ranges mean closed. Online orders stay open while a place is closed.",
+      },
+    },
+    async ({ shop }) => await locationService.published(shop),
   )
   .get(
     "/:storeId/products",

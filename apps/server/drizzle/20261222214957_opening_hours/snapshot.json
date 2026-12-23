@@ -1,0 +1,370 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e422e6b9-554a-49af-bcae-a44af8106817",
+  "prevIds": [
+    "0729f7da-ae56-4dc4-9330-991cf4474b90",
+    "2dde821f-4ed9-4ca1-9c94-3aac47b85c7f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "LocationException"
+      ],
+      "writes": [
+        "s|tbl|public.LocationException",
+        "n|tbl|public.LocationException",
+        "e|tbl|public.LocationException",
+        "n|rel|public.LocationException",
+        "n|type|public.LocationException",
+        "n|rel|public.LocationException_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Location",
+        "address"
+      ],
+      "writes": [
+        "s|col|public.Location.address",
+        "n|col|public.Location.address",
+        "e|col|public.Location.address"
+      ],
+      "reads": [
+        "n|tbl|public.Location",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Location",
+        "hours"
+      ],
+      "writes": [
+        "s|col|public.Location.hours",
+        "n|col|public.Location.hours",
+        "e|col|public.Location.hours"
+      ],
+      "reads": [
+        "n|tbl|public.Location",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Location",
+        "version"
+      ],
+      "writes": [
+        "s|col|public.Location.version",
+        "n|col|public.Location.version",
+        "e|col|public.Location.version"
+      ],
+      "reads": [
+        "n|tbl|public.Location",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "LocationException"
+      ],
+      "writes": [
+        "s|fk|public.LocationException.LocationException_locationId_fkey",
+        "n|fk|public.LocationException.LocationException_locationId_fkey",
+        "e|fk|public.LocationException.LocationException_locationId_fkey",
+        "n|con|public.LocationException.LocationException_locationId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.LocationException",
+        "n|sch|public",
+        "n|tbl|public.Location",
+        "n|sch|public",
+        "n|col|public.LocationException.locationId",
+        "n|col|public.LocationException.organizationId",
+        "n|col|public.Location.id",
+        "n|col|public.Location.organizationId",
+        "e|uniqueness|public.Location.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "LocationException"
+      ],
+      "writes": [
+        "s|pol|public.LocationException.tenant",
+        "n|pol|public.LocationException.tenant",
+        "e|pol|public.LocationException.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.LocationException",
+        "n|sch|public",
+        "e|rls|public.LocationException"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "LocationException",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "locationId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "startsOn",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "endsOn",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "ranges",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Location",
+        "name": "address",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Location",
+        "name": "hours",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Location",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "LocationException_locationId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locationId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Location",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "LocationException_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "LocationException_dates_check",
+        "value": "\"startsOn\" <= \"endsOn\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "LocationException_label_check",
+        "value": "char_length(\"label\") between 1 and 120",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LocationException",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"LocationException\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

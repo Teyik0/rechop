@@ -1,4 +1,5 @@
 import * as LocationModel from "@rechop/server/modules/locations/model";
+import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
 import { Button } from "@rechop/ui/components/button";
 import {
   Dialog,
@@ -25,109 +26,54 @@ import {
   TableHeader,
   TableRow,
 } from "@rechop/ui/components/table";
+import { useMinute } from "@rechop/ui/hooks/use-minute";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { useQuery } from "@teyik0/furin/client";
-import { MapPinIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { Link } from "@teyik0/furin/link";
+import { MapPinIcon, PlusIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { ConfirmDelete } from "../../../../../components/confirm-delete";
-import { toastProblem } from "../../../../../components/toaster";
+import { ROW_LINK } from "../../../../../components/row-link";
 import { api } from "../../../../../lib/api";
 import { formatCount, formatDate, formatList } from "../../../../../lib/format";
-import { LOCATION_REFUSALS } from "../constants";
+import { toastRefusal } from "./location-refusals";
+import { OpeningStatus } from "./opening-status";
 
 type Location = LocationModel.locationResult;
 type StockPool = LocationModel.stockPoolResult;
 
-const refusalOf = (problem: unknown) => {
-  const code =
-    typeof problem === "object" && problem !== null && "code" in problem
-      ? problem.code
-      : undefined;
-  return typeof code === "string" && Object.hasOwn(LOCATION_REFUSALS, code)
-    ? LOCATION_REFUSALS[code as keyof typeof LOCATION_REFUSALS]
-    : undefined;
-};
-
-const toastRefusal = (problem: Parameters<typeof toastProblem>[0]) => {
-  const refusal = refusalOf(problem);
-  if (!refusal) {
-    toastProblem(problem);
-    return;
-  }
-  const [title, description] = refusal;
-  toast.error(title, { description });
-};
-
-export function LocationDialog({
-  first,
-  location,
-  trigger,
-}: {
-  first?: boolean;
-  location?: Location;
-  trigger: ReactElement;
-}) {
+export function LocationDialog({ trigger }: { trigger: ReactElement }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-md">
-        <LocationForm
-          first={first}
-          location={location}
-          onDone={() => setOpen(false)}
-        />
+        <NewLocationForm onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function LocationForm({
-  first,
-  location,
-  onDone,
-}: {
-  first?: boolean;
-  location?: Location;
-  onDone: () => void;
-}) {
+function NewLocationForm({ onDone }: { onDone: () => void }) {
   const shown = useRef<HTMLFormElement>(null);
-  const close = () => {
-    if (shown.current) {
-      onDone();
-    }
-  };
   const form = useAppForm({
-    defaultValues: { name: location?.name ?? "" },
+    defaultValues: { name: "" },
     validators: { onSubmit: standardSchema(LocationModel.postBody) },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
-      if (!location) {
-        const { error } = await api.locations.post(value);
-        if (error) {
-          toastRefusal(error.value);
-          return;
-        }
-        toast.success("Location created.");
-        close();
-        return;
-      }
-      if (value.name === location.name) {
-        close();
-        return;
-      }
-      const { error } = await api
-        .locations({ locationId: location.id })
-        .patch(value);
+      const { error } = await api.locations.post(value);
       if (error) {
         toastRefusal(error.value);
         return;
       }
-      toast.success("Location renamed.");
-      close();
+      toast.success("Location created.", {
+        description: "Open it to add its address and its opening hours.",
+      });
+      if (shown.current) {
+        onDone();
+      }
     },
   });
 
@@ -139,11 +85,10 @@ function LocationForm({
       ref={shown}
     >
       <DialogHeader>
-        <DialogTitle>{location ? location.name : "New Location"}</DialogTitle>
+        <DialogTitle>New Location</DialogTitle>
         <DialogDescription>
-          {first
-            ? "Your first location: stock counted without picking a location goes here."
-            : "A warehouse or a shop that holds stock. Stores sell what it holds once their stock pool lists it."}
+          A warehouse or a shop that holds stock. Stores sell what it holds once
+          their stock pool lists it.
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>
@@ -158,31 +103,10 @@ function LocationForm({
         </form.AppField>
       </FieldGroup>
       <DialogFooter>
-        {location ? (
-          <ConfirmDelete
-            className="sm:mr-auto"
-            description="It is refused while the location holds stock, once an order reserved or shipped stock there, or if it is the only location of a stock pool. This cannot be undone."
-            kind="Location"
-            name={location.name}
-            onConfirm={async () => {
-              const { error } = await api
-                .locations({ locationId: location.id })
-                .delete();
-              if (error) {
-                toastRefusal(error.value);
-                return;
-              }
-              toast.success("Location deleted.");
-              close();
-            }}
-          />
-        ) : null}
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <SubmitButton>
-          {location ? "Save Location" : "Create Location"}
-        </SubmitButton>
+        <SubmitButton>Create Location</SubmitButton>
       </DialogFooter>
     </form>
   );
@@ -228,6 +152,7 @@ function Pools({
 export function LocationsTable() {
   const { data: locations = [] } = useQuery(api.locations.get.live());
   const { data: pools = [] } = useQuery(api["stock-pools"].get.live());
+  const now = useMinute();
   const poolsById = new Map(pools.map((pool) => [pool.id, pool]));
   return (
     <>
@@ -252,15 +177,13 @@ export function LocationsTable() {
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-4">Location</TableHead>
               <TableHead>Stock Pools</TableHead>
-              <TableHead className="hidden sm:table-cell">Added</TableHead>
-              <TableHead className="pr-4 text-right">
-                <span className="sr-only">Actions</span>
-              </TableHead>
+              <TableHead>Opening Hours</TableHead>
+              <TableHead className="hidden pr-4 sm:table-cell">Added</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {locations.map((location, index) => (
-              <TableRow key={location.id}>
+              <TableRow className="relative" key={location.id}>
                 <TableCell className="pl-4">
                   <div className="flex items-center gap-3">
                     <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
@@ -268,9 +191,13 @@ export function LocationsTable() {
                     </span>
                     <div className="grid min-w-0">
                       <span className="flex items-center gap-1.5">
-                        <span className="truncate font-medium">
+                        <Link
+                          className={`${ROW_LINK} truncate font-medium`}
+                          params={{ id: location.id }}
+                          to="/settings/locations/:id"
+                        >
                           {location.name}
-                        </span>
+                        </Link>
                         {index === 0 ? (
                           <span
                             className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium"
@@ -286,27 +213,21 @@ export function LocationsTable() {
                 <TableCell className="max-w-72">
                   <Pools location={location} pools={poolsById} />
                 </TableCell>
-                <TableCell className="text-muted-foreground hidden tabular-nums sm:table-cell">
-                  {formatDate(location.createdAt)}
-                </TableCell>
-                <TableCell className="pr-4">
-                  <div className="flex justify-end">
-                    <LocationDialog
-                      first={index === 0}
-                      location={location}
-                      trigger={
-                        <Button
-                          aria-label={`Edit ${location.name}`}
-                          size="icon-sm"
-                          title="Edit"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <PencilIcon />
-                        </Button>
-                      }
+                <TableCell className="tabular-nums">
+                  {location.hours ? (
+                    <OpeningStatus
+                      now={now}
+                      place={withIsoDays({
+                        ...location,
+                        hours: location.hours,
+                      })}
                     />
-                  </div>
+                  ) : (
+                    <span className="text-muted-foreground">Not shown</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-muted-foreground hidden pr-4 tabular-nums sm:table-cell">
+                  {formatDate(location.createdAt)}
                 </TableCell>
               </TableRow>
             ))}

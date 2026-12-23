@@ -5,6 +5,7 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
+import { versionHeaders } from "../shared";
 import * as LocationModel from "./model";
 import { locationService, stockPoolService } from "./service";
 
@@ -27,7 +28,7 @@ export const locationRouter = new Elysia({
       mcp: {
         name: "list_locations",
         description:
-          "List the organization's stock locations, oldest first: a warehouse or a shop that holds stock. Each inventory holds a quantity at each location (list_inventory_levels), and pools lists the stock pools that sell what the location holds. The first location is where a quantity goes when no locationId is sent.",
+          "List the organization's stock locations, oldest first: a warehouse or a shop that holds stock, with its address, weekly opening hours (hours, null when it publishes none) and the current and coming exceptions to them, such as holidays, and its version, to send as x-version to update_location. Each inventory holds a quantity at each location (list_inventory_levels), and pools lists the stock pools that sell what the location holds. The first location is where a quantity goes when no locationId is sent.",
       },
     },
     async ({ organizationId }) =>
@@ -70,16 +71,19 @@ export const locationRouter = new Elysia({
       member: true,
       params: LocationModel.locationParams,
       body: LocationModel.patchBody,
+      headers: versionHeaders,
       response: { 200: LocationModel.locationResult },
       mcp: {
         name: "update_location",
-        description: "Rename a stock location.",
+        description:
+          'Change a stock location: its name, its address, its weekly opening hours and its exceptions. The stores that sell from it show its name, address, hours and exceptions to customers once hours is set; hours null hides it again and deletes its exceptions. hours is the whole week, replaced at once: read it with list_locations and send back every day, [] for a closed one. exceptions: { create: [{ startsOn, endsOn, label, ranges }], update: [{ id, … }], delete: [id] } sets periods that replace the week, both days included: ranges [] closes, other ranges open at those times. Two exceptions cannot share a day, so cut a period in two to open in the middle of holidays. Exceptions only inform customers: online orders stay open. Pass x-version: the version from list_locations; a stale version is rejected with the current one. Example, closed for two weeks in August: { exceptions: { create: [{ startsOn: "2027-08-02", endsOn: "2027-08-15", label: "Congés d’été", ranges: [] }] } }.',
       },
     },
-    async ({ params, body, invalidate, organizationId }) => {
+    async ({ params, body, headers, invalidate, organizationId }) => {
       const outcome = await locationService.patch({
         ...params,
         ...body,
+        expectedVersion: headers["x-version"],
         organizationId,
       });
       if (!(outcome instanceof Error)) {

@@ -1,0 +1,293 @@
+import {
+  MAX_EXCEPTION_LABEL,
+  MAX_LOCATION_NAME,
+  WEEKDAYS,
+} from "@rechop/server/modules/locations/constants";
+import type * as LocationModel from "@rechop/server/modules/locations/model";
+import {
+  inOrder,
+  isWorded,
+  WORDED,
+} from "@rechop/server/modules/locations/model";
+import {
+  addDays,
+  withIsoDays,
+} from "@rechop/server/modules/locations/opening-hours";
+import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
+import { postalCodePattern } from "@rechop/server/modules/stores/constants";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
+import { Value } from "typebox/value";
+
+export type Weekday = (typeof WEEKDAYS)[number];
+export type Week = LocationModel.hours["week"];
+
+export interface PeriodDraft {
+  endsOn: string;
+  id?: string;
+  label: string;
+  ranges: LocationModel.range[];
+  startsOn: string;
+}
+
+export interface LocationDraft {
+  address: {
+    city: string;
+    country: StoreModel.country;
+    line1: string;
+    line2: string;
+    postalCode: string;
+  };
+  exceptions: PeriodDraft[];
+  name: string;
+  shown: boolean;
+  timeZone: string;
+  week: Week;
+}
+
+export const DAY_NAMES: Record<Weekday, string> = {
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+  sun: "Sunday",
+};
+
+const NINE_TO_SIX = [{ opens: "09:00", closes: "18:00" }];
+const USUAL_WEEK: Week = {
+  mon: NINE_TO_SIX,
+  tue: NINE_TO_SIX,
+  wed: NINE_TO_SIX,
+  thu: NINE_TO_SIX,
+  fri: NINE_TO_SIX,
+  sat: [],
+  sun: [],
+};
+
+const CLOSED_WEEK: Week = {
+  mon: [],
+  tue: [],
+  wed: [],
+  thu: [],
+  fri: [],
+  sat: [],
+  sun: [],
+};
+
+export function weekWhen(shown: boolean, week: Week) {
+  const [from, to] = shown
+    ? [CLOSED_WEEK, USUAL_WEEK]
+    : [USUAL_WEEK, CLOSED_WEEK];
+  return Value.Equal(week, from) ? to : week;
+}
+
+export function draftOf(location: LocationModel.locationResult): LocationDraft {
+  const { address, exceptions, hours, name } = withIsoDays(location);
+  return {
+    name,
+    address: {
+      line1: address?.line1 ?? "",
+      line2: address?.line2 ?? "",
+      postalCode: address?.postalCode ?? "",
+      city: address?.city ?? "",
+      country: address?.country ?? "FR",
+    },
+    shown: hours !== null,
+    timeZone: hours?.timeZone ?? SHOP_TIME_ZONE,
+    week: hours?.week ?? CLOSED_WEEK,
+    exceptions: exceptions.map((exception) => ({
+      ...exception,
+      label: exception.label ?? "",
+    })),
+  };
+}
+
+export function addressOf({
+  address,
+}: Pick<LocationDraft, "address">): LocationModel.address | null {
+  const line1 = address.line1.trim();
+  const line2 = address.line2.trim();
+  const postalCode = address.postalCode.trim();
+  const city = address.city.trim();
+  return line1 || line2 || postalCode || city
+    ? {
+        line1,
+        ...(line2 ? { line2 } : {}),
+        postalCode,
+        city,
+        country: address.country,
+      }
+    : null;
+}
+
+const periodOf = ({ endsOn, label, ranges, startsOn }: PeriodDraft) => ({
+  startsOn,
+  endsOn,
+  label: label.trim() || null,
+  ranges,
+});
+
+export function editsOf(
+  location: LocationModel.locationResult,
+  draft: LocationDraft,
+): LocationModel.patchBody {
+  const saved = withIsoDays(location);
+  const name = draft.name.trim();
+  const address = addressOf(draft);
+  const hours = draft.shown
+    ? { timeZone: draft.timeZone, week: draft.week }
+    : null;
+  const before = new Map(
+    saved.exceptions.map((exception) => [exception.id, exception]),
+  );
+  const kept = new Set(draft.exceptions.map(({ id }) => id));
+  const exceptions = {
+    create: draft.exceptions.filter(({ id }) => !id).map(periodOf),
+    update: draft.exceptions.flatMap((period) => {
+      const { id } = period;
+      const after = id && { id, ...periodOf(period) };
+      return after && !Value.Equal(before.get(id), after) ? [after] : [];
+    }),
+    delete: [...before.keys()].filter((id) => !kept.has(id)),
+  };
+  return {
+    ...(name === saved.name ? {} : { name }),
+    ...(Value.Equal(address, saved.address) ? {} : { address }),
+    ...(Value.Equal(hours, saved.hours) ? {} : { hours }),
+    ...(hours && Object.values(exceptions).some((edits) => edits.length)
+      ? { exceptions }
+      : {}),
+  };
+}
+
+const rangesProblem = (ranges: LocationModel.range[]) => {
+  if (ranges.some(({ opens, closes }) => !(opens && closes))) {
+    return "Enter an opening and a closing time.";
+  }
+  return inOrder(ranges)
+    ? undefined
+    : "Each time slot must end after it starts, and start after the one before it ends.";
+};
+
+const addressProblems = (draft: LocationDraft) => {
+  const address = addressOf(draft);
+  return address
+    ? {
+        "address.line1": address.line1 ? undefined : "Enter the street.",
+        "address.postalCode": new RegExp(
+          postalCodePattern(address.country),
+          "u",
+        ).test(address.postalCode)
+          ? undefined
+          : "Enter a postal code of this country.",
+        "address.city": address.city ? undefined : "Enter the city.",
+      }
+    : {};
+};
+
+const periodProblem = (
+  { endsOn, label, ranges, startsOn }: PeriodDraft,
+  others: PeriodDraft[],
+) => {
+  if (!(startsOn && endsOn)) {
+    return "Pick the dates.";
+  }
+  if (endsOn < startsOn) {
+    return "The last day comes before the first one.";
+  }
+  if (!isWorded(label.trim())) {
+    return WORDED;
+  }
+  if (label.trim().length > MAX_EXCEPTION_LABEL) {
+    return `Keep the note under ${MAX_EXCEPTION_LABEL} characters.`;
+  }
+  if (
+    others.some((other) => other.startsOn <= endsOn && startsOn <= other.endsOn)
+  ) {
+    return "Another special date already covers one of these days.";
+  }
+  return rangesProblem(ranges);
+};
+
+export function problemsOf(draft: LocationDraft) {
+  const name = draft.name.trim();
+  const problems: Record<string, string | undefined> = {
+    name:
+      name && name.length <= MAX_LOCATION_NAME
+        ? undefined
+        : `Enter 1 to ${MAX_LOCATION_NAME} characters.`,
+    ...addressProblems(draft),
+  };
+  if (draft.shown) {
+    for (const day of WEEKDAYS) {
+      problems[`week.${day}`] = rangesProblem(draft.week[day]);
+    }
+    for (const [index, period] of draft.exceptions.entries()) {
+      problems[`exceptions[${index}]`] = periodProblem(
+        period,
+        draft.exceptions.toSpliced(index, 1),
+      );
+    }
+  }
+  const fields = Object.fromEntries(
+    Object.entries(problems).flatMap(([field, message]) =>
+      message ? [[field, { message }] as const] : [],
+    ),
+  );
+  return Object.keys(fields).length ? { fields } : undefined;
+}
+
+const byDate = (a: PeriodDraft, b: PeriodDraft) =>
+  a.startsOn.localeCompare(b.startsOn);
+
+const HOURS_FIELDS = new Set(["timeZone", "week", "exceptions"]);
+
+export function rebased(
+  saved: LocationDraft,
+  sent: LocationDraft,
+  current: LocationDraft,
+): LocationDraft {
+  const reopened = current.shown && !saved.shown;
+  const later = Object.entries(current).filter(
+    ([field, value]) =>
+      (reopened && HOURS_FIELDS.has(field)) ||
+      !Value.Equal(value, sent[field as keyof LocationDraft]),
+  );
+  const next = { ...saved, ...Object.fromEntries(later) };
+  const ids = new Set(saved.exceptions.map(({ id }) => id));
+  return {
+    ...next,
+    exceptions: next.exceptions.map(({ id, ...period }) =>
+      ids.has(id) ? { id, ...period } : period,
+    ),
+  };
+}
+
+export const withPeriod = (
+  periods: PeriodDraft[],
+  added: PeriodDraft,
+  today: string,
+) =>
+  [
+    ...periods.flatMap((period) => {
+      if (period.endsOn < added.startsOn || added.endsOn < period.startsOn) {
+        return [period];
+      }
+      const { id, ...copy } = period;
+      const before = period.startsOn < added.startsOn && today < added.startsOn;
+      return [
+        ...(before ? [{ ...period, endsOn: addDays(added.startsOn, -1) }] : []),
+        ...(added.endsOn < period.endsOn
+          ? [
+              {
+                ...copy,
+                ...(id && !before ? { id } : {}),
+                startsOn: addDays(added.endsOn, 1),
+              },
+            ]
+          : []),
+      ];
+    }),
+    added,
+  ].toSorted(byDate);
