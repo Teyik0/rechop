@@ -96,7 +96,7 @@ const [revenue, facets, [scarcest], [paid]] = await Promise.all([
   truth<{ toPrepare: number }>("order_facets", {}),
   truth<{ name: string }[]>("list_products", {
     locale: LOCALE,
-    sortBy: "stock",
+    sortBy: "level",
     sortDir: "asc",
     take: 1,
   }),
@@ -198,7 +198,7 @@ const cases: Case[] = [
     question: "Which product has the lowest stock?",
     expected: ["list_products"],
     forbid: ["list_orders", "revenue"],
-    args: { list_products: { sortBy: "stock" } },
+    args: { list_products: { sortBy: "level" } },
     facts: [escaped(scarcest.name)],
     maxCalls: 3,
   },
@@ -394,7 +394,7 @@ const cases: Case[] = [
     expected: ["list_products", "render_chart"],
     forbid: ["list_orders", "revenue"],
     args: {
-      list_products: { sortBy: "stock" },
+      list_products: { sortBy: "level" },
       render_chart: { kind: "ranking", unit: "count" },
     },
     facts: [],
