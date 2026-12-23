@@ -15,6 +15,13 @@ export class ApiKeyRoleRequired extends HTTPError.id(
   override readonly detail = "Only owners manage API keys";
 }
 
+export class OrganizationOwnerRequired extends HTTPError.id(
+  "ORGANIZATION_OWNER_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail = "Only owners rename the organization";
+}
+
 export class InvitationNotFound extends HTTPError.id(
   "INVITATION_NOT_FOUND",
   "Not Found",

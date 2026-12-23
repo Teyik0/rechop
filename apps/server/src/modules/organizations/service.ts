@@ -23,6 +23,7 @@ import {
   ApiKeyNotFound,
   ApiKeyRoleRequired,
   InvitationNotFound,
+  OrganizationOwnerRequired,
   SignInConfirmationRequired,
 } from "./errors";
 import type { Member, MemberRole } from "./helpers/api-keys";
@@ -88,6 +89,21 @@ export const organizationService = {
     await fillShelves(opened.organizationId);
     await sendWelcome(user.email, name);
     return status("Created", opened);
+  },
+
+  async rename(
+    { organizationId, role }: MemberRole,
+    { name }: OrganizationModel.renameBody,
+  ) {
+    if (role !== "owner") {
+      return new OrganizationOwnerRequired();
+    }
+    const renamed = { name: name.trim() };
+    await db
+      .update(organizationTable)
+      .set(renamed)
+      .where(eq(organizationTable.id, organizationId));
+    return renamed;
   },
 
   async handle(handle: string) {
