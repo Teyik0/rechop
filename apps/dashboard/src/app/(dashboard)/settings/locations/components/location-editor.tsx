@@ -144,10 +144,8 @@ const messageOf = (meta: { errors: unknown[] } | undefined) => {
 
 export function LocationEditor({
   initial,
-  mapsKey,
 }: {
   initial: LocationModel.locationResult;
-  mapsKey: string | null;
 }) {
   const { navigate, refresh } = useRouter();
   const { data: locations } = useQuery(api.locations.get.live());
@@ -185,6 +183,10 @@ export function LocationEditor({
   const untouched = useSelector(
     form.store,
     ({ isDefaultValue }) => isDefaultValue,
+  );
+  const country = useSelector(
+    form.store,
+    ({ values }) => values.address.country,
   );
   useEffect(() => {
     if (untouched && latest && latest.version > saved.version) {
@@ -240,6 +242,19 @@ export function LocationEditor({
                     />
                   )}
                 </form.AppField>
+                <form.Field name="address.country">
+                  {(field) => (
+                    <Picker<StoreModel.country>
+                      empty="No country found."
+                      id="address.country"
+                      items={BY_NAME}
+                      label="Country"
+                      nameOf={countryName}
+                      onChange={field.handleChange}
+                      value={field.state.value}
+                    />
+                  )}
+                </form.Field>
                 <form.AppField name="address.line1">
                   {({ handleBlur, handleChange, name, state }) => {
                     const { errors, isTouched, isValid } = state.meta;
@@ -253,25 +268,38 @@ export function LocationEditor({
                           aria-invalid={invalid}
                           autoComplete="off"
                           id={name}
-                          key={discards}
-                          language={() => navigator.language}
-                          mapsKey={mapsKey}
+                          key={`${country} ${discards}`}
                           name={name}
                           onBlur={handleBlur}
-                          onPick={({ line1, postalCode, city, country }) =>
+                          onPick={({ line1, postalCode, city }) =>
                             form.setFieldValue("address", (address) => ({
                               ...address,
                               line1,
                               postalCode,
                               city,
-                              country:
-                                COUNTRIES.find((code) => code === country) ??
-                                address.country,
                             }))
                           }
                           onValueChange={handleChange}
                           placeholder="12 rue Mercière"
+                          read={async (id, session) => {
+                            const { data } = await api.addresses.read.post({
+                              id,
+                              language: navigator.language,
+                              session,
+                            });
+                            return data;
+                          }}
                           render={<Input />}
+                          suggest={async (typed, session) => {
+                            const { data } =
+                              await api.addresses.suggestions.post({
+                                input: typed,
+                                country,
+                                language: navigator.language,
+                                session,
+                              });
+                            return data ?? [];
+                          }}
                           value={state.value}
                         />
                         {invalid ? <FieldError errors={errors} /> : null}
@@ -287,7 +315,7 @@ export function LocationEditor({
                     />
                   )}
                 </form.AppField>
-                <div className="grid gap-4 sm:grid-cols-[8rem_1fr_1fr]">
+                <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
                   <form.AppField name="address.postalCode">
                     {(field) => (
                       <field.TextField autoComplete="off" label="Postal code" />
@@ -298,19 +326,6 @@ export function LocationEditor({
                       <field.TextField autoComplete="off" label="City" />
                     )}
                   </form.AppField>
-                  <form.Field name="address.country">
-                    {(field) => (
-                      <Picker<StoreModel.country>
-                        empty="No country found."
-                        id="address.country"
-                        items={BY_NAME}
-                        label="Country"
-                        nameOf={countryName}
-                        onChange={field.handleChange}
-                        value={field.state.value}
-                      />
-                    )}
-                  </form.Field>
                 </div>
               </FieldGroup>
             </CardContent>

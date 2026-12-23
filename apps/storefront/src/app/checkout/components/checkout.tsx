@@ -18,7 +18,6 @@ export function Checkout({
   countries,
   initial,
   locale,
-  mapsKey,
   name,
   saved,
   storeId,
@@ -26,7 +25,6 @@ export function Checkout({
   countries: country[];
   initial: Cart;
   locale: languageCode;
-  mapsKey: string | null;
   name?: string;
   saved: orderResult["shippingAddress"];
   storeId: string;
@@ -85,7 +83,6 @@ export function Checkout({
             countries={countries}
             country={picked}
             expected={{ total: cart.totalAmount, currency: cart.currency }}
-            mapsKey={mapsKey}
             name={name}
             onCountry={shipTo}
             pricing={pending}

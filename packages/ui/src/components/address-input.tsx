@@ -5,44 +5,45 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@rechop/ui/components/combobox";
-import { loadPlaces, readAddress } from "@rechop/ui/lib/maps";
 import { useEffect, useRef, useState } from "react";
+
+interface Address {
+  city: string;
+  line1: string;
+  postalCode: string;
+  region: string;
+}
 
 interface Hit {
   id: string;
   main: string;
-  prediction: google.maps.places.PlacePrediction;
   secondary: string;
 }
 
-const ADDRESS_TYPES = ["street_address", "premise", "subpremise", "route"];
-
 export function AddressInput({
-  country,
   itemClassName,
-  language,
-  mapsKey,
   onPick,
   onValueChange,
   popupClassName,
+  read,
+  suggest,
   value,
   ...input
 }: Omit<
   ComboboxPrimitive.Input.Props,
   "defaultValue" | "onChange" | "value"
 > & {
-  country?: string;
   itemClassName?: string;
-  language: () => string;
-  mapsKey: string | null;
-  onPick: (address: Awaited<ReturnType<typeof readAddress>>) => void;
+  onPick: (address: Address) => void;
   onValueChange: (value: string) => void;
   popupClassName?: string;
+  read: (id: string, session: string) => Promise<Address | null>;
+  suggest: (typed: string, session: string) => Promise<Hit[]>;
   value: string;
 }) {
   const [hits, setHits] = useState<Hit[]>([]);
   const [open, setOpen] = useState(false);
-  const session = useRef<google.maps.places.AutocompleteSessionToken>(null);
+  const session = useRef("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(0);
   useEffect(
@@ -53,46 +54,17 @@ export function AddressInput({
     [],
   );
 
-  const suggest = async (typed: string) => {
+  const search = async (typed: string) => {
     latest.current += 1;
     const call = latest.current;
-    if (!mapsKey || typed.trim().length < 3) {
+    if (typed.trim().length < 3) {
       setHits([]);
       return;
     }
-    try {
-      const spoken = language();
-      const region = country?.toLowerCase();
-      const places = await loadPlaces(mapsKey, spoken);
-      session.current ??= new places.AutocompleteSessionToken();
-      const { suggestions } =
-        await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: typed,
-          sessionToken: session.current,
-          includedPrimaryTypes: ADDRESS_TYPES,
-          language: spoken,
-          ...(region ? { includedRegionCodes: [region], region } : {}),
-        });
-      if (call === latest.current) {
-        setHits(
-          suggestions.flatMap(({ placePrediction: prediction }) =>
-            prediction
-              ? [
-                  {
-                    id: prediction.placeId,
-                    main: String(prediction.mainText ?? prediction.text),
-                    secondary: String(prediction.secondaryText ?? ""),
-                    prediction,
-                  },
-                ]
-              : [],
-          ),
-        );
-      }
-    } catch {
-      if (call === latest.current) {
-        setHits([]);
-      }
+    session.current ||= crypto.randomUUID();
+    const found = await suggest(typed, session.current);
+    if (call === latest.current) {
+      setHits(found);
     }
   };
 
@@ -104,16 +76,16 @@ export function AddressInput({
     const selection = latest.current;
     clearTimeout(timer.current);
     setHits([]);
-    session.current = null;
-    try {
-      const address = await readAddress(hit.prediction);
-      if (selection === latest.current) {
-        onPick(address);
-      }
-    } catch {
-      if (selection === latest.current) {
-        onValueChange(hit.main);
-      }
+    const searched = session.current;
+    session.current = "";
+    const address = await read(hit.id, searched);
+    if (selection !== latest.current) {
+      return;
+    }
+    if (address) {
+      onPick({ ...address, line1: address.line1 || hit.main });
+    } else {
+      onValueChange(hit.main);
     }
   };
 
@@ -131,7 +103,7 @@ export function AddressInput({
         latest.current += 1;
         onValueChange(next);
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => suggest(next), 250);
+        timer.current = setTimeout(() => search(next), 250);
       }}
       onOpenChange={setOpen}
       onValueChange={pick}

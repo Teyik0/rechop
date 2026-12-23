@@ -79,7 +79,6 @@ const WITH_REGION = new Set<country>([
 export function AddressForm({
   countries,
   country: shipped,
-  mapsKey,
   name: fullName,
   onCountry,
   pricing,
@@ -89,7 +88,6 @@ export function AddressForm({
 }: {
   countries: country[];
   country: country;
-  mapsKey: string | null;
   name?: string;
   onCountry: (country: country) => void;
   pricing: boolean;
@@ -198,7 +196,6 @@ export function AddressForm({
             errors={field.state.meta.errors}
             invalid={field.state.meta.isTouched && !field.state.meta.isValid}
             key={shipped}
-            mapsKey={mapsKey}
             name={field.name}
             onBlur={field.handleBlur}
             onPick={(picked) => {

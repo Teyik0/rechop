@@ -2,7 +2,6 @@ import { defineRoute, notFound } from "@teyik0/furin";
 
 import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
-import { readMapsKey } from "../../lib/maps";
 import {
   chosenCountry,
   countriesOf,
@@ -61,7 +60,6 @@ export const route = defineRoute("/checkout/")
       countries: countriesOf(store),
       name: session.data?.user.name,
       saved: last.data?.[0]?.shippingAddress ?? null,
-      mapsKey: readMapsKey(),
       storeId: store.id,
     };
   })
@@ -72,12 +70,11 @@ export const route = defineRoute("/checkout/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ cart, countries, locale, mapsKey, name, saved, storeId }) => (
+  .page(({ cart, countries, locale, name, saved, storeId }) => (
     <Checkout
       countries={countries}
       initial={cart}
       locale={locale}
-      mapsKey={mapsKey}
       name={name}
       saved={saved}
       storeId={storeId}

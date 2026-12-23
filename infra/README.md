@@ -62,7 +62,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
    Leave `TUNNEL_TOKEN` and the keys out later: the server keeps them.
 
-4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. `GOOGLE_MAPS_KEY` is one too: browsers see this key, and as a secret the workflows would not find it. Then, for each of the environments `Production` and `Preview`:
+4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. Then, for each of the environments `Production` and `Preview`:
 
    | Name                                                                  | Value                                                                                       |
    | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
