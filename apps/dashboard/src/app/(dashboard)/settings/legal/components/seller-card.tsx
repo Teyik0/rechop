@@ -13,6 +13,7 @@ import { t } from "elysia";
 import { useCallback } from "react";
 import { toast } from "sonner";
 
+import { AddressField } from "../../../../../components/address-field";
 import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
@@ -318,11 +319,25 @@ export function SellerCard({
               <FieldLegend>Address and Contact</FieldLegend>
               <FieldGroup>
                 <form.AppField name="address.line1">
-                  {(field) => (
-                    <field.TextField
+                  {({ handleBlur, handleChange, name, state }) => (
+                    <AddressField
                       autoComplete="address-line1"
+                      country="FR"
                       label={label("Registered address", "address")}
+                      meta={state.meta}
+                      name={name}
+                      onBlur={handleBlur}
+                      onPick={({ line1, postalCode, city }) =>
+                        form.setFieldValue("address", (address) => ({
+                          ...address,
+                          line1,
+                          postalCode,
+                          city,
+                        }))
+                      }
+                      onValueChange={handleChange}
                       placeholder="12 rue des Épices"
+                      value={state.value}
                     />
                   )}
                 </form.AppField>

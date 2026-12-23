@@ -1,7 +1,6 @@
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { COUNTRIES } from "@rechop/server/modules/stores/constants";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { AddressInput } from "@rechop/ui/components/address-input";
 import {
   Card,
   CardAction,
@@ -18,12 +17,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@rechop/ui/components/combobox";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@rechop/ui/components/field";
+import { Field, FieldGroup, FieldLabel } from "@rechop/ui/components/field";
 import {
   focusFirstError,
   submitOnce,
@@ -31,7 +25,6 @@ import {
   useSelector,
   validateOnSubmitThenChange,
 } from "@rechop/ui/components/form";
-import { Input } from "@rechop/ui/components/input";
 import { Switch } from "@rechop/ui/components/switch";
 import { useMinute } from "@rechop/ui/hooks/use-minute";
 import { useQuery } from "@teyik0/furin/client";
@@ -40,6 +33,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { AddressField } from "../../../../../components/address-field";
 import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { ConfirmDelete } from "../../../../../components/confirm-delete";
 import { Page } from "../../../../../components/page";
@@ -256,56 +250,28 @@ export function LocationEditor({
                   )}
                 </form.Field>
                 <form.AppField name="address.line1">
-                  {({ handleBlur, handleChange, name, state }) => {
-                    const { errors, isTouched, isValid } = state.meta;
-                    const invalid = isTouched && !isValid;
-                    return (
-                      <Field data-invalid={invalid}>
-                        <FieldLabel htmlFor={name}>
-                          {titled("Address", "address")}
-                        </FieldLabel>
-                        <AddressInput
-                          aria-invalid={invalid}
-                          autoComplete="off"
-                          id={name}
-                          key={`${country} ${discards}`}
-                          name={name}
-                          onBlur={handleBlur}
-                          onPick={({ line1, postalCode, city }) =>
-                            form.setFieldValue("address", (address) => ({
-                              ...address,
-                              line1,
-                              postalCode,
-                              city,
-                            }))
-                          }
-                          onValueChange={handleChange}
-                          placeholder="12 rue Mercière"
-                          read={async (id, session) => {
-                            const { data } = await api.addresses.read.post({
-                              id,
-                              language: navigator.language,
-                              session,
-                            });
-                            return data;
-                          }}
-                          render={<Input />}
-                          suggest={async (typed, session) => {
-                            const { data } =
-                              await api.addresses.suggestions.post({
-                                input: typed,
-                                country,
-                                language: navigator.language,
-                                session,
-                              });
-                            return data ?? [];
-                          }}
-                          value={state.value}
-                        />
-                        {invalid ? <FieldError errors={errors} /> : null}
-                      </Field>
-                    );
-                  }}
+                  {({ handleBlur, handleChange, name, state }) => (
+                    <AddressField
+                      autoComplete="off"
+                      country={country}
+                      key={`${country} ${discards}`}
+                      label={titled("Address", "address")}
+                      meta={state.meta}
+                      name={name}
+                      onBlur={handleBlur}
+                      onPick={({ line1, postalCode, city }) =>
+                        form.setFieldValue("address", (address) => ({
+                          ...address,
+                          line1,
+                          postalCode,
+                          city,
+                        }))
+                      }
+                      onValueChange={handleChange}
+                      placeholder="12 rue Mercière"
+                      value={state.value}
+                    />
+                  )}
                 </form.AppField>
                 <form.AppField name="address.line2">
                   {(field) => (
