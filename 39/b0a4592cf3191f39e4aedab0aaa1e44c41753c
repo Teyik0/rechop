@@ -1,0 +1,31 @@
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_6a5132a9b75120::t_7fd211a01f45f8 16,322-323,325,327-338,340
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_d8a246ec7013f6::t_dadda132d0ed25 20,36,253-274
+apps/dashboard/src/components/address-field.tsx
+  s_6a5132a9b75120::t_1e531480bb447e 1-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39b0a4592cf3191f39e4aedab0aaa1e44c41753c",
+  "prompts": {},
+  "sessions": {
+    "s_6a5132a9b75120": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1dba75fa-0d17-4135-8e7b-e0114fdb0139",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_d8a246ec7013f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43bcf8ab-f821-4632-81ce-735989550a90",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
