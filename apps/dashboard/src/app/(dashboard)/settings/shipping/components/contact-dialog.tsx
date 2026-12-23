@@ -19,7 +19,7 @@ import {
 } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { toastProblem } from "../../../../../components/toaster";
@@ -53,6 +53,7 @@ function ContactForm({
   store: Store;
 }) {
   const [store] = useState(latest);
+  const [removing, startRemoving] = useTransition();
   const save = async (contactEmail: string | null) => {
     const { error } = await api
       .stores({ storeId: store.id })
@@ -72,6 +73,11 @@ function ContactForm({
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => await save(value.contactEmail),
   });
+  const remove = () => {
+    if (!form.state.isSubmitting) {
+      startRemoving(() => save(null));
+    }
+  };
   return (
     <form action={submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
@@ -99,7 +105,8 @@ function ContactForm({
         {store.contactEmail ? (
           <Button
             className="sm:mr-auto"
-            onClick={() => save(null)}
+            disabled={removing}
+            onClick={remove}
             type="button"
             variant="ghost"
           >
@@ -109,7 +116,7 @@ function ContactForm({
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <SubmitButton>Save Address</SubmitButton>
+        <SubmitButton disabled={removing}>Save Address</SubmitButton>
       </DialogFooter>
     </form>
   );

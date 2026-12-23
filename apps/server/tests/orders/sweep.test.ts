@@ -389,6 +389,48 @@ describe("Order sweep", () => {
   );
 
   test.serial(
+    "sends no confirmation once its 23 hours end during the sweep",
+    async () => {
+      const order = await placed();
+      unreachable.add(order.buyerEmail);
+      await payOrder(order);
+      unreachable.delete(order.buyerEmail);
+      await setOrder(order.id, { paidAt: ago(1) });
+      stripe.afterListRefunds.set(`pi_${order.id}`, () =>
+        setOrder(order.id, { paidAt: ago(24) }),
+      );
+      await sweepOrders();
+      expect(confirmationsOf(order.id)).toEqual([]);
+      expect((await read(order.id)).notEmailed).toBe(true);
+    },
+  );
+
+  test.serial(
+    "sends no confirmation once the account that holds its refunds is disconnected",
+    async () => {
+      const merchant = await foreignProduct();
+      const order = await createMerchantOrder(testDb, {
+        organizationId: merchant.organizationId,
+        userId: await createTestUser(testDb),
+        variantId: merchant.variantId,
+      });
+      unreachable.add(order.buyerEmail);
+      await payOrder(order);
+      unreachable.delete(order.buyerEmail);
+      stripe.refunds.set(`pi_${order.id}`, [
+        { amount: order.totalAmount, status: "succeeded" },
+      ]);
+      await setOrder(order.id, { paidAt: ago(1) });
+      await testDb.db
+        .update(paymentAccountTable)
+        .set({ status: "DISCONNECTED" })
+        .where(eq(paymentAccountTable.id, order.paymentAccountId));
+      await sweepOrders();
+      expect(confirmationsOf(order.id)).toEqual([]);
+    },
+  );
+
+  test.serial(
     "sends the email of a shipped parcel again, once, then gives it up",
     async () => {
       const [order, late] = await Promise.all([placed("PAID"), placed("PAID")]);

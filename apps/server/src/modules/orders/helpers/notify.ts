@@ -15,7 +15,12 @@ import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
 import { sendConfirmed, sendShipped } from "./order-emails";
 import { find, now } from "./queries";
-import { confirmationUnsent, shippingUnsent } from "./unsent";
+import {
+  confirmationDue,
+  confirmationUnsent,
+  shippingDue,
+  shippingUnsent,
+} from "./unsent";
 
 async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
   const [store] = await tx
@@ -30,17 +35,17 @@ async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
   );
 }
 
-const readUnsent = (organizationId: string, unsent: SQL | undefined) =>
+const readDue = (organizationId: string, due: SQL | undefined) =>
   withTenant(
     organizationId,
     async (tx) => {
-      const [due] = await tx
+      const [found] = await tx
         .select({ id: orderTable.id })
         .from(orderTable)
         .leftJoin(fulfillmentTable, eq(fulfillmentTable.orderId, orderTable.id))
-        .where(unsent)
+        .where(due)
         .limit(1);
-      const order = due && (await find(due, tx));
+      const order = found && (await find(found, tx));
       const sender = order && (await senderOf(tx, order.storeId));
       return sender && { order, sender };
     },
@@ -48,9 +53,9 @@ const readUnsent = (organizationId: string, unsent: SQL | undefined) =>
   );
 
 export async function notifyConfirmed(organizationId: string, id: string) {
-  const unsent = and(eq(orderTable.id, id), confirmationUnsent);
+  const own = eq(orderTable.id, id);
   try {
-    const due = await readUnsent(organizationId, unsent);
+    const due = await readDue(organizationId, and(own, confirmationDue));
     if (due && (await sendConfirmed(due.order, due.sender))) {
       await withTenant(organizationId, (tx) =>
         tx
@@ -59,7 +64,7 @@ export async function notifyConfirmed(organizationId: string, id: string) {
             confirmedEmailAt: now,
             updatedAt: sql`${orderTable.updatedAt}`,
           })
-          .where(unsent),
+          .where(and(own, confirmationUnsent)),
       );
     }
   } catch (error) {
@@ -71,9 +76,9 @@ export async function notifyShipped(
   organizationId: string,
   { id, fulfillmentId }: OrderModel.fulfillmentParams,
 ) {
-  const unsent = and(eq(fulfillmentTable.id, fulfillmentId), shippingUnsent);
+  const own = eq(fulfillmentTable.id, fulfillmentId);
   try {
-    const due = await readUnsent(organizationId, unsent);
+    const due = await readDue(organizationId, and(own, shippingDue));
     if (due && (await sendShipped(due.order, fulfillmentId, due.sender))) {
       await withTenant(organizationId, (tx) =>
         tx
@@ -82,7 +87,7 @@ export async function notifyShipped(
             shippedEmailAt: now,
             updatedAt: sql`${fulfillmentTable.updatedAt}`,
           })
-          .where(unsent),
+          .where(and(own, shippingUnsent)),
       );
     }
   } catch (error) {

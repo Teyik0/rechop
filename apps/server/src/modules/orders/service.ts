@@ -655,10 +655,13 @@ export const orderService = {
       unsentEmails,
       SNAPSHOT,
     );
-    for (const { disconnected, ...order } of confirmations) {
-      const payment = disconnected ? null : order.stripePaymentIntentId;
+    for (const { id, stripePaymentIntentId, ...payee } of confirmations) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-      await this.confirm({ organizationId, ...order }, order.id, payment);
+      await this.confirm(
+        { organizationId, ...payee },
+        id,
+        stripePaymentIntentId,
+      );
     }
     for (const parcel of shipments) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend

@@ -61,7 +61,7 @@ export function Layout({
                   <Hr className={divider} />
                   <Text className="text-left text-sm leading-5 text-[#525f7f]">
                     {CONTACT[brand.language]}{" "}
-                    <Link href={`mailto:${brand.contactEmail}`}>
+                    <Link href={`mailto:${encodeURI(brand.contactEmail)}`}>
                       {brand.contactEmail}
                     </Link>
                     .
