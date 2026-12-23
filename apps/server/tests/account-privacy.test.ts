@@ -260,6 +260,44 @@ describe("account deletion", () => {
     });
   });
 
+  test("an order cancelled while its account is deleted loses its buyer, whichever commits first", async () => {
+    const [early, late] = await Promise.all([
+      createSession(testDb, "customer"),
+      createSession(testDb, "customer"),
+    ]);
+    const [cancelledFirst, deletedFirst] = await Promise.all([
+      createTestOrder(testDb, early.userId, "PENDING", {
+        shipping: "CANCELLED",
+      }),
+      createTestOrder(testDb, late.userId),
+    ]);
+
+    await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .update(orderTable)
+          .set({ status: "CANCELLED" })
+          .where(eq(orderTable.id, cancelledFirst.id)),
+      () => testDb.db.delete(userTable).where(eq(userTable.id, early.userId)),
+      () => Promise.resolve(),
+    );
+    await runBlocked(
+      testDb,
+      (tx) => tx.delete(userTable).where(eq(userTable.id, late.userId)),
+      () => expireOrder(deletedFirst),
+      () => Promise.resolve(),
+    );
+
+    const forgotten = {
+      buyerEmail: "",
+      buyerName: "",
+      shippingAddress: null,
+    };
+    expect(await orderRow(cancelledFirst.id)).toMatchObject(forgotten);
+    expect(await orderRow(deletedFirst.id)).toMatchObject(forgotten);
+  });
+
   test("forgets the invitations sent to its address", async () => {
     const [customer, { organizationId, user }] = await Promise.all([
       createSession(testDb, "customer"),

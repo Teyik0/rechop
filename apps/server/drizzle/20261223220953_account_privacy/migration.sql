@@ -15,6 +15,8 @@ DROP FUNCTION "Customer_drop_carts"();--> statement-breakpoint
 CREATE FUNCTION "Customer_forget"() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
+  PERFORM 1 FROM "Cart" WHERE "customerId" = NEW."id" AND "organizationId" = NEW."organizationId"
+    ORDER BY "storeId" FOR UPDATE;
   DELETE FROM "Cart" WHERE "customerId" = NEW."id" AND "organizationId" = NEW."organizationId";
   UPDATE "Order" SET "buyerName" = '', "buyerEmail" = '', "shippingAddress" = NULL
     WHERE "customerId" = NEW."id" AND "organizationId" = NEW."organizationId"
@@ -24,10 +26,13 @@ END $$;--> statement-breakpoint
 CREATE TRIGGER "Customer_forget" AFTER UPDATE OF "userId" ON "Customer"
   FOR EACH ROW WHEN (OLD."userId" IS NOT NULL AND NEW."userId" IS NULL)
   EXECUTE FUNCTION "Customer_forget"();--> statement-breakpoint
+-- FOR KEY SHARE waits for the account being deleted, whose trigger does not see this order cancelled.
 CREATE FUNCTION "Order_forget"() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE account text;
 BEGIN
-  IF EXISTS (SELECT 1 FROM "Customer" WHERE "id" = NEW."customerId" AND "userId" IS NULL) THEN
+  SELECT "userId" INTO account FROM "Customer" WHERE "id" = NEW."customerId" FOR KEY SHARE;
+  IF account IS NULL THEN
     NEW."buyerName" := '';
     NEW."buyerEmail" := '';
     NEW."shippingAddress" := NULL;

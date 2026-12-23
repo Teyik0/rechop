@@ -30,7 +30,7 @@ const integration = defineFrameworkIntegration<Request>({
 });
 
 const REFUSED_UNREAD = new Set([413, 429]);
-const UNLOGGED_BODIES = new Set(["/chat"]);
+const UNLOGGED_BODY = /^\/chat\/*$/u;
 
 const requests = new WeakMap<Request, FrameworkRequestHandle>();
 
@@ -74,7 +74,7 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
   })
   .onAfterResponse(
     "global",
-    ({ body, defer, request, responseValue, route, set }) => {
+    ({ body, defer, path, request, responseValue, set }) => {
       const handle = requests.get(request);
       if (!handle) {
         return;
@@ -85,7 +85,7 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
       const code = request.signal.aborted && sent < 500 ? 499 : sent;
 
       if (
-        !UNLOGGED_BODIES.has(route ?? "") &&
+        !UNLOGGED_BODY.test(path) &&
         ((code >= 400 && !REFUSED_UNREAD.has(code)) ||
           env.NODE_ENV === "development")
       ) {
