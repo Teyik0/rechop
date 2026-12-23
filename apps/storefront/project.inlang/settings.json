@@ -11,7 +11,8 @@
       "./messages/{locale}/cart.json",
       "./messages/{locale}/checkout.json",
       "./messages/{locale}/account.json",
-      "./messages/{locale}/auth.json"
+      "./messages/{locale}/auth.json",
+      "./messages/{locale}/legal.json"
     ]
   }
 }

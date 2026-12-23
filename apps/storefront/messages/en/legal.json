@@ -1,0 +1,18 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "legal_title": "Legal notice",
+  "legal_meta_title": "Legal notice",
+  "legal_missing": "The seller has not said who they are yet: this shop takes no order.",
+  "legal_seller": "Seller",
+  "legal_sole_trader": "Sole trader (EI)",
+  "legal_company": "{form} with a share capital of {capital}",
+  "legal_siren": "SIREN {siren}, {registry}",
+  "legal_vat_number": "VAT number: {number}",
+  "legal_vat_exempt": "VAT not applicable, article 293 B of the French tax code",
+  "legal_packaging": "Packaging identifier: {id}",
+  "legal_contact": "Contact",
+  "legal_publisher": "Publication director",
+  "legal_mediator": "Consumer mediator",
+  "legal_mediator_detail": "If the seller has not settled your dispute, you can turn to, for free:",
+  "legal_host": "Hosting"
+}

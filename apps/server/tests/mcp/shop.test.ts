@@ -9,6 +9,7 @@ import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
+import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
 import { auth } from "@rechop/server/plugins/auth.plugin";
@@ -41,7 +42,8 @@ const app = aiRouter(
     .use(productsRouter)
     .use(storeRouter)
     .use(ordersRouter)
-    .use(cartRouter),
+    .use(cartRouter)
+    .use(sellerRouter),
 );
 
 const stripe = await mockStripe();
@@ -333,6 +335,7 @@ describe.concurrent("shop MCP", () => {
     expect(result.tools.map(({ name }) => name).sort()).toEqual([
       "checkout_cart",
       "get_cart",
+      "get_legal",
       "get_product",
       "get_product_by_slug",
       "list_languages",
@@ -460,6 +463,20 @@ describe.concurrent("shop MCP", () => {
     expect(refused.headers.get("www-authenticate")).toContain(
       'error="insufficient_scope"',
     );
+  });
+
+  test("tells who sells in the shop", async () => {
+    const { token } = await connectCustomer("shop:read");
+    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "get_legal",
+      arguments: {},
+    });
+    const { result } = (await call.json()) as {
+      result: { content: [{ text: string }] };
+    };
+    expect(JSON.parse(result.content[0].text)).toMatchObject({
+      seller: { legalName: "Spice World (boutique de démonstration)" },
+    });
   });
 
   test("serves each shop its own languages, on its own domain", async () => {

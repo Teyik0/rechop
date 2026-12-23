@@ -41,6 +41,8 @@ import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
 import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
+import { StoreNotReady } from "../seller/errors";
+import { missingToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
 import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
@@ -179,7 +181,8 @@ export const orderService = {
         if (own?.status !== "ACTIVE") {
           return new PaymentsNotReady();
         }
-        return own;
+        const missing = await missingToSell(tx);
+        return missing.length > 0 ? new StoreNotReady(missing) : own;
       },
       SNAPSHOT,
     );

@@ -34,6 +34,8 @@ import type * as LocationModel from "../src/modules/locations/model";
 import type { orderResult } from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
+import { LEGAL_FORMS } from "../src/modules/seller/constants";
+import type * as SellerModel from "../src/modules/seller/model";
 import type { COUNTRIES } from "../src/modules/stores/constants";
 import {
   ASSORTMENTS,
@@ -178,6 +180,7 @@ export const paymentAccountStatus = pgEnum(
   "PaymentAccountStatus",
   PAYMENT_ACCOUNT_STATUSES,
 );
+export const legalForm = pgEnum("LegalForm", LEGAL_FORMS);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -470,6 +473,42 @@ export const paymentAccountTable = pgTable(
     uniqueIndex("PaymentAccount_id_organizationId_key").on(
       table.id,
       table.organizationId,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const sellerTable = pgTable(
+  "Seller",
+  {
+    organizationId: tenant(),
+    legalName: text().notNull(),
+    legalForm: legalForm().notNull(),
+    shareCapital: integer(),
+    siren: text().notNull(),
+    registry: text().notNull(),
+    vatExempt: boolean().notNull(),
+    vatNumber: text(),
+    address: jsonb().$type<SellerModel.address>().notNull(),
+    email: text().notNull(),
+    phone: text().notNull(),
+    publisher: text().notNull(),
+    mediator: jsonb().$type<SellerModel.mediator>().notNull(),
+    packagingId: text(),
+    version: integer().notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId], name: "Seller_pkey" }),
+    organizationReference(table, "Seller"),
+    check(
+      "Seller_shareCapital_check",
+      sql`(${table.legalForm} = 'EI') = (${table.shareCapital} is null)`,
+    ),
+    check(
+      "Seller_vatNumber_check",
+      sql`${table.vatExempt} or ${table.vatNumber} is not null`,
     ),
     tenantRows(table),
   ],
