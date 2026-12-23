@@ -71,7 +71,7 @@ import { memberTable, userTable } from "../../drizzle/schema";
 import {
   deleteAccount,
   deletionRefusal,
-  logDeletion,
+  removeAccount,
 } from "../modules/account/helpers/deletion";
 import {
   memberRoles,
@@ -365,7 +365,7 @@ export const auth = betterAuth({
             : undefined,
       },
       delete: {
-        before: async ({ id }) => logDeletion(id),
+        before: ({ id }) => removeAccount(id),
       },
     },
     session: {

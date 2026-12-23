@@ -114,6 +114,8 @@ After a real loss, give `RESTORE_URL` a new empty database of the Neon project, 
 3. One statement per id, on `RESTORE_URL`: `DELETE FROM "user" WHERE id = '<userId>';`. The database does the rest, as it did the first time: sessions, passkeys and carts go, paid orders stay, orders never paid lose their buyer, those still awaiting their payment once they expire. Running it twice changes nothing. If one is refused because the account was then the only owner of a merchant, name the owner of today first.
 4. Only then point the two `database_name=neondb` of `production.yaml` and `backup.yaml` at it, and run the "Production" workflow, which puts it in service.
 
+5. Once it serves, the API settles the expired orders of the copy with Stripe, and a deleted account's then lose their buyer. This must end up empty; restart the API if Stripe did not answer the first time: `SELECT o.id FROM "Order" o JOIN "Customer" c ON c.id = o."customerId" WHERE c."userId" IS NULL AND o.status = 'PENDING';`.
+
 What was written after the copy is lost: compare the orders with Stripe.
 
 Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more than 28 days old: the ids of the first deletions after it may be gone. An older copy is only for reading.
