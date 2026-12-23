@@ -44,6 +44,7 @@ import {
   soleLocation,
   unknownPooled,
 } from "./helpers/pools";
+import { lockOrganization } from "./helpers/queries";
 import type * as LocationModel from "./model";
 
 export const locationService = {
@@ -221,6 +222,7 @@ export const stockPoolService = {
     const pool = await catchConstraints(
       [StockPoolNameTaken, StockPoolLimit],
       withTenant(organizationId, async (tx) => {
+        await lockOrganization(tx);
         const unknown = await unknownPooled(tx, locations);
         if (unknown) {
           return unknown;

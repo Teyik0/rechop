@@ -80,7 +80,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    - `DATABASE_URL=<production url of the owner role> bun load/serve-domain.ts spice-world spice-world.<domain>` from `apps/server`
    - Google OAuth: the redirect `https://dashboard.<domain>/api/auth/callback/google`
    - Stripe: a Connect webhook endpoint ("connected accounts" events) at `https://dashboard.<domain>/api/stripe/webhook` with the events of `CONNECT_EVENTS` (`apps/server/src/modules/payments/constants.ts`) and `STRIPE_API_VERSION`, then its signing secret as `STRIPE_CONNECT_WEBHOOK_SECRET` in the `Production` environment: the API does not start without it
-   - Google Maps browser key: the shop domains and the dashboard, `https://*.<domain>/*`, for `Places API (New)`
+   - Google Maps server key: `Places API (New)` and `Address Validation API` allowed, no website restriction since the API calls Google, as the secret `GOOGLE_ADDRESS_KEY` in both environments
    - Resend: add the domain, copy its DNS records to Cloudflare without the proxy, then `from` in `auth.plugin.tsx` and `orders/service.ts`
    - Passkeys are tied to the domain: accounts that have one must add it again
 

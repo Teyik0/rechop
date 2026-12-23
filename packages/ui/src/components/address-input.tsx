@@ -62,7 +62,12 @@ export function AddressInput({
       return;
     }
     session.current ||= crypto.randomUUID();
-    const found = await suggest(typed, session.current);
+    let found: Hit[] = [];
+    try {
+      found = await suggest(typed, session.current);
+    } catch {
+      found = [];
+    }
     if (call === latest.current) {
       setHits(found);
     }
@@ -78,7 +83,12 @@ export function AddressInput({
     setHits([]);
     const searched = session.current;
     session.current = "";
-    const address = await read(hit.id, searched);
+    let address: Address | null = null;
+    try {
+      address = await read(hit.id, searched);
+    } catch {
+      address = null;
+    }
     if (selection !== latest.current) {
       return;
     }

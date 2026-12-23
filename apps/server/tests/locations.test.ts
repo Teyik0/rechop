@@ -1699,6 +1699,32 @@ describe.concurrent("Stock locations", () => {
     );
   });
 
+  test("a store, a pool and an edit of a pool on one location, sent at once, never block each other", async () => {
+    const { cookie } = await createMember(testDb);
+    const own = { headers: { cookie } };
+    const theirPools = treaty(stockPoolRouter, own)["stock-pools"];
+    const { data: listed } = await theirPools.get();
+    const [pool] = listed ?? [];
+    expectDefined(pool);
+    const sent = await Promise.all(
+      Array.from({ length: 3 }, (_, index) => [
+        treaty(storeRouter, own).stores.post(
+          opening({ locations: pool.locations }),
+        ),
+        theirPools({ stockPoolId: pool.id }).patch({
+          locations: pool.locations,
+        }),
+        theirPools.post({
+          name: `Réserve ${index}`,
+          locations: pool.locations,
+        }),
+      ]).flat(),
+    );
+    expect(sent.flatMap(({ error }) => (error ? [error.value] : []))).toEqual(
+      [],
+    );
+  });
+
   test("moves a store to another pool, and keeps a pool its stores still use", async () => {
     const [place, product] = await Promise.all([
       createLocation(),

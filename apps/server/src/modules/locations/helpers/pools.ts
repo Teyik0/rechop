@@ -176,11 +176,10 @@ export async function freePoolName(tx: Pick<Tx, "select">, wanted: string) {
 }
 
 export async function createPool(
-  tx: Pick<Tx, "select" | "insert">,
+  tx: Pick<Tx, "insert">,
   name: string,
   locations: string[],
 ) {
-  await lockOrganization(tx);
   const id = Bun.randomUUIDv7();
   await tx.insert(stockPoolTable).values({ id, name });
   await tx.insert(stockPoolLocationTable).values(ranked(id, locations));
