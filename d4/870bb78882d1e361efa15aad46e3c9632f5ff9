@@ -1,0 +1,45 @@
+AGENTS.md
+  s_eeec88f8cf3813::t_91564acde07ccf 18
+apps/dashboard/src/app/(dashboard)/settings/stores/components/sold-locations-field.tsx
+  s_eeec88f8cf3813::t_43201eeafdda01 6-12,26,39
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-chat-form.ts
+  s_6a5132a9b75120::t_ba9952d2ff0c1f 30,44,67,103,105
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_eeec88f8cf3813::t_d3267eb1db3d36 286-290,488
+apps/dashboard/tests/store-form.eval.ts
+  s_6a5132a9b75120::t_ae2d27d2c4af78 52,62,132-161,180,183-188
+apps/server/src/modules/locations/helpers/pools.ts
+  s_6a5132a9b75120::t_c4a412545f2441 12,16-22,118,152-156,162-178,180,184
+apps/server/src/modules/locations/helpers/queries.ts
+  s_eeec88f8cf3813::t_9ee773c0673c7d 2,10,16-23
+apps/server/src/modules/mcp/instructions.ts
+  s_eeec88f8cf3813::t_e6e6c9a2a2860f 13
+apps/server/src/modules/stores/helpers/create.ts
+  s_6a5132a9b75120::t_9ab2db6cf91882 7,10,72,75
+apps/server/tests/locations.test.ts
+  s_eeec88f8cf3813::t_d8c3de2be9886e 1530,1616-1657
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4870bb78882d1e361efa15aad46e3c9632f5ff9",
+  "prompts": {},
+  "sessions": {
+    "s_6a5132a9b75120": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1dba75fa-0d17-4135-8e7b-e0114fdb0139",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_eeec88f8cf3813": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eca7c2b2-d1e7-437f-9409-48fc32da5750",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
