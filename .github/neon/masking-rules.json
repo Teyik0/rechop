@@ -89,7 +89,7 @@
   {
     "table_name": "Seller",
     "column_name": "phone",
-    "masking_function": "anon.dummy_phone_number()"
+    "masking_function": "pg_catalog.concat('01 99 00 00 00')"
   },
   {
     "table_name": "PaymentAccount",
