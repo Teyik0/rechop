@@ -6,15 +6,17 @@ import { accountRouter } from "@rechop/server/modules/account";
 import { customerRouter } from "@rechop/server/modules/customers";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import {
   accountTable,
   cartItemTable,
   customerTable,
+  invitationTable,
   memberTable,
   orderTable,
   sessionTable,
+  storeOrderCounterTable,
   userTable,
 } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
@@ -27,12 +29,16 @@ import {
   createSessionCookie,
   createTestOrder,
   createTestVariant,
+  customerIdOf,
   expectDefined,
+  expireOrder,
   LOCALE,
   mockStripe,
   runBlocked,
+  shippingAddress,
   shopOrigin,
   shopperAt,
+  waitFor,
 } from "./utils/helper";
 
 const stripe = await mockStripe();
@@ -166,6 +172,119 @@ describe("account deletion", () => {
       headers: { cookie },
     }).account.export.get();
     expect(error).toMatchObject({ status: 401 });
+  });
+
+  test("refuses the checkout that was running when the account went, and orders nothing", async () => {
+    const { userId, cookie } = await createSession(testDb, "customer");
+    await fillCart(cookie);
+    const customerId = await customerIdOf(testDb, userId);
+    const { checkout } = await shopperAt(
+      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
+
+    const { error } = await runBlocked(
+      testDb,
+      (tx) => tx.delete(userTable).where(eq(userTable.id, userId)),
+      () => checkout.post({ shippingAddress }, { query: { locale: LOCALE } }),
+      () => Promise.resolve(),
+    );
+
+    expect(error).toMatchObject({ status: 409, value: { code: "BUYER_GONE" } });
+    expect(
+      await testDb.db.$count(orderTable, eq(orderTable.customerId, customerId)),
+    ).toBe(0);
+  });
+
+  test.serial(
+    "waits for the checkout that places its order first, then refuses",
+    async () => {
+      const [customer, other] = await Promise.all([
+        createSession(testDb, "customer"),
+        createSession(testDb, "customer"),
+      ]);
+      const { userId, cookie } = customer;
+      await fillCart(cookie);
+      await createTestOrder(testDb, other.userId, "CANCELLED");
+      const token = await askedToken(customer);
+      const { checkout } = await shopperAt(
+        { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+        spiceWorldStoreId,
+      );
+      const confirmed = Promise.withResolvers<Response>();
+
+      const placed = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select()
+            .from(storeOrderCounterTable)
+            .where(eq(storeOrderCounterTable.storeId, spiceWorldStoreId))
+            .for("update"),
+        () => checkout.post({ shippingAddress }, { query: { locale: LOCALE } }),
+        async () => {
+          confirmed.resolve(deleteUser(cookie, { token }));
+          await waitFor(async () => {
+            const waiting = await testDb.db.execute(
+              sql`select 1 from pg_stat_activity
+              where wait_event_type = 'Lock' and datname = current_database()
+                and query like '%from "Customer"%for update%'`,
+            );
+            expect(waiting.length).toBe(1);
+          });
+        },
+      );
+
+      expect(placed.status).toBe(201);
+      const refused = await confirmed.promise;
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        code: "ORDER_AWAITING_PAYMENT",
+      });
+      expect(await usersLeft(userId)).toBe(1);
+    },
+  );
+
+  test("an order left unpaid by an account already gone loses its buyer when it expires", async () => {
+    const { userId } = await createSession(testDb, "customer");
+    const order = await createTestOrder(testDb, userId);
+    await testDb.db.delete(userTable).where(eq(userTable.id, userId));
+    expect((await orderRow(order.id)).buyerName).toBe("customer");
+
+    await expireOrder(order);
+
+    expect(await orderRow(order.id)).toMatchObject({
+      buyerEmail: "",
+      buyerName: "",
+      shippingAddress: null,
+    });
+  });
+
+  test("forgets the invitations sent to its address", async () => {
+    const [customer, { organizationId, user }] = await Promise.all([
+      createSession(testDb, "customer"),
+      createMember(testDb),
+    ]);
+    const sent = eq(invitationTable.email, customer.email);
+    await testDb.db.insert(invitationTable).values({
+      id: crypto.randomUUID(),
+      organizationId,
+      email: customer.email,
+      role: "member",
+      status: "accepted",
+      inviterId: user.id,
+      expiresAt: new Date(),
+      createdAt: new Date(),
+    });
+    const { data } = await treaty(accountRouter, {
+      headers: { cookie: customer.cookie },
+    }).account.export.get();
+    expect(data?.invitations).toMatchObject([{ status: "accepted" }]);
+
+    const token = await askedToken(customer);
+    expect((await deleteUser(customer.cookie, { token })).status).toBe(200);
+
+    expect(await testDb.db.$count(invitationTable, sent)).toBe(0);
   });
 
   test("writes the email in the reader's language and names the store", async () => {

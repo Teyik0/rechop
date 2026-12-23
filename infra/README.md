@@ -109,10 +109,10 @@ Then delete everything: `pg_ctl -D /tmp/restore -m immediate stop; rm -r /tmp/re
 
 After a real loss, give `RESTORE_URL` a new empty database of the Neon project, owned by `neondb_owner`, through its direct address (without `-pooler`). Check it, point the two `database_name=neondb` of `production.yaml` and `backup.yaml` at it, and run the "Production" workflow. What was written after the copy is lost: compare the orders with Stripe.
 
-Then delete again the accounts their owners deleted after the copy: they are back, and nobody may see them again. Each deletion logs `account_deleted` with the id of the account, never its email. Do it once the "Production" workflow has started the API, which first settles the orders that were awaiting their payment:
+Then delete again the accounts their owners deleted after the copy: they are back, and nobody may see them again. Each deletion logs `account_deleted` with the id of the account, never its email.
 
 1. In Axiom, from the date of the copy: `['rechop-logs'] | where action == "account_deleted" and environment == "production" | project _time, userId`.
-2. One statement per id, on `RESTORE_URL`: `DELETE FROM "user" WHERE id = '<userId>';`. The database does the rest, as it did the first time: sessions, passkeys and carts go, paid orders stay, orders never paid lose their buyer. Running it twice changes nothing. If one is refused because the account was then the only owner of a merchant, name the owner of today first.
+2. One statement per id, on `RESTORE_URL`: `DELETE FROM "user" WHERE id = '<userId>';`. The database does the rest, as it did the first time: sessions, passkeys and carts go, paid orders stay, orders never paid lose their buyer, those still awaiting their payment once they expire. Running it twice changes nothing. If one is refused because the account was then the only owner of a merchant, name the owner of today first.
 
 Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more than 28 days old: the ids of the first deletions after it may be gone. An older copy is only for reading.
 

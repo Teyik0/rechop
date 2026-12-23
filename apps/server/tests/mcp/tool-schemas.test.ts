@@ -91,6 +91,27 @@ describe.concurrent("tool schemas", () => {
     ]);
   });
 
+  test("a chat tool that counts or deletes declares no answer, every other one declares what it answers", () => {
+    const silent = chatTools.filter(({ name }) => {
+      const answers = (responses.get(name) ?? {}) as Node;
+      return !["200", "201", "OK", "Created"].some((code) => answers[code]);
+    });
+
+    expect(silent.map(({ name }) => name).sort()).toEqual([
+      "count_categories",
+      "count_products",
+      "delete_category",
+      "delete_collection",
+      "delete_discount",
+      "delete_inventory",
+      "delete_location",
+      "delete_product",
+      "delete_stock_pool",
+      "remove_language",
+      "render_chart",
+    ]);
+  });
+
   test("a chat tool returns no personal field that BUYER_DATA does not mark, but the merchant's own", () => {
     const found = chatTools.flatMap(({ name }) => {
       const fields = personalFields(responses.get(name));

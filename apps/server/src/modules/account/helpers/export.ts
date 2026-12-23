@@ -105,6 +105,8 @@ const ordersOf = async (tx: Tx, customerId: string) => {
   );
   return orders.map((order) => ({
     ...forShopper(order),
+    disputed: order.disputed,
+    lostAmount: order.lostAmount,
     buyer: { name: order.customer.name, email: order.customer.email },
   }));
 };

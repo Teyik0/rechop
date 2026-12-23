@@ -8,10 +8,13 @@ import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 
 import {
   accountTable,
+  invitationTable,
+  memberTable,
   oauthAccessTokenTable,
   oauthClientTable,
   oauthConsentTable,
   oauthRefreshTokenTable,
+  organizationTable,
   passkeyTable,
   sessionTable,
   userTable,
@@ -27,6 +30,7 @@ export const accountService = {
       passkeys,
       sessions,
       apps,
+      teams,
       organizationIds,
     ] = await Promise.all([
       db
@@ -59,11 +63,38 @@ export const accountService = {
         .orderBy(asc(passkeyTable.createdAt)),
       accountService.sessions(userId),
       accountService.apps(userId),
+      db
+        .select({
+          name: organizationTable.name,
+          role: memberTable.role,
+          since: memberTable.createdAt,
+        })
+        .from(memberTable)
+        .innerJoin(
+          organizationTable,
+          eq(organizationTable.id, memberTable.organizationId),
+        )
+        .where(eq(memberTable.userId, userId))
+        .orderBy(asc(memberTable.createdAt)),
       customerTenants(db, userId),
     ]);
     if (!account) {
       return new AccountNotFound();
     }
+    const invitations = await db
+      .select({
+        name: organizationTable.name,
+        role: invitationTable.role,
+        status: invitationTable.status,
+        createdAt: invitationTable.createdAt,
+      })
+      .from(invitationTable)
+      .innerJoin(
+        organizationTable,
+        eq(organizationTable.id, invitationTable.organizationId),
+      )
+      .where(eq(invitationTable.email, account.email))
+      .orderBy(asc(invitationTable.createdAt));
     const merchants = await Promise.all(
       organizationIds.map((organizationId) =>
         withTenant(
@@ -80,6 +111,8 @@ export const accountService = {
       passkeys,
       sessions,
       apps,
+      teams,
+      invitations,
       merchants: merchants.flat(),
     };
   },

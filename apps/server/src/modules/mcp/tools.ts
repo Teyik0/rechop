@@ -103,6 +103,14 @@ const holdsBuyer = (schema: unknown): boolean =>
   (Object.keys(BUYER_DATA).some((mark) => mark in schema) ||
     Object.values(schema).some(holdsBuyer));
 
+const returnsBuyer = (route: Route) => {
+  const { schemas = [], response } = route.hooks as {
+    response?: unknown;
+    schemas?: { response?: unknown }[];
+  };
+  return holdsBuyer([response, ...schemas.map((schema) => schema.response)]);
+};
+
 const json = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value.map(json);
@@ -282,7 +290,7 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
         ? `${detail.description} File fields are not part of this tool: ${files.join(", ")}. To send them, call ${route.method} ${apiUrl}${route.path} as multipart/form-data.`
         : detail.description,
     scope: `${audience === "shop" ? "shop" : "mcp"}:${route.method === "GET" ? "read" : "write"}`,
-    returnsBuyer: holdsBuyer(route.hooks.response),
+    returnsBuyer: returnsBuyer(route),
     annotations: {
       readOnlyHint: route.method === "GET",
       destructiveHint: route.method === "DELETE" || detail["x-mcp"].destructive,

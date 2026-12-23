@@ -70,6 +70,17 @@ export const exported = t.ObjectClosed({
   ),
   sessions: t.ArrayUnbounded(sessionItem),
   apps: t.ArrayUnbounded(appItem),
+  teams: t.ArrayUnbounded(
+    t.ObjectClosed({ name: t.String(), role: t.String(), since: t.Date() }),
+  ),
+  invitations: t.ArrayUnbounded(
+    t.ObjectClosed({
+      name: t.String(),
+      role: t.String(),
+      status: t.String(),
+      createdAt: t.Date(),
+    }),
+  ),
   merchants: t.ArrayUnbounded(
     t.ObjectClosed({
       name: t.String(),
@@ -78,6 +89,8 @@ export const exported = t.ObjectClosed({
       orders: t.ArrayUnbounded(
         t.ObjectClosed({
           ...shopperOrder.properties,
+          disputed: t.Boolean(),
+          lostAmount: t.Integer(),
           buyer: t.ObjectClosed({ name: t.String(), email: t.String() }),
         }),
       ),
