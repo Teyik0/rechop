@@ -11,6 +11,7 @@ import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
+import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { eq, inArray } from "drizzle-orm";
@@ -18,6 +19,7 @@ import { eq, inArray } from "drizzle-orm";
 import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
 import { priced, spiceWorldStoreId, testDb } from "./setup";
 import {
+  business,
   createMember,
   createSessionCookie,
   createShop,
@@ -146,6 +148,21 @@ describe.concurrent("storefront purges", () => {
     );
     expect(mine.hosts).not.toContain(`host:${otherHost}`);
     expect(theirs.hosts).toEqual([`host:${otherHost}`]);
+  });
+
+  test("a new legal identity drops the notice of every store of its merchant", async () => {
+    const { cookie, organizationId } = await createMember(testDb);
+    const own = await createShop(cookie);
+    const host = `${randomLowerString(10)}.example`;
+    await serveDomains(testDb, own.id, { add: [host] });
+    const { result, stale, hosts } = await recordPurges(() =>
+      treaty(sellerRouter, { headers: { cookie } }).seller.put(business, {
+        headers: { "x-version": 0 },
+      }),
+    );
+    expect(result.status).toBe(200);
+    expect(stale).toEqual([`org:${organizationId}:seller`]);
+    expect(hosts).toEqual([`host:${host}`]);
   });
 
   test("keeps a replaced image file as long as a CDN copy can show it", async () => {
