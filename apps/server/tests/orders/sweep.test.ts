@@ -253,7 +253,7 @@ describe("Order sweep", () => {
         const headers = { cookie: merchant.cookie };
         if (sells.by) {
           const { error } = await treaty(sellerRouter, { headers }).seller.put(
-            business,
+            { ...business, email: "ventes#uk+a@boutique.example" },
             { headers: { "x-version": 0 } },
           );
           expect(error).toBeNull();
@@ -291,8 +291,10 @@ describe("Order sweep", () => {
       const store = await confirmation({ by: "BUSINESS", repliesTo: own });
       expect(store.reply_to).toBe(own);
       const fallback = await confirmation({ by: "BUSINESS" });
-      expect(fallback.reply_to).toBe(business.email);
-      expect(fallback.html).toContain(`mailto:${business.email}`);
+      expect(fallback.reply_to).toBe("ventes#uk+a@boutique.example");
+      expect(fallback.html).toContain(
+        "mailto:ventes%23uk%2Ba@boutique.example",
+      );
       const nobody = [
         await confirmation({}),
         await confirmation({ by: "DEMO" }),

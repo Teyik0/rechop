@@ -191,6 +191,19 @@ export const ordersRouter = new Elysia({
     },
     async ({ params, organizationId, invalidate }) => {
       invalidate("/orders");
+      invalidate("/orders/facets");
+      invalidate("/orders/revenue");
+      invalidate("/customers");
+      invalidate("/customers/facets");
+      invalidate("/customers/:id");
+      invalidate("/products");
+      invalidate("/stores/:storeId/products");
+      invalidate("/products/facets");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      invalidate("/inventories/:id");
+      invalidate("/inventories/:id/levels");
+      invalidate("/inventories/assembly/:variantId");
       return await orderService.sendEmails({ ...params, organizationId });
     },
   )
