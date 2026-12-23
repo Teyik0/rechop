@@ -1,6 +1,7 @@
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { COUNTRIES } from "@rechop/server/modules/stores/constants";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
+import { AddressInput } from "@rechop/ui/components/address-input";
 import {
   Card,
   CardAction,
@@ -17,7 +18,12 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@rechop/ui/components/combobox";
-import { Field, FieldGroup, FieldLabel } from "@rechop/ui/components/field";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@rechop/ui/components/field";
 import {
   focusFirstError,
   submitOnce,
@@ -25,6 +31,7 @@ import {
   useSelector,
   validateOnSubmitThenChange,
 } from "@rechop/ui/components/form";
+import { Input } from "@rechop/ui/components/input";
 import { Switch } from "@rechop/ui/components/switch";
 import { useMinute } from "@rechop/ui/hooks/use-minute";
 import { useQuery } from "@teyik0/furin/client";
@@ -137,8 +144,10 @@ const messageOf = (meta: { errors: unknown[] } | undefined) => {
 
 export function LocationEditor({
   initial,
+  mapsKey,
 }: {
   initial: LocationModel.locationResult;
+  mapsKey: string | null;
 }) {
   const { navigate, refresh } = useRouter();
   const { data: locations } = useQuery(api.locations.get.live());
@@ -231,13 +240,42 @@ export function LocationEditor({
                   )}
                 </form.AppField>
                 <form.AppField name="address.line1">
-                  {(field) => (
-                    <field.TextField
-                      autoComplete="off"
-                      label={titled("Address", "address")}
-                      placeholder="12 rue Mercière"
-                    />
-                  )}
+                  {({ handleBlur, handleChange, name, state }) => {
+                    const { errors, isTouched, isValid } = state.meta;
+                    const invalid = isTouched && !isValid;
+                    return (
+                      <Field data-invalid={invalid}>
+                        <FieldLabel htmlFor={name}>
+                          {titled("Address", "address")}
+                        </FieldLabel>
+                        <AddressInput
+                          aria-invalid={invalid}
+                          autoComplete="off"
+                          id={name}
+                          language={() => navigator.language}
+                          mapsKey={mapsKey}
+                          name={name}
+                          onBlur={handleBlur}
+                          onPick={({ line1, postalCode, city, country }) =>
+                            form.setFieldValue("address", (address) => ({
+                              ...address,
+                              line1,
+                              postalCode,
+                              city,
+                              country:
+                                COUNTRIES.find((code) => code === country) ??
+                                address.country,
+                            }))
+                          }
+                          onValueChange={handleChange}
+                          placeholder="12 rue Mercière"
+                          render={<Input />}
+                          value={state.value}
+                        />
+                        {invalid ? <FieldError errors={errors} /> : null}
+                      </Field>
+                    );
+                  }}
                 </form.AppField>
                 <form.AppField name="address.line2">
                   {(field) => (

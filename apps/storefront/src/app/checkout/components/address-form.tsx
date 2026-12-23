@@ -201,13 +201,13 @@ export function AddressForm({
             mapsKey={mapsKey}
             name={field.name}
             onBlur={field.handleBlur}
-            onChange={field.handleChange}
             onPick={(picked) => {
               form.setFieldValue("line1", picked.line1);
               form.setFieldValue("postalCode", picked.postalCode);
               form.setFieldValue("city", picked.city);
               form.setFieldValue("region", picked.region);
             }}
+            onValueChange={field.handleChange}
             value={field.state.value}
           />
         )}
