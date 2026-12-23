@@ -42,7 +42,7 @@ export const contactForm = t.ObjectClosed({ contactEmail: emailAddress });
 
 const contactEmail = t.Nullable(emailAddress, {
   description:
-    "Where the store's customers write about an order: the reply address of its order emails, shown at their bottom. Null: a reply reaches nobody.",
+    "Where the store's customers write about an order: the reply address of its order emails, shown at their bottom. Null: they reply to the email of the merchant's business, or to nobody until it is filled in.",
 });
 
 export const assortment = t.UnionEnum(ASSORTMENTS, {

@@ -14,6 +14,7 @@ import {
   refreshPerUnit,
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
+import type * as SellerModel from "@rechop/server/modules/seller/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
@@ -1977,14 +1978,38 @@ export const refundEvent = async (
   });
 };
 
+export const business: SellerModel.putBody = {
+  legalName: "Maison Test",
+  legalForm: "SAS",
+  shareCapital: 1000,
+  siren: "732829320",
+  registry: "RCS Lyon",
+  vatExempt: true,
+  vatNumber: null,
+  address: { line1: "1 rue du Test", postalCode: "69001", city: "Lyon" },
+  email: "contact@maison.test",
+  phone: "01 99 00 12 34",
+  publisher: "Camille Test",
+  mediator: { name: "Test Mediator", url: "https://mediator.test" },
+  packagingId: null,
+};
+
 export const openPayments = async (
   testDb: TestDatabase,
   { cookie, organizationId }: { cookie: string; organizationId: string },
+  seller: SellerModel.putBody | null = business,
 ) => {
   const { paymentRouter } = await import("@rechop/server/modules/payments");
   const api = treaty(paymentRouter, { headers: { cookie } });
   const { error } = await api["payment-account"].link.post({ country: "FR" });
   expect(error).toBeNull();
+  if (seller) {
+    const { sellerRouter } = await import("@rechop/server/modules/seller");
+    const identified = await treaty(sellerRouter, {
+      headers: { cookie },
+    }).seller.put(seller, { headers: { "x-version": 0 } });
+    expect(identified.error).toBeNull();
+  }
   const account = await testDb.db.query.paymentAccount.findFirst({
     columns: { stripeAccountId: true },
     where: { organizationId },

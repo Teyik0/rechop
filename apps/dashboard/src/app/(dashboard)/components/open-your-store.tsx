@@ -9,13 +9,19 @@ import { ROW } from "../constants";
 
 export interface setupState {
   hasProduct: boolean;
+  identified: boolean;
   paid: boolean;
   priced: boolean;
   ships: boolean;
 }
 
-export const setupDone = ({ hasProduct, paid, priced, ships }: setupState) =>
-  hasProduct && paid && priced && ships;
+export const setupDone = ({
+  hasProduct,
+  identified,
+  paid,
+  priced,
+  ships,
+}: setupState) => hasProduct && identified && paid && priced && ships;
 
 function Step({
   children,
@@ -54,7 +60,13 @@ function Step({
   );
 }
 
-export function OpenYourStore({ hasProduct, paid, priced, ships }: setupState) {
+export function OpenYourStore({
+  hasProduct,
+  identified,
+  paid,
+  priced,
+  ships,
+}: setupState) {
   return (
     <Panel title="Open Your Store">
       <ol className="divide-y">
@@ -71,6 +83,14 @@ export function OpenYourStore({ hasProduct, paid, priced, ships }: setupState) {
         <Step done={ships} hint="One flat rate per country you ship to.">
           <Link className={ROW_LINK} to="/settings/shipping">
             Add a shipping rate
+          </Link>
+        </Step>
+        <Step
+          done={identified}
+          hint="Your stores refuse checkout until they can show who sells, and while your business charges VAT."
+        >
+          <Link className={ROW_LINK} to="/settings/legal">
+            Say who sells
           </Link>
         </Step>
         <Step

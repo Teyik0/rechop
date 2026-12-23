@@ -105,6 +105,11 @@ export const route = defineRootRoute()
             {storeName}
           </p>
           <p>{m.common_footer_tagline()}</p>
+          <p>
+            <Link className={navLink} to="/legal">
+              {m.legal_title()}
+            </Link>
+          </p>
           <p className="text-label uppercase">© 2026 {storeName}</p>
         </footer>
         <Scripts />

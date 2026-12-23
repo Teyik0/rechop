@@ -14,6 +14,7 @@ import { ordersRouter, storeOrdersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
+import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { Elysia } from "elysia";
 
@@ -34,6 +35,7 @@ export const api = new Elysia({
   .use(accountRouter)
   .use(organizationRouter)
   .use(paymentRouter)
+  .use(sellerRouter)
   .use(locationRouter)
   .use(stockPoolRouter)
   .use(storeRouter)

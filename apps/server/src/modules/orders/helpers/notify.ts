@@ -9,6 +9,8 @@ import {
   orderTable,
   storeTable,
 } from "../../../../drizzle/schema";
+import { sellerEmail } from "../../seller/helpers/email";
+import { readSeller } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
 import { sendConfirmed, sendShipped } from "./order-emails";
@@ -20,7 +22,12 @@ async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
     .select({ name: storeTable.name, replyTo: storeTable.contactEmail })
     .from(storeTable)
     .where(eq(storeTable.id, storeId));
-  return store;
+  return (
+    store && {
+      ...store,
+      replyTo: store.replyTo ?? sellerEmail(await readSeller(tx)),
+    }
+  );
 }
 
 const readUnsent = (organizationId: string, unsent: SQL | undefined) =>

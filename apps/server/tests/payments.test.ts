@@ -1,17 +1,21 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { APPLICATION_FEE_BPS } from "@rechop/server/modules/orders/constants";
 import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
+import { sellerRouter } from "@rechop/server/modules/seller";
+import { DEMO_SIREN } from "@rechop/server/modules/seller/constants";
 import { eq, sql } from "drizzle-orm";
 
-import { customerTable, inventoryTable } from "../drizzle/schema";
+import { customerTable, inventoryTable, sellerTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
+  business,
   createMember,
   createMerchantOrder,
   createSession,
@@ -341,6 +345,68 @@ describe.concurrent("Payment account", () => {
     ).toEqual([]);
     expect(await stockOf(testDb, variantId)).toBe(1);
   });
+
+  test("a store refuses checkout until its merchant says who sells, and while it charges VAT", async () => {
+    const { cookie, organizationId } = await merchant();
+    const { shop, origin, variantId } = await merchantProduct(cookie);
+    const { seller } = treaty(sellerRouter, { headers: { cookie } });
+    await openPayments(testDb, { cookie, organizationId }, null);
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    const order = async () =>
+      await buyer.order({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress,
+      });
+    expect((await order()).error).toMatchObject({
+      status: 409,
+      value: { code: "STORE_NOT_READY", missing: ["SELLER"] },
+    });
+
+    await seller.put(
+      { ...business, vatExempt: false, vatNumber: `FR44${business.siren}` },
+      { headers: { "x-version": 0 } },
+    );
+    expect((await order()).error).toMatchObject({
+      status: 409,
+      value: { code: "STORE_NOT_READY", missing: ["VAT"] },
+    });
+    expect(await stockOf(testDb, variantId)).toBe(1);
+
+    await seller.put(business, { headers: { "x-version": 1 } });
+    expect((await order()).error).toBeNull();
+  });
+
+  test.serial(
+    "the invented business of the demo cannot sell once payments are real",
+    async () => {
+      const { cookie, organizationId } = await merchant();
+      const { shop, origin, variantId } = await merchantProduct(cookie);
+      await openPayments(testDb, { cookie, organizationId });
+      await testDb.db
+        .update(sellerTable)
+        .set({ siren: DEMO_SIREN })
+        .where(eq(sellerTable.organizationId, organizationId));
+      const shopper = await createShopper(testDb);
+      const buyer = await shopper.shopAt(origin, shop.id);
+      const order = async () =>
+        await buyer.order({
+          items: [{ variantId, quantity: 1 }],
+          shippingAddress,
+        });
+      const testKey = env.STRIPE_SECRET_KEY;
+      env.STRIPE_SECRET_KEY = "sk_live_dummy";
+      try {
+        expect((await order()).error).toMatchObject({
+          status: 409,
+          value: { code: "STORE_NOT_READY", missing: ["SELLER"] },
+        });
+      } finally {
+        env.STRIPE_SECRET_KEY = testKey;
+      }
+      expect((await order()).error).toBeNull();
+    },
+  );
 
   test("a store collects on its merchant's account, with Rechop's fee", async () => {
     const { cookie, organizationId } = await merchant();

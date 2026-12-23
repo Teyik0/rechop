@@ -1,3 +1,4 @@
+import { sellerEmail } from "@rechop/server/modules/seller/helpers/email";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 
 import { Page } from "../../../../components/page";
@@ -10,12 +11,13 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const rates = (async () => {
-      const [stores, discounts] = await Promise.all([
+      const [stores, discounts, seller] = await Promise.all([
         api.stores.get.live({ headers: { cookie } }),
         api.discounts.get.live({
           headers: { cookie },
           query: LIVE_FREE_SHIPPING,
         }),
+        api.seller.get({ headers: { cookie } }),
       ]);
       if (stores.error) {
         throw stores.error;
@@ -23,7 +25,14 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
       if (discounts.error) {
         throw discounts.error;
       }
-      return { discounts: discounts.data, stores: stores.data };
+      if (seller.error && seller.error.status !== 404) {
+        throw seller.error;
+      }
+      return {
+        businessEmail: sellerEmail(seller.data),
+        discounts: discounts.data,
+        stores: stores.data,
+      };
     })();
     return defer({ rates });
   })
@@ -31,7 +40,7 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
   .page(({ rates }) => (
     <Page parents={[{ label: "Settings", to: "/settings" }]} title="Shipping">
       <Await fallback={<ListSkeleton />} resolve={rates}>
-        {() => <ShippingRates />}
+        {({ businessEmail }) => <ShippingRates businessEmail={businessEmail} />}
       </Await>
     </Page>
   ));

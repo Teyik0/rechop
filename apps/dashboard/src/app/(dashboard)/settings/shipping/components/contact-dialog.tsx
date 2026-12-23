@@ -79,6 +79,8 @@ function ContactForm({
         <DialogDescription>
           Order emails leave from noreply@rechop.app. This is where your
           customers’ replies go, and it shows at the bottom of each order email.
+          Without one, they go to the email of your business on Settings ›
+          Legal.
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>

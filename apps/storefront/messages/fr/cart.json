@@ -83,6 +83,7 @@
   "cart_error_price_changed": "Un prix vient de changer. Vérifiez votre panier.",
   "cart_error_quantity_too_large": "Une ligne ne peut pas dépasser 10 000 articles.",
   "cart_error_stripe_unavailable": "Le paiement est momentanément indisponible. Réessayez.",
+  "cart_error_store_not_ready": "Cette boutique n’accepte pas encore de commandes.",
   "cart_error_payments_not_ready": "Cette boutique n'accepte pas encore les paiements.",
   "cart_error_checkout_in_progress": "Un paiement est déjà en cours pour ce panier. Terminez-le, ou réessayez dans un instant.",
   "cart_error_variant_not_available": "Cet article n’est plus disponible.",

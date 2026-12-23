@@ -89,12 +89,20 @@ function FreeShipping({
   );
 }
 
+const replyAddress = (contactEmail: string | null, business: string | null) =>
+  contactEmail ??
+  (business
+    ? `${business}, the email of your business on Settings › Legal.`
+    : "None: a customer who replies to an order email reaches nobody.");
+
 function StoreRates({
   alone,
+  businessEmail,
   discounts,
   store,
 }: {
   alone: boolean;
+  businessEmail: string | null;
   discounts: DiscountModel.discountRow[];
   store: Store;
 }) {
@@ -158,8 +166,7 @@ function StoreRates({
         <p className="grid min-w-0 flex-1 gap-0.5 text-sm">
           <span className="font-medium">Reply address</span>
           <span className="text-muted-foreground text-pretty wrap-anywhere">
-            {store.contactEmail ??
-              "None: a customer who replies to an order email reaches nobody."}
+            {replyAddress(store.contactEmail, businessEmail)}
           </span>
         </p>
         <ContactDialog
@@ -187,7 +194,11 @@ function StoreRates({
   );
 }
 
-export function ShippingRates() {
+export function ShippingRates({
+  businessEmail,
+}: {
+  businessEmail: string | null;
+}) {
   const { data: stores = [] } = useQuery(api.stores.get.live());
   const { data: discounts = [] } = useQuery(
     api.discounts.get.live({ query: LIVE_FREE_SHIPPING }),
@@ -203,6 +214,7 @@ export function ShippingRates() {
         {stores.map((store) => (
           <StoreRates
             alone={stores.length === 1}
+            businessEmail={businessEmail}
             discounts={discounts}
             key={store.id}
             store={store}

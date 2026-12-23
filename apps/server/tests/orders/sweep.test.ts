@@ -8,6 +8,8 @@ import {
   rereadPayments,
   sweepOrders,
 } from "@rechop/server/modules/orders/sweep";
+import { sellerRouter } from "@rechop/server/modules/seller";
+import { DEMO_SIREN } from "@rechop/server/modules/seller/constants";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { eq, inArray } from "drizzle-orm";
 
@@ -15,11 +17,13 @@ import {
   fulfillmentTable,
   orderTable,
   paymentAccountTable,
+  sellerTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { sentEmails, unreachable } from "../utils/auth-services";
 import { foreignProduct } from "../utils/foreign";
 import {
+  business,
   createMember,
   createMerchantOrder,
   createSessionCookie,
@@ -222,6 +226,69 @@ describe("Order sweep", () => {
         to: email,
       });
       expect(sent?.html).toContain("mailto:bonjour@boutique.example");
+    },
+  );
+
+  test.serial(
+    "replies go to the store's address, else to its real business, else nowhere",
+    async () => {
+      const confirmation = async (sells: {
+        by?: "BUSINESS" | "DEMO";
+        repliesTo?: string;
+      }) => {
+        const merchant = await foreignProduct();
+        const { organizationId, variantId } = merchant;
+        const headers = { cookie: merchant.cookie };
+        if (sells.by) {
+          const { error } = await treaty(sellerRouter, { headers }).seller.put(
+            business,
+            { headers: { "x-version": 0 } },
+          );
+          expect(error).toBeNull();
+        }
+        if (sells.by === "DEMO") {
+          await testDb.db
+            .update(sellerTable)
+            .set({ siren: DEMO_SIREN })
+            .where(eq(sellerTable.organizationId, organizationId));
+        }
+        if (sells.repliesTo) {
+          const own = treaty(storeRouter, { headers });
+          const [store] = (await own.stores.get()).data ?? [];
+          expectDefined(store);
+          const { error } = await own
+            .stores({ storeId: store.id })
+            .patch(
+              { contactEmail: sells.repliesTo },
+              { headers: { "x-version": store.version } },
+            );
+          expect(error).toBeNull();
+        }
+        const order = await createMerchantOrder(testDb, {
+          organizationId,
+          userId: await createTestUser(testDb),
+          variantId,
+        });
+        await payOrder(order);
+        const [sent] = confirmationsOf(order.id);
+        expectDefined(sent);
+        return sent;
+      };
+
+      const own = "bonjour@boutique.example";
+      const store = await confirmation({ by: "BUSINESS", repliesTo: own });
+      expect(store.reply_to).toBe(own);
+      const fallback = await confirmation({ by: "BUSINESS" });
+      expect(fallback.reply_to).toBe(business.email);
+      expect(fallback.html).toContain(`mailto:${business.email}`);
+      const nobody = [
+        await confirmation({}),
+        await confirmation({ by: "DEMO" }),
+      ];
+      for (const { html, reply_to } of nobody) {
+        expect(reply_to).toBeUndefined();
+        expect(html).not.toContain("mailto:");
+      }
     },
   );
 
