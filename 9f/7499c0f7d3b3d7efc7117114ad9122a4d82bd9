@@ -1,0 +1,39 @@
+apps/dashboard/package.json
+  s_cd814a5ebdb305::t_d5bcd9d318c91b 9
+apps/dashboard/src/app/(dashboard)/settings/components/organization-chat-form.ts
+  s_cd814a5ebdb305::t_b740d9f8480e73 1-12
+apps/dashboard/src/app/(dashboard)/settings/components/organization-name-card.tsx
+  s_cd814a5ebdb305::t_f4478bc9d60f7c 1-85
+apps/dashboard/src/app/(dashboard)/settings/page.tsx
+  s_cd814a5ebdb305::t_65edd80bd7e7dd 8,14-22,24,29,34,36,39,42-53,64-65
+apps/dashboard/tests/organization-form.eval.ts
+  s_cd814a5ebdb305::t_983b27060ca0e2 1-61
+apps/server/src/modules/mcp/instructions.ts
+  s_cd814a5ebdb305::t_34491d05851636 9
+apps/server/src/modules/organizations/errors.ts
+  s_cd814a5ebdb305::t_e9968f2608dbdb 18-24
+apps/server/src/modules/organizations/index.ts
+  s_cd814a5ebdb305::t_2a37c9f093c1a0 35-48
+apps/server/src/modules/organizations/model.ts
+  s_cd814a5ebdb305::t_2c2216faf0b43a 6,108-118
+apps/server/src/modules/organizations/service.ts
+  s_cd814a5ebdb305::t_76718faa349a35 26,94-108
+apps/server/tests/team.test.ts
+  s_cd814a5ebdb305::t_117b0adeaf3b60 17,19,218-268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f7499c0f7d3b3d7efc7117114ad9122a4d82bd9",
+  "prompts": {},
+  "sessions": {
+    "s_cd814a5ebdb305": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "922d3516-3084-4076-aed3-b601f9d82f6e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
