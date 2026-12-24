@@ -154,12 +154,12 @@ export function OrderView({ initial }: { initial: Order }) {
       {order.withdrawals.length ? (
         <OrderWithdrawals
           onChange={(changed) =>
-            setOrder({
-              ...order,
-              withdrawals: order.withdrawals.map((withdrawal) =>
+            setOrder((current) => ({
+              ...current,
+              withdrawals: current.withdrawals.map((withdrawal) =>
                 withdrawal.id === changed.id ? changed : withdrawal,
               ),
-            })
+            }))
           }
           order={order}
         />

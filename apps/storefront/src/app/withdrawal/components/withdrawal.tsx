@@ -151,7 +151,7 @@ function WithdrawalForm({
               label={m.withdrawal_items()}
             >
               <textarea
-                aria-describedby={`${itemsId}-hint`}
+                aria-describedby={`${itemsId}-notes`}
                 aria-invalid={invalid}
                 className={`${input} aria-invalid:border-ember focus-visible:border-ink h-auto w-full py-2.5 outline-none`}
                 id={itemsId}

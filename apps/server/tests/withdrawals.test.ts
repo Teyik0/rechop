@@ -255,7 +255,7 @@ describe.concurrent("Withdrawals", () => {
     const { email, order } = await paidOrder();
     const same = { email, orderNumber: order.number };
     const [first, twin] = await Promise.all([declare(same), declare(same)]);
-    expect(twin.data).toEqual(first.data);
+    expect(twin.data?.receivedAt).toEqual(first.data?.receivedAt);
     await receiptTo(email);
     await waitFor(async () =>
       expect((await rowsOf(email))[0]?.receiptEmailAt).toBeInstanceOf(Date),

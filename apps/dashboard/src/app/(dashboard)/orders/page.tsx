@@ -354,7 +354,10 @@ function OrdersView({
 }
 
 function StepTabs({ facets, state: [current, update] }: OrdersState) {
-  const all = countOf(facets, shownStatuses({ q: current.q }) ?? STATUSES);
+  const all = countOf(
+    facets,
+    shownStatuses({ ...current, status: undefined }) ?? STATUSES,
+  );
   return (
     <ToggleGroup
       aria-label="Step"

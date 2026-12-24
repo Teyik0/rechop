@@ -25,20 +25,18 @@ export function FormField({
   invalid: boolean;
   label: ReactNode;
 }) {
-  const [error] = errors;
+  const error = invalid && errors[0]?.message;
   return (
     <div className={`grid content-start gap-1.5 ${className}`}>
       <label className="text-label uppercase" htmlFor={htmlFor}>
         {label}
       </label>
       {children}
-      {hint ? (
-        <p className="text-mute text-[13px]" id={`${htmlFor}-hint`}>
-          {hint}
-        </p>
-      ) : null}
-      {invalid && error?.message ? (
-        <p className="text-ember text-[13px]">{error.message}</p>
+      {hint || error ? (
+        <div className="grid gap-1.5 text-[13px]" id={`${htmlFor}-notes`}>
+          {hint ? <p className="text-mute">{hint}</p> : null}
+          {error ? <p className="text-ember">{error}</p> : null}
+        </div>
       ) : null}
     </div>
   );
@@ -63,7 +61,7 @@ function TextField({
       label={label}
     >
       <Input
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-describedby={hint || invalid ? `${id}-notes` : undefined}
         aria-invalid={invalid}
         id={id}
         name={field.name}

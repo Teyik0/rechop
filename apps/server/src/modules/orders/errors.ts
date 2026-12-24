@@ -226,7 +226,7 @@ export class OrderEmailNotSent extends HTTPError.id(
   "Service Unavailable",
 ) {
   override readonly detail =
-    "An email of this order could not be sent: retry later, or write to the customer at the email on the order";
+    "An email of this order could not be sent: retry later, or write to the customer at the email on the order, or on the withdrawal for its receipt";
 }
 
 export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {
