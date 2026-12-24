@@ -3,6 +3,7 @@ import type { UnwrapSchema } from "elysia";
 import { localeCode } from "../locales/model";
 import { currency } from "../price-lists/model";
 import { t } from "../shared";
+import { MAX_STORE_NAME } from "../stores/constants";
 import { handle, storeName, storeResult } from "../stores/model";
 import { API_KEY_MAX_DAYS } from "./constants";
 
@@ -103,5 +104,16 @@ export const opened = t.ObjectClosed({
   store: storeResult,
 });
 export type opened = UnwrapSchema<typeof opened>;
+
+const CONTROLS = "\\u0000-\\u001f\\u2028\\u2029";
+
+export const renameBody = t.ObjectClosed({
+  name: t.String({
+    pattern: `^[^${CONTROLS}]*[^\\s${CONTROLS}][^${CONTROLS}]*$`,
+    maxLength: MAX_STORE_NAME,
+    error: `Enter a name, up to ${MAX_STORE_NAME} characters.`,
+  }),
+});
+export type renameBody = UnwrapSchema<typeof renameBody>;
 
 export const handleParams = t.Object({ handle });

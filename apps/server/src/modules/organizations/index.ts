@@ -32,6 +32,20 @@ export const organizationRouter = new Elysia({
     async ({ body, request, user }) =>
       await organizationService.open({ ...body, request, user }),
   )
+  .patch(
+    "/",
+    {
+      member: "session",
+      body: OrganizationModel.renameBody,
+      response: { 200: OrganizationModel.renameBody },
+      detail: {
+        description:
+          "Owners only. Rename the organization, the team behind the stores: its stores keep their own names.",
+      },
+    },
+    async ({ body, organizationId, role }) =>
+      await organizationService.rename({ organizationId, role }, body),
+  )
   .get(
     "/handles/:handle",
     {
