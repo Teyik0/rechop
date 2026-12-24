@@ -245,11 +245,6 @@ export const publicQuery = t.ObjectClosed({
   ),
 });
 export type publicQuery = UnwrapSchema<typeof publicQuery>;
-export const commentsQuery = t.ObjectClosed({
-  skip,
-  take: take(15, 50),
-});
-export type commentsQuery = UnwrapSchema<typeof commentsQuery>;
 export const picksQuery = t.ObjectClosed({
   locale: localeCode,
   cursor: t.Optional(
@@ -1279,19 +1274,6 @@ export const publicProductResult = t.Union([
   publicBundleResult,
 ]);
 export type publicProductResult = UnwrapSchema<typeof publicProductResult>;
-
-export const commentsResult = t.ObjectClosed({
-  comments: t.ArrayUnbounded(
-    t.ObjectClosed({
-      id: t.String(),
-      text: t.String(),
-      createdAt: t.Date(),
-      user: t.Nullable(t.ObjectClosed({ name: t.Nullable(t.String()) })),
-    }),
-  ),
-  total: t.Integer(),
-});
-export type commentsResult = UnwrapSchema<typeof commentsResult>;
 
 export const subError = t.Object({
   code: t.Union([

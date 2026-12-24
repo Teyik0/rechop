@@ -40,6 +40,23 @@ export const accountRouter = new Elysia({
     },
   )
   .get(
+    "/export",
+    {
+      access: "login",
+      response: { 200: AccountModel.exported },
+      detail: {
+        description:
+          "Everything held on the signed-in customer, for every merchant, as a JSON file.",
+      },
+    },
+    async ({ set, user }) => {
+      set.headers["cache-control"] = "private, no-store";
+      set.headers["content-disposition"] =
+        'attachment; filename="account-data.json"';
+      return await accountService.export(user.id);
+    },
+  )
+  .get(
     "/apps",
     {
       access: "login",

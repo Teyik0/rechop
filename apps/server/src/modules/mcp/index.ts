@@ -24,6 +24,7 @@ import {
   toolDefinition,
   toServerSentEventsResponse,
 } from "@tanstack/ai";
+import type { ModelMessage, UIMessage } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
 import { and, eq, getTableColumns, lt } from "drizzle-orm";
@@ -34,7 +35,7 @@ import { log } from "evlog";
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
 import { t } from "../shared";
 import { MAX_CHAT_BYTES, MAX_CHAT_TURNS } from "./constants";
-import { ChatLimitReached, ChatTooLong } from "./errors";
+import { ChatHoldsBuyers, ChatLimitReached, ChatTooLong } from "./errors";
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,
@@ -68,7 +69,9 @@ const withHeartbeat = (response: Response) => {
 };
 
 export const chatAgent = (api: AnyElysia) => {
-  const tools = routeTools(api, "admin");
+  const tools = routeTools(api, "admin").filter(
+    ({ returnsBuyer }) => !returnsBuyer,
+  );
 
   return ({
     apiKey,
@@ -120,6 +123,22 @@ export const chatAgent = (api: AnyElysia) => {
       }).server(async () => ({ rendered: true })),
     ],
   });
+};
+
+const readsBuyers = (api: AnyElysia) => {
+  const withheld = new Set(
+    routeTools(api, "admin")
+      .filter(({ returnsBuyer }) => returnsBuyer)
+      .map(({ name }) => name),
+  );
+  return (messages: (ModelMessage | UIMessage)[]) =>
+    messages
+      .flatMap((message) =>
+        "parts" in message
+          ? message.parts.map((part) => part.type === "tool-call" && part.name)
+          : (message.toolCalls ?? []).map((call) => call.function.name),
+      )
+      .some((name) => name && withheld.has(name));
 };
 
 const limitChat = async (organizationId: string) => {
@@ -305,6 +324,7 @@ const resourceMetadata = async (
 
 export const aiRouter = (api: AnyElysia) => {
   const agent = chatAgent(api);
+  const holdsBuyers = readsBuyers(api);
   const fetchMcp = protectedMcp(api, "admin");
   const fetchShopMcp = protectedMcp(api, "shop");
 
@@ -359,6 +379,9 @@ export const aiRouter = (api: AnyElysia) => {
             code: "INVALID_CHAT_RUN",
             detail: String(error),
           });
+        }
+        if (holdsBuyers(run.messages)) {
+          return new ChatHoldsBuyers();
         }
         if (!env.AI_API_KEY) {
           return problem(503, {

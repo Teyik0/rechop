@@ -287,29 +287,6 @@ const storefrontRouter = new Elysia({
     },
   )
   .get(
-    "/:storeId/products/:id/comments",
-    {
-      liveStore: true,
-      params: productParams,
-      query: ProductModel.commentsQuery,
-      response: { 200: ProductModel.commentsResult },
-      mcp: {
-        name: "list_product_comments",
-        audience: ["shop"],
-        description:
-          "List customer comments on a product. Use an id from list_products.",
-      },
-    },
-    async ({ params: { id }, query, shop }) =>
-      await productService.getComments({
-        id,
-        ...query,
-        ...PUBLISHED,
-        shelf: shop,
-        organizationId: shop.organizationId,
-      }),
-  )
-  .get(
     "/:storeId/categories",
     {
       storeLocale: true,

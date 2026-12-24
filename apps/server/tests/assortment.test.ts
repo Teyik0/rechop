@@ -444,7 +444,7 @@ describe.concurrent("Store assortment", () => {
     });
   });
 
-  test("hides the comments and the picks of what a store does not sell", async () => {
+  test("hides the picks of what a store does not sell", async () => {
     const [store, salt, pepper] = await Promise.all([
       openShop(),
       createProduct(),
@@ -486,12 +486,9 @@ describe.concurrent("Store assortment", () => {
     expectDefined(optionId);
     const picks = () =>
       store.shop.products({ id: sold.id }).picks({ optionId }).get(query);
-    const comments = (id: string) =>
-      store.shop.products({ id }).comments.get({ query: {} });
     expect((await picks()).data?.picks.map((pick) => pick.variantId)).toEqual([
       salt.variant.id,
     ]);
-    expect((await comments(pepper.id)).status).toBe(200);
 
     const { data: trimmed } = await stores({ storeId: store.id }).patch(
       {
@@ -501,7 +498,6 @@ describe.concurrent("Store assortment", () => {
     );
     expectDefined(trimmed);
     expect(await pageStatus(store, pepper.id)).toBe(200);
-    expect((await comments(pepper.id)).status).toBe(200);
 
     await stores({ storeId: store.id }).patch(
       {
@@ -510,9 +506,7 @@ describe.concurrent("Store assortment", () => {
       { headers: { "x-version": trimmed.version } },
     );
     expect((await picks()).status).toBe(404);
-    expect((await comments(sold.id)).status).toBe(404);
     expect(await pageStatus(store, pepper.id)).toBe(404);
-    expect((await comments(pepper.id)).status).toBe(404);
     expect(await pageStatus(store, salt.id)).toBe(200);
   });
 

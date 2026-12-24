@@ -126,6 +126,11 @@ export class CheckoutInProgress extends HTTPError.id(
     "Another checkout of this customer in this store is open or being paid: pay it, or start again once it closes";
 }
 
+export class BuyerGone extends HTTPError.id("BUYER_GONE", "Conflict") {
+  override readonly detail =
+    "The account of this customer was deleted: nothing was ordered";
+}
+
 export class StripeUnavailable extends HTTPError.id(
   "STRIPE_UNAVAILABLE",
   "Service Unavailable",

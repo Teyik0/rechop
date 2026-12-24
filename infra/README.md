@@ -107,7 +107,18 @@ cd apps/server && DATABASE_URL=$RESTORE_URL APP_DATABASE_PASSWORD=$(openssl rand
 
 Then delete everything: `pg_ctl -D /tmp/restore -m immediate stop; rm -r /tmp/restore <copy>.dump.age`.
 
-After a real loss, give `RESTORE_URL` a new empty database of the Neon project, owned by `neondb_owner`, through its direct address (without `-pooler`). Check it, point the two `database_name=neondb` of `production.yaml` and `backup.yaml` at it, and run the "Production" workflow. What was written after the copy is lost: compare the orders with Stripe.
+After a real loss, give `RESTORE_URL` a new empty database of the Neon project, owned by `neondb_owner`, through its direct address (without `-pooler`), and check it. The accounts their owners deleted after the copy are back in it, sessions included: delete them again before any visitor reaches it.
+
+1. Bring it to the schema of `main`, whose triggers finish each deletion: `cd apps/server && DATABASE_URL=$RESTORE_URL bun run db:migrate`.
+2. List the deletions in Axiom, from an hour before the date of the copy, which is that of its upload and not of what it holds: `['rechop-logs'] | where action == "account_deleted" and environment == "production" | project _time, userId`. Each one is logged with the id of the account, never its email, just before it commits. The journal of the server holds the same lines, for the seconds Axiom may miss: `journalctl -o cat --since <date> | grep account_deleted | grep '"environment":"production"'`.
+3. One statement per id, on `RESTORE_URL`: `DELETE FROM "user" WHERE id = '<userId>';`. The database does the rest, as it did the first time: sessions, passkeys and carts go, paid orders stay, orders never paid lose their buyer, those still awaiting their payment once they expire. Running it twice changes nothing. If one is refused because the account was then the only owner of a merchant, name the owner of today first.
+4. Only then point the two `database_name=neondb` of `production.yaml` and `backup.yaml` at it, and run the "Production" workflow, which puts it in service.
+
+5. Once it serves, the API settles the expired orders of the copy with Stripe, and a deleted account's then lose their buyer. This must end up empty; restart the API if Stripe did not answer the first time: `SELECT o.id FROM "Order" o JOIN "Customer" c ON c.id = o."customerId" WHERE c."userId" IS NULL AND o.status = 'PENDING';`.
+
+What was written after the copy is lost: compare the orders with Stripe.
+
+Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more than 28 days old: the ids of the first deletions after it may be gone. An older copy is only for reading.
 
 ### First installation
 

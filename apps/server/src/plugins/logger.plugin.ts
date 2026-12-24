@@ -30,6 +30,7 @@ const integration = defineFrameworkIntegration<Request>({
 });
 
 const REFUSED_UNREAD = new Set([413, 429]);
+const UNLOGGED_BODY = /^\/chat\/*$/u;
 
 const requests = new WeakMap<Request, FrameworkRequestHandle>();
 
@@ -71,26 +72,31 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
       },
     );
   })
-  .onAfterResponse("global", ({ body, defer, request, responseValue, set }) => {
-    const handle = requests.get(request);
-    if (!handle) {
-      return;
-    }
-    const { status } = responseValue instanceof Response ? responseValue : set;
-    const sent = Number(status ?? 200);
-    const code = request.signal.aborted && sent < 500 ? 499 : sent;
+  .onAfterResponse(
+    "global",
+    ({ body, defer, path, request, responseValue, set }) => {
+      const handle = requests.get(request);
+      if (!handle) {
+        return;
+      }
+      const { status } =
+        responseValue instanceof Response ? responseValue : set;
+      const sent = Number(status ?? 200);
+      const code = request.signal.aborted && sent < 500 ? 499 : sent;
 
-    if (
-      (code >= 400 && !REFUSED_UNREAD.has(code)) ||
-      env.NODE_ENV === "development"
-    ) {
-      handle.logger.set({ body });
-    }
-    if (code >= 400) {
-      handle.logger.setLevel(code >= 500 ? "error" : "warn");
-    }
-    // Deferred so that route afterResponse hooks can still write to the log
-    defer(async () => {
-      await handle.finish({ status: code });
-    });
-  });
+      if (
+        !UNLOGGED_BODY.test(path) &&
+        ((code >= 400 && !REFUSED_UNREAD.has(code)) ||
+          env.NODE_ENV === "development")
+      ) {
+        handle.logger.set({ body });
+      }
+      if (code >= 400) {
+        handle.logger.setLevel(code >= 500 ? "error" : "warn");
+      }
+      // Deferred so that route afterResponse hooks can still write to the log
+      defer(async () => {
+        await handle.finish({ status: code });
+      });
+    },
+  );
