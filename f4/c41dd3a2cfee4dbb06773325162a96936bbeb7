@@ -1,0 +1,41 @@
+AGENTS.md
+  s_c169e335add730::t_1018f544c2a40d 16,19
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_c169e335add730::t_232c4e9e7f0c7b 486
+apps/server/src/modules/carts/helpers/queries.ts
+  s_c169e335add730::t_2bfee4552acfc8 383-386
+apps/server/src/modules/locations/helpers/pickup.ts
+  s_c169e335add730::t_8a4e53b186739e 29
+apps/server/src/modules/locations/helpers/queries.ts
+  s_c169e335add730::t_42c2168e24d3a2 47,55,133,137
+apps/server/src/modules/orders/helpers/cart.ts
+  s_c169e335add730::t_dd2a68ecc09974 571,573,576,583-584,659
+apps/server/src/modules/orders/helpers/delivery.ts
+  s_c169e335add730::t_efbcf8b50bb117 80-85,96
+apps/server/tests/orders/pickup.test.ts
+  s_c169e335add730::t_55392782a0cdc9 3,5,12,19-20,43-46,507-580
+apps/server/tests/tear/pickup.tear.ts
+  s_c169e335add730::t_185df969f01998 7-14,116
+apps/storefront/src/app/cart/components/summary.tsx
+  s_c169e335add730::t_7e69f701784888 27-30,42
+apps/storefront/src/app/checkout/components/checkout.tsx
+  s_c169e335add730::t_2e835080e8960b 17,54-55,73-75,80-81,83-87,91-92,159-164,180,192,195-197,238-286
+packages/emails/src/order-ready.tsx
+  s_c169e335add730::t_bcba0182596887 65-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4c41dd3a2cfee4dbb06773325162a96936bbeb7",
+  "prompts": {},
+  "sessions": {
+    "s_c169e335add730": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb43bf0a-fe43-412a-ad29-8aa248778d24",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
