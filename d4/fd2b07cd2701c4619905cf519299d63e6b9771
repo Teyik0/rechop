@@ -1,0 +1,27 @@
+apps/server/src/modules/orders/service.ts
+  s_9d9ecdbdd59000::t_d1426bb25f7ee1 723,736-746,748-749
+  s_9d9ecdbdd59000::t_841c2bba4cf786 137
+apps/server/src/modules/orders/helpers/unsent.ts
+  s_9d9ecdbdd59000::t_d1426bb25f7ee1 81,84
+  s_9d9ecdbdd59000::t_88a12ab4710edd 85
+apps/server/src/modules/payments/helpers/events.ts
+  s_9d9ecdbdd59000::t_d1426bb25f7ee1 65
+AGENTS.md
+  s_9d9ecdbdd59000::t_d1426bb25f7ee1 20,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4fd2b07cd2701c4619905cf519299d63e6b9771",
+  "prompts": {},
+  "sessions": {
+    "s_9d9ecdbdd59000": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f6af8432-6099-4494-b47c-c037bbcae17c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
