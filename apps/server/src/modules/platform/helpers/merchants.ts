@@ -10,6 +10,7 @@ import {
 } from "../../../../drizzle/schema";
 import { paidStatus, sinceShopDay } from "../../orders/helpers/queries";
 import { everPaid, keptAmount, perCurrency } from "../../orders/helpers/sales";
+import { isInvented } from "../../seller/helpers/queries";
 import { SALES_DAYS } from "../constants";
 import type * as PlatformModel from "../model";
 
@@ -32,7 +33,7 @@ export async function readMerchants(organizationId?: string) {
       PRODUCT: row.hasProduct,
       PRICE: row.priced,
       SHIPPING: row.ships,
-      SELLER: row.identified,
+      SELLER: row.vatExempt && !isInvented(row.siren),
       PAYMENTS: row.paymentStatus === "ACTIVE",
       SITE: row.hasSite,
     };

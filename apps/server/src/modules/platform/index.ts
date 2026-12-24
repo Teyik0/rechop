@@ -11,7 +11,6 @@ export const platformRouter = new Elysia({
   normalize: false,
   name: "platform",
   prefix: "/platform",
-  detail: { hide: true },
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
@@ -20,6 +19,7 @@ export const platformRouter = new Elysia({
     "/merchants",
     {
       platform: true,
+      detail: { hide: true },
       response: { 200: t.ArrayUnbounded(PlatformModel.merchant) },
     },
     async () => await platformService.merchants(),
@@ -28,6 +28,7 @@ export const platformRouter = new Elysia({
     "/merchants/:id",
     {
       platform: true,
+      detail: { hide: true },
       params: PlatformModel.idParams,
       response: { 200: PlatformModel.merchantSheet },
     },

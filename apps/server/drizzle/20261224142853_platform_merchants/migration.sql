@@ -1,7 +1,7 @@
 -- Every merchant with its setup and its totals, across all of them: no buyer, no order, no product leaves this function.
 CREATE FUNCTION platform_merchants(since timestamptz, merchant text) RETURNS TABLE (
   "id" text, "name" text, "createdAt" timestamptz, "ownerName" text, "ownerEmail" text, "stores" int,
-  "hasProduct" boolean, "priced" boolean, "ships" boolean, "identified" boolean, "hasSite" boolean,
+  "hasProduct" boolean, "priced" boolean, "ships" boolean, "vatExempt" boolean, "siren" text, "hasSite" boolean,
   "paymentStatus" "PaymentAccountStatus", "paymentDueBy" timestamptz, "stripeAccountId" text,
   "firstSaleAt" timestamptz, "lastSaleAt" timestamptz, "sales" json
 )
@@ -10,14 +10,8 @@ CREATE FUNCTION platform_merchants(since timestamptz, merchant text) RETURNS TAB
     SELECT o."id", o."name", o."createdAt", owner."name", owner."email",
       (SELECT count(*)::int FROM "Store" WHERE "organizationId" = o."id"),
       EXISTS (SELECT 1 FROM "Product" WHERE "organizationId" = o."id"),
-      EXISTS (
-        SELECT 1 FROM "Store" JOIN "PriceListListing" ON "PriceListListing"."priceListId" = "Store"."priceListId"
-        WHERE "Store"."organizationId" = o."id"
-      ),
-      EXISTS (SELECT 1 FROM "ShippingRate" WHERE "organizationId" = o."id"),
-      EXISTS (SELECT 1 FROM "Seller" WHERE "organizationId" = o."id" AND "vatExempt"),
-      EXISTS (SELECT 1 FROM "StoreDomain" WHERE "organizationId" = o."id")
-        OR EXISTS (SELECT 1 FROM "StoreSite" WHERE "organizationId" = o."id" AND "verifiedAt" IS NOT NULL),
+      coalesce(best."priced", false), coalesce(best."ships", false),
+      coalesce(seller."vatExempt", false), seller."siren", coalesce(best."hasSite", false),
       account."status", account."dueBy", account."stripeAccountId",
       sold."first", sold."last", coalesce(sold."sales", '[]'::json)
     FROM "organization" o
@@ -26,6 +20,22 @@ CREATE FUNCTION platform_merchants(since timestamptz, merchant text) RETURNS TAB
       WHERE "member"."organizationId" = o."id" AND "member"."role" = 'owner'
       ORDER BY "member"."createdAt", "member"."id" LIMIT 1
     ) owner ON true
+    -- The store closest to selling: a price, a rate and a site only add up in one same store.
+    LEFT JOIN LATERAL (
+      SELECT * FROM (SELECT EXISTS (
+          SELECT 1 FROM "PriceListListing" listing JOIN "Product" product ON product."id" = listing."productId"
+          WHERE listing."priceListId" = store."priceListId" AND product."status" = 'PUBLISHED'
+            AND (store."assortment" = 'SELECTED') = EXISTS (
+              SELECT 1 FROM "StoreProduct" WHERE "storeId" = store."id" AND "productId" = product."id"
+            )
+        ) AS "priced",
+        EXISTS (SELECT 1 FROM "ShippingRate" WHERE "storeId" = store."id") AS "ships",
+        EXISTS (SELECT 1 FROM "StoreDomain" WHERE "storeId" = store."id")
+          OR EXISTS (SELECT 1 FROM "StoreSite" WHERE "storeId" = store."id" AND "verifiedAt" IS NOT NULL) AS "hasSite"
+      FROM "Store" store WHERE store."organizationId" = o."id") stores
+      ORDER BY "priced"::int + "ships"::int + "hasSite"::int DESC, "priced" DESC, "ships" DESC LIMIT 1
+    ) best ON true
+    LEFT JOIN "Seller" seller ON seller."organizationId" = o."id"
     LEFT JOIN "PaymentAccount" account ON account."organizationId" = o."id"
     LEFT JOIN (
       SELECT "organizationId", min("first") AS "first", max("last") AS "last",

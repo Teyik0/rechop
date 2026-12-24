@@ -123,7 +123,8 @@ export async function platformMerchants(
     hasProduct: boolean;
     priced: boolean;
     ships: boolean;
-    identified: boolean;
+    vatExempt: boolean;
+    siren: string | null;
     hasSite: boolean;
     paymentStatus: status | null;
     paymentDueBy: Date | null;

@@ -146,13 +146,13 @@ async function addTeam(tx: Tx, merchant: Merchant, emailDomain: string) {
   const organizationId = crypto.randomUUID();
   const ownerId = crypto.randomUUID();
   const people = [
-    { id: ownerId, name: owner, email: `owner@${handle}.${emailDomain}` },
+    { id: ownerId, name: owner, email: `${handle}.owner@${emailDomain}` },
     ...(teammate
       ? [
           {
             id: crypto.randomUUID(),
             name: teammate,
-            email: `team@${handle}.${emailDomain}`,
+            email: `${handle}.team@${emailDomain}`,
           },
         ]
       : []),
@@ -371,7 +371,7 @@ async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
         postalCode: "69001",
         city: "Lyon",
       },
-      email: `contact@${handle}.${emailDomain}`,
+      email: `${handle}.contact@${emailDomain}`,
       phone: "+33400000000",
       publisher: owner,
       mediator: {

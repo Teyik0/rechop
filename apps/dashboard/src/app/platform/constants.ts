@@ -12,12 +12,12 @@ export const STEPS: Record<
   PRICE: {
     short: "Price",
     title: "Price it in a store",
-    hint: "What it costs, in the store’s currency.",
+    hint: "A published product, in the store’s currency.",
   },
   SHIPPING: {
     short: "Shipping",
     title: "Add a shipping rate",
-    hint: "One flat rate per country.",
+    hint: "One flat rate per country, in that store.",
   },
   SELLER: {
     short: "Legal",
@@ -32,7 +32,7 @@ export const STEPS: Record<
   SITE: {
     short: "Site",
     title: "Connect a site",
-    hint: "An address where customers can order.",
+    hint: "An address where that store’s customers can order.",
   },
 };
 

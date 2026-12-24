@@ -6,12 +6,16 @@ import { organizationRouter } from "@rechop/server/modules/organizations";
 import { platformRouter } from "@rechop/server/modules/platform";
 import { sellerRouter } from "@rechop/server/modules/seller";
 import { delegatedUsers } from "@rechop/server/plugins/auth.plugin";
+import { openApiConfig } from "@rechop/server/plugins/openapi.plugin";
 import { eq } from "drizzle-orm";
+import { Elysia } from "elysia";
 
 import {
   orderTable,
   paymentAccountTable,
   rateLimitTable,
+  shippingRateTable,
+  storeProductTable,
   userTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
@@ -164,6 +168,15 @@ describe.concurrent("who opens the platform", () => {
     );
   });
 
+  test("stays out of the public API document", async () => {
+    const docs = new Elysia().use(openApiConfig).use(platformRouter);
+    const response = await docs.handle(
+      new Request("http://localhost/openapi/json"),
+    );
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(await response.json())).not.toContain("/platform");
+  });
+
   test("answers 404 for a merchant that does not exist", async () => {
     const { error } = await platform.merchants({ id: "nobody" }).get();
     expect(error).toMatchObject({
@@ -260,6 +273,38 @@ describe.concurrent("what stops a merchant", () => {
       stores: [{ id: store.id, name: store.name, hosts: [host], sales }],
       stripeUrl: `https://dashboard.stripe.com/test/connect/accounts/acct_test_${organizationId}`,
     });
+  });
+});
+
+describe.concurrent("a merchant with two stores", () => {
+  test("is stopped until one same store has a published price, a rate and a site", async () => {
+    const opened = await merchant();
+    const { organizationId } = opened;
+    const priced = await opened.createStore();
+    const reachable = await opened.createStore();
+    const missing = async () => (await listed(organizationId)).missing;
+    await testDb.db
+      .delete(shippingRateTable)
+      .where(eq(shippingRateTable.storeId, priced.id));
+    await serveDomains(testDb, reachable.id, {
+      add: [`${randomLowerString(10)}.example.com`],
+    });
+
+    await opened.createProduct([{ storeId: priced.id, amount: 1000 }], "DRAFT");
+    expect(await missing()).toEqual(["PRICE", "SELLER", "PAYMENTS"]);
+    await opened.createProduct([{ storeId: priced.id, amount: 1000 }]);
+    expect(await missing()).toEqual(["PRICE", "SELLER", "PAYMENTS"]);
+
+    const { product } = await opened.createProduct([
+      { storeId: reachable.id, amount: 1000 },
+    ]);
+    expect(await missing()).toEqual(["SELLER", "PAYMENTS"]);
+    await testDb.db.insert(storeProductTable).values({
+      organizationId,
+      storeId: reachable.id,
+      productId: product.id,
+    });
+    expect(await missing()).toEqual(["PRICE", "SELLER", "PAYMENTS"]);
   });
 });
 
