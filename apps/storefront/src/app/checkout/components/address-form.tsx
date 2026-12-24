@@ -93,7 +93,6 @@ const legalLink =
 export function AddressForm({
   countries,
   country: shipped,
-  maxDays,
   name: fullName,
   onCountry,
   pricing,
@@ -104,14 +103,17 @@ export function AddressForm({
 }: {
   countries: country[];
   country: country;
-  maxDays?: number;
   name?: string;
   onCountry: (country: country) => void;
   pricing: boolean;
   saved: orderResult["shippingAddress"];
   storeId: string;
   termsId: string;
-  expected: { total: number; currency: orderResult["currency"] };
+  expected: {
+    total: number;
+    currency: orderResult["currency"];
+    maxDays?: number;
+  };
 }) {
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
   const [leaving, setLeaving] = useState(false);
@@ -277,7 +279,9 @@ export function AddressForm({
         {countries.length > 1
           ? null
           : `${m.checkout_delivery_only({ country: countryName(shipped) })} `}
-        {maxDays ? m.checkout_delivery_note({ days: maxDays }) : null}
+        {expected.maxDays
+          ? m.checkout_delivery_note({ days: expected.maxDays })
+          : null}
       </p>
       <form.AppField name="accepted">
         {(field) => (

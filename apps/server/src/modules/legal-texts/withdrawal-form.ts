@@ -1,6 +1,8 @@
 import type { Language } from "@rechop/emails/src/_components/brand";
 import type { PdfBlock } from "@rechop/server/lib/pdf";
 
+import type { publicSeller } from "../seller/model";
+
 interface Form {
   fields: string[];
   intro: string;
@@ -45,11 +47,23 @@ const FORMS: Record<Language, Form> = {
   },
 };
 
-export function withdrawalForm(language: Language, seller: string) {
+const contactOf = ({ address, email, legalName }: publicSeller) =>
+  [
+    legalName,
+    address.line1,
+    address.line2,
+    `${address.postalCode} ${address.city}`,
+    "France",
+    email,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+export function withdrawalForm(language: Language, seller: publicSeller) {
   const { fields, intro, notice, strike, title, to } = FORMS[language];
   const blocks: PdfBlock[] = [
     { kind: "paragraph", text: intro },
-    { kind: "paragraph", text: to(seller) },
+    { kind: "paragraph", text: to(contactOf(seller)) },
     { kind: "field", text: notice },
     ...fields.map((text) => ({ kind: "field" as const, text })),
     { kind: "paragraph", text: strike },

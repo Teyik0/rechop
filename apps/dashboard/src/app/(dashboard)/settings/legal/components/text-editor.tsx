@@ -59,7 +59,14 @@ export function TextEditor({
         { headers: { "x-version": published?.version ?? 0 } },
       );
       if (error) {
-        toastProblem(error.value);
+        toastProblem(
+          error.status === 409
+            ? {
+                detail:
+                  "Another version was published in the meantime. Copy your text, reload the page, then publish it again.",
+              }
+            : error.value,
+        );
         return;
       }
       toast.success(

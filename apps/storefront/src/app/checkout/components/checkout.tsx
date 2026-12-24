@@ -89,8 +89,11 @@ export function Checkout({
           <AddressForm
             countries={countries}
             country={picked}
-            expected={{ total: cart.totalAmount, currency: cart.currency }}
-            maxDays={cart.shipping?.maxDays}
+            expected={{
+              total: cart.totalAmount,
+              currency: cart.currency,
+              maxDays: cart.shipping?.maxDays,
+            }}
             name={name}
             onCountry={shipTo}
             pricing={pending}

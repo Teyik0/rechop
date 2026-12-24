@@ -80,7 +80,7 @@
   "cart_error_insufficient_stock": "Not enough stock for this quantity.",
   "cart_error_order_amount_too_large": "This cart exceeds the maximum order amount.",
   "cart_error_patch_rejected": "Your cart has changed. Reload the page.",
-  "cart_error_price_changed": "A price just changed. Please review your cart.",
+  "cart_error_price_changed": "A price or the delivery time just changed. Please review your cart.",
   "cart_error_quantity_too_large": "A line can’t exceed 10,000 items.",
   "cart_error_stripe_unavailable": "Payment is temporarily unavailable. Please try again.",
   "cart_error_store_not_ready": "This shop does not take orders yet.",

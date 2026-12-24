@@ -85,12 +85,12 @@ const open = async (
     const shopper = await shopperAt(signedIn, id);
     return {
       ...shopper,
-      pay: (country: StoreModel.country, expected?: number) =>
+      pay: (country: StoreModel.country, expected?: number, maxDays?: number) =>
         shopper.checkout.post(
           {
             shippingAddress: { ...shippingAddress, country },
             ...(expected !== undefined && {
-              expected: { total: expected, currency: sold },
+              expected: { total: expected, currency: sold, maxDays },
             }),
           },
           { query },
@@ -270,7 +270,7 @@ describe.concurrent("Shipping per store and country", () => {
     expect(back.data?.shipping?.country).toBe("BE");
   });
 
-  test("refuses the payment when the rate changed after the cart was read", async () => {
+  test("refuses the payment when the rate or a longer delivery changed after the cart was read", async () => {
     const shop = await open();
     const [{ variantId, name }, { cart, pay }] = await Promise.all([
       sell(shop.id, 1000),
@@ -281,10 +281,10 @@ describe.concurrent("Shipping per store and country", () => {
       { query },
     );
     let { version } = shop;
-    const raise = async (amount: number) => {
+    const raise = async (amount: number, maxDays = 5) => {
       const { data, error } = await stores({ storeId: shop.id }).patch(
         {
-          shipping: { update: [{ country: "FR", amount, maxDays: 5 }] },
+          shipping: { update: [{ country: "FR", amount, maxDays }] },
         },
         { headers: { "x-version": version } },
       );
@@ -297,7 +297,14 @@ describe.concurrent("Shipping per store and country", () => {
     stripe.beforeCreate.set(name, () => raise(690));
     expect(await pay("FR", 1590)).toMatchObject(refused(409, "PRICE_CHANGED"));
     stripe.beforeCreate.delete(name);
-    expect(await pay("FR", 1690)).toMatchObject({ status: 201 });
+    await raise(690, 30);
+    expect(await pay("FR", 1690, 5)).toMatchObject(
+      refused(409, "PRICE_CHANGED"),
+    );
+    expect(await pay("FR", 1690, 30)).toMatchObject({
+      status: 201,
+      data: { order: { maxDays: 30 } },
+    });
   });
 
   test("a checkout waits for the rate being written, then refuses the old total", async () => {

@@ -12,12 +12,12 @@ export type kind = UnwrapSchema<typeof kind>;
 
 export const text = t.String({
   pattern:
-    "^(?=\\s*\\S)(?:[^\\p{L}\\u0000]|[\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}\\p{Script=Armenian}])*$",
+    "^(?=\\s*\\S)(?![\\s\\S]*\\S{200})(?:[^\\p{L}\\p{Nd}\\u0000\\u{10000}-\\u{10FFFF}]|[0-9\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}\\p{Script=Armenian}])*$",
   maxLength: MAX_LEGAL_TEXT,
   description:
     "Plain text: an empty line starts a new paragraph, and a line that starts with ## is a heading.",
   error:
-    "Write up to 50,000 characters, in Latin, Greek, Cyrillic or Armenian letters: the PDF joined to the order emails prints no other alphabet.",
+    "Write up to 50,000 characters, in Latin, Greek, Cyrillic or Armenian letters, without emoji nor a word of 200 characters: the PDF joined to the order emails prints nothing else.",
 });
 
 const legalText = {

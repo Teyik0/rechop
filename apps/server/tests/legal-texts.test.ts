@@ -162,12 +162,18 @@ describe.concurrent("Legal texts", () => {
       value: { code: "LEGAL_TEXT_LOCALE_UNKNOWN" },
     });
     const unprintable = await Promise.all(
-      ["", " \n ", "شروط البيع", "販売条件", "a\u0000b"].map((text) =>
-        texts.post(terms(text), at(0)),
-      ),
+      [
+        "",
+        " \n ",
+        "شروط البيع",
+        "販売条件",
+        "a\u0000b",
+        "Merci 😀",
+        "a".repeat(200),
+      ].map((text) => texts.post(terms(text), at(0))),
     );
     expect(unprintable.map(({ status }) => status)).toEqual(
-      new Array(5).fill(422),
+      new Array(7).fill(422),
     );
   });
 
@@ -222,143 +228,156 @@ describe("Terms accepted at checkout", () => {
     return data;
   };
 
-  test("refuses the terms of yesterday, the privacy policy and another language", async () => {
-    const old = await termsIdOf(spiceWorldStoreId);
-    const { id: current } = await publish(
-      "TERMS",
-      LOCALE,
-      `Conditions ${randomLowerString()}`,
-    );
-    const privacy = await publish(
-      "PRIVACY",
-      LOCALE,
-      `Vie privée ${randomLowerString()}`,
-    );
-    const before = await testDb.db.$count(orderTable);
-    for (const termsId of [old, privacy.id, Bun.randomUUIDv7()]) {
-      // biome-ignore lint/performance/noAwaitInLoops: One shopper at a time.
-      const { error } = await placeOrder({ termsId });
-      expect(error).toMatchObject({
-        status: 409,
-        value: { code: "TERMS_CHANGED", termsId: current },
+  test.serial(
+    "refuses the terms of yesterday, the privacy policy and another language",
+    async () => {
+      const old = await termsIdOf(spiceWorldStoreId);
+      const { id: current } = await publish(
+        "TERMS",
+        LOCALE,
+        `Conditions ${randomLowerString()}`,
+      );
+      const privacy = await publish(
+        "PRIVACY",
+        LOCALE,
+        `Vie privée ${randomLowerString()}`,
+      );
+      const before = await testDb.db.$count(orderTable);
+      const english = await termsIdOf(spiceWorldStoreId, "en");
+      for (const termsId of [old, privacy.id, english, Bun.randomUUIDv7()]) {
+        // biome-ignore lint/performance/noAwaitInLoops: One shopper at a time.
+        const { error } = await placeOrder({ termsId });
+        expect(error).toMatchObject({
+          status: 409,
+          value: { code: "TERMS_CHANGED", termsId: current },
+        });
+      }
+      expect(await testDb.db.$count(orderTable)).toBe(before);
+    },
+  );
+
+  test.serial(
+    "keeps the accepted version and the delivery time, and shows them on the Stripe page",
+    async () => {
+      const stripe = await mockStripe();
+      const accepted = await termsIdOf(spiceWorldStoreId);
+      stripe.create.mockClear();
+      const { data, error } = await placeOrder({ termsId: accepted });
+      expect(error).toBeNull();
+      expectDefined(data);
+      expect(data.order).toMatchObject({ termsId: accepted, maxDays: 30 });
+      expect(
+        await testDb.db.query.order.findFirst({
+          columns: { termsId: true, maxDays: true },
+          where: { id: data.order.id },
+        }),
+      ).toEqual({ termsId: accepted, maxDays: 30 });
+      const message = JSON.stringify(stripe.create.mock.calls.at(-1));
+      for (const part of [
+        "Vendu par Spice World",
+        "30 jours",
+        "/fr/terms)",
+        "/fr/privacy)",
+      ]) {
+        expect(message).toContain(part);
+      }
+    },
+  );
+
+  test.serial(
+    "refuses checkout only in the language that lacks a text",
+    async () => {
+      const locale: languageCode = "de";
+      const { cookie, organizationId } = await createMember(testDb, "shop");
+      await testDb.db.insert(localeTable).values({
+        organizationId,
+        code: locale,
+        searchConfig: "german",
+        enabled: true,
       });
-    }
-    expect(await testDb.db.$count(orderTable)).toBe(before);
-  });
+      await serveLocales(testDb, spiceWorldStoreId, [locale]);
+      expect((await as(cookie).get()).data?.missing).toEqual([
+        { kind: "TERMS", locale },
+        { kind: "PRIVACY", locale },
+      ]);
+      const variant = await createTestVariant(testDb);
+      const name = `kurkuma ${randomLowerString()}`;
+      await testDb.db.insert(productTranslationTable).values({
+        productId: variant.productId,
+        locale,
+        searchConfig: "german",
+        name,
+        slug: name.replace(" ", "-"),
+        description: "aus Indien",
+      });
+      const offers = await testDb.db
+        .select({
+          discountId: discountTable.id,
+          organizationId: discountTable.organizationId,
+        })
+        .from(discountTable);
+      await testDb.db
+        .insert(discountTranslationTable)
+        .values(offers.map((offer) => ({ ...offer, locale, name: "Gratis" })));
+      const refused = await buy(variant.id, { locale });
+      expect(refused.error).toMatchObject({
+        status: 409,
+        value: { code: "STORE_NOT_READY", missing: ["TERMS", "PRIVACY"] },
+      });
+      expect((await buy(variant.id)).error).toBeNull();
+      await publishTexts(cookie, locale);
+      expect((await as(cookie).get()).data?.missing).toEqual([]);
+      expect((await buy(variant.id, { locale })).error).toBeNull();
+    },
+  );
 
-  test("keeps the accepted version and the delivery time, and shows them on the Stripe page", async () => {
-    const stripe = await mockStripe();
-    const accepted = await termsIdOf(spiceWorldStoreId);
-    stripe.create.mockClear();
-    const { data, error } = await placeOrder({ termsId: accepted });
-    expect(error).toBeNull();
-    expectDefined(data);
-    expect(data.order).toMatchObject({ termsId: accepted, maxDays: 30 });
-    expect(
-      await testDb.db.query.order.findFirst({
-        columns: { termsId: true, maxDays: true },
-        where: { id: data.order.id },
-      }),
-    ).toEqual({ termsId: accepted, maxDays: 30 });
-    const message = JSON.stringify(stripe.create.mock.calls.at(-1));
-    for (const part of [
-      "Vendu par Spice World",
-      "30 jours",
-      "/fr/terms)",
-      "/fr/privacy)",
-    ]) {
-      expect(message).toContain(part);
-    }
-  });
-
-  test("refuses checkout only in the language that lacks a text", async () => {
-    const locale: languageCode = "de";
-    const { cookie, organizationId } = await createMember(testDb, "shop");
-    await testDb.db.insert(localeTable).values({
-      organizationId,
-      code: locale,
-      searchConfig: "german",
-      enabled: true,
-    });
-    await serveLocales(testDb, spiceWorldStoreId, [locale]);
-    expect((await as(cookie).get()).data?.missing).toEqual([
-      { kind: "TERMS", locale },
-      { kind: "PRIVACY", locale },
-    ]);
-    const variant = await createTestVariant(testDb);
-    const name = `kurkuma ${randomLowerString()}`;
-    await testDb.db.insert(productTranslationTable).values({
-      productId: variant.productId,
-      locale,
-      searchConfig: "german",
-      name,
-      slug: name.replace(" ", "-"),
-      description: "aus Indien",
-    });
-    const offers = await testDb.db
-      .select({
-        discountId: discountTable.id,
-        organizationId: discountTable.organizationId,
-      })
-      .from(discountTable);
-    await testDb.db
-      .insert(discountTranslationTable)
-      .values(offers.map((offer) => ({ ...offer, locale, name: "Gratis" })));
-    const refused = await buy(variant.id, { locale });
-    expect(refused.error).toMatchObject({
-      status: 409,
-      value: { code: "STORE_NOT_READY", missing: ["TERMS", "PRIVACY"] },
-    });
-    expect((await buy(variant.id)).error).toBeNull();
-    await publishTexts(cookie, locale);
-    expect((await as(cookie).get()).data?.missing).toEqual([]);
-    expect((await buy(variant.id, { locale })).error).toBeNull();
-  });
-
-  test("the confirmation carries the version the customer accepted, whatever was published since", async () => {
-    await mockStripe();
-    const { data } = await placeOrder();
-    expectDefined(data);
-    const { order } = data;
-    const { cookie } = await createMember(testDb, "shop");
-    const placed = treaty(ordersRouter, { headers: { cookie } }).orders({
-      id: order.id,
-    });
-    const email = (await placed.get()).data?.customer.email;
-    expectDefined(email);
-    unreachable.add(email);
-    expect(
-      (await sessionEvent("checkout.session.completed", order)).status,
-    ).toBe(500);
-    unreachable.delete(email);
-    const { version } = await publish(
-      "TERMS",
-      LOCALE,
-      `Conditions d’après ${randomLowerString()}`,
-    );
-    const { error } = await placed.emails.post();
-    expect(error).toBeNull();
-    const [sent, ...more] = sentEmails.filter(({ to }) => to.includes(email));
-    expect(more).toEqual([]);
-    expectDefined(sent);
-    expect(sent.attachments?.map(({ filename }) => filename)).toEqual([
-      "conditions-generales-de-vente.pdf",
-      "formulaire-de-retractation.pdf",
-    ]);
-    const [accepted, form] = sent.attachments ?? [];
-    expect(
-      Buffer.from(form?.content ?? "", "base64")
-        .subarray(0, 5)
-        .toString(),
-    ).toBe("%PDF-");
-    expect(holds(accepted, `Version ${version - 1} du`)).toBe(true);
-    expect(holds(accepted, `Version ${version} du`)).toBe(false);
-    for (const text of [
-      "Spice World (boutique de démonstration)",
-      "30 jours",
-      "8,00",
-    ]) {
-      expect(sent.html.replaceAll("<!-- -->", "")).toContain(text);
-    }
-  });
+  test.serial(
+    "the confirmation carries the version the customer accepted, whatever was published since",
+    async () => {
+      await mockStripe();
+      const { data } = await placeOrder();
+      expectDefined(data);
+      const { order } = data;
+      const { cookie } = await createMember(testDb, "shop");
+      const placed = treaty(ordersRouter, { headers: { cookie } }).orders({
+        id: order.id,
+      });
+      const email = (await placed.get()).data?.customer.email;
+      expectDefined(email);
+      unreachable.add(email);
+      expect(
+        (await sessionEvent("checkout.session.completed", order)).status,
+      ).toBe(500);
+      unreachable.delete(email);
+      const { version } = await publish(
+        "TERMS",
+        LOCALE,
+        `Conditions d’après ${randomLowerString()}`,
+      );
+      const { error } = await placed.emails.post();
+      expect(error).toBeNull();
+      const [sent, ...more] = sentEmails.filter(({ to }) => to.includes(email));
+      expect(more).toEqual([]);
+      expectDefined(sent);
+      expect(sent.attachments?.map(({ filename }) => filename)).toEqual([
+        "conditions-generales-de-vente.pdf",
+        "formulaire-de-retractation.pdf",
+      ]);
+      const [accepted, form] = sent.attachments ?? [];
+      expect(
+        Buffer.from(form?.content ?? "", "base64")
+          .subarray(0, 5)
+          .toString(),
+      ).toBe("%PDF-");
+      expect(holds(accepted, `Version ${version - 1} du`)).toBe(true);
+      expect(holds(accepted, `Version ${version} du`)).toBe(false);
+      for (const text of [
+        "Spice World (boutique de démonstration)",
+        "30 jours",
+        "8,00",
+      ]) {
+        expect(sent.html.replaceAll("<!-- -->", "")).toContain(text);
+      }
+    },
+  );
 });

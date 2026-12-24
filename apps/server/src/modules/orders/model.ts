@@ -146,10 +146,11 @@ export const checkoutBody = t.ObjectClosed({
       {
         total: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
         currency,
+        maxDays: t.Optional(t.Integer({ minimum: 1 })),
       },
       {
         description:
-          "What the customer saw: the total, in the smallest unit of its currency, and that currency, both as the cart returned them. A different total or currency returns PRICE_CHANGED.",
+          "What the customer saw: the total, in the smallest unit of its currency, that currency, and shipping.maxDays, the longest delivery, all as the cart returned them. A different total or currency, or a longer delivery, returns PRICE_CHANGED.",
       },
     ),
   ),

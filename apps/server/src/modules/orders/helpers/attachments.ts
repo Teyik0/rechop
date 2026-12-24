@@ -33,18 +33,6 @@ const FILES = {
   },
 };
 
-const contactOf = ({ address, email, legalName }: publicSeller) =>
-  [
-    legalName,
-    address.line1,
-    address.line2,
-    `${address.postalCode} ${address.city}`,
-    "France",
-    email,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
 export async function contractFiles(
   { createdAt, number }: OrderModel.orderResult,
   shop: string,
@@ -58,7 +46,7 @@ export async function contractFiles(
     seller &&
     (await renderPdf({
       ...dated,
-      ...withdrawalForm(language, contactOf(seller)),
+      ...withdrawalForm(language, seller),
       subtitle: placed,
     }));
   const accepted =

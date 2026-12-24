@@ -62,7 +62,7 @@ Le risque de perte ou de dommage passe au client au moment où lui-même, ou une
 
 Le client dispose de quatorze jours pour se rétracter, sans donner de motif. Ce délai court à partir du lendemain du jour où il reçoit son dernier produit, ou où une personne qu’il a désignée le reçoit.
 
-Pour se rétracter, il envoie avant la fin du délai le formulaire de rétractation joint à l’email de confirmation, ou toute autre déclaration dénuée d’ambiguïté, à contact@spice-world.example ou à Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
+Pour se rétracter, il envoie avant la fin du délai le formulaire de rétractation qui termine ces conditions, joint aussi à l’email de confirmation, ou toute autre déclaration dénuée d’ambiguïté, à contact@spice-world.example ou à Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
 
 Il renvoie les produits à cette adresse au plus tard quatorze jours après avoir communiqué sa décision. Les frais de renvoi sont à sa charge. Il répond de la perte de valeur des produits seulement si elle vient de manipulations autres que celles nécessaires pour en établir la nature, les caractéristiques et le bon fonctionnement.
 
@@ -114,7 +114,27 @@ La politique de confidentialité de la boutique explique quelles données sont u
 
 ## 9. Le droit applicable
 
-Ces conditions sont soumises au droit français. Un client qui habite dans un autre pays garde la protection que lui donnent les règles impératives de ce pays.$legal$),
+Ces conditions sont soumises au droit français. Un client qui habite dans un autre pays garde la protection que lui donnent les règles impératives de ce pays.
+
+## 10. Le formulaire de rétractation
+
+(Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat.)
+
+À l’attention de Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France, contact@spice-world.example :
+
+Je/nous (*) vous notifie/notifions (*) par la présente ma/notre (*) rétractation du contrat portant sur la vente du bien (*)/pour la prestation de services (*) ci-dessous :
+
+Commandé le (*)/reçu le (*) :
+
+Nom du (des) consommateur(s) :
+
+Adresse du (des) consommateur(s) :
+
+Signature du (des) consommateur(s) (uniquement en cas de notification du présent formulaire sur papier) :
+
+Date :
+
+(*) Rayez la mention inutile.$legal$),
     ('TERMS'::"LegalTextKind", 'en', $legal$Demonstration text: Spice World is a fictional shop that shows the Rechop software. No product is sold or delivered.
 
 ## 1. The seller
@@ -147,7 +167,7 @@ The risk of loss or damage passes to the customer when they, or a person they na
 
 The customer has fourteen days to withdraw, without giving any reason. This period starts the day after they, or a person they named, receive the last product.
 
-To withdraw, they send before the end of the period the withdrawal form attached to the confirmation email, or any other unequivocal statement, to contact@spice-world.example or to Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
+To withdraw, they send before the end of the period the withdrawal form at the end of these terms, also attached to the confirmation email, or any other unequivocal statement, to contact@spice-world.example or to Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
 
 They send the products back to this address no later than fourteen days after communicating their decision. They bear the cost of returning them. They are liable for a loss of value of the products only if it results from handling other than what is necessary to establish their nature, characteristics and functioning.
 
@@ -201,7 +221,27 @@ The privacy policy of the shop explains which data are used, why, and how the cu
 
 ## 9. Applicable law
 
-These terms are governed by French law. A customer who lives in another country keeps the protection of the mandatory rules of that country.$legal$),
+These terms are governed by French law. A customer who lives in another country keeps the protection of the mandatory rules of that country.
+
+## 10. Model withdrawal form
+
+(complete and return this form only if you wish to withdraw from the contract)
+
+To Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France, contact@spice-world.example:
+
+I/We (*) hereby give notice that I/We (*) withdraw from my/our (*) contract of sale of the following goods (*)/for the provision of the following service (*),
+
+Ordered on (*)/received on (*),
+
+Name of consumer(s),
+
+Address of consumer(s),
+
+Signature of consumer(s) (only if this form is notified on paper),
+
+Date
+
+(*) Delete as appropriate.$legal$),
     ('PRIVACY'::"LegalTextKind", 'fr', $legal$Texte de démonstration : Spice World est une boutique fictive, qui montre le logiciel Rechop. Aucun produit n’est vendu ni livré.
 
 ## 1. Qui utilise vos données
@@ -224,11 +264,9 @@ Le paiement se fait sur la page de Stripe : ni le vendeur ni Rechop ne voient le
 
 ## 3. Combien de temps
 
-Une commande payée, avec votre nom et votre adresse, est gardée 11 ans, pour couvrir les 10 ans de conservation des pièces comptables. L’email de la commande est gardé 5 ans.
+Une commande payée, avec votre nom, votre email et votre adresse, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
 
-Une commande jamais payée est gardée 1 an.
-
-Votre compte et votre panier sont gardés jusqu’à ce que vous supprimiez votre compte, et au plus 2 ans après votre dernière visite.
+Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte.
 
 Les journaux techniques sont gardés 30 jours, et les sauvegardes chiffrées 31 jours.
 
@@ -248,7 +286,7 @@ Vos données ne sont ni vendues ni utilisées pour de la publicité.
 
 ## 5. Les cookies
 
-La boutique n’utilise que des cookies nécessaires : votre connexion, votre langue et votre pays de livraison. Elle ne mesure pas votre navigation, donc elle ne demande pas de consentement.
+La boutique n’utilise que des cookies nécessaires : votre connexion, votre langue et votre pays de livraison. Avant votre connexion, votre panier est gardé dans la mémoire de votre navigateur. Elle ne mesure pas votre navigation, donc elle ne demande pas de consentement.
 
 ## 6. Vos droits
 
@@ -277,11 +315,9 @@ You pay on the page of Stripe: neither the seller nor Rechop sees your card numb
 
 ## 3. For how long
 
-A paid order, with your name and address, is kept 11 years, to cover the 10 years accounting records must be kept. The email of the order is kept 5 years.
+A paid order, with your name, email and address, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
 
-An order never paid is kept 1 year.
-
-Your account and your cart are kept until you delete your account, and at most 2 years after your last visit.
+Your account, your cart and your details in an order never paid are kept until you delete your account.
 
 Technical logs are kept 30 days, and encrypted backups 31 days.
 
@@ -301,7 +337,7 @@ Your data are neither sold nor used for advertising.
 
 ## 5. Cookies
 
-The shop only uses necessary cookies: your session, your language and your shipping country. It does not track your browsing, so it asks for no consent.
+The shop only uses necessary cookies: your session, your language and your shipping country. Before you sign in, your cart is kept in the storage of your browser. It does not track your browsing, so it asks for no consent.
 
 ## 6. Your rights
 

@@ -36,6 +36,7 @@ import {
   PriceChanged,
   VariantNotAvailable,
 } from "../errors";
+import type { checkoutBody } from "../model";
 import type { Chosen, Plan, Plans } from "./bundles";
 import {
   chosenKey,
@@ -530,11 +531,13 @@ export const refusal = <Problem extends Error>(
   amountTooSmall(totals);
 
 export const unseenTotal = (
-  { totalAmount, currency: sold }: { totalAmount: number; currency: currency },
-  expected: { total: number; currency: currency } | undefined,
+  quote: { totalAmount: number; currency: currency; maxDays: number },
+  expected: checkoutBody["expected"],
 ) =>
   expected === undefined ||
-  (expected.total === totalAmount && expected.currency === sold)
+  (expected.total === quote.totalAmount &&
+    expected.currency === quote.currency &&
+    quote.maxDays <= (expected.maxDays ?? quote.maxDays))
     ? undefined
     : new PriceChanged();
 
