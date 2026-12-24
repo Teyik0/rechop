@@ -1,18 +1,23 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { originOf } from "@rechop/server/lib/hosts/origins";
+import { discountRouter } from "@rechop/server/modules/discounts";
 import { eq } from "drizzle-orm";
 
 import { locationTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { sentEmails } from "../utils/auth-services";
 import {
+  createSessionCookie,
   createShopper,
   expectDefined,
   expectNoDrift,
   LOCALE,
   mockStripe,
   mockUtapi,
+  named,
+  randomLowerString,
   runBlocked,
   shippingAddress,
 } from "../utils/helper";
@@ -34,6 +39,10 @@ import { hours, pickup, place } from "../utils/pickup-place";
 await mockUtapi();
 
 const query = { locale: LOCALE };
+
+const { discounts } = treaty(discountRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
 
 const emailsOf = (kind: string, id: string) =>
   sentEmails.filter(({ key }) => key?.endsWith(`/${kind}/${id}`));
@@ -494,5 +503,79 @@ describe.concurrent("Pickup under concurrency", () => {
     expect(await levelsOf(pepper.inventoryId)).toMatchObject({
       [shop.near.id]: { onHand: 3, reserved: 0 },
     });
+  });
+
+  test("a location renamed while a checkout waits on it blocks neither", async () => {
+    const shop = await openPickup();
+    const pepper = await shop.stockAt({ near: 3 });
+    await shop.customer.cart.patch(
+      { items: { add: [{ variantId: pepper.id, quantity: 1 }] } },
+      { query },
+    );
+    const name = `${shop.near.name} bis`;
+    const here = eq(locationTable.id, shop.near.id);
+    const { data, error } = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: locationTable.id })
+          .from(locationTable)
+          .where(here)
+          .for("no key update"),
+      () =>
+        shop.customer.checkout.post(
+          { pickupLocationId: shop.near.id },
+          { query },
+        ),
+      (tx) => tx.update(locationTable).set({ name }).where(here),
+    );
+    expect(error).toBeNull();
+    expect(data?.order.pickup?.name).toBe(name);
+  });
+
+  test("a free shipping code neither refuses a pickup nor is used by it", async () => {
+    const shop = await openPickup();
+    const pepper = await shop.stockAt({ near: 3 }, 900);
+    const code = `PORT${randomLowerString(8).toUpperCase()}`;
+    const { data: discount } = await discounts.post({
+      translations: named("port offert"),
+      codes: { code },
+      kind: "FREE_SHIPPING",
+      appliesTo: "ORDER",
+      storeIds: [shop.store.id],
+    });
+    expectDefined(discount);
+    const { data: shipped } = await shop.customer.cart.patch(
+      {
+        items: { add: [{ variantId: pepper.id, quantity: 1 }] },
+        discountCode: code,
+      },
+      { query },
+    );
+    expect(shipped).toMatchObject({
+      blockedBy: null,
+      discount: { code, problem: null },
+      totalAmount: 900,
+    });
+    const pickupLocationId = shop.near.id;
+    const { data: collected } = await shop.customer.cart.get({
+      query: { ...query, pickupLocationId },
+    });
+    expect(collected).toMatchObject({
+      blockedBy: null,
+      discount: { code, problem: expect.stringContaining("not used") },
+      totalAmount: 900,
+    });
+    const { data: placed, error } = await shop.customer.checkout.post(
+      { pickupLocationId },
+      { query },
+    );
+    expect(error).toBeNull();
+    expect(placed?.order).toMatchObject({
+      discountCode: null,
+      totalAmount: 900,
+    });
+    const { data: after } = await discounts({ id: discount.id }).get();
+    expect(after?.codes).toMatchObject([{ code, used: 0 }]);
   });
 });

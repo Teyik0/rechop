@@ -380,9 +380,10 @@ export async function priceItems(
     variants.map((variant) => [variant.variantId, variant]),
   );
   const itemOf = new Map(items.map((item) => [item.key, item]));
-  const problem = blocking
-    ? reason(blocking)
-    : (outranked && "A better promotion applies instead of this code") || null;
+  const kept = code?.unused
+    ? "Collecting the order is already free: this code is not used"
+    : outranked && "A better promotion applies instead of this code";
+  const problem = blocking ? reason(blocking) : kept || null;
   const missing =
     blocking instanceof DiscountNotApplicable
       ? (blocking.missing ?? null)

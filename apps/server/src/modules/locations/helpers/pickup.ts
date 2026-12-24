@@ -25,9 +25,8 @@ export async function pickupAt(
   tx: Pick<Tx, "select">,
   stockPoolId: string,
   locationId: string,
-  locked = false,
 ) {
-  const read = tx
+  const [place] = await tx
     .select({
       name: locationTable.name,
       address: locationTable.address,
@@ -44,9 +43,6 @@ export async function pickupAt(
         eq(stockPoolLocationTable.stockPoolId, stockPoolId),
       ),
     );
-  const [place] = locked
-    ? await read.for("share", { of: locationTable })
-    : await read;
   return place?.address && place.pickup
     ? {
         locationId,

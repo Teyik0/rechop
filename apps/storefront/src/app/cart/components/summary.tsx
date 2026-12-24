@@ -24,7 +24,10 @@ const codeOutranked = (cart: Cart) =>
       code === cart.discount?.code && status === "outranked",
   );
 
-const blocker = (cart: Cart) => {
+export const blocker = (cart: Cart) => {
+  if (!cart.blockedBy) {
+    return null;
+  }
   if (cart.lines.some(({ issue }) => issue)) {
     return m.cart_blocked_issues();
   }
@@ -36,7 +39,7 @@ const blocker = (cart: Cart) => {
       ? m.cart_blocked_discount_remove()
       : m.cart_blocked_discount_complete();
   }
-  return cart.blockedBy && m.cart_blocked();
+  return m.cart_blocked();
 };
 
 export function CheckoutLink({

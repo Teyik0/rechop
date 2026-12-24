@@ -14,7 +14,7 @@ import { formatPrice } from "../../../lib/format";
 import { rememberCountry } from "../../../lib/shipping";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
-import { Totals } from "../../cart/components/summary";
+import { blocker, Totals } from "../../cart/components/summary";
 import { AddressForm } from "./address-form";
 import { PickupForm } from "./pickup-form";
 
@@ -51,6 +51,8 @@ export function Checkout({
   const [leaving, setLeaving] = useState(false);
   const [pending, start] = useTransition();
   const latest = useRef(0);
+  const priced = useRef({ collecting, place, shipped });
+  const blocked = pending ? null : blocker(cart);
   const places = cart.pickupLocations;
   const nearest = places.find(({ available }) => available)?.id;
 
@@ -68,21 +70,26 @@ export function Checkout({
         return;
       }
       if (failed) {
-        setShipped(cart.shipping?.country ?? shipped);
-        setPlace(cart.pickupLocationId ?? undefined);
-        setCollecting(cart.pickupLocationId !== null);
+        setShipped(priced.current.shipped);
+        setPlace(priced.current.place);
+        setCollecting(priced.current.collecting);
         setError(cartError());
         return;
       }
       setCart(data);
-      setPlace(data.pickupLocationId ?? undefined);
+      const at = data.pickupLocationId ?? undefined;
+      setPlace(at);
       if ("country" in delivery) {
+        priced.current = {
+          collecting: false,
+          place: at,
+          shipped: delivery.country,
+        };
         setError(undefined);
         rememberCountry(delivery.country);
       } else {
-        setError(
-          data.pickupLocationId ? undefined : cartError("PICKUP_NOT_OFFERED"),
-        );
+        priced.current = { ...priced.current, collecting: true, place: at };
+        setError(at ? undefined : cartError("PICKUP_NOT_OFFERED"));
       }
     });
   };
@@ -149,27 +156,12 @@ export function Checkout({
           </h1>
         </header>
         {shipped && (places.length || collecting) ? (
-          <fieldset className="max-w-[560px]" disabled={leaving}>
-            <legend className="sr-only">{m.checkout_delivery_choice()}</legend>
-            <div className="grid grid-cols-2 gap-3">
-              <Method
-                checked={!collecting}
-                hint={m.checkout_home_hint()}
-                label={m.checkout_home()}
-                onChoose={() => shipTo(shipped)}
-              />
-              <Method
-                checked={collecting}
-                hint={
-                  nearest
-                    ? m.checkout_pickup_hint()
-                    : m.checkout_pickup_out_of_stock()
-                }
-                label={m.common_pickup()}
-                onChoose={nearest ? () => collectAt(nearest) : undefined}
-              />
-            </div>
-          </fieldset>
+          <Methods
+            collecting={collecting}
+            disabled={leaving}
+            onCollect={nearest ? () => collectAt(nearest) : undefined}
+            onShip={() => shipTo(shipped)}
+          />
         ) : null}
         {error ? (
           <p className="text-ember text-[13px]" role="alert">
@@ -185,7 +177,7 @@ export function Checkout({
               name={name}
               onCountry={shipTo}
               onOrder={order}
-              pricing={pending}
+              pricing={pending || Boolean(blocked)}
               saved={saved}
             />
           </Activity>
@@ -197,18 +189,12 @@ export function Checkout({
             onPick={collectAt}
             picked={place}
             places={places}
-            pricing={pending}
+            pricing={pending || Boolean(blocked)}
           />
         ) : null}
-        {failure ? (
-          <p className="text-ember text-[13px]" role="alert">
-            {failure.error}{" "}
-            {failure.fix ? (
-              <Link className={textLink} to="/cart">
-                {m.checkout_fix_cart()}
-              </Link>
-            ) : null}
-          </p>
+        {failure ? <Refused {...failure} /> : null}
+        {blocked && !(failure || error) ? (
+          <Refused error={blocked} fix />
         ) : null}
       </div>
       <aside
@@ -246,6 +232,55 @@ export function Checkout({
         </Link>
       </aside>
     </section>
+  );
+}
+
+function Refused({ error, fix }: { error: string; fix: boolean }) {
+  return (
+    <p className="text-ember text-[13px]" role="alert">
+      {error}{" "}
+      {fix ? (
+        <Link className={textLink} to="/cart">
+          {m.checkout_fix_cart()}
+        </Link>
+      ) : null}
+    </p>
+  );
+}
+
+function Methods({
+  collecting,
+  disabled,
+  onCollect,
+  onShip,
+}: {
+  collecting: boolean;
+  disabled: boolean;
+  onCollect: (() => void) | undefined;
+  onShip: () => void;
+}) {
+  return (
+    <fieldset className="max-w-[560px]" disabled={disabled}>
+      <legend className="sr-only">{m.checkout_delivery_choice()}</legend>
+      <div className="grid grid-cols-2 gap-3">
+        <Method
+          checked={!collecting}
+          hint={m.checkout_home_hint()}
+          label={m.checkout_home()}
+          onChoose={onShip}
+        />
+        <Method
+          checked={collecting}
+          hint={
+            onCollect
+              ? m.checkout_pickup_hint()
+              : m.checkout_pickup_out_of_stock()
+          }
+          label={m.common_pickup()}
+          onChoose={onCollect}
+        />
+      </div>
+    </fieldset>
   );
 }
 

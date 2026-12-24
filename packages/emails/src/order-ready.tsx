@@ -62,7 +62,11 @@ function OrderReady({
       <Text className={paragraph}>{texts.ready(order)}</Text>
       <Text className={title}>{texts.place}</Text>
       <Address address={place} language={language} />
-      {instructions ? <Text className={paragraph}>{instructions}</Text> : null}
+      {instructions ? (
+        <Text className={`${paragraph} whitespace-pre-line`}>
+          {instructions}
+        </Text>
+      ) : null}
       {hours ? (
         <>
           <Text className={title}>{texts.hours}</Text>

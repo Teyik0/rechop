@@ -4,7 +4,14 @@ import type * as OrderModel from "@rechop/server/modules/orders/model";
 
 import { hours, pickup, place } from "../utils/pickup-place";
 import { newMerchant, newShopper } from "./clients";
-import { failed, newLocation, newShop, newSingle, sendStock } from "./fixtures";
+import {
+  failed,
+  newLocation,
+  newShop,
+  newSingle,
+  sendStock,
+  uniqueName,
+} from "./fixtures";
 import type { Outcome } from "./invariants";
 import { assertNoDrift, codeOf, driftBaseline, readDrifts } from "./invariants";
 import type { SeenOrder } from "./orders";
@@ -106,7 +113,7 @@ const shopHost = host<App, Act, Reply, Snap>({
       const { error, status } = await app.api
         .locations({ locationId: app.near })
         .patch(
-          { pickup: a.on ? pickup : null },
+          { name: uniqueName("loc"), pickup: a.on ? pickup : null },
           { headers: { "x-version": a.version } },
         );
       return { ...a, status, code: codeOf(error), placed: null };

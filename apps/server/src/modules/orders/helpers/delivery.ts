@@ -77,7 +77,12 @@ export async function lockDelivery(
   if (pricing instanceof Error) {
     return pricing;
   }
-  const pool = await lockSelling(tx, pricing.stockPoolId, also);
+  const pool = await lockSelling(
+    tx,
+    pricing.stockPoolId,
+    also,
+    to.pickupLocationId ? "share" : "key share",
+  );
   if (to.shippingAddress) {
     const { shippingAddress } = to;
     return {
@@ -88,12 +93,7 @@ export async function lockDelivery(
     };
   }
   const { pickupLocationId } = to;
-  const pickup = await pickupAt(
-    tx,
-    pricing.stockPoolId,
-    pickupLocationId,
-    true,
-  );
+  const pickup = await pickupAt(tx, pricing.stockPoolId, pickupLocationId);
   return pickup instanceof Error
     ? pickup
     : {

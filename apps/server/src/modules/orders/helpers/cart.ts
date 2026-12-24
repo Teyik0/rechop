@@ -568,17 +568,20 @@ function priceLines(
   lines: CartLine[],
   gifts: Gifts,
   offers: Offers,
-  shippingRate: number,
+  { pickupLocationId, rate }: ReadLines,
 ) {
+  const shippingRate = pickupLocationId ? 0 : (rate?.amount ?? 0);
   const cart = applyOffers(lines, offers.list, gifts, shippingRate);
   const { code } = offers;
+  const unused = Boolean(pickupLocationId) && code?.kind === "FREE_SHIPPING";
   return {
     cart,
     code: code
       ? {
           offer: code,
           applied: codeApplied(cart, code),
-          problem: codeProblem(cart, code),
+          problem: unused ? undefined : codeProblem(cart, code),
+          unused,
         }
       : undefined,
   };
@@ -653,7 +656,7 @@ export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
       sellable,
       new Map([...gifts, ...unsoldGifts(read, offers.list)]),
       offers,
-      read.pickupLocationId ? 0 : (read.rate?.amount ?? 0),
+      read,
     ),
   };
 }

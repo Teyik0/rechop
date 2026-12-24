@@ -483,7 +483,7 @@ export function LocationEditor({
                           <form.AppField name="instructions">
                             {(field) => (
                               <field.TextareaField
-                                description="Optional, shown to customers as written, in every language."
+                                description="Optional. Everyone can read it on your site, as written, in every language: leave door codes out."
                                 label={titled(
                                   "How to collect it",
                                   "instructions",
