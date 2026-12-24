@@ -4,8 +4,10 @@ import { isLiveKey } from "@rechop/server/lib/stripe-key";
 import { eq, sql } from "drizzle-orm";
 
 import { sellerTable } from "../../../../drizzle/schema";
-import type { MISSING_TO_SELL } from "../constants";
-import { DEMO_SIREN } from "../constants";
+import { currentText } from "../../legal-texts/helpers/queries";
+import type { languageCode } from "../../locales/model";
+import { DEMO_SIREN, MISSING_TO_SELL } from "../constants";
+import { StoreNotReady } from "../errors";
 import type * as SellerModel from "../model";
 
 export const readSeller = async (tx: Tx) =>
@@ -13,18 +15,22 @@ export const readSeller = async (tx: Tx) =>
     columns: { organizationId: false, createdAt: false, updatedAt: false },
   });
 
-export async function missingToSell(
-  tx: Tx,
-): Promise<(typeof MISSING_TO_SELL)[number][]> {
-  const seller = await tx.query.seller.findFirst({
-    columns: { siren: true, vatExempt: true },
-  });
+export async function readyToSell(tx: Tx, locale: languageCode) {
+  const seller = await readSeller(tx);
+  const terms = await currentText(tx, "TERMS", locale);
+  const privacy = await currentText(tx, "PRIVACY", locale);
   const invented =
     seller?.siren === DEMO_SIREN && isLiveKey(env.STRIPE_SECRET_KEY);
-  if (!seller || invented) {
-    return ["SELLER"];
+  if (seller?.vatExempt && !invented && terms && privacy) {
+    return { seller, termsId: terms.id };
   }
-  return seller.vatExempt ? [] : ["VAT"];
+  const missing: Record<(typeof MISSING_TO_SELL)[number], boolean> = {
+    SELLER: !seller || invented,
+    VAT: seller?.vatExempt === false,
+    TERMS: !terms,
+    PRIVACY: !privacy,
+  };
+  return new StoreNotReady(MISSING_TO_SELL.filter((what) => missing[what]));
 }
 
 export async function writeSeller(

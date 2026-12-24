@@ -14,6 +14,8 @@ import type { ReactNode } from "react";
 import { Resend } from "resend";
 
 import type * as OrderModel from "../model";
+import type { Contract } from "./attachments";
+import { contractFiles } from "./attachments";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
@@ -41,7 +43,11 @@ async function send(
   order: OrderModel.orderResult,
   brand: Brand,
   key: string,
-  email: { react: ReactNode; subject: string },
+  email: {
+    attachments?: { content: Buffer; filename: string }[];
+    react: ReactNode;
+    subject: string;
+  },
   triesLeft = 3,
 ): Promise<boolean> {
   const { contactEmail, name } = brand;
@@ -71,10 +77,17 @@ async function send(
 export async function sendConfirmed(
   order: OrderModel.orderResult,
   from: Sender,
+  contract: Contract,
 ) {
   const brand = brandOf(order, from);
   return await send(order, brand, `order-confirmed/${order.id}`, {
     subject: confirmedSubject({ brand, order: order.number }),
+    attachments: await contractFiles(
+      order,
+      brand.name,
+      brand.language,
+      contract,
+    ),
     react: (
       <OrderConfirmed
         amounts={{
@@ -87,8 +100,11 @@ export async function sendConfirmed(
         brand={brand}
         currency={order.currency}
         items={order.items}
+        maxDays={order.maxDays}
         order={order.number}
+        seller={contract.seller ?? null}
         shippingAddress={order.shippingAddress}
+        withTerms={contract.terms !== undefined}
       />
     ),
   });

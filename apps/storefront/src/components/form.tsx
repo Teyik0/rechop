@@ -66,6 +66,36 @@ function TextField({
   );
 }
 
+function CheckboxField({ label }: { label: ReactNode }) {
+  const field = useFieldContext<boolean>();
+  const id = useId();
+  const [error] = field.state.meta.errors;
+  const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
+  return (
+    <div className="grid gap-1.5">
+      <label className="flex items-start gap-2.5" htmlFor={id}>
+        <input
+          aria-describedby={invalid ? `${id}-error` : undefined}
+          aria-invalid={invalid}
+          checked={field.state.value}
+          className="accent-ink mt-1 size-4 shrink-0"
+          id={id}
+          name={field.name}
+          onBlur={field.handleBlur}
+          onChange={(event) => field.handleChange(event.target.checked)}
+          type="checkbox"
+        />
+        <span>{label}</span>
+      </label>
+      {invalid && error?.message ? (
+        <p className="text-ember text-[13px]" id={`${id}-error`}>
+          {error.message}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function SubmitButton({
   children,
   disabled,
@@ -87,6 +117,6 @@ export function SubmitButton({
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField },
+  fieldComponents: { CheckboxField, TextField },
   formComponents: {},
 });

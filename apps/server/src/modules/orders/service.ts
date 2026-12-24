@@ -22,6 +22,7 @@ import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
+import { TermsChanged } from "../legal-texts/errors";
 import { availableLocale } from "../locales/helpers/queries";
 import type { languageCode } from "../locales/model";
 import { allocate } from "../locations/helpers/allocation";
@@ -41,9 +42,9 @@ import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
 import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
-import { StoreNotReady } from "../seller/errors";
-import { missingToSell } from "../seller/helpers/queries";
+import { readyToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
+import { CountryNotShipped } from "../stores/errors";
 import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
@@ -140,6 +141,7 @@ import {
   createStripeCheckout,
   deleteStripeCoupon,
   expireUnused,
+  legalNotice,
   paidOrderId,
   refundStripePayment,
   stripeItems,
@@ -161,7 +163,11 @@ export const orderService = {
     origin,
     expected,
     start,
-  }: Pick<OrderModel.checkoutBody, "addressConfirmed" | "expected"> & {
+    termsId,
+  }: Pick<
+    OrderModel.checkoutBody,
+    "addressConfirmed" | "expected" | "termsId"
+  > & {
     discountCode?: string;
     buyer: { customerId: string; email: string; name: string };
     ip?: string | null;
@@ -187,8 +193,13 @@ export const orderService = {
         if (own?.status !== "ACTIVE") {
           return new PaymentsNotReady();
         }
-        const missing = await missingToSell(tx);
-        return missing.length > 0 ? new StoreNotReady(missing) : own;
+        const ready = await readyToSell(tx, locale);
+        if (ready instanceof Error) {
+          return ready;
+        }
+        return ready.termsId === termsId
+          ? { ...own, seller: ready.seller }
+          : new TermsChanged(ready.termsId);
       },
       SNAPSHOT,
     );
@@ -241,6 +252,10 @@ export const orderService = {
           if (pricing instanceof Error) {
             return pricing;
           }
+          const { rate } = pricing;
+          if (!rate) {
+            return new CountryNotShipped(shippingAddress.country);
+          }
           const offers = await readCode(
             tx,
             pricing,
@@ -263,7 +278,11 @@ export const orderService = {
           );
           return priced instanceof Error
             ? priced
-            : { ...priced, currency: pricing.currency };
+            : {
+                ...priced,
+                currency: pricing.currency,
+                maxDays: rate.maxDays,
+              };
         },
         SNAPSHOT,
       );
@@ -323,6 +342,12 @@ export const orderService = {
       expiresAt,
       origin,
       locale,
+      notice: legalNotice({
+        locale,
+        maxDays: quote.maxDays,
+        origin,
+        seller: account.seller,
+      }),
       discount: quote.discountAmount
         ? { name: couponName(quote.promotions), amount: quote.discountAmount }
         : undefined,
@@ -451,6 +476,8 @@ export const orderService = {
               totalAmount: cart.totalAmount,
               applicationFeeAmount,
               shippingAddress,
+              termsId,
+              maxDays: quote.maxDays,
             });
             await insertGiven(tx, orderId, cart.promotions);
             await insertOrderRows(tx, {

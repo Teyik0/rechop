@@ -199,6 +199,9 @@ export function Totals({ cart }: { cart: Cart }) {
         {cart.shipping ? (
           <span className="text-pebble">
             {countryName(cart.shipping.country)}
+            <span className="block text-[13px]">
+              {m.checkout_delivery_note({ days: cart.shipping.maxDays })}
+            </span>
           </span>
         ) : null}
       </dt>

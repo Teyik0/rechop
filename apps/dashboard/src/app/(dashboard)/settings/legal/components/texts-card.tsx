@@ -1,0 +1,69 @@
+import type * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
+import { Badge } from "@rechop/ui/components/badge";
+import { Link } from "@teyik0/furin/link";
+import { ChevronRightIcon } from "lucide-react";
+
+import { ROW_LINK } from "../../../../../components/row-link";
+import { SettingsCard } from "../../../../../components/settings-card";
+import { formatDate } from "../../../../../lib/format";
+import { languageName, useLocales } from "../../../../../lib/locales";
+import { LEGAL_TEXTS } from "../constants";
+
+export function TextsCard({ missing, texts }: LegalTextModel.listResult) {
+  const { locales } = useLocales();
+  const rows = locales.flatMap(({ code }) =>
+    LEGAL_TEXTS.map(({ kind, path, title }) => {
+      const isIt = (one: Pick<LegalTextModel.publishBody, "kind" | "locale">) =>
+        one.kind === kind && one.locale === code;
+      return {
+        code,
+        missing: missing.some(isIt),
+        path,
+        published: texts.find(isIt),
+        title,
+      };
+    }),
+  );
+  return (
+    <SettingsCard
+      description="What a customer accepts before they pay, and what you do with their data. The same texts serve every store. A store refuses checkout in a language while one of its texts is missing."
+      title="Terms and Privacy"
+    >
+      <ul className="divide-y border-t">
+        {rows.map(({ code, missing: needed, path, published, title }) => (
+          <li
+            className="hover:bg-muted/50 relative flex items-center gap-4 px-4 py-3 text-sm"
+            key={`${path}:${code}`}
+          >
+            <div className="grid min-w-0 flex-1 gap-0.5">
+              <Link
+                className={`font-medium ${ROW_LINK}`}
+                params={{ kind: path, locale: code }}
+                to="/settings/legal/:kind/:locale"
+              >
+                {title}
+                <span className="text-muted-foreground font-normal">
+                  {" "}
+                  · {languageName(code)}
+                </span>
+              </Link>
+              <span className="text-muted-foreground text-xs">
+                {published
+                  ? `Version ${published.version}, published ${formatDate(published.createdAt)}`
+                  : "Start from a draft filled in with your business"}
+              </span>
+            </div>
+            {needed ? <Badge variant="destructive">Missing</Badge> : null}
+            {needed || published ? null : (
+              <Badge variant="secondary">Not published</Badge>
+            )}
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="text-muted-foreground size-4"
+            />
+          </li>
+        ))}
+      </ul>
+    </SettingsCard>
+  );
+}

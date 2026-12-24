@@ -10,7 +10,7 @@ import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 
-import { priced, spiceWorldStoreId, testDb } from "./setup";
+import { priced, spiceWorldStoreId, termsId, testDb } from "./setup";
 import {
   createSessionCookie,
   createShopper,
@@ -543,7 +543,10 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
+      .checkout.post(
+        { termsId, shippingAddress },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expectDefined(data);
     const { order } = data;
@@ -609,7 +612,10 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
+      .checkout.post(
+        { termsId, shippingAddress },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expect(data?.order.items).toEqual(
       expect.arrayContaining([

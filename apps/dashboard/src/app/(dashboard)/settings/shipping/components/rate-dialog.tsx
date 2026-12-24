@@ -1,5 +1,8 @@
-import { COUNTRIES } from "@rechop/server/modules/stores/constants";
-import type * as StoreModel from "@rechop/server/modules/stores/model";
+import {
+  COUNTRIES,
+  MAX_DELIVERY_DAYS,
+} from "@rechop/server/modules/stores/constants";
+import * as StoreModel from "@rechop/server/modules/stores/model";
 import { Button } from "@rechop/ui/components/button";
 import {
   Combobox,
@@ -44,6 +47,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Value } from "typebox/value";
 
 import { ConfirmDelete } from "../../../../../components/confirm-delete";
 import { toastProblem } from "../../../../../components/toaster";
@@ -60,6 +64,7 @@ type Store = StoreModel.storeListItem;
 interface Group {
   amount: number;
   countries: StoreModel.country[];
+  maxDays: number;
 }
 
 const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
@@ -69,15 +74,16 @@ const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
 const editsOf = (
   { shipping }: Store,
   group: Group | undefined,
-  { amount, countries }: Group,
+  { amount, countries, maxDays }: Group,
 ): StoreModel.shippingEdits => {
-  const held = new Map(shipping.map((rate) => [rate.country, rate.amount]));
-  const rates = countries.map((country) => ({ country, amount }));
+  const held = new Map(shipping.map((rate) => [rate.country, rate]));
+  const rates = countries.map((country) => ({ country, amount, maxDays }));
   return {
     create: rates.filter(({ country }) => !held.has(country)),
-    update: rates.filter(
-      ({ country }) => held.has(country) && held.get(country) !== amount,
-    ),
+    update: rates.filter(({ country }) => {
+      const rate = held.get(country);
+      return rate && (rate.amount !== amount || rate.maxDays !== maxDays);
+    }),
     delete: (group?.countries ?? []).filter(
       (country) => !countries.includes(country),
     ),
@@ -187,6 +193,7 @@ function RateForm({
     defaultValues: {
       amount: group ? group.amount / 100 : Number.NaN,
       countries: group?.countries ?? [],
+      maxDays: group?.maxDays ?? Number.NaN,
     },
     onSubmit: async ({ value }) => {
       const saved = await save(
@@ -194,6 +201,7 @@ function RateForm({
         editsOf(store, group, {
           amount: Math.round(value.amount * 100),
           countries: value.countries,
+          maxDays: value.maxDays,
         }),
       );
       if (saved) {
@@ -287,6 +295,56 @@ function RateForm({
                     </InputGroupText>
                   </InputGroupAddon>
                 </InputGroup>
+                <FieldError
+                  errors={field.state.meta.errors.map((message) => ({
+                    message,
+                  }))}
+                />
+              </Field>
+            );
+          }}
+        </form.Field>
+        <form.Field
+          name="maxDays"
+          validators={{
+            onSubmit: ({ value }) =>
+              Value.Check(StoreModel.maxDays, value)
+                ? undefined
+                : `Enter a number of days, from 1 to ${MAX_DELIVERY_DAYS}`,
+          }}
+        >
+          {(field) => {
+            const invalid = !field.state.meta.isValid;
+            return (
+              <Field data-invalid={invalid}>
+                <FieldLabel htmlFor="maxDays">Delivered within</FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    aria-invalid={invalid}
+                    autoComplete="off"
+                    className="tabular-nums"
+                    id="maxDays"
+                    inputMode="numeric"
+                    max={MAX_DELIVERY_DAYS}
+                    min={1}
+                    onChange={(event) =>
+                      field.handleChange(event.target.valueAsNumber)
+                    }
+                    placeholder="5"
+                    step={1}
+                    type="number"
+                    value={
+                      Number.isNaN(field.state.value) ? "" : field.state.value
+                    }
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupText>days</InputGroupText>
+                  </InputGroupAddon>
+                </InputGroup>
+                <FieldDescription>
+                  The longest a delivery takes, in calendar days from the order.
+                  Customers read it before they pay, and it binds you.
+                </FieldDescription>
                 <FieldError
                   errors={field.state.meta.errors.map((message) => ({
                     message,

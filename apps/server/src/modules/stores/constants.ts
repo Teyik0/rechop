@@ -47,6 +47,8 @@ export const ASSORTMENTS = ["ALL", "SELECTED"] as const;
 
 export const MAX_ASSORTMENT_EDITS = 1000;
 
+export const MAX_DELIVERY_DAYS = 90;
+
 const WITHOUT_POSTAL_CODE = new Set(
   (
     "AE AG AO AW BF BI BJ BO BQ BS BW BZ CD CF CG CI CK CM CW DJ DM ER FJ GD GH GM " +

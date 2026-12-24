@@ -36,10 +36,12 @@
     "@tanstack/ai-openai": "^1.2.1",
     "@teyik0/furin": "catalog:",
     "better-auth": "catalog:",
+    "dejavu-fonts-ttf": "^2.37.3",
     "drizzle-orm": "^1.0.0-rc.5-ab785fc",
     "elysia": "catalog:",
     "evlog": "catalog:",
     "file-type": "^22.3.0",
+    "pdfkit": "0.21.0",
     "react": "catalog:",
     "resend": "^6.42.0",
     "stripe": "^23.2.0",
@@ -49,6 +51,7 @@
   "devDependencies": {
     "@anomaly/tear": "0.4.0",
     "@elysia/eden": "catalog:",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "catalog:",
     "drizzle-kit": "^1.0.0-rc.5"
   }

@@ -1,3 +1,4 @@
+import type * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { Link } from "@teyik0/furin/link";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
@@ -5,11 +6,14 @@ import type { ReactNode } from "react";
 
 import { Panel } from "../../../components/panel";
 import { ROW_LINK } from "../../../components/row-link";
+import { formatList } from "../../../lib/format";
+import { languageName } from "../../../lib/locales";
 import { ROW } from "../constants";
 
 export interface setupState {
   hasProduct: boolean;
   identified: boolean;
+  missingTexts: LegalTextModel.listResult["missing"];
   paid: boolean;
   priced: boolean;
   ships: boolean;
@@ -18,10 +22,12 @@ export interface setupState {
 export const setupDone = ({
   hasProduct,
   identified,
+  missingTexts,
   paid,
   priced,
   ships,
-}: setupState) => hasProduct && identified && paid && priced && ships;
+}: setupState) =>
+  hasProduct && identified && !missingTexts.length && paid && priced && ships;
 
 function Step({
   children,
@@ -63,6 +69,7 @@ function Step({
 export function OpenYourStore({
   hasProduct,
   identified,
+  missingTexts,
   paid,
   priced,
   ships,
@@ -80,7 +87,10 @@ export function OpenYourStore({
             Price it in your store
           </Link>
         </Step>
-        <Step done={ships} hint="One flat rate per country you ship to.">
+        <Step
+          done={ships}
+          hint="One flat rate and one delivery time per country you ship to."
+        >
           <Link className={ROW_LINK} to="/settings/shipping">
             Add a shipping rate
           </Link>
@@ -91,6 +101,18 @@ export function OpenYourStore({
         >
           <Link className={ROW_LINK} to="/settings/legal">
             Say who sells
+          </Link>
+        </Step>
+        <Step
+          done={!missingTexts.length}
+          hint={
+            missingTexts.length
+              ? `Your stores refuse checkout in a language without them. Missing: ${formatList(missingTexts.map(({ kind, locale }) => `${kind === "TERMS" ? "terms" : "privacy"} in ${languageName(locale)}`))}.`
+              : "The same texts serve every store."
+          }
+        >
+          <Link className={ROW_LINK} to="/settings/legal">
+            Publish your terms and privacy policy
           </Link>
         </Step>
         <Step

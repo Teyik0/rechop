@@ -13,4 +13,4 @@ export const LEGAL_FORMS = [
 
 export const DEMO_SIREN = "000000000";
 
-export const MISSING_TO_SELL = ["SELLER", "VAT"] as const;
+export const MISSING_TO_SELL = ["SELLER", "VAT", "TERMS", "PRIVACY"] as const;

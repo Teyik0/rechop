@@ -8,7 +8,7 @@ import { HOST } from "./constants";
 
 export const route = defineRoute("/legal/")
   .config({ mode: "isr", revalidate: 600 })
-  .loader(async ({ site }) => {
+  .loader(async ({ locale, site }) => {
     const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
       if (error.status === 404) {
@@ -16,7 +16,9 @@ export const route = defineRoute("/legal/")
       }
       throw error;
     }
-    const legal = await api.stores({ storeId: store.id }).legal.get();
+    const legal = await api
+      .stores({ storeId: store.id })
+      .legal.get({ query: { locale } });
     if (legal.error) {
       throw legal.error;
     }

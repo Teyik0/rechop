@@ -133,9 +133,15 @@ export const route = defineRootRoute()
               {storeName}
             </p>
             <p>{m.common_footer_tagline()}</p>
-            <p>
+            <p className="flex flex-wrap gap-x-6">
               <Link className={navLink} to="/legal">
                 {m.legal_title()}
+              </Link>
+              <Link className={navLink} to="/terms">
+                {m.legal_terms_title()}
+              </Link>
+              <Link className={navLink} to="/privacy">
+                {m.legal_privacy_title()}
               </Link>
             </p>
             <p className="text-label uppercase">© 2026 {storeName}</p>

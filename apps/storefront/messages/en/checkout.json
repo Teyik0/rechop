@@ -28,7 +28,16 @@
   "checkout_postal_code_error_fr": "Enter a 5-digit postal code.",
   "checkout_city_label": "City",
   "checkout_city_error": "Enter the city.",
-  "checkout_delivery_note": "Ships within 48 h.",
+  "checkout_delivery_note": [
+    {
+      "declarations": ["input days", "local daysPlural = days: plural"],
+      "selectors": ["daysPlural"],
+      "match": {
+        "daysPlural=one": "Delivered within {days} day at most.",
+        "daysPlural=other": "Delivered within {days} days at most."
+      }
+    }
+  ],
   "checkout_fix_cart": "Fix the cart",
   "checkout_address_unconfirmed": "{#b}We couldn’t verify this address.{/b} Correct it if needed, or confirm that it is accurate.",
   "checkout_redirecting": "Redirecting to Stripe…",
@@ -37,7 +46,7 @@
   "checkout_success_meta_title": "Order confirmed — Spice World",
   "checkout_success_eyebrow": "Order confirmed",
   "checkout_success_title": "Thank you, your spices are on their way.",
-  "checkout_success_detail": "A confirmation email is on its way. We ship your order within 48 h from Paris.",
+  "checkout_success_detail": "A confirmation email is on its way, with the terms of sale you accepted and the withdrawal form.",
   "checkout_success_track": "Track my order",
   "checkout_success_continue": "Continue shopping",
   "checkout_pending_meta_title": "Checking your payment — Spice World",
@@ -50,5 +59,9 @@
   "checkout_closed_detail": "If you paid, write to us to follow your refund.",
   "checkout_country_label": "Country",
   "checkout_region_label": "State, province or region (if needed)",
-  "checkout_delivery_only": "Delivery only to: {country}."
+  "checkout_delivery_only": "Delivery only to: {country}.",
+  "checkout_terms_label": "I have read and accept the {#terms}terms of sale{/terms}.",
+  "checkout_terms_error": "Accept the terms of sale to order.",
+  "checkout_terms_changed": "The terms of sale have just changed. Read them again, then tick the box.",
+  "checkout_privacy_note": "Your data are used to process your order: {#privacy}privacy policy{/privacy}."
 }

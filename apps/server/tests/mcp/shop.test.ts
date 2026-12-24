@@ -24,7 +24,7 @@ import {
   oauthRefreshTokenTable,
   oauthResourceTable,
 } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { spiceWorldStoreId, termsId, testDb } from "../setup";
 import {
   createSession,
   createSessionCookie,
@@ -412,22 +412,39 @@ describe.concurrent("shop MCP", () => {
       call("update_cart", {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
       });
-    expect(await call("checkout_cart", { shippingAddress })).toMatchObject({
+    const { body: legal } = await call("get_legal", {});
+    const accepted = { termsId: legal.terms.id };
+    expect(
+      await call("checkout_cart", { shippingAddress, ...accepted }),
+    ).toMatchObject({
       isError: true,
       body: { code: "CART_EMPTY" },
     });
     expect((await fill()).isError).toBe(false);
-    expect(await call("checkout_cart", {})).toMatchObject({
+    expect(await call("checkout_cart", accepted)).toMatchObject({
       isError: true,
       body: { code: "SHIPPING_ADDRESS_REQUIRED" },
     });
+    expect(await call("checkout_cart", { shippingAddress })).toMatchObject({
+      isError: true,
+      body: { code: "validation", property: "/termsId" },
+    });
+    expect(
+      await call("checkout_cart", {
+        shippingAddress,
+        termsId: Bun.randomUUIDv7(),
+      }),
+    ).toMatchObject({
+      isError: true,
+      body: { code: "TERMS_CHANGED", termsId: accepted.termsId },
+    });
 
-    const first = await call("checkout_cart", { shippingAddress });
+    const first = await call("checkout_cart", { shippingAddress, ...accepted });
     expect(first).toMatchObject({
       isError: false,
       body: {
         checkoutUrl: expect.stringMatching(HTTPS_URL),
-        order: { status: "PENDING", shippingAddress },
+        order: { status: "PENDING", shippingAddress, ...accepted, maxDays: 30 },
       },
     });
     const session = await auth.api.getSession({ headers: { cookie } });
@@ -445,7 +462,7 @@ describe.concurrent("shop MCP", () => {
       }),
     );
 
-    const again = await call("checkout_cart", {});
+    const again = await call("checkout_cart", accepted);
     expect(again).toMatchObject({
       isError: false,
       body: { order: { status: "PENDING", shippingAddress } },
@@ -464,17 +481,19 @@ describe.concurrent("shop MCP", () => {
     );
   });
 
-  test("tells who sells in the shop", async () => {
+  test("tells who sells in the shop, and its terms", async () => {
     const { token } = await connectCustomer("shop:read");
     const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
       name: "get_legal",
-      arguments: {},
+      arguments: { locale: LOCALE },
     });
     const { result } = (await call.json()) as {
       result: { content: [{ text: string }] };
     };
     expect(JSON.parse(result.content[0].text)).toMatchObject({
       seller: { legalName: "Spice World (boutique de démonstration)" },
+      terms: { id: termsId, version: 1 },
+      privacy: { version: 1 },
     });
   });
 

@@ -21,6 +21,7 @@ export function Checkout({
   name,
   saved,
   storeId,
+  termsId,
 }: {
   countries: country[];
   initial: Cart;
@@ -28,6 +29,7 @@ export function Checkout({
   name?: string;
   saved: orderResult["shippingAddress"];
   storeId: string;
+  termsId?: string;
 }) {
   const [cart, setCart] = useState(initial);
   const [picked, setPicked] = useState(initial.shipping?.country);
@@ -78,16 +80,23 @@ export function Checkout({
             {error}
           </p>
         ) : null}
-        {picked ? (
+        {termsId ? null : (
+          <p className="text-ember text-[13px]" role="alert">
+            {cartError("STORE_NOT_READY")}
+          </p>
+        )}
+        {picked && termsId ? (
           <AddressForm
             countries={countries}
             country={picked}
             expected={{ total: cart.totalAmount, currency: cart.currency }}
+            maxDays={cart.shipping?.maxDays}
             name={name}
             onCountry={shipTo}
             pricing={pending}
             saved={saved}
             storeId={storeId}
+            termsId={termsId}
           />
         ) : null}
       </div>

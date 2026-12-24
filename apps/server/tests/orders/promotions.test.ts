@@ -13,7 +13,7 @@ import {
   discountTable,
   orderTable,
 } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { spiceWorldStoreId, termsId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
@@ -94,7 +94,7 @@ const set = async (
 const checkout = async (api: Shop) => {
   const { data, error } = await api
     .stores({ storeId: spiceWorldStoreId })
-    .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
+    .checkout.post({ termsId, shippingAddress }, { query: { locale: LOCALE } });
   expect(error).toBeNull();
   expectDefined(data);
   return data.order;
@@ -853,6 +853,7 @@ describe.concurrent("Promotions", () => {
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
         {
+          termsId,
           shippingAddress,
           expected: { total: cart.totalAmount + 100, currency: cart.currency },
         },
@@ -863,6 +864,7 @@ describe.concurrent("Promotions", () => {
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
         {
+          termsId,
           shippingAddress,
           expected: { total: cart.totalAmount, currency: cart.currency },
         },

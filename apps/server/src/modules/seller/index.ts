@@ -53,14 +53,15 @@ export const sellerRouter = new Elysia({
   .get(
     "/stores/:storeId/legal",
     {
-      liveStore: true,
+      storeLocale: true,
       response: { 200: SellerModel.legal },
       mcp: {
         name: "get_legal",
         audience: ["shop"],
         description:
-          "Who sells in this shop: the business, its address, its contact and the mediator a customer can turn to.",
+          "Who sells in this shop (the business, its address, its contact and the mediator a customer can turn to), its terms of sale and its privacy policy, in one of the shop's languages. Read it before checkout_cart: give the customer the terms, and send terms.id as termsId only once they said they accept them.",
       },
     },
-    async ({ shop }) => await sellerService.legal(shop.organizationId),
+    async ({ query: { locale }, shop }) =>
+      await sellerService.legal(shop.organizationId, locale),
   );

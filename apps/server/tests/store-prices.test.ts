@@ -515,14 +515,14 @@ describe.concurrent("Store prices", () => {
       {
         currency: "USD",
         prices: { shareWith: dollars.id },
-        shipping: { update: [{ country: "FR", amount: 500 }] },
+        shipping: { update: [{ country: "FR", amount: 500, maxDays: 5 }] },
       },
       { headers: { "x-version": store.version } },
     );
     expect(error).toBeNull();
     expect(moved).toMatchObject({
       currency: "USD",
-      shipping: [{ country: "FR", amount: 500 }],
+      shipping: [{ country: "FR", amount: 500, maxDays: 5 }],
       sharesPricesWith: [dollars.id],
     });
 

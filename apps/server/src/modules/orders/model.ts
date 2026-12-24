@@ -128,6 +128,12 @@ export const checkoutItems = t.Refine(
 );
 
 export const checkoutBody = t.ObjectClosed({
+  termsId: t.String({
+    format: "uuid",
+    pattern: UUID_PATTERN,
+    description:
+      "The terms of sale the customer accepted: terms.id, as the store's legal texts give it in this language. Send it only once the customer said they accept them. Other terms return TERMS_CHANGED with the current ones.",
+  }),
   shippingAddress: t.Optional(shippingAddress),
   addressConfirmed: t.Optional(
     t.Boolean({
@@ -427,6 +433,19 @@ export const orderResult = t.ObjectClosed({
           }),
         }),
       ),
+    }),
+  ),
+  termsId: t.Nullable(
+    t.String({
+      format: "uuid",
+      description:
+        "The terms of sale the customer accepted, a version that never changes. Null on an order placed before terms were asked for.",
+    }),
+  ),
+  maxDays: t.Nullable(
+    t.Integer({
+      description:
+        "The longest delivery time announced to the customer, in calendar days from createdAt.",
     }),
   ),
   stripeSessionId: t.String(),

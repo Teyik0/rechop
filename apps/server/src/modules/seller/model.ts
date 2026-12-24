@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { publicText } from "../legal-texts/model";
 import { t } from "../shared";
 import { LEGAL_FORMS } from "./constants";
 
@@ -190,6 +191,14 @@ export const legal = t.ObjectClosed({
   seller: t.Nullable(publicSeller, {
     description:
       "Who sells in this store, to show on its legal notice. Null until the merchant fills it in: the store refuses checkout until then.",
+  }),
+  terms: t.Nullable(publicText, {
+    description:
+      "The terms of sale in force in this language: checkout takes their id as termsId, once the customer accepted them. Null until the merchant publishes them: the store refuses checkout in this language until then.",
+  }),
+  privacy: t.Nullable(publicText, {
+    description:
+      "The privacy policy in force in this language. Null until the merchant publishes it: the store refuses checkout in this language until then.",
   }),
 });
 export type legal = UnwrapSchema<typeof legal>;

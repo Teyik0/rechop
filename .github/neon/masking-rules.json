@@ -97,6 +97,11 @@
     "masking_function": "pg_catalog.concat('01 99 00 00 00')"
   },
   {
+    "table_name": "LegalText",
+    "column_name": "text",
+    "masking_function": "pg_catalog.concat('Texte masqué : ces conditions nomment un marchand.')"
+  },
+  {
     "table_name": "PaymentAccount",
     "column_name": "stripeAccountId",
     "masking_function": "anon.dummy_uuidv4()"

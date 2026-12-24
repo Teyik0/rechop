@@ -24,7 +24,7 @@ export const route = defineRoute("/checkout/")
     const visitor = visitorHeaders(headers);
     const shop = api.stores({ storeId: store.id });
     const asShopper = { ...visitor, ...shopHeaders(site) };
-    const [cart, session] = await Promise.all([
+    const [cart, session, legal] = await Promise.all([
       shop.cart.get({
         headers: asShopper,
         query: {
@@ -33,6 +33,7 @@ export const route = defineRoute("/checkout/")
         },
       }),
       authClient.getSession({ fetchOptions: { headers: visitor } }),
+      shop.legal.get({ query: { locale } }),
     ]);
     if (cart.error?.status === 401) {
       throw redirect(`/${locale}/sign-in?returnTo=/checkout`);
@@ -42,6 +43,9 @@ export const route = defineRoute("/checkout/")
     }
     if (session.error) {
       throw new Error(session.error.message);
+    }
+    if (legal.error) {
+      throw legal.error;
     }
     if (cart.data.blockedBy) {
       throw redirect(`/${locale}/cart`);
@@ -61,6 +65,7 @@ export const route = defineRoute("/checkout/")
       name: session.data?.user.name,
       saved: last.data?.[0]?.shippingAddress ?? null,
       storeId: store.id,
+      termsId: legal.data.terms?.id,
     };
   })
   .head(() => ({
@@ -70,7 +75,7 @@ export const route = defineRoute("/checkout/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ cart, countries, locale, name, saved, storeId }) => (
+  .page(({ cart, countries, locale, name, saved, storeId, termsId }) => (
     <Checkout
       countries={countries}
       initial={cart}
@@ -78,5 +83,6 @@ export const route = defineRoute("/checkout/")
       name={name}
       saved={saved}
       storeId={storeId}
+      termsId={termsId}
     />
   ));

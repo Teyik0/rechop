@@ -76,6 +76,20 @@ export const SHIPPING_LABEL: { [code in languageCode]?: string } = {
   fr: "Livraison",
 };
 
+interface Notice {
+  days: number;
+  privacy: string;
+  seller: string;
+  terms: string;
+}
+
+export const LEGAL_NOTICE = {
+  en: ({ days, privacy, seller, terms }: Notice) =>
+    `Sold by ${seller}. Delivered within ${days} ${days === 1 ? "day" : "days"} at most. By paying, you accept the [terms of sale](${terms}). See also the [privacy policy](${privacy}).`,
+  fr: ({ days, privacy, seller, terms }: Notice) =>
+    `Vendu par ${seller}. Livraison sous ${days} ${days === 1 ? "jour" : "jours"} au plus. En payant, vous acceptez les [conditions générales de vente](${terms}). Voir aussi la [politique de confidentialité](${privacy}).`,
+};
+
 export const STOCK_CHANGES = {
   reserve: { onHand: 0, reserved: 1 },
   release: { onHand: 0, reserved: -1 },

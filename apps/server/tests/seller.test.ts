@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import { sellerRouter } from "@rechop/server/modules/seller";
 import type * as SellerModel from "@rechop/server/modules/seller/model";
 
@@ -11,6 +12,7 @@ import {
   createSession,
   createShop,
   enableTwoFactor,
+  LOCALE,
 } from "./utils/helper";
 
 const FIRST = { headers: { "x-version": 0 } };
@@ -155,22 +157,27 @@ describe.concurrent("Legal identity", () => {
 });
 
 describe.concurrent("Public legal notice", () => {
+  const legalOf = async (storeId: string, locale: languageCode = LOCALE) =>
+    await treaty(sellerRouter)
+      .stores({ storeId })
+      .legal.get({ query: { locale } });
+
   test("shows every store's visitor who sells, without a version", async () => {
     const { cookie, seller } = await merchant();
     const shop = await createShop(cookie);
-    const { stores } = treaty(sellerRouter);
-    const before = await stores({ storeId: shop.id }).legal.get();
-    expect(before.data).toEqual({ seller: null });
+    const before = await legalOf(shop.id);
+    expect(before.data).toEqual({ seller: null, terms: null, privacy: null });
     await seller.put(business, FIRST);
-    const after = await stores({ storeId: shop.id }).legal.get();
-    expect(after.data).toEqual({ seller: business });
+    const after = await legalOf(shop.id);
+    expect(after.data?.seller).toEqual(business);
   });
 
-  test("shows Spice World as the invented business it is", async () => {
-    const { data, error } = await treaty(sellerRouter)
-      .stores({ storeId: spiceWorldStoreId })
-      .legal.get();
-    expect(error).toBeNull();
-    expect(data?.seller).toMatchObject({ siren: "000000000", vatExempt: true });
+  test("shows Spice World as the invented business it is, and its texts as a demonstration", async () => {
+    const { data } = await legalOf(spiceWorldStoreId);
+    expect(data).toMatchObject({
+      seller: { siren: "000000000", vatExempt: true },
+      terms: { text: expect.stringContaining("Texte de démonstration") },
+      privacy: { text: expect.stringContaining("Texte de démonstration") },
+    });
   });
 });

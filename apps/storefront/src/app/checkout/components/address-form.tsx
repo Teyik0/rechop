@@ -12,6 +12,7 @@ import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useId, useMemo, useState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
@@ -49,6 +50,10 @@ const addressForm = (locale: Locale, shipped: country) =>
         maxLength: 200,
         error: m.checkout_line2_error({}, { locale }),
       }),
+      accepted: t.Boolean({
+        const: true,
+        error: m.checkout_terms_error({}, { locale }),
+      }),
     }),
   );
 
@@ -58,6 +63,7 @@ const NOT_CART = [
   "PAYMENTS_NOT_READY",
   "STORE_NOT_READY",
   "CHECKOUT_IN_PROGRESS",
+  "TERMS_CHANGED",
 ];
 
 const WITH_REGION = new Set<country>([
@@ -76,28 +82,41 @@ const WITH_REGION = new Set<country>([
   "US",
 ]);
 
+const legalLink =
+  (to: "/privacy" | "/terms") =>
+  ({ children }: { children?: ReactNode }) => (
+    <Link className="underline underline-offset-3" target="_blank" to={to}>
+      {children}
+    </Link>
+  );
+
 export function AddressForm({
   countries,
   country: shipped,
+  maxDays,
   name: fullName,
   onCountry,
   pricing,
   saved: last,
   storeId,
+  termsId: shownTermsId,
   expected,
 }: {
   countries: country[];
   country: country;
+  maxDays?: number;
   name?: string;
   onCountry: (country: country) => void;
   pricing: boolean;
   saved: orderResult["shippingAddress"];
   storeId: string;
+  termsId: string;
   expected: { total: number; currency: orderResult["currency"] };
 }) {
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
   const [leaving, setLeaving] = useState(false);
   const [doubtful, setDoubtful] = useState<string>();
+  const [termsId, setTermsId] = useState(shownTermsId);
   const locale = useLocale();
   const uiLocale = getLocale();
   const schema = useMemo(
@@ -116,10 +135,11 @@ export function AddressForm({
       postalCode: saved?.postalCode ?? "",
       city: saved?.city ?? "",
       region: saved?.region ?? "",
+      accepted: false,
     },
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ formApi, value: { accepted: _, ...value } }) => {
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
       setFailure(undefined);
@@ -133,6 +153,7 @@ export function AddressForm({
             country: shipped,
           },
           expected,
+          termsId,
           ...(doubtful === typed && { addressConfirmed: true }),
         },
         { query: { locale } },
@@ -142,6 +163,10 @@ export function AddressForm({
         if (code === "ADDRESS_UNCONFIRMED") {
           setDoubtful(typed);
           return;
+        }
+        if (code === "TERMS_CHANGED" && "termsId" in error.value) {
+          setTermsId(error.value.termsId);
+          formApi.resetField("accepted");
         }
         setFailure({
           error: cartError(code),
@@ -252,7 +277,25 @@ export function AddressForm({
         {countries.length > 1
           ? null
           : `${m.checkout_delivery_only({ country: countryName(shipped) })} `}
-        {m.checkout_delivery_note()}
+        {maxDays ? m.checkout_delivery_note({ days: maxDays }) : null}
+      </p>
+      <form.AppField name="accepted">
+        {(field) => (
+          <field.CheckboxField
+            label={
+              <ParaglideMessage
+                markup={{ terms: legalLink("/terms") }}
+                message={m.checkout_terms_label}
+              />
+            }
+          />
+        )}
+      </form.AppField>
+      <p className="text-mute text-[13px]">
+        <ParaglideMessage
+          markup={{ privacy: legalLink("/privacy") }}
+          message={m.checkout_privacy_note}
+        />
       </p>
       {failure ? (
         <p className="text-ember text-[13px]" role="alert">
@@ -265,7 +308,7 @@ export function AddressForm({
         </p>
       ) : null}
       <form.Subscribe
-        selector={({ values }) =>
+        selector={({ values: { accepted: _, ...values } }) =>
           JSON.stringify([shipped, values]) === doubtful
         }
       >

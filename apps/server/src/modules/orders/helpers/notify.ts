@@ -9,6 +9,7 @@ import {
   orderTable,
   storeTable,
 } from "../../../../drizzle/schema";
+import { readText } from "../../legal-texts/helpers/queries";
 import { sellerEmail } from "../../seller/helpers/email";
 import { readSeller } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
@@ -63,7 +64,16 @@ export async function notifyConfirmed(
     if (!due) {
       return true;
     }
-    if (!(await sendConfirmed(due.order, due.sender))) {
+    const { termsId } = due.order;
+    const contract = await withTenant(
+      organizationId,
+      async (tx) => ({
+        seller: await readSeller(tx),
+        terms: termsId ? await readText(tx, termsId) : undefined,
+      }),
+      SNAPSHOT,
+    );
+    if (!(await sendConfirmed(due.order, due.sender, contract))) {
       return false;
     }
     await withTenant(organizationId, (tx) =>

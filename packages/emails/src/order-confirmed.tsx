@@ -21,7 +21,23 @@ interface OrderConfirmedProps {
     totalPrice: number;
     variantName: string | null;
   }[];
+  maxDays: number | null;
   order: number;
+  seller: {
+    address: {
+      city: string;
+      line1: string;
+      line2?: string;
+      postalCode: string;
+    };
+    email: string;
+    legalName: string;
+    mediator: { name: string; url: string };
+    phone: string;
+    registry: string;
+    siren: string;
+    vatExempt: boolean;
+  } | null;
   shippingAddress: {
     city: string;
     country: string;
@@ -31,6 +47,7 @@ interface OrderConfirmedProps {
     postalCode: string;
     region?: string;
   } | null;
+  withTerms: boolean;
 }
 
 const TEXTS = {
@@ -46,6 +63,14 @@ const TEXTS = {
     tax: "Taxes",
     total: "Total",
     address: "Adresse de livraison",
+    delay: (days: number) =>
+      `Livraison sous ${days} ${days === 1 ? "jour" : "jours"} au plus à compter de votre commande.`,
+    seller: "Vendeur",
+    vatExempt: "TVA non applicable, article 293 B du CGI",
+    mediator: "Médiateur de la consommation :",
+    terms:
+      "Vous trouverez en pièces jointes les conditions générales de vente que vous avez acceptées et le formulaire de rétractation.",
+    form: "Vous trouverez en pièce jointe le formulaire de rétractation.",
   },
   en: {
     subject: (order: number) => `Order #${order} confirmed`,
@@ -59,6 +84,14 @@ const TEXTS = {
     tax: "Taxes",
     total: "Total",
     address: "Shipping address",
+    delay: (days: number) =>
+      `Delivered within ${days} ${days === 1 ? "day" : "days"} of your order at most.`,
+    seller: "Seller",
+    vatExempt: "VAT not applicable, article 293 B of the French tax code",
+    mediator: "Consumer mediator:",
+    terms:
+      "The terms of sale you accepted and the withdrawal form are attached to this email.",
+    form: "The withdrawal form is attached to this email.",
   },
 };
 
@@ -77,13 +110,31 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
+function Lines({ lines }: { lines: Record<string, string | undefined> }) {
+  return (
+    <Text className={`mt-1 ${paragraph}`}>
+      {Object.entries(lines)
+        .filter(([, line]) => line)
+        .map(([field, line]) => (
+          <span key={field}>
+            {line}
+            <br />
+          </span>
+        ))}
+    </Text>
+  );
+}
+
 function OrderConfirmed({
   amounts,
   brand,
   currency,
   items,
+  maxDays,
   order,
+  seller,
   shippingAddress,
+  withTerms,
 }: OrderConfirmedProps) {
   const texts = TEXTS[brand.language];
   const money = new Intl.NumberFormat(brand.language, {
@@ -122,8 +173,8 @@ function OrderConfirmed({
         <>
           <Hr className={divider} />
           <Text className={title}>{texts.address}</Text>
-          <Text className={`mt-1 ${paragraph}`}>
-            {Object.entries({
+          <Lines
+            lines={{
               name: shippingAddress.name,
               line1: shippingAddress.line1,
               line2: shippingAddress.line2,
@@ -132,14 +183,31 @@ function OrderConfirmed({
               country: new Intl.DisplayNames([brand.language], {
                 type: "region",
               }).of(shippingAddress.country),
-            })
-              .filter(([, line]) => line)
-              .map(([field, line]) => (
-                <span key={field}>
-                  {line}
-                  <br />
-                </span>
-              ))}
+            }}
+          />
+        </>
+      ) : null}
+      {maxDays ? (
+        <Text className={paragraph}>{texts.delay(maxDays)}</Text>
+      ) : null}
+      {seller ? (
+        <>
+          <Hr className={divider} />
+          <Text className={title}>{texts.seller}</Text>
+          <Lines
+            lines={{
+              name: seller.legalName,
+              siren: `SIREN ${seller.siren.replace(/\d{3}(?=\d)/gu, "$& ")}, ${seller.registry}`,
+              line1: seller.address.line1,
+              line2: seller.address.line2,
+              city: `${seller.address.postalCode} ${seller.address.city}, France`,
+              contact: `${seller.email} · ${seller.phone}`,
+              vat: seller.vatExempt ? texts.vatExempt : undefined,
+              mediator: `${texts.mediator} ${seller.mediator.name}, ${seller.mediator.url}`,
+            }}
+          />
+          <Text className={paragraph}>
+            {withTerms ? texts.terms : texts.form}
           </Text>
         </>
       ) : null}
@@ -177,7 +245,26 @@ OrderConfirmed.PreviewProps = {
       variantName: null,
     },
   ],
+  maxDays: 5,
   order: 1001,
+  seller: {
+    address: {
+      city: "Paris",
+      line1: "1 rue de l’Exemple",
+      postalCode: "75000",
+    },
+    email: "contact@spice-world.example",
+    legalName: "Spice World (boutique de démonstration)",
+    mediator: {
+      name: "Médiateur de démonstration",
+      url: "https://example.com",
+    },
+    phone: "01 99 00 00 00",
+    registry: "RCS (démonstration)",
+    siren: "000000000",
+    vatExempt: true,
+  },
+  withTerms: true,
   shippingAddress: {
     city: "Lyon",
     country: "FR",

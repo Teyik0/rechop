@@ -29,6 +29,7 @@ import {
   randomLowerString,
   shippingAddress,
   shopOrigin,
+  termsIdOf,
 } from "../utils/helper";
 import { serveLocales } from "../utils/stores";
 
@@ -284,7 +285,13 @@ describe.concurrent("checkout locale", () => {
     });
     const placed = await shopper
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ shippingAddress }, { query: { locale: ENABLED } });
+      .checkout.post(
+        {
+          shippingAddress,
+          termsId: await termsIdOf(spiceWorldStoreId, ENABLED),
+        },
+        { query: { locale: ENABLED } },
+      );
     expect(placed.data?.order).toMatchObject({
       locale: ENABLED,
       items: [{ productName: en.name, variantName: label("en") }],
