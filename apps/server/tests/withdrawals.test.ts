@@ -504,6 +504,25 @@ describe("Withdrawal receipts", () => {
   );
 
   test.serial(
+    "a receipt Resend refused leaves with the next order paid, once",
+    async () => {
+      const { email, order } = await paidOrder();
+      unreachable.add(email);
+      await declare({ email, orderNumber: order.number });
+      await Bun.sleep(300);
+      expect(receiptsTo(email)).toEqual([]);
+      unreachable.delete(email);
+      const userId = await createTestUser(testDb);
+      await payOrder(await createTestOrder(testDb, userId));
+      await receiptTo(email);
+      const other = await createTestUser(testDb);
+      await payOrder(await createTestOrder(testDb, other));
+      await Bun.sleep(300);
+      expect(receiptsTo(email)).toHaveLength(1);
+    },
+  );
+
+  test.serial(
     "past the hours Resend remembers, only the merchant sends it",
     async () => {
       const { email, order } = await paidOrder();
