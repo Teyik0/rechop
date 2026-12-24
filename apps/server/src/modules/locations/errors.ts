@@ -42,8 +42,18 @@ export class LastStoreLocation extends HTTPError.id(
   "LAST_STORE_LOCATION",
   "Conflict",
 ) {
-  override readonly detail =
-    "A store sells from this location alone: give it another location first (update_store)";
+  readonly stores: string[];
+
+  constructor(stores: string[]) {
+    super(
+      `${stores.join(", ")} ${stores.length === 1 ? "sells" : "sell"} from this location alone: a store keeps at least one, so have it sell from another one first (update_store)`,
+    );
+    this.stores = stores;
+  }
+
+  override extension() {
+    return { stores: this.stores };
+  }
 }
 
 export class LocationUnknown extends unresolved("LOCATION_NOT_FOUND") {

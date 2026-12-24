@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { locationRouter } from "@rechop/server/modules/locations";
 import { localNow } from "@rechop/server/modules/locations/opening-hours";
+import { routeTools } from "@rechop/server/modules/mcp/tools";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
 
 import { testDb } from "../../server/tests/setup";
 import { asker, trials } from "../../server/tests/utils/chat";
-import { createMember } from "../../server/tests/utils/helper";
+import { createMember, createShop } from "../../server/tests/utils/helper";
 import {
   filledFrom,
   locationFormTool,
@@ -17,7 +20,30 @@ import {
 import type { LocationDraft } from "../src/app/(dashboard)/settings/locations/components/location-draft";
 import { draftOf } from "../src/app/(dashboard)/settings/locations/components/location-draft";
 
+const api = new Elysia().use(locationRouter).use(storeRouter);
+const writes = routeTools(api, "admin")
+  .filter(({ scope }) => scope === "mcp:write")
+  .map((tool) => tool.name);
 const member = await createMember(testDb);
+const france = await createShop(member.cookie);
+const belgium = await createShop(member.cookie);
+const stores = [france, belgium];
+const { locations } = treaty(api, { headers: { cookie: member.cookie } });
+const placeSoldBy = async (place: string, sellers: { id: string }[]) => {
+  const { data: created, error } = await locations.post({ name: place });
+  if (error) {
+    throw new Error(`No location: ${error.status}`);
+  }
+  const { error: refused } = await locations({ locationId: created.id }).patch(
+    { stores: { add: sellers.map(({ id }) => id) } },
+    { headers: { "x-version": created.version } },
+  );
+  if (refused) {
+    throw new Error(`No store sells from it: ${refused.status}`);
+  }
+};
+await placeSoldBy("Boutique", [france]);
+await placeSoldBy("Atelier", stores);
 const { name, description, schema } = locationFormTool;
 const CLOSED: LocationDraft["week"] = {
   mon: [],
@@ -50,11 +76,12 @@ const ask = async (question: string, initial: LocationDraft) => {
       t.Partial(schema, { additionalProperties: false }),
     ),
   }).server((fields) => {
-    const filled = filledFrom(fields, draft);
+    const filled = filledFrom(fields, draft, stores);
     draft = { ...draft, ...filled };
-    return { filled: Object.keys(filled), form: locationRecap(draft) };
+    return { filled: Object.keys(filled), form: locationRecap(draft, stores) };
   });
-  await asker(new Elysia().use(locationRouter), member, [tool])(question);
+  const { calls } = await asker(api, member, [tool])(question);
+  expect(calls.filter((call) => writes.includes(call.name))).toEqual([]);
   return draft;
 };
 
@@ -70,6 +97,7 @@ const cases: {
   expected: Partial<LocationDraft>;
   id: string;
   initial?: Partial<LocationDraft>;
+  prompt?: string;
   request: string;
 }[] = [
   {
@@ -133,6 +161,24 @@ const cases: {
       },
     },
   },
+  {
+    id: "a store that starts selling from it",
+    prompt: "In the location form open now: ",
+    request: `${belgium.name} doit aussi vendre le stock de ce lieu`,
+    initial: { stores: [france.id] },
+    expected: { stores: [france.id, belgium.id], shown: false },
+  },
+  {
+    id: "a store that stops selling from it",
+    prompt: "In the location form open now: ",
+    request: `${france.name} ne vend plus le stock d'ici, et on ouvre le lundi de 9h à 12h`,
+    initial: { name: "Atelier", stores: [france.id, belgium.id] },
+    expected: {
+      stores: [belgium.id],
+      shown: true,
+      week: { ...CLOSED, mon: [{ opens: "09:00", closes: "12:00" }] },
+    },
+  },
 ];
 
 describe.concurrent(
@@ -140,12 +186,17 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ expected, initial, request }) => {
+      async ({
+        expected,
+        initial,
+        prompt = locationFormTool.starter.prompt,
+        request,
+      }) => {
         const start = { ...EMPTY, ...initial };
         const drafts = await Promise.all(
           Array.from({ length: trials }, () =>
             ask(
-              `${locationFormTool.starter.prompt}${request}. The form holds: ${JSON.stringify(locationRecap(start))}`,
+              `${prompt}${request}. The form holds: ${JSON.stringify(locationRecap(start, stores))}`,
               start,
             ),
           ),

@@ -21,6 +21,7 @@ const MOVE_LOST: readonly string[] = [
   "LOCATION_LACKS_STOCK",
   "LOCATION_NOT_FOUND",
 ];
+const LIST_WRITES: readonly string[] = ["delete", "sell"];
 const DELETE_LOST: readonly string[] = [
   "LOCATION_HOLDS_STOCK",
   "LOCATION_IN_USE",
@@ -39,6 +40,7 @@ type Act =
   | { op: "move"; parcel: Parcel; to: string }
   | { op: "transfer"; from: string; quantity: number; to: string }
   | { op: "sell"; locations: string[]; version: number }
+  | { op: "tick"; locationId: string; sells: boolean; version: number }
   | { op: "delete"; locationId: string };
 type Reply = Act & Outcome;
 interface Snap {
@@ -49,6 +51,7 @@ interface Snap {
   sells: boolean;
   sold: string[];
   version: number;
+  versions: Record<string, number>;
 }
 interface State {
   round: Round<Reply, Snap>;
@@ -86,6 +89,12 @@ const call = async ({ api, item, shop }: App, a: Act) => {
         { locations: a.locations },
         { headers: { "x-version": a.version } },
       );
+  }
+  if (a.op === "tick") {
+    const stores = { [a.sells ? "add" : "remove"]: [shop.id] };
+    return await api
+      .locations({ locationId: a.locationId })
+      .patch({ stores }, { headers: { "x-version": a.version } });
   }
   if (a.op === "transfer") {
     const { from, quantity, to } = a;
@@ -125,6 +134,9 @@ const shopHost = host<App, Act, Reply, Snap>({
       locations: locations.data
         .map(({ id }) => id)
         .filter((id) => places.includes(id)),
+      versions: Object.fromEntries(
+        locations.data.map(({ id, version }) => [id, version]),
+      ),
       sold: [...store.data.locations],
       version: store.data.version,
       levels: levels.data.map(({ locationId, onHand, quantity, reserved }) => ({
@@ -173,8 +185,17 @@ const choices = (s: Snap): Choice<Act>[] => [
     return [
       choice<Act>({ op: "delete", locationId }, 4),
       ...(locations.length
-        ? [choice<Act>({ op: "sell", locations, version: s.version }, 5)]
+        ? [choice<Act>({ op: "sell", locations, version: s.version }, 3)]
         : []),
+      choice<Act>(
+        {
+          op: "tick",
+          locationId,
+          sells: !s.sold.includes(locationId),
+          version: s.versions[locationId] ?? 0,
+        },
+        5,
+      ),
     ];
   }),
 ];
@@ -209,6 +230,20 @@ const checkStock = (s: DeepReadonly<Snap>) => {
 type Sent<Op extends Act["op"]> = DeepReadonly<
   Extract<Act, { op: Op }> & Outcome
 >;
+const listAfter = (sold: readonly string[], r: DeepReadonly<Reply>) => {
+  if (r.op === "sell") {
+    return r.locations;
+  }
+  if (r.op === "tick") {
+    const others = sold.filter((id) => id !== r.locationId);
+    return r.sells && !sold.includes(r.locationId)
+      ? [...sold, r.locationId]
+      : r.sells
+        ? sold
+        : others;
+  }
+  return r.op === "delete" ? sold.filter((id) => id !== r.locationId) : sold;
+};
 const checkUnraced = (
   before: DeepReadonly<Snap>,
   r: DeepReadonly<Reply>,
@@ -242,16 +277,28 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     before.locations.filter((id) => !gone.includes(id)),
   );
   const edits = of("sell").filter(({ status }) => status === 200);
-  const lists = edits.length ? edits.map((r) => r.locations) : [before.sold];
+  const done = replies.filter(({ status }) => status === 200);
+  const orders = [done, done.toReversed()].map((sent) =>
+    sent.reduce<readonly string[]>(listAfter, before.sold),
+  );
   assert(
-    lists.some(
-      (ids) => `${ids.filter((id) => !gone.includes(id))}` === `${s.sold}`,
-    ),
+    orders.some((ids) => `${ids}` === `${s.sold}`),
     "list-stored",
     `${s.sold}`,
   );
+  const ticks = of("tick");
+  if (ticks[0] && replies.length === 1) {
+    const [{ locationId, sells, status }] = ticks;
+    const last = !sells && before.sold.every((id) => id === locationId);
+    expect(status, "a-store-keeps-one-location").toEqual(last ? 409 : 200);
+  }
+  if (ticks.length && ticks.length < replies.length) {
+    for (const { op } of replies.filter((r) => LIST_WRITES.includes(r.op))) {
+      w.collect(`tick-vs-${op}`);
+    }
+  }
   const moves = of("move");
-  const rivals = replies.filter(({ op }) => op !== "sell");
+  const rivals = replies.filter(({ op }) => op !== "sell" && op !== "tick");
   if (rivals[0] && rivals.length === 1) {
     checkUnraced(before, rivals[0], replies.length > 1);
   }
@@ -286,10 +333,16 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
 export default test<Act, State, Hosts>({
   id: "locations-parcels",
   description:
-    "Parcels and stock keep their place while locations are deleted and their store changes the ones it sells from.",
+    "Parcels and stock keep their place while locations are deleted, take or leave their store, and the store changes the ones it sells from.",
   maxSteps: 12,
   concurrency: 2,
-  cover: { "move-vs-delete": 10, "move-vs-sell": 10, "place-deleted": 10 },
+  cover: {
+    "move-vs-delete": 10,
+    "move-vs-sell": 10,
+    "place-deleted": 10,
+    "tick-vs-delete": 10,
+    "tick-vs-sell": 10,
+  },
   hosts: { shop: shopHost },
   state: () => ({ round: newRound() }),
   choices: (w) => choices(w.snapshots.shop),
@@ -306,6 +359,11 @@ export default test<Act, State, Hosts>({
       move: lost(...MOVE_LOST, "FULFILLMENT_NOT_FOUND"),
       prepare: lost("FULFILLMENT_NOT_FOUND", "INVALID_FULFILLMENT_TRANSITION"),
       sell: lost("PATCH_REJECTED", "VERSION_CONFLICT"),
+      tick: lost(
+        "LAST_STORE_LOCATION",
+        "LOCATION_NOT_FOUND",
+        "VERSION_CONFLICT",
+      ),
       transfer: lost("INSUFFICIENT_STOCK", "LOCATION_NOT_FOUND"),
     };
     const done = r.status === 200;

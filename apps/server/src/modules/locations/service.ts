@@ -1,10 +1,16 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
-import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import {
+  allOrNothing,
+  catchConstraints,
+  SNAPSHOT,
+  withTenant,
+} from "@rechop/server/lib/db";
 import { asc, eq } from "drizzle-orm";
 import { status } from "elysia";
 
 import { inventoryLevelTable, locationTable } from "../../../drizzle/schema";
 import { patchProblem, VersionConflict } from "../errors";
+import { fillShelves } from "../products/helpers/shelf-fill";
 import type { ExpectedVersion } from "../shared";
 import type { Shop } from "../stores/helpers/queries";
 import {
@@ -25,7 +31,8 @@ import {
   storesShowing,
   writeExceptions,
 } from "./helpers/opening";
-import { createLocation, readLocations, soleLocation } from "./helpers/pools";
+import { createLocation, onlySellers, readLocations } from "./helpers/pools";
+import { lockSellers, moveSellers, planSellers } from "./helpers/sellers";
 import type * as LocationModel from "./model";
 
 export const locationService = {
@@ -77,13 +84,15 @@ export const locationService = {
     locationId,
     expectedVersion,
     exceptions = {},
+    stores = {},
     ...fields
   }: ExpectedVersion &
     LocationModel.locationParams &
     LocationModel.patchBody & { organizationId: string }) {
     const outcome = await catchConstraints(
       [LocationNameTaken, ExceptionDates, ExceptionsOverlap],
-      withTenant(organizationId, async (tx) => {
+      allOrNothing(organizationId, async (tx) => {
+        const sellers = await lockSellers(tx, locationId, stores);
         const [found] = await tx
           .select({
             version: locationTable.version,
@@ -108,12 +117,18 @@ export const locationService = {
           next.hours,
           exceptions,
         );
-        const problem = patchProblem(problems);
+        const { moved, ...sold } = planSellers(locationId, sellers, stores);
+        const problem = patchProblem([...problems, ...sold.problems]);
         if (problem) {
           return problem;
         }
+        const raced = await moveSellers(tx, moved);
+        if (raced instanceof Error) {
+          return patchProblem([raced]);
+        }
         const edited = await writeExceptions(tx, locationId, plan);
-        const changed = edited || !Bun.deepEquals(location, next);
+        const changed =
+          edited || moved.length > 0 || !Bun.deepEquals(location, next);
         if (changed) {
           await tx
             .update(locationTable)
@@ -122,9 +137,12 @@ export const locationService = {
         }
         const shown = Boolean(location.hours ?? next.hours);
         const [read] = await readLocations(tx, locationId);
+        const showing =
+          changed && shown ? await storesShowing(tx, locationId) : [];
         return {
           location: read as LocationModel.locationResult,
-          stale: changed && shown ? await storesShowing(tx, locationId) : [],
+          resold: moved.length > 0,
+          stale: [...new Set([...showing, ...moved.map(({ id }) => id)])],
         };
       }),
     );
@@ -132,6 +150,9 @@ export const locationService = {
       return outcome;
     }
     await purge(organizationId, { stale: outcome.stale.map(tag.store) });
+    if (outcome.resold) {
+      await fillShelves(organizationId);
+    }
     return outcome.location;
   },
 
@@ -154,8 +175,9 @@ export const locationService = {
         if (locations.length === 1) {
           return new LastLocation();
         }
-        if (await soleLocation(tx, locationId)) {
-          return new LastStoreLocation();
+        const alone = await onlySellers(tx, locationId);
+        if (alone.length) {
+          return new LastStoreLocation(alone);
         }
         const [held] = await tx
           .select({ id: inventoryLevelTable.inventoryId })

@@ -153,12 +153,12 @@ export const locationResult = t.ObjectClosed({
   exceptions,
   version: t.Integer({
     description:
-      "Changes with every update of the location, but not when its stock moves: send it back as x-version to update it.",
+      "Changes with every update of the location, but not when its stock moves or when a store changes its own locations: send it back as x-version to update it.",
   }),
   stores: t.Array(uuid, {
     maxItems: MAX_STORES,
     description:
-      "The stores that sell what this location holds: change it with the locations of each (update_store).",
+      "The stores that sell what this location holds: change it with stores (update_location), or with the locations of each, which are in order (update_store).",
   }),
   holdsStock: t.Boolean({
     description: "false when the location holds no unit of any stock.",
@@ -204,6 +204,7 @@ export const patchBody = t.ObjectClosed({
       "Two exceptions of a location never share a day.",
     ),
   ),
+  stores: t.Optional(t.References("Store", MAX_STORES)),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
