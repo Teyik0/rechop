@@ -80,8 +80,9 @@ const ask = async (question: string, initial: LocationDraft) => {
     draft = { ...draft, ...filled };
     return { filled: Object.keys(filled), form: locationRecap(draft, stores) };
   });
-  const { calls } = await asker(api, member, [tool])(question);
+  const { approvals, calls } = await asker(api, member, [tool])(question);
   expect(calls.filter((call) => writes.includes(call.name))).toEqual([]);
+  expect(approvals).toEqual([]);
   return draft;
 };
 

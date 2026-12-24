@@ -9,7 +9,7 @@ import { MAX_STORES } from "@rechop/server/modules/stores/constants";
 import type { UnwrapSchema } from "elysia";
 
 import type { LocationDraft, PeriodDraft, StoreName } from "./location-draft";
-import { withPeriod } from "./location-draft";
+import { soldAfter, withPeriod } from "./location-draft";
 
 const closed = { additionalProperties: false };
 const { country, ...addressParts } = LocationModel.address.properties;
@@ -114,12 +114,7 @@ export function filledFrom(
       : {}),
     ...(stores
       ? {
-          stores: known.flatMap(({ id }) =>
-            add.includes(id) ||
-            (current.stores.includes(id) && !remove.includes(id))
-              ? [id]
-              : [],
-          ),
+          stores: soldAfter(current.stores, { add, remove }, known),
         }
       : {}),
   };

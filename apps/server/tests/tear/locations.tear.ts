@@ -287,7 +287,10 @@ const checkRound = (w: CheckWorld<DeepReadonly<State>, Hosts>) => {
     `${s.sold}`,
   );
   const ticks = of("tick");
-  if (ticks[0] && replies.length === 1) {
+  const linked = replies.filter(
+    ({ op }) => op === "tick" || LIST_WRITES.includes(op),
+  );
+  if (ticks[0] && linked.length === 1) {
     const [{ locationId, sells, status }] = ticks;
     const last = !sells && before.sold.every((id) => id === locationId);
     expect(status, "a-store-keeps-one-location").toEqual(last ? 409 : 200);
@@ -360,7 +363,7 @@ export default test<Act, State, Hosts>({
       prepare: lost("FULFILLMENT_NOT_FOUND", "INVALID_FULFILLMENT_TRANSITION"),
       sell: lost("PATCH_REJECTED", "VERSION_CONFLICT"),
       tick: lost(
-        "LAST_STORE_LOCATION",
+        ...(r.op === "tick" && r.sells ? [] : ["LAST_STORE_LOCATION"]),
         "LOCATION_NOT_FOUND",
         "VERSION_CONFLICT",
       ),

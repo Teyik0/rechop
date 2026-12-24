@@ -4,6 +4,7 @@ import { Checkbox } from "@rechop/ui/components/checkbox";
 import { Field, FieldError } from "@rechop/ui/components/field";
 
 import { formatList } from "../../../../../lib/format";
+import { soldAfter } from "./location-draft";
 
 const soldOut = (
   location: LocationModel.locationResult,
@@ -51,10 +52,10 @@ export function SoldByField({
               name="stores"
               onCheckedChange={(checked) =>
                 onChange(
-                  stores.flatMap(({ id }) =>
-                    (id === store.id ? checked : value.includes(id))
-                      ? [id]
-                      : [],
+                  soldAfter(
+                    value,
+                    { [checked ? "add" : "remove"]: [store.id] },
+                    stores,
                   ),
                 )
               }

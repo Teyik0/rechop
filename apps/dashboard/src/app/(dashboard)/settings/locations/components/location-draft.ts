@@ -87,6 +87,19 @@ export function weekWhen(shown: boolean, week: Week) {
   return Value.Equal(week, from) ? to : week;
 }
 
+export const soldAfter = (
+  sellers: string[],
+  { add = [], remove = [] }: { add?: string[]; remove?: string[] },
+  known: StoreName[],
+) => [
+  ...sellers.filter((id) => !known.some((store) => store.id === id)),
+  ...known.flatMap(({ id }) =>
+    add.includes(id) || (sellers.includes(id) && !remove.includes(id))
+      ? [id]
+      : [],
+  ),
+];
+
 export function draftOf(location: LocationModel.locationResult): LocationDraft {
   const { address, exceptions, hours, name, stores } = withIsoDays(location);
   return {
