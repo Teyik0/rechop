@@ -1,0 +1,40 @@
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 157-159,162
+apps/storefront/messages/en/withdrawal.json
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 28-29
+AGENTS.md
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 22
+apps/storefront/src/components/form.tsx
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 28,35-39,64
+apps/server/src/modules/orders/index.ts
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 191
+apps/dashboard/src/app/(dashboard)/orders/query.ts
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 31-33,39,48
+apps/server/src/modules/orders/errors.ts
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 229
+apps/server/tests/withdrawals.test.ts
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 258
+apps/storefront/messages/fr/withdrawal.json
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 28-29
+apps/storefront/src/app/withdrawal/components/withdrawal.tsx
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 154
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_9d9ecdbdd59000::t_047aeae7dd58ad 357
+  s_9d9ecdbdd59000::t_00d0e98d792af8 358-360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "55acaed0b69bb37f7f6c73ccda1243d9b4a69e23",
+  "prompts": {},
+  "sessions": {
+    "s_9d9ecdbdd59000": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f6af8432-6099-4494-b47c-c037bbcae17c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
