@@ -15,6 +15,7 @@ import {
   finishSignIn,
   signInWithGoogle,
   toVerification,
+  useReturnSearch,
   useSearch,
 } from "../../../lib/sign-in";
 import { m } from "../../../paraglide/messages";
@@ -38,6 +39,7 @@ function SignIn({ failure }: { failure?: string }) {
   const locale = useLocale();
   const navigate = useNavigate();
   const search = useSearch();
+  const returnSearch = useReturnSearch();
   return (
     <AuthPanel tab="/sign-in">
       {failure ? (
@@ -68,7 +70,10 @@ function SignIn({ failure }: { failure?: string }) {
           await finishSignIn(navigate, data);
         }}
         forgotPassword={
-          <Link className={`${authLink} ml-auto text-xs`} to="/forgot-password">
+          <Link
+            className={`${authLink} ml-auto text-xs`}
+            to={`/forgot-password${returnSearch}`}
+          >
             {m.auth_sign_in_forgot()}
           </Link>
         }

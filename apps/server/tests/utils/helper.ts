@@ -348,11 +348,14 @@ const joinOrganization = async (
   return id;
 };
 
-export const createMember = async (testDb: TestDatabase) => {
+export const createMember = async (
+  testDb: TestDatabase,
+  organization: "shop" | "own" = "own",
+) => {
   const { userId, organizationId, cookie } = await createSession(
     testDb,
     "member",
-    { organization: "own" },
+    { organization },
   );
   const [user] = await testDb.db
     .select()

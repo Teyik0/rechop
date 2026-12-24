@@ -10,6 +10,9 @@ import { PLATFORM } from "@rechop/emails/src/_components/brand";
 import ChangeEmailVerification, {
   changeEmailSubject,
 } from "@rechop/emails/src/change-email-verification";
+import DeleteAccount, {
+  deleteAccountSubject,
+} from "@rechop/emails/src/delete-account";
 import Invitation from "@rechop/emails/src/invitation";
 import MagicLink, { magicLinkSubject } from "@rechop/emails/src/magic-link";
 import OneTimeCode, {
@@ -65,6 +68,11 @@ import { log as events } from "evlog";
 import { Resend } from "resend";
 
 import { memberTable, userTable } from "../../drizzle/schema";
+import {
+  deleteAccount,
+  deletionRefusal,
+  removeAccount,
+} from "../modules/account/helpers/deletion";
 import {
   memberRoles,
   organizationAccess,
@@ -202,6 +210,30 @@ const refuseOnlyOwner = async (userId: unknown) => {
   }
 };
 
+const refuseDeletion = async (
+  user: { id: string } | undefined,
+  attempt: typeof deletionRefusal,
+) => {
+  const refusal = user && (await attempt(user.id));
+  if (refusal) {
+    throw new APIError("CONFLICT", refusal);
+  }
+};
+
+const checkRemoval = async (
+  user: Pick<UserRow, "role"> | undefined,
+  removedId: unknown,
+) => {
+  if (user?.role.split(",").includes("admin")) {
+    await refuseOnlyOwner(removedId);
+  }
+};
+
+const signsInByEmail = (path: string, { type }: { type?: unknown }) =>
+  path === "/sign-in/magic-link" ||
+  path === "/sign-in/email-otp" ||
+  (path === "/email-otp/send-verification-otp" && type === "sign-in");
+
 const lastActiveOrganization = async (userId: string) => {
   const [last] = await db
     .select({ id: memberTable.organizationId })
@@ -245,6 +277,7 @@ export const auth = betterAuth({
     "/api-key/get",
     "/api-key/list",
     "/api-key/delete",
+    "/delete-user/callback",
     ...CLOSED_ORGANIZATION_PATHS,
   ],
   hooks: {
@@ -265,13 +298,13 @@ export const auth = betterAuth({
           : checkTeamCall(session.user, ctx.path, { ...ctx.body }));
         return;
       }
-      if (ctx.path === "/admin/remove-user") {
+      if (ctx.path === "/delete-user" || ctx.path === "/admin/remove-user") {
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
         });
-        if (session?.user.role?.split(",").includes("admin")) {
-          await refuseOnlyOwner(ctx.body?.userId);
-        }
+        await (ctx.path === "/delete-user"
+          ? refuseDeletion(session?.user, deletionRefusal)
+          : checkRemoval(session?.user, ctx.body?.userId));
         return;
       }
       if (ctx.path === "/oauth2/consent") {
@@ -294,12 +327,7 @@ export const auth = betterAuth({
         }
         return;
       }
-      const emailSignIn =
-        ctx.path === "/sign-in/magic-link" ||
-        ctx.path === "/sign-in/email-otp" ||
-        (ctx.path === "/email-otp/send-verification-otp" &&
-          ctx.body?.type === "sign-in");
-      if (!emailSignIn) {
+      if (!signsInByEmail(ctx.path, { ...ctx.body })) {
         return;
       }
       const email = String(ctx.body?.email ?? "").toLowerCase();
@@ -335,6 +363,9 @@ export const auth = betterAuth({
           ))
             ? { data: { ...user, emailVerified: true } }
             : undefined,
+      },
+      delete: {
+        before: ({ id }) => removeAccount(id),
       },
     },
     session: {
@@ -488,6 +519,26 @@ export const auth = betterAuth({
           throw new Error(error.message);
         }
       },
+    },
+    deleteUser: {
+      enabled: true,
+      sendDeleteAccountVerification: async ({ user, token }, request?) => {
+        const brand = await brandOf(request);
+        const page = new URL(
+          `/account/delete?token=${token}`,
+          (await publicOrigin(request)) ?? env.BETTER_AUTH_URL,
+        );
+        const { error } = await resend.emails.send({
+          from: sender(brand.name),
+          to: [user.email],
+          subject: deleteAccountSubject(brand),
+          react: <DeleteAccount brand={brand} confirmLink={page.href} />,
+        });
+        if (error) {
+          throw new Error(error.message);
+        }
+      },
+      beforeDelete: (user) => refuseDeletion(user, deleteAccount),
     },
   },
   account: {

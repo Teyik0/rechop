@@ -148,14 +148,6 @@ export class StockLimitExceeded extends HTTPError.id(
     "The adjustment would take the stock above 10^12 base units";
 }
 
-export class ProductHasComments extends HTTPError.id(
-  "PRODUCT_HAS_COMMENTS",
-  "Conflict",
-) {
-  static readonly constraints = ["23001:Comment_productId_fkey"];
-  override readonly detail = "Products with comments cannot be deleted";
-}
-
 export class StockReserved extends HTTPError.id("STOCK_RESERVED", "Conflict") {
   override readonly detail =
     "Orders not yet shipped reserve this stock: it can be deleted once they are shipped or cancelled";

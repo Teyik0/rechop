@@ -11,7 +11,6 @@ import { status } from "elysia";
 
 import {
   bundleSlotTable,
-  commentTable,
   imageTable,
   orderItemTable,
   orderTable,
@@ -42,7 +41,6 @@ import {
   InsufficientStock,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
-  ProductHasComments,
   ProductInBundle,
   ProductNameTaken,
   ProductNotFound,
@@ -99,7 +97,7 @@ import { emptyReadyStocks } from "./helpers/ready";
 import { missingReferences } from "./helpers/references";
 import { shelfStates } from "./helpers/shelf";
 import { shelfReady } from "./helpers/shelf-fill";
-import { shownBy, soldBy } from "./helpers/shop";
+import { soldBy } from "./helpers/shop";
 import {
   editedVariants,
   heldStock,
@@ -237,55 +235,6 @@ export const productService = {
       },
       SNAPSHOT,
     );
-  },
-
-  /** Newest first; only the author's display name leaves the server. */
-  async getComments({
-    organizationId,
-    id,
-    skip,
-    take,
-    status: productStatus,
-    shelf,
-  }: uuidGuard &
-    ProductModel.commentsQuery &
-    ProductModel.countQuery & { organizationId: string; shelf?: ShopRef }) {
-    const read = await withTenant(
-      organizationId,
-      async (tx) => {
-        const store = shelf && (await storePricing(tx, shelf.id));
-        if (store instanceof Error) {
-          return store;
-        }
-        if (store && !(await shownBy(tx, store, id))) {
-          return new ProductNotFound();
-        }
-        return await Promise.all([
-          tx.query.comment.findMany({
-            where: { productId: id },
-            orderBy: { createdAt: "desc", id: "desc" },
-            offset: skip,
-            limit: take,
-            columns: { id: true, text: true, createdAt: true },
-            with: { user: { columns: { name: true } } },
-          }),
-          tx.$count(commentTable, eq(commentTable.productId, id)),
-          tx.$count(
-            productTable,
-            and(
-              eq(productTable.id, id),
-              productStatus && eq(productTable.status, productStatus),
-            ),
-          ),
-        ]);
-      },
-      SNAPSHOT,
-    );
-    if (read instanceof Error) {
-      return read;
-    }
-    const [comments, total, visible] = read;
-    return visible ? { comments, total } : new ProductNotFound();
   },
 
   async components({
@@ -1044,12 +993,7 @@ export const productService = {
     let choicePacks: string[] = [];
     const attempt = () =>
       catchConstraints(
-        [
-          ProductHasComments,
-          ProductStockShared,
-          StockInBundle,
-          VariantInBundle,
-        ],
+        [ProductStockShared, StockInBundle, VariantInBundle],
         withTenant(organizationId, async (tx) => {
           const stocks = await lockProductStock(tx, [id]);
           await lockVariants(tx, eq(productVariantTable.productId, id));

@@ -357,36 +357,6 @@ export const categoryTable = pgTable(
   ],
 );
 
-export const commentTable = pgTable(
-  "Comment",
-  {
-    id: uuid().primaryKey(),
-    organizationId: tenant(),
-    text: text().notNull(),
-    productId: uuid().notNull(),
-    userId: text().notNull(),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.productId, table.organizationId],
-      foreignColumns: [productTable.id, productTable.organizationId],
-      name: "Comment_productId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("restrict"),
-    foreignKey({
-      columns: [table.userId],
-      foreignColumns: [userTable.id],
-      name: "Comment_userId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("restrict"),
-    tenantRows(table),
-  ],
-);
-
 export const imageTable = pgTable(
   "Image",
   {
