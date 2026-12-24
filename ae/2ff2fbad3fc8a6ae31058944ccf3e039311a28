@@ -1,0 +1,29 @@
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-chat-form.ts
+  s_cd814a5ebdb305::t_94c12a7eb73b93 12,117
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_cd814a5ebdb305::t_a67245f0cf3498 90-102
+apps/dashboard/src/app/(dashboard)/settings/locations/components/sold-by-field.tsx
+  s_cd814a5ebdb305::t_6f2178f487252b 7,55-58
+apps/dashboard/tests/location-form.eval.ts
+  s_cd814a5ebdb305::t_37a8a608bb47ea 83,85
+apps/dashboard/tests/store-form.eval.ts
+  s_cd814a5ebdb305::t_07f59b1cb8bffd 37,39,84,90-91,219,236
+apps/server/tests/tear/locations.tear.ts
+  s_cd814a5ebdb305::t_da5f9496cf5d65 290-293,366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae2ff2fbad3fc8a6ae31058944ccf3e039311a28",
+  "prompts": {},
+  "sessions": {
+    "s_cd814a5ebdb305": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "922d3516-3084-4076-aed3-b601f9d82f6e",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
