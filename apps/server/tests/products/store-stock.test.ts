@@ -5,10 +5,7 @@ import { pgArray } from "@rechop/server/lib/db";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { LANGUAGES } from "@rechop/server/modules/locales/model";
-import {
-  locationRouter,
-  stockPoolRouter,
-} from "@rechop/server/modules/locations";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { SKIP_MAX } from "@rechop/server/modules/shared";
@@ -22,6 +19,7 @@ import {
   productTranslationTable,
   shelfListingTable,
   shelfTable,
+  storeTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
@@ -80,7 +78,6 @@ const openMerchant = async () => {
   const { inventories } = treaty(inventoryRouter, own);
   const { collections } = treaty(collectionRouter, own);
   const { locations } = treaty(locationRouter, own);
-  const pools = treaty(stockPoolRouter, own)["stock-pools"];
   const [category, { data: started }, { data: lyon }] = await Promise.all([
     createTestCategory({
       testDb,
@@ -101,24 +98,27 @@ const openMerchant = async () => {
     options: Pick<StoreModel.postBody, "assortment" | "prices"> = {},
   ) => {
     const handle = `shop-${randomLowerString(10)}`;
-    const { data: pool, error: poolError } = await pools.post({
-      name: handle,
-      locations: locationIds,
-    });
-    expect(poolError).toBeNull();
-    expectDefined(pool);
     const { data, error } = await stores.post({
       name: handle,
       handle,
       locales: [LOCALE],
       defaultLocale: LOCALE,
       currency: "EUR",
-      stockPoolId: pool.id,
+      locations: locationIds,
       ...options,
     });
     expect(error).toBeNull();
     expectDefined(data);
     return data;
+  };
+
+  const sellFrom = async (storeId: string, locationIds: string[]) => {
+    const { data } = await stores({ storeId }).get();
+    expectDefined(data);
+    return await stores({ storeId }).patch(
+      { locations: locationIds },
+      { headers: { "x-version": data.version } },
+    );
   };
 
   const stock = async (
@@ -331,9 +331,9 @@ const openMerchant = async () => {
     own: ownProduct,
     pack,
     paris,
-    pools,
     products,
     sell,
+    sellFrom,
     shelf,
     states,
     stock,
@@ -401,7 +401,7 @@ describe.concurrent("Stock of a store on the products list", () => {
     ]);
   });
 
-  it("follows a transfer and a change of the pool's locations at once, and refreshes the list and its counters", async () => {
+  it("follows a transfer and a change of the store's locations at once, and refreshes the list and its counters", async () => {
     const m = await openMerchant();
     const store = await m.openStore([m.paris.id]);
     const product = await m.own({ paris: 10 }, [store.id]);
@@ -413,9 +413,7 @@ describe.concurrent("Stock of a store on the products list", () => {
     expect(moved.error).toBeNull();
     expect(await m.states(store.id, [product.id])).toEqual(["low"]);
 
-    const widened = await m
-      .pools({ stockPoolId: store.stockPoolId })
-      .patch({ locations: [m.paris.id, m.lyon.id] });
+    const widened = await m.sellFrom(store.id, [m.paris.id, m.lyon.id]);
     expect(widened.error).toBeNull();
     expect(await m.states(store.id, [product.id])).toEqual(["in"]);
 
@@ -454,9 +452,7 @@ describe.concurrent("Stock of a store on the products list", () => {
     expect(await m.states(one.id, ids)).toEqual(["in", "out", "in"]);
     expect(await m.states(all.id, ids)).toEqual(["low", "low", "in"]);
 
-    const { error } = await m
-      .pools({ stockPoolId: one.stockPoolId })
-      .patch({ locations: [m.paris.id, m.lyon.id] });
+    const { error } = await m.sellFrom(one.id, [m.paris.id, m.lyon.id]);
     expect(error).toBeNull();
     expect(await m.states(one.id, ids)).toEqual(["in", "out", "in"]);
   });
@@ -637,7 +633,7 @@ describe.concurrent("Stock of a store on the products list", () => {
     }
   });
 
-  it("follows a store that changes stock pool or prices, and one that comes back after the stock moved", async () => {
+  it("follows a store that changes locations or prices, and one that comes back after the stock moved", async () => {
     const m = await openMerchant();
     const home = await m.openStore([m.paris.id]);
     const away = await m.openStore([m.lyon.id]);
@@ -653,23 +649,14 @@ describe.concurrent("Stock of a store on the products list", () => {
     expectDefined(shared);
     expect(await m.states(away.id, ids)).toEqual(["low"]);
 
-    let homeVersion = home.version;
-    const join = async (stockPoolId: string) => {
-      const { data, error } = await m
-        .stores({ storeId: home.id })
-        .patch({ stockPoolId }, { headers: { "x-version": homeVersion } });
-      expect(error).toBeNull();
-      expectDefined(data);
-      homeVersion = data.version;
-    };
-    await join(away.stockPoolId);
+    expect((await m.sellFrom(home.id, [m.lyon.id])).error).toBeNull();
     expect(await m.states(home.id, ids)).toEqual(["low"]);
     const { error: moveError } = await m
       .inventories({ id: product.inventoryId })
       .transfers.post({ from: m.paris.id, to: m.lyon.id, quantity: 10 });
     expect(moveError).toBeNull();
     expect(await m.states(home.id, ids)).toEqual(["in"]);
-    await join(home.stockPoolId);
+    expect((await m.sellFrom(home.id, [m.paris.id])).error).toBeNull();
     expect(await m.states(home.id, ids)).toEqual(["out"]);
     expect(await m.states(away.id, ids)).toEqual(["in"]);
 
@@ -696,7 +683,13 @@ describe.concurrent("Stock of a store on the products list", () => {
       await m.own({ paris: 3 }, [store.id]),
       await m.own({ paris: 0 }, [store.id]),
     ];
-    const shelf = eq(shelfTable.stockPoolId, store.stockPoolId);
+    const shelf = eq(
+      shelfTable.stockPoolId,
+      testDb.db
+        .select({ id: storeTable.stockPoolId })
+        .from(storeTable)
+        .where(eq(storeTable.id, store.id)),
+    );
     await testDb.db
       .update(shelfTable)
       .set({ ready: false, filledTo: first.id })
@@ -729,9 +722,7 @@ describe.concurrent("Stock of a store on the products list", () => {
         .from(productTable)
         .where(eq(productTable.id, product.id))
         .for("key share");
-      const { error } = await m
-        .pools({ stockPoolId: store.stockPoolId })
-        .patch({ locations: [m.lyon.id] });
+      const { error } = await m.sellFrom(store.id, [m.lyon.id]);
       expect(error).toBeNull();
       const { data: held } = await m.products.facets.get({ query });
       expect(held?.preparing).toBe(true);
@@ -739,7 +730,7 @@ describe.concurrent("Stock of a store on the products list", () => {
     expect(await m.states(store.id, [product.id])).toEqual(["low"]);
   });
 
-  it("stays exact when stock moves while the locations of its pool change", async () => {
+  it("stays exact when stock moves while the locations of its store change", async () => {
     const m = await openMerchant();
     const store = await m.openStore([m.paris.id]);
     const spices = [
@@ -755,7 +746,6 @@ describe.concurrent("Stock of a store on the products list", () => {
       ],
       [store.id],
     );
-    const pool = m.pools({ stockPoolId: store.stockPoolId });
     const [paris, lyon] = [m.paris.id, m.lyon.id];
     const changes = [
       [lyon, paris],
@@ -769,7 +759,7 @@ describe.concurrent("Stock of a store on the products list", () => {
       const [from, to] = round % 2 ? [lyon, paris] : [paris, lyon];
       // biome-ignore lint/performance/noAwaitInLoops: each round races one change against the others
       const outcomes = await Promise.all([
-        pool.patch({ locations }),
+        m.sellFrom(store.id, locations),
         ...spices.map(({ inventoryId }) =>
           m
             .inventories({ id: inventoryId })
@@ -786,12 +776,11 @@ describe.concurrent("Stock of a store on the products list", () => {
     ).toEqual(["in", "in", "low", "in"]);
   });
 
-  it("changes a store's prices while its pool changes locations, without a deadlock", async () => {
+  it("copies a store's prices while that store changes locations, without a deadlock", async () => {
     const m = await openMerchant();
     const store = await m.openStore([m.paris.id]);
     const other = await m.openStore([m.paris.id]);
     const product = await m.own({ paris: 10, lyon: 2 }, [store.id, other.id]);
-    const pool = m.pools({ stockPoolId: store.stockPoolId });
     const racing: PromiseLike<{ error: unknown }>[] = [];
     const repriced = await runBlocked(
       testDb,
@@ -809,7 +798,7 @@ describe.concurrent("Stock of a store on the products list", () => {
             { headers: { "x-version": store.version } },
           ),
       async (tx) => {
-        racing.push(Promise.resolve(pool.patch({ locations: [m.lyon.id] })));
+        racing.push(m.sellFrom(other.id, [m.lyon.id]));
         await waitFor(async () => {
           const [queued] = await tx.execute(
             sql`select 1 from pg_stat_activity as behind, unnest(pg_blocking_pids(behind.pid)) as ahead where pg_backend_pid() = any(pg_blocking_pids(ahead))`,
@@ -820,7 +809,8 @@ describe.concurrent("Stock of a store on the products list", () => {
     );
     const [moved] = await Promise.all(racing);
     expect([repriced.error, moved?.error]).toEqual([null, null]);
-    expect(await m.states(store.id, [product.id])).toEqual(["low"]);
+    expect(await m.states(store.id, [product.id])).toEqual(["in"]);
+    expect(await m.states(other.id, [product.id])).toEqual(["low"]);
   });
 
   it("never reads another merchant's store or stock", async () => {

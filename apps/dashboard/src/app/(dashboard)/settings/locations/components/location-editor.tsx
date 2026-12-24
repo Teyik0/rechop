@@ -65,7 +65,7 @@ const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
 
 const DELETE_NOTE =
-  "It is refused while the location holds stock, once an order reserved or shipped stock there, or if it is the only location of a stock pool. This cannot be undone.";
+  "It is refused while the location holds stock, once an order reserved or shipped stock there, or if it is the only location a store sells from. This cannot be undone.";
 
 function Picker<Value extends string>({
   empty,

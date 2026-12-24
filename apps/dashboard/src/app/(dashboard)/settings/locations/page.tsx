@@ -9,15 +9,15 @@ export const route = defineRoute("/(dashboard)/settings/locations/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const list = (async () => {
-      const [locations, pools] = await Promise.all([
+      const [locations, stores] = await Promise.all([
         api.locations.get.live({ headers: { cookie } }),
-        api["stock-pools"].get.live({ headers: { cookie } }),
+        api.stores.get.live({ headers: { cookie } }),
       ]);
       if (locations.error) {
         throw locations.error;
       }
-      if (pools.error) {
-        throw pools.error;
+      if (stores.error) {
+        throw stores.error;
       }
       return {};
     })();

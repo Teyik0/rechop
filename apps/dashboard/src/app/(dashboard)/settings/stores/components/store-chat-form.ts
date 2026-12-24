@@ -1,7 +1,7 @@
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { localeCode, MAX_LOCALES } from "@rechop/server/modules/locales/model";
 import { currency } from "@rechop/server/modules/price-lists/model";
-import { t, uuid } from "@rechop/server/modules/shared";
+import { t } from "@rechop/server/modules/shared";
 import * as StoreModel from "@rechop/server/modules/stores/model";
 import type { UnwrapSchema } from "elysia";
 
@@ -22,7 +22,10 @@ const form = {
   assortment: StoreModel.assortment,
 };
 
-const savedForm = t.ObjectClosed({ ...form, stockPoolId: uuid });
+const savedForm = t.ObjectClosed({
+  ...form,
+  locations: StoreModel.storeLocations,
+});
 
 const newForm = t.ObjectClosed({
   ...form,
@@ -41,7 +44,7 @@ export const storeFormTool = {
     prompt: "Fill the store form: ",
   },
   description:
-    "Fill the store form open in the dashboard. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency, locations and newLocation exist only on a new store, stockPoolId only on a saved one; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. Send prices only when the user speaks of prices: a new store otherwise shares those of the first store in its currency, if any. { shareWith: storeId } is the same prices as another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } only when the user asks for a copy or for prices of its own, starting from that store's, or, with the store's own id, stops sharing and keeps its prices; {} starts without any price, for a new store. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. On a new store, locations and newLocation say whose stock it sells, sent only when the user says where its stock is: locations is the whole list of ids, by priority, from list_locations; newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. adding one with newLocation alone unticks the others: send locations too to also sell their stock. Sending newLocation again renames it, and null removes it. On a saved store, stockPoolId, from list_stock_pools, only when the user names the pool. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. The result shows what the form now holds.",
+    "Fill the store form open in the dashboard: it is already on its store, so send only the fields to change, never a storeId. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency and newLocation exist only on a new store; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. Send prices only when the user speaks of prices: a new store otherwise shares those of the first store in its currency, if any. { shareWith: storeId } is the same prices as another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } only when the user asks for a copy or for prices of its own, starting from that store's, or, with the store's own id, stops sharing and keeps its prices; {} starts without any price, for a new store. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. locations and newLocation say whose stock it sells, sent only when the user says where its stock is: locations is the whole list of ids, by priority, from list_locations, at least one on a saved store. It replaces the list the form holds: to add a location to a saved store, read its current ones with list_stores and send them all, the new one last unless the user gives an order. newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. adding one with newLocation alone unticks the others: send locations too to also sell their stock. Sending newLocation again renames it, and null removes it. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. The result shows what the form now holds.",
 };
 
 export const storeFormSchema = (saved: boolean) =>
@@ -54,13 +57,11 @@ export function filledStore(
     lists,
     live,
     locations: known,
-    pools,
     store,
   }: {
     lists: PriceList[];
     live: languageCode[];
     locations: string[];
-    pools: string[];
     store?: SavedStore;
   },
 ): Partial<StoreFields> {
@@ -80,15 +81,10 @@ export function filledStore(
       `The store does not serve ${fields.defaultLocale}: defaultLocale is one of ${offered.join(", ")}, or add it to locales.`,
     );
   }
-  if (fields.stockPoolId && !pools.includes(fields.stockPoolId)) {
-    throw new Error(
-      `No stock pool ${fields.stockPoolId}: take one from list_stock_pools.`,
-    );
-  }
   const missing = (fields.locations ?? []).filter((id) => !known.includes(id));
   if (missing.length) {
     throw new Error(
-      `No location ${missing.join(", ")}: take one from list_locations, or send newLocation, a name, to create one.`,
+      `No location ${missing.join(", ")}: take one from list_locations${store ? "" : ", or send newLocation, a name, to create one"}.`,
     );
   }
   const followsName =

@@ -105,7 +105,6 @@ describe.concurrent("tool schemas", () => {
       "delete_inventory",
       "delete_location",
       "delete_product",
-      "delete_stock_pool",
       "remove_language",
       "render_chart",
     ]);
