@@ -54,8 +54,13 @@ export const deletionRefusal = (userId: string) =>
   db.transaction((tx) => refusalOf(tx, userId));
 
 const erase = async (tx: Tx, userId: string) => {
-  await tx.delete(userTable).where(eq(userTable.id, userId));
-  log.info({ action: "account_deleted", userId });
+  const deleted = await tx
+    .delete(userTable)
+    .where(eq(userTable.id, userId))
+    .returning({ id: userTable.id });
+  for (const { id } of deleted) {
+    log.info({ action: "account_deleted", userId: id });
+  }
 };
 
 export const removeAccount = (userId: string) =>

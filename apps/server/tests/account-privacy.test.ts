@@ -338,9 +338,15 @@ describe("account deletion", () => {
     const responses = [
       await deleteUser(refused.cookie),
       await deleteUser(shopper.cookie, { token: await askedToken(shopper) }),
-      await removeUser(removed.userId, admin.cookie),
+      ...(await Promise.all([
+        removeUser(removed.userId, admin.cookie),
+        removeUser(removed.userId, admin.cookie),
+      ])),
     ];
-    expect(responses.map(({ status }) => status)).toEqual([409, 200, 200]);
+    expect(responses.slice(0, 2).map(({ status }) => status)).toEqual([
+      409, 200,
+    ]);
+    expect(responses.slice(2).some(({ ok }) => ok)).toBe(true);
     await Bun.sleep(50);
 
     for (const { userId, email } of [shopper, removed]) {
