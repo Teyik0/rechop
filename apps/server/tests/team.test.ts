@@ -872,6 +872,24 @@ describe.concurrent("leaving a team", () => {
     ).toMatchObject([{ id: kept.id }]);
   });
 
+  test("the database keeps the account of an only owner, as a replayed deletion would find it", async () => {
+    const owner = await createOwner();
+    const other = await join(owner.organizationId, "member");
+    const remove = (userId: string) =>
+      testDb.db
+        .delete(userTable)
+        .where(eq(userTable.id, userId))
+        .returning({ id: userTable.id });
+
+    await expect(remove(owner.userId)).rejects.toMatchObject({
+      cause: { message: "An organization keeps at least one owner" },
+    });
+    expect(await remove(other.userId)).toHaveLength(1);
+    expect(
+      (await organizationAs(owner.cookie).team.get()).data?.members,
+    ).toMatchObject([{ role: "owner" }]);
+  });
+
   test("setting an owner to owner again keeps their invitations", async () => {
     const owner = await createOwner();
     const { id } = await invite(owner.cookie);

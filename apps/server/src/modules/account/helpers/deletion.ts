@@ -53,16 +53,6 @@ const refusalOf = async (tx: Tx, userId: string) => {
 export const deletionRefusal = (userId: string) =>
   db.transaction((tx) => refusalOf(tx, userId));
 
-const erase = async (tx: Tx, userId: string) => {
-  const deleted = await tx
-    .delete(userTable)
-    .where(eq(userTable.id, userId))
-    .returning({ id: userTable.id });
-  for (const { id } of deleted) {
-    log.info({ action: "account_deleted", userId: id });
-  }
-};
-
 export const deleteAccount = (userId: string) =>
   db.transaction(async (tx) => {
     const [account] = await tx
@@ -72,7 +62,8 @@ export const deleteAccount = (userId: string) =>
       .for("update");
     const refusal = account && (await refusalOf(tx, userId));
     if (account && !refusal) {
-      await erase(tx, userId);
+      await tx.delete(userTable).where(eq(userTable.id, userId));
+      log.info({ action: "account_deleted", userId });
     }
     return refusal;
   });
