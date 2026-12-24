@@ -1,0 +1,63 @@
+apps/server/src/modules/legal-texts/model.ts
+  s_aaee645da1cb15::t_72668f2518027f 15,20
+apps/storefront/messages/en/catalog.json
+  s_aaee645da1cb15::t_4fa52f2ee246c3 57-58
+apps/server/src/modules/orders/helpers/cart.ts
+  s_aaee645da1cb15::t_2d04bc0802a1ad 39,535
+  s_aaee645da1cb15::t_72668f2518027f 534,538-540
+apps/server/src/modules/legal-texts/withdrawal-form.ts
+  s_aaee645da1cb15::t_72668f2518027f 4-5,50-62,66
+apps/storefront/messages/fr/catalog.json
+  s_aaee645da1cb15::t_4fa52f2ee246c3 57-58
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_aaee645da1cb15::t_72668f2518027f 112-116
+  s_aaee645da1cb15::t_4fa52f2ee246c3 282-284
+apps/storefront/messages/fr/home.json
+  s_aaee645da1cb15::t_4fa52f2ee246c3 17-18
+apps/storefront/messages/en/cart.json
+  s_aaee645da1cb15::t_72668f2518027f 83
+apps/storefront/src/app/layout.tsx
+  s_aaee645da1cb15::t_4fa52f2ee246c3 158
+apps/server/drizzle/20261224135916_legal_texts/migration.sql
+  s_aaee645da1cb15::t_374826d0993900 65,117-137,170,224-244,267,269,289,318,320,340
+apps/storefront/messages/fr/cart.json
+  s_aaee645da1cb15::t_72668f2518027f 83
+apps/server/tests/contracts.test.ts
+  s_aaee645da1cb15::t_4fa52f2ee246c3 29-33
+apps/storefront/src/app/checkout/components/checkout.tsx
+  s_aaee645da1cb15::t_72668f2518027f 92-96
+apps/server/src/modules/legal-texts/templates.ts
+  s_aaee645da1cb15::t_72668f2518027f 5,26-30,61,113-117,149,203-207,229,231,251,279,281,301
+apps/server/src/modules/orders/model.ts
+  s_aaee645da1cb15::t_72668f2518027f 149,153
+apps/server/src/modules/orders/errors.ts
+  s_aaee645da1cb15::t_72668f2518027f 143
+apps/storefront/messages/en/home.json
+  s_aaee645da1cb15::t_4fa52f2ee246c3 17-18
+apps/server/tests/legal-texts.test.ts
+  s_aaee645da1cb15::t_4fa52f2ee246c3 165-173,176
+  s_aaee645da1cb15::t_2d04bc0802a1ad 231-257,259-285,287-332,334-382
+apps/server/src/modules/orders/helpers/attachments.ts
+  s_aaee645da1cb15::t_72668f2518027f 49
+apps/server/tests/orders/shipping.test.ts
+  s_aaee645da1cb15::t_4fa52f2ee246c3 88,93
+  s_aaee645da1cb15::t_ccaa87fab1e69b 273,284,287,300-307
+apps/dashboard/src/app/(dashboard)/settings/legal/components/text-editor.tsx
+  s_aaee645da1cb15::t_4fa52f2ee246c3 62-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "257326b122de80a4d7f5567ccc2dfd4b882d3ccb",
+  "prompts": {},
+  "sessions": {
+    "s_aaee645da1cb15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a903c26b-0f8a-4bc0-a54b-e258eab365af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
