@@ -152,8 +152,10 @@ export function LocationEditor({
   const [saved, setSaved] = useState(initial);
   const [discards, setDiscards] = useState(0);
   const place = api.locations({ locationId: saved.id });
-  const onlyHere: StoreName[] = stores.filter((store) =>
-    store.locations.every((id) => id === saved.id),
+  const onlyHere: StoreName[] = stores.filter(
+    (store) =>
+      saved.stores.includes(store.id) &&
+      store.locations.every((id) => id === saved.id),
   );
 
   const form = useAppForm({
@@ -231,7 +233,7 @@ export function LocationEditor({
       title={saved.name}
     >
       <form
-        action={submitOnce(form)}
+        {...submitOnce(form)}
         className="mx-auto grid w-full max-w-5xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_18rem]"
         noValidate
       >

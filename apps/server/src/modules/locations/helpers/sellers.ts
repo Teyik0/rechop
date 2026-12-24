@@ -135,9 +135,12 @@ export async function moveSellers(tx: Tx, moved: Seller[]) {
       joins.flatMap(({ from, to }) => [from, to]),
     );
   }
-  for (const { id, to } of joins) {
+  for (const { to } of joins) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await openShelf(tx, { ...to, unpriced: false });
+  }
+  for (const { id, to } of joins) {
+    // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .update(storeTable)
       .set({

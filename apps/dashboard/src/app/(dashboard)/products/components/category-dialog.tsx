@@ -405,7 +405,7 @@ function CategoryForm({
   });
 
   return (
-    <form action={submitOnce(form)} className="grid gap-6" noValidate>
+    <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle className="first-letter:uppercase">
           {category ? inDefault(category.name) : "New Category"}

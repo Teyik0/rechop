@@ -209,7 +209,7 @@ function TransferForm({
   }));
 
   return (
-    <form action={submitOnce(form)} className="grid gap-3" noValidate>
+    <form {...submitOnce(form)} className="grid gap-3" noValidate>
       <PopoverHeader>
         <PopoverTitle className="first-letter:uppercase">
           Transfer {stock.name}

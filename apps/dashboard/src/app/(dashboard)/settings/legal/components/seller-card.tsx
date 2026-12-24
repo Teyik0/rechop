@@ -165,7 +165,7 @@ export function SellerCard({
   );
 
   return (
-    <form action={submitOnce(form)} noValidate>
+    <form {...submitOnce(form)} noValidate>
       <SettingsCard
         description="Who sells in your stores. The law asks every store to show it, so it is public: your stores refuse checkout until it is filled in. One identity for all your stores; for now, only a business established in France can sell."
         footer={

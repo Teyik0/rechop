@@ -43,7 +43,7 @@ export function ForgotPasswordForm({
     return <FieldDescription role="status">{m.resetSent}</FieldDescription>;
   }
   return (
-    <form action={submitOnce(form)} noValidate>
+    <form {...submitOnce(form)} noValidate>
       <FieldGroup>
         <form.AppField name="email">
           {(field) => (

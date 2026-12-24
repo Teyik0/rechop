@@ -159,11 +159,7 @@ export function AddressForm({
   });
 
   return (
-    <form
-      action={submitOnce(form)}
-      className="grid max-w-[560px] gap-5"
-      noValidate
-    >
+    <form {...submitOnce(form)} className="grid max-w-[560px] gap-5" noValidate>
       {countries.length > 1 ? (
         <div className="grid content-start gap-1.5">
           <label className="text-label uppercase" htmlFor={countryId}>

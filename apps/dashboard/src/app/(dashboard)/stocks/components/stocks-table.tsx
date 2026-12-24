@@ -272,7 +272,7 @@ function StockForm({
   });
 
   return (
-    <form action={submitOnce(form)} className="grid gap-6" noValidate>
+    <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle className="first-letter:uppercase">
           {stock ? stock.name : "New Shared Stock"}
@@ -535,7 +535,7 @@ function RestockForm({
   });
 
   return (
-    <form action={submitOnce(form)} className="grid gap-3" noValidate>
+    <form {...submitOnce(form)} className="grid gap-3" noValidate>
       <PopoverHeader>
         <PopoverTitle className="first-letter:uppercase">
           {stock.name}

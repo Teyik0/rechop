@@ -44,7 +44,7 @@ export function ResetPasswordForm({
     return <FieldDescription role="status">{m.resetDone}</FieldDescription>;
   }
   return (
-    <form action={submitOnce(form)} noValidate>
+    <form {...submitOnce(form)} noValidate>
       <FieldGroup>
         <form.AppField name="newPassword">
           {(field) => (

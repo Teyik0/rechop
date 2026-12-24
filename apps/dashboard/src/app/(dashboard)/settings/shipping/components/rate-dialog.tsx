@@ -202,7 +202,7 @@ function RateForm({
     },
   });
   return (
-    <form action={submitOnce(form)} className="grid gap-6" noValidate>
+    <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle>{group ? "Edit Rate" : "Add Countries"}</DialogTitle>
         <DialogDescription>

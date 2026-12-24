@@ -497,7 +497,7 @@ export function PackEditor({
 
   return (
     <form
-      action={submitOnce(form)}
+      {...submitOnce(form)}
       className="mx-auto grid w-full max-w-6xl items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]"
       noValidate
     >

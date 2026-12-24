@@ -48,7 +48,7 @@ export function OrganizationNameCard({
   });
 
   return (
-    <form action={submitOnce(form)} noValidate>
+    <form {...submitOnce(form)} noValidate>
       <SettingsCard
         description="Your team’s name, at the top of the sidebar and in invitations. Customers never see it: they see the name of each store, set on Stores."
         footer={

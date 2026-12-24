@@ -11,7 +11,7 @@ import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -19,6 +19,7 @@ import {
   locationTable,
   orderItemInventoryTable,
   orderItemTable,
+  shelfTable,
   stockPoolLocationTable,
   stockPoolTable,
   storeTable,
@@ -227,6 +228,26 @@ const poolOf = async (storeId: string) => {
     .where(eq(storeTable.id, storeId));
   expectDefined(store);
   return store.id;
+};
+
+const shelfOf = async (storeId: string) => {
+  const [shelf] = await testDb.db
+    .select({
+      ready: shelfTable.ready,
+      stockPoolId: shelfTable.stockPoolId,
+      written: sql<string>`${shelfTable}.xmin::text`,
+    })
+    .from(shelfTable)
+    .innerJoin(
+      storeTable,
+      and(
+        eq(storeTable.stockPoolId, shelfTable.stockPoolId),
+        eq(storeTable.priceListId, shelfTable.priceListId),
+      ),
+    )
+    .where(eq(storeTable.id, storeId));
+  expectDefined(shelf);
+  return shelf;
 };
 
 const poolLists = async (organizationId: string) => {
@@ -1545,10 +1566,8 @@ describe.concurrent("Stock locations", () => {
       createLocation(),
       createProduct(5),
     ]);
-    const [store, beside] = await Promise.all([
-      openShop([stocked.id]),
-      openShop([stocked.id]),
-    ]);
+    const store = await openShop([stocked.id]);
+    const beside = await openShop([stocked.id]);
     await transfer(product.inventoryId, main.id, place.id, 5);
     expect(await stateIn(store, product.id)).toBe("out");
 
@@ -1587,10 +1606,15 @@ describe.concurrent("Stock locations", () => {
     expect(same).toMatchObject({ stores: [store.id], version: sold.version });
     expect((await listOf(store)).version).toBe(store.version + 1);
 
+    await waitFor(async () => {
+      expect((await shelfOf(store.id)).ready).toBe(true);
+    });
+    const filled = await shelfOf(store.id);
     const { data: swapped, error } = await sellBy(sold, {
       stores: { add: [beside.id], remove: [store.id] },
     });
     expect(error).toBeNull();
+    expect(await shelfOf(beside.id)).toEqual(filled);
     expect(swapped?.stores).toEqual([beside.id]);
     expect((await listOf(store)).locations).toEqual([stocked.id]);
     expect((await listOf(beside)).locations).toEqual([stocked.id, place.id]);

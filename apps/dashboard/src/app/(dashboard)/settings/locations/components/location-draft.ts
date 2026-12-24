@@ -271,7 +271,18 @@ export function rebased(
       (reopened && HOURS_FIELDS.has(field)) ||
       !Value.Equal(value, sent[field as keyof LocationDraft]),
   );
-  const next = { ...saved, ...Object.fromEntries(later) };
+  const next: LocationDraft = {
+    ...saved,
+    ...Object.fromEntries(later),
+    stores: [
+      ...saved.stores.filter(
+        (id) => current.stores.includes(id) || !sent.stores.includes(id),
+      ),
+      ...current.stores.filter(
+        (id) => !(sent.stores.includes(id) || saved.stores.includes(id)),
+      ),
+    ],
+  };
   const ids = new Set(saved.exceptions.map(({ id }) => id));
   return {
     ...next,

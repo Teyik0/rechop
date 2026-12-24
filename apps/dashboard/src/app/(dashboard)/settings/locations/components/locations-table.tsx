@@ -83,12 +83,7 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
   });
 
   return (
-    <form
-      action={submitOnce(form)}
-      className="grid gap-6"
-      noValidate
-      ref={shown}
-    >
+    <form {...submitOnce(form)} className="grid gap-6" noValidate ref={shown}>
       <DialogHeader>
         <DialogTitle>New Location</DialogTitle>
         <DialogDescription>
