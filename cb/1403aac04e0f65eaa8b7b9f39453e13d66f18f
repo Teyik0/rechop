@@ -1,0 +1,23 @@
+apps/server/src/modules/account/helpers/deletion.ts
+  s_1ab6fee18ef7e3::t_9a66cc95dac8b2 57-63
+apps/server/tests/account-privacy.test.ts
+  s_1ab6fee18ef7e3::t_05642474e399ed 341-344,346-349
+infra/README.md
+  s_1ab6fee18ef7e3::t_74fecd6fdf414d 113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cb1403aac04e0f65eaa8b7b9f39453e13d66f18f",
+  "prompts": {},
+  "sessions": {
+    "s_1ab6fee18ef7e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362ba387-ff0b-47c5-853e-812568a4c928",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
