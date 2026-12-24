@@ -1,0 +1,36 @@
+apps/server/src/modules/orders/stripe.ts
+  s_aaee645da1cb15::t_75dafd81e99c51 290,306
+packages/emails/src/order-confirmed.tsx
+  s_aaee645da1cb15::t_769d30b476723f 74-75,97-98,214
+apps/server/src/modules/legal-texts/templates.ts
+  s_aaee645da1cb15::t_769d30b476723f 1,3,27-95,393
+  s_aaee645da1cb15::t_75dafd81e99c51 130-132,220-222,294-296,308-309,348-350,362
+  s_aaee645da1cb15::t_6af61d4cec1b7b 363
+apps/dashboard/src/app/(dashboard)/settings/legal/components/text-editor.tsx
+  s_aaee645da1cb15::t_769d30b476723f 28,137
+apps/dashboard/src/app/(dashboard)/settings/legal/constants.ts
+  s_aaee645da1cb15::t_769d30b476723f 37-39
+apps/server/drizzle/20261224135916_legal_texts/migration.sql
+  s_aaee645da1cb15::t_769d30b476723f 65-67,172-174,263-265,277-278,318-320,332
+  s_aaee645da1cb15::t_e58de84f14b462 333
+apps/server/tests/legal-texts.test.ts
+  s_aaee645da1cb15::t_75dafd81e99c51 277
+apps/server/src/modules/orders/helpers/attachments.ts
+  s_aaee645da1cb15::t_769d30b476723f 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7416e9feb0c4a43853ba447f7be1ec19d3fa6c5e",
+  "prompts": {},
+  "sessions": {
+    "s_aaee645da1cb15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a903c26b-0f8a-4bc0-a54b-e258eab365af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
