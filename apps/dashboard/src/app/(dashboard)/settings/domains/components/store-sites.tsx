@@ -158,7 +158,7 @@ function AddSite({ store }: { store: Store }) {
   });
   return (
     <form
-      action={submitOnce(form)}
+      {...submitOnce(form)}
       className="flex flex-wrap items-start gap-2 border-t px-4 py-3"
       noValidate
     >

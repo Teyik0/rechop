@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 
 import { toastProblem } from "../../../../../components/toaster";
+import { formatList } from "../../../../../lib/format";
 import { LOCATION_REFUSALS } from "../constants";
 
 const refusalOf = (problem: unknown) => {
@@ -13,6 +14,14 @@ const refusalOf = (problem: unknown) => {
     : undefined;
 };
 
+const storesOf = (problem: unknown) =>
+  typeof problem === "object" &&
+  problem !== null &&
+  "stores" in problem &&
+  Array.isArray(problem.stores)
+    ? `${formatList(problem.stores.map(String))}: `
+    : "";
+
 export const toastRefusal = (problem: Parameters<typeof toastProblem>[0]) => {
   const refusal = refusalOf(problem);
   if (!refusal) {
@@ -20,5 +29,5 @@ export const toastRefusal = (problem: Parameters<typeof toastProblem>[0]) => {
     return;
   }
   const [title, description] = refusal;
-  toast.error(title, { description });
+  toast.error(title, { description: `${storesOf(problem)}${description}` });
 };

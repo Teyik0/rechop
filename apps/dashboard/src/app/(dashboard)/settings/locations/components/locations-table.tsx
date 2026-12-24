@@ -29,7 +29,7 @@ import {
 import { useMinute } from "@rechop/ui/hooks/use-minute";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { useQuery } from "@teyik0/furin/client";
-import { Link } from "@teyik0/furin/link";
+import { Link, useRouter } from "@teyik0/furin/link";
 import { MapPinIcon, PlusIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { useRef, useState } from "react";
@@ -56,39 +56,39 @@ export function LocationDialog({ trigger }: { trigger: ReactElement }) {
 }
 
 function NewLocationForm({ onDone }: { onDone: () => void }) {
+  const { navigate } = useRouter();
   const shown = useRef<HTMLFormElement>(null);
   const form = useAppForm({
     defaultValues: { name: "" },
     validators: { onSubmit: standardSchema(LocationModel.postBody) },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
-      const { error } = await api.locations.post(value);
+      const { data, error } = await api.locations.post(value);
       if (error) {
         toastRefusal(error.value);
         return;
       }
       toast.success("Location created.", {
         description:
-          "No store sells from it yet: pick it in Stock from, on the page of a store.",
+          "No store sells from it yet: pick the ones that do in Sold By.",
       });
       if (shown.current) {
         onDone();
+        await navigate({
+          to: "/settings/locations/:id",
+          params: { id: data.id },
+        });
       }
     },
   });
 
   return (
-    <form
-      action={submitOnce(form)}
-      className="grid gap-6"
-      noValidate
-      ref={shown}
-    >
+    <form {...submitOnce(form)} className="grid gap-6" noValidate ref={shown}>
       <DialogHeader>
         <DialogTitle>New Location</DialogTitle>
         <DialogDescription>
-          A warehouse or a shop that holds stock. Stores sell what it holds once
-          you pick it in Stock from, on their page.
+          A warehouse or a shop that holds stock. You then pick the stores that
+          sell what it holds.
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>
@@ -139,9 +139,8 @@ export function LocationsTable() {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-          Where your stock is kept. Each store sells what the locations picked
-          on its page hold, and tries to ship each order from as few of them as
-          it can.
+          Where your stock is kept. Each store sells what its locations hold,
+          and tries to ship each order from as few of them as it can.
         </p>
         <LocationDialog
           trigger={

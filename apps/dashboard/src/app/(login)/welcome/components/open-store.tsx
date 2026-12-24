@@ -91,7 +91,7 @@ export function OpenStore({
   });
 
   return (
-    <form action={submitOnce(form)} noValidate>
+    <form {...submitOnce(form)} noValidate>
       <FieldGroup>
         <StoreNameFields
           aiFilled={new Set()}

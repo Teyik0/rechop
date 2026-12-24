@@ -32,6 +32,7 @@ import { useRouter } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Value } from "typebox/value";
 
 import { AddressField } from "../../../../../components/address-field";
 import { AiFilled, useChatForm } from "../../../../../components/chat";
@@ -46,7 +47,7 @@ import {
   locationRecap,
 } from "./location-chat-form";
 import type { LocationForm } from "./location-chat-form";
-import type { LocationDraft } from "./location-draft";
+import type { LocationDraft, StoreName } from "./location-draft";
 import {
   draftOf,
   editsOf,
@@ -56,6 +57,7 @@ import {
 } from "./location-draft";
 import { toastRefusal } from "./location-refusals";
 import { CustomerView } from "./opening-status";
+import { SoldByField } from "./sold-by-field";
 import { SpecialDatesField } from "./special-dates-field";
 import { WeekField } from "./week-field";
 
@@ -127,6 +129,8 @@ function hoursNote(shown: boolean, { hours }: LocationModel.locationResult) {
   );
 }
 
+const NO_STORES: StoreModel.storeListItem[] = [];
+
 const zoneName = (timeZone: string) => timeZone.replaceAll("_", " ");
 
 const messageOf = (meta: { errors: unknown[] } | undefined) => {
@@ -142,17 +146,24 @@ export function LocationEditor({
   initial: LocationModel.locationResult;
 }) {
   const { navigate, refresh } = useRouter();
-  const { data: locations } = useQuery(api.locations.get.live());
+  const { data: locations = [initial] } = useQuery(api.locations.get.live());
+  const { data: stores = NO_STORES } = useQuery(api.stores.get.live());
   const now = useMinute();
   const [saved, setSaved] = useState(initial);
   const [discards, setDiscards] = useState(0);
   const place = api.locations({ locationId: saved.id });
+  const onlyHere: StoreName[] = stores.filter(
+    (store) =>
+      saved.stores.includes(store.id) &&
+      store.locations.every((id) => id === saved.id),
+  );
 
   const form = useAppForm({
     defaultValues: draftOf(saved),
     validationLogic: validateOnSubmitThenChange,
     validators: {
-      onDynamic: ({ value }: { value: LocationDraft }) => problemsOf(value),
+      onDynamic: ({ value }: { value: LocationDraft }) =>
+        problemsOf(value, onlyHere),
     },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value, formApi }) => {
@@ -173,7 +184,7 @@ export function LocationEditor({
     },
   });
 
-  const latest = locations?.find(({ id }) => id === saved.id);
+  const latest = locations.find(({ id }) => id === saved.id);
   const untouched = useSelector(
     form.store,
     ({ isDefaultValue }) => isDefaultValue,
@@ -183,7 +194,13 @@ export function LocationEditor({
     ({ values }) => values.address.country,
   );
   useEffect(() => {
-    if (untouched && latest && latest.version > saved.version) {
+    if (
+      untouched &&
+      latest &&
+      (latest.version > saved.version ||
+        (latest.version === saved.version &&
+          !Value.Equal(latest.stores, saved.stores)))
+    ) {
       setSaved(latest);
       form.reset(draftOf(latest));
     }
@@ -191,11 +208,14 @@ export function LocationEditor({
 
   const toForm = useCallback(
     (fields: Partial<LocationForm>) => ({
-      ...filledFrom(fields, form.state.values),
+      ...filledFrom(fields, form.state.values, stores),
     }),
-    [form],
+    [form, stores],
   );
-  const recap = useCallback(() => locationRecap(form.state.values), [form]);
+  const recap = useCallback(
+    () => locationRecap(form.state.values, stores),
+    [form, stores],
+  );
   const aiFilled = useChatForm(form, { ...locationFormTool, toForm, recap });
   const titled = (text: string, field: keyof LocationDraft) => (
     <span className="flex items-center">
@@ -213,7 +233,7 @@ export function LocationEditor({
       title={saved.name}
     >
       <form
-        action={submitOnce(form)}
+        {...submitOnce(form)}
         className="mx-auto grid w-full max-w-5xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_18rem]"
         noValidate
       >
@@ -307,6 +327,28 @@ export function LocationEditor({
                 );
               return (
                 <>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>{titled("Sold By", "stores")}</CardTitle>
+                      <CardDescription>
+                        {values.stores.length
+                          ? "These stores sell what this location holds. It comes last in Stock from for a store you add: change the order on the page of the store."
+                          : "No store sells from it. Pick the stores that sell what it holds."}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <SoldByField
+                        location={saved}
+                        locations={locations}
+                        onChange={(picked) =>
+                          form.setFieldValue("stores", picked)
+                        }
+                        problem={problemOf("stores")}
+                        stores={stores}
+                        value={values.stores}
+                      />
+                    </CardContent>
+                  </Card>
                   <Card>
                     <CardHeader>
                       <CardTitle>{titled("Opening Hours", "week")}</CardTitle>

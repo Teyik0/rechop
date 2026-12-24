@@ -9,7 +9,7 @@ export const LOCATION_REFUSALS = {
   ],
   LAST_STORE_LOCATION: [
     "A store sells from this location alone",
-    "Pick another location in Stock from, on the page of that store, then delete this one.",
+    "Give it another location first, in Stock from on its page.",
   ],
   LOCATION_HOLDS_STOCK: [
     "This location still holds stock",
@@ -17,7 +17,7 @@ export const LOCATION_REFUSALS = {
   ],
   LOCATION_IN_USE: [
     "Orders reserved or shipped stock here",
-    "It stays as their record. To stop selling from it, untick it in Stock from, on the page of its stores.",
+    "It stays as their record. To stop selling from it, untick its stores in Sold By.",
   ],
   LOCATION_LIMIT: [
     "No room for another location",

@@ -6,7 +6,7 @@ import {
   revalidateLogic,
 } from "@tanstack/react-form";
 import { ChevronDownIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, FormEvent, ReactNode } from "react";
 import { useId, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -195,11 +195,14 @@ function CheckboxField({
   );
 }
 
-export const submitOnce = (form: AnyFormApi) => async () => {
-  if (!form.state.isSubmitting) {
-    await form.handleSubmit();
-  }
-};
+export const submitOnce = (form: AnyFormApi) => ({
+  action: async () => {
+    if (!form.state.isSubmitting) {
+      await form.handleSubmit();
+    }
+  },
+  onReset: (event: FormEvent) => event.preventDefault(),
+});
 
 export function SubmitButton({
   children,

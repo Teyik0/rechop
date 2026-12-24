@@ -7,10 +7,11 @@ import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { locationRouter } from "@rechop/server/modules/locations";
 import { MAX_LOCATIONS } from "@rechop/server/modules/locations/constants";
+import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -18,6 +19,7 @@ import {
   locationTable,
   orderItemInventoryTable,
   orderItemTable,
+  shelfTable,
   stockPoolLocationTable,
   stockPoolTable,
   storeTable,
@@ -205,6 +207,20 @@ const sellFrom = async (storeId: string, locationIds: string[]) => {
   );
 };
 
+const sellBy = (
+  { id, version }: { id: string; version: number },
+  body: LocationModel.patchBody,
+) =>
+  locations({ locationId: id }).patch(body, {
+    headers: { "x-version": version },
+  });
+
+const listOf = async ({ id }: { id: string }) => {
+  const { data } = await stores({ storeId: id }).get();
+  expectDefined(data);
+  return { locations: data.locations, version: data.version };
+};
+
 const poolOf = async (storeId: string) => {
   const [store] = await testDb.db
     .select({ id: storeTable.stockPoolId })
@@ -212,6 +228,26 @@ const poolOf = async (storeId: string) => {
     .where(eq(storeTable.id, storeId));
   expectDefined(store);
   return store.id;
+};
+
+const shelfOf = async (storeId: string) => {
+  const [shelf] = await testDb.db
+    .select({
+      ready: shelfTable.ready,
+      stockPoolId: shelfTable.stockPoolId,
+      written: sql<string>`${shelfTable}.xmin::text`,
+    })
+    .from(shelfTable)
+    .innerJoin(
+      storeTable,
+      and(
+        eq(storeTable.stockPoolId, shelfTable.stockPoolId),
+        eq(storeTable.priceListId, shelfTable.priceListId),
+      ),
+    )
+    .where(eq(storeTable.id, storeId));
+  expectDefined(shelf);
+  return shelf;
 };
 
 const poolLists = async (organizationId: string) => {
@@ -1522,6 +1558,186 @@ describe.concurrent("Stock locations", () => {
       [stocked.id, 2],
     ]);
     await expectNoDrift(testDb);
+  });
+
+  test("a location adds and removes the stores that sell from it, with its other fields, and leaves the others alone", async () => {
+    const [stocked, place, product] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createProduct(5),
+    ]);
+    const store = await openShop([stocked.id]);
+    const beside = await openShop([stocked.id]);
+    await transfer(product.inventoryId, main.id, place.id, 5);
+    expect(await stateIn(store, product.id)).toBe("out");
+
+    const name = `Boutique ${randomLowerString(10)}`;
+    const sent = await recordPurges(() =>
+      sellBy(place, { name, stores: { add: [store.id] } }),
+    );
+    expect(sent.result.error).toBeNull();
+    const { data: sold } = sent.result;
+    expectDefined(sold);
+    expect(sold).toMatchObject({
+      name,
+      stores: [store.id],
+      version: place.version + 1,
+    });
+    expect(sent.stale).toContain(`store:${store.id}`);
+    expect(sent.stale).not.toContain(`store:${beside.id}`);
+    expect(await listOf(store)).toEqual({
+      locations: [stocked.id, place.id],
+      version: store.version + 1,
+    });
+    expect(await listOf(beside)).toEqual({
+      locations: [stocked.id],
+      version: beside.version,
+    });
+    expect(await stateIn(store, product.id)).toBe("in");
+    expect(await stateIn(beside, product.id)).toBe("out");
+    const { data: bought } = await buy(store, product.variantId, 1);
+    expect(bought && (await shipsFrom(bought.order.id))).toEqual([
+      [place.id, 1],
+    ]);
+
+    const { data: same } = await sellBy(sold, {
+      stores: { add: [store.id], remove: [beside.id] },
+    });
+    expect(same).toMatchObject({ stores: [store.id], version: sold.version });
+    expect((await listOf(store)).version).toBe(store.version + 1);
+
+    await waitFor(async () => {
+      expect((await shelfOf(store.id)).ready).toBe(true);
+    });
+    const filled = await shelfOf(store.id);
+    const { data: swapped, error } = await sellBy(sold, {
+      stores: { add: [beside.id], remove: [store.id] },
+    });
+    expect(error).toBeNull();
+    expect(await shelfOf(beside.id)).toEqual(filled);
+    expect(swapped?.stores).toEqual([beside.id]);
+    expect((await listOf(store)).locations).toEqual([stocked.id]);
+    expect((await listOf(beside)).locations).toEqual([stocked.id, place.id]);
+    expect(await stateIn(store, product.id)).toBe("out");
+    expect(await stateIn(beside, product.id)).toBe("in");
+    await expectNoDrift(testDb);
+  });
+
+  test("a location refused its stores says which and saves nothing", async () => {
+    const { cookie } = await createMember(testDb);
+    const { data: foreign } = await treaty(storeRouter, {
+      headers: { cookie },
+    }).stores.post(opening({}));
+    expectDefined(foreign);
+    const place = await createLocation();
+    const [alone, both] = await Promise.all([
+      openShop([place.id]),
+      openShop([place.id, main.id]),
+    ]);
+    const name = `Vain ${randomLowerString(10)}`;
+    const { data: listed } = await stores({ storeId: alone.id }).get();
+    const refused = await sellBy(place, {
+      name,
+      stores: { remove: [alone.id, both.id] },
+    });
+    expect(refused.error).toMatchObject({
+      status: 409,
+      value: { code: "LAST_STORE_LOCATION", stores: [listed?.name] },
+    });
+    const missing = crypto.randomUUID();
+    const unknown = await sellBy(place, {
+      name,
+      stores: { add: [foreign.id], remove: [missing, alone.id] },
+    });
+    expect(unknown.error).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { code: "STORE_NOT_FOUND", field: "stores.add", ids: [foreign.id] },
+            { code: "STORE_NOT_FOUND", field: "stores.remove", ids: [missing] },
+          ],
+        },
+      },
+    });
+    expect(
+      (await locations({ locationId: place.id }).get()).data,
+    ).toMatchObject({ name: place.name, version: place.version });
+    expect((await listOf(alone)).locations).toEqual([place.id]);
+    expect(await listOf(both)).toEqual({
+      locations: [place.id, main.id],
+      version: both.version,
+    });
+  });
+
+  test("a location that takes a store and one that is deleted from it never block each other", async () => {
+    const [kept, spare, joined] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createLocation(),
+    ]);
+    const store = await openShop([kept.id, spare.id]);
+    const [deleted, edited] = await race(
+      testDb,
+      locationTable,
+      spare.id,
+      () => locations({ locationId: spare.id }).delete(),
+      () => sellBy(joined, { stores: { add: [store.id] } }),
+    );
+    expect([deleted.error, edited.error]).toEqual([null, null]);
+    expect((await listOf(store)).locations).toEqual([kept.id, joined.id]);
+    await expectNoDrift(testDb);
+  });
+
+  test("locations and stores that change the same links at once never block each other", async () => {
+    const { cookie, organizationId } = await createMember(testDb);
+    const own = { headers: { cookie } };
+    const theirs = treaty(storeRouter, own).stores;
+    const places = treaty(locationRouter, own).locations;
+    const { data: listed } = await places.get();
+    const [first] = listed ?? [];
+    expectDefined(first);
+    const others = await Promise.all(
+      ["Lyon", "Metz", "Nice"].map(async (name) => {
+        const { data } = await places.post({ name });
+        expectDefined(data);
+        return data;
+      }),
+    );
+    const open = await Promise.all(
+      Array.from({ length: 4 }, () => theirs.post(opening({}))),
+    );
+    const shops = open.map(({ data }) => {
+      expectDefined(data);
+      return data;
+    });
+    const sent = await Promise.all([
+      ...others.map((place, index) =>
+        places({ locationId: place.id }).patch(
+          {
+            stores: {
+              add: shops.map(({ id }) => id).toSorted(() => index - 1),
+            },
+          },
+          { headers: { "x-version": place.version } },
+        ),
+      ),
+      theirs.post(opening({ locations: [first.id] })),
+    ]);
+    expect(sent.flatMap(({ error }) => (error ? [error.value] : []))).toEqual(
+      [],
+    );
+    const { data: all } = await theirs.get();
+    const ids = [first, ...others].map(({ id }) => id).toSorted();
+    for (const { id } of shops) {
+      const now = all?.find((store) => store.id === id)?.locations ?? [];
+      expect(now[0]).toBe(first.id);
+      expect(now.toSorted()).toEqual(ids);
+    }
+    await waitFor(async () => {
+      expect(await poolLists(organizationId)).toHaveLength(2);
+    });
   });
 
   test("the order of a store's locations decides where a line leaves from", async () => {

@@ -293,7 +293,7 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
 
   return (
     <form
-      action={submitOnce(form)}
+      {...submitOnce(form)}
       className="mx-auto grid w-full max-w-3xl gap-6 pb-20"
       noValidate
     >

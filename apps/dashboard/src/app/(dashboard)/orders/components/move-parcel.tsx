@@ -157,7 +157,7 @@ function MoveForm({
 
   return (
     <form
-      action={submitOnce(form)}
+      {...submitOnce(form)}
       className="grid min-w-0 grid-cols-1 gap-5"
       noValidate
     >

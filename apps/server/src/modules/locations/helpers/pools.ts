@@ -196,10 +196,10 @@ export async function dropUnusedPool(tx: Pick<Tx, "select" | "delete">) {
   return true;
 }
 
-export async function soleLocation(tx: Pick<Tx, "select">, locationId: string) {
+export async function onlySellers(tx: Pick<Tx, "select">, locationId: string) {
   const others = alias(stockPoolLocationTable, "others");
-  const [alone] = await tx
-    .select({ id: storeTable.id })
+  const alone = await tx
+    .select({ name: storeTable.name })
     .from(storeTable)
     .innerJoin(
       stockPoolLocationTable,
@@ -221,6 +221,6 @@ export async function soleLocation(tx: Pick<Tx, "select">, locationId: string) {
         ),
       ),
     )
-    .limit(1);
-  return Boolean(alone);
+    .orderBy(asc(storeTable.createdAt), asc(storeTable.id));
+  return alone.map(({ name }) => name);
 }

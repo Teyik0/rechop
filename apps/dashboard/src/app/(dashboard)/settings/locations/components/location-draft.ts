@@ -18,8 +18,12 @@ import { postalCodePattern } from "@rechop/server/modules/stores/constants";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Value } from "typebox/value";
 
+import { formatList } from "../../../../../lib/format";
+
 export type Weekday = (typeof WEEKDAYS)[number];
 export type Week = LocationModel.hours["week"];
+
+export type StoreName = Pick<StoreModel.storeResult, "id" | "name">;
 
 export interface PeriodDraft {
   endsOn: string;
@@ -40,6 +44,7 @@ export interface LocationDraft {
   exceptions: PeriodDraft[];
   name: string;
   shown: boolean;
+  stores: string[];
   timeZone: string;
   week: Week;
 }
@@ -82,8 +87,21 @@ export function weekWhen(shown: boolean, week: Week) {
   return Value.Equal(week, from) ? to : week;
 }
 
+export const soldAfter = (
+  sellers: string[],
+  { add = [], remove = [] }: { add?: string[]; remove?: string[] },
+  known: StoreName[],
+) => [
+  ...sellers.filter((id) => !known.some((store) => store.id === id)),
+  ...known.flatMap(({ id }) =>
+    add.includes(id) || (sellers.includes(id) && !remove.includes(id))
+      ? [id]
+      : [],
+  ),
+];
+
 export function draftOf(location: LocationModel.locationResult): LocationDraft {
-  const { address, exceptions, hours, name } = withIsoDays(location);
+  const { address, exceptions, hours, name, stores } = withIsoDays(location);
   return {
     name,
     address: {
@@ -94,6 +112,7 @@ export function draftOf(location: LocationModel.locationResult): LocationDraft {
       country: address?.country ?? "FR",
     },
     shown: hours !== null,
+    stores,
     timeZone: hours?.timeZone ?? SHOP_TIME_ZONE,
     week: hours?.week ?? CLOSED_WEEK,
     exceptions: exceptions.map((exception) => ({
@@ -151,6 +170,8 @@ export function editsOf(
     }),
     delete: [...before.keys()].filter((id) => !kept.has(id)),
   };
+  const add = draft.stores.filter((id) => !saved.stores.includes(id));
+  const remove = saved.stores.filter((id) => !draft.stores.includes(id));
   return {
     ...(name === saved.name ? {} : { name }),
     ...(Value.Equal(address, saved.address) ? {} : { address }),
@@ -158,6 +179,7 @@ export function editsOf(
     ...(hours && Object.values(exceptions).some((edits) => edits.length)
       ? { exceptions }
       : {}),
+    ...(add.length || remove.length ? { stores: { add, remove } } : {}),
   };
 }
 
@@ -210,7 +232,14 @@ const periodProblem = (
   return rangesProblem(ranges);
 };
 
-export function problemsOf(draft: LocationDraft) {
+const storesProblem = (draft: LocationDraft, onlyHere: StoreName[]) => {
+  const stuck = onlyHere.filter(({ id }) => !draft.stores.includes(id));
+  return stuck.length
+    ? `${formatList(stuck.map(({ name }) => name))} ${stuck.length === 1 ? "sells" : "sell"} from this location alone: pick another one in Stock from, on the page of the store, first.`
+    : undefined;
+};
+
+export function problemsOf(draft: LocationDraft, onlyHere: StoreName[]) {
   const name = draft.name.trim();
   const problems: Record<string, string | undefined> = {
     name:
@@ -218,6 +247,7 @@ export function problemsOf(draft: LocationDraft) {
         ? undefined
         : `Enter 1 to ${MAX_LOCATION_NAME} characters.`,
     ...addressProblems(draft),
+    stores: storesProblem(draft, onlyHere),
   };
   if (draft.shown) {
     for (const day of WEEKDAYS) {
@@ -254,7 +284,18 @@ export function rebased(
       (reopened && HOURS_FIELDS.has(field)) ||
       !Value.Equal(value, sent[field as keyof LocationDraft]),
   );
-  const next = { ...saved, ...Object.fromEntries(later) };
+  const next: LocationDraft = {
+    ...saved,
+    ...Object.fromEntries(later),
+    stores: [
+      ...saved.stores.filter(
+        (id) => current.stores.includes(id) || !sent.stores.includes(id),
+      ),
+      ...current.stores.filter(
+        (id) => !(sent.stores.includes(id) || saved.stores.includes(id)),
+      ),
+    ],
+  };
   const ids = new Set(saved.exceptions.map(({ id }) => id));
   return {
     ...next,

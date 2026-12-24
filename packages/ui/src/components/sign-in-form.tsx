@@ -47,7 +47,7 @@ export function SignInForm({
   });
 
   return (
-    <form action={submitOnce(form)} noValidate>
+    <form {...submitOnce(form)} noValidate>
       <FieldGroup>
         <form.AppField name="email">
           {(field) => (

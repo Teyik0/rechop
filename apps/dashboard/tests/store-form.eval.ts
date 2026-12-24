@@ -34,8 +34,9 @@ const pounds = await createShop(member.cookie, { currency: "GBP" });
 const { locations } = treaty(api, { headers: { cookie: member.cookie } });
 const { data: depots } = await locations.get();
 const { data: lyon } = await locations.post({ name: "Entrepôt Lyon" });
+const { data: bordeaux } = await locations.post({ name: "Dépôt Bordeaux" });
 const [depot] = depots ?? [];
-if (!(depot && lyon)) {
+if (!(depot && lyon && bordeaux)) {
   throw new Error("An organization starts with one location");
 }
 const lists = [euros, pounds].map(({ id, name, currency }) => ({
@@ -80,13 +81,14 @@ const ask = async (
       ...filledStore(fields, form, {
         lists,
         live: [LOCALE],
-        locations: [depot.id, lyon.id],
+        locations: [depot.id, lyon.id, bordeaux.id],
         store,
       }),
     };
     return { filled: Object.keys(fields), form };
   });
-  const { calls } = await asker(api, member, [tool])(question);
+  const { approvals, calls } = await asker(api, member, [tool])(question);
+  expect(approvals).toEqual([]);
   return { calls, form };
 };
 
@@ -210,11 +212,40 @@ describe.concurrent(
   },
 );
 
+test("adds a location to those ticked in a saved store's form, not saved yet", async () => {
+  const runs = await Promise.all(
+    Array.from({ length: trials }, () =>
+      ask(
+        `In the form of the saved store ${euros.name}, open now, also sell the stock of ${bordeaux.name}.`,
+        {
+          name: euros.name,
+          handle: euros.handle,
+          prices: null,
+          locations: [lyon.id, depot.id],
+        },
+        euros,
+      ),
+    ),
+  );
+  for (const { calls, form } of runs) {
+    expectCalls(calls, {
+      expected: [storeFormTool.name],
+      forbid: writes,
+      maxCalls: 5,
+    });
+    expect(form.locations).toEqual([lyon.id, depot.id, bordeaux.id]);
+  }
+}, 180_000);
+
 const moves = [
   {
     id: "adds a location last",
     request: `also sell the stock of ${lyon.name}`,
     expected: [depot.id, lyon.id],
+    fromLocation: {
+      name: "update_location",
+      args: { locationId: lyon.id, stores: { add: [euros.id] } },
+    },
   },
   {
     id: "puts a location first",
@@ -258,7 +289,7 @@ describe.concurrent(
 
     test.each(moves)(
       "$id, without a form",
-      async ({ request, expected }) => {
+      async ({ request, expected, fromLocation }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
             asker(
@@ -269,12 +300,16 @@ describe.concurrent(
         );
         for (const { approvals, calls } of runs) {
           expectCalls(calls, { expected: ["list_stores"], maxCalls: 4 });
-          expect(approvals).toMatchObject([
-            {
-              name: "update_store",
-              args: { storeId: euros.id, locations: expected },
-            },
-          ]);
+          const [sent] = approvals;
+          expect(approvals).toHaveLength(1);
+          expect(sent).toMatchObject(
+            sent?.name === "update_location" && fromLocation
+              ? fromLocation
+              : {
+                  name: "update_store",
+                  args: { storeId: euros.id, locations: expected },
+                },
+          );
         }
       },
       180_000,
