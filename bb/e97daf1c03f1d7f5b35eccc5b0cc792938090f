@@ -1,0 +1,79 @@
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_cd814a5ebdb305::t_8a6c63f8d7d849 1676
+apps/dashboard/src/app/(dashboard)/orders/components/move-parcel.tsx
+  s_cd814a5ebdb305::t_9c85596b24d268 160
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_cd814a5ebdb305::t_9fa82c0ac20ac3 408
+apps/dashboard/src/app/(dashboard)/products/components/collection-dialog.tsx
+  s_cd814a5ebdb305::t_d80c3e884df183 139
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_cd814a5ebdb305::t_437d8017a145e3 500
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_cd814a5ebdb305::t_de36778b366422 848
+apps/dashboard/src/app/(dashboard)/products/components/product-quick-edit.tsx
+  s_cd814a5ebdb305::t_0bfcfb5ee76e33 338
+apps/dashboard/src/app/(dashboard)/settings/components/organization-name-card.tsx
+  s_cd814a5ebdb305::t_4dc3b0d65e3cbd 51
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_cd814a5ebdb305::t_27b05b4afcb863 161
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_cd814a5ebdb305::t_8bba59c113920a 168
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_cd814a5ebdb305::t_a619674829e9ae 274-285
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_cd814a5ebdb305::t_6220b3cd5b083e 155-158,236
+apps/dashboard/src/app/(dashboard)/settings/locations/components/locations-table.tsx
+  s_cd814a5ebdb305::t_29baf19cfd0d30 86
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/contact-dialog.tsx
+  s_cd814a5ebdb305::t_82e78e2f02c23a 82
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/rate-dialog.tsx
+  s_cd814a5ebdb305::t_de0d57dfbe7b85 205
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_cd814a5ebdb305::t_44ed796ca4a91e 296
+apps/dashboard/src/app/(dashboard)/settings/team/components/invite-dialog.tsx
+  s_cd814a5ebdb305::t_c97bdd6a81f6a8 89
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-locations.tsx
+  s_cd814a5ebdb305::t_05b8a238cad1e8 212
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_cd814a5ebdb305::t_b121eaf8a11c4e 275,538
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_cd814a5ebdb305::t_e386b6efc51fdb 94
+apps/server/src/modules/locations/helpers/sellers.ts
+  s_cd814a5ebdb305::t_4629cbf713cefa 138,141-143
+apps/server/src/modules/locations/index.ts
+  s_cd814a5ebdb305::t_6a2f5fc5aa7590 79
+apps/server/tests/locations.test.ts
+  s_cd814a5ebdb305::t_3b9737680795e9 14,22,233-252,1569-1570,1609-1612,1617
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_cd814a5ebdb305::t_c0ab315aa274ad 162
+packages/ui/src/components/email-sign-in-form.tsx
+  s_cd814a5ebdb305::t_31de8e4a32ac2c 88,140
+packages/ui/src/components/forgot-password-form.tsx
+  s_cd814a5ebdb305::t_5b850bd084d2dc 46
+packages/ui/src/components/form.tsx
+  s_cd814a5ebdb305::t_7b939784c6d9ba 9,198-205
+packages/ui/src/components/reset-password-form.tsx
+  s_cd814a5ebdb305::t_5dfea750a98459 47
+packages/ui/src/components/sign-in-form.tsx
+  s_cd814a5ebdb305::t_c290ee8e5cd1a5 50
+packages/ui/src/components/sign-up-form.tsx
+  s_cd814a5ebdb305::t_016e37d3dae41f 49
+packages/ui/src/components/two-factor-form.tsx
+  s_cd814a5ebdb305::t_4fa0a25b3fc885 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bbe97daf1c03f1d7f5b35eccc5b0cc792938090f",
+  "prompts": {},
+  "sessions": {
+    "s_cd814a5ebdb305": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "922d3516-3084-4076-aed3-b601f9d82f6e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
