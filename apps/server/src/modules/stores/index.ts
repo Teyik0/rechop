@@ -175,7 +175,7 @@ const storefrontRouter = new Elysia({
         name: "list_locations",
         audience: ["shop"],
         description:
-          "List the places of this shop a customer can visit: name, address, weekly opening hours in the time zone of the place, and the current and coming exceptions, such as holidays. An exception replaces the weekly hours from startsOn to endsOn, both included, and empty ranges mean closed. Online orders stay open while a place is closed.",
+          "List the places of this shop a customer can visit: name, address, weekly opening hours in the time zone of the place, the current and coming exceptions, such as holidays, and pickup, set where a customer can collect an order (within how many hours it is ready, and how). An exception replaces the weekly hours from startsOn to endsOn, both included, and empty ranges mean closed. Online orders stay open while a place is closed.",
       },
     },
     async ({ shop }) => await locationService.published(shop),

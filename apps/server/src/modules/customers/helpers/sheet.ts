@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 
 import {
   customerTable,
@@ -89,6 +89,7 @@ export const lastShippedTo = (
       and(
         eq(orderTable.storeId, storeId),
         eq(orderTable.customerId, customerId),
+        isNotNull(orderTable.shippingAddress),
       ),
     )
     .orderBy(desc(orderTable.createdAt))

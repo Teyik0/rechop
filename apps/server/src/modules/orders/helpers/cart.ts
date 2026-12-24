@@ -16,6 +16,7 @@ import type { Applied, Offer } from "../../discounts/helpers/engine";
 import { applyOffers, giftItems, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
+import { leftAt } from "../../locations/helpers/pickup";
 import { leftIn } from "../../locations/helpers/queries";
 import { MAX_PRICE } from "../../price-lists/constants";
 import type { currency, StorePricing } from "../../price-lists/model";
@@ -61,7 +62,14 @@ export type CartLine = Omit<
 
 export interface ShippedPricing extends StorePricing {
   country?: StoreModel.country;
+  pickupLocationId?: string;
   rate: StoreModel.shippingRate | null;
+}
+
+interface StockRow {
+  inventoryId: string | null;
+  locationId: string;
+  quantity: number;
 }
 
 export interface CartItem {
@@ -69,6 +77,16 @@ export interface CartItem {
   quantity: number;
   selections?: Chosen[];
   variantId: string;
+}
+
+function stockOf(rows: StockRow[]) {
+  const stock = new Map<string, number>();
+  for (const { inventoryId, quantity } of rows) {
+    if (inventoryId) {
+      stock.set(inventoryId, (stock.get(inventoryId) ?? 0) + quantity);
+    }
+  }
+  return stock;
 }
 
 export const readCart = (
@@ -138,21 +156,28 @@ export const readStock = (tx: Tx, variantIds: string[], pool: string) =>
     )
     .where(inArray(variantInventoryTable.variantId, variantIds));
 
-export async function readLines(
+async function readPoolLines(
   tx: Tx,
   items: CartItem[],
   locale: languageCode,
   store: ShippedPricing,
-  held?: Map<string, number>,
+  heldRows: StockRow[] = [],
 ) {
+  const held = stockOf(heldRows);
   const {
     priceListId,
     currency: sold,
     stockPoolId: pool,
     country,
+    pickupLocationId,
     rate,
   } = store;
-  const sale = { currency: sold, country, rate };
+  const sale = {
+    currency: sold,
+    country,
+    rate,
+    pickupLocationId,
+  };
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
   if (!variantIds.length) {
     return {
@@ -176,7 +201,7 @@ export async function readLines(
   const withHeld = <Row extends { inventoryId: string; left: number }>(
     rows: Row[],
   ) =>
-    held?.size
+    held.size
       ? rows.map((row) => ({
           ...row,
           left: row.left + (held.get(row.inventoryId) ?? 0),
@@ -219,7 +244,32 @@ export async function readLines(
   };
 }
 
-export type ReadLines = Awaited<ReturnType<typeof readLines>>;
+export type ReadLines = Awaited<ReturnType<typeof readPoolLines>>;
+
+export function atLocation(
+  read: ReadLines,
+  rows: StockRow[],
+  pickupLocationId: string,
+): ReadLines {
+  const left = stockOf(
+    rows.filter(({ locationId }) => locationId === pickupLocationId),
+  );
+  const here = <Row extends { inventoryId: string }>(row: Row) => ({
+    ...row,
+    left: left.get(row.inventoryId) ?? 0,
+  });
+  const links = read.links.map(here);
+  return {
+    ...read,
+    pickupLocationId,
+    links,
+    linksOf: Map.groupBy(links, (link) => link.variantId),
+    levels: read.levels.map(here),
+    ready: new Map(
+      [...read.ready].map(([variantId, stock]) => [variantId, here(stock)]),
+    ),
+  };
+}
 
 export const lineInventories = ({ links, levels, ready }: ReadLines) => [
   ...new Set(
@@ -228,6 +278,34 @@ export const lineInventories = ({ links, levels, ready }: ReadLines) => [
     ),
   ),
 ];
+
+export const readStockAt = async (
+  tx: Tx,
+  read: ReadLines,
+  locationIds: string[],
+  held: StockRow[] = [],
+): Promise<StockRow[]> => [
+  ...(await leftAt(tx, locationIds, lineInventories(read))),
+  ...held,
+];
+
+export async function readLines(
+  tx: Tx,
+  items: CartItem[],
+  locale: languageCode,
+  store: ShippedPricing,
+  held: StockRow[] = [],
+) {
+  const read = await readPoolLines(tx, items, locale, store, held);
+  const { pickupLocationId } = store;
+  return pickupLocationId
+    ? atLocation(
+        read,
+        await readStockAt(tx, read, [pickupLocationId], held),
+        pickupLocationId,
+      )
+    : read;
+}
 
 type LineIssue =
   | VariantNotAvailable
@@ -521,11 +599,15 @@ const amountTooSmall = ({ totalAmount }: Totals<CartLine>) =>
 
 export const refusal = <Problem extends Error>(
   totals: Totals<CartLine>,
-  { country, rate }: Pick<ShippedPricing, "country" | "rate">,
+  {
+    country,
+    pickupLocationId,
+    rate,
+  }: Pick<ShippedPricing, "country" | "pickupLocationId" | "rate">,
   problem?: Problem,
 ) =>
   problem ??
-  (rate ? undefined : new CountryNotShipped(country)) ??
+  (rate || pickupLocationId ? undefined : new CountryNotShipped(country)) ??
   amountTooLarge(totals) ??
   amountTooSmall(totals);
 
@@ -544,9 +626,17 @@ export const readOffered = (
   offers: Offers,
   locale: languageCode,
   pricing: ShippedPricing,
-  held?: Map<string, number>,
+  held?: StockRow[],
 ) =>
   readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing, held);
+
+export const inStock = (items: CartItem[], read: ReadLines) =>
+  [...checkLines(items, read).issues.values()].every(
+    (issue) =>
+      !(
+        issue instanceof InsufficientStock || issue instanceof ChoiceOutOfStock
+      ),
+  );
 
 export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
   const { lines, issues } = checkGifted(items, read, offers.list);
@@ -563,7 +653,7 @@ export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
       sellable,
       new Map([...gifts, ...unsoldGifts(read, offers.list)]),
       offers,
-      read.rate?.amount ?? 0,
+      read.pickupLocationId ? 0 : (read.rate?.amount ?? 0),
     ),
   };
 }

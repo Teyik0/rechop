@@ -33,14 +33,35 @@ export const SHIPPING = {
   DELIVERED: "Delivered",
 } satisfies Record<OrderModel.ShippingStatus, string>;
 
+export const COLLECTED = {
+  ...SHIPPING,
+  PREPARED: "To Pick Up",
+  DELIVERED: "Picked Up",
+} satisfies Record<OrderModel.ShippingStatus, string>;
+
+export const TABS = [
+  "PENDING",
+  "PREPARED",
+  "PICKUP",
+  "SHIPPED",
+  "DELIVERED",
+] as const;
+export type Tab = (typeof TABS)[number];
+
+export const TAB = { ...SHIPPING, PICKUP: COLLECTED.PREPARED } satisfies Record<
+  Tab,
+  string
+>;
+
 export const STEPS = ["PENDING", "PREPARED", "SHIPPED"] as const;
 export type Step = (typeof STEPS)[number];
 
 export const NOTHING_AT = {
   PENDING: "Nothing to prepare",
   PREPARED: "Nothing to ship",
+  PICKUP: "Nothing to pick up",
   SHIPPED: "Nothing on its way",
-} satisfies Record<Step, string>;
+} satisfies Record<Step | "PICKUP", string>;
 
 export const LOCATION_COOKIE = "orders_location";
 export const ALL_LOCATIONS = "all";

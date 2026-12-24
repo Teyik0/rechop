@@ -129,6 +129,30 @@ function hoursNote(shown: boolean, { hours }: LocationModel.locationResult) {
   );
 }
 
+function pickupNote(
+  { collects, shown, stores }: LocationDraft,
+  { pickup }: LocationModel.locationResult,
+) {
+  if (!shown) {
+    return pickup ? (
+      <span className="text-destructive">
+        Saving also stops order pickup, which needs the opening hours. Orders
+        already placed stay to pick up.
+      </span>
+    ) : (
+      "Needs the address and the opening hours above."
+    );
+  }
+  if (collects) {
+    return stores.length
+      ? "Customers of the stores above can collect their order here for free, once it holds all of it."
+      : "No store sells from this location yet: pick one in Sold By.";
+  }
+  return pickup
+    ? "Off once saved. Orders already placed stay to pick up."
+    : "Let customers collect their order here for free, instead of having it shipped.";
+}
+
 const NO_STORES: StoreModel.storeListItem[] = [];
 
 const zoneName = (timeZone: string) => timeZone.replaceAll("_", " ");
@@ -390,6 +414,60 @@ export function LocationEditor({
                           }
                           value={values.timeZone}
                         />
+                      </CardContent>
+                    ) : null}
+                  </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>
+                        {titled("Order Pickup", "collects")}
+                      </CardTitle>
+                      <CardDescription>
+                        {pickupNote(values, saved)}
+                      </CardDescription>
+                      <CardAction>
+                        <form.Field name="collects">
+                          {(field) => (
+                            <Switch
+                              aria-label="Let customers collect their orders"
+                              checked={field.state.value && values.shown}
+                              disabled={!values.shown}
+                              onCheckedChange={field.handleChange}
+                            />
+                          )}
+                        </form.Field>
+                      </CardAction>
+                    </CardHeader>
+                    {values.shown && values.collects ? (
+                      <CardContent>
+                        <FieldGroup>
+                          <form.AppField name="readyHours">
+                            {(field) => (
+                              <field.TextField
+                                autoComplete="off"
+                                className="max-w-24 tabular-nums"
+                                description="Customers read it before they pay. They get an email when you mark the order as ready."
+                                inputMode="numeric"
+                                label={titled(
+                                  "Ready within (hours)",
+                                  "readyHours",
+                                )}
+                              />
+                            )}
+                          </form.AppField>
+                          <form.AppField name="instructions">
+                            {(field) => (
+                              <field.TextareaField
+                                description="Optional, shown to customers as written, in every language."
+                                label={titled(
+                                  "How to collect it",
+                                  "instructions",
+                                )}
+                                placeholder="Ring at the blue door, at the end of the courtyard."
+                              />
+                            )}
+                          </form.AppField>
+                        </FieldGroup>
                       </CardContent>
                     ) : null}
                   </Card>

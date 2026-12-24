@@ -20,13 +20,16 @@ const MOVABLE: OrderModel.FulfillmentStatus[] = ["PENDING", "PREPARED"];
 
 const reachedAt = (
   { deliveredAt, preparedAt, shippedAt, status }: Parcel,
-  closedAt: Order["closedAt"],
+  { closedAt, delivery }: Order,
 ) => {
   if (status === "CANCELLED") {
     return closedAt && (["Cancelled", closedAt] as const);
   }
   if (deliveredAt) {
-    return ["Delivered", deliveredAt] as const;
+    return [
+      delivery === "PICKUP" ? "Picked up" : "Delivered",
+      deliveredAt,
+    ] as const;
   }
   if (shippedAt) {
     return ["Shipped", shippedAt] as const;
@@ -61,7 +64,7 @@ export function ParcelBody({
   parcel: Parcel;
   pending: boolean;
 }) {
-  const reached = reachedAt(parcel, order.closedAt);
+  const reached = reachedAt(parcel, order);
   return (
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col gap-1">
@@ -96,8 +99,11 @@ export function ParcelBody({
             onAdvance={(step, done) => onAdvance(parcel.id, step, done)}
             parcel={parcel}
             pending={pending}
+            pickup={order.delivery === "PICKUP"}
           />
-          {locations.length > 1 && MOVABLE.includes(parcel.status) ? (
+          {locations.length > 1 &&
+          order.delivery === "HOME" &&
+          MOVABLE.includes(parcel.status) ? (
             <MoveParcel
               disabled={pending}
               locations={locations}
@@ -117,10 +123,12 @@ function NextStep({
   onAdvance,
   parcel,
   pending,
+  pickup,
 }: {
   onAdvance: (body: OrderModel.fulfillmentStep, done: string) => void;
   parcel: Parcel;
   pending: boolean;
+  pickup: boolean;
 }) {
   if (parcel.status === "PENDING") {
     return (
@@ -128,7 +136,12 @@ function NextStep({
         className="self-start"
         disabled={pending}
         onClick={onFirstClick(() =>
-          onAdvance({ status: "PREPARED" }, "is ready to ship."),
+          onAdvance(
+            { status: "PREPARED" },
+            pickup
+              ? "is ready. The customer gets an email."
+              : "is ready to ship.",
+          ),
         )}
       >
         {pending ? (
@@ -137,6 +150,20 @@ function NextStep({
           <CheckIcon data-icon="inline-start" />
         )}
         Mark as Ready
+      </Button>
+    );
+  }
+  if (parcel.status === "PREPARED" && pickup) {
+    return (
+      <Button
+        className="self-start"
+        disabled={pending}
+        onClick={onFirstClick(() =>
+          onAdvance({ status: "DELIVERED" }, "picked up."),
+        )}
+      >
+        <PackageCheckIcon data-icon="inline-start" />
+        Mark as Picked Up
       </Button>
     );
   }

@@ -38,7 +38,7 @@ import {
   sessionEvent,
   sessionOf,
 } from "../utils/helper";
-import { advance, openShop, SHIPPED } from "../utils/parcels";
+import { advance, openPickup, openShop, SHIPPED } from "../utils/parcels";
 
 const HOUR = 3_600_000;
 
@@ -307,6 +307,48 @@ describe("Order sweep", () => {
   );
 
   test.serial(
+    "tells a customer once their order is ready to collect when the email failed, and never once collected",
+    async () => {
+      const shop = await openPickup();
+      const pepper = await shop.stockAt({ near: 3 });
+      const readyUnheard = async () => {
+        const order = await shop.collectPaid([
+          { variantId: pepper.id, quantity: 1 },
+        ]);
+        const [parcel] = order.fulfillments;
+        expectDefined(parcel);
+        unreachable.add(order.customer.email);
+        const { data } = await advance(order, parcel.id, {
+          status: "PREPARED",
+        });
+        unreachable.delete(order.customer.email);
+        expect(data?.fulfillments).toMatchObject([{ notEmailed: true }]);
+        return { order, parcel };
+      };
+      const readyEmails = (parcelId: string) =>
+        sentEmails.filter(
+          ({ key }) => key === `${deployment}/order-ready/${parcelId}`,
+        );
+      const waiting = await readyUnheard();
+      const resent = await readyUnheard();
+      const collected = await readyUnheard();
+      await advance(collected.order, collected.parcel.id, {
+        status: "DELIVERED",
+      });
+      const { data } = await orders({ id: resent.order.id }).emails.post();
+      expect(data?.fulfillments).toMatchObject([{ notEmailed: false }]);
+      await Promise.all([sweepOrders(), sweepOrders()]);
+      await sweepOrders();
+      expect(readyEmails(waiting.parcel.id)).toHaveLength(1);
+      expect(readyEmails(resent.parcel.id)).toHaveLength(1);
+      expect(readyEmails(collected.parcel.id)).toEqual([]);
+      expect((await read(collected.order.id)).fulfillments).toMatchObject([
+        { notEmailed: false },
+      ]);
+    },
+  );
+
+  test.serial(
     "counts an email Resend already took with another content as sent",
     async () => {
       const order = await placed();
@@ -454,10 +496,12 @@ describe("Order sweep", () => {
       const session = await sessionOf(testDb, order.id);
       expect((await back(shop.store.id, session)).data).toEqual({
         status: "PENDING",
+        delivery: "HOME",
       });
       stripe.unreadable.add(session);
       expect((await back(shop.store.id, session)).data).toEqual({
         status: "PENDING",
+        delivery: "HOME",
       });
       stripe.unreadable.delete(session);
       stripe.statuses.set(session, "complete");
@@ -482,8 +526,8 @@ describe("Order sweep", () => {
       mail.resolve();
       slow.delete(order.customer.email);
       expect(twice.map(({ data }) => data)).toEqual([
-        { status: "PAID" },
-        { status: "PAID" },
+        { status: "PAID", delivery: "HOME" },
+        { status: "PAID", delivery: "HOME" },
       ]);
       await payOrder(order);
       expect(confirmationsOf(order.id)).toHaveLength(1);

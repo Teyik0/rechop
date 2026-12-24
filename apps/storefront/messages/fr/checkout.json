@@ -50,5 +50,17 @@
   "checkout_closed_detail": "Si vous avez payé, écrivez-nous pour suivre votre remboursement.",
   "checkout_country_label": "Pays",
   "checkout_region_label": "État, province ou région (si besoin)",
-  "checkout_delivery_only": "Livraison uniquement : {country}."
+  "checkout_delivery_only": "Livraison uniquement : {country}.",
+  "checkout_delivery_choice": "Mode de livraison",
+  "checkout_home": "Livraison",
+  "checkout_home_hint": "À votre adresse",
+  "checkout_pickup_hint": "Gratuit",
+  "checkout_pickup_out_of_stock": "Tout le panier n’est pas disponible sur place.",
+  "checkout_pickup_title": "Retrait",
+  "checkout_pickup_places": "Lieu de retrait",
+  "checkout_pickup_ready": "Prête sous {hours} h",
+  "checkout_pickup_hours": "Voir les horaires",
+  "checkout_pickup_note": "Nous vous écrivons dès que votre commande est prête : attendez cet e-mail avant de venir.",
+  "checkout_collect_title": "Merci, nous préparons votre commande.",
+  "checkout_collect_detail": "Vous recevez un e-mail de confirmation. Un second vous prévient dès que votre commande est prête à retirer."
 }

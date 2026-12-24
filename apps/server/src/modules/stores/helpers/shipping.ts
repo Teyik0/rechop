@@ -18,6 +18,7 @@ export interface Destination {
   country?: StoreModel.country;
   customerId?: string;
   near?: string | null;
+  pickupLocationId?: string;
 }
 
 const rateColumns = {
@@ -84,6 +85,7 @@ export async function shippedPricing(
     : {
         ...store,
         country: destination.country,
+        pickupLocationId: destination.pickupLocationId,
         rate: await rateTo(tx, storeId, destination),
       };
 }

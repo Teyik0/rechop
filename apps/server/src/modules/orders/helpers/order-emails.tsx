@@ -6,6 +6,7 @@ import {
 import OrderConfirmed, {
   confirmedSubject,
 } from "@rechop/emails/src/order-confirmed";
+import OrderReady, { readySubject } from "@rechop/emails/src/order-ready";
 import OrderShipped, { shippedSubject } from "@rechop/emails/src/order-shipped";
 import { sender } from "@rechop/server/lib/brand";
 import { deployment, env } from "@rechop/server/lib/env";
@@ -13,6 +14,7 @@ import { log } from "evlog";
 import type { ReactNode } from "react";
 import { Resend } from "resend";
 
+import type { readHours } from "../../locations/helpers/pickup";
 import type * as OrderModel from "../model";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -68,6 +70,11 @@ async function send(
   return true;
 }
 
+const placeOf = ({ address, name }: OrderModel.orderPickup) => ({
+  ...address,
+  name,
+});
+
 export async function sendConfirmed(
   order: OrderModel.orderResult,
   from: Sender,
@@ -88,6 +95,12 @@ export async function sendConfirmed(
         currency={order.currency}
         items={order.items}
         order={order.number}
+        pickup={
+          order.pickup && {
+            place: placeOf(order.pickup),
+            readyHours: order.pickup.readyHours,
+          }
+        }
         shippingAddress={order.shippingAddress}
       />
     ),
@@ -116,5 +129,29 @@ export async function sendShipped(
   return await send(order, shipped.brand, `order-shipped/${fulfillmentId}`, {
     subject: shippedSubject(shipped),
     react: <OrderShipped {...shipped} />,
+  });
+}
+
+export async function sendReady(
+  order: OrderModel.orderResult,
+  fulfillmentId: string,
+  from: Sender,
+  hours: Awaited<ReturnType<typeof readHours>> | null,
+) {
+  const parcel = order.fulfillments.find(({ id }) => id === fulfillmentId);
+  if (!(parcel && order.pickup)) {
+    return false;
+  }
+  const ready = {
+    brand: brandOf(order, from),
+    hours,
+    instructions: order.pickup.instructions,
+    items: parcel.items,
+    order: order.number,
+    place: placeOf(order.pickup),
+  };
+  return await send(order, ready.brand, `order-ready/${fulfillmentId}`, {
+    subject: readySubject(ready),
+    react: <OrderReady {...ready} />,
   });
 }

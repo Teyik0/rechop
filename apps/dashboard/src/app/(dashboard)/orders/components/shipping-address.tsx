@@ -1,8 +1,37 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { Badge } from "@rechop/ui/components/badge";
+import { StoreIcon } from "lucide-react";
 
-import { countryName } from "../../../../lib/format";
+import { countryName, customerName } from "../../../../lib/format";
 
-export function ShippingAddress({
+function PickupPlace({
+  name,
+  pickup,
+}: {
+  name: string;
+  pickup: OrderModel.orderPickup;
+}) {
+  return (
+    <div className="grid justify-items-start gap-1 leading-relaxed">
+      <Badge variant="secondary">
+        <StoreIcon data-icon="inline-start" />
+        Pickup
+      </Badge>
+      <span>{pickup.name}</span>
+      <span className="text-muted-foreground">for {name}</span>
+    </div>
+  );
+}
+
+export function DeliveredTo({ order }: { order: OrderModel.orderResult }) {
+  return order.pickup ? (
+    <PickupPlace name={customerName(order.customer)} pickup={order.pickup} />
+  ) : (
+    <ShippingAddress address={order.shippingAddress} />
+  );
+}
+
+function ShippingAddress({
   address,
 }: {
   address: OrderModel.orderResult["shippingAddress"];

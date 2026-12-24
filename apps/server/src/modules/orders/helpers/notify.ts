@@ -1,7 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
@@ -9,18 +9,14 @@ import {
   orderTable,
   storeTable,
 } from "../../../../drizzle/schema";
+import { readHours } from "../../locations/helpers/pickup";
 import { sellerEmail } from "../../seller/helpers/email";
 import { readSeller } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
-import { sendConfirmed, sendShipped } from "./order-emails";
+import { sendConfirmed, sendReady, sendShipped } from "./order-emails";
 import { find, now } from "./queries";
-import {
-  confirmationDue,
-  confirmationUnsent,
-  shippingDue,
-  shippingUnsent,
-} from "./unsent";
+import { confirmationDue, confirmationUnsent, parcelDue } from "./unsent";
 
 async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
   const [store] = await tx
@@ -47,7 +43,13 @@ const readDue = (organizationId: string, due: SQL | undefined) =>
         .limit(1);
       const order = found && (await find(found, tx));
       const sender = order && (await senderOf(tx, order.storeId));
-      return sender && { order, sender };
+      return (
+        sender && {
+          order,
+          sender,
+          hours: order.pickup && (await readHours(tx, order.pickup.locationId)),
+        }
+      );
     },
     SNAPSHOT,
   );
@@ -82,10 +84,10 @@ export async function notifyConfirmed(
   }
 }
 
-export async function notifyShipped(
+export async function notifyParcel(
   organizationId: string,
   { id, fulfillmentId }: OrderModel.fulfillmentParams,
-  unsent = shippingDue,
+  unsent = parcelDue,
 ) {
   const own = eq(fulfillmentTable.id, fulfillmentId);
   try {
@@ -93,17 +95,21 @@ export async function notifyShipped(
     if (!due) {
       return true;
     }
-    if (!(await sendShipped(due.order, fulfillmentId, due.sender))) {
+    const { hours, order, sender } = due;
+    const sent = order.pickup
+      ? await sendReady(order, fulfillmentId, sender, hours)
+      : await sendShipped(order, fulfillmentId, sender);
+    if (!sent) {
       return false;
     }
     await withTenant(organizationId, (tx) =>
       tx
         .update(fulfillmentTable)
         .set({
-          shippedEmailAt: now,
+          emailedAt: now,
           updatedAt: sql`${fulfillmentTable.updatedAt}`,
         })
-        .where(and(own, shippingUnsent)),
+        .where(and(own, isNull(fulfillmentTable.emailedAt))),
     );
     return true;
   } catch (error) {

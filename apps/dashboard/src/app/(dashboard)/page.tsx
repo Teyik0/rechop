@@ -13,6 +13,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   PlusIcon,
+  StoreIcon,
   TriangleAlertIcon,
   TruckIcon,
 } from "lucide-react";
@@ -383,6 +384,25 @@ function NeedsAttention({
             To ship
           </Link>
         </Attention>
+        {orders.toPickUp ? (
+          <Attention
+            count={orders.toPickUp}
+            hint="Ready, waiting for their customer"
+            icon={StoreIcon}
+          >
+            <Link
+              className={ROW_LINK}
+              search={{
+                delivery: "PICKUP",
+                locationId: ALL_LOCATIONS,
+                shipping: "PREPARED",
+              }}
+              to="/orders"
+            >
+              To pick up
+            </Link>
+          </Attention>
+        ) : null}
         <Attention
           count={stocks.state.low}
           hint="At or below their alert level"

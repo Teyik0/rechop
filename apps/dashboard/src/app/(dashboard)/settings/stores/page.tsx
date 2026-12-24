@@ -9,9 +9,10 @@ export const route = defineRoute("/(dashboard)/settings/stores/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const list = (async () => {
-      const [stores, team] = await Promise.all([
+      const [stores, team, locations] = await Promise.all([
         api.stores.get.live({ headers: { cookie } }),
         api.organization.team.get({ headers: { cookie } }),
+        api.locations.get.live({ headers: { cookie } }),
       ]);
       if (stores.error) {
         throw stores.error;
@@ -19,7 +20,14 @@ export const route = defineRoute("/(dashboard)/settings/stores/")
       if (team.error) {
         throw team.error;
       }
-      return { canCreate: team.data.me.role === "owner", stores: stores.data };
+      if (locations.error) {
+        throw locations.error;
+      }
+      return {
+        canCreate: team.data.me.role === "owner",
+        locations: locations.data,
+        stores: stores.data,
+      };
     })();
     return defer({ list });
   })

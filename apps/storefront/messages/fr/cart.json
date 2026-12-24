@@ -126,5 +126,7 @@
   "cart_blocked_shipping": "Cette boutique ne livre pas ce panier pour le moment.",
   "cart_shipping_none": "Indisponible",
   "cart_error_country_not_shipped": "Cette boutique ne livre pas dans ce pays.",
-  "cart_error_order_amount_too_small": "Un paiement par carte est d’au moins 1,00. Ajoutez un article."
+  "cart_error_order_amount_too_small": "Un paiement par carte est d’au moins 1,00. Ajoutez un article.",
+  "cart_pickup_offered": "Ou retrait gratuit : {places}. Vous choisissez à l’étape suivante.",
+  "cart_error_pickup_not_offered": "Ce lieu ne propose plus le retrait. Choisissez-en un autre ou la livraison."
 }

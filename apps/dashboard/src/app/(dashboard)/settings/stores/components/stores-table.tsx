@@ -1,5 +1,4 @@
 import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
 import {
   Table,
@@ -13,12 +12,14 @@ import { useQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
 import { PlusIcon } from "lucide-react";
 
+import { ShipsNowhere } from "../../../../../components/pickup";
 import { ROW_LINK } from "../../../../../components/row-link";
 import { api } from "../../../../../lib/api";
 import { formatCount, formatList } from "../../../../../lib/format";
 import { languageName } from "../../../../../lib/locales";
 
-function Shipping({ shipping }: Pick<StoreModel.storeListItem, "shipping">) {
+function Shipping({ store }: { store: StoreModel.storeListItem }) {
+  const { shipping } = store;
   return (
     <Link className="relative z-10" to="/settings/shipping">
       {shipping.length ? (
@@ -27,7 +28,7 @@ function Shipping({ shipping }: Pick<StoreModel.storeListItem, "shipping">) {
           {shipping.length === 1 ? "country" : "countries"}
         </span>
       ) : (
-        <Badge variant="destructive">Ships nowhere</Badge>
+        <ShipsNowhere store={store} />
       )}
     </Link>
   );
@@ -103,7 +104,7 @@ export function StoresTable({ canCreate }: { canCreate: boolean }) {
                   {store.assortment === "ALL" ? "All" : "Selected"}
                 </TableCell>
                 <TableCell className="pr-4">
-                  <Shipping shipping={store.shipping} />
+                  <Shipping store={store} />
                 </TableCell>
               </TableRow>
             ))}

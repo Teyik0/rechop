@@ -47,7 +47,7 @@ export const route = defineRoute("/checkout/")
       throw redirect(`/${locale}/cart`);
     }
     const last = await shop.orders.get({
-      query: { take: 1 },
+      query: { delivery: "HOME", take: 1 },
       headers: asShopper,
     });
     if (last.error) {

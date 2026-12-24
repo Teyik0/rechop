@@ -6,10 +6,11 @@ import {
   promotionStatus,
 } from "../discounts/model";
 import { localeCode } from "../locales/model";
+import { address, pickup, publicLocation } from "../locations/model";
 import { MAX_QUANTITY } from "../orders/constants";
 import { cartItem, checkoutItems, distinctChoices } from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
-import { t, uuid } from "../shared";
+import { t, uuid, UUID_PATTERN } from "../shared";
 import { country, shippingRate } from "../stores/model";
 
 const quantity = t.Integer({ minimum: 1, maximum: MAX_QUANTITY });
@@ -65,6 +66,14 @@ export type patchBody = UnwrapSchema<typeof patchBody>;
 export const cartQuery = t.ObjectClosed({
   locale: localeCode,
   country: t.Optional(country),
+  pickupLocationId: t.Optional(
+    t.String({
+      format: "uuid",
+      pattern: UUID_PATTERN,
+      description:
+        "Price the cart as collected at this location, one of its pickupLocations, instead of shipped.",
+    }),
+  ),
 });
 export type cartQuery = UnwrapSchema<typeof cartQuery>;
 
@@ -180,6 +189,28 @@ export const cart = t.ObjectClosed({
       "The country the cart is priced for and its rate before any free shipping; null when the store does not ship there. Without a country in the request: the one of the customer's last order, then the one they connect from, then the cheapest.",
   }),
   shippingAmount: t.Integer(),
+  pickupLocations: t.ArrayUnbounded(
+    t.ObjectClosed({
+      ...t.Omit(publicLocation, ["pickup", "address"]).properties,
+      address,
+      ...pickup.properties,
+      available: t.Boolean({
+        description:
+          "false when this location lacks the stock of the whole cart: it cannot be collected there.",
+      }),
+    }),
+    {
+      description:
+        "Where the customer can collect the cart for free instead of having it shipped; empty when the store offers no pickup.",
+    },
+  ),
+  pickupLocationId: t.Nullable(
+    t.String({
+      format: "uuid",
+      description:
+        "The location the cart is priced and its stock checked for, with no shipping; null when it ships. Set without being asked for when the store ships nowhere.",
+    }),
+  ),
   totalAmount: t.Integer(),
   blockedBy: t.Nullable(t.String()),
 });

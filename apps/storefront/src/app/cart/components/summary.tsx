@@ -28,7 +28,7 @@ const blocker = (cart: Cart) => {
   if (cart.lines.some(({ issue }) => issue)) {
     return m.cart_blocked_issues();
   }
-  if (!cart.shipping) {
+  if (!(cart.shipping || cart.pickupLocationId)) {
     return m.cart_blocked_shipping();
   }
   if (cart.discount?.problem && !codeOutranked(cart)) {
@@ -122,6 +122,7 @@ export function Summary({
           {m.cart_discount_signed_out()}
         </p>
       )}
+      <Collected cart={cart} />
       {countries.length > (cart.shipping ? 1 : 0) ? (
         <div className="grid gap-1.5">
           <label
@@ -171,7 +172,22 @@ export function Summary({
   );
 }
 
+export const pickedPlace = ({ pickupLocationId, pickupLocations }: Cart) =>
+  pickupLocations.find(({ id }) => id === pickupLocationId);
+
+function Collected({ cart }: { cart: Cart }) {
+  const places = cart.pickupLocations.filter(({ available }) => available);
+  return cart.shipping && places.length ? (
+    <p className="text-[13px]">
+      {m.cart_pickup_offered({
+        places: places.map(({ name }) => name).join(", "),
+      })}
+    </p>
+  ) : null;
+}
+
 export function Totals({ cart }: { cart: Cart }) {
+  const place = pickedPlace(cart);
   return (
     <dl className="border-soft/18 grid grid-cols-[1fr_auto] gap-y-2.5 border-t pt-5 text-[15px] tabular-nums">
       <dt>{m.cart_subtotal()}</dt>
@@ -195,10 +211,11 @@ export function Totals({ cart }: { cart: Cart }) {
         </>
       ) : null}
       <dt>
-        {m.cart_shipping()}{" "}
-        {cart.shipping ? (
+        {place ? m.common_pickup() : m.cart_shipping()}{" "}
+        {place || cart.shipping ? (
           <span className="text-pebble">
-            {countryName(cart.shipping.country)}
+            {place?.name ??
+              (cart.shipping && countryName(cart.shipping.country))}
           </span>
         ) : null}
       </dt>
@@ -213,7 +230,15 @@ export function Totals({ cart }: { cart: Cart }) {
   );
 }
 
-function shippingText({ currency, shipping, shippingAmount }: Cart) {
+function shippingText({
+  currency,
+  pickupLocationId,
+  shipping,
+  shippingAmount,
+}: Cart) {
+  if (pickupLocationId) {
+    return m.common_pickup_free();
+  }
   if (!shipping) {
     return m.cart_shipping_none();
   }

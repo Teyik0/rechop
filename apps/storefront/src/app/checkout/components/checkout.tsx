@@ -1,18 +1,31 @@
 import type { cart as Cart } from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
-import type { orderResult } from "@rechop/server/modules/orders/model";
+import type {
+  checkoutBody,
+  orderResult,
+} from "@rechop/server/modules/orders/model";
 import type { country } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
-import { useRef, useState, useTransition } from "react";
+import { Activity, useRef, useState, useTransition } from "react";
 
 import { api } from "../../../lib/api";
-import { cartError, countOf } from "../../../lib/cart";
+import { cartError, codeOf, countOf } from "../../../lib/cart";
 import { formatPrice } from "../../../lib/format";
 import { rememberCountry } from "../../../lib/shipping";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { Totals } from "../../cart/components/summary";
 import { AddressForm } from "./address-form";
+import { PickupForm } from "./pickup-form";
+
+const NOT_CART = [
+  "ADDRESS_NOT_FOUND",
+  "STRIPE_UNAVAILABLE",
+  "PAYMENTS_NOT_READY",
+  "STORE_NOT_READY",
+  "CHECKOUT_IN_PROGRESS",
+  "PICKUP_NOT_OFFERED",
+];
 
 export function Checkout({
   countries,
@@ -30,31 +43,93 @@ export function Checkout({
   storeId: string;
 }) {
   const [cart, setCart] = useState(initial);
-  const [picked, setPicked] = useState(initial.shipping?.country);
+  const [shipped, setShipped] = useState(initial.shipping?.country);
+  const [place, setPlace] = useState(initial.pickupLocationId ?? undefined);
+  const [collecting, setCollecting] = useState(!shipped);
   const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
+  const [leaving, setLeaving] = useState(false);
   const [pending, start] = useTransition();
   const latest = useRef(0);
+  const places = cart.pickupLocations;
+  const nearest = places.find(({ available }) => available)?.id;
 
-  const shipTo = (chosen: country) => {
+  const price = (
+    delivery: { country: country } | { pickupLocationId: string },
+  ) => {
     latest.current += 1;
     const read = latest.current;
-    setPicked(chosen);
+    setFailure(undefined);
     start(async () => {
-      const { data, error: failure } = await api
+      const { data, error: failed } = await api
         .stores({ storeId })
-        .cart.get({ query: { country: chosen, locale } });
+        .cart.get({ query: { ...delivery, locale } });
       if (read !== latest.current) {
         return;
       }
-      if (failure) {
-        setPicked(cart.shipping?.country);
+      if (failed) {
+        setShipped(cart.shipping?.country ?? shipped);
+        setPlace(cart.pickupLocationId ?? undefined);
+        setCollecting(cart.pickupLocationId !== null);
         setError(cartError());
         return;
       }
-      setError(undefined);
       setCart(data);
-      rememberCountry(chosen);
+      setPlace(data.pickupLocationId ?? undefined);
+      if ("country" in delivery) {
+        setError(undefined);
+        rememberCountry(delivery.country);
+      } else {
+        setError(
+          data.pickupLocationId ? undefined : cartError("PICKUP_NOT_OFFERED"),
+        );
+      }
     });
+  };
+
+  const shipTo = (chosen: country) => {
+    setShipped(chosen);
+    setCollecting(false);
+    price({ country: chosen });
+  };
+  const collectAt = (pickupLocationId: string) => {
+    setPlace(pickupLocationId);
+    setCollecting(true);
+    price({ pickupLocationId });
+  };
+
+  const order = async (
+    delivery: Pick<
+      checkoutBody,
+      "addressConfirmed" | "pickupLocationId" | "shippingAddress"
+    >,
+  ) => {
+    setFailure(undefined);
+    const { data, error: refused } = await api
+      .stores({ storeId })
+      .checkout.post(
+        {
+          ...delivery,
+          expected: { total: cart.totalAmount, currency: cart.currency },
+        },
+        { query: { locale } },
+      );
+    if (refused) {
+      const code = codeOf(refused.value);
+      if (code !== "ADDRESS_UNCONFIRMED") {
+        setFailure({
+          error: cartError(code),
+          fix: code !== undefined && !NOT_CART.includes(code),
+        });
+      }
+      return code;
+    }
+    if (!data.checkoutUrl) {
+      setFailure({ error: cartError("STRIPE_UNAVAILABLE"), fix: false });
+      return;
+    }
+    setLeaving(true);
+    window.location.assign(data.checkoutUrl);
   };
 
   return (
@@ -70,25 +145,70 @@ export function Checkout({
             className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em]"
             id="titre"
           >
-            {m.checkout_title()}
+            {collecting ? m.checkout_pickup_title() : m.checkout_title()}
           </h1>
         </header>
+        {shipped && (places.length || collecting) ? (
+          <fieldset className="max-w-[560px]" disabled={leaving}>
+            <legend className="sr-only">{m.checkout_delivery_choice()}</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <Method
+                checked={!collecting}
+                hint={m.checkout_home_hint()}
+                label={m.checkout_home()}
+                onChoose={() => shipTo(shipped)}
+              />
+              <Method
+                checked={collecting}
+                hint={
+                  nearest
+                    ? m.checkout_pickup_hint()
+                    : m.checkout_pickup_out_of_stock()
+                }
+                label={m.common_pickup()}
+                onChoose={nearest ? () => collectAt(nearest) : undefined}
+              />
+            </div>
+          </fieldset>
+        ) : null}
         {error ? (
           <p className="text-ember text-[13px]" role="alert">
             {error}
           </p>
         ) : null}
-        {picked ? (
-          <AddressForm
-            countries={countries}
-            country={picked}
-            expected={{ total: cart.totalAmount, currency: cart.currency }}
-            name={name}
-            onCountry={shipTo}
+        {shipped ? (
+          <Activity mode={collecting ? "hidden" : "visible"}>
+            <AddressForm
+              countries={countries}
+              country={shipped}
+              leaving={leaving}
+              name={name}
+              onCountry={shipTo}
+              onOrder={order}
+              pricing={pending}
+              saved={saved}
+            />
+          </Activity>
+        ) : null}
+        {collecting ? (
+          <PickupForm
+            leaving={leaving}
+            onOrder={(pickupLocationId) => order({ pickupLocationId })}
+            onPick={collectAt}
+            picked={place}
+            places={places}
             pricing={pending}
-            saved={saved}
-            storeId={storeId}
           />
+        ) : null}
+        {failure ? (
+          <p className="text-ember text-[13px]" role="alert">
+            {failure.error}{" "}
+            {failure.fix ? (
+              <Link className={textLink} to="/cart">
+                {m.checkout_fix_cart()}
+              </Link>
+            ) : null}
+          </p>
         ) : null}
       </div>
       <aside
@@ -126,5 +246,36 @@ export function Checkout({
         </Link>
       </aside>
     </section>
+  );
+}
+
+function Method({
+  checked,
+  hint,
+  label,
+  onChoose,
+}: {
+  checked: boolean;
+  hint: string;
+  label: string;
+  onChoose: (() => void) | undefined;
+}) {
+  return (
+    <label
+      className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 border bg-white p-4 ${checked ? "border-ink" : "border-ink/24"} ${onChoose ? "cursor-pointer" : "cursor-not-allowed"}`}
+    >
+      <input
+        checked={checked}
+        className="accent-ink mt-1 size-4"
+        disabled={!onChoose}
+        name="delivery"
+        onChange={onChoose}
+        type="radio"
+      />
+      <span className={onChoose ? "" : "opacity-60"}>
+        <span className="block tracking-[-0.01em]">{label}</span>
+        <span className="text-mute block text-[13px]">{hint}</span>
+      </span>
+    </label>
   );
 }

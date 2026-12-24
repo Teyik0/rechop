@@ -16,13 +16,18 @@ import { giftOf, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import { readOffers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
+import { PickupNotOffered } from "../../locations/errors";
+import { readPickups } from "../../locations/helpers/pickup";
 import { ChoiceIncomplete, ChoiceUnavailable } from "../../orders/errors";
 import type { Plan } from "../../orders/helpers/bundles";
 import type { CartItem, ShippedPricing } from "../../orders/helpers/cart";
 import {
+  atLocation,
+  inStock,
   quoteLines,
   readLines,
   readOffered,
+  readStockAt,
   refusal,
 } from "../../orders/helpers/cart";
 import { heldBy, replaceable } from "../../orders/helpers/holds";
@@ -283,6 +288,47 @@ async function readCartOffers(
   };
 }
 
+async function readDelivery(
+  tx: Tx,
+  items: CartItem[],
+  offers: Offers,
+  locale: languageCode,
+  { pickupLocationId, ...pricing }: ShippedPricing,
+  applied?: Applied,
+) {
+  const held =
+    applied && items.length
+      ? await heldBy(tx, applied.cart, pricing.stockPoolId)
+      : [];
+  const read = await readOffered(tx, items, offers, locale, pricing, held);
+  const places = await readPickups(tx, pricing.id);
+  const stock = await readStockAt(
+    tx,
+    read,
+    places.map(({ id }) => id),
+    held,
+  );
+  const pickups = places.map((place) => ({
+    ...place,
+    available: inStock(items, atLocation(read, stock, place.id)),
+  }));
+  const shipsNowhere = !(pricing.rate || pricing.country);
+  const usual = shipsNowhere
+    ? (pickups.find(({ available }) => available) ?? pickups[0])
+    : undefined;
+  const chosen = pickupLocationId
+    ? pickups.find(({ id }) => id === pickupLocationId)
+    : usual;
+  return {
+    pickups,
+    read: chosen ? atLocation(read, stock, chosen.id) : read,
+    refused:
+      pickupLocationId && !chosen
+        ? new PickupNotOffered(pickupLocationId)
+        : undefined,
+  };
+}
+
 export async function priceItems(
   tx: Tx,
   held: PricedItem[],
@@ -298,15 +344,13 @@ export async function priceItems(
     pricing,
     applied,
   );
-  const read = await readOffered(
+  const { pickups, read, refused } = await readDelivery(
     tx,
     items,
     offers,
     locale,
     pricing,
-    applied && items.length
-      ? await heldBy(tx, applied.cart, pricing.stockPoolId)
-      : undefined,
+    applied,
   );
   const { plans } = read;
   const {
@@ -377,9 +421,13 @@ export async function priceItems(
     discountAmount: totals.discountAmount,
     shipping: pricing.rate,
     shippingAmount: totals.shippingAmount,
+    pickupLocations: pickups,
+    pickupLocationId: read.pickupLocationId ?? null,
     totalAmount: totals.totalAmount,
     blockedBy: items.length
-      ? (reasonOf(issue) ?? reasonOf(refusal(totals, pricing, blocking)))
+      ? (reasonOf(refused) ??
+        reasonOf(issue) ??
+        reasonOf(refusal(totals, read, blocking)))
       : "The cart is empty",
   };
 }

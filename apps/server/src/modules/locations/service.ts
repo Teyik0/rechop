@@ -23,6 +23,7 @@ import {
   LocationLimit,
   LocationNameTaken,
   LocationNotFound,
+  PickupNeedsPlace,
 } from "./errors";
 import { dropEmptyLevels } from "./helpers/levels";
 import {
@@ -90,7 +91,7 @@ export const locationService = {
     LocationModel.locationParams &
     LocationModel.patchBody & { organizationId: string }) {
     const outcome = await catchConstraints(
-      [LocationNameTaken, ExceptionDates, ExceptionsOverlap],
+      [LocationNameTaken, ExceptionDates, ExceptionsOverlap, PickupNeedsPlace],
       allOrNothing(organizationId, async (tx) => {
         const sellers = await lockSellers(tx, locationId, stores);
         const [found] = await tx
@@ -99,6 +100,7 @@ export const locationService = {
             name: locationTable.name,
             address: locationTable.address,
             hours: locationTable.hours,
+            pickup: locationTable.pickup,
           })
           .from(locationTable)
           .where(eq(locationTable.id, locationId))
