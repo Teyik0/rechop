@@ -735,6 +735,44 @@ describe.concurrent("team", () => {
     expect(new Set(statuses)).toEqual(new Set([404]));
   });
 
+  test("closes every admin route, even to a platform admin", async () => {
+    const [admin, target] = await Promise.all([
+      createSession(testDb, "member", { role: "admin" }),
+      createOwner(),
+    ]);
+    const paths = Object.values(auth.api).flatMap(({ path }) =>
+      path?.startsWith("/admin/") ? [path] : [],
+    );
+    expect(paths.length).toBeGreaterThanOrEqual(15);
+
+    const statuses = await Promise.all(
+      paths.flatMap((path) =>
+        ["GET", "POST"].map(async (method) => {
+          const response = await authHandler(
+            new Request(`${env.BETTER_AUTH_URL}/api/auth${path}`, {
+              method,
+              headers: {
+                cookie: admin.cookie,
+                "content-type": "application/json",
+                origin: env.DASHBOARD_URL,
+                "cf-connecting-ip": newCallerAddress(),
+              },
+              ...(method === "POST" && {
+                body: JSON.stringify({ userId: target.userId }),
+              }),
+            }),
+          );
+          return response.status;
+        }),
+      ),
+    );
+
+    expect(new Set(statuses)).toEqual(new Set([404]));
+    expect(
+      (await organizationAs(target.cookie).team.get()).data?.members,
+    ).toHaveLength(1);
+  });
+
   test("limits the invitations one address sends in a minute", async () => {
     const owner = await createOwner();
     const send = async (address: string) => {
@@ -951,42 +989,6 @@ describe.concurrent("leaving a team", () => {
         eq(apikeyTable.referenceId, owner.organizationId),
       ),
     ).toBe(0);
-  });
-
-  test("the only owner's account is not deleted, and keeps its sign-in", async () => {
-    const owner = await createOwner();
-    const other = await join(owner.organizationId, "member");
-    const { cookie } = await createSession(testDb, "member", {
-      role: "admin",
-    });
-    const email = await emailOf(owner.userId);
-    const remove = (userId: string, as = cookie) =>
-      post("/admin/remove-user", { userId }, { cookie: as });
-
-    const [refused, asMember] = await Promise.all([
-      remove(owner.userId),
-      remove(owner.userId, other.cookie),
-    ]);
-
-    expect(refused).toMatchObject({
-      status: 409,
-      value: { code: "LAST_OWNER" },
-    });
-    expect(asMember.status).toBe(403);
-    expect(asMember.value?.code).not.toBe("LAST_OWNER");
-    expect(
-      await testDb.db.$count(
-        accountTable,
-        eq(accountTable.userId, owner.userId),
-      ),
-    ).toBeGreaterThan(0);
-    expect(
-      (await organizationAs(owner.cookie).team.get()).data?.members,
-    ).toHaveLength(2);
-    expect((await remove(other.userId)).status).toBe(200);
-    expect(
-      (await organizationAs(owner.cookie).team.get()).data?.members,
-    ).toMatchObject([{ email }]);
   });
 });
 

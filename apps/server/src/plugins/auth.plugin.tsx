@@ -71,7 +71,6 @@ import { memberTable, userTable } from "../../drizzle/schema";
 import {
   deleteAccount,
   deletionRefusal,
-  removeAccount,
 } from "../modules/account/helpers/deletion";
 import {
   memberRoles,
@@ -95,7 +94,6 @@ import {
   invitationLink,
   opensInvitation,
 } from "../modules/organizations/helpers/invitations";
-import { organizationOnlyOwnedBy } from "../modules/organizations/helpers/owners";
 import {
   dropOutdatedSession,
   hasUnconfirmedPassword,
@@ -200,16 +198,6 @@ const dropUnconfirmedSignIns = async ({ user }: { user: { id: string } }) => {
   }
 };
 
-const refuseOnlyOwner = async (userId: unknown) => {
-  const organizationName = await organizationOnlyOwnedBy(String(userId));
-  if (organizationName) {
-    throw new APIError("CONFLICT", {
-      code: "LAST_OWNER",
-      message: `This user is the only owner of ${organizationName}. Name another owner first.`,
-    });
-  }
-};
-
 const refuseDeletion = async (
   user: { id: string } | undefined,
   attempt: typeof deletionRefusal,
@@ -217,15 +205,6 @@ const refuseDeletion = async (
   const refusal = user && (await attempt(user.id));
   if (refusal) {
     throw new APIError("CONFLICT", refusal);
-  }
-};
-
-const checkRemoval = async (
-  user: Pick<UserRow, "role"> | undefined,
-  removedId: unknown,
-) => {
-  if (user?.role.split(",").includes("admin")) {
-    await refuseOnlyOwner(removedId);
   }
 };
 
@@ -263,6 +242,11 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
   }
 };
 
+const platformAdmin = admin();
+const CLOSED_ADMIN_PATHS = Object.values(platformAdmin.endpoints).map(
+  ({ path }) => path,
+);
+
 export const auth = betterAuth({
   appName: PLATFORM,
   baseURL: {
@@ -278,6 +262,7 @@ export const auth = betterAuth({
     "/api-key/list",
     "/api-key/delete",
     "/delete-user/callback",
+    ...CLOSED_ADMIN_PATHS,
     ...CLOSED_ORGANIZATION_PATHS,
   ],
   hooks: {
@@ -298,13 +283,11 @@ export const auth = betterAuth({
           : checkTeamCall(session.user, ctx.path, { ...ctx.body }));
         return;
       }
-      if (ctx.path === "/delete-user" || ctx.path === "/admin/remove-user") {
+      if (ctx.path === "/delete-user") {
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
         });
-        await (ctx.path === "/delete-user"
-          ? refuseDeletion(session?.user, deletionRefusal)
-          : checkRemoval(session?.user, ctx.body?.userId));
+        await refuseDeletion(session?.user, deletionRefusal);
         return;
       }
       if (ctx.path === "/oauth2/consent") {
@@ -363,9 +346,6 @@ export const auth = betterAuth({
           ))
             ? { data: { ...user, emailVerified: true } }
             : undefined,
-      },
-      delete: {
-        before: ({ id }) => removeAccount(id),
       },
     },
     session: {
@@ -586,7 +566,7 @@ export const auth = betterAuth({
       metadataProfile: "mcp-2026-07-28",
     }),
     openAPI(),
-    admin(),
+    platformAdmin,
     organization({
       ac: organizationAccess,
       roles: memberRoles,

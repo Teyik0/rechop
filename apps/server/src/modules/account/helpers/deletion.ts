@@ -63,9 +63,6 @@ const erase = async (tx: Tx, userId: string) => {
   }
 };
 
-export const removeAccount = (userId: string) =>
-  db.transaction((tx) => erase(tx, userId));
-
 export const deleteAccount = (userId: string) =>
   db.transaction(async (tx) => {
     const [account] = await tx
