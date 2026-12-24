@@ -105,7 +105,7 @@ export const opened = t.ObjectClosed({
 });
 export type opened = UnwrapSchema<typeof opened>;
 
-const CONTROLS = "\\u0000-\\u001f";
+const CONTROLS = "\\u0000-\\u001f\\u2028\\u2029";
 
 export const renameBody = t.ObjectClosed({
   name: t.String({

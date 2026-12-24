@@ -27,6 +27,7 @@ import {
 } from "./utils/auth-services";
 import {
   createSession,
+  createShop,
   expectDefined,
   mockStripe,
   randomLowerString,
@@ -218,6 +219,7 @@ describe.concurrent("team", () => {
   test("an owner renames the organization, not its stores or another one", async () => {
     const [owner, other] = await Promise.all([createOwner(), createOwner()]);
     const member = await join(owner.organizationId, "member");
+    await createShop(owner.cookie);
     const nameOf = async (organizationId: string) => {
       const [found] = await testDb.db
         .select({ name: organizationTable.name })
@@ -236,20 +238,26 @@ describe.concurrent("team", () => {
       nameOf(owner.organizationId),
       nameOf(other.organizationId),
     ]);
+    expect(stores).toHaveLength(1);
 
     const refused = await organizationAs(member.cookie).patch({ name: "Mine" });
     const anonymous = await organizationAs("").patch({ name: "Mine" });
     const invalid = await Promise.all(
-      ["", "   ", "Two\nlines", "x".repeat(101)].map((name) =>
-        organizationAs(owner.cookie).patch({ name }),
-      ),
+      [
+        "",
+        "   ",
+        "Two\nlines",
+        "Two\u2028lines",
+        "Two\u2029lines",
+        "x".repeat(101),
+      ].map((name) => organizationAs(owner.cookie).patch({ name })),
     );
     expect(refused.error).toMatchObject({
       status: 403,
       value: { code: "ORGANIZATION_OWNER_REQUIRED" },
     });
     expect(anonymous.status).toBe(401);
-    expect(invalid.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
+    expect(invalid.map(({ status }) => status)).toEqual(invalid.map(() => 422));
     expect(await nameOf(owner.organizationId)).toBe(String(before));
 
     const renamed = await organizationAs(owner.cookie).patch({

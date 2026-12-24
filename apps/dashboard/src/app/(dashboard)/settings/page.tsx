@@ -40,6 +40,12 @@ export const route = defineRoute("/(dashboard)/settings/")
     <Page title="Organization">
       <div className="grid max-w-3xl gap-4">
         <Await
+          errorElement={
+            <SettingsCard
+              description="We couldn’t load it. Reload the page to try again."
+              title="Organization Name"
+            />
+          }
           fallback={<Skeleton className="h-48 rounded-xl" />}
           resolve={canManage}
         >
