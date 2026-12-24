@@ -1,0 +1,59 @@
+AGENTS.md
+  s_cd814a5ebdb305::t_057381f4bbfc03 14,18
+apps/dashboard/src/app/(dashboard)/settings/locations/[id]/page.tsx
+  s_cd814a5ebdb305::t_946c8adaada364 11-14,18-20,25
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-chat-form.ts
+  s_cd814a5ebdb305::t_b1f4a5bf709a70 7-8,11,45-51,64,69-76,78,80-88,98-99,115-124,128-131,133-135
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_cd814a5ebdb305::t_56c5268ab3eea9 21-22,26-27,47,91,102,160-161,169,222-229,237
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_cd814a5ebdb305::t_14a5ee16392ca6 35,50,60,132-133,149-150,155-157,163-164,185,195-201,209,211-215,328-349
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-refusals.ts
+  s_cd814a5ebdb305::t_ee7a55c9f406d3 4,17-24,32
+apps/dashboard/src/app/(dashboard)/settings/locations/components/locations-table.tsx
+  s_cd814a5ebdb305::t_66067ef60c7546 32,59,66,73,77-80,95-96,147-148
+apps/dashboard/src/app/(dashboard)/settings/locations/components/sold-by-field.tsx
+  s_cd814a5ebdb305::t_14fa935c9049a9 1-79
+apps/dashboard/src/app/(dashboard)/settings/locations/constants.ts
+  s_cd814a5ebdb305::t_a3862a8f0b78d3 12,20
+apps/dashboard/tests/location-form.eval.ts
+  s_cd814a5ebdb305::t_12bf46b30e0001 3,6-7,14,23-26,28-46,79,81,83-84,100,164-181,189-194,199
+apps/dashboard/tests/store-form.eval.ts
+  s_cd814a5ebdb305::t_e06a1e5a02bfb1 37,39,84,214-238,244-247,291,302-311
+apps/server/src/modules/locations/errors.ts
+  s_cd814a5ebdb305::t_7dfc44b57214db 45-56
+apps/server/src/modules/locations/helpers/pools.ts
+  s_cd814a5ebdb305::t_a1d0e37158479a 199,201-202,224-225
+apps/server/src/modules/locations/helpers/sellers.ts
+  s_cd814a5ebdb305::t_9e657632273f3e 1-149
+apps/server/src/modules/locations/index.ts
+  s_cd814a5ebdb305::t_2ee4ad5e5871e5 46,79,83-88
+apps/server/src/modules/locations/model.ts
+  s_cd814a5ebdb305::t_75ecfa105a0786 156,161,207
+apps/server/src/modules/locations/service.ts
+  s_cd814a5ebdb305::t_c91d516ef5839a 2-7,13,34-35,87,94-95,120-121,125-128,130-131,140-141,144-145,153-155,178-180
+apps/server/src/modules/mcp/instructions.ts
+  s_cd814a5ebdb305::t_5711e86e26f0ea 13,45
+apps/server/tests/locations.test.ts
+  s_cd814a5ebdb305::t_1aa9c8f50d9099 10,209-222,1542-1718
+apps/server/tests/tear/locations.tear.ts
+  s_cd814a5ebdb305::t_c0961d1e9ad783 24,43,54,93-98,137-139,188,190-198,233-246,280-283,285,289-299,301,336,339-345,362-366
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-chat-form.ts
+  s_cd814a5ebdb305::t_7f06fa56a13755 23-24,49,55-87,103-111,127-132,142
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "70e60ad83af01059066cd9b53bfc68abfa14c248",
+  "prompts": {},
+  "sessions": {
+    "s_cd814a5ebdb305": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "922d3516-3084-4076-aed3-b601f9d82f6e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
