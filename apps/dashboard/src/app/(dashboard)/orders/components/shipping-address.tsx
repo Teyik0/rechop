@@ -12,7 +12,7 @@ function PickupPlace({
   pickup: OrderModel.orderPickup;
 }) {
   return (
-    <div className="grid justify-items-start gap-1 leading-relaxed">
+    <div className="grid content-start justify-items-start gap-1 leading-relaxed">
       <Badge variant="secondary">
         <StoreIcon data-icon="inline-start" />
         Pickup

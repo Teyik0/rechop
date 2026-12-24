@@ -145,7 +145,7 @@ function pickupNote(
   }
   if (collects) {
     return stores.length
-      ? "Customers of the stores above can collect their order here for free, once it holds all of it."
+      ? "Customers of the stores above can collect their order here for free, when it holds everything they order."
       : "No store sells from this location yet: pick one in Sold By.";
   }
   return pickup
@@ -417,6 +417,31 @@ export function LocationEditor({
                       </CardContent>
                     ) : null}
                   </Card>
+                  {values.shown ? (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>
+                          {titled("Special Dates", "exceptions")}
+                        </CardTitle>
+                        <CardDescription>
+                          Holidays or other hours, instead of the usual week.
+                          Online orders stay open while the location is closed.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <SpecialDatesField
+                          onChange={(exceptions) =>
+                            form.setFieldValue("exceptions", exceptions)
+                          }
+                          problemOf={(index) =>
+                            problemOf(`exceptions[${index}]`)
+                          }
+                          timeZone={values.timeZone}
+                          value={values.exceptions}
+                        />
+                      </CardContent>
+                    </Card>
+                  ) : null}
                   <Card>
                     <CardHeader>
                       <CardTitle>
@@ -471,31 +496,6 @@ export function LocationEditor({
                       </CardContent>
                     ) : null}
                   </Card>
-                  {values.shown ? (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>
-                          {titled("Special Dates", "exceptions")}
-                        </CardTitle>
-                        <CardDescription>
-                          Holidays or other hours, instead of the usual week.
-                          Online orders stay open while the location is closed.
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <SpecialDatesField
-                          onChange={(exceptions) =>
-                            form.setFieldValue("exceptions", exceptions)
-                          }
-                          problemOf={(index) =>
-                            problemOf(`exceptions[${index}]`)
-                          }
-                          timeZone={values.timeZone}
-                          value={values.exceptions}
-                        />
-                      </CardContent>
-                    </Card>
-                  ) : null}
                 </>
               );
             }}

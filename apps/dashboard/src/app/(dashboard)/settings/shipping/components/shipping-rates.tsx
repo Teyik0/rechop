@@ -211,8 +211,8 @@ export function ShippingRates({
     <>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
         Where {stores.length > 1 ? "each store ships" : "your store ships"}, and
-        what a customer pays for it. A country without a rate cannot be ordered
-        from.
+        what a customer pays for it. You cannot ship to a country without a
+        rate.
       </p>
       <div className="grid max-w-3xl gap-4">
         {stores.map((store) => (

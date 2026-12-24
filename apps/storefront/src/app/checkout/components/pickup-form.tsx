@@ -49,7 +49,7 @@ export function PickupForm({
       </fieldset>
       <p className="text-mute text-[13px]">{m.checkout_pickup_note()}</p>
       <button
-        className={`${solid} gap-2 disabled:cursor-not-allowed`}
+        className={`${solid} min-h-12 gap-2 disabled:cursor-not-allowed`}
         disabled={!ready || leaving || pricing}
         type="submit"
       >

@@ -150,6 +150,11 @@ export function ShippingState({
           {fulfillments.length} parcels
         </span>
       ) : null}
+      {delivery === "PICKUP" && shipping === "PENDING" ? (
+        <span className="text-muted-foreground text-xs whitespace-nowrap">
+          Pickup
+        </span>
+      ) : null}
     </span>
   );
 }

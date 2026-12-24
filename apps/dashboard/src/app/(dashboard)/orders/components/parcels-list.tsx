@@ -178,7 +178,8 @@ function OrderParcels({
   if (!parcels.length) {
     return null;
   }
-  const late = step !== "SHIPPED" && isOverdue(order.paidAt);
+  const waiting = step === "PREPARED" && order.delivery === "PICKUP";
+  const late = step !== "SHIPPED" && !waiting && isOverdue(order.paidAt);
 
   return (
     <li
