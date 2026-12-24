@@ -14,7 +14,9 @@ import {
   apikeyTable,
   invitationTable,
   memberTable,
+  organizationTable,
   sessionTable,
+  storeTable,
   userTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
@@ -25,6 +27,7 @@ import {
 } from "./utils/auth-services";
 import {
   createSession,
+  createShop,
   expectDefined,
   mockStripe,
   randomLowerString,
@@ -211,6 +214,64 @@ describe.concurrent("team", () => {
         invitations: [],
       },
     );
+  });
+
+  test("an owner renames the organization, not its stores or another one", async () => {
+    const [owner, other] = await Promise.all([createOwner(), createOwner()]);
+    const member = await join(owner.organizationId, "member");
+    await createShop(owner.cookie);
+    const nameOf = async (organizationId: string) => {
+      const [found] = await testDb.db
+        .select({ name: organizationTable.name })
+        .from(organizationTable)
+        .where(eq(organizationTable.id, organizationId));
+      return found?.name;
+    };
+    const storesOf = () =>
+      testDb.db
+        .select({ id: storeTable.id, name: storeTable.name })
+        .from(storeTable)
+        .where(eq(storeTable.organizationId, owner.organizationId))
+        .orderBy(storeTable.id);
+    const [stores, before, otherName] = await Promise.all([
+      storesOf(),
+      nameOf(owner.organizationId),
+      nameOf(other.organizationId),
+    ]);
+    expect(stores).toHaveLength(1);
+
+    const refused = await organizationAs(member.cookie).patch({ name: "Mine" });
+    const anonymous = await organizationAs("").patch({ name: "Mine" });
+    const invalid = await Promise.all(
+      [
+        "",
+        "   ",
+        "Two\nlines",
+        "Two\u2028lines",
+        "Two\u2029lines",
+        "x".repeat(101),
+      ].map((name) => organizationAs(owner.cookie).patch({ name })),
+    );
+    expect(refused.error).toMatchObject({
+      status: 403,
+      value: { code: "ORGANIZATION_OWNER_REQUIRED" },
+    });
+    expect(anonymous.status).toBe(401);
+    expect(invalid.map(({ status }) => status)).toEqual(invalid.map(() => 422));
+    expect(await nameOf(owner.organizationId)).toBe(String(before));
+
+    const renamed = await organizationAs(owner.cookie).patch({
+      name: " Spice World Group ",
+    });
+
+    expect(renamed.data).toEqual({ name: "Spice World Group" });
+    expect(await nameOf(owner.organizationId)).toBe("Spice World Group");
+    expect(await nameOf(other.organizationId)).toBe(String(otherName));
+    expect(await storesOf()).toEqual(stores);
+    const { data: listed } = await organizationAs(member.cookie).team.get();
+    expect(listed?.me.role).toBe("member");
+    const { email } = await invite(owner.cookie);
+    expect(lastEmailTo(email)?.subject).toContain("Spice World Group");
   });
 
   test("a colleague without an account joins from the email, without a second one", async () => {
