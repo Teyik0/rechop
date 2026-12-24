@@ -178,14 +178,16 @@ export function OrderView({ initial }: { initial: Order }) {
               >
                 {customerName(order.customer)}
               </Link>
-              <Copyable value={order.customer.email}>
-                <a
-                  className="truncate underline decoration-current/30 underline-offset-3 hover:decoration-current"
-                  href={`mailto:${order.customer.email}`}
-                >
-                  {order.customer.email}
-                </a>
-              </Copyable>
+              {order.customer.email ? (
+                <Copyable value={order.customer.email}>
+                  <a
+                    className="truncate underline decoration-current/30 underline-offset-3 hover:decoration-current"
+                    href={`mailto:${order.customer.email}`}
+                  >
+                    {order.customer.email}
+                  </a>
+                </Copyable>
+              ) : null}
               {unsent.length ? (
                 <div className="mt-1 flex flex-col items-start gap-2">
                   <p className="text-warning text-xs text-pretty">

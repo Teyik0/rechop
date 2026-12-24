@@ -6,6 +6,7 @@ import { t } from "elysia";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/auth";
+import { useReturnSearch } from "../../../lib/sign-in";
 import { m } from "../../../paraglide/messages";
 import { getLocale } from "../../../paraglide/runtime";
 
@@ -18,7 +19,11 @@ export const route = defineRoute("/(auth)/reset-password/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ query: { token } }) => (
+  .page(({ query: { token } }) => <ResetPassword token={token} />);
+
+function ResetPassword({ token }: { token?: string }) {
+  const returnSearch = useReturnSearch();
+  return (
     <AuthPanel>
       {token ? (
         <>
@@ -49,7 +54,10 @@ export const route = defineRoute("/(auth)/reset-password/")
             <ParaglideMessage
               markup={{
                 link: ({ children }) => (
-                  <Link className={authLink} to="/forgot-password">
+                  <Link
+                    className={authLink}
+                    to={`/forgot-password${returnSearch}`}
+                  >
                     {children}
                   </Link>
                 ),
@@ -59,8 +67,9 @@ export const route = defineRoute("/(auth)/reset-password/")
           </p>
         </header>
       )}
-      <Link className={authLink} to="/sign-in">
+      <Link className={authLink} to={`/sign-in${returnSearch}`}>
         {m.auth_back_to_sign_in()}
       </Link>
     </AuthPanel>
-  ));
+  );
+}

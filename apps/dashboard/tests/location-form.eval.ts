@@ -35,7 +35,8 @@ const EMPTY = draftOf({
   hours: null,
   exceptions: [],
   version: 1,
-  pools: [],
+  stores: [],
+  holdsStock: false,
   createdAt: new Date(),
   updatedAt: new Date(),
 });

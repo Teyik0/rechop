@@ -32,7 +32,7 @@ see the server's errors.
   Stripe account, whose id is `account`), `newShopper(shop)`, `query` (the locale).
 - `fixtures.ts`: setup for `open` only, which throws on any refusal: `uniqueName`, `newShop`,
   `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart`, `placeOrder`,
-  `homeOf` (the merchant's first location and pool), `newLocation`, `newPool`, `sendStock`,
+  `homeOf` (the merchant's first location), `newLocation`, `sendStock`,
   `inStores` (amounts by store id, as a body sends them), `failed` (the error a setup call throws).
 - `rounds.ts`: a round's replies, in `State.round: Round<Reply, Before>`. `newRound()` in `state`,
   `startRound(w, before)` in `act`, `w.state.round.replies.push(r)` in `reply`, and in `check`

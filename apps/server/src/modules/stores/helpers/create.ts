@@ -1,13 +1,11 @@
 import type { Tx } from "@rechop/server/lib/db";
 
 import { storeLocaleTable, storeTable } from "../../../../drizzle/schema";
+import { createLocation, poolSelling } from "../../locations/helpers/pools";
 import {
-  createLocation,
-  createPool,
-  freePoolName,
-  lockSoldPool,
-} from "../../locations/helpers/pools";
-import { lockOrganization } from "../../locations/helpers/queries";
+  firstLocation,
+  lockOrganization,
+} from "../../locations/helpers/queries";
 import { lockShelves, openShelf } from "../../products/helpers/shelf-fill";
 import { StoreLocaleOffline } from "../errors";
 import type * as StoreModel from "../model";
@@ -32,7 +30,6 @@ export async function createStore(
     currency,
     prices,
     assortment,
-    stockPoolId,
     locations,
     newLocation,
     shipping = [],
@@ -52,31 +49,23 @@ export async function createStore(
     return problem;
   }
   const lists = await lockPrices(tx, undefined, plan, source);
-  const pool = await lockSoldPool(tx, {
-    locations,
-    newLocation,
-    stockPoolId,
-  });
-  if (pool instanceof Error) {
-    return pool;
+  const existing = locations ?? (newLocation ? [] : [await firstLocation(tx)]);
+  const stockPoolId = await poolSelling(tx, [
+    ...(newLocation ? [await createLocation(tx, newLocation)] : []),
+    ...existing,
+  ]);
+  if (stockPoolId instanceof Error) {
+    return stockPoolId;
   }
-  if (pool.id && lists.target) {
-    await lockShelves(tx, [
-      { stockPoolId: pool.id, priceListId: lists.target },
-    ]);
+  if (lists.target) {
+    await lockShelves(tx, [{ stockPoolId, priceListId: lists.target }]);
   }
   const placed = await placePrices(tx, currency, lists);
   if (placed instanceof Error) {
     return placed;
   }
   const { priceListId, unpriced } = placed;
-  const soldFrom =
-    pool.id ??
-    (await createPool(tx, await freePoolName(tx, name), [
-      ...(newLocation ? [await createLocation(tx, newLocation)] : []),
-      ...pool.locations,
-    ]));
-  await openShelf(tx, { stockPoolId: soldFrom, priceListId, unpriced });
+  await openShelf(tx, { stockPoolId, priceListId, unpriced });
   await tx.insert(storeTable).values({
     id,
     name,
@@ -84,7 +73,7 @@ export async function createStore(
     priceListId,
     currency,
     assortment: assortment ?? "ALL",
-    stockPoolId: soldFrom,
+    stockPoolId,
   });
   await tx.insert(storeLocaleTable).values(
     locales.map((locale) => ({

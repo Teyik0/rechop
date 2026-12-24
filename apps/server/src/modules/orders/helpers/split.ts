@@ -20,7 +20,7 @@ export function splitParcels(
 ) {
   const home = taken[0]?.locationId ?? firstLocation;
   if (!home) {
-    throw new Error("A stock pool always keeps one location");
+    throw new Error("A store always sells from one location");
   }
   const parcels = new Map<string, string>();
   const parcelAt = (locationId: string) => {

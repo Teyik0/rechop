@@ -1,7 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { t, uuid } from "../shared";
-import { postalCodePattern } from "../stores/constants";
+import { MAX_STORES, postalCodePattern } from "../stores/constants";
 import { country } from "../stores/model";
 import {
   MAX_DAY_RANGES,
@@ -9,7 +9,6 @@ import {
   MAX_EXCEPTIONS,
   MAX_LOCATION_NAME,
   MAX_LOCATIONS,
-  MAX_STOCK_POOLS,
 } from "./constants";
 
 const name = t.String({ minLength: 1, maxLength: MAX_LOCATION_NAME });
@@ -156,9 +155,13 @@ export const locationResult = t.ObjectClosed({
     description:
       "Changes with every update of the location, but not when its stock moves: send it back as x-version to update it.",
   }),
-  pools: t.Array(uuid, {
-    maxItems: MAX_STOCK_POOLS,
-    description: "The stock pools that sell what this location holds.",
+  stores: t.Array(uuid, {
+    maxItems: MAX_STORES,
+    description:
+      "The stores that sell what this location holds: change it with the locations of each (update_store).",
+  }),
+  holdsStock: t.Boolean({
+    description: "false when the location holds no unit of any stock.",
   }),
   createdAt: t.Date(),
   updatedAt: t.Date(),
@@ -216,39 +219,3 @@ export type publicLocation = UnwrapSchema<typeof publicLocation>;
 export const publicLocations = t.Array(publicLocation, {
   maxItems: MAX_LOCATIONS,
 });
-
-export const stockPoolParams = t.Object({ stockPoolId: uuid });
-export type stockPoolParams = UnwrapSchema<typeof stockPoolParams>;
-
-const pooled = t.Array(uuid, {
-  minItems: 1,
-  maxItems: MAX_LOCATIONS,
-  uniqueItems: true,
-  description:
-    "The locations whose stock the pool sells, by priority. An order leaves from the first one that holds all of it. Otherwise checkout aims for few split lines, then few locations: step by step, it takes the locations the order already uses, then the one that fits the most whole lines when they are placed one after the other, priority deciding a tie. Another choice could sometimes fit more, so it does not guarantee the fewest. A line is split when no location still holds it whole once the other lines are served.",
-});
-
-export const stockPoolResult = t.ObjectClosed({
-  id: uuid,
-  name,
-  locations: pooled,
-  stores: t.ArrayUnbounded(uuid, {
-    description: "The stores that sell from this pool.",
-  }),
-  createdAt: t.Date(),
-  updatedAt: t.Date(),
-});
-export type stockPoolResult = UnwrapSchema<typeof stockPoolResult>;
-
-export const stockPoolList = t.Array(stockPoolResult, {
-  maxItems: MAX_STOCK_POOLS,
-});
-
-export const poolPostBody = t.ObjectClosed({ name, locations: pooled });
-export type poolPostBody = UnwrapSchema<typeof poolPostBody>;
-
-export const poolPatchBody = t.ObjectClosed({
-  name: t.Optional(name),
-  locations: t.Optional(pooled),
-});
-export type poolPatchBody = UnwrapSchema<typeof poolPatchBody>;

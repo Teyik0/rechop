@@ -9,7 +9,8 @@ import {
   paymentAccountTable,
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
-import { CheckoutInProgress } from "../errors";
+import { hasAccount } from "../../customers/helpers/sheet";
+import { BuyerGone, CheckoutInProgress } from "../errors";
 import { moveUses } from "./discounts";
 import { lastOrderNumber } from "./number";
 import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
@@ -81,6 +82,9 @@ export async function unlessOverlapped<T>(
   locking: () => Promise<T>,
 ) {
   const result = await locking();
+  if (!(await hasAccount(tx, holder.customerId))) {
+    return new BuyerGone();
+  }
   const [newer] = await heldOrders(tx, overlapping(holder, start));
   return newer ? new CheckoutInProgress() : result;
 }

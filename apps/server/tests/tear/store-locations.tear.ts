@@ -7,7 +7,6 @@ import {
   fillCart,
   homeOf,
   newLocation,
-  newPool,
   newShop,
   newSingle,
   sendStock,
@@ -41,8 +40,7 @@ type Act =
   | { op: "buy"; buyer: number }
   | { op: "pay"; order: Order }
   | { op: "cancel"; orderId: string }
-  | { op: "pool"; locations: string[] }
-  | { op: "move"; poolId: string; version: number }
+  | { op: "sell"; locations: string[]; version: number }
   | { op: "transfer"; from: string; to: string };
 type Reply = Act & Outcome;
 
@@ -55,9 +53,8 @@ interface Snap {
     quantity: number;
   }[];
   orders: Order[];
-  pools: Record<string, string[]>;
   sells: boolean;
-  store: { poolId: string; version: number };
+  store: { locations: string[]; version: number };
 }
 interface State {
   round: Round<Reply, Snap>;
@@ -66,14 +63,13 @@ type Hosts = { shop: typeof shop };
 
 const openShop = async () => {
   const { api } = await newMerchant();
-  const { locationId: main } = await homeOf(api);
+  const main = await homeOf(api);
   const [a, b, c] = [
     await newLocation(api),
     await newLocation(api),
     await newLocation(api),
   ];
-  const [x, y] = [await newPool(api, [a, b]), await newPool(api, [c])];
-  const shop = await newShop(api, { stockPoolId: x });
+  const shop = await newShop(api, { locations: [a, b] });
   const item = await newSingle(api, {
     prices: { [shop.id]: 1000 },
     quantity: STOCK,
@@ -87,7 +83,7 @@ const openShop = async () => {
   await Promise.all(buyers.map((buyer) => fillCart(buyer, items)));
   const baseline = await driftBaseline();
   const locations = { main, a, b, c };
-  return { api, baseline, buyers, item, locations, pools: { x, y }, shop };
+  return { api, baseline, buyers, item, locations, shop };
 };
 type App = Awaited<ReturnType<typeof openShop>>;
 
@@ -105,16 +101,11 @@ const call = async (app: App, a: Act) => {
       .orders({ id: a.orderId })
       .status.patch({ status: "CANCELLED" });
   }
-  if (a.op === "pool") {
-    return await app.api
-      .pools({ stockPoolId: app.pools.x })
-      .patch({ locations: a.locations });
-  }
-  if (a.op === "move") {
+  if (a.op === "sell") {
     return await app.api
       .stores({ storeId: app.shop.id })
       .patch(
-        { stockPoolId: a.poolId },
+        { locations: a.locations },
         { headers: { "x-version": a.version } },
       );
   }
@@ -130,9 +121,8 @@ const shop = host<App, Act, Reply, Snap>({
     return { ...a, status, code: codeOf(error) };
   },
   async observe(app) {
-    const [levels, pools, store, orders, product] = await Promise.all([
+    const [levels, store, orders, product] = await Promise.all([
       app.api.inventories({ id: app.item.inventoryId }).levels.get(),
-      app.api.pools.get(),
       app.api.stores({ storeId: app.shop.id }).get(),
       app.api.orders.get({ query: { storeId: app.shop.id, take: 100 } }),
       app.api
@@ -141,7 +131,6 @@ const shop = host<App, Act, Reply, Snap>({
         .get(query),
     ]);
     assert(levels.data, "read-levels", JSON.stringify(levels.error?.value));
-    assert(pools.data, "read-pools", JSON.stringify(pools.error?.value));
     assert(store.data, "read-store", JSON.stringify(store.error?.value));
     assert(orders.data, "read-orders", JSON.stringify(orders.error?.value));
     assert(
@@ -156,10 +145,10 @@ const shop = host<App, Act, Reply, Snap>({
         reserved,
         quantity,
       })),
-      pools: Object.fromEntries(
-        pools.data.map(({ id, locations }) => [id, [...locations]]),
-      ),
-      store: { poolId: store.data.stockPoolId, version: store.data.version },
+      store: {
+        locations: [...store.data.locations],
+        version: store.data.version,
+      },
       orders: orders.data.map(
         ({
           id,
@@ -190,28 +179,28 @@ const shop = host<App, Act, Reply, Snap>({
   },
 });
 
-const freeIn = (s: DeepReadonly<Snap>, poolId: string) =>
+const freeIn = (s: DeepReadonly<Snap>) =>
   s.levels
-    .filter(({ locationId }) => s.pools[poolId]?.includes(locationId))
+    .filter(({ locationId }) => s.store.locations.includes(locationId))
     .reduce((sum, { quantity }) => sum + quantity, 0);
 
 const RIVALS: Record<string, string> = {
-  pool: "checkout-vs-pool-edit",
-  move: "checkout-vs-store-move",
+  sell: "checkout-vs-locations-edit",
   transfer: "checkout-vs-transfer",
 };
-const POOL_LISTS = (l: { main: string; a: string; b: string }) => [
+const LISTS = (l: App["locations"]) => [
   [l.a, l.b],
   [l.b, l.a],
   [l.b],
   [l.main, l.b],
+  [l.c],
 ];
 
 const choices = (w: World<State, Hosts>): Choice<Act>[] => {
   const s = w.snapshots.shop;
-  const { locations, pools } = w.apps.shop;
+  const { locations } = w.apps.shop;
   const ring = [locations.main, locations.a, locations.b, locations.c];
-  const current = JSON.stringify(s.pools[pools.x]);
+  const current = s.store.locations.join();
   return [
     ...w.apps.shop.buyers.flatMap(({ email }, index) =>
       s.orders.some((o) => o.email === email && o.status !== "CANCELLED")
@@ -226,17 +215,14 @@ const choices = (w: World<State, Hosts>): Choice<Act>[] => {
           ]
         : [],
     ),
-    ...POOL_LISTS(locations)
-      .filter((list) => JSON.stringify(list) !== current)
-      .map((list) => choice<Act>({ op: "pool", locations: list }, 2)),
-    choice<Act>(
-      {
-        op: "move",
-        poolId: s.store.poolId === pools.x ? pools.y : pools.x,
-        version: s.store.version,
-      },
-      6,
-    ),
+    ...LISTS(locations)
+      .filter((list) => list.join() !== current)
+      .map((list) =>
+        choice<Act>(
+          { op: "sell", locations: list, version: s.store.version },
+          3,
+        ),
+      ),
     ...s.levels.flatMap(({ locationId, quantity }) => {
       const to = ring[(ring.indexOf(locationId) + 1) % ring.length];
       return quantity > 0 && to
@@ -247,14 +233,13 @@ const choices = (w: World<State, Hosts>): Choice<Act>[] => {
 };
 
 export default test<Act, State, Hosts>({
-  id: "stock-pools-sell-the-pool",
+  id: "stores-sell-their-locations",
   description:
-    "Each location reserves what its open parcels hold; checkout takes only the store's pool, whatever moves at once.",
+    "Each location reserves what its open parcels hold; checkout takes only from the store's locations, whatever moves at once.",
   maxSteps: 12,
   concurrency: 2,
   cover: {
-    "checkout-vs-pool-edit": 10,
-    "checkout-vs-store-move": 10,
+    "checkout-vs-locations-edit": 20,
     "checkout-vs-transfer": 10,
     "last-unit-race": 5,
   },
@@ -274,8 +259,7 @@ export default test<Act, State, Hosts>({
       buy: r.status === 201 || refused(409, "INSUFFICIENT_STOCK", OVERLAPPED),
       pay: r.status === 200 || r.status === null,
       cancel: r.status === 200 || refused(409, ...CANCEL_LOST),
-      pool: r.status === 200,
-      move: r.status === 200 || refused(409, "VERSION_CONFLICT"),
+      sell: r.status === 200 || refused(409, "VERSION_CONFLICT"),
       transfer: r.status === 200 || refused(409, "INSUFFICIENT_STOCK"),
     }[r.op];
     assert(allowed, `${r.op}-outcome`, JSON.stringify(r));
@@ -293,14 +277,12 @@ export default test<Act, State, Hosts>({
         .reduce((sum, { quantity }) => sum + quantity, 0);
       expect(reserved, "reserved-by-pending-parcels").toEqual(held);
     }
-    expect(s.sells, "store-sells-its-pool").toEqual(
-      freeIn(s, s.store.poolId) > 0,
-    );
+    expect(s.sells, "store-sells-its-locations").toEqual(freeIn(s) > 0);
     const { before, of, replies } = roundOf(w);
     if (!before) {
       return;
     }
-    const [edits, moves] = [of("pool"), of("move")];
+    const edits = of("sell");
     const sales = of("buy");
     const buys = onePerCustomer(sales, (r) => r.op === "buy" && r.buyer);
     const sent = replies.filter(({ status }) => status === 200);
@@ -314,37 +296,22 @@ export default test<Act, State, Hosts>({
         (was?.onHand ?? 0) + came.length - left.length,
       );
     }
-    const lists = edits.flatMap((r) => (r.op === "pool" ? [r.locations] : []));
-    const { x } = w.apps.shop.pools;
-    assert(
-      (lists.length ? lists : [before.pools[x]]).some(
-        (list) => list?.join() === s.pools[x]?.join(),
-      ),
-      "pool-holds-what-was-sent",
-      JSON.stringify({ lists, pool: s.pools[x] }),
-    );
-    const won = moves.find(({ status }) => status === 200);
-    expect(s.store.poolId, "store-moved-as-sent").toEqual(
-      won?.op === "move" ? won.poolId : before.store.poolId,
-    );
-    const pools = [before.store.poolId, s.store.poolId];
-    const allowed = new Set(
-      pools.flatMap((id) => [
-        ...(before.pools[id] ?? []),
-        ...(s.pools[id] ?? []),
-      ]),
-    );
+    const won = edits.find(({ status }) => status === 200);
+    expect(s.store.locations, "store-sells-as-sent").toEqual([
+      ...(won?.op === "sell" ? won.locations : before.store.locations),
+    ]);
+    const allowed = new Set([...before.store.locations, ...s.store.locations]);
     const known = new Set(before.orders.map(({ id }) => id));
     for (const order of s.orders.filter(({ id }) => !known.has(id))) {
       for (const { locationId } of order.parcels) {
         assert(
           allowed.has(locationId),
-          "checkout-leaves-from-pool",
+          "checkout-leaves-from-store-locations",
           JSON.stringify({ order, allowed: [...allowed] }),
         );
       }
     }
-    const free = freeIn(before, before.store.poolId);
+    const free = freeIn(before);
     if (buys.length && free > 0) {
       for (const { op } of replies.filter((r) => r.op in RIVALS)) {
         w.collect(RIVALS[op] ?? op);
@@ -353,7 +320,7 @@ export default test<Act, State, Hosts>({
     if (sales.length === replies.length) {
       expect(
         buys.filter(({ status }) => status === 201).length,
-        "checkout-sells-what-pool-holds",
+        "checkout-sells-what-locations-hold",
       ).toEqual(Math.min(buys.length, free));
       if (buys.length === 2 && free === 1) {
         w.collect("last-unit-race");
@@ -364,11 +331,11 @@ export default test<Act, State, Hosts>({
         );
       }
     }
-    if (moves.length === 2) {
+    if (edits.length === 2) {
       assertOneWinner(
-        moves,
+        edits,
         { status: 409, code: "VERSION_CONFLICT" },
-        "store-move-one-winner",
+        "store-edit-one-winner",
       );
     }
   },

@@ -12,7 +12,6 @@ import {
   fillCart,
   homeOf,
   newLocation,
-  newPool,
   newShop,
   newSingle,
   placeOrder,
@@ -65,10 +64,9 @@ type Hosts = { stock: typeof stock };
 
 const openStock = async () => {
   const { api } = await newMerchant();
-  const { locationId: main } = await homeOf(api);
+  const main = await homeOf(api);
   const far = await newLocation(api);
-  const stockPoolId = await newPool(api, [main, far]);
-  const shop = await newShop(api, { stockPoolId });
+  const shop = await newShop(api, { locations: [main, far] });
   const { inventoryId, variantId } = await newSingle(api, {
     prices: { [shop.id]: 1000 },
     quantity: 9,

@@ -35,6 +35,14 @@ export async function buyerOf(tx: Pick<Tx, "select">, userId: string) {
   return buyer;
 }
 
+export async function hasAccount(tx: Pick<Tx, "select">, customerId: string) {
+  const [sheet] = await tx
+    .select({ userId: customerTable.userId })
+    .from(customerTable)
+    .where(eq(customerTable.id, customerId));
+  return Boolean(sheet?.userId);
+}
+
 export async function openCustomer(tx: Tx, userId: string) {
   const held = await heldCustomer(tx, userId);
   if (held) {

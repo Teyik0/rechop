@@ -1,16 +1,122 @@
-import { db } from "@rechop/server/lib/db";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import {
+  customerTenants,
+  db,
+  SNAPSHOT,
+  withTenant,
+} from "@rechop/server/lib/db";
+import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 
 import {
+  accountTable,
+  invitationTable,
+  memberTable,
   oauthAccessTokenTable,
   oauthClientTable,
   oauthConsentTable,
   oauthRefreshTokenTable,
+  organizationTable,
+  passkeyTable,
   sessionTable,
+  userTable,
 } from "../../../drizzle/schema";
-import { AppNotFound, SessionNotFound } from "./errors";
+import { AccountNotFound, AppNotFound, SessionNotFound } from "./errors";
+import { heldByMerchant } from "./helpers/export";
 
 export const accountService = {
+  async export(userId: string) {
+    const [
+      [account],
+      signInMethods,
+      passkeys,
+      sessions,
+      apps,
+      teams,
+      organizationIds,
+    ] = await Promise.all([
+      db
+        .select({
+          id: userTable.id,
+          name: userTable.name,
+          email: userTable.email,
+          emailVerified: userTable.emailVerified,
+          image: userTable.image,
+          twoFactorEnabled: userTable.twoFactorEnabled,
+          lastLoginMethod: userTable.lastLoginMethod,
+          createdAt: userTable.createdAt,
+          updatedAt: userTable.updatedAt,
+        })
+        .from(userTable)
+        .where(eq(userTable.id, userId)),
+      db
+        .select({
+          provider: accountTable.providerId,
+          accountId: accountTable.accountId,
+          createdAt: accountTable.createdAt,
+        })
+        .from(accountTable)
+        .where(eq(accountTable.userId, userId))
+        .orderBy(asc(accountTable.createdAt)),
+      db
+        .select({ name: passkeyTable.name, createdAt: passkeyTable.createdAt })
+        .from(passkeyTable)
+        .where(eq(passkeyTable.userId, userId))
+        .orderBy(asc(passkeyTable.createdAt)),
+      accountService.sessions(userId),
+      accountService.apps(userId),
+      db
+        .select({
+          name: organizationTable.name,
+          role: memberTable.role,
+          since: memberTable.createdAt,
+        })
+        .from(memberTable)
+        .innerJoin(
+          organizationTable,
+          eq(organizationTable.id, memberTable.organizationId),
+        )
+        .where(eq(memberTable.userId, userId))
+        .orderBy(asc(memberTable.createdAt)),
+      customerTenants(db, userId),
+    ]);
+    if (!account) {
+      return new AccountNotFound();
+    }
+    const invitations = await db
+      .select({
+        name: organizationTable.name,
+        role: invitationTable.role,
+        status: invitationTable.status,
+        createdAt: invitationTable.createdAt,
+      })
+      .from(invitationTable)
+      .innerJoin(
+        organizationTable,
+        eq(organizationTable.id, invitationTable.organizationId),
+      )
+      .where(eq(invitationTable.email, account.email))
+      .orderBy(asc(invitationTable.createdAt));
+    const merchants = await Promise.all(
+      organizationIds.map((organizationId) =>
+        withTenant(
+          organizationId,
+          (tx) => heldByMerchant(tx, userId),
+          SNAPSHOT,
+        ),
+      ),
+    );
+    return {
+      exportedAt: new Date(),
+      account,
+      signInMethods,
+      passkeys,
+      sessions,
+      apps,
+      teams,
+      invitations,
+      merchants: merchants.flat(),
+    };
+  },
+
   async sessions(userId: string) {
     return await db
       .select({

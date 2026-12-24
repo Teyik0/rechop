@@ -81,13 +81,19 @@ interface Starter {
 
 export const useAsk = () => use(ChatContext).ask;
 
-const TOO_LONG =
-  "This conversation is too long for the assistant. Start a new one.";
+const RESTARTS = new Map([
+  [413, "This conversation is too long for the assistant. Start a new one."],
+  [
+    409,
+    "This conversation holds customer data, which the assistant no longer reads. Start a new one.",
+  ],
+]);
 const limitReached = t.Object({ detail: t.String(), resetAt: t.String() });
 
 const refusalOf = async (response: Response) => {
-  if (response.status === 413) {
-    return TOO_LONG;
+  const restart = RESTARTS.get(response.status);
+  if (restart) {
+    return restart;
   }
   if (response.status !== 429) {
     return null;
@@ -136,8 +142,8 @@ const normalizeLegacyChartInput = (input: unknown) => {
 
 const SUGGESTIONS = [
   "Which products are low on stock?",
-  "Summarize this week's orders",
-  "List paid orders not shipped yet",
+  "How much did we sell this week?",
+  "How many orders are left to ship?",
 ];
 
 export function ChatProvider({
@@ -333,7 +339,8 @@ function ChatStarters({
   return (
     <div className="flex flex-col gap-2 pt-8">
       <p className="text-muted-foreground mb-1">
-        Ask about orders, products or stock.
+        Ask about sales, products or stock. The assistant never reads your
+        customers or their orders.
       </p>
       {starters.map(({ label, prompt }) => (
         <Button
@@ -397,9 +404,9 @@ export function ChatPanel({ userId }: { userId: string }) {
       approval.resolveInterrupt(approved);
     }
   };
-  const tooLong = error?.message === TOO_LONG;
+  const restarts = [...RESTARTS.values()].includes(error?.message ?? "");
   const retry = () => {
-    if (tooLong) {
+    if (restarts) {
       clear();
     } else if (interruptErrors.some(({ retryable }) => retryable)) {
       retryInterrupts();
@@ -562,7 +569,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                 onClick={retry}
                 type="button"
               >
-                {tooLong ? "New conversation" : "Retry"}
+                {restarts ? "New conversation" : "Retry"}
               </button>
             </p>
           ) : null}

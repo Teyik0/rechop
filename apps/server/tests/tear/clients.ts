@@ -7,8 +7,7 @@ const { collectionRouter } = await import("@rechop/server/modules/collections");
 const { discountRouter } = await import("@rechop/server/modules/discounts");
 const { inventoryRouter } = await import("@rechop/server/modules/inventories");
 const { localeRouter } = await import("@rechop/server/modules/locales");
-const { locationRouter, stockPoolRouter } =
-  await import("@rechop/server/modules/locations");
+const { locationRouter } = await import("@rechop/server/modules/locations");
 const { organizationRouter } =
   await import("@rechop/server/modules/organizations");
 const { ordersRouter } = await import("@rechop/server/modules/orders");
@@ -32,7 +31,6 @@ export const merchantApi = (cookie: string) => {
     organization: treaty(organizationRouter, headers).organization,
     orders: treaty(ordersRouter, headers).orders,
     payments: treaty(paymentRouter, headers)["payment-account"],
-    pools: treaty(stockPoolRouter, headers)["stock-pools"],
     products: treaty(productsRouter, headers).products,
     stores: treaty(storeRouter, headers).stores,
   };

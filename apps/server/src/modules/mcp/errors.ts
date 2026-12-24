@@ -8,6 +8,14 @@ export class ChatTooLong extends HTTPError.id(
     "This conversation is too long for the assistant. Start a new one.";
 }
 
+export class ChatHoldsBuyers extends HTTPError.id(
+  "CHAT_HOLDS_BUYERS",
+  "Conflict",
+) {
+  override readonly detail =
+    "This conversation holds customer data, which the assistant no longer reads. Start a new one.";
+}
+
 export class ChatLimitReached extends HTTPError.id(
   "CHAT_LIMIT_REACHED",
   "Too Many Requests",

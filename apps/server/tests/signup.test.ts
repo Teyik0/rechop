@@ -18,8 +18,6 @@ import {
   orderTable,
   organizationTable,
   sessionTable,
-  stockPoolLocationTable,
-  stockPoolTable,
   storeTable,
   userTable,
 } from "../drizzle/schema";
@@ -180,22 +178,12 @@ describe.concurrent("merchant signup", () => {
         .from(localeTable)
         .where(eq(localeTable.organizationId, organizationId)),
     ).toEqual([{ code: LOCALE, enabled: true, isDefault: true }]);
-    const [pool] = await testDb.db
-      .select({ id: stockPoolTable.id, name: stockPoolTable.name })
-      .from(stockPoolTable)
-      .where(eq(stockPoolTable.organizationId, organizationId));
-    expect(pool).toMatchObject({ name: "Principal" });
-    expect(data.store.stockPoolId).toBe(String(pool?.id));
-    expect(
-      await testDb.db
-        .select({ name: locationTable.name })
-        .from(stockPoolLocationTable)
-        .innerJoin(
-          locationTable,
-          eq(locationTable.id, stockPoolLocationTable.locationId),
-        )
-        .where(eq(stockPoolLocationTable.stockPoolId, String(pool?.id))),
-    ).toEqual([{ name: "Principal" }]);
+    const places = await testDb.db
+      .select({ id: locationTable.id, name: locationTable.name })
+      .from(locationTable)
+      .where(eq(locationTable.organizationId, organizationId));
+    expect(places).toMatchObject([{ name: "Principal" }]);
+    expect(data.store.locations).toEqual(places.map(({ id }) => id));
     const [owner] = await testDb.db
       .select({ userId: memberTable.userId })
       .from(memberTable)

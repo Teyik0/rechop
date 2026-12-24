@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { BUYER_DATA } from "../mcp/constants";
 import { CURRENCIES } from "../price-lists/constants";
 import { sales } from "../price-lists/model";
 import { skip, t, take, uuid } from "../shared";
@@ -61,9 +62,10 @@ export type facets = UnwrapSchema<typeof facets>;
 export const customerResult = t.ObjectClosed({
   id: uuid,
   name: t.Nullable(t.String(), {
+    ...BUYER_DATA,
     description: "Null once the customer deleted their account.",
   }),
-  email: t.Nullable(t.String()),
+  email: t.Nullable(t.String(), BUYER_DATA),
   image: t.Nullable(t.String()),
   createdAt: t.Date({
     description: "When they first filled a cart or ordered from this merchant.",

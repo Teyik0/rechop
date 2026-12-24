@@ -1,7 +1,7 @@
 import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
-import { MAX_EXCEPTIONS, MAX_LOCATIONS, MAX_STOCK_POOLS } from "./constants";
+import { MAX_EXCEPTIONS, MAX_LOCATIONS } from "./constants";
 
 export class LocationNotFound extends HTTPError.id(
   "LOCATION_NOT_FOUND",
@@ -30,7 +30,7 @@ export class LocationHoldsStock extends HTTPError.id(
 export class LocationInUse extends HTTPError.id("LOCATION_IN_USE", "Conflict") {
   static readonly constraints = ["23001:Fulfillment_locationId_fkey"];
   override readonly detail =
-    "Orders reserved or shipped stock from this location: it stays as their record. Take it out of the stock pools instead (update_stock_pool).";
+    "Orders reserved or shipped stock from this location: it stays as their record. Have the stores that sell from it sell from other locations instead (update_store).";
 }
 
 export class LastLocation extends HTTPError.id("LAST_LOCATION", "Conflict") {
@@ -38,12 +38,12 @@ export class LastLocation extends HTTPError.id("LAST_LOCATION", "Conflict") {
     "An organization keeps at least one stock location";
 }
 
-export class LastPoolLocation extends HTTPError.id(
-  "LAST_POOL_LOCATION",
+export class LastStoreLocation extends HTTPError.id(
+  "LAST_STORE_LOCATION",
   "Conflict",
 ) {
   override readonly detail =
-    "A stock pool sells from this location alone: give the pool another location first (update_stock_pool)";
+    "A store sells from this location alone: give it another location first (update_store)";
 }
 
 export class LocationUnknown extends unresolved("LOCATION_NOT_FOUND") {
@@ -64,58 +64,9 @@ export class SameLocation extends HTTPError.id(
     "A transfer moves stock between two different locations";
 }
 
-export class StockPoolNotFound extends HTTPError.id(
-  "STOCK_POOL_NOT_FOUND",
-  "Not Found",
-) {
-  override readonly detail = "This stock pool does not exist";
-}
-
-export class StockPoolNameTaken extends HTTPError.id(
-  "STOCK_POOL_NAME_TAKEN",
-  "Conflict",
-) {
-  static readonly constraints = ["23505:StockPool_organizationId_name_key"];
-  override readonly detail = "Another stock pool already has this name";
-}
-
-export class StockPoolInUse extends HTTPError.id(
-  "STOCK_POOL_IN_USE",
-  "Conflict",
-) {
-  static readonly constraints = [
-    "23001:Store_stockPoolId_fkey",
-    "23001:Store_shelf_fkey",
-  ];
-  override readonly detail =
-    "Stores sell from this stock pool: move them to another pool first (update_store)";
-}
-
-export class LastStockPool extends HTTPError.id("LAST_STOCK_POOL", "Conflict") {
-  override readonly detail = "An organization keeps at least one stock pool";
-}
-
-export class StockPoolUnknown extends unresolved("STOCK_POOL_NOT_FOUND") {
-  constructor(id: string) {
-    super(
-      "stockPoolId",
-      `There is no stock pool ${id}. Use a pool id from list_stock_pools.`,
-      { ids: [id] },
-    );
-  }
-}
-
 export class LocationLimit extends HTTPError.id("LOCATION_LIMIT", "Conflict") {
   static readonly constraints = ["23514:Location_limit_check"];
   override readonly detail = `An organization has at most ${MAX_LOCATIONS} stock locations`;
-}
-
-export class StockPoolLimit extends HTTPError.id(
-  "STOCK_POOL_LIMIT",
-  "Conflict",
-) {
-  static readonly constraints = ["23514:StockPool_limit_check"];
-  override readonly detail = `An organization has at most ${MAX_STOCK_POOLS} stock pools`;
 }
 
 export class ExceptionUnknown extends unresolved("EXCEPTION_NOT_FOUND") {

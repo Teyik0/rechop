@@ -6,7 +6,6 @@ import { newMerchant, newShopper, query } from "./clients";
 import {
   homeOf,
   newLocation,
-  newPool,
   newShop,
   newSingle,
   placeOrder,
@@ -49,10 +48,10 @@ type Hosts = { stock: typeof stock };
 
 const openStocks = async () => {
   const { api } = await newMerchant();
-  const { locationId: main } = await homeOf(api);
+  const main = await homeOf(api);
   const far = await newLocation(api);
   const shop = await newShop(api, {
-    stockPoolId: await newPool(api, [main, far]),
+    locations: [main, far],
   });
   const own = await newSingle(api, {
     prices: {},

@@ -1,32 +1,31 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, ne, notExists } from "drizzle-orm";
+import { pgArray } from "@rechop/server/lib/db";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
+  inventoryLevelTable,
   locationTable,
+  shelfTable,
   stockPoolLocationTable,
   stockPoolTable,
   storeTable,
 } from "../../../../drizzle/schema";
-import type * as StoreModel from "../../stores/model";
-import { MAX_LOCATION_NAME, MAX_STOCK_POOLS } from "../constants";
 import { LocationUnknown } from "../errors";
 import type * as LocationModel from "../model";
 import { exceptionsOf, readExceptions } from "./opening";
-import {
-  firstPool,
-  lockLocations,
-  lockOrganization,
-  lockPool,
-  poolLocations,
-} from "./queries";
-
-const ranked = (stockPoolId: string, locations: string[]) =>
-  locations.map((locationId, priority) => ({
-    stockPoolId,
-    locationId,
-    priority,
-  }));
+import { lockLocations, lockOrganization, lockPool } from "./queries";
 
 export async function readLocations(
   tx: Pick<Tx, "select">,
@@ -38,6 +37,17 @@ export async function readLocations(
       name: locationTable.name,
       address: locationTable.address,
       hours: locationTable.hours,
+      holdsStock: sql<boolean>`${exists(
+        tx
+          .select({ id: inventoryLevelTable.inventoryId })
+          .from(inventoryLevelTable)
+          .where(
+            and(
+              eq(inventoryLevelTable.locationId, locationTable.id),
+              gt(inventoryLevelTable.onHand, 0),
+            ),
+          ),
+      )}`,
       version: locationTable.version,
       createdAt: locationTable.createdAt,
       updatedAt: locationTable.updatedAt,
@@ -46,107 +56,30 @@ export async function readLocations(
     .where(locationId ? eq(locationTable.id, locationId) : undefined)
     .orderBy(asc(locationTable.createdAt), asc(locationTable.id));
   const ids = locations.map(({ id }) => id);
-  const [pooled, exceptions] = ids.length
+  const [sellers, exceptions] = ids.length
     ? await Promise.all([
         tx
           .select({
+            id: storeTable.id,
             locationId: stockPoolLocationTable.locationId,
-            stockPoolId: stockPoolLocationTable.stockPoolId,
           })
-          .from(stockPoolLocationTable)
+          .from(storeTable)
+          .innerJoin(
+            stockPoolLocationTable,
+            eq(stockPoolLocationTable.stockPoolId, storeTable.stockPoolId),
+          )
           .where(inArray(stockPoolLocationTable.locationId, ids))
-          .orderBy(asc(stockPoolLocationTable.stockPoolId)),
+          .orderBy(asc(storeTable.createdAt), asc(storeTable.id)),
         readExceptions(tx, ids),
       ])
     : [[], []];
   return locations.map((location) => ({
     ...location,
     exceptions: exceptionsOf(location, exceptions),
-    pools: pooled.flatMap(({ locationId: owner, stockPoolId }) =>
-      owner === location.id ? [stockPoolId] : [],
+    stores: sellers.flatMap(({ id, locationId: sold }) =>
+      sold === location.id ? [id] : [],
     ),
   }));
-}
-
-export async function readPools(
-  tx: Pick<Tx, "select">,
-  stockPoolId?: string,
-): Promise<LocationModel.stockPoolResult[]> {
-  const pools = await tx
-    .select({
-      id: stockPoolTable.id,
-      name: stockPoolTable.name,
-      createdAt: stockPoolTable.createdAt,
-      updatedAt: stockPoolTable.updatedAt,
-    })
-    .from(stockPoolTable)
-    .where(stockPoolId ? eq(stockPoolTable.id, stockPoolId) : undefined)
-    .orderBy(asc(stockPoolTable.createdAt), asc(stockPoolTable.id));
-  const ids = pools.map(({ id }) => id);
-  const members = ids.length
-    ? await tx
-        .select({
-          stockPoolId: stockPoolLocationTable.stockPoolId,
-          locationId: stockPoolLocationTable.locationId,
-        })
-        .from(stockPoolLocationTable)
-        .where(inArray(stockPoolLocationTable.stockPoolId, ids))
-        .orderBy(
-          asc(stockPoolLocationTable.priority),
-          asc(stockPoolLocationTable.locationId),
-        )
-    : [];
-  const stores = ids.length
-    ? await tx
-        .select({ id: storeTable.id, stockPoolId: storeTable.stockPoolId })
-        .from(storeTable)
-        .where(inArray(storeTable.stockPoolId, ids))
-        .orderBy(asc(storeTable.id))
-    : [];
-  return pools.map((pool) => ({
-    ...pool,
-    locations: members.flatMap(({ stockPoolId: owner, locationId }) =>
-      owner === pool.id ? [locationId] : [],
-    ),
-    stores: stores.flatMap(({ id, stockPoolId: owner }) =>
-      owner === pool.id ? [id] : [],
-    ),
-  }));
-}
-
-export async function unknownPooled(tx: Pick<Tx, "select">, ids: string[]) {
-  const known = await lockLocations(tx, ids);
-  const unknown = ids.filter((id) => !known.has(id));
-  return unknown.length ? new LocationUnknown("locations", unknown) : undefined;
-}
-
-export async function lockSoldPool(
-  tx: Pick<Tx, "select">,
-  {
-    locations = [],
-    newLocation,
-    stockPoolId,
-  }: Pick<StoreModel.postBody, "locations" | "newLocation" | "stockPoolId">,
-) {
-  if (!(locations.length || newLocation)) {
-    const id = stockPoolId
-      ? await lockPool(tx, stockPoolId)
-      : await firstPool(tx);
-    return id instanceof Error ? id : { id };
-  }
-  const same =
-    !newLocation &&
-    (await readPools(tx)).find((pool) =>
-      Bun.deepEquals(pool.locations, locations),
-    );
-  if (same) {
-    const id = await lockPool(tx, same.id);
-    const current = await poolLocations(tx, same.id);
-    if (typeof id === "string" && Bun.deepEquals(current, locations)) {
-      return { id };
-    }
-  }
-  return (await unknownPooled(tx, locations)) ?? { locations };
 }
 
 export async function createLocation(
@@ -159,38 +92,119 @@ export async function createLocation(
   return id;
 }
 
-export async function freePoolName(tx: Pick<Tx, "select">, wanted: string) {
-  const pools = await tx
-    .select({ name: stockPoolTable.name })
-    .from(stockPoolTable);
-  const taken = new Set(pools.map(({ name }) => name));
-  const base = wanted.slice(
-    0,
-    MAX_LOCATION_NAME - ` ${MAX_STOCK_POOLS}`.length,
-  );
-  let free = base;
-  for (let rank = 2; taken.has(free); rank += 1) {
-    free = `${base} ${rank}`;
-  }
-  return free;
+const listed = alias(stockPoolLocationTable, "listed");
+
+async function poolOf(
+  tx: Pick<Tx, "select">,
+  locations: string[],
+  current: string | undefined,
+) {
+  const { locationId, priority, stockPoolId } = stockPoolLocationTable;
+  const [pool] = await tx
+    .select({ id: stockPoolId })
+    .from(stockPoolLocationTable)
+    .where(
+      inArray(
+        stockPoolId,
+        tx
+          .select({ id: listed.stockPoolId })
+          .from(listed)
+          .where(inArray(listed.locationId, locations.slice(0, 1))),
+      ),
+    )
+    .groupBy(stockPoolId)
+    .having(
+      sql`array_agg(${locationId} order by ${priority}, ${locationId}) = ${pgArray(locations)}::uuid[]`,
+    )
+    .orderBy(
+      ...(current ? [desc(eq(stockPoolId, current))] : []),
+      asc(stockPoolId),
+    )
+    .limit(1);
+  return pool?.id;
 }
 
-export async function createPool(
-  tx: Pick<Tx, "insert">,
-  name: string,
-  locations: string[],
-) {
+async function createPool(tx: Pick<Tx, "insert">, locations: string[]) {
   const id = Bun.randomUUIDv7();
-  await tx.insert(stockPoolTable).values({ id, name });
-  await tx.insert(stockPoolLocationTable).values(ranked(id, locations));
+  await tx.insert(stockPoolTable).values({ id });
+  await tx.insert(stockPoolLocationTable).values(
+    locations.map((locationId, priority) => ({
+      stockPoolId: id,
+      locationId,
+      priority,
+    })),
+  );
   return id;
+}
+
+export async function poolSelling(
+  tx: Pick<Tx, "select" | "insert">,
+  locations: string[],
+  current?: string,
+) {
+  const found = await poolOf(tx, locations, current);
+  const pool = found && (await lockPool(tx, found));
+  const known = await lockLocations(tx, locations);
+  const unknown = locations.filter((id) => !known.has(id));
+  if (unknown.length) {
+    return new LocationUnknown("locations", unknown);
+  }
+  return pool ?? (await createPool(tx, locations));
+}
+
+export async function lockStorePool(
+  tx: Pick<Tx, "select" | "insert">,
+  current: string,
+  locations: string[] | undefined,
+) {
+  if (locations) {
+    return await poolSelling(tx, locations, current);
+  }
+  await lockPool(tx, current);
+  return current;
+}
+
+const unusedPool = (tx: Pick<Tx, "select">) =>
+  and(
+    notExists(
+      tx
+        .select({ id: storeTable.id })
+        .from(storeTable)
+        .where(eq(storeTable.stockPoolId, stockPoolTable.id)),
+    ),
+    notExists(
+      tx
+        .select({ id: shelfTable.priceListId })
+        .from(shelfTable)
+        .where(eq(shelfTable.stockPoolId, stockPoolTable.id)),
+    ),
+  );
+
+export async function dropUnusedPool(tx: Pick<Tx, "select" | "delete">) {
+  const [unused] = await tx
+    .select({ id: stockPoolTable.id })
+    .from(stockPoolTable)
+    .where(unusedPool(tx))
+    .limit(1);
+  if (!unused) {
+    return false;
+  }
+  await lockPool(tx, unused.id, "update");
+  await tx
+    .delete(stockPoolTable)
+    .where(and(eq(stockPoolTable.id, unused.id), unusedPool(tx)));
+  return true;
 }
 
 export async function soleLocation(tx: Pick<Tx, "select">, locationId: string) {
   const others = alias(stockPoolLocationTable, "others");
   const [alone] = await tx
-    .select({ stockPoolId: stockPoolLocationTable.stockPoolId })
-    .from(stockPoolLocationTable)
+    .select({ id: storeTable.id })
+    .from(storeTable)
+    .innerJoin(
+      stockPoolLocationTable,
+      eq(stockPoolLocationTable.stockPoolId, storeTable.stockPoolId),
+    )
     .where(
       and(
         eq(stockPoolLocationTable.locationId, locationId),
@@ -209,36 +223,4 @@ export async function soleLocation(tx: Pick<Tx, "select">, locationId: string) {
     )
     .limit(1);
   return Boolean(alone);
-}
-
-export async function poolLocationsSet(
-  tx: Pick<Tx, "select" | "insert" | "delete">,
-  stockPoolId: string,
-  locations: string[],
-) {
-  const before = await poolLocations(tx, stockPoolId);
-  const known = await lockLocations(tx, [...before, ...locations], "update");
-  const unknown = locations.filter((id) => !known.has(id));
-  if (unknown.length) {
-    return new LocationUnknown("locations", unknown);
-  }
-  const current = before.filter((id) => known.has(id));
-  if (
-    current.length === locations.length &&
-    current.every((id, index) => id === locations[index])
-  ) {
-    return { changed: false, moved: false };
-  }
-  await tx
-    .delete(stockPoolLocationTable)
-    .where(eq(stockPoolLocationTable.stockPoolId, stockPoolId));
-  await tx
-    .insert(stockPoolLocationTable)
-    .values(ranked(stockPoolId, locations));
-  return {
-    changed: true,
-    moved:
-      current.length !== locations.length ||
-      current.some((id) => !locations.includes(id)),
-  };
 }

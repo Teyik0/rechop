@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import {
-  locationRouter,
-  stockPoolRouter,
-} from "@rechop/server/modules/locations";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { MAX_EXCEPTIONS } from "@rechop/server/modules/locations/constants";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import {
@@ -30,7 +27,6 @@ import { recordPurges } from "./utils/storefront";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
 const { locations } = treaty(locationRouter, member);
-const pools = treaty(stockPoolRouter, member)["stock-pools"];
 const { stores } = treaty(storeRouter, member);
 const anyone = treaty(storeRouter);
 
@@ -70,11 +66,6 @@ const openPlace = async (publish = true) => {
     name: `Boutique ${randomLowerString(10)}`,
   });
   expectDefined(location);
-  const { data: pool } = await pools.post({
-    name: `Groupe ${randomLowerString(10)}`,
-    locations: [location.id],
-  });
-  expectDefined(pool);
   const handle = `hours-${randomLowerString(10)}`;
   const { data: store } = await stores.post({
     name: handle,
@@ -83,7 +74,7 @@ const openPlace = async (publish = true) => {
     defaultLocale: LOCALE,
     currency: "EUR",
     prices: { shareWith: spiceWorldStoreId },
-    stockPoolId: pool.id,
+    locations: [location.id],
   });
   expectDefined(store);
   const route = locations({ locationId: location.id });
@@ -109,7 +100,7 @@ const openPlace = async (publish = true) => {
     expectDefined(data);
     return data.map(withIsoDays);
   };
-  return { location, place, pool, published, route, store };
+  return { location, place, published, route, store };
 };
 
 const periods = (location: { exceptions: LocationModel.exception[] } | null) =>
@@ -430,40 +421,40 @@ describe.concurrent("Opening hours", () => {
     expect(await published()).toHaveLength(1);
   });
 
-  test("a store shows the places of its pool, whatever changes them", async () => {
-    const { location, place, pool, published, store } = await openPlace();
+  test("a store shows the places it sells from, whatever changes them", async () => {
+    const { location, place, published, store } = await openPlace();
     const other = await openPlace();
     const shown = async () => (await published()).map(({ id }) => id);
-    const setPool = (locationIds: string[]) =>
-      recordPurges(() =>
-        pools({ stockPoolId: pool.id }).patch({ locations: locationIds }),
+    const sellFrom = async (storeId: string, locationIds: string[]) => {
+      const { data: read } = await stores({ storeId }).get();
+      expectDefined(read);
+      return await recordPurges(() =>
+        stores({ storeId }).patch(
+          { locations: locationIds },
+          { headers: { "x-version": read.version } },
+        ),
       );
+    };
 
-    const added = await setPool([other.location.id, location.id]);
+    const added = await sellFrom(store.id, [other.location.id, location.id]);
     expect(added.stale).toEqual([`store:${store.id}`]);
     expect(await shown()).toEqual([other.location.id, location.id]);
 
-    const left = await setPool([other.location.id]);
+    const left = await sellFrom(store.id, [other.location.id]);
     expect(left.stale).toEqual([`store:${store.id}`]);
     expect(await shown()).toEqual([other.location.id]);
 
-    await setPool([other.location.id, location.id]);
+    await sellFrom(store.id, [other.location.id, location.id]);
     const removed = await recordPurges(() => place.delete());
     expect(removed.result.error).toBeNull();
     expect(removed.stale).toEqual([`store:${store.id}`]);
     expect(await shown()).toEqual([other.location.id]);
 
-    const { data: read } = await stores({ storeId: other.store.id }).get();
-    expectDefined(read);
-    const moved = await recordPurges(() =>
-      stores({ storeId: other.store.id }).patch(
-        { stockPoolId: pool.id },
-        { headers: { "x-version": read.version } },
-      ),
-    );
+    const elsewhere = (await openPlace()).location.id;
+    const moved = await sellFrom(other.store.id, [elsewhere]);
     expect(moved.result.error).toBeNull();
-    expect(moved.stale).toContain(`store:${other.store.id}`);
-    expect(await other.published()).toHaveLength(1);
+    expect(moved.stale).toEqual([`store:${other.store.id}`]);
+    expect((await other.published()).map(({ id }) => id)).toEqual([elsewhere]);
   });
 });
 

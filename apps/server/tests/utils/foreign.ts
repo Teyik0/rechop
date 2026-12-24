@@ -23,6 +23,7 @@ const image = `${import.meta.dir}/../public/cumin.webp`;
 
 export const foreignProduct = async (
   name = `cumin ${randomLowerString(8)}`,
+  quantity = 1,
 ) => {
   const { cookie, organizationId } = await createMember(testDb);
   const headers = { headers: { cookie } };
@@ -44,7 +45,7 @@ export const foreignProduct = async (
       {
         prices: [{ storeId: shop.id, amount: 500 }],
         sku: crypto.randomUUID(),
-        inventory: { quantity: 1 },
+        inventory: { quantity },
         attributeValueIds: [],
       },
     ]),

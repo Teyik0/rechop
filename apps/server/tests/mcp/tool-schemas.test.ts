@@ -56,7 +56,75 @@ print(json.dumps(bad))`,
   return JSON.parse(stdout.toString()) as string[];
 };
 
+const PERSONAL = /^(?:buyer|customer|email|phone|recipient|user)|address/iu;
+
+const personalFields = (response: unknown) =>
+  [
+    ...new Set(
+      nodes(response).flatMap(({ properties }) =>
+        Object.keys((properties as Node | undefined) ?? {}),
+      ),
+    ),
+  ].filter((name) => PERSONAL.test(name));
+
+const responses = new Map(
+  api.routes.map(({ hooks }) => [
+    (hooks.detail as { operationId?: string } | undefined)?.operationId,
+    hooks.response as unknown,
+  ]),
+);
+
 describe.concurrent("tool schemas", () => {
+  test("keeps every tool that returns a buyer out of the chat, and in the merchant's MCP server", () => {
+    const admin = routeTools(api, "admin").map(({ name }) => name);
+    const inChat = chatTools.map(({ name }) => name);
+
+    expect(admin.filter((name) => !inChat.includes(name)).sort()).toEqual([
+      "get_order",
+      "list_customers",
+      "list_orders",
+      "move_fulfillment",
+      "send_order_emails",
+      "update_fulfillment",
+      "update_order_status",
+    ]);
+  });
+
+  test("a chat tool that counts or deletes declares no answer, every other one declares what it answers", () => {
+    const silent = chatTools.filter(({ name }) => {
+      const answers = (responses.get(name) ?? {}) as Node;
+      return !["200", "201", "OK", "Created"].some((code) => answers[code]);
+    });
+
+    expect(silent.map(({ name }) => name).sort()).toEqual([
+      "count_categories",
+      "count_products",
+      "delete_category",
+      "delete_collection",
+      "delete_discount",
+      "delete_inventory",
+      "delete_location",
+      "delete_product",
+      "remove_language",
+      "render_chart",
+    ]);
+  });
+
+  test("a chat tool returns no personal field that BUYER_DATA does not mark, but the merchant's own", () => {
+    const found = chatTools.flatMap(({ name }) => {
+      const fields = personalFields(responses.get(name));
+      return fields.length > 0 ? [[name, fields]] : [];
+    });
+
+    expect(personalFields(responses.get("list_orders"))).toContain("customer");
+    expect(Object.fromEntries(found)).toEqual({
+      create_location: ["address"],
+      get_seller: ["address", "email", "phone"],
+      list_locations: ["address"],
+      update_location: ["address"],
+    });
+  });
+
   test.each([
     ["chat", chatTools],
     ["MCP", mcpTools],

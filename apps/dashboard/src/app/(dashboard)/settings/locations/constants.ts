@@ -7,9 +7,9 @@ export const LOCATION_REFUSALS = {
     "This is your only location",
     "Your organization keeps at least one location. Create another one first.",
   ],
-  LAST_POOL_LOCATION: [
-    "A stock pool sells from this location alone",
-    "Give that pool another location first: ask the assistant to change the pool.",
+  LAST_STORE_LOCATION: [
+    "A store sells from this location alone",
+    "Pick another location in Stock from, on the page of that store, then delete this one.",
   ],
   LOCATION_HOLDS_STOCK: [
     "This location still holds stock",
@@ -17,7 +17,7 @@ export const LOCATION_REFUSALS = {
   ],
   LOCATION_IN_USE: [
     "Orders reserved or shipped stock here",
-    "It stays as their record. Ask the assistant to take it out of its stock pools instead.",
+    "It stays as their record. To stop selling from it, untick it in Stock from, on the page of its stores.",
   ],
   LOCATION_LIMIT: [
     "No room for another location",

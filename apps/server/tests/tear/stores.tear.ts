@@ -2,13 +2,7 @@ import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 
 import { newMerchant, newShopper, query } from "./clients";
-import {
-  fillCart,
-  newLocation,
-  newPool,
-  newShop,
-  uniqueName,
-} from "./fixtures";
+import { fillCart, newLocation, newShop, uniqueName } from "./fixtures";
 import {
   assertNoDrift,
   assertOneWinner,
@@ -35,7 +29,7 @@ const UNSERVED = "STORE_LOCALE_NOT_SERVED";
 const sorted = (locales: readonly StoreModel.servedLocale[]) =>
   locales.toSorted((a, b) => a.code.localeCompare(b.code));
 
-const STORE_OPS = ["addEn", "dropEn", "default", "pool"] as const;
+const STORE_OPS = ["addEn", "dropEn", "default", "locations"] as const;
 type StoreOp = (typeof STORE_OPS)[number];
 type Act =
   | {
@@ -53,20 +47,17 @@ interface Reply extends WriteReply {
 interface Served {
   default: string;
   english: boolean;
+  locations: string;
   name: string | null;
-  pool: string;
 }
 
 const openStore = async () => {
   const { api } = await newMerchant();
   const locationId = await newLocation(api);
-  const poolIds = [
-    await newPool(api, [locationId]),
-    await newPool(api, [locationId]),
-  ];
+  const lists = [[locationId], [locationId, await newLocation(api)]];
   const added = await api.locales.post({ code: ENGLISH });
   assert(added.data, "open-english", JSON.stringify(added.error?.value));
-  const shop = await newShop(api, { stockPoolId: poolIds[0] });
+  const shop = await newShop(api, { locations: lists[0] });
   const spice = uniqueName("spice");
   const both = (name: string) => [
     { locale: LOCALE, name },
@@ -104,7 +95,7 @@ const openStore = async () => {
     api,
     shop,
     host: new URL(shop.origin).host,
-    poolIds,
+    lists,
     names: [`${spice} en`, `${spice} en two`],
     productId: made.data.id,
     shopper,
@@ -160,7 +151,7 @@ const storeHost = host({
         default: admin.find(({ isDefault }) => isDefault)?.code ?? "",
         english: admin.some(({ code }) => code === ENGLISH),
         name: product.data.translations.en?.name ?? null,
-        pool: store.data.stockPoolId,
+        locations: store.data.locations.join(),
       },
       sold: en.data?.name ?? codeOf(en.error),
       drifts,
@@ -182,7 +173,7 @@ export default test<Act, State, Hosts>({
   state: () => ({ round: newRound() }),
   choices(w) {
     const { product, shown, version } = w.snapshots.store;
-    const { poolIds, names } = w.apps.store;
+    const { lists, names } = w.apps.store;
     const store = (
       op: StoreOp,
       want: Partial<Served>,
@@ -190,7 +181,7 @@ export default test<Act, State, Hosts>({
       weight = 1,
     ) => choice<Act>({ op, body, version, want }, weight);
     const name = names.find((one) => one !== shown.name) ?? "";
-    const pool = poolIds.find((id) => id !== shown.pool) ?? "";
+    const sold = lists.find((ids) => ids.join() !== shown.locations) ?? [];
     const other = shown.default === ENGLISH ? LOCALE : ENGLISH;
     const languages = { add: [ENGLISH] };
     return [
@@ -207,7 +198,7 @@ export default test<Act, State, Hosts>({
             ),
           ]
         : []),
-      store("pool", { pool }, { stockPoolId: pool }),
+      store("locations", { locations: sold.join() }, { locations: [...sold] }),
       choice<Act>({ op: "edit", name, version: product }, 2),
       choice<Act>({ op: "checkout" }, 2),
     ];

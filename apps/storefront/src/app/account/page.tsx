@@ -11,6 +11,7 @@ import { formatMonth } from "../../lib/format";
 import { btn } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Assistants } from "./components/assistants";
+import { Data } from "./components/data";
 import { Orders, PAGE } from "./components/orders";
 import { Profile } from "./components/profile";
 import { Deferred, Failure, Section } from "./components/row";
@@ -166,6 +167,9 @@ export const route = defineRoute("/account/")
                 {(list) => <Assistants apps={list} mcpUrl={mcpUrl} />}
               </Deferred>
             </Section>
+            <Section id="data" title={m.account_section_data()}>
+              <Data email={user.email} />
+            </Section>
           </div>
         </div>
       </>
@@ -177,6 +181,7 @@ const SECTIONS = [
   ["profile", m.account_section_profile],
   ["security", m.account_section_security],
   ["assistants", m.account_section_assistants],
+  ["data", m.account_section_data],
 ] as const;
 
 function Hero({

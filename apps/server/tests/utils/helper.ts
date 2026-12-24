@@ -54,6 +54,7 @@ import {
   productVariantTable,
   shelfTable,
   shippingRateTable,
+  stockPoolLocationTable,
   stockPoolTable,
   storeLocaleTable,
   storeTable,
@@ -348,11 +349,14 @@ const joinOrganization = async (
   return id;
 };
 
-export const createMember = async (testDb: TestDatabase) => {
+export const createMember = async (
+  testDb: TestDatabase,
+  organization: "shop" | "own" = "own",
+) => {
   const { userId, organizationId, cookie } = await createSession(
     testDb,
     "member",
-    { organization: "own" },
+    { organization },
   );
   const [user] = await testDb.db
     .select()
@@ -1025,15 +1029,24 @@ export const tenantLocation = async (tx: Pick<TestTx, "select">) => {
   return location.id;
 };
 
-export const tenantPool = async (tx: Pick<TestTx, "select">) => {
+export const tenantPool = async (tx: Pick<TestTx, "insert" | "select">) => {
   const [pool] = await tx
     .select({ id: stockPoolTable.id })
     .from(stockPoolTable)
     .where(eq(stockPoolTable.organizationId, currentTenant))
     .orderBy(asc(stockPoolTable.createdAt), asc(stockPoolTable.id))
     .limit(1);
-  expectDefined(pool);
-  return pool.id;
+  if (pool) {
+    return pool.id;
+  }
+  const stockPoolId = Bun.randomUUIDv7();
+  await tx.insert(stockPoolTable).values({ id: stockPoolId });
+  await tx.insert(stockPoolLocationTable).values({
+    stockPoolId,
+    locationId: await tenantLocation(tx),
+    priority: 0,
+  });
+  return stockPoolId;
 };
 
 export const placeStock = async (

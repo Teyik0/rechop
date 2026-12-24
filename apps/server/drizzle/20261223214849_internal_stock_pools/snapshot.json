@@ -1,0 +1,136 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "3c1a9064-2c96-4a43-9beb-8cfc129cfe64",
+  "prevIds": [
+    "e10a5558-5d59-499d-a02d-5c805ae78519",
+    "e422e6b9-554a-49af-bcae-a44af8106817"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "StockPool"
+      ],
+      "writes": [
+        "s|ck|public.StockPool.StockPool_name_check",
+        "n|ck|public.StockPool.StockPool_name_check",
+        "e|ck|public.StockPool.StockPool_name_check",
+        "n|con|public.StockPool.StockPool_name_check"
+      ],
+      "reads": [
+        "n|tbl|public.StockPool",
+        "n|sch|public",
+        "e|col|public.StockPool.name"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StockPool",
+        "StockPool_organizationId_name_key"
+      ],
+      "writes": [
+        "s|idx|public.StockPool_organizationId_name_key",
+        "n|idx|public.StockPool_organizationId_name_key",
+        "e|idx|public.StockPool_organizationId_name_key",
+        "n|rel|public.StockPool_organizationId_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.StockPool",
+        "n|sch|public",
+        "e|col|public.StockPool.organizationId",
+        "e|col|public.StockPool.name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.StockPool.name.organizationId"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StockPool",
+        "StockPool_organizationId_createdAt_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.StockPool_organizationId_createdAt_id_idx",
+        "n|idx|public.StockPool_organizationId_createdAt_id_idx",
+        "e|idx|public.StockPool_organizationId_createdAt_id_idx",
+        "n|rel|public.StockPool_organizationId_createdAt_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.StockPool",
+        "n|sch|public",
+        "e|col|public.StockPool.organizationId",
+        "e|col|public.StockPool.createdAt",
+        "e|col|public.StockPool.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "StockPool",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.StockPool.name",
+        "n|col|public.StockPool.name",
+        "e|col|public.StockPool.name"
+      ],
+      "reads": [
+        "n|tbl|public.StockPool",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "StockPool",
+        "updatedAt"
+      ],
+      "writes": [
+        "s|col|public.StockPool.updatedAt",
+        "n|col|public.StockPool.updatedAt",
+        "e|col|public.StockPool.updatedAt"
+      ],
+      "reads": [
+        "n|tbl|public.StockPool",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"StockPool\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"StockPool\",\"updatedAt\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"StockPool_organizationId_name_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"StockPool_organizationId_createdAt_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"StockPool\",\"StockPool_name_check\"]"
+    }
+  ]
+}

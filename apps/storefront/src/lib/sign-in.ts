@@ -14,6 +14,11 @@ export const useSearch = () =>
     () => "",
   );
 
+export const useReturnSearch = (): "" | `?${string}` => {
+  const returnTo = new URLSearchParams(useSearch()).get("returnTo");
+  return returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
+};
+
 export const inOAuthFlow = () =>
   new URLSearchParams(window.location.search).has("sig");
 

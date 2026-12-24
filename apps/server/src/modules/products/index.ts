@@ -101,6 +101,7 @@ export const productsRouter = new Elysia({
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
+      invalidate("/locations");
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
@@ -128,6 +129,7 @@ export const productsRouter = new Elysia({
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
+      invalidate("/locations");
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
@@ -181,23 +183,6 @@ export const productsRouter = new Elysia({
     async ({ params, query, organizationId }) =>
       await productService.picks({ ...params, ...query, organizationId }),
   )
-  .get(
-    "/:id/comments",
-    {
-      member: true,
-      query: ProductModel.commentsQuery,
-      response: {
-        200: ProductModel.commentsResult,
-      },
-      mcp: {
-        name: "list_product_comments",
-        description:
-          "List customer comments on a product. Use an id from list_products.",
-      },
-    },
-    async ({ params, query, organizationId }) =>
-      await productService.getComments({ ...params, ...query, organizationId }),
-  )
   .patch(
     "/:id",
     {
@@ -220,6 +205,7 @@ export const productsRouter = new Elysia({
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
+      invalidate("/locations");
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
@@ -248,6 +234,7 @@ export const productsRouter = new Elysia({
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
+      invalidate("/locations");
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");

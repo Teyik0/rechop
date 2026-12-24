@@ -41,6 +41,7 @@ import {
   shelfListingTable,
   shelfTable,
   stockPoolLocationTable,
+  stockPoolTable,
   storeOrderCounterTable,
   storeTable,
   variantInventoryTable,
@@ -822,6 +823,29 @@ export const storeStockDrift = async ({ db }: Reader) => {
   return found;
 };
 
+const brokenPools = ({ db }: Pick<TestDatabase, "db">) =>
+  db
+    .select({ id: stockPoolTable.id })
+    .from(stockPoolTable)
+    .where(
+      or(
+        sql`not exists (select 1 from ${shelfTable} where ${shelfTable.stockPoolId} = ${stockPoolTable.id})`,
+        sql`exists (select 1 from ${storeTable} where ${storeTable.stockPoolId} = ${stockPoolTable.id}) and not exists (select 1 from ${stockPoolLocationTable} where ${stockPoolLocationTable.stockPoolId} = ${stockPoolTable.id})`,
+      ),
+    );
+
+const stockPoolDrift = async (
+  reader: Pick<TestDatabase, "db">,
+  tries = 50,
+): Promise<{ id: string }[]> => {
+  const broken = await brokenPools(reader);
+  if (!(broken.length && tries)) {
+    return broken;
+  }
+  await Bun.sleep(100);
+  return await stockPoolDrift(reader, tries - 1);
+};
+
 export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   listing: await listingDrift(reader),
   priceListListing: await priceListListingDrift(reader),
@@ -839,4 +863,5 @@ export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   orderNumber: await orderNumberDrift(reader),
   cartKey: await cartKeyDrift(reader),
   storeStock: await storeStockDrift(reader),
+  stockPool: await stockPoolDrift(reader),
 });

@@ -70,6 +70,7 @@ export const inventoryRouter = new Elysia({
       if (!(outcome instanceof Error)) {
         invalidate("/inventories");
         invalidate("/inventories/facets");
+        invalidate("/locations");
       }
       return outcome;
     },
@@ -119,6 +120,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories/:id/products");
         invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
+        invalidate("/locations");
       }
       return outcome;
     },
@@ -180,6 +182,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories/:id");
         invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
+        invalidate("/locations");
       }
       return outcome;
     },
@@ -209,7 +212,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "transfer_stock",
         description:
-          'Move quantity of an inventory from one stock location to another, in one step. Only stock no open order holds can move. The total does not change; what each store can sell follows the locations of its stock pool. Example: { id, from: "<location id>", to: "<location id>", quantity: 12 }.',
+          'Move quantity of an inventory from one stock location to another, in one step. Only stock no open order holds can move. The total does not change; what each store can sell follows the locations it sells from. Example: { id, from: "<location id>", to: "<location id>", quantity: 12 }.',
       },
     },
     async ({ params, body, invalidate, organizationId }) => {
@@ -227,6 +230,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories/:id");
         invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
+        invalidate("/locations");
       }
       return outcome;
     },
@@ -248,6 +252,7 @@ export const inventoryRouter = new Elysia({
       if (!(outcome instanceof Error)) {
         invalidate("/inventories");
         invalidate("/inventories/facets");
+        invalidate("/locations");
       }
       return outcome;
     },

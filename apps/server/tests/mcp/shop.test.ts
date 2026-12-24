@@ -341,7 +341,6 @@ describe.concurrent("shop MCP", () => {
       "list_languages",
       "list_locations",
       "list_option_picks",
-      "list_product_comments",
       "list_products",
       "update_cart",
     ]);

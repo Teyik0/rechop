@@ -37,12 +37,11 @@ import { toast } from "sonner";
 
 import { ROW_LINK } from "../../../../../components/row-link";
 import { api } from "../../../../../lib/api";
-import { formatCount, formatDate, formatList } from "../../../../../lib/format";
+import { formatDate, formatList } from "../../../../../lib/format";
 import { toastRefusal } from "./location-refusals";
 import { OpeningStatus } from "./opening-status";
 
 type Location = LocationModel.locationResult;
-type StockPool = LocationModel.stockPoolResult;
 
 export function LocationDialog({ trigger }: { trigger: ReactElement }) {
   const [open, setOpen] = useState(false);
@@ -69,7 +68,8 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
         return;
       }
       toast.success("Location created.", {
-        description: "Open it to add its address and its opening hours.",
+        description:
+          "No store sells from it yet: pick it in Stock from, on the page of a store.",
       });
       if (shown.current) {
         onDone();
@@ -88,7 +88,7 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
         <DialogTitle>New Location</DialogTitle>
         <DialogDescription>
           A warehouse or a shop that holds stock. Stores sell what it holds once
-          their stock pool lists it.
+          you pick it in Stock from, on their page.
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>
@@ -112,54 +112,35 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Pools({
-  location,
-  pools,
+function SoldBy({
+  names,
+  stores,
 }: {
-  location: Location;
-  pools: Map<string, StockPool>;
+  names: Map<string, string>;
+  stores: Location["stores"];
 }) {
-  const count = location.pools.length;
-  if (!count) {
-    return (
-      <div className="grid">
-        <span className="text-warning">No pool</span>
-        <span className="text-muted-foreground text-xs">
-          No store sells what it holds
-        </span>
-      </div>
-    );
+  if (!stores.length) {
+    return <span className="text-warning">No store</span>;
   }
-  const names = location.pools.flatMap((id) => pools.get(id)?.name ?? []);
-  const stores = new Set(
-    location.pools.flatMap((id) => pools.get(id)?.stores ?? []),
-  ).size;
+  const sellers = formatList(stores.flatMap((id) => names.get(id) ?? []));
   return (
-    <div className="grid min-w-0">
-      <span className="truncate tabular-nums">
-        {formatCount(count)} {count === 1 ? "pool" : "pools"}
-        <span className="text-muted-foreground">
-          {names.length ? ` · ${formatList(names)}` : ""}
-        </span>
-      </span>
-      <span className="text-muted-foreground text-xs tabular-nums">
-        Sold by {formatCount(stores)} {stores === 1 ? "store" : "stores"}
-      </span>
-    </div>
+    <span className="block truncate" title={sellers}>
+      {sellers}
+    </span>
   );
 }
 
 export function LocationsTable() {
   const { data: locations = [] } = useQuery(api.locations.get.live());
-  const { data: pools = [] } = useQuery(api["stock-pools"].get.live());
+  const { data: stores = [] } = useQuery(api.stores.get.live());
   const now = useMinute();
-  const poolsById = new Map(pools.map((pool) => [pool.id, pool]));
+  const storeNames = new Map(stores.map(({ id, name }) => [id, name]));
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-          Where your stock is kept. Each store sells what the locations of its
-          stock pool hold, and tries to ship each order from as few of them as
+          Where your stock is kept. Each store sells what the locations picked
+          on its page hold, and tries to ship each order from as few of them as
           it can.
         </p>
         <LocationDialog
@@ -176,7 +157,7 @@ export function LocationsTable() {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="pl-4">Location</TableHead>
-              <TableHead>Stock Pools</TableHead>
+              <TableHead>Sold By</TableHead>
               <TableHead>Opening Hours</TableHead>
               <TableHead className="hidden pr-4 sm:table-cell">Added</TableHead>
             </TableRow>
@@ -211,7 +192,7 @@ export function LocationsTable() {
                   </div>
                 </TableCell>
                 <TableCell className="max-w-72">
-                  <Pools location={location} pools={poolsById} />
+                  <SoldBy names={storeNames} stores={location.stores} />
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {location.hours ? (
