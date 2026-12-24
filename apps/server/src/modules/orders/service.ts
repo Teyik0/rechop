@@ -134,6 +134,7 @@ import { transitionError } from "./helpers/transitions";
 import {
   confirmationDue,
   confirmationUnsent,
+  dueReceipts,
   receiptUnsent,
   shippingUnsent,
   unsentEmails,
@@ -719,7 +720,7 @@ export const orderService = {
   },
 
   async sendUnsent(organizationId: string) {
-    const { confirmations, receipts, shipments } = await withTenant(
+    const { confirmations, shipments } = await withTenant(
       organizationId,
       unsentEmails,
       SNAPSHOT,
@@ -732,11 +733,20 @@ export const orderService = {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
       await notifyShipped(organizationId, parcel);
     }
-    for (const receipt of receipts) {
-      // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-      if (await mayReceive(receipt)) {
-        await notifyWithdrawn(organizationId, receipt.id);
+    await this.sendReceipts(organizationId);
+  },
+
+  async sendReceipts(organizationId: string) {
+    try {
+      const receipts = await withTenant(organizationId, dueReceipts, SNAPSHOT);
+      for (const receipt of receipts) {
+        // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
+        if (await mayReceive(receipt)) {
+          await notifyWithdrawn(organizationId, receipt.id);
+        }
       }
+    } catch (error) {
+      log.error({ message: "Receipts not sent", organizationId, error });
     }
   },
 

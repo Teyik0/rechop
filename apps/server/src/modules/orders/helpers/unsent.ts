@@ -78,9 +78,10 @@ export async function unsentEmails(tx: Tx) {
     .from(fulfillmentTable)
     .where(shippingDue)
     .orderBy(asc(fulfillmentTable.shippedAt));
-  const receipts = await unsentReceipts(tx, receiptDue);
-  return { confirmations, shipments, receipts };
+  return { confirmations, shipments };
 }
+
+export const dueReceipts = (tx: Tx) => unsentReceipts(tx, receiptDue);
 
 export const unsentReceiptsOf = (tx: Tx, orderId: string) =>
   unsentReceipts(tx, and(eq(withdrawalTable.orderId, orderId), receiptUnsent));
