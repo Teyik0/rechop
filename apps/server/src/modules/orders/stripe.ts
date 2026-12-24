@@ -287,7 +287,7 @@ export const stripeItems = (
     : []),
 ];
 
-const MARKDOWN = /[\\`*_[\]()<>#]/gu;
+const LINK_BRACKETS = /[[\]]/gu;
 
 export function legalNotice({
   locale,
@@ -303,7 +303,7 @@ export function legalNotice({
   const page = (path: string) => new URL(`/${locale}/${path}`, origin).href;
   return LEGAL_NOTICE[languageOf(locale)]({
     days: maxDays,
-    seller: `${seller.legalName.replaceAll(MARKDOWN, "\\$&")} (SIREN ${seller.siren})`,
+    seller: `${seller.legalName.replaceAll(LINK_BRACKETS, "")} (SIREN ${seller.siren})`,
     terms: page("terms"),
     privacy: page("privacy"),
   });

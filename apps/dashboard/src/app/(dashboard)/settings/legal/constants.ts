@@ -34,3 +34,6 @@ export const LEGAL_TEXTS = [
 
 export const DRAFT_NOTICE =
   "Rechop wrote this draft from your business and from French law. No lawyer has reviewed it: have yours read it before you publish, since you answer for what it says.";
+
+export const TERMS_NOTICE =
+  " If you sell on your own site, check section 5: your site must show a link to withdraw online, and the terms must say where.";

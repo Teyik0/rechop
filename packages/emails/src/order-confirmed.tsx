@@ -71,6 +71,8 @@ const TEXTS = {
     terms:
       "Vous trouverez en pièces jointes les conditions générales de vente que vous avez acceptées et le formulaire de rétractation.",
     form: "Vous trouverez en pièce jointe le formulaire de rétractation.",
+    online:
+      "Vous pouvez aussi vous rétracter en ligne, par le lien affiché sur le site où vous avez commandé.",
   },
   en: {
     subject: (order: number) => `Order #${order} confirmed`,
@@ -92,6 +94,8 @@ const TEXTS = {
     terms:
       "The terms of sale you accepted and the withdrawal form are attached to this email.",
     form: "The withdrawal form is attached to this email.",
+    online:
+      "You can also withdraw online, with the link shown on the site where you ordered.",
   },
 };
 
@@ -207,7 +211,7 @@ function OrderConfirmed({
             }}
           />
           <Text className={paragraph}>
-            {withTerms ? texts.terms : texts.form}
+            {withTerms ? texts.terms : texts.form} {texts.online}
           </Text>
         </>
       ) : null}

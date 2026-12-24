@@ -62,7 +62,9 @@ Le risque de perte ou de dommage passe au client au moment où lui-même, ou une
 
 Le client dispose de quatorze jours pour se rétracter, sans donner de motif. Ce délai court à partir du lendemain du jour où il reçoit son dernier produit, ou où une personne qu’il a désignée le reçoit.
 
-Pour se rétracter, il envoie avant la fin du délai le formulaire de rétractation qui termine ces conditions, joint aussi à l’email de confirmation, ou toute autre déclaration dénuée d’ambiguïté, à contact@spice-world.example ou à Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
+Il peut se rétracter en ligne, sur le site où il a commandé : le lien « Renoncer au contrat ici », ou une formule équivalente, y reste affiché pendant tout le délai. Il reçoit aussitôt par email un accusé de réception daté.
+
+Il peut aussi envoyer, avant la fin du délai, le formulaire de rétractation qui termine ces conditions, joint aussi à l’email de confirmation, ou toute autre déclaration dénuée d’ambiguïté, à contact@spice-world.example ou à Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
 
 Il renvoie les produits à cette adresse au plus tard quatorze jours après avoir communiqué sa décision. Les frais de renvoi sont à sa charge. Il répond de la perte de valeur des produits seulement si elle vient de manipulations autres que celles nécessaires pour en établir la nature, les caractéristiques et le bon fonctionnement.
 
@@ -167,7 +169,9 @@ The risk of loss or damage passes to the customer when they, or a person they na
 
 The customer has fourteen days to withdraw, without giving any reason. This period starts the day after they, or a person they named, receive the last product.
 
-To withdraw, they send before the end of the period the withdrawal form at the end of these terms, also attached to the confirmation email, or any other unequivocal statement, to contact@spice-world.example or to Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
+They can withdraw online, on the site where they ordered: the link “Withdraw from contract here”, or an equivalent wording, stays displayed there throughout the period. They receive at once a dated acknowledgement by email.
+
+They can also send, before the end of the period, the withdrawal form at the end of these terms, also attached to the confirmation email, or any other unequivocal statement, to contact@spice-world.example or to Spice World (boutique de démonstration), 1 rue de l’Exemple, 75000 Paris, France.
 
 They send the products back to this address no later than fourteen days after communicating their decision. They bear the cost of returning them. They are liable for a loss of value of the products only if it results from handling other than what is necessary to establish their nature, characteristics and functioning.
 
@@ -256,7 +260,9 @@ Votre compte (nom, email, moyens de connexion) et votre panier, pour vous reconn
 
 Vos commandes (nom, email, adresse de livraison, produits, montants, version des conditions acceptée), pour les livrer, vous en informer, rembourser et répondre des garanties. Ces usages sont nécessaires au contrat de vente.
 
-Ces mêmes commandes, pour tenir la comptabilité. C’est une obligation légale du vendeur.
+Votre déclaration de rétractation (nom, email, numéro de commande, articles), pour y donner suite et en garder la preuve. C’est une obligation légale du vendeur.
+
+Vos commandes, pour tenir la comptabilité. C’est une obligation légale du vendeur.
 
 Votre adresse IP et le journal technique du site, pour assurer sa sécurité. C’est l’intérêt légitime du vendeur.
 
@@ -267,6 +273,8 @@ Le paiement se fait sur la page de Stripe : ni le vendeur ni Rechop ne voient le
 Une commande payée, avec votre nom, votre email et votre adresse, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
 
 Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte.
+
+Une déclaration de rétractation est gardée tant qu’elle peut servir de preuve, même si vous supprimez votre compte.
 
 Les journaux techniques sont gardés 30 jours, et les sauvegardes chiffrées 31 jours.
 
@@ -307,7 +315,9 @@ Your account (name, email, means of signing in) and your cart, to recognise you 
 
 Your orders (name, email, shipping address, products, amounts, version of the terms accepted), to deliver them, keep you informed, refund you and honour the guarantees. These uses are necessary for the contract of sale.
 
-The same orders, to keep accounts. This is a legal obligation of the seller.
+Your withdrawal (name, email, order number, items), to act on it and keep proof of it. This is a legal obligation of the seller.
+
+Your orders, to keep accounts. This is a legal obligation of the seller.
 
 Your IP address and the technical logs of the site, to keep it secure. This is the legitimate interest of the seller.
 
@@ -318,6 +328,8 @@ You pay on the page of Stripe: neither the seller nor Rechop sees your card numb
 A paid order, with your name, email and address, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
 
 Your account, your cart and your details in an order never paid are kept until you delete your account.
+
+A withdrawal is kept for as long as it can serve as proof, even if you delete your account.
 
 Technical logs are kept 30 days, and encrypted backups 31 days.
 

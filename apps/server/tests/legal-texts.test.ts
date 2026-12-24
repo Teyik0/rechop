@@ -274,7 +274,7 @@ describe("Terms accepted at checkout", () => {
       ).toEqual({ termsId: accepted, maxDays: 30 });
       const message = JSON.stringify(stripe.create.mock.calls.at(-1));
       for (const part of [
-        "Vendu par Spice World",
+        "Vendu par Spice World (boutique de démonstration) (SIREN",
         "30 jours",
         "/fr/terms)",
         "/fr/privacy)",

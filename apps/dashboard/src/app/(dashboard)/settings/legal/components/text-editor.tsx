@@ -25,7 +25,7 @@ import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
 import { formatDate } from "../../../../../lib/format";
 import { languageName } from "../../../../../lib/locales";
-import { DRAFT_NOTICE } from "../constants";
+import { DRAFT_NOTICE, TERMS_NOTICE } from "../constants";
 import { LegalPreview } from "./legal-preview";
 import { editedText, textFormTool } from "./text-chat-form";
 
@@ -134,6 +134,7 @@ export function TextEditor({
             role="note"
           >
             {DRAFT_NOTICE}
+            {kind === "TERMS" ? TERMS_NOTICE : null}
             {draft && draft.language !== locale
               ? ` There is no draft in ${languageName(locale)}: this one is in ${languageName(draft.language)}, translate it first.`
               : null}

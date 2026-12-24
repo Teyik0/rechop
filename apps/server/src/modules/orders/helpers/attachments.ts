@@ -3,7 +3,7 @@ import { renderPdf } from "@rechop/server/lib/pdf";
 
 import { legalBlocks } from "../../legal-texts/format";
 import type { publicText } from "../../legal-texts/model";
-import { withdrawalForm } from "../../legal-texts/withdrawal-form";
+import { withdrawalForm } from "../../legal-texts/templates";
 import type { publicSeller } from "../../seller/model";
 import type * as OrderModel from "../model";
 import { SHOP_TIME_ZONE } from "../model";

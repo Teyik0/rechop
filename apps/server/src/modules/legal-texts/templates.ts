@@ -1,8 +1,9 @@
+import type { Language } from "@rechop/emails/src/_components/brand";
 import { languageOf } from "@rechop/emails/src/_components/brand";
+import type { PdfBlock } from "@rechop/server/lib/pdf";
 
 import type { publicSeller } from "../seller/model";
 import type { LEGAL_TEXT_KINDS } from "./constants";
-import { withdrawalForm } from "./withdrawal-form";
 
 type Kind = (typeof LEGAL_TEXT_KINDS)[number];
 
@@ -23,7 +24,75 @@ const formEn = ({ legalForm, shareCapital }: publicSeller) =>
     ? "sole trader (EI)"
     : `${legalForm} with a share capital of €${new Intl.NumberFormat("en").format(shareCapital)}`;
 
-const formOf = (language: "en" | "fr", seller: publicSeller) =>
+interface Form {
+  fields: string[];
+  intro: string;
+  notice: string;
+  strike: string;
+  title: string;
+  to: (seller: string) => string;
+}
+
+const FORMS: Record<Language, Form> = {
+  fr: {
+    title: "Formulaire de rétractation",
+    intro:
+      "(Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat.)",
+    to: (seller) => `À l’attention de ${seller} :`,
+    notice:
+      "Je/nous (*) vous notifie/notifions (*) par la présente ma/notre (*) rétractation du contrat portant sur la vente du bien (*)/pour la prestation de services (*) ci-dessous :",
+    fields: [
+      "Commandé le (*)/reçu le (*) :",
+      "Nom du (des) consommateur(s) :",
+      "Adresse du (des) consommateur(s) :",
+      "Signature du (des) consommateur(s) (uniquement en cas de notification du présent formulaire sur papier) :",
+      "Date :",
+    ],
+    strike: "(*) Rayez la mention inutile.",
+  },
+  en: {
+    title: "Model withdrawal form",
+    intro:
+      "(complete and return this form only if you wish to withdraw from the contract)",
+    to: (seller) => `To ${seller}:`,
+    notice:
+      "I/We (*) hereby give notice that I/We (*) withdraw from my/our (*) contract of sale of the following goods (*)/for the provision of the following service (*),",
+    fields: [
+      "Ordered on (*)/received on (*),",
+      "Name of consumer(s),",
+      "Address of consumer(s),",
+      "Signature of consumer(s) (only if this form is notified on paper),",
+      "Date",
+    ],
+    strike: "(*) Delete as appropriate.",
+  },
+};
+
+const contactOf = ({ address, email, legalName }: publicSeller) =>
+  [
+    legalName,
+    address.line1,
+    address.line2,
+    `${address.postalCode} ${address.city}`,
+    "France",
+    email,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+export function withdrawalForm(language: Language, seller: publicSeller) {
+  const { fields, intro, notice, strike, title, to } = FORMS[language];
+  const blocks: PdfBlock[] = [
+    { kind: "paragraph", text: intro },
+    { kind: "paragraph", text: to(contactOf(seller)) },
+    { kind: "field", text: notice },
+    ...fields.map((text) => ({ kind: "field" as const, text })),
+    { kind: "paragraph", text: strike },
+  ];
+  return { title, blocks };
+}
+
+const formOf = (language: Language, seller: publicSeller) =>
   withdrawalForm(language, seller)
     .blocks.map(({ text }) => text)
     .join("\n\n");
@@ -58,7 +127,9 @@ Le risque de perte ou de dommage passe au client au moment où lui-même, ou une
 
 Le client dispose de quatorze jours pour se rétracter, sans donner de motif. Ce délai court à partir du lendemain du jour où il reçoit son dernier produit, ou où une personne qu’il a désignée le reçoit.
 
-Pour se rétracter, il envoie avant la fin du délai le formulaire de rétractation qui termine ces conditions, joint aussi à l’email de confirmation, ou toute autre déclaration dénuée d’ambiguïté, à ${seller.email} ou à ${seller.legalName}, ${addressOf(seller)}.
+Il peut se rétracter en ligne, sur le site où il a commandé : le lien « Renoncer au contrat ici », ou une formule équivalente, y reste affiché pendant tout le délai. Il reçoit aussitôt par email un accusé de réception daté.
+
+Il peut aussi envoyer, avant la fin du délai, le formulaire de rétractation qui termine ces conditions, joint aussi à l’email de confirmation, ou toute autre déclaration dénuée d’ambiguïté, à ${seller.email} ou à ${seller.legalName}, ${addressOf(seller)}.
 
 Il renvoie les produits à cette adresse au plus tard quatorze jours après avoir communiqué sa décision. Les frais de renvoi sont à sa charge. Il répond de la perte de valeur des produits seulement si elle vient de manipulations autres que celles nécessaires pour en établir la nature, les caractéristiques et le bon fonctionnement.
 
@@ -146,7 +217,9 @@ The risk of loss or damage passes to the customer when they, or a person they na
 
 The customer has fourteen days to withdraw, without giving any reason. This period starts the day after they, or a person they named, receive the last product.
 
-To withdraw, they send before the end of the period the withdrawal form at the end of these terms, also attached to the confirmation email, or any other unequivocal statement, to ${seller.email} or to ${seller.legalName}, ${addressOf(seller)}.
+They can withdraw online, on the site where they ordered: the link “Withdraw from contract here”, or an equivalent wording, stays displayed there throughout the period. They receive at once a dated acknowledgement by email.
+
+They can also send, before the end of the period, the withdrawal form at the end of these terms, also attached to the confirmation email, or any other unequivocal statement, to ${seller.email} or to ${seller.legalName}, ${addressOf(seller)}.
 
 They send the products back to this address no later than fourteen days after communicating their decision. They bear the cost of returning them. They are liable for a loss of value of the products only if it results from handling other than what is necessary to establish their nature, characteristics and functioning.
 
@@ -218,7 +291,9 @@ Votre compte (nom, email, moyens de connexion) et votre panier, pour vous reconn
 
 Vos commandes (nom, email, adresse de livraison, produits, montants, version des conditions acceptée), pour les livrer, vous en informer, rembourser et répondre des garanties. Ces usages sont nécessaires au contrat de vente.
 
-Ces mêmes commandes, pour tenir la comptabilité. C’est une obligation légale du vendeur.
+Votre déclaration de rétractation (nom, email, numéro de commande, articles), pour y donner suite et en garder la preuve. C’est une obligation légale du vendeur.
+
+Vos commandes, pour tenir la comptabilité. C’est une obligation légale du vendeur.
 
 Votre adresse IP et le journal technique du site, pour assurer sa sécurité. C’est l’intérêt légitime du vendeur.
 
@@ -229,6 +304,8 @@ Le paiement se fait sur la page de Stripe : ni le vendeur ni Rechop ne voient le
 Une commande payée, avec votre nom, votre email et votre adresse, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
 
 Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte.
+
+Une déclaration de rétractation est gardée tant qu’elle peut servir de preuve, même si vous supprimez votre compte.
 
 Les journaux techniques sont gardés 30 jours, et les sauvegardes chiffrées 31 jours.
 
@@ -268,7 +345,9 @@ Your account (name, email, means of signing in) and your cart, to recognise you 
 
 Your orders (name, email, shipping address, products, amounts, version of the terms accepted), to deliver them, keep you informed, refund you and honour the guarantees. These uses are necessary for the contract of sale.
 
-The same orders, to keep accounts. This is a legal obligation of the seller.
+Your withdrawal (name, email, order number, items), to act on it and keep proof of it. This is a legal obligation of the seller.
+
+Your orders, to keep accounts. This is a legal obligation of the seller.
 
 Your IP address and the technical logs of the site, to keep it secure. This is the legitimate interest of the seller.
 
@@ -279,6 +358,8 @@ You pay on the page of Stripe: neither the seller nor Rechop sees your card numb
 A paid order, with your name, email and address, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
 
 Your account, your cart and your details in an order never paid are kept until you delete your account.
+
+A withdrawal is kept for as long as it can serve as proof, even if you delete your account.
 
 Technical logs are kept 30 days, and encrypted backups 31 days.
 
@@ -309,7 +390,7 @@ You can also lodge a complaint with the CNIL, at cnil.fr, or with the authority 
 const TEMPLATES = {
   fr: { TERMS: termsFr, PRIVACY: privacyFr },
   en: { TERMS: termsEn, PRIVACY: privacyEn },
-} satisfies Record<"en" | "fr", Record<Kind, (seller: publicSeller) => string>>;
+} satisfies Record<Language, Record<Kind, (seller: publicSeller) => string>>;
 
 export const legalTemplate = (
   kind: Kind,
