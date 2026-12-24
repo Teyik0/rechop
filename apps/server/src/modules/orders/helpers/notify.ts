@@ -8,16 +8,19 @@ import {
   fulfillmentTable,
   orderTable,
   storeTable,
+  withdrawalTable,
 } from "../../../../drizzle/schema";
 import { sellerEmail } from "../../seller/helpers/email";
 import { readSeller } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
-import { sendConfirmed, sendShipped } from "./order-emails";
+import { sendConfirmed, sendShipped, sendWithdrawn } from "./order-emails";
 import { find, now } from "./queries";
 import {
   confirmationDue,
   confirmationUnsent,
+  receiptDue,
+  receiptUnsent,
   shippingDue,
   shippingUnsent,
 } from "./unsent";
@@ -108,6 +111,44 @@ export async function notifyShipped(
     return true;
   } catch (error) {
     log.error({ message: "Order email not sent", id, fulfillmentId, error });
+    return false;
+  }
+}
+
+export async function notifyWithdrawn(
+  organizationId: string,
+  id: string,
+  unsent = receiptDue,
+) {
+  const own = eq(withdrawalTable.id, id);
+  try {
+    const due = await withTenant(
+      organizationId,
+      async (tx) => {
+        const [withdrawal] = await tx
+          .select()
+          .from(withdrawalTable)
+          .where(and(own, unsent));
+        const from = withdrawal && (await senderOf(tx, withdrawal.storeId));
+        return from && { from, withdrawal };
+      },
+      SNAPSHOT,
+    );
+    if (!due) {
+      return true;
+    }
+    if (!(await sendWithdrawn(due.withdrawal, due.from))) {
+      return false;
+    }
+    await withTenant(organizationId, (tx) =>
+      tx
+        .update(withdrawalTable)
+        .set({ receiptEmailAt: now })
+        .where(and(own, receiptUnsent)),
+    );
+    return true;
+  } catch (error) {
+    log.error({ message: "Withdrawal receipt not sent", id, error });
     return false;
   }
 }

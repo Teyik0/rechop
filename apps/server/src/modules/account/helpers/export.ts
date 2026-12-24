@@ -1,7 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
@@ -18,6 +18,7 @@ import {
   productTranslationTable,
   productVariantTable,
   storeTable,
+  withdrawalTable,
 } from "../../../../drizzle/schema";
 import { inDefaultLocale } from "../../locales/helpers/queries";
 import { findMany, forShopper } from "../../orders/helpers/queries";
@@ -153,3 +154,34 @@ export const heldByMerchant = async (tx: Tx, userId: string) => {
   const orders = await ordersOf(tx, id);
   return [{ ...merchant, carts, orders }];
 };
+
+export const withdrawalsOf = async (tx: Tx, userId: string, email?: string) =>
+  await tx
+    .select({
+      storeName: storeTable.name,
+      orderNumber: withdrawalTable.orderNumber,
+      name: withdrawalTable.name,
+      email: withdrawalTable.email,
+      items: withdrawalTable.items,
+      receivedAt: withdrawalTable.receivedAt,
+      handledAt: withdrawalTable.handledAt,
+    })
+    .from(withdrawalTable)
+    .innerJoin(storeTable, eq(storeTable.id, withdrawalTable.storeId))
+    .where(
+      or(
+        email ? eq(withdrawalTable.email, email) : undefined,
+        inArray(
+          withdrawalTable.orderId,
+          tx
+            .select({ id: orderTable.id })
+            .from(orderTable)
+            .innerJoin(
+              customerTable,
+              eq(customerTable.id, orderTable.customerId),
+            )
+            .where(eq(customerTable.userId, userId)),
+        ),
+      ),
+    )
+    .orderBy(asc(withdrawalTable.receivedAt), asc(withdrawalTable.id));

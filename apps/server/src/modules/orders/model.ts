@@ -7,6 +7,7 @@ import { currency, sales } from "../price-lists/model";
 import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
 import { postalCodePattern } from "../stores/constants";
 import { country } from "../stores/model";
+import { withdrawalResult } from "../withdrawals/model";
 import {
   MAX_CHECKOUT_ITEMS,
   MAX_CHOICE_QUANTITY,
@@ -206,6 +207,12 @@ export const getQuery = t.ObjectClosed({
   ),
   inventoryId: t.Optional(uuid),
   discountId: t.Optional(uuid),
+  withdrawal: t.Optional(
+    t.Literal("OPEN", {
+      description:
+        "Orders with a withdrawal to refund: neither refunded in full nor marked as handled.",
+    }),
+  ),
   q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
 });
 export type getQuery = UnwrapSchema<typeof getQuery>;
@@ -222,6 +229,7 @@ export const facetsQuery = t.Pick(
     "locationId",
     "inventoryId",
     "discountId",
+    "withdrawal",
   ],
   { additionalProperties: false },
 );
@@ -237,6 +245,10 @@ export const facets = t.ObjectClosed({
   oldestToPrepare: t.Nullable(t.Date()),
   toShip: t.Integer(),
   inTransit: t.Integer(),
+  withdrawals: t.Integer({
+    description:
+      "Orders with a withdrawal to refund, whatever the status, the shipping and the period asked for.",
+  }),
 });
 export type facets = UnwrapSchema<typeof facets>;
 
@@ -474,6 +486,10 @@ export const orderResult = t.ObjectClosed({
     description:
       "true when the email confirming this paid order is not sent yet, a minute after the payment: send it again with send_order_emails, or tell the customer at customer.email. Each parcel says the same of its shipping email.",
   }),
+  withdrawals: t.ArrayUnbounded(withdrawalResult, {
+    description:
+      "The withdrawals its customer sent, oldest first: each declares that they give up the purchase, whole or in part, which the merchant then refunds.",
+  }),
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
   discountAmount: t.Integer(),
@@ -510,7 +526,11 @@ export const shopperOrder = t.ObjectClosed({
     "notEmailed",
     "stripeSessionId",
     "stripePaymentIntentId",
+    "withdrawals",
   ]).properties,
+  withdrawnAt: t.Nullable(t.Date(), {
+    description: "When the customer first withdrew from this order.",
+  }),
   fulfillments: t.ArrayUnbounded(t.ObjectClosed(parcel), {
     description: PARCELS,
   }),

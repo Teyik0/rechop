@@ -45,6 +45,8 @@ import { StoreNotReady } from "../seller/errors";
 import { missingToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
 import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
+import { mayReceive } from "../withdrawals/helpers/limit";
+import { toRefund } from "../withdrawals/helpers/queries";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
@@ -96,7 +98,11 @@ import {
 } from "./helpers/holds";
 import type { CheckoutStart, Holder } from "./helpers/holds";
 import { moveParcel } from "./helpers/move";
-import { notifyConfirmed, notifyShipped } from "./helpers/notify";
+import {
+  notifyConfirmed,
+  notifyShipped,
+  notifyWithdrawn,
+} from "./helpers/notify";
 import { nextOrderNumber } from "./helpers/number";
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
 import { accountOf, applicationFeeOf, pendingOf } from "./helpers/payee";
@@ -128,9 +134,11 @@ import { transitionError } from "./helpers/transitions";
 import {
   confirmationDue,
   confirmationUnsent,
+  receiptUnsent,
   shippingUnsent,
   unsentEmails,
   unsentParcels,
+  unsentReceiptsOf,
 } from "./helpers/unsent";
 import { paidAmount, refundedOrders } from "./metrics";
 import * as OrderModel from "./model";
@@ -711,7 +719,7 @@ export const orderService = {
   },
 
   async sendUnsent(organizationId: string) {
-    const { confirmations, shipments } = await withTenant(
+    const { confirmations, receipts, shipments } = await withTenant(
       organizationId,
       unsentEmails,
       SNAPSHOT,
@@ -724,17 +732,24 @@ export const orderService = {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
       await notifyShipped(organizationId, parcel);
     }
+    for (const receipt of receipts) {
+      // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
+      if (await mayReceive(receipt)) {
+        await notifyWithdrawn(organizationId, receipt.id);
+      }
+    }
   },
 
   async sendEmails({
     id,
     organizationId,
   }: uuidGuard & { organizationId: string }) {
-    const { account, parcels } = await withTenant(
+    const { account, parcels, receipts } = await withTenant(
       organizationId,
       async (tx) => ({
         account: await orderAccount(tx, id),
         parcels: await unsentParcels(tx, id),
+        receipts: await unsentReceiptsOf(tx, id),
       }),
       SNAPSHOT,
     );
@@ -750,6 +765,15 @@ export const orderService = {
     for (const parcel of parcels) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
       const told = await notifyShipped(organizationId, parcel, shippingUnsent);
+      sent &&= told;
+    }
+    for (const receipt of receipts) {
+      // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
+      const told = await notifyWithdrawn(
+        organizationId,
+        receipt.id,
+        receiptUnsent,
+      );
       sent &&= told;
     }
     return sent
@@ -1018,6 +1042,7 @@ export const orderService = {
     locationId,
     inventoryId,
     discountId,
+    withdrawal,
     ...filters
   }: OrderModel.facetsQuery & { organizationId: string }) {
     const { createdAt } = orderTable;
@@ -1046,6 +1071,7 @@ export const orderService = {
       locationId,
       inventoryId,
       discountId,
+      withdrawal,
     });
     const days = OrderModel.REVENUE_DAYS["30d"];
     const recent = gte(createdAt, sinceShopDay(days - 1));
@@ -1079,6 +1105,7 @@ export const orderService = {
                 ),
               toShip: counted(paidAnd("PREPARED")),
               inTransit: counted(paidAnd("SHIPPED")),
+              withdrawals: counted(toRefund),
             })
             .from(orderTable)
             .leftJoin(progress, eq(progress.orderId, orderTable.id))

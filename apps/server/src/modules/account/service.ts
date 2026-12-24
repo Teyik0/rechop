@@ -20,7 +20,7 @@ import {
   userTable,
 } from "../../../drizzle/schema";
 import { AccountNotFound, AppNotFound, SessionNotFound } from "./errors";
-import { heldByMerchant } from "./helpers/export";
+import { heldByMerchant, withdrawalsOf } from "./helpers/export";
 
 export const accountService = {
   async export(userId: string) {
@@ -95,11 +95,15 @@ export const accountService = {
       )
       .where(eq(invitationTable.email, account.email))
       .orderBy(asc(invitationTable.createdAt));
-    const merchants = await Promise.all(
+    const provenEmail = account.emailVerified ? account.email : undefined;
+    const held = await Promise.all(
       organizationIds.map((organizationId) =>
         withTenant(
           organizationId,
-          (tx) => heldByMerchant(tx, userId),
+          async (tx) => ({
+            merchants: await heldByMerchant(tx, userId),
+            withdrawals: await withdrawalsOf(tx, userId, provenEmail),
+          }),
           SNAPSHOT,
         ),
       ),
@@ -113,7 +117,8 @@ export const accountService = {
       apps,
       teams,
       invitations,
-      merchants: merchants.flat(),
+      merchants: held.flatMap(({ merchants }) => merchants),
+      withdrawals: held.flatMap(({ withdrawals }) => withdrawals),
     };
   },
 

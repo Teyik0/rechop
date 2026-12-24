@@ -2522,6 +2522,47 @@ export const discountCodeTable = pgTable(
   ],
 );
 
+export const withdrawalTable = pgTable(
+  "Withdrawal",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    storeId: uuid().notNull(),
+    orderId: uuid(),
+    orderNumber: integer().notNull(),
+    name: text().notNull(),
+    email: text().notNull(),
+    items: text(),
+    locale: text().$type<languageCode>().notNull(),
+    receivedAt: createdAt(),
+    receiptEmailAt: timestamp({ precision: 3, withTimezone: true }),
+    handledAt: timestamp({ precision: 3, withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "Withdrawal_storeId_fkey",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
+      name: "Withdrawal_orderId_fkey",
+    }).onDelete("cascade"),
+    index("Withdrawal_orderId_idx").on(table.orderId),
+    index("Withdrawal_storeId_idx").on(table.storeId),
+    index("Withdrawal_email_idx").on(table.email),
+    index("Withdrawal_organizationId_receivedAt_idx").on(
+      table.organizationId,
+      table.receivedAt,
+    ),
+    index("Withdrawal_receipt_unsent_idx")
+      .on(table.receivedAt)
+      .where(sql`${table.receiptEmailAt} is null`),
+    tenantRows(table),
+  ],
+);
+
 export const rateLimitTable = pgTable(
   "RateLimit",
   {

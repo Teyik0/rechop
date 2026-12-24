@@ -182,6 +182,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
         <Steps order={order} />
       )}
       <Parcels order={order} />
+      <Withdraw order={order} />
       <div className="grid gap-7 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:gap-12">
         <ul className="grid content-start gap-3.5">
           {order.items.map((item) => (
@@ -293,6 +294,25 @@ function OrderDetail({ order }: { order: shopperOrder }) {
       </div>
     </div>
   );
+}
+
+function Withdraw({ order }: { order: shopperOrder }) {
+  return order.status === "PAID" || order.withdrawnAt ? (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      {order.withdrawnAt ? (
+        <p>{m.withdrawal_sent_on({ date: formatDate(order.withdrawnAt) })}</p>
+      ) : null}
+      {order.status === "PAID" ? (
+        <Link
+          className={ghost}
+          search={{ order: String(order.number) }}
+          to="/withdrawal"
+        >
+          {m.withdrawal_open()}
+        </Link>
+      ) : null}
+    </div>
+  ) : null;
 }
 
 function Steps({ order }: { order: shopperOrder }) {

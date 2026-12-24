@@ -1,0 +1,603 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "bd209bd4-ecea-447a-8741-746743db18bb",
+  "prevIds": [
+    "88b16e75-5875-4843-bffe-ebbefd5ed022",
+    "3c1a9064-2c96-4a43-9beb-8cfc129cfe64"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Withdrawal"
+      ],
+      "writes": [
+        "s|tbl|public.Withdrawal",
+        "n|tbl|public.Withdrawal",
+        "e|tbl|public.Withdrawal",
+        "n|rel|public.Withdrawal",
+        "n|type|public.Withdrawal",
+        "n|rel|public.Withdrawal_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Withdrawal",
+        "Withdrawal_orderId_idx"
+      ],
+      "writes": [
+        "s|idx|public.Withdrawal_orderId_idx",
+        "n|idx|public.Withdrawal_orderId_idx",
+        "e|idx|public.Withdrawal_orderId_idx",
+        "n|rel|public.Withdrawal_orderId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|col|public.Withdrawal.orderId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Withdrawal",
+        "Withdrawal_storeId_idx"
+      ],
+      "writes": [
+        "s|idx|public.Withdrawal_storeId_idx",
+        "n|idx|public.Withdrawal_storeId_idx",
+        "e|idx|public.Withdrawal_storeId_idx",
+        "n|rel|public.Withdrawal_storeId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|col|public.Withdrawal.storeId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Withdrawal",
+        "Withdrawal_email_idx"
+      ],
+      "writes": [
+        "s|idx|public.Withdrawal_email_idx",
+        "n|idx|public.Withdrawal_email_idx",
+        "e|idx|public.Withdrawal_email_idx",
+        "n|rel|public.Withdrawal_email_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|col|public.Withdrawal.email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Withdrawal",
+        "Withdrawal_organizationId_receivedAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.Withdrawal_organizationId_receivedAt_idx",
+        "n|idx|public.Withdrawal_organizationId_receivedAt_idx",
+        "e|idx|public.Withdrawal_organizationId_receivedAt_idx",
+        "n|rel|public.Withdrawal_organizationId_receivedAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|col|public.Withdrawal.organizationId",
+        "n|col|public.Withdrawal.receivedAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Withdrawal",
+        "Withdrawal_receipt_unsent_idx"
+      ],
+      "writes": [
+        "s|idx|public.Withdrawal_receipt_unsent_idx",
+        "n|idx|public.Withdrawal_receipt_unsent_idx",
+        "e|idx|public.Withdrawal_receipt_unsent_idx",
+        "n|rel|public.Withdrawal_receipt_unsent_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|col|public.Withdrawal.receivedAt"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Withdrawal"
+      ],
+      "writes": [
+        "s|fk|public.Withdrawal.Withdrawal_storeId_fkey",
+        "n|fk|public.Withdrawal.Withdrawal_storeId_fkey",
+        "e|fk|public.Withdrawal.Withdrawal_storeId_fkey",
+        "n|con|public.Withdrawal.Withdrawal_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Withdrawal.storeId",
+        "n|col|public.Withdrawal.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Withdrawal"
+      ],
+      "writes": [
+        "s|fk|public.Withdrawal.Withdrawal_orderId_fkey",
+        "n|fk|public.Withdrawal.Withdrawal_orderId_fkey",
+        "e|fk|public.Withdrawal.Withdrawal_orderId_fkey",
+        "n|con|public.Withdrawal.Withdrawal_orderId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Withdrawal.orderId",
+        "n|col|public.Withdrawal.organizationId",
+        "n|col|public.Order.id",
+        "n|col|public.Order.organizationId",
+        "e|uniqueness|public.Order.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "Withdrawal"
+      ],
+      "writes": [
+        "s|pol|public.Withdrawal.tenant",
+        "n|pol|public.Withdrawal.tenant",
+        "e|pol|public.Withdrawal.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "e|rls|public.Withdrawal"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "Withdrawal",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "orderId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "orderNumber",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "items",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "receivedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "receiptEmailAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "handledAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_orderId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "orderId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_storeId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_email_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_organizationId_receivedAt_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "receivedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_receipt_unsent_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "receivedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"receiptEmailAt\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_orderId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "orderId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Order",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"Withdrawal\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

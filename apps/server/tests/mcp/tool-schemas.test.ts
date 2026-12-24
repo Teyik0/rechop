@@ -83,10 +83,12 @@ describe.concurrent("tool schemas", () => {
       "get_order",
       "list_customers",
       "list_orders",
+      "list_unmatched_withdrawals",
       "move_fulfillment",
       "send_order_emails",
       "update_fulfillment",
       "update_order_status",
+      "update_withdrawal",
     ]);
   });
 

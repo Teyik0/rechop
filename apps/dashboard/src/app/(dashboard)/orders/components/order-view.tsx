@@ -46,6 +46,7 @@ import {
 } from "./order-status";
 import { ShippingAddress } from "./shipping-address";
 import { useOrder } from "./use-order";
+import { OrderWithdrawals } from "./withdrawals";
 
 type Order = OrderModel.orderResult;
 
@@ -149,6 +150,20 @@ export function OrderView({ initial }: { initial: Order }) {
           ) : null}
         </div>
       </header>
+
+      {order.withdrawals.length ? (
+        <OrderWithdrawals
+          onChange={(changed) =>
+            setOrder({
+              ...order,
+              withdrawals: order.withdrawals.map((withdrawal) =>
+                withdrawal.id === changed.id ? changed : withdrawal,
+              ),
+            })
+          }
+          order={order}
+        />
+      ) : null}
 
       <Progress order={order} />
 

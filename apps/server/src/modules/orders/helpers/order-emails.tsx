@@ -7,12 +7,16 @@ import OrderConfirmed, {
   confirmedSubject,
 } from "@rechop/emails/src/order-confirmed";
 import OrderShipped, { shippedSubject } from "@rechop/emails/src/order-shipped";
+import WithdrawalReceived, {
+  withdrawnSubject,
+} from "@rechop/emails/src/withdrawal-received";
 import { sender } from "@rechop/server/lib/brand";
 import { deployment, env } from "@rechop/server/lib/env";
 import { log } from "evlog";
 import type { ReactNode } from "react";
 import { Resend } from "resend";
 
+import type { withdrawalTable } from "../../../../drizzle/schema";
 import type * as OrderModel from "../model";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -26,11 +30,11 @@ const SEND_MS = 10_000;
 const ALREADY_SENT = "invalid_idempotent_request";
 
 const brandOf = (
-  order: OrderModel.orderResult,
+  { locale }: Pick<OrderModel.orderResult, "locale">,
   { name, replyTo }: Sender,
 ): Brand => ({
   contactEmail: replyTo,
-  language: languageOf(order.locale),
+  language: languageOf(locale),
   name: storeBrandName(name),
 });
 
@@ -38,7 +42,7 @@ const RETRY_MS = 1000;
 const TOO_FAST = "rate_limit_exceeded";
 
 async function send(
-  order: OrderModel.orderResult,
+  to: string,
   brand: Brand,
   key: string,
   email: { react: ReactNode; subject: string },
@@ -48,7 +52,7 @@ async function send(
   const { error } = await resend.emails.send(
     {
       from: sender(name),
-      to: order.customer.email,
+      to,
       replyTo: contactEmail ?? undefined,
       ...email,
     },
@@ -59,10 +63,10 @@ async function send(
   );
   if (error?.name === TOO_FAST && triesLeft > 1) {
     await Bun.sleep(RETRY_MS);
-    return await send(order, brand, key, email, triesLeft - 1);
+    return await send(to, brand, key, email, triesLeft - 1);
   }
   if (error && error.name !== ALREADY_SENT) {
-    log.error({ message: "Order email not sent", id: order.id, key, error });
+    log.error({ message: "Email not sent", key, error });
     return false;
   }
   return true;
@@ -73,25 +77,30 @@ export async function sendConfirmed(
   from: Sender,
 ) {
   const brand = brandOf(order, from);
-  return await send(order, brand, `order-confirmed/${order.id}`, {
-    subject: confirmedSubject({ brand, order: order.number }),
-    react: (
-      <OrderConfirmed
-        amounts={{
-          discount: order.discountAmount,
-          shipping: order.shippingAmount,
-          subtotal: order.subtotalAmount,
-          tax: order.taxAmount,
-          total: order.totalAmount,
-        }}
-        brand={brand}
-        currency={order.currency}
-        items={order.items}
-        order={order.number}
-        shippingAddress={order.shippingAddress}
-      />
-    ),
-  });
+  return await send(
+    order.customer.email,
+    brand,
+    `order-confirmed/${order.id}`,
+    {
+      subject: confirmedSubject({ brand, order: order.number }),
+      react: (
+        <OrderConfirmed
+          amounts={{
+            discount: order.discountAmount,
+            shipping: order.shippingAmount,
+            subtotal: order.subtotalAmount,
+            tax: order.taxAmount,
+            total: order.totalAmount,
+          }}
+          brand={brand}
+          currency={order.currency}
+          items={order.items}
+          order={order.number}
+          shippingAddress={order.shippingAddress}
+        />
+      ),
+    },
+  );
 }
 
 export async function sendShipped(
@@ -113,8 +122,41 @@ export async function sendShipped(
     parcels: fulfillments.length,
     trackingNumber: parcel.trackingNumber ?? "",
   };
-  return await send(order, shipped.brand, `order-shipped/${fulfillmentId}`, {
-    subject: shippedSubject(shipped),
-    react: <OrderShipped {...shipped} />,
+  return await send(
+    order.customer.email,
+    shipped.brand,
+    `order-shipped/${fulfillmentId}`,
+    {
+      subject: shippedSubject(shipped),
+      react: <OrderShipped {...shipped} />,
+    },
+  );
+}
+
+export async function sendWithdrawn(
+  {
+    email,
+    id,
+    items,
+    locale,
+    name,
+    orderId,
+    orderNumber,
+    receivedAt,
+  }: typeof withdrawalTable.$inferSelect,
+  from: Sender,
+) {
+  const brand = brandOf({ locale }, from);
+  return await send(email, brand, `withdrawal-received/${id}`, {
+    subject: withdrawnSubject({ brand, order: orderNumber }),
+    react: (
+      <WithdrawalReceived
+        brand={brand}
+        email={email}
+        order={orderNumber}
+        receivedAt={receivedAt}
+        typed={orderId ? { items, name } : null}
+      />
+    ),
   });
 }

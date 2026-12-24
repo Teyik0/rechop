@@ -12,6 +12,7 @@ export function FormField({
   children,
   className = "",
   errors,
+  hint,
   htmlFor,
   invalid,
   label,
@@ -19,6 +20,7 @@ export function FormField({
   children: ReactNode;
   className?: string;
   errors: ({ message?: string } | undefined)[];
+  hint?: ReactNode;
   htmlFor: string;
   invalid: boolean;
   label: ReactNode;
@@ -30,6 +32,11 @@ export function FormField({
         {label}
       </label>
       {children}
+      {hint ? (
+        <p className="text-mute text-[13px]" id={`${htmlFor}-hint`}>
+          {hint}
+        </p>
+      ) : null}
       {invalid && error?.message ? (
         <p className="text-ember text-[13px]">{error.message}</p>
       ) : null}
@@ -39,9 +46,10 @@ export function FormField({
 
 function TextField({
   className,
+  hint,
   label,
   ...props
-}: ComponentProps<typeof Input> & { label: ReactNode }) {
+}: ComponentProps<typeof Input> & { hint?: ReactNode; label: ReactNode }) {
   const field = useFieldContext<string>();
   const id = useId();
   const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
@@ -49,11 +57,13 @@ function TextField({
     <FormField
       className={className}
       errors={field.state.meta.errors}
+      hint={hint}
       htmlFor={id}
       invalid={invalid}
       label={label}
     >
       <Input
+        aria-describedby={hint ? `${id}-hint` : undefined}
         aria-invalid={invalid}
         id={id}
         name={field.name}

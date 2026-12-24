@@ -64,5 +64,6 @@ export const facetsOf = (query: OrdersQuery) =>
     inventoryId: query.inventoryId,
     locationId: locationOf(query),
     period: query.period,
+    withdrawal: query.withdrawal,
     status: query.shipping && query.status,
   }) satisfies OrderModel.facetsQuery;
