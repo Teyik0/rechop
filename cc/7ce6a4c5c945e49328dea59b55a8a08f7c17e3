@@ -1,0 +1,31 @@
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_c169e335add730::t_3dff46d9b283a9 153-157
+apps/dashboard/src/app/(dashboard)/orders/components/parcels-list.tsx
+  s_c169e335add730::t_c1b05c3224c06d 181-182
+apps/dashboard/src/app/(dashboard)/orders/components/shipping-address.tsx
+  s_c169e335add730::t_76f373e81a7fcc 15
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_c169e335add730::t_9c2aad95486547 148,420-444
+apps/dashboard/src/app/(dashboard)/settings/locations/components/opening-status.tsx
+  s_c169e335add730::t_c3336af686dfea 122-124
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/shipping-rates.tsx
+  s_c169e335add730::t_8010072aeb90d4 214-215
+apps/storefront/src/app/checkout/components/pickup-form.tsx
+  s_c169e335add730::t_e318963a44a4db 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc7ce6a4c5c945e49328dea59b55a8a08f7c17e3",
+  "prompts": {},
+  "sessions": {
+    "s_c169e335add730": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb43bf0a-fe43-412a-ad29-8aa248778d24",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
