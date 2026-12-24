@@ -1,0 +1,48 @@
+import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import { env } from "@rechop/server/lib/env";
+import { usedOf } from "@rechop/server/lib/rate-limit";
+import { isLiveKey } from "@rechop/server/lib/stripe-key";
+
+import { teamMembers } from "../organizations/helpers/members";
+import { MerchantNotFound } from "./errors";
+import { merchantStores, readMerchants } from "./helpers/merchants";
+import type * as PlatformModel from "./model";
+
+export const platformService = {
+  async merchants() {
+    const rows = await readMerchants();
+    return rows.map(({ merchant }) => merchant);
+  },
+
+  async merchant(
+    id: string,
+  ): Promise<PlatformModel.merchantSheet | MerchantNotFound> {
+    const [found] = await readMerchants(id);
+    if (!found) {
+      return new MerchantNotFound();
+    }
+    const [stores, members, assistant] = await Promise.all([
+      withTenant(id, merchantStores, SNAPSHOT),
+      teamMembers(id),
+      usedOf("chat:organization", id),
+    ]);
+    const mode = isLiveKey(env.STRIPE_SECRET_KEY) ? "" : "test/";
+    return {
+      merchant: found.merchant,
+      stores,
+      members: members.map(
+        ({ id: memberId, name, email, role, ...member }) => ({
+          id: memberId,
+          name,
+          email,
+          role,
+          twoFactorEnabled: member.twoFactorEnabled,
+        }),
+      ),
+      assistant,
+      stripeUrl:
+        found.stripeAccountId &&
+        `https://dashboard.stripe.com/${mode}connect/accounts/${found.stripeAccountId}`,
+    };
+  },
+};

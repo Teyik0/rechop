@@ -1,0 +1,66 @@
+import type { UnwrapSchema } from "elysia";
+
+import { teamMember } from "../organizations/model";
+import * as PaymentModel from "../payments/model";
+import { currency } from "../price-lists/model";
+import { t, uuid } from "../shared";
+import { MERCHANT_STATES, SETUP_STEPS } from "./constants";
+
+export const setupStep = t.UnionEnum(SETUP_STEPS);
+export type setupStep = UnwrapSchema<typeof setupStep>;
+
+export const merchantState = t.UnionEnum(MERCHANT_STATES, {
+  description:
+    "SETTING_UP: a step is missing, so it cannot sell. SELLING: every step is done and an order was paid in the last 30 days. READY: every step is done, without a recent sale.",
+});
+export type merchantState = UnwrapSchema<typeof merchantState>;
+
+export const sales = t.ArrayUnbounded(
+  t.ObjectClosed({
+    currency,
+    amount: t.Integer({
+      description: "Paid, less refunds and lost disputes.",
+    }),
+    orders: t.Integer(),
+    fees: t.Integer({ description: "What Rechop took on these orders." }),
+  }),
+);
+export type sales = UnwrapSchema<typeof sales>;
+
+export const merchant = t.ObjectClosed({
+  id: t.String(),
+  name: t.String(),
+  createdAt: t.Date(),
+  owner: t.Nullable(t.ObjectClosed({ name: t.String(), email: t.String() })),
+  state: merchantState,
+  missing: t.ArrayUnbounded(setupStep),
+  stores: t.Integer(),
+  payment: t.Nullable(PaymentModel.account),
+  sales,
+  firstSaleAt: t.Nullable(t.Date()),
+  lastSaleAt: t.Nullable(t.Date()),
+});
+export type merchant = UnwrapSchema<typeof merchant>;
+
+export const merchantStore = t.ObjectClosed({
+  id: uuid,
+  name: t.String(),
+  hosts: t.ArrayUnbounded(t.String()),
+  sales,
+});
+export type merchantStore = UnwrapSchema<typeof merchantStore>;
+
+export const merchantSheet = t.ObjectClosed({
+  merchant,
+  stores: t.ArrayUnbounded(merchantStore),
+  members: t.ArrayUnbounded(
+    t.Pick(teamMember, ["id", "name", "email", "role", "twoFactorEnabled"], {
+      additionalProperties: false,
+    }),
+  ),
+  assistant: t.ObjectClosed({ used: t.Integer(), max: t.Integer() }),
+  stripeUrl: t.Nullable(t.String({ format: "uri" })),
+});
+export type merchantSheet = UnwrapSchema<typeof merchantSheet>;
+
+export const idParams = t.Object({ id: t.String({ minLength: 1 }) });

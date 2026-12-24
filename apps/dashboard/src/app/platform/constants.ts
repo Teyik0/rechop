@@ -1,0 +1,54 @@
+import type * as PlatformModel from "@rechop/server/modules/platform/model";
+
+export const STEPS: Record<
+  PlatformModel.setupStep,
+  { hint: string; short: string; title: string }
+> = {
+  PRODUCT: {
+    short: "Product",
+    title: "Add a product",
+    hint: "Its name, photos and variants.",
+  },
+  PRICE: {
+    short: "Price",
+    title: "Price it in a store",
+    hint: "What it costs, in the store’s currency.",
+  },
+  SHIPPING: {
+    short: "Shipping",
+    title: "Add a shipping rate",
+    hint: "One flat rate per country.",
+  },
+  SELLER: {
+    short: "Legal",
+    title: "Say who sells",
+    hint: "The business shown on the legal notice, which must not charge VAT yet.",
+  },
+  PAYMENTS: {
+    short: "Payments",
+    title: "Turn on payments",
+    hint: "Its Stripe account is active.",
+  },
+  SITE: {
+    short: "Site",
+    title: "Connect a site",
+    hint: "An address where customers can order.",
+  },
+};
+
+export const STATES: Record<
+  PlatformModel.merchantState,
+  { className: string; label: string }
+> = {
+  SELLING: {
+    label: "Selling",
+    className: "bg-success/10 text-success dark:bg-success/20",
+  },
+  READY: { label: "Ready", className: "bg-primary/15 text-foreground" },
+  SETTING_UP: {
+    label: "Setting Up",
+    className: "bg-secondary text-secondary-foreground",
+  },
+};
+
+export const NEW_DAYS = 14;
