@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 
 import { db } from "@rechop/server/lib/db";
 import { env } from "@rechop/server/lib/env";
-import { and, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 
 import { invitationTable } from "../../../../drizzle/schema";
 import { INVITATION_PATH } from "../constants";
@@ -22,6 +22,7 @@ export const opensInvitation = async (
   id: string,
   email: string,
   proof: string,
+  { byOwnerOnly = false } = {},
 ) =>
   provesInvitation(id, email, proof) &&
   (await db.$count(
@@ -30,8 +31,26 @@ export const opensInvitation = async (
       eq(invitationTable.id, id),
       eq(invitationTable.status, "pending"),
       gt(invitationTable.expiresAt, new Date()),
+      byOwnerOnly ? eq(invitationTable.fromPlatform, false) : undefined,
     ),
   )) > 0;
+
+export const pendingInvitations = (organizationId: string) =>
+  db
+    .select({
+      id: invitationTable.id,
+      email: invitationTable.email,
+      role: invitationTable.role,
+      expiresAt: invitationTable.expiresAt,
+    })
+    .from(invitationTable)
+    .where(
+      and(
+        eq(invitationTable.organizationId, organizationId),
+        eq(invitationTable.status, "pending"),
+      ),
+    )
+    .orderBy(desc(invitationTable.createdAt), desc(invitationTable.id));
 
 export const invitationLink = (id: string, email: string) => {
   const url = new URL(`${INVITATION_PATH}/${id}`, env.DASHBOARD_URL);

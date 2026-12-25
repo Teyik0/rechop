@@ -26,3 +26,24 @@ export class TwoFactorNotEnabled extends HTTPError.id(
   override readonly detail =
     "This account has no two-factor authentication to reset.";
 }
+
+export class MemberNotFound extends HTTPError.id(
+  "MEMBER_NOT_FOUND",
+  "Not Found",
+) {
+  override readonly detail = "This account is not in the team";
+}
+
+export class AlreadyMember extends HTTPError.id("ALREADY_MEMBER", "Conflict") {
+  override readonly detail = "This person is already in the team.";
+}
+
+export class RoleUnchanged extends HTTPError.id("ROLE_UNCHANGED", "Conflict") {
+  override readonly detail = "This person already has this role.";
+}
+
+export class LastOwner extends HTTPError.id("LAST_OWNER", "Conflict") {
+  static readonly constraints = ["23514:member_owner_check"];
+  override readonly detail =
+    "This is the only owner: another person must become an owner first.";
+}

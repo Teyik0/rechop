@@ -23,28 +23,46 @@ import { useRouter } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
-interface Confirmation {
+export const REASON_LABEL = "Reason, Kept in Our Logs";
+
+export interface Confirmation {
   action: string;
   asksReason?: boolean;
   children: ReactNode;
+  destructive?: boolean;
   onConfirm: (body: PlatformModel.reasonBody) => Promise<string | undefined>;
+  reasonExample?: string;
   title: string;
 }
 
 export function ActionDialog({
   disabled,
+  trigger,
   ...confirmation
-}: Confirmation & { disabled?: boolean }) {
+}: Confirmation & { disabled?: boolean; trigger?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger
         render={<Button disabled={disabled} size="sm" variant="outline" />}
       >
-        {confirmation.action}…
+        {trigger ?? confirmation.action}…
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <ConfirmForm {...confirmation} onDone={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ConfirmDialog({
+  onClose,
+  ...confirmation
+}: Confirmation & { onClose: () => void }) {
+  return (
+    <Dialog onOpenChange={(open) => (open ? null : onClose())} open>
+      <DialogContent className="sm:max-w-md">
+        <ConfirmForm {...confirmation} onDone={onClose} />
       </DialogContent>
     </Dialog>
   );
@@ -56,8 +74,10 @@ function ConfirmForm({
   action,
   asksReason = false,
   children,
+  destructive = false,
   onConfirm,
   onDone,
+  reasonExample,
   title,
 }: Confirmation & { onDone: () => void }) {
   const { refresh } = useRouter();
@@ -88,8 +108,8 @@ function ConfirmForm({
         <form.AppField name="reason">
           {(field) => (
             <field.TextareaField
-              label="Reason, Kept in Our Logs"
-              placeholder="Lost phone, called back on the number we had"
+              label={REASON_LABEL}
+              placeholder={reasonExample}
               rows={2}
             />
           )}
@@ -100,7 +120,7 @@ function ConfirmForm({
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
         </DialogClose>
-        <SubmitButton variant={asksReason ? "destructive" : "default"}>
+        <SubmitButton variant={destructive ? "destructive" : "default"}>
           {action}
         </SubmitButton>
       </DialogFooter>

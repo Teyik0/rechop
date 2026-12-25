@@ -1,7 +1,5 @@
 import type * as PlatformModel from "@rechop/server/modules/platform/model";
-import { Link } from "@teyik0/furin/link";
 
-import { roleLabel } from "../../../(dashboard)/settings/team/constants";
 import { Copyable } from "../../../../components/copyable";
 import { Panel } from "../../../../components/panel";
 import { UserAvatar } from "../../../../components/user-avatar";
@@ -71,40 +69,6 @@ export function SignIn({ sheet }: { sheet: PlatformModel.userSheet }) {
           {fromDashboard ? " from the dashboard" : ""}
         </Fact>
       </dl>
-    </Panel>
-  );
-}
-
-export function Organizations({
-  user: { admin, organizations },
-}: Pick<PlatformModel.userSheet, "user">) {
-  return (
-    <Panel title="Organizations">
-      {organizations.length ? (
-        <ul className="divide-y">
-          {organizations.map(({ id, name, role }) => (
-            <li
-              className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm"
-              key={id}
-            >
-              <Link
-                className="min-w-0 truncate font-medium underline-offset-4 hover:underline"
-                params={{ id }}
-                to="/platform/:id"
-              >
-                {name}
-              </Link>
-              <span className="text-muted-foreground shrink-0">
-                {roleLabel(role)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground px-4 py-3.5 text-sm">
-          {admin ? "Rechop team, no organization needed." : "No organization."}
-        </p>
-      )}
     </Panel>
   );
 }

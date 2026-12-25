@@ -34,6 +34,71 @@ export const platformRouter = new Elysia({
     },
     async ({ params }) => await platformService.merchant(params.id),
   )
+  .post(
+    "/merchants/:id/invitations",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.idParams,
+      body: PlatformModel.invitationBody,
+      response: { 200: PlatformModel.invited },
+    },
+    async ({ body, params, user }) =>
+      await platformService.invite({
+        ...body,
+        organizationId: params.id,
+        adminId: user.id,
+      }),
+  )
+  .delete(
+    "/merchants/:id/invitations/:invitationId",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.invitationParams,
+      response: { 200: PlatformModel.cancelledInvitation },
+    },
+    async ({ params, user }) =>
+      await platformService.cancelInvitation({
+        invitationId: params.invitationId,
+        organizationId: params.id,
+        adminId: user.id,
+      }),
+  )
+  .patch(
+    "/merchants/:id/members/:userId",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.memberParams,
+      body: PlatformModel.roleBody,
+      response: { 200: PlatformModel.teamChanged },
+    },
+    async ({ body, params, user }) =>
+      await platformService.changeRole({
+        ...body,
+        organizationId: params.id,
+        userId: params.userId,
+        adminId: user.id,
+      }),
+  )
+  .delete(
+    "/merchants/:id/members/:userId",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.memberParams,
+      body: PlatformModel.reasonBody,
+      response: { 200: PlatformModel.teamChanged },
+    },
+    async ({ body, params, user }) =>
+      await platformService.removeMember({
+        ...body,
+        organizationId: params.id,
+        userId: params.userId,
+        adminId: user.id,
+      }),
+  )
   .get(
     "/users",
     {
