@@ -1,0 +1,44 @@
+apps/server/tests/platform-teams.test.ts
+  s_fc6c88ad3ac7f7::t_c8a15370eb2438 427,438-441,509-561
+  s_fc6c88ad3ac7f7::t_9a508726325312 562-563
+apps/server/src/modules/platform/helpers/teams.ts
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 21,55-106,108-116,124-127,135-136,139-145,152
+apps/dashboard/src/app/platform/components/action-dialog.tsx
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 34,80,85,89,91
+apps/server/src/modules/platform/helpers/users.ts
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 74-77,79-80,131,134-135
+apps/server/drizzle/20261225203641_platform_invitations/migration.sql
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 33-52
+apps/dashboard/src/app/platform/users/components/user-actions.tsx
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 186,205
+apps/server/src/modules/platform/model.ts
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 56,64,68-72,77,95,137
+apps/dashboard/src/app/platform/components/invite-dialog.tsx
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 80,106
+apps/dashboard/src/app/platform/components/team-actions.tsx
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 72,102
+apps/server/src/modules/platform/service.ts
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 32,53,70,73-76
+apps/dashboard/src/app/platform/components/merchant-team.tsx
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 62-67
+AGENTS.md
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 27,46
+apps/server/src/modules/platform/errors.ts
+  s_fc6c88ad3ac7f7::t_50e238f2c55ff9 22-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de6ca63eccf5d9e26135bfb57f260603a09eb63e",
+  "prompts": {},
+  "sessions": {
+    "s_fc6c88ad3ac7f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "624e512f-fc05-4137-ab4d-7887983f9939",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
