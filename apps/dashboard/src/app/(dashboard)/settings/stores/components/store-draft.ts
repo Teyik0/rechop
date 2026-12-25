@@ -150,11 +150,12 @@ export function chosenPrices(
 export const storeEdits = (
   store: OpenStore,
   value: StoreFields,
+  languages: languageCode[],
 ): StoreModel.patchBody => {
   const served = store.locales.map(({ code }) => code);
   const added = value.locales.filter((code) => !served.includes(code));
   const removed = served.filter((code) => !value.locales.includes(code));
-  const gallery = galleryEdits(store.gallery, value.gallery);
+  const gallery = galleryEdits(store.gallery, value.gallery, languages);
   const isDefault = store.locales.some(
     (locale) => locale.isDefault && locale.code === value.defaultLocale,
   );

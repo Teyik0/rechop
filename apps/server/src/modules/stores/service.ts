@@ -2,6 +2,7 @@ import { purge, tag } from "@rechop/server/lib/cdn";
 import {
   allOrNothing,
   catchConstraints,
+  SNAPSHOT,
   withTenant,
 } from "@rechop/server/lib/db";
 import { txtRecords } from "@rechop/server/lib/dns";
@@ -92,8 +93,10 @@ export const storeService = {
     organizationId,
     storeId,
   }: StoreModel.storeParams & { organizationId: string }) {
-    const store = await withTenant(organizationId, (tx) =>
-      readStore(tx, organizationId, storeId),
+    const store = await withTenant(
+      organizationId,
+      (tx) => readStore(tx, organizationId, storeId),
+      SNAPSHOT,
     );
     return store ?? new StoreNotFound();
   },

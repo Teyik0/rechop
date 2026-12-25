@@ -160,7 +160,8 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
   const { locale, locales } = useLocales();
   const live = locales.filter(({ enabled }) => enabled).map(({ code }) => code);
   const liveCodes = live.join();
-  const codes = locales.map(({ code }) => code).join();
+  const languages = locales.map(({ code }) => code);
+  const codes = languages.join();
   const [saved, setSaved] = useState(loaded);
   const sharing = loaded?.sharesPricesWith;
   const store = useMemo(
@@ -202,7 +203,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
           return;
         }
         const current = data.find(({ id }) => id === store.id) ?? store;
-        const lost = losses(current, storeEdits(store, value));
+        const lost = losses(current, storeEdits(store, value, languages));
         if (lost.length) {
           setAsked({ lost, value });
           return;
@@ -242,7 +243,11 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
     const { data, error } = await api
       .stores({ storeId: store.id })
       .patch(
-        storeEdits(store, { ...value, locations: existing, gallery: photos }),
+        storeEdits(
+          store,
+          { ...value, locations: existing, gallery: photos },
+          languages,
+        ),
         { headers: { "x-version": store.version } },
       );
     if (error) {

@@ -33,8 +33,14 @@ const written = (caption: Texts<string>) =>
 export const hasCaption = ({ caption }: PhotoDraft) =>
   written(caption).length > 0;
 
-const captionEdits = (before: Texts<string>, after: Texts<string>) => {
-  const texts = written(after);
+const captionEdits = (
+  before: Texts<string>,
+  after: Texts<string>,
+  languages: languageCode[],
+) => {
+  const texts = written(after).filter(({ locale }) =>
+    languages.includes(locale),
+  );
   return {
     create: texts.filter(({ locale }) => before[locale] === undefined),
     update: texts.filter(
@@ -42,7 +48,9 @@ const captionEdits = (before: Texts<string>, after: Texts<string>) => {
         before[locale] !== undefined && before[locale] !== caption,
     ),
     delete: localeEntries(before).flatMap(([code]) =>
-      texts.some(({ locale }) => locale === code) ? [] : [code],
+      !languages.includes(code) || texts.some(({ locale }) => locale === code)
+        ? []
+        : [code],
     ),
   };
 };
@@ -50,10 +58,11 @@ const captionEdits = (before: Texts<string>, after: Texts<string>) => {
 export function galleryEdits(
   saved: StoreModel.galleryPhoto[],
   photos: PhotoDraft[],
+  languages: languageCode[],
 ): StoreModel.galleryEdits | undefined {
   const edits = {
     create: photos.flatMap(({ id, file, url, caption }, position) => {
-      const translations = written(caption);
+      const { create: translations } = captionEdits({}, caption, languages);
       return id
         ? []
         : [
@@ -69,7 +78,7 @@ export function galleryEdits(
       if (!photo) {
         return [];
       }
-      const translations = captionEdits(photo.caption, caption);
+      const translations = captionEdits(photo.caption, caption, languages);
       const changes = {
         ...(photo.position !== position && { position }),
         ...(hasEdits(translations) && { translations }),
