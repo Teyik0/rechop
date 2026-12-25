@@ -217,7 +217,7 @@ const storefrontRouter = new Elysia({
       anySite: true,
       response: { 200: count },
       detail: {
-        operationId: "count_products",
+        operationId: "count_shop_products",
         description: "How many products this shop sells.",
       },
     },
@@ -314,7 +314,7 @@ const storefrontRouter = new Elysia({
         }),
       },
       detail: {
-        operationId: "list_categories",
+        operationId: "list_shop_categories",
         description:
           "List the categories of the shop, to filter list_products by their ids.",
       },
@@ -332,7 +332,7 @@ const storefrontRouter = new Elysia({
       anySite: true,
       response: { 200: count },
       detail: {
-        operationId: "count_categories",
+        operationId: "count_shop_categories",
         description: "How many categories the shop has.",
       },
     },
@@ -347,7 +347,7 @@ const storefrontRouter = new Elysia({
       params: productParams,
       response: { 200: CategoryModel.publicCategoryResult },
       detail: {
-        operationId: "get_category",
+        operationId: "get_shop_category",
         description: "Return one category by id.",
       },
     },
