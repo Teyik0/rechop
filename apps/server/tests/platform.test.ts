@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { legalRouter } from "@rechop/server/modules/legal";
 import { locationRouter } from "@rechop/server/modules/locations";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { platformRouter } from "@rechop/server/modules/platform";
-import { sellerRouter } from "@rechop/server/modules/seller";
 import { delegatedUsers } from "@rechop/server/plugins/auth.plugin";
 import { openApiConfig } from "@rechop/server/plugins/openapi.plugin";
 import { eq } from "drizzle-orm";
@@ -227,7 +227,7 @@ describe.concurrent("what stops a merchant", () => {
     ]);
     expect(await missing()).toEqual(["SELLER", "PAYMENTS", "SITE"]);
 
-    await treaty(sellerRouter, { headers: { cookie } }).seller.put(business, {
+    await treaty(legalRouter, { headers: { cookie } }).seller.put(business, {
       headers: { "x-version": 0 },
     });
     expect(await missing()).toEqual(["SELLER", "PAYMENTS", "SITE"]);

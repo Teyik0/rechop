@@ -24,7 +24,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { LEGAL_TEXT_KINDS } from "../src/modules/legal-texts/constants";
+import { LEGAL_FORMS, LEGAL_TEXT_KINDS } from "../src/modules/legal/constants";
+import type * as LegalModel from "../src/modules/legal/model";
 import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import {
@@ -35,8 +36,6 @@ import type * as LocationModel from "../src/modules/locations/model";
 import type { deliveryAddress, orderPickup } from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
-import { LEGAL_FORMS } from "../src/modules/seller/constants";
-import type * as SellerModel from "../src/modules/seller/model";
 import type { COUNTRIES } from "../src/modules/stores/constants";
 import {
   ASSORTMENTS,
@@ -473,11 +472,11 @@ export const sellerTable = pgTable(
     registry: text().notNull(),
     vatExempt: boolean().notNull(),
     vatNumber: text(),
-    address: jsonb().$type<SellerModel.address>().notNull(),
+    address: jsonb().$type<LegalModel.address>().notNull(),
     email: text().notNull(),
     phone: text().notNull(),
     publisher: text().notNull(),
-    mediator: jsonb().$type<SellerModel.mediator>().notNull(),
+    mediator: jsonb().$type<LegalModel.mediator>().notNull(),
     packagingId: text(),
     createdAt: createdAt(),
   },

@@ -1,4 +1,4 @@
-import * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
+import * as LegalModel from "@rechop/server/modules/legal/model";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
@@ -23,7 +23,7 @@ const textForm = t.Object(
       { minItems: 1 },
     ),
     text: {
-      ...LegalTextModel.text,
+      ...LegalModel.text,
       description:
         "The whole text, in place of the one in the form. Only for a text the user gave you, or a translation they asked for.",
     },

@@ -1,4 +1,4 @@
-import { sellerEmail } from "@rechop/server/modules/seller/helpers/email";
+import { sellerEmail } from "@rechop/server/modules/legal/helpers/email";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 
 import { Page } from "../../../../components/page";

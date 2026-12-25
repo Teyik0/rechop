@@ -2,8 +2,8 @@ import type { Language } from "@rechop/emails/src/_components/brand";
 import { languageOf } from "@rechop/emails/src/_components/brand";
 import type { PdfBlock } from "@rechop/server/lib/pdf";
 
-import type { publicSeller } from "../seller/model";
 import type { LEGAL_TEXT_KINDS } from "./constants";
+import type { publicSeller } from "./model";
 
 type Kind = (typeof LEGAL_TEXT_KINDS)[number];
 

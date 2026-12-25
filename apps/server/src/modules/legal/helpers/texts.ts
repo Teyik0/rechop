@@ -8,7 +8,7 @@ import {
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
 import { LEGAL_TEXT_KINDS } from "../constants";
-import type * as LegalTextModel from "../model";
+import type * as LegalModel from "../model";
 
 const listed = {
   id: legalTextTable.id,
@@ -30,7 +30,7 @@ export const currentTexts = async (tx: Pick<Tx, "selectDistinctOn">) =>
 
 export async function currentText(
   tx: Pick<Tx, "select">,
-  kind: LegalTextModel.kind,
+  kind: LegalModel.kind,
   locale: languageCode,
 ) {
   const [text] = await tx
@@ -84,7 +84,7 @@ export async function hasLocale(tx: Pick<Tx, "$count">, locale: languageCode) {
 
 export async function addVersion(
   tx: Pick<Tx, "insert">,
-  text: LegalTextModel.publishBody,
+  text: LegalModel.publishBody,
   version: number,
 ) {
   const [added] = await tx

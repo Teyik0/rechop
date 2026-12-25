@@ -11,10 +11,10 @@ import {
   storeTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
-import { readText } from "../../legal-texts/helpers/queries";
+import { sellerEmail } from "../../legal/helpers/email";
+import { currentSeller, sellerOf } from "../../legal/helpers/seller";
+import { readText } from "../../legal/helpers/texts";
 import { readHours } from "../../locations/helpers/pickup";
-import { sellerEmail } from "../../seller/helpers/email";
-import { currentSeller, sellerOf } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
 import {

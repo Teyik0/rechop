@@ -8,10 +8,10 @@ import { collectionRouter } from "@rechop/server/modules/collections";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { legalRouter } from "@rechop/server/modules/legal";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { eq, inArray } from "drizzle-orm";
@@ -156,7 +156,7 @@ describe.concurrent("storefront purges", () => {
     const host = `${randomLowerString(10)}.example`;
     await serveDomains(testDb, own.id, { add: [host] });
     const { result, stale, hosts } = await recordPurges(() =>
-      treaty(sellerRouter, { headers: { cookie } }).seller.put(business, {
+      treaty(legalRouter, { headers: { cookie } }).seller.put(business, {
         headers: { "x-version": 0 },
       }),
     );

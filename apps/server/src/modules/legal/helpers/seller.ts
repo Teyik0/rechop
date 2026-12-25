@@ -4,11 +4,11 @@ import { isLiveKey } from "@rechop/server/lib/stripe-key";
 import { desc, eq } from "drizzle-orm";
 
 import { orderTable, sellerTable } from "../../../../drizzle/schema";
-import { currentText } from "../../legal-texts/helpers/queries";
 import type { languageCode } from "../../locales/model";
 import { DEMO_SIREN, MISSING_TO_SELL } from "../constants";
 import { StoreNotReady } from "../errors";
-import type * as SellerModel from "../model";
+import type * as LegalModel from "../model";
+import { currentText } from "./texts";
 
 const shown = {
   id: sellerTable.id,
@@ -69,7 +69,7 @@ export async function readyToSell(tx: Tx, locale: languageCode) {
 
 export async function addSeller(
   tx: Pick<Tx, "insert">,
-  seller: SellerModel.putBody,
+  seller: LegalModel.sellerBody,
   version: number,
 ) {
   const [added] = await tx

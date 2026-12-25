@@ -5,12 +5,12 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { authIssuer, mcpResourceUrl } from "@rechop/server/lib/env";
 import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
+import { legalRouter } from "@rechop/server/modules/legal";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { platformRouter } from "@rechop/server/modules/platform";
 import { productsRouter } from "@rechop/server/modules/products";
-import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
 import { auth } from "@rechop/server/plugins/auth.plugin";
@@ -45,7 +45,7 @@ const app = aiRouter(
     .use(storeRouter)
     .use(ordersRouter)
     .use(cartRouter)
-    .use(sellerRouter),
+    .use(legalRouter),
 );
 
 const stripe = await mockStripe();

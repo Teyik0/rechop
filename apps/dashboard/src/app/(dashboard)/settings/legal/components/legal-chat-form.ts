@@ -1,4 +1,4 @@
-import * as SellerModel from "@rechop/server/modules/seller/model";
+import * as LegalModel from "@rechop/server/modules/legal/model";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
@@ -6,10 +6,10 @@ const closed = { additionalProperties: false };
 
 const legalForm = t.Object(
   {
-    ...SellerModel.identity.properties,
-    siren: SellerModel.siren,
-    address: t.Partial(SellerModel.address, closed),
-    mediator: t.Partial(SellerModel.mediator, closed),
+    ...LegalModel.identity.properties,
+    siren: LegalModel.siren,
+    address: t.Partial(LegalModel.address, closed),
+    mediator: t.Partial(LegalModel.mediator, closed),
   },
   closed,
 );

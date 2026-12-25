@@ -5,7 +5,8 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
 import type * as CartModel from "@rechop/server/modules/carts/model";
-import { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal-texts/constants";
+import { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal/constants";
+import type * as LegalModel from "@rechop/server/modules/legal/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
@@ -15,7 +16,6 @@ import {
   refreshPerUnit,
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import type * as SellerModel from "@rechop/server/modules/seller/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
@@ -380,8 +380,8 @@ export const termsIdOf = async (
   storeId: string,
   locale: languageCode = LOCALE,
 ) => {
-  const { sellerRouter } = await import("@rechop/server/modules/seller");
-  const { data } = await treaty(sellerRouter)
+  const { legalRouter } = await import("@rechop/server/modules/legal");
+  const { data } = await treaty(legalRouter)
     .stores({ storeId })
     .legal.get({ query: { locale } });
   return data?.terms?.id ?? Bun.randomUUIDv7();
@@ -2044,7 +2044,7 @@ export const refundEvent = async (
   });
 };
 
-export const business: SellerModel.putBody = {
+export const business: LegalModel.sellerBody = {
   legalName: "Maison Test",
   legalForm: "SAS",
   shareCapital: 1000,
@@ -2064,9 +2064,8 @@ export const publishTexts = async (
   cookie: string,
   locale: languageCode = LOCALE,
 ) => {
-  const { legalTextsRouter } =
-    await import("@rechop/server/modules/legal-texts");
-  const api = treaty(legalTextsRouter, { headers: { cookie } });
+  const { legalRouter } = await import("@rechop/server/modules/legal");
+  const api = treaty(legalRouter, { headers: { cookie } });
   for (const kind of LEGAL_TEXT_KINDS) {
     // biome-ignore lint/performance/noAwaitInLoops: Each text is published alone, as an owner does.
     const { error } = await api["legal-texts"].post(
@@ -2080,15 +2079,15 @@ export const publishTexts = async (
 export const openPayments = async (
   testDb: TestDatabase,
   { cookie, organizationId }: { cookie: string; organizationId: string },
-  seller: SellerModel.putBody | null = business,
+  seller: LegalModel.sellerBody | null = business,
 ) => {
   const { paymentRouter } = await import("@rechop/server/modules/payments");
   const api = treaty(paymentRouter, { headers: { cookie } });
   const { error } = await api["payment-account"].link.post({ country: "FR" });
   expect(error).toBeNull();
   if (seller) {
-    const { sellerRouter } = await import("@rechop/server/modules/seller");
-    const identified = await treaty(sellerRouter, {
+    const { legalRouter } = await import("@rechop/server/modules/legal");
+    const identified = await treaty(legalRouter, {
       headers: { cookie },
     }).seller.put(seller, { headers: { "x-version": 0 } });
     expect(identified.error).toBeNull();

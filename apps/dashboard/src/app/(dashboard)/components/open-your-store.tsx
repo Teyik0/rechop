@@ -1,4 +1,4 @@
-import type * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
+import type * as LegalModel from "@rechop/server/modules/legal/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { Link } from "@teyik0/furin/link";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
@@ -14,7 +14,7 @@ export interface setupState {
   delivers: boolean;
   hasProduct: boolean;
   identified: boolean;
-  missingTexts: LegalTextModel.listResult["missing"];
+  missingTexts: LegalModel.listResult["missing"];
   paid: boolean;
   priced: boolean;
 }

@@ -3,14 +3,14 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { deployment } from "@rechop/server/lib/env";
 import { cartRouter } from "@rechop/server/modules/carts";
+import { legalRouter } from "@rechop/server/modules/legal";
+import { DEMO_SIREN } from "@rechop/server/modules/legal/constants";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { STALE_BATCH } from "@rechop/server/modules/orders/constants";
 import {
   rereadPayments,
   sweepOrders,
 } from "@rechop/server/modules/orders/sweep";
-import { sellerRouter } from "@rechop/server/modules/seller";
-import { DEMO_SIREN } from "@rechop/server/modules/seller/constants";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { eq, inArray } from "drizzle-orm";
 
@@ -253,7 +253,7 @@ describe("Order sweep", () => {
         const { organizationId, variantId } = merchant;
         const headers = { cookie: merchant.cookie };
         if (sells.by) {
-          const { error } = await treaty(sellerRouter, { headers }).seller.put(
+          const { error } = await treaty(legalRouter, { headers }).seller.put(
             { ...business, email: "ventes#uk+a@boutique.example" },
             { headers: { "x-version": 0 } },
           );

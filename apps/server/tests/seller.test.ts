@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { legalRouter } from "@rechop/server/modules/legal";
+import type * as LegalModel from "@rechop/server/modules/legal/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
-import { sellerRouter } from "@rechop/server/modules/seller";
-import type * as SellerModel from "@rechop/server/modules/seller/model";
 
 import { spiceWorldStoreId, testDb } from "./setup";
 import {
@@ -20,7 +20,7 @@ const FIRST = { headers: { "x-version": 0 } };
 const VAT_NUMBER = `FR44${business.siren}`;
 const charging = { ...business, vatExempt: false, vatNumber: VAT_NUMBER };
 
-const as = (cookie: string) => treaty(sellerRouter, { headers: { cookie } });
+const as = (cookie: string) => treaty(legalRouter, { headers: { cookie } });
 
 const merchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);
@@ -123,7 +123,7 @@ describe.concurrent("Legal identity", () => {
     expect((await owner.seller.get()).data?.legalName).toBe(business.legalName);
   });
 
-  test.each<[string, Partial<SellerModel.putBody>, string]>([
+  test.each<[string, Partial<LegalModel.sellerBody>, string]>([
     ["a mistyped SIREN", { siren: "732829321" }, "does not exist"],
     ["the SIREN of the demo", { siren: "000000000" }, "does not exist"],
     ["a SIREN with spaces", { siren: "732 829 320" }, "without spaces"],
@@ -173,7 +173,7 @@ describe.concurrent("Legal identity", () => {
 
 describe.concurrent("Public legal notice", () => {
   const legalOf = async (storeId: string, locale: languageCode = LOCALE) =>
-    await treaty(sellerRouter)
+    await treaty(legalRouter)
       .stores({ storeId })
       .legal.get({ query: { locale } });
 

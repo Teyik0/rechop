@@ -1,5 +1,7 @@
-import type { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal-texts/constants";
-import type { LEGAL_FORMS } from "@rechop/server/modules/seller/constants";
+import type {
+  LEGAL_FORMS,
+  LEGAL_TEXT_KINDS,
+} from "@rechop/server/modules/legal/constants";
 
 export const FORM_LABELS: Record<(typeof LEGAL_FORMS)[number], string> = {
   EI: "Sole trader (EI, micro-entreprise)",
