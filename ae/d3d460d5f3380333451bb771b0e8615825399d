@@ -1,0 +1,65 @@
+apps/server/src/modules/platform/errors.ts
+  s_fc6c88ad3ac7f7::t_67619b0c36d805 13-28
+apps/server/src/modules/platform/helpers/user-access.ts
+  s_fc6c88ad3ac7f7::t_67619b0c36d805 1-2,4-48,52-71,73-87,91-104,106-120
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 3,105
+  s_fc6c88ad3ac7f7::t_49c0f637bc2d88 49-51
+  s_fc6c88ad3ac7f7::t_e5f93529f6cd82 72,88-90
+apps/server/tests/mcp/shop.test.ts
+  s_fc6c88ad3ac7f7::t_98c335755d4503 11,34,230-244,801-805,815-819,879-951
+  s_fc6c88ad3ac7f7::t_83cf37c19c1108 109-114,138-140,153-157,176
+  s_fc6c88ad3ac7f7::t_832c20e420a483 952
+apps/server/src/modules/platform/helpers/users.ts
+  s_fc6c88ad3ac7f7::t_67619b0c36d805 1,16-18,67-68,77-78
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 69-76
+apps/server/src/plugins/auth.plugin.tsx
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 248-250,693-694
+apps/dashboard/src/app/platform/users/[id]/page.tsx
+  s_fc6c88ad3ac7f7::t_959331c7997e3e 6,33
+apps/server/src/modules/platform/service.ts
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 9-16,64-92
+apps/server/tests/platform-user-actions.test.ts
+  s_fc6c88ad3ac7f7::t_5a1ad9ce8daf13 383-387
+  s_fc6c88ad3ac7f7::t_98c335755d4503 50,351,365
+  s_fc6c88ad3ac7f7::t_49c0f637bc2d88 13,258-260,286-288,298-300,340-342,388-392,437-460
+  s_fc6c88ad3ac7f7::t_7d5b4b1e34db98 1-12,14-49,51-109,112-146,155-184,186-204,206-224,226-257,261-282,284-285,289-292,294-297,301-339,343-350,352-364,366-371,373-382,393-426,429-436,461
+  s_fc6c88ad3ac7f7::t_d69faa8bf16eb1 147-154,205,427-428
+  s_fc6c88ad3ac7f7::t_e5f93529f6cd82 110-111,185,225,283,293,372
+apps/server/src/modules/platform/constants.ts
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 13-14
+apps/server/src/modules/organizations/helpers/sign-ins.ts
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 46-51,56-60
+apps/server/src/modules/platform/helpers/two-factor-notice.tsx
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 1-32
+apps/dashboard/src/app/platform/users/components/action-dialog.tsx
+  s_fc6c88ad3ac7f7::t_959331c7997e3e 1-109
+apps/dashboard/src/app/platform/users/components/user-actions.tsx
+  s_fc6c88ad3ac7f7::t_959331c7997e3e 1-209
+apps/server/src/modules/platform/model.ts
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 7,103,105,108,118-119
+  s_fc6c88ad3ac7f7::t_959331c7997e3e 111
+  s_fc6c88ad3ac7f7::t_67619b0c36d805 97-99,104,106-107,109-110,112-117
+  s_fc6c88ad3ac7f7::t_114988f104d88f 120
+apps/server/src/modules/platform/index.ts
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 55-108
+AGENTS.md
+  s_fc6c88ad3ac7f7::t_49c0f637bc2d88 45
+packages/emails/src/two-factor-reset.tsx
+  s_fc6c88ad3ac7f7::t_34d24227f16ee1 1-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aed3d460d5f3380333451bb771b0e8615825399d",
+  "prompts": {},
+  "sessions": {
+    "s_fc6c88ad3ac7f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "624e512f-fc05-4137-ab4d-7887983f9939",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
