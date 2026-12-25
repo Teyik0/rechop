@@ -1,0 +1,95 @@
+apps/dashboard/tests/payment-form.eval.ts
+  s_de8e6827aad264::t_1864631c49c175 36-58
+  s_de8e6827aad264::t_36c71c8bcfa097 1-31,33-35,59-76
+  s_de8e6827aad264::t_2c8348c051f2b5 32
+apps/server/src/modules/payments/constants.ts
+  s_de8e6827aad264::t_89cb2cd7a4aa8f 9-10
+  s_de8e6827aad264::t_59a0e019c66656 11-14
+apps/server/src/modules/mcp/instructions.ts
+  s_de8e6827aad264::t_40cd2806c4c781 20
+apps/server/src/modules/payments/model.ts
+  s_de8e6827aad264::t_40cd2806c4c781 9
+apps/server/src/modules/payments/service.ts
+  s_de8e6827aad264::t_89cb2cd7a4aa8f 13,38-42,49-54,64-65,69,74,77,86
+apps/server/src/modules/orders/service.ts
+  s_de8e6827aad264::t_59a0e019c66656 345,440
+  s_de8e6827aad264::t_73f5caafbbc838 484-485
+apps/server/src/modules/orders/sweep.ts
+  s_de8e6827aad264::t_59a0e019c66656 10-11,49-50,60-70,72
+  s_de8e6827aad264::t_5b59141adf85bb 71,73-74
+apps/server/src/modules/orders/helpers/queries.ts
+  s_de8e6827aad264::t_59a0e019c66656 66,128,156,169
+apps/server/drizzle/20261225170606_payment_account_replaced/migration.sql
+  s_de8e6827aad264::t_4f5b6e50bb8202 1-70
+apps/server/tests/utils/helper.ts
+  s_de8e6827aad264::t_de742e2990b211 1339,2039,2059
+.github/workflows/preview.yaml
+  s_de8e6827aad264::t_59a0e019c66656 173
+apps/server/src/modules/payments/helpers/stripe.ts
+  s_de8e6827aad264::t_89cb2cd7a4aa8f 30,34,54,56
+apps/server/load/seed.data.ts
+  s_de8e6827aad264::t_7b2efa03f9fa7d 707-712
+  s_de8e6827aad264::t_a57d3e9ad0817a 13
+  s_de8e6827aad264::t_59a0e019c66656 686
+apps/dashboard/src/app/(dashboard)/settings/components/payment-account-card.tsx
+  s_de8e6827aad264::t_73f5caafbbc838 101-117,149
+  s_de8e6827aad264::t_40cd2806c4c781 3,19-24,26,28,34,40-70,72-73,75-99
+  s_de8e6827aad264::t_36c71c8bcfa097 71,74
+  s_de8e6827aad264::t_86e507d0eeb58b 100
+apps/server/src/modules/payments/helpers/account.ts
+  s_de8e6827aad264::t_1f286980b4689e 37
+  s_de8e6827aad264::t_59a0e019c66656 25
+  s_de8e6827aad264::t_89cb2cd7a4aa8f 3,6-7,23-24,26,31,33-36,38-43,46-50,53-67,74,76,78-81,97,100-108,137-143,145-147,149-150,152-154
+apps/server/tests/payments.test.ts
+  s_de8e6827aad264::t_de742e2990b211 15-21,48,126-133,135-136,313-340,506,587,650-729,731-762,766-956,958
+  s_de8e6827aad264::t_1f286980b4689e 730,763-765
+  s_de8e6827aad264::t_5112a7a5301e62 957
+lint/derived-data-writers.grit
+  s_de8e6827aad264::t_59a0e019c66656 177
+apps/dashboard/src/app/(dashboard)/settings/components/payment-chat-form.ts
+  s_de8e6827aad264::t_40cd2806c4c781 1-13
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_de8e6827aad264::t_40cd2806c4c781 39,45
+apps/server/tests/orders/sweep.test.ts
+  s_de8e6827aad264::t_40cd2806c4c781 40,706-744
+  s_de8e6827aad264::t_1a0822cb5e42ed 745-746
+apps/server/tests/platform.test.ts
+  s_de8e6827aad264::t_40cd2806c4c781 280-302
+apps/server/src/modules/orders/helpers/holds.ts
+  s_de8e6827aad264::t_59a0e019c66656 133,136-139,144,150-152
+apps/server/src/modules/payments/index.ts
+  s_de8e6827aad264::t_40cd2806c4c781 42
+AGENTS.md
+  s_de8e6827aad264::t_09249ce7f16b6f 21,34
+apps/server/drizzle/20261225170606_payment_account_replaced/snapshot.json
+  s_de8e6827aad264::t_4f5b6e50bb8202 1-192
+apps/server/drizzle/schema.ts
+  s_de8e6827aad264::t_89cb2cd7a4aa8f 436,442-448
+apps/server/tests/utils/stores.ts
+  s_de8e6827aad264::t_1864631c49c175 3
+  s_de8e6827aad264::t_0c22a42637201e 8
+  s_de8e6827aad264::t_88571beea31d1e 104-107,111-116
+  s_de8e6827aad264::t_2c8348c051f2b5 92,102
+apps/server/src/modules/orders/model.ts
+  s_de8e6827aad264::t_59a0e019c66656 507-510,597
+infra/README.md
+  s_de8e6827aad264::t_09249ce7f16b6f 138
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_de8e6827aad264::t_59a0e019c66656 246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41d2da2348c13989f47f80d54f3c30a136d4a44c",
+  "prompts": {},
+  "sessions": {
+    "s_de8e6827aad264": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e165972c-ac71-43d3-9641-3f0f8eaa4852",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
