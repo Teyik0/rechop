@@ -88,7 +88,7 @@ export type shippingRate = UnwrapSchema<typeof shippingRate>;
 const shipping = t.Array(shippingRate, {
   maxItems: COUNTRIES.length,
   description:
-    "The countries the store ships to, each with its flat rate per order, whatever the number of parcels, and its longest delivery time. Empty: the store ships nowhere, so it sells nothing.",
+    "The countries the store ships to, each with its flat rate per order, whatever the number of parcels, and its longest delivery time. Empty: the store ships nowhere, so it sells only to customers who collect their order.",
 });
 
 const repeatedCountry = (countries: country[]) => {
