@@ -317,6 +317,8 @@ describe.concurrent("Pickup at a location", () => {
     const [confirmed] = emailsOf("order-confirmed", order.id);
     expect(confirmed?.html).toContain("8 rue Mercière");
     expect(confirmed?.html).toContain("24");
+    expect(confirmed?.html).toContain("Gratuit");
+    expect(confirmed?.html).not.toContain("Offerte");
 
     const early = await advance(order, parcel.id, { status: "DELIVERED" });
     expect(early.error).toMatchObject({

@@ -55,6 +55,7 @@ const TEXTS = {
       `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order}. Elle sera prête sous ${hours} h : attendez notre e-mail avant de venir la chercher.`,
     pickup: "Lieu de retrait",
     pickupPrice: "Retrait",
+    pickupFree: "Gratuit",
     items: "Votre commande",
     subtotal: "Sous-total",
     discount: "Remise",
@@ -86,6 +87,7 @@ const TEXTS = {
       `Thank you for your order! We have received your payment for order #${order}. It will be ready within ${hours} h: wait for our email before you come to collect it.`,
     pickup: "Pickup location",
     pickupPrice: "Pickup",
+    pickupFree: "Free",
     items: "Your order",
     subtotal: "Subtotal",
     discount: "Discount",
@@ -160,6 +162,8 @@ function OrderConfirmed({
     style: "currency",
   });
   const price = (cents: number) => money.format(cents / 100);
+  const shippingPrice =
+    amounts.shipping > 0 ? price(amounts.shipping) : texts.free;
   return (
     <Layout brand={brand} preview={confirmedSubject({ brand, order })}>
       <Text className={paragraph}>
@@ -182,7 +186,7 @@ function OrderConfirmed({
       )}
       <Line
         label={pickup ? texts.pickupPrice : texts.shipping}
-        value={amounts.shipping > 0 ? price(amounts.shipping) : texts.free}
+        value={pickup ? texts.pickupFree : shippingPrice}
       />
       {amounts.tax > 0 && <Line label={texts.tax} value={price(amounts.tax)} />}
       <Row>
