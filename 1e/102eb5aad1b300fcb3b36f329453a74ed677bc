@@ -1,0 +1,37 @@
+apps/dashboard/src/app/(dashboard)/orders/query.ts
+  s_c169e335add730::t_dbf0027417bb4f 56
+apps/server/load/merchants.ts
+  s_c169e335add730::t_dabdd17e71b1a2 319
+apps/server/src/modules/carts/helpers/queries.ts
+  s_c169e335add730::t_b62f2a01f55e44 68,322
+apps/server/src/modules/orders/helpers/cart.ts
+  s_c169e335add730::t_36e053c94cc4e1 65
+apps/server/src/modules/stores/helpers/shipping.ts
+  s_c169e335add730::t_165d625ad8a766 20,89
+apps/server/src/plugins/validation.plugin.ts
+  s_c169e335add730::t_092769972d8330 28
+apps/server/tests/orders/pickup.test.ts
+  s_c169e335add730::t_2b817926735c46 223,226-229,242-249,454-461
+apps/storefront/messages/en/cart.json
+  s_c169e335add730::t_3bedad4e8dd6b5 144
+apps/storefront/messages/fr/cart.json
+  s_c169e335add730::t_a4343786c2043d 131
+apps/storefront/src/app/checkout/components/checkout.tsx
+  s_c169e335add730::t_73bb6e5f9e35e9 122-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e102eb5aad1b300fcb3b36f329453a74ed677bc",
+  "prompts": {},
+  "sessions": {
+    "s_c169e335add730": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cb43bf0a-fe43-412a-ad29-8aa248778d24",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
