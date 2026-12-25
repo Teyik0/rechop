@@ -716,6 +716,11 @@ interface Ban {
 export const isActive = (user: Ban) =>
   !(user.banned && (!user.banExpires || user.banExpires > new Date()));
 
+const isPlatformAdmin = (user: Ban & Pick<User, "role" | "twoFactorEnabled">) =>
+  isActive(user) &&
+  user.twoFactorEnabled === true &&
+  (user.role ?? "").split(",").includes("admin");
+
 export const activeOrganizationOf = (session: object) =>
   "activeOrganizationId" in session &&
   typeof session.activeOrganizationId === "string"
@@ -865,6 +870,30 @@ export const betterAuthPlugin = new Elysia({
           set.headers["cache-control"] = "private, no-store";
         }
         return { organizationId, user };
+      },
+    }),
+    platform: (_: true) => ({
+      async derive({ log, request, problem, set }) {
+        set.headers["cache-control"] = "private, no-store";
+        const session = delegatedUsers.has(request)
+          ? null
+          : await auth.api.getSession({
+              headers: request.headers,
+              query: { disableCookieCache: true },
+            });
+        if (!session) {
+          return problem("Unauthorized");
+        }
+        const { user } = session;
+        log.set({ user: { id: user.id, role: user.role } });
+        if (!isPlatformAdmin(user)) {
+          return problem("Forbidden", {
+            code: "PLATFORM_ADMIN_REQUIRED",
+            detail:
+              "Only the Rechop team opens this, with two-factor authentication.",
+          });
+        }
+        return { user };
       },
     }),
     member: (entry: true | "session") => ({

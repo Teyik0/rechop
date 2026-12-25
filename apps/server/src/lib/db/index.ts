@@ -6,6 +6,8 @@ import type { HTTPError } from "elysia";
 
 import { relations } from "../../../drizzle/relations";
 import type { languageCode } from "../../modules/locales/model";
+import type { status } from "../../modules/payments/model";
+import type { sales } from "../../modules/platform/model";
 import type { currency } from "../../modules/price-lists/model";
 import { env } from "../env";
 import { instrument } from "./instrumentation";
@@ -105,6 +107,32 @@ export async function tenantsToSweep(resendHours: number) {
     sql`select * from tenants_to_sweep(make_interval(hours => ${resendHours}::int))`,
   );
   return rows.map(({ organizationId }) => organizationId);
+}
+
+export async function platformMerchants(
+  since: SQLWrapper,
+  organizationId: string | null = null,
+) {
+  return await db.execute<{
+    id: string;
+    name: string;
+    createdAt: Date;
+    ownerName: string | null;
+    ownerEmail: string | null;
+    stores: number;
+    hasProduct: boolean;
+    priced: boolean;
+    ships: boolean;
+    vatExempt: boolean;
+    siren: string | null;
+    hasSite: boolean;
+    paymentStatus: status | null;
+    paymentDueBy: Date | null;
+    stripeAccountId: string | null;
+    firstSaleAt: Date | null;
+    lastSaleAt: Date | null;
+    sales: sales;
+  }>(sql`select * from platform_merchants(${since}, ${organizationId}::text)`);
 }
 
 export async function hostStore(host: string) {

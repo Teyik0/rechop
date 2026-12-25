@@ -38,6 +38,7 @@ import {
   ReceiptTextIcon,
   ScaleIcon,
   SettingsIcon,
+  ShieldIcon,
   StoreIcon,
   SunIcon,
   TicketPercentIcon,
@@ -205,6 +206,12 @@ export function AppSidebar({
                     <SettingsIcon />
                     Settings
                   </DropdownMenuItem>
+                  {!locked && user.role?.split(",").includes("admin") ? (
+                    <DropdownMenuItem render={<Link to="/platform" />}>
+                      <ShieldIcon />
+                      Platform
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem
                     onClick={() =>
                       setTheme(theme === "dark" ? "light" : "dark")

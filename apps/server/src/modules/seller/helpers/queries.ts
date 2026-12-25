@@ -13,15 +13,16 @@ export const readSeller = async (tx: Tx) =>
     columns: { organizationId: false, createdAt: false, updatedAt: false },
   });
 
+export const isInvented = (siren: string | null | undefined) =>
+  siren === DEMO_SIREN && isLiveKey(env.STRIPE_SECRET_KEY);
+
 export async function missingToSell(
   tx: Tx,
 ): Promise<(typeof MISSING_TO_SELL)[number][]> {
   const seller = await tx.query.seller.findFirst({
     columns: { siren: true, vatExempt: true },
   });
-  const invented =
-    seller?.siren === DEMO_SIREN && isLiveKey(env.STRIPE_SECRET_KEY);
-  if (!seller || invented) {
+  if (!seller || isInvented(seller.siren)) {
     return ["SELLER"];
   }
   return seller.vatExempt ? [] : ["VAT"];
