@@ -36,10 +36,11 @@ const formSchema = (locale: Locale) =>
 
 type Picked = NonNullable<declareBody["items"]>;
 
-type Line = Pick<
-  shopperOrder["items"][number],
-  "id" | "productName" | "quantity" | "variantName"
->;
+interface Line {
+  id: string;
+  name: string;
+  quantity: number;
+}
 
 interface Sent extends declared {
   email: string;
@@ -59,9 +60,6 @@ interface Prefilled {
 
 const linesOf = (orders: Prefilled["orders"], orderNumber: string) =>
   orders.find(({ number }) => String(number) === orderNumber)?.items ?? [];
-
-const nameOf = ({ productName, variantName }: Line) =>
-  variantName ? `${productName} · ${variantName}` : productName;
 
 const FAILURE: Partial<Record<string, () => string>> = {
   WITHDRAWAL_LIMIT_REACHED: m.withdrawal_limited,
@@ -133,7 +131,7 @@ function WithdrawalForm({
         ...data,
         items: picked.flatMap(({ orderItemId, quantity }) =>
           lines.flatMap((line) =>
-            line.id === orderItemId ? [`${quantity} × ${nameOf(line)}`] : [],
+            line.id === orderItemId ? [`${quantity} × ${line.name}`] : [],
           ),
         ),
       });
@@ -322,7 +320,7 @@ function ItemsPicker({
           </option>
           {left.map((line) => (
             <option key={line.id} value={line.id}>
-              {nameOf(line)}
+              {line.name}
             </option>
           ))}
         </select>
@@ -334,11 +332,9 @@ function ItemsPicker({
               className="border-line flex items-center gap-4 border-t py-3 last:border-b"
               key={line.id}
             >
-              <span className="min-w-0 flex-1 wrap-anywhere">
-                {nameOf(line)}
-              </span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{line.name}</span>
               <select
-                aria-label={m.withdrawal_items_quantity({ item: nameOf(line) })}
+                aria-label={m.withdrawal_items_quantity({ item: line.name })}
                 className={`${input} focus-visible:border-ink outline-none`}
                 onChange={({ target: { value } }) =>
                   onChange(
@@ -365,7 +361,7 @@ function ItemsPicker({
               </select>
               <button
                 aria-label={m.withdrawal_items_remove_one({
-                  item: nameOf(line),
+                  item: line.name,
                 })}
                 className={textLink}
                 onClick={() => {

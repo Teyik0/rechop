@@ -25,7 +25,7 @@ export const declareBody = t.ObjectClosed({
   items: t.Optional(
     t.Array(withdrawnItem, {
       minItems: 1,
-      maxItems: MAX_CHECKOUT_ITEMS,
+      maxItems: MAX_CHECKOUT_ITEMS * 2,
       description:
         "The lines of the order the customer withdraws from. Without it, or with every line in full, the whole order.",
     }),

@@ -4,14 +4,19 @@ import type { Brand } from "./_components/brand";
 import { brandedSubject } from "./_components/brand";
 import { Layout, paragraph, title } from "./_components/layout";
 
+interface Line {
+  productName: string;
+  quantity: number;
+  variantName: string | null;
+}
+
 interface WithdrawalReceivedProps {
   brand: Brand;
   email: string;
   items: {
+    line: Line & { children: Line[]; giftOf: string | null };
     orderItemId: string;
-    productName: string;
     quantity: number;
-    variantName: string | null;
   }[];
   name: string;
   order: number;
@@ -20,6 +25,9 @@ interface WithdrawalReceivedProps {
 
 const LINKED = /[:/@：／＠](?=\S)|[.．。｡](?=\p{L})/gu;
 const unlinked = (text: string) => text.replace(LINKED, "$& ");
+
+const nameOf = ({ productName, variantName }: Line) =>
+  variantName ? `${productName} · ${variantName}` : productName;
 
 const submitted = (receivedAt: Date, language: Brand["language"]) =>
   receivedAt.toLocaleString(language === "fr" ? "fr-FR" : "en-GB", {
@@ -39,6 +47,7 @@ const TEXTS = {
     name: "Nom :",
     items: "Objet de la rétractation :",
     whole: "toute la commande",
+    gift: "offert",
     keep: "Gardez cet email : il prouve que vous avez envoyé votre rétractation, et quand.",
     sendBack:
       "Le vendeur vérifie si vous pouvez vous rétracter de cet achat. Si oui, et si vous avez déjà reçu les articles, renvoyez-les au plus tard 14 jours après cette déclaration, sauf s'il propose de venir les chercher. Demandez-lui l'adresse de retour, et que faire si le colis est encore en route.",
@@ -55,6 +64,7 @@ const TEXTS = {
     name: "Name:",
     items: "What you withdraw from:",
     whole: "the whole order",
+    gift: "gift",
     keep: "Keep this email: it proves that you sent your withdrawal, and when.",
     sendBack:
       "The seller checks whether you can withdraw from this purchase. If so, and if you already received the items, send them back within 14 days of this withdrawal, unless the seller offers to collect them. Ask them for the return address, and what to do if the parcel is still on its way.",
@@ -84,10 +94,12 @@ function WithdrawalReceived({
     [
       texts.items,
       items
-        .map(
-          ({ productName, quantity, variantName }) =>
-            `${quantity} × ${productName}${variantName ? ` · ${variantName}` : ""}`,
-        )
+        .map(({ line, quantity }) => {
+          const contents = line.children.map(
+            (child) => `${child.quantity / line.quantity} × ${nameOf(child)}`,
+          );
+          return `${quantity} × ${nameOf(line)}${contents.length ? ` (${contents.join(", ")})` : ""}${line.giftOf ? ` · ${texts.gift}` : ""}`;
+        })
         .join("\n") || texts.whole,
     ],
   ];
@@ -118,10 +130,22 @@ WithdrawalReceived.PreviewProps = {
   email: "camille@example.com",
   items: [
     {
+      line: {
+        children: [
+          {
+            productName: "Poivre de Kampot",
+            quantity: 2,
+            variantName: "100 g",
+          },
+          { productName: "Fleur de sel", quantity: 4, variantName: null },
+        ],
+        giftOf: null,
+        productName: "Coffret Découverte",
+        quantity: 2,
+        variantName: null,
+      },
       orderItemId: "1",
-      productName: "Poivre de Kampot",
-      quantity: 2,
-      variantName: "100 g",
+      quantity: 1,
     },
   ],
   name: "Camille Durand",

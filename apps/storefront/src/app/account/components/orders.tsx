@@ -8,6 +8,7 @@ import { useActionState, useState } from "react";
 
 import { api } from "../../../lib/api";
 import { formatDate, formatPrice } from "../../../lib/format";
+import { contentsOf } from "../../../lib/order-line";
 import { ghost, shot, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { Failure } from "./row";
@@ -242,15 +243,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
                 {item.children.length ? (
                   <span className="text-mute block text-[13px]">
                     {m.account_order_contents({
-                      items: item.children
-                        .map(({ productName, quantity, variantName }) => {
-                          const perPack = quantity / item.quantity;
-                          const name = variantName
-                            ? `${productName} ${variantName}`
-                            : productName;
-                          return perPack > 1 ? `${name} ×${perPack}` : name;
-                        })
-                        .join(", "),
+                      items: contentsOf(item),
                     })}
                   </span>
                 ) : null}

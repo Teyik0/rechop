@@ -305,6 +305,13 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.withdrawalItem.withdrawalId,
     }),
   },
+  withdrawalItem: {
+    line: r.one.orderItem({
+      from: r.withdrawalItem.orderItemId,
+      to: r.orderItem.id,
+      optional: false,
+    }),
+  },
   orderItem: {
     order: r.one.order({
       from: r.orderItem.orderId,

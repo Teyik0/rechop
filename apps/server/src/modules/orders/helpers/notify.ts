@@ -1,15 +1,13 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
   fulfillmentTable,
-  orderItemTable,
   orderTable,
   storeTable,
-  withdrawalItemTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
 import { readHours } from "../../locations/helpers/pickup";
@@ -158,20 +156,31 @@ export async function notifyWithdrawn(
         if (!withdrawal) {
           return;
         }
-        const items = await tx
-          .select({
-            orderItemId: withdrawalItemTable.orderItemId,
-            productName: orderItemTable.productName,
-            variantName: orderItemTable.variantName,
-            quantity: withdrawalItemTable.quantity,
-          })
-          .from(withdrawalItemTable)
-          .innerJoin(
-            orderItemTable,
-            eq(orderItemTable.id, withdrawalItemTable.orderItemId),
-          )
-          .where(eq(withdrawalItemTable.withdrawalId, id))
-          .orderBy(asc(orderItemTable.id));
+        const items = await tx.query.withdrawalItem.findMany({
+          columns: { orderItemId: true, quantity: true },
+          where: { withdrawalId: id },
+          orderBy: { orderItemId: "asc" },
+          with: {
+            line: {
+              columns: {
+                giftOf: true,
+                productName: true,
+                quantity: true,
+                variantName: true,
+              },
+              with: {
+                children: {
+                  columns: {
+                    productName: true,
+                    quantity: true,
+                    variantName: true,
+                  },
+                  orderBy: { id: "asc" },
+                },
+              },
+            },
+          },
+        });
         const from = await senderOf(tx, withdrawal.storeId);
         return from && { from, withdrawal: { ...withdrawal, items } };
       },

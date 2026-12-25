@@ -77,7 +77,10 @@ const paidOrderOf = (
   }: { email: string; orderNumber: number; storeId: string },
 ) =>
   tx
-    .select({ id: orderTable.id })
+    .select({
+      id: orderTable.id,
+      emailLock: sql`pg_advisory_xact_lock(hashtextextended(${email}, 0))::text`,
+    })
     .from(orderTable)
     .where(
       and(
@@ -140,9 +143,7 @@ export async function recordWithdrawal(
     ...typed
   }: WithdrawalModel.declareBody & { locale: languageCode; storeId: string },
 ) {
-  const [order] = await paidOrderOf(tx, { email, orderNumber, storeId }).for(
-    "no key update",
-  );
+  const [order] = await paidOrderOf(tx, { email, orderNumber, storeId });
   if (!order) {
     return new WithdrawalOrderNotFound();
   }

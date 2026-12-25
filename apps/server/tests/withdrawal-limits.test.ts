@@ -84,6 +84,22 @@ describe.concurrent("Withdrawal limits", () => {
     ).toHaveLength(5);
   });
 
+  test("withdrawals sent at once from several orders share the 5 receipts of their email", async () => {
+    const userId = await createTestUser(testDb);
+    const placed = await Promise.all(
+      Array.from({ length: 8 }, () => createTestOrder(testDb, userId, "PAID")),
+    );
+    const answers = await Promise.all(
+      placed.map(({ buyerEmail, number }) =>
+        declareFrom(anyIp(), { email: buyerEmail, orderNumber: number }),
+      ),
+    );
+    expect(answers.map(({ data }) => data?.receipt).toSorted()).toEqual([
+      ...Array.from({ length: 3 }, () => "HELD" as const),
+      ...Array.from({ length: 5 }, () => "SENDING" as const),
+    ]);
+  });
+
   test("one address of the network makes 10 tries an hour, refused ones included", async () => {
     const ip = anyIp();
     expect(await flood(() => ip)).toEqual([

@@ -6,6 +6,7 @@ import { t } from "elysia";
 
 import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
+import { lineName } from "../../lib/order-line";
 import { m } from "../../paraglide/messages";
 import { Withdrawal } from "./components/withdrawal";
 
@@ -52,11 +53,10 @@ export const route = defineRoute("/withdrawal/")
         .filter(({ withdrawable }) => withdrawable)
         .map(({ createdAt, items, number, withdrawnAt }) => ({
           createdAt,
-          items: items.map(({ id, productName, quantity, variantName }) => ({
-            id,
-            productName,
-            quantity,
-            variantName,
+          items: items.map((line) => ({
+            id: line.id,
+            name: lineName(line),
+            quantity: line.quantity,
           })),
           number,
           withdrawnAt,

@@ -98,10 +98,30 @@ export function OrderWithdrawals({
                 {lines.length ? (
                   <ul className="flex flex-col gap-1 wrap-anywhere">
                     {lines.map(
-                      ({ id: line, productName, variantName, withdrawn }) => (
+                      ({
+                        children,
+                        giftOf,
+                        id: line,
+                        productName,
+                        quantity,
+                        variantName,
+                        withdrawn,
+                      }) => (
                         <li key={line}>
                           {withdrawn} × {productName}
                           {variantName ? ` · ${variantName}` : ""}
+                          {giftOf ? " · Gift" : ""}
+                          {children.length ? (
+                            <span className="text-muted-foreground block text-xs">
+                              In this pack:{" "}
+                              {children
+                                .map(
+                                  (child) =>
+                                    `${child.quantity / quantity} × ${child.productName}${child.variantName ? ` · ${child.variantName}` : ""}`,
+                                )
+                                .join(", ")}
+                            </span>
+                          ) : null}
                         </li>
                       ),
                     )}

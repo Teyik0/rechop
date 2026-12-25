@@ -14,6 +14,7 @@ import { deployment } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { sweepOrders } from "@rechop/server/modules/orders/sweep";
+import { productsRouter } from "@rechop/server/modules/products";
 import { withdrawalRouter } from "@rechop/server/modules/withdrawals";
 import { loggerPlugin } from "@rechop/server/plugins/logger.plugin";
 import { eq } from "drizzle-orm";
@@ -26,7 +27,7 @@ import {
   userTable,
   withdrawalTable,
 } from "../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "./setup";
+import { priced, spiceWorldStoreId, testDb } from "./setup";
 import { sentEmails, unreachable } from "./utils/auth-services";
 import { foreignProduct } from "./utils/foreign";
 import {
@@ -38,18 +39,24 @@ import {
   createTestVariant,
   delivery,
   expectDefined,
+  file,
   LOCALE,
   mockStripe,
+  mockUtapi,
+  named,
   payOrder,
   randomLowerString,
   refundEvent,
   shopOrigin,
   shopperAt,
+  translated,
   waitFor,
 } from "./utils/helper";
 import { serveDomains, serveLocales } from "./utils/stores";
 
 const DAY = 86_400_000;
+const cumin = `${import.meta.dir}/public/cumin.webp`;
+await mockUtapi();
 const logged: Record<string, unknown>[] = [];
 
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -99,40 +106,35 @@ const paidOrder = async () => {
   return { cookie, email, order, userId };
 };
 
-const mixedOrder = async () => {
+const paidFor = async (items: { quantity: number; variantId: string }[]) => {
   const { cookie, email, userId } = await createSession(testDb, "customer");
   const shopper = await shopperAt(
     { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
     spiceWorldStoreId,
   );
+  const { data, error } = await shopper.order({ items, delivery });
+  expect(error).toBeNull();
+  expectDefined(data);
+  await payOrder(data.order);
+  return { cookie, email, order: data.order, userId };
+};
+
+const mixedOrder = async () => {
   const [pepper, salt] = await Promise.all([
     createTestVariant(testDb, { stock: 5 }),
     createTestVariant(testDb, { stock: 5 }),
   ]);
-  const { data, error } = await shopper.order({
-    items: [
-      { variantId: pepper.id, quantity: 3 },
-      { variantId: salt.id, quantity: 1 },
-    ],
-    delivery,
-  });
-  expect(error).toBeNull();
-  expectDefined(data);
-  await payOrder(data.order);
-  const { items } = await read(data.order.id);
+  const placed = await paidFor([
+    { variantId: pepper.id, quantity: 3 },
+    { variantId: salt.id, quantity: 1 },
+  ]);
+  const { items } = await read(placed.order.id);
   const lineOf = (variantId: string) => {
     const line = items.find((one) => one.variantId === variantId);
     expectDefined(line);
     return line;
   };
-  return {
-    cookie,
-    email,
-    order: data.order,
-    pepper: lineOf(pepper.id),
-    salt: lineOf(salt.id),
-    userId,
-  };
+  return { ...placed, pepper: lineOf(pepper.id), salt: lineOf(salt.id) };
 };
 
 const merchantOrder = async () => {
@@ -282,6 +284,50 @@ describe.concurrent("Withdrawals", () => {
     expect(html).toContain(`2 × ${pepper.productName}`);
     expect(html).not.toContain(salt.productName);
     expect(html).not.toContain("toute la commande");
+  });
+
+  test("a pack is one line, and the receipt says what it holds", async () => {
+    const spice = await createTestVariant(testDb, { stock: 50 });
+    const { data: pack, error } = await treaty(productsRouter, {
+      headers,
+    }).products.post({
+      kind: "BUNDLE",
+      translations: translated(`pack ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [
+        {
+          prices: priced(1000),
+          names: named("tasting box"),
+          slots: [{ quantity: 3, options: [{ variantId: spice.id }] }],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    const [variant] = pack?.variants ?? [];
+    expectDefined(variant);
+    const { email, order } = await paidFor([
+      { variantId: variant.id, quantity: 2 },
+    ]);
+    const [line] = (await read(order.id)).items;
+    expectDefined(line);
+    const [content] = line.children;
+    expectDefined(content);
+    const inPack = await declare({
+      email,
+      items: [{ orderItemId: content.id, quantity: 1 }],
+      orderNumber: order.number,
+    });
+    expect(inPack.error?.value).toMatchObject({
+      code: "WITHDRAWAL_ITEM_NOT_FOUND",
+    });
+    await declare({
+      email,
+      items: [{ orderItemId: line.id, quantity: 1 }],
+      orderNumber: order.number,
+    });
+    const { html } = await receiptTo(email);
+    expect(html).toContain(`1 × ${line.productName} · tasting box (3 × `);
   });
 
   test("the same items in another order are one declaration, and every item in full is the whole order", async () => {
