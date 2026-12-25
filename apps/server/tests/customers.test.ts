@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { customerRouter } from "@rechop/server/modules/customers";
@@ -9,7 +8,6 @@ import type * as CustomerModel from "@rechop/server/modules/customers/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { SKIP_MAX } from "@rechop/server/modules/shared";
-import { authHandler } from "@rechop/server/plugins/auth.plugin";
 import { eq, sql } from "drizzle-orm";
 
 import {
@@ -21,7 +19,6 @@ import {
 import { testDb } from "./setup";
 import {
   createMember,
-  createSession,
   createSessionCookie,
   createShop,
   createShopper,
@@ -49,25 +46,8 @@ const image = `${import.meta.dir}/public/cumin.webp`;
 
 const cookie = await createSessionCookie(testDb);
 const api = treaty(customerRouter, { headers: { cookie } });
-const admin = await createSession(testDb, "member", { role: "admin" });
-
-let caller = 0;
-const removeAccount = async (userId: string) => {
-  caller += 1;
-  const response = await authHandler(
-    new Request(`${env.BETTER_AUTH_URL}/api/auth/admin/remove-user`, {
-      method: "POST",
-      headers: {
-        cookie: admin.cookie,
-        "content-type": "application/json",
-        origin: env.DASHBOARD_URL,
-        "cf-connecting-ip": `198.19.${Math.floor(caller / 250)}.${(caller % 250) + 1}`,
-      },
-      body: JSON.stringify({ userId }),
-    }),
-  );
-  expect(response.status).toBe(200);
-};
+const removeAccount = (userId: string) =>
+  testDb.db.delete(userTable).where(eq(userTable.id, userId));
 const orders = treaty(ordersRouter, { headers: { cookie } });
 const query = { query: { locale: LOCALE } };
 

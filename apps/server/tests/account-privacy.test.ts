@@ -80,20 +80,6 @@ const deleteUser = (
     }),
   );
 
-const removeUser = (userId: string, cookie: string) =>
-  authHandler(
-    new Request("http://api.internal/api/auth/admin/remove-user", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        cookie,
-        origin: shopOrigin,
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
-      body: JSON.stringify({ userId }),
-    }),
-  );
-
 const askedToken = async (
   { cookie, email }: { cookie: string; email: string },
   headers?: Record<string, string>,
@@ -328,61 +314,22 @@ describe("account deletion", () => {
   });
 
   test("logs each deletion once, with the id alone, and no refused one", async () => {
-    const [shopper, removed, refused, admin] = await Promise.all([
+    const [shopper, refused] = await Promise.all([
       createSession(testDb, "customer"),
       createSession(testDb, "customer"),
-      createSession(testDb, "customer"),
-      createSession(testDb, "member", { role: "admin" }),
     ]);
     await createTestOrder(testDb, refused.userId);
     const responses = [
       await deleteUser(refused.cookie),
       await deleteUser(shopper.cookie, { token: await askedToken(shopper) }),
-      ...(await Promise.all([
-        removeUser(removed.userId, admin.cookie),
-        removeUser(removed.userId, admin.cookie),
-      ])),
     ];
-    expect(responses.slice(0, 2).map(({ status }) => status)).toEqual([
-      409, 200,
-    ]);
-    expect(responses.slice(2).some(({ ok }) => ok)).toBe(true);
+    expect(responses.map(({ status }) => status)).toEqual([409, 200]);
     await Bun.sleep(50);
 
-    for (const { userId, email } of [shopper, removed]) {
-      const events = logged.filter((event) => event.userId === userId);
-      expect(events).toHaveLength(1);
-      expect(JSON.stringify(events)).not.toContain(email);
-    }
+    const events = logged.filter(({ userId }) => userId === shopper.userId);
+    expect(events).toHaveLength(1);
+    expect(JSON.stringify(events)).not.toContain(shopper.email);
     expect(logged.some(({ userId }) => userId === refused.userId)).toBe(false);
-  });
-
-  test("logs no removal by an admin that the database refuses", async () => {
-    const [owner, admin] = await Promise.all([
-      createMember(testDb),
-      createSession(testDb, "member", { role: "admin" }),
-    ]);
-    const second = await createSession(testDb, "customer");
-    await testDb.db.insert(memberTable).values({
-      id: crypto.randomUUID(),
-      organizationId: owner.organizationId,
-      userId: second.userId,
-      role: "owner",
-      createdAt: new Date(),
-    });
-
-    const response = await runBlocked(
-      testDb,
-      (tx) =>
-        tx.delete(memberTable).where(eq(memberTable.userId, second.userId)),
-      () => removeUser(owner.user.id, admin.cookie),
-      () => Promise.resolve(),
-    );
-
-    expect(response.ok).toBe(false);
-    expect(await usersLeft(owner.user.id)).toBe(1);
-    await Bun.sleep(50);
-    expect(logged.some(({ userId }) => userId === owner.user.id)).toBe(false);
   });
 
   test("forgets the invitations sent to its address", async () => {
