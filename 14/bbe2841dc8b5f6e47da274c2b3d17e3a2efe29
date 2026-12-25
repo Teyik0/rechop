@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/relay-card.tsx
+  s_68676ce3ecee00::t_368e3c2c5c8564 182-183,186-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "14bbe2841dc8b5f6e47da274c2b3d17e3a2efe29",
+  "prompts": {},
+  "sessions": {
+    "s_68676ce3ecee00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db00e708-94f1-4381-a0fb-f7d30b460bae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
