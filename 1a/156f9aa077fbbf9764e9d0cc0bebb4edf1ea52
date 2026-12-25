@@ -1,0 +1,89 @@
+apps/server/src/modules/payments/service.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 13,38-42,49-54,64-74,78,83,86,95
+AGENTS.md
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 21
+  s_aaee645da1cb15::t_f8a9c3c21899f2 34
+apps/server/src/modules/payments/constants.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 9-14
+apps/server/load/seed.data.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 13,686,707-712
+apps/server/tests/utils/helper.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 642,645,668-669,704-706,734,737,1348,2048,2069
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 246
+apps/dashboard/src/app/(dashboard)/settings/components/payment-chat-form.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 1-13
+apps/server/drizzle/20261225170606_payment_account_replaced/snapshot.json
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 1-192
+apps/server/drizzle/schema.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 436,442-448
+apps/server/tests/orders/sweep.test.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 40,706-744
+  s_fc6c88ad3ac7f7::t_8694fc1c928a21 745-746
+lint/derived-data-writers.grit
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 177
+apps/dashboard/src/app/(dashboard)/settings/components/payment-account-card.tsx
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 3,19-24,26,28,34,40-117,149
+apps/server/src/modules/orders/helpers/holds.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 17,70,133,136-139,144,150-152
+apps/server/drizzle/20261225170606_payment_account_replaced/migration.sql
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 1-70
+apps/server/tests/payments.test.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 15-21,48,126,129-137,313-340,506,587,650-1012
+  s_fc6c88ad3ac7f7::t_4c8d90103480c8 1013-1014
+apps/server/src/modules/payments/index.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 42
+.github/workflows/preview.yaml
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 173
+apps/server/src/modules/payments/helpers/stripe.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 30,34,54,56,81-83
+apps/server/src/modules/payments/model.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 9
+apps/server/tests/utils/stores.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 3,8,92,102,104-107,111-116
+apps/server/src/modules/orders/model.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 507-510,597
+apps/server/src/modules/payments/helpers/account.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 3,6-7,23-26,31,33-43,46-50,53-67,74,76,78-81,97,100-108,137-143,145-147,149-150,152-154
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 39,45
+apps/server/src/modules/mcp/instructions.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 20
+infra/README.md
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 138
+apps/server/tests/platform.test.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 283-305
+apps/dashboard/tests/payment-form.eval.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 1-76
+apps/server/src/modules/orders/helpers/queries.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 66,128,156,169
+apps/server/src/modules/orders/service.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 345,440,484-485,557-561
+apps/server/src/modules/orders/sweep.ts
+  s_fc6c88ad3ac7f7::t_dd798031bcd01c 10-11,49-50,60-70,72
+  s_fc6c88ad3ac7f7::t_d0668f8f2df27a 71,73-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a156f9aa077fbbf9764e9d0cc0bebb4edf1ea52",
+  "prompts": {},
+  "sessions": {
+    "s_aaee645da1cb15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a903c26b-0f8a-4bc0-a54b-e258eab365af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_fc6c88ad3ac7f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "624e512f-fc05-4137-ab4d-7887983f9939",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
