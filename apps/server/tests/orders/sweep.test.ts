@@ -37,6 +37,7 @@ import {
   refundEvent,
   sessionEvent,
   sessionOf,
+  stripeAccountOf,
 } from "../utils/helper";
 import { advance, openPickup, openShop, SHIPPED } from "../utils/parcels";
 
@@ -700,6 +701,47 @@ describe("Order sweep", () => {
         `acct_test_${disconnected.organizationId}`,
       );
       await expectNoDrift(testDb);
+    },
+  );
+
+  test.serial(
+    "reads the refunds of a replaced account Stripe rejected, even when the new one fails",
+    async () => {
+      const merchant = await foreignProduct();
+      const order = await createMerchantOrder(testDb, {
+        organizationId: merchant.organizationId,
+        userId: await createTestUser(testDb),
+        variantId: merchant.variantId,
+      });
+      await payOrder(order);
+      const current = `acct_test_new_${merchant.organizationId}`;
+      await testDb.db
+        .update(paymentAccountTable)
+        .set({ status: "REJECTED", replacedAt: new Date() })
+        .where(eq(paymentAccountTable.id, order.paymentAccountId));
+      await testDb.db.insert(paymentAccountTable).values({
+        id: Bun.randomUUIDv7(),
+        organizationId: merchant.organizationId,
+        stripeAccountId: current,
+        status: "ACTIVE",
+      });
+      stripe.unreadable.add(current);
+      stripe.refunds.set(`pi_${order.id}`, [
+        { amount: order.totalAmount, status: "succeeded" },
+      ]);
+      stripe.movedPayments.set(await stripeAccountOf(testDb, order.id), [
+        `pi_${order.id}`,
+      ]);
+      await rereadPayments();
+      const { data } = await treaty(ordersRouter, {
+        headers: { cookie: merchant.cookie },
+      })
+        .orders({ id: order.id })
+        .get();
+      expect(data).toMatchObject({
+        status: "REFUNDED",
+        refundedAmount: order.totalAmount,
+      });
     },
   );
 });

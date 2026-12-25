@@ -1,10 +1,11 @@
 import { setTenant } from "@rechop/server/lib/db/tenant";
 import type { languageCode } from "@rechop/server/modules/locales/model";
+import type * as PaymentModel from "@rechop/server/modules/payments/model";
 import {
   addDomains,
   removeDomains,
 } from "@rechop/server/modules/stores/helpers/writes";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import {
   paymentAccountTable,
@@ -88,6 +89,7 @@ export const serveLocales = async (
 export const openTestPayments = async (
   { db }: Pick<TestDatabase, "db">,
   organizationId: string,
+  status: PaymentModel.status = "ACTIVE",
 ) =>
   await db.transaction(async (tx) => {
     await setTenant(tx, organizationId);
@@ -97,13 +99,21 @@ export const openTestPayments = async (
         id: Bun.randomUUIDv7(),
         organizationId,
         stripeAccountId: `acct_test_${organizationId}`,
-        status: "ACTIVE",
+        status,
       })
-      .onConflictDoNothing({ target: paymentAccountTable.organizationId });
+      .onConflictDoNothing({
+        target: paymentAccountTable.organizationId,
+        where: isNull(paymentAccountTable.replacedAt),
+      });
     const [opened] = await tx
       .select({ id: paymentAccountTable.id })
       .from(paymentAccountTable)
-      .where(eq(paymentAccountTable.organizationId, organizationId));
+      .where(
+        and(
+          eq(paymentAccountTable.organizationId, organizationId),
+          isNull(paymentAccountTable.replacedAt),
+        ),
+      );
     if (!opened) {
       throw new Error(`No payment account for ${organizationId}`);
     }

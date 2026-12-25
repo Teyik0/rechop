@@ -1,0 +1,192 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "6c6cfe7c-9c1d-44c5-a59c-ef45925a94da",
+  "prevIds": [
+    "b6073d1f-1d42-4fab-8d67-04c6c57c91b2"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "PaymentAccount",
+        "PaymentAccount_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.PaymentAccount_organizationId_key",
+        "n|idx|public.PaymentAccount_organizationId_key",
+        "e|idx|public.PaymentAccount_organizationId_key",
+        "n|rel|public.PaymentAccount_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.PaymentAccount",
+        "n|sch|public",
+        "e|col|public.PaymentAccount.organizationId"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.PaymentAccount.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "PaymentAccount",
+        "replacedAt"
+      ],
+      "writes": [
+        "s|col|public.PaymentAccount.replacedAt",
+        "n|col|public.PaymentAccount.replacedAt",
+        "e|col|public.PaymentAccount.replacedAt"
+      ],
+      "reads": [
+        "n|tbl|public.PaymentAccount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "PaymentAccount",
+        "reads"
+      ],
+      "writes": [
+        "s|col|public.PaymentAccount.reads",
+        "n|col|public.PaymentAccount.reads",
+        "e|col|public.PaymentAccount.reads"
+      ],
+      "reads": [
+        "n|tbl|public.PaymentAccount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "PaymentAccount",
+        "syncedRead"
+      ],
+      "writes": [
+        "s|col|public.PaymentAccount.syncedRead",
+        "n|col|public.PaymentAccount.syncedRead",
+        "e|col|public.PaymentAccount.syncedRead"
+      ],
+      "reads": [
+        "n|tbl|public.PaymentAccount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "PaymentAccount",
+        "PaymentAccount_organizationId_current_key"
+      ],
+      "writes": [
+        "s|idx|public.PaymentAccount_organizationId_current_key",
+        "n|idx|public.PaymentAccount_organizationId_current_key",
+        "e|idx|public.PaymentAccount_organizationId_current_key",
+        "n|rel|public.PaymentAccount_organizationId_current_key"
+      ],
+      "reads": [
+        "n|tbl|public.PaymentAccount",
+        "n|sch|public",
+        "n|col|public.PaymentAccount.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "PaymentAccount"
+      ],
+      "writes": [
+        "s|ck|public.PaymentAccount.PaymentAccount_replaced_check",
+        "n|ck|public.PaymentAccount.PaymentAccount_replaced_check",
+        "e|ck|public.PaymentAccount.PaymentAccount_replaced_check",
+        "n|con|public.PaymentAccount.PaymentAccount_replaced_check"
+      ],
+      "reads": [
+        "n|tbl|public.PaymentAccount",
+        "n|sch|public",
+        "n|col|public.PaymentAccount.replacedAt",
+        "n|col|public.PaymentAccount.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "PaymentAccount",
+        "name": "replacedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "PaymentAccount",
+        "name": "PaymentAccount_organizationId_current_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"replacedAt\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "PaymentAccount",
+        "name": "PaymentAccount_replaced_check",
+        "value": "\"replacedAt\" is null or \"status\" in ('REJECTED', 'DISCONNECTED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"PaymentAccount\",\"reads\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"PaymentAccount\",\"syncedRead\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"PaymentAccount_organizationId_key\"]"
+    }
+  ]
+}

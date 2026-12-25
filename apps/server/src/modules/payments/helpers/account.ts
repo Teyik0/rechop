@@ -1,8 +1,10 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { withTenant } from "@rechop/server/lib/db";
-import { and, eq, lt, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import { orderTable, paymentAccountTable } from "../../../../drizzle/schema";
+import { PAYMENT_READS } from "../../orders/constants";
+import { REPLACEABLE_STATUSES } from "../constants";
 import type * as PaymentModel from "../model";
 import type { AccountState } from "./stripe";
 import { readStripeAccount, stateOf } from "./stripe";
@@ -18,42 +20,65 @@ export interface Owner {
   role: string;
 }
 
+const isCurrent = isNull(paymentAccountTable.replacedAt);
+
+const replaceable = inArray(paymentAccountTable.status, REPLACEABLE_STATUSES);
+
 export async function addPaymentAccount(
   tx: Tx,
   stripeAccountId: string,
   { status, dueBy }: AccountState,
+  replaces?: string,
 ) {
-  await tx
+  if (replaces) {
+    const replaced = await tx
+      .update(paymentAccountTable)
+      .set({ replacedAt: sql`now()` })
+      .where(and(eq(paymentAccountTable.id, replaces), isCurrent, replaceable))
+      .returning({ id: paymentAccountTable.id });
+    if (replaced.length === 0) {
+      return;
+    }
+  }
+  const added = await tx
     .insert(paymentAccountTable)
     .values({ id: Bun.randomUUIDv7(), stripeAccountId, status, dueBy })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: paymentAccountTable.id });
+  if (replaces && added.length === 0) {
+    throw new Error("Stripe gave an account that is already known");
+  }
 }
 
-async function startRead(tx: Tx, stripeAccountId: string) {
-  const [started] = await tx
-    .update(paymentAccountTable)
-    .set({ reads: sql`${paymentAccountTable.reads} + 1` })
-    .where(eq(paymentAccountTable.stripeAccountId, stripeAccountId))
-    .returning({ read: paymentAccountTable.reads });
-  return started?.read ?? 0;
+const followed = (stripeAccountId: string) =>
+  and(
+    eq(paymentAccountTable.stripeAccountId, stripeAccountId),
+    ne(paymentAccountTable.status, "DISCONNECTED"),
+    isCurrent,
+  );
+
+const version = sql<string>`${paymentAccountTable}.xmin::text`;
+
+async function readAccountVersion(tx: Tx, stripeAccountId: string) {
+  const [seen] = await tx
+    .select({ version })
+    .from(paymentAccountTable)
+    .where(followed(stripeAccountId));
+  return seen?.version;
 }
 
 async function syncPaymentAccount(
   tx: Tx,
   stripeAccountId: string,
   { status, dueBy }: AccountState,
-  read: number,
+  seen: string,
 ) {
-  await tx
+  const written = await tx
     .update(paymentAccountTable)
-    .set({ status, dueBy, syncedRead: read })
-    .where(
-      and(
-        eq(paymentAccountTable.stripeAccountId, stripeAccountId),
-        ne(paymentAccountTable.status, "DISCONNECTED"),
-        lt(paymentAccountTable.syncedRead, read),
-      ),
-    );
+    .set({ status, dueBy })
+    .where(and(followed(stripeAccountId), eq(version, seen)))
+    .returning({ id: paymentAccountTable.id });
+  return written.length > 0;
 }
 
 export async function disconnectPaymentAccount(
@@ -69,7 +94,17 @@ export async function disconnectPaymentAccount(
 export const ownAccount = async (tx: Tx) =>
   await tx.query.paymentAccount.findFirst({
     columns: { id: true, stripeAccountId: true, status: true, dueBy: true },
+    where: { replacedAt: { isNull: true } },
   });
+
+export const reachableAccounts = async (tx: Tx) =>
+  await tx
+    .select({
+      paymentAccountId: paymentAccountTable.id,
+      stripeAccountId: paymentAccountTable.stripeAccountId,
+    })
+    .from(paymentAccountTable)
+    .where(ne(paymentAccountTable.status, "DISCONNECTED"));
 
 export async function stillActive(tx: Tx, id: string) {
   const [account] = await tx
@@ -99,14 +134,24 @@ export async function orderAccount(tx: Tx, orderId: string) {
 export async function refreshPaymentAccount(
   organizationId: string,
   stripeAccountId: string,
-) {
-  const read = await withTenant(organizationId, (tx) =>
-    startRead(tx, stripeAccountId),
+  readsLeft = PAYMENT_READS,
+): Promise<void> {
+  if (readsLeft === 0) {
+    throw new Error("The payment account kept changing while Stripe was read");
+  }
+  const seen = await withTenant(organizationId, (tx) =>
+    readAccountVersion(tx, stripeAccountId),
   );
+  if (!seen) {
+    return;
+  }
   const state = stateOf(await readStripeAccount(stripeAccountId));
-  await withTenant(organizationId, (tx) =>
-    syncPaymentAccount(tx, stripeAccountId, state, read),
+  const written = await withTenant(organizationId, (tx) =>
+    syncPaymentAccount(tx, stripeAccountId, state, seen),
   );
+  if (!written) {
+    await refreshPaymentAccount(organizationId, stripeAccountId, readsLeft - 1);
+  }
 }
 
 export const shownAccount = ({

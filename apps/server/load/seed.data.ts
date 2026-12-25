@@ -10,6 +10,7 @@ import {
   gt,
   inArray,
   is,
+  isNull,
   like,
   lt,
   ne,
@@ -682,7 +683,7 @@ async function seedOrganization(tx: Tx) {
 async function seedPaymentAccount(tx: Tx, organizationId: string) {
   const kept = await tx.query.paymentAccount.findFirst({
     columns: { id: true },
-    where: { organizationId },
+    where: { organizationId, replacedAt: { isNull: true } },
   });
   if (kept) {
     return;
@@ -703,9 +704,12 @@ const readPaymentAccountId = async (tx: Tx) => {
     .select({ id: paymentAccountTable.id })
     .from(paymentAccountTable)
     .where(
-      eq(
-        paymentAccountTable.organizationId,
-        sql`current_setting('app.organization_id')`,
+      and(
+        eq(
+          paymentAccountTable.organizationId,
+          sql`current_setting('app.organization_id')`,
+        ),
+        isNull(paymentAccountTable.replacedAt),
       ),
     );
   if (!account) {

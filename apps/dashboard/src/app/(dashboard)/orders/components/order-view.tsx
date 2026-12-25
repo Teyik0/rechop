@@ -243,7 +243,7 @@ export function OrderView({ initial }: { initial: Order }) {
               {order.stripePaymentIntentId ? (
                 <a
                   className="inline-flex max-w-full items-center gap-1.5 font-mono text-xs underline decoration-current/30 underline-offset-3 hover:decoration-current"
-                  href={`https://dashboard.stripe.com/payments/${order.stripePaymentIntentId}`}
+                  href={`https://dashboard.stripe.com/${order.stripeAccountId}/payments/${order.stripePaymentIntentId}`}
                   rel="noreferrer"
                   target="_blank"
                 >

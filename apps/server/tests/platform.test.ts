@@ -280,6 +280,29 @@ describe.concurrent("what stops a merchant", () => {
       stripeUrl: `https://dashboard.stripe.com/test/connect/accounts/acct_test_${organizationId}`,
     });
   });
+
+  test("shows a merchant once, with the account it takes payments on, whatever it replaced", async () => {
+    const { organizationId } = await merchant();
+    const replaced = await openTestPayments(testDb, organizationId);
+    await testDb.db
+      .update(paymentAccountTable)
+      .set({ status: "DISCONNECTED", replacedAt: new Date() })
+      .where(eq(paymentAccountTable.id, replaced));
+    const stripeAccountId = `acct_test_new_${organizationId}`;
+    await testDb.db.insert(paymentAccountTable).values({
+      id: Bun.randomUUIDv7(),
+      organizationId,
+      stripeAccountId,
+      status: "ACTIVE",
+    });
+    const { data } = await platform.merchants.get();
+    expect(data?.filter(({ id }) => id === organizationId)).toMatchObject([
+      { payment: { status: "ACTIVE" } },
+    ]);
+    expect((await sheetOf(organizationId)).stripeUrl).toEndWith(
+      `/${stripeAccountId}`,
+    );
+  });
 });
 
 describe.concurrent("a merchant with two stores", () => {
