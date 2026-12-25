@@ -39,7 +39,7 @@ export const paymentRouter = new Elysia({
       response: { 200: PaymentModel.link },
       detail: {
         description:
-          "Owners only. Opens the merchant's Stripe account the first time, in the country given, then returns a Stripe page: onboarding until the account is active, its Stripe Dashboard after.",
+          "Owners only. Opens the merchant's Stripe account the first time, or another one when it is REJECTED or DISCONNECTED, in the country given, then returns a Stripe page: onboarding until the account is active, its Stripe Dashboard after.",
       },
     },
     async ({ body, organizationId, role }) =>

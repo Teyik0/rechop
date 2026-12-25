@@ -7,8 +7,9 @@ import { XIcon } from "lucide-react";
 
 import type { QueryState } from "../../../components/filters";
 import { SearchInput } from "../../../components/filters";
-import { formatCount } from "../../../lib/format";
+import { plain } from "../../../lib/search";
 import { STATES, STEPS } from "../constants";
+import { FilterButton } from "./filter-button";
 
 export const merchantsQuery = t.Object({
   search: t.Optional(t.String()),
@@ -16,9 +17,6 @@ export const merchantsQuery = t.Object({
   step: t.Optional(PlatformModel.setupStep),
 });
 export type MerchantsQuery = UnwrapSchema<typeof merchantsQuery>;
-
-const plain = (text: string) =>
-  text.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
 
 export const matching = (
   merchants: PlatformModel.merchant[],
@@ -66,18 +64,13 @@ export function MerchantsToolbar({
         value={current.search}
       />
       {filters.map(({ label, total, value }) => (
-        <Button
-          aria-pressed={!current.step && current.state === value}
-          className="aria-pressed:border-primary aria-pressed:bg-primary/15 dark:aria-pressed:border-primary dark:aria-pressed:bg-primary/20"
+        <FilterButton
+          active={!current.step && current.state === value}
           key={label}
+          label={label}
           onClick={() => update({ state: value, step: undefined })}
-          variant="outline"
-        >
-          {label}
-          <span className="text-muted-foreground font-normal tabular-nums">
-            {formatCount(total)}
-          </span>
-        </Button>
+          total={total}
+        />
       ))}
       {current.step ? (
         <Button

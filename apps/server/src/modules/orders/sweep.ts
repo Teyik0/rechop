@@ -7,7 +7,8 @@ import {
 import { log } from "evlog";
 
 import { organizationTable } from "../../../drizzle/schema";
-import { ownAccount } from "../payments/helpers/account";
+import type { Payee } from "../payments/helpers/account";
+import { reachableAccounts } from "../payments/helpers/account";
 import { RESEND_HOURS } from "./constants";
 import { accountOf } from "./helpers/payee";
 import { orderService } from "./service";
@@ -45,21 +46,28 @@ export const sweepOrders = () =>
     });
   });
 
-async function rereadMerchant(organizationId: string) {
-  const account = await withTenant(organizationId, ownAccount, SNAPSHOT);
-  if (!account || account.status === "DISCONNECTED") {
-    return;
-  }
-  const payee = {
-    organizationId,
-    paymentAccountId: account.id,
-    stripeAccountId: account.stripeAccountId,
-  };
+async function rereadAccount(payee: Payee) {
+  const { organizationId } = payee;
   await inTurn(await recentlyMoved(accountOf(payee)), (paymentIntentId) =>
     attempt(
       "refunds and disputes of a payment",
       () => orderService.syncPayment(payee, paymentIntentId),
       { organizationId, paymentIntentId },
+    ),
+  );
+}
+
+async function rereadMerchant(organizationId: string) {
+  const accounts = await withTenant(
+    organizationId,
+    reachableAccounts,
+    SNAPSHOT,
+  );
+  await inTurn(accounts, (account) =>
+    attempt(
+      "refunds and disputes of an account",
+      () => rereadAccount({ organizationId, ...account }),
+      { organizationId, ...account },
     ),
   );
 }

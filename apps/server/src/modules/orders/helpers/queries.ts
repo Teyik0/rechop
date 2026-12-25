@@ -63,6 +63,7 @@ const findOptions = {
   },
   extras: { shipping: shownShipping, notEmailed: confirmationMissing },
   with: {
+    paymentAccount: { columns: { stripeAccountId: true as const } },
     fulfillments: {
       columns: {
         orderId: false as const,
@@ -124,6 +125,7 @@ export const forShopper = ({
   fulfillments,
   lostAmount,
   notEmailed,
+  stripeAccountId,
   stripePaymentIntentId,
   stripeSessionId,
   withdrawals: [withdrawal],
@@ -151,6 +153,7 @@ const toOrder = ({
   delivery,
   fulfillments,
   items,
+  paymentAccount,
   pickup,
   shippingAddress,
   ...order
@@ -163,6 +166,7 @@ const toOrder = ({
   );
   return {
     ...order,
+    stripeAccountId: paymentAccount.stripeAccountId,
     customer: { id: customerId, name: buyerName, email: buyerEmail },
     delivery: pickup
       ? { method: "PICKUP" as const, ...pickup }

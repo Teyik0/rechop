@@ -412,7 +412,7 @@ CREATE FUNCTION platform_merchants(since timestamptz, merchant text) RETURNS TAB
       ORDER BY "priced"::int + "ships"::int + "hasSite"::int + "hasTexts"::int DESC, "priced" DESC, "ships" DESC LIMIT 1
     ) best ON true
     LEFT JOIN "Seller" seller ON seller."organizationId" = o."id"
-    LEFT JOIN "PaymentAccount" account ON account."organizationId" = o."id"
+    LEFT JOIN "PaymentAccount" account ON account."organizationId" = o."id" AND account."replacedAt" IS NULL
     LEFT JOIN (
       SELECT "organizationId", min("first") AS "first", max("last") AS "last",
         json_agg(
@@ -433,4 +433,6 @@ CREATE FUNCTION platform_merchants(since timestamptz, merchant text) RETURNS TAB
     ) sold ON sold."organizationId" = o."id"
     WHERE merchant IS NULL OR o."id" = merchant
     ORDER BY o."createdAt" DESC, o."id"
-  $$;
+  $$;--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION platform_merchants(timestamptz, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION platform_merchants(timestamptz, text) TO rechop_app;

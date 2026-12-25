@@ -367,7 +367,7 @@ export const orderService = {
     }
 
     let restocked: Purge = {};
-    let replacedCoupons: string[] = [];
+    let replacedCoupons: { couponId: string; stripeAccountId: string }[] = [];
     let placed = false;
     try {
       const { closed, inProgress } = await this.closeHolds(
@@ -462,7 +462,7 @@ export const orderService = {
               [...freed, ...(await shiftStock(tx, taken, "reserve"))],
               organizationId,
             );
-            replacedCoupons = replaced.couponIds;
+            replacedCoupons = replaced.coupons;
             await moveUses(tx, cart.code?.codeId, 1);
             await tx.insert(orderTable).values({
               id: orderId,
@@ -507,8 +507,8 @@ export const orderService = {
       }
       await purge(organizationId, restocked);
       await Promise.all(
-        replacedCoupons.map((couponId) =>
-          deleteStripeCoupon(couponId, onAccount),
+        replacedCoupons.map(({ couponId, ...payee }) =>
+          deleteStripeCoupon(couponId, accountOf(payee)),
         ),
       );
       return status("Created", {
@@ -580,8 +580,11 @@ export const orderService = {
       ),
     );
     const outcomes = await Promise.all(
-      held.map(async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
-        const payee = { organizationId, paymentAccountId, stripeAccountId };
+      held.map(async ({ id, sessionId, disconnected, ...account }) => {
+        if (disconnected) {
+          return { closed: [id], paid: false };
+        }
+        const payee = { organizationId, ...account };
         try {
           if (await closeStripeCheckout(sessionId, accountOf(payee))) {
             return { closed: [id], paid: false };

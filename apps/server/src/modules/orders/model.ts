@@ -525,6 +525,10 @@ export const orderResult = t.ObjectClosed({
     }),
   ),
   stripeSessionId: t.String(),
+  stripeAccountId: t.String({
+    description:
+      "The merchant's Stripe account that took the payment, where its refunds and disputes are: an older order can be on one since replaced.",
+  }),
   stripePaymentIntentId: t.Nullable(t.String()),
   delivery: t.Union(
     [
@@ -611,6 +615,7 @@ export const shopperOrder = t.ObjectClosed({
     "disputed",
     "lostAmount",
     "notEmailed",
+    "stripeAccountId",
     "stripeSessionId",
     "stripePaymentIntentId",
     "withdrawals",

@@ -12,7 +12,13 @@ import { sellerRouter } from "@rechop/server/modules/seller";
 import { DEMO_SIREN } from "@rechop/server/modules/seller/constants";
 import { eq, sql } from "drizzle-orm";
 
-import { customerTable, inventoryTable, sellerTable } from "../drizzle/schema";
+import {
+  customerTable,
+  inventoryTable,
+  orderTable,
+  paymentAccountTable,
+  sellerTable,
+} from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   business,
@@ -40,6 +46,7 @@ import {
   paidSession,
   payOrder,
   publishTexts,
+  race,
   randomLowerString,
   runBlocked,
   sendStripeEvent,
@@ -117,8 +124,17 @@ const joinTeam = async (organizationId: string, role: "owner" | "member") => {
 const accountRow = async (organizationId: string) =>
   await testDb.db.query.paymentAccount.findFirst({
     columns: { stripeAccountId: true, status: true },
-    where: { organizationId },
+    where: { organizationId, replacedAt: { isNull: true } },
   });
+
+const disconnect = async (stripeAccount: string) => {
+  const { status } = await sendStripeEvent({
+    type: "account.application.deauthorized",
+    account: stripeAccount,
+    object: { object: "application", id: "ca_rechop" },
+  });
+  expect(status).toBe(200);
+};
 
 describe.concurrent("Payment account", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -295,6 +311,34 @@ describe.concurrent("Payment account", () => {
     });
   });
 
+  test("a state read later still wins when the earlier one is written first", async () => {
+    const owner = await merchant();
+    const stripeAccount = await openPayments(testDb, owner);
+    const refresh = async (cardPayments: "pending" | "rejected") => {
+      const held = Promise.withResolvers<void>();
+      const arrived = Promise.withResolvers<void>();
+      stripe.cardPayments.set(stripeAccount, cardPayments);
+      stripe.afterReadAccount.set(stripeAccount, () => {
+        stripe.afterReadAccount.delete(stripeAccount);
+        arrived.resolve();
+        return held.promise;
+      });
+      const reply = Promise.resolve(
+        owner.payments["payment-account"].get({ query: { refresh: true } }),
+      );
+      await arrived.promise;
+      return { reply, release: held.resolve };
+    };
+    const early = await refresh("pending");
+    const late = await refresh("rejected");
+    early.release();
+    expect((await early.reply).data).toMatchObject({
+      status: "ACTION_REQUIRED",
+    });
+    late.release();
+    expect((await late.reply).data).toMatchObject({ status: "REJECTED" });
+  });
+
   test("refuses a member who is not an owner", async () => {
     const { organizationId } = await merchant();
     const member = await joinTeam(organizationId, "member");
@@ -464,7 +508,7 @@ describe.concurrent("Payment account", () => {
   });
 
   test("a disconnected account cancels its unpaid orders and refuses refunds", async () => {
-    const { cookie, organizationId, payments } = await merchant();
+    const { cookie, organizationId } = await merchant();
     const { variantId } = await merchantProduct(cookie);
     const userId = await createTestUser(testDb);
     const pending = await createMerchantOrder(testDb, {
@@ -534,10 +578,6 @@ describe.concurrent("Payment account", () => {
       stripe.expire.mock.calls.filter(([id]) => id === late.stripeSessionId),
     ).toEqual([]);
     expect(await stockOf(testDb, variantId)).toBe(1);
-    const link = await payments["payment-account"].link.post({});
-    expect(link.error?.value).toMatchObject({
-      code: "PAYMENT_ACCOUNT_DISCONNECTED",
-    });
   });
 
   test("an account disconnected while a checkout opens its Stripe page refuses that checkout", async () => {
@@ -549,14 +589,7 @@ describe.concurrent("Payment account", () => {
     });
     const shopper = await createShopper(testDb);
     const buyer = await shopper.shopAt(origin, shop.id);
-    stripe.beforeCreate.set(name, async () => {
-      const { status } = await sendStripeEvent({
-        type: "account.application.deauthorized",
-        account: stripeAccount,
-        object: { object: "application", id: "ca_rechop" },
-      });
-      expect(status).toBe(200);
-    });
+    stripe.beforeCreate.set(name, () => disconnect(stripeAccount));
     const { error } = await buyer.order({
       items: [{ variantId, quantity: 1 }],
       delivery,
@@ -616,6 +649,371 @@ describe.concurrent("Payment account", () => {
         metadata: { orderId: order.id, deployment },
       },
     });
+  });
+});
+
+describe.concurrent("Replacing a payment account", () => {
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+
+  beforeAll(async () => {
+    stripe = await mockStripe();
+  });
+
+  afterAll(() => {
+    stripe.restore();
+  });
+
+  const accountsOf = async (organizationId: string) =>
+    await testDb.db.query.paymentAccount.findMany({
+      columns: {
+        id: true,
+        replacedAt: true,
+        status: true,
+        stripeAccountId: true,
+      },
+      where: { organizationId },
+      orderBy: { id: "asc" },
+    });
+
+  const updated = async (
+    stripeAccount: string,
+    cardPayments: "active" | "pending" | "rejected",
+  ) => {
+    stripe.cardPayments.set(stripeAccount, cardPayments);
+    const { status } = await sendStripeEvent({
+      type: "account.updated",
+      account: stripeAccount,
+      object: { object: "account", id: stripeAccount },
+    });
+    expect(status).toBe(200);
+  };
+
+  const replace = async ({
+    organizationId,
+    payments,
+  }: Awaited<ReturnType<typeof merchant>>) => {
+    const { error } = await payments["payment-account"].link.post({
+      country: "BE",
+    });
+    expect(error).toBeNull();
+    const account = await accountRow(organizationId);
+    expectDefined(account);
+    await updated(account.stripeAccountId, "active");
+    return account.stripeAccountId;
+  };
+
+  const selling = async () => {
+    const owner = await merchant();
+    const { shop, origin, variantId, name } = await merchantProduct(
+      owner.cookie,
+    );
+    const old = await openPayments(testDb, owner);
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    const checkout = () =>
+      buyer.order({ items: [{ variantId, quantity: 1 }], delivery });
+    const order = async () => {
+      const { data, error } = await checkout();
+      expect(error).toBeNull();
+      expectDefined(data);
+      return data.order;
+    };
+    const admin = treaty(ordersRouter, { headers: { cookie: owner.cookie } });
+    const read = async (id: string) => {
+      const { data } = await admin.orders({ id }).get();
+      expectDefined(data);
+      return data;
+    };
+    return { admin, checkout, name, old, order, owner, read, variantId };
+  };
+
+  test("a disconnected account gives way to a new one, and the orders it was paid for stay on it", async () => {
+    const { admin, old, order, owner, read } = await selling();
+    const sold = await order();
+    await payOrder(sold);
+    await disconnect(old);
+    const { link } = owner.payments["payment-account"];
+    const [before] = await accountsOf(owner.organizationId);
+    expectDefined(before);
+    expect((await link.post({})).error).toMatchObject({
+      status: 422,
+      value: { code: "COUNTRY_REQUIRED" },
+    });
+    const { data } = await link.post({ country: "BE" });
+    const [replaced, current, ...others] = await accountsOf(
+      owner.organizationId,
+    );
+    expectDefined(current);
+    expect(others).toEqual([]);
+    expect(replaced).toEqual({
+      id: before.id,
+      replacedAt: expect.any(Date),
+      status: "DISCONNECTED",
+      stripeAccountId: old,
+    });
+    expect(current).toMatchObject({
+      replacedAt: null,
+      status: "ACTION_REQUIRED",
+    });
+    expect(current.stripeAccountId).not.toBe(old);
+    expect(data).toEqual({
+      url: `https://connect.stripe.com/account_onboarding/${current.stripeAccountId}`,
+    });
+    expect(stripe.openAccount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        identity: { country: "be" },
+        metadata: { organizationId: owner.organizationId },
+      }),
+      {
+        idempotencyKey: expect.stringMatching(
+          new RegExp(`:${before.id}$`, "u"),
+        ),
+        maxNetworkRetries: 5,
+      },
+    );
+    expect((await link.post({ country: "FR" })).data).toEqual(data);
+    expect(await accountsOf(owner.organizationId)).toHaveLength(2);
+
+    await updated(current.stripeAccountId, "active");
+    expect(await read(sold.id)).toMatchObject({
+      status: "PAID",
+      stripeAccountId: old,
+    });
+    const { error } = await admin
+      .orders({ id: sold.id })
+      .status.patch({ status: "REFUNDED" });
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "PAYMENT_ACCOUNT_DISCONNECTED" },
+    });
+    expect((await owner.payments["payment-account"].get()).data).toEqual({
+      status: "ACTIVE",
+      dueBy: null,
+    });
+  });
+
+  test("a rejected account still refunds and settles its own orders, and never comes back", async () => {
+    const { admin, old, order, owner, read } = await selling();
+    const sold = await order();
+    await payOrder(sold);
+    await updated(old, "rejected");
+    const current = await replace(owner);
+    const rows = await accountsOf(owner.organizationId);
+
+    await updated(old, "active");
+    expect(await accountsOf(owner.organizationId)).toEqual(rows);
+
+    stripe.refunds.set(`pi_${sold.id}`, [{ amount: 100, status: "succeeded" }]);
+    const partial = await sendStripeEvent({
+      type: "refund.created",
+      account: old,
+      object: { object: "refund", payment_intent: `pi_${sold.id}` },
+    });
+    expect(partial.status).toBe(200);
+    expect(await read(sold.id)).toMatchObject({
+      status: "PAID",
+      refundedAmount: 100,
+    });
+    const { data } = await admin
+      .orders({ id: sold.id })
+      .status.patch({ status: "REFUNDED" });
+    expect(data).toMatchObject({ status: "REFUNDED", stripeAccountId: old });
+    expect(stripe.refund).toHaveBeenCalledWith(
+      { payment_intent: `pi_${sold.id}` },
+      { stripeAccount: old },
+    );
+
+    const next = await order();
+    expect(await read(next.id)).toMatchObject({ stripeAccountId: current });
+    expect(stripe.sessionAccounts.get(await sessionOf(testDb, next.id))).toBe(
+      current,
+    );
+    await disconnect(old);
+    expect(await accountsOf(owner.organizationId)).toMatchObject([
+      { status: "DISCONNECTED", stripeAccountId: old },
+      { replacedAt: null, status: "ACTIVE", stripeAccountId: current },
+    ]);
+    expect((await read(next.id)).status).toBe("PENDING");
+  });
+
+  test("a page left open on the old account can still be paid, on that account", async () => {
+    const { old, order, owner, read } = await selling();
+    const waiting = await order();
+    await updated(old, "rejected");
+    await replace(owner);
+    expect((await read(waiting.id)).status).toBe("PENDING");
+    await payOrder(waiting);
+    expect(await read(waiting.id)).toMatchObject({
+      status: "PAID",
+      stripeAccountId: old,
+    });
+  });
+
+  test("a new checkout closes the page left open on the old account, and its coupon there", async () => {
+    const { old, order, owner, read } = await selling();
+    const waiting = await order();
+    const couponId = `co_${waiting.id}`;
+    await testDb.db
+      .update(orderTable)
+      .set({ stripeCouponId: couponId })
+      .where(eq(orderTable.id, waiting.id));
+    await updated(old, "rejected");
+    const current = await replace(owner);
+    const next = await order();
+    expect((await read(waiting.id)).status).toBe("CANCELLED");
+    expect(stripe.expire).toHaveBeenCalledWith(
+      await sessionOf(testDb, waiting.id),
+      {},
+      { stripeAccount: old },
+    );
+    expect(stripe.deleteCoupon).toHaveBeenCalledWith(
+      couponId,
+      {},
+      { stripeAccount: old },
+    );
+    expect(await read(next.id)).toMatchObject({
+      status: "PENDING",
+      stripeAccountId: current,
+    });
+  });
+
+  test("a checkout started on an account replaced meanwhile places nothing, and the next one uses the new account", async () => {
+    const { checkout, name, old, order, owner, read, variantId } =
+      await selling();
+    let current = "";
+    stripe.beforeCreate.set(name, async () => {
+      stripe.beforeCreate.delete(name);
+      await disconnect(old);
+      current = await replace(owner);
+    });
+    expect((await checkout()).error).toMatchObject({
+      status: 409,
+      value: { code: "PAYMENTS_NOT_READY" },
+    });
+    expect(await stockOf(testDb, variantId)).toBe(1);
+    const { id } = await order();
+    expect((await read(id)).stripeAccountId).toBe(current);
+  });
+
+  test("two owners replacing it together, even from two countries, open one account", async () => {
+    const owner = await merchant();
+    const old = await openPayments(testDb, owner);
+    const second = await joinTeam(owner.organizationId, "owner");
+    await disconnect(old);
+    const [account] = await accountsOf(owner.organizationId);
+    expectDefined(account);
+    const both = await race(
+      testDb,
+      paymentAccountTable,
+      account.id,
+      () => owner.payments["payment-account"].link.post({ country: "FR" }),
+      () => second["payment-account"].link.post({ country: "BE" }),
+    );
+    const accounts = await accountsOf(owner.organizationId);
+    expect(accounts).toMatchObject([
+      { stripeAccountId: old, replacedAt: expect.any(Date) },
+      { status: "ACTION_REQUIRED", replacedAt: null },
+    ]);
+    const url = `https://connect.stripe.com/account_onboarding/${accounts[1]?.stripeAccountId}`;
+    expect(both.map(({ data }) => data)).toEqual([{ url }, { url }]);
+  });
+
+  test.each(["active", "pending"] as const)(
+    "an account Stripe says is %s is never replaced, even when the last event said rejected",
+    async (cardPayments) => {
+      const owner = await merchant();
+      const account = await openPayments(testDb, owner);
+      await updated(account, "rejected");
+      stripe.cardPayments.set(account, cardPayments);
+      const opened = stripe.openAccount.mock.calls.length;
+      const { error } = await owner.payments["payment-account"].link.post({
+        country: "BE",
+      });
+      expect(error).toBeNull();
+      expect(await accountsOf(owner.organizationId)).toMatchObject([
+        { replacedAt: null, stripeAccountId: account },
+      ]);
+      expect(
+        stripe.openAccount.mock.calls
+          .slice(opened)
+          .filter(
+            ([params]) =>
+              params?.metadata?.organizationId === owner.organizationId,
+          ),
+      ).toEqual([]);
+    },
+  );
+
+  test("an account that Stripe makes active while the new one opens is kept", async () => {
+    const owner = await merchant();
+    const account = await openPayments(testDb, owner);
+    await updated(account, "rejected");
+    stripe.beforeOpenAccount.set(owner.organizationId, () =>
+      updated(account, "active"),
+    );
+    const { data } = await owner.payments["payment-account"].link.post({
+      country: "BE",
+    });
+    expect(data).toEqual({
+      url: `https://connect.stripe.com/account_dashboard/${account}`,
+    });
+    expect(await accountsOf(owner.organizationId)).toMatchObject([
+      { replacedAt: null, status: "ACTIVE", stripeAccountId: account },
+    ]);
+  });
+
+  test("a rejected account that Stripe does not read again is not replaced", async () => {
+    const owner = await merchant();
+    const account = await openPayments(testDb, owner);
+    await updated(account, "rejected");
+    const rows = await accountsOf(owner.organizationId);
+    stripe.afterReadAccount.set(account, () =>
+      Promise.reject(new Error("Stripe is down")),
+    );
+    const { error } = await owner.payments["payment-account"].link.post({
+      country: "BE",
+    });
+    expect(error).toMatchObject({
+      status: 503,
+      value: { code: "STRIPE_ACCOUNT_UNAVAILABLE" },
+    });
+    expect(await accountsOf(owner.organizationId)).toEqual(rows);
+  });
+
+  test("an account closed on Stripe is replaced, and the order it left unpaid does not block its customer", async () => {
+    const { old, order, owner, read, variantId } = await selling();
+    const waiting = await order();
+    stripe.closedAccounts.add(old);
+    await updated(old, "pending");
+    expect(await accountRow(owner.organizationId)).toMatchObject({
+      status: "DISCONNECTED",
+    });
+    const current = await replace(owner);
+    stripe.unreadable.add(await sessionOf(testDb, waiting.id));
+    expect((await read(waiting.id)).status).toBe("PENDING");
+    const next = await order();
+    expect((await read(waiting.id)).status).toBe("CANCELLED");
+    expect(await read(next.id)).toMatchObject({
+      status: "PENDING",
+      stripeAccountId: current,
+    });
+    expect(await stockOf(testDb, variantId)).toBe(0);
+  });
+
+  test("a Stripe that does not answer replaces nothing", async () => {
+    const owner = await merchant();
+    const old = await openPayments(testDb, owner);
+    await disconnect(old);
+    const rows = await accountsOf(owner.organizationId);
+    stripe.downFor.add(owner.organizationId);
+    const { error } = await owner.payments["payment-account"].link.post({
+      country: "FR",
+    });
+    expect(error).toMatchObject({
+      status: 503,
+      value: { code: "STRIPE_ACCOUNT_UNAVAILABLE" },
+    });
+    expect(await accountsOf(owner.organizationId)).toEqual(rows);
   });
 });
 

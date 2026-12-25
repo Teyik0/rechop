@@ -23,6 +23,7 @@ import { CheckIcon, ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Copyable } from "../../../../components/copyable";
 import { ROW_LINK } from "../../../../components/row-link";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
@@ -35,7 +36,6 @@ import {
 } from "../../../../lib/format";
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
 import { AcceptedTerms } from "./accepted-terms";
-import { Copyable } from "./copyable";
 import { Parcels } from "./order-parcels";
 import {
   keptOf,
@@ -250,7 +250,7 @@ export function OrderView({ initial }: { initial: Order }) {
               {order.stripePaymentIntentId ? (
                 <a
                   className="inline-flex max-w-full items-center gap-1.5 font-mono text-xs underline decoration-current/30 underline-offset-3 hover:decoration-current"
-                  href={`https://dashboard.stripe.com/payments/${order.stripePaymentIntentId}`}
+                  href={`https://dashboard.stripe.com/${order.stripeAccountId}/payments/${order.stripePaymentIntentId}`}
                   rel="noreferrer"
                   target="_blank"
                 >

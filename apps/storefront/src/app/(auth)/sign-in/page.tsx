@@ -35,6 +35,15 @@ export const route = defineRoute("/(auth)/sign-in/")
   }))
   .page(({ query: { error } }) => <SignIn failure={error} />);
 
+const failureText = (code: string) => {
+  if (code === "BANNED_USER") {
+    return m.auth_sign_in_blocked();
+  }
+  return code === "INVALID_TOKEN"
+    ? m.auth_sign_in_invalid_token()
+    : m.auth_sign_in_failed();
+};
+
 function SignIn({ failure }: { failure?: string }) {
   const locale = useLocale();
   const navigate = useNavigate();
@@ -42,13 +51,7 @@ function SignIn({ failure }: { failure?: string }) {
   const returnSearch = useReturnSearch();
   return (
     <AuthPanel tab="/sign-in">
-      {failure ? (
-        <FieldError>
-          {failure === "INVALID_TOKEN"
-            ? m.auth_sign_in_invalid_token()
-            : m.auth_sign_in_failed()}
-        </FieldError>
-      ) : null}
+      {failure ? <FieldError>{failureText(failure)}</FieldError> : null}
       <GoogleSignInForm action={signInWithGoogle} locale={getLocale()} />
       <PasskeySignIn />
       <FieldSeparator>{m.auth_or()}</FieldSeparator>

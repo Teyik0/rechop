@@ -125,13 +125,16 @@ describe.concurrent("who opens the platform", () => {
       ].flatMap((caller) => [
         caller.merchants.get(),
         caller.merchants({ id: testDb.shopOrganizationId }).get(),
+        caller.users.get(),
+        caller.users({ id: member.userId }).get(),
       ]),
     );
 
     expect(answers.map(({ status }) => status)).toEqual([
-      401, 401, 403, 403, 403, 403, 403, 403,
+      ...Array.from({ length: 4 }, () => 401),
+      ...Array.from({ length: 12 }, () => 403),
     ]);
-    expect(answers[2]?.error).toMatchObject({
+    expect(answers[4]?.error).toMatchObject({
       value: { code: "PLATFORM_ADMIN_REQUIRED" },
     });
   });
@@ -280,6 +283,29 @@ describe.concurrent("what stops a merchant", () => {
       stores: [{ id: store.id, name: store.name, hosts: [host], sales }],
       stripeUrl: `https://dashboard.stripe.com/test/connect/accounts/acct_test_${organizationId}`,
     });
+  });
+
+  test("shows a merchant once, with the account it takes payments on, whatever it replaced", async () => {
+    const { organizationId } = await merchant();
+    const replaced = await openTestPayments(testDb, organizationId);
+    await testDb.db
+      .update(paymentAccountTable)
+      .set({ status: "DISCONNECTED", replacedAt: new Date() })
+      .where(eq(paymentAccountTable.id, replaced));
+    const stripeAccountId = `acct_test_new_${organizationId}`;
+    await testDb.db.insert(paymentAccountTable).values({
+      id: Bun.randomUUIDv7(),
+      organizationId,
+      stripeAccountId,
+      status: "ACTIVE",
+    });
+    const { data } = await platform.merchants.get();
+    expect(data?.filter(({ id }) => id === organizationId)).toMatchObject([
+      { payment: { status: "ACTIVE" } },
+    ]);
+    expect((await sheetOf(organizationId)).stripeUrl).toEndWith(
+      `/${stripeAccountId}`,
+    );
   });
 });
 

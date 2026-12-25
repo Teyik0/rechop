@@ -96,6 +96,7 @@ import {
 } from "../modules/organizations/helpers/invitations";
 import {
   dropOutdatedSession,
+  dropOutdatedTrust,
   hasUnconfirmedPassword,
   keepOnlySession,
 } from "../modules/organizations/helpers/sign-ins";
@@ -116,6 +117,9 @@ const publicLink = async (url: string, request?: Request) => {
   const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
+const dashboardOrigin = new URL(env.DASHBOARD_URL).origin;
+const calledFromDashboard = async (request?: Request) =>
+  (await publicOrigin(request)) === dashboardOrigin;
 const platform = sender(PLATFORM);
 
 export const API_KEY_PREFIX = "sw_";
@@ -242,7 +246,23 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
   }
 };
 
-const platformAdmin = admin();
+const BLOCKED = "BANNED_USER";
+const EMAILED_LINKS = new Set(["/magic-link/verify", "/verify-email"]);
+const refuseBlocked = () => {
+  const ctx = getCurrentAuthEndpointContext();
+  if (EMAILED_LINKS.has(ctx.path ?? "")) {
+    const { callbackURL = "/", errorCallbackURL } = ctx.query ?? {};
+    const page = new URL(
+      (ctx.path === "/magic-link/verify" && errorCallbackURL) ||
+        OAUTH_PAGES.signin,
+      new URL(callbackURL, ctx.context.baseURL),
+    );
+    page.searchParams.set("error", BLOCKED);
+    throw new APIError("FOUND", undefined, { location: page.href });
+  }
+  return "This account is blocked. Contact Rechop to unblock it.";
+};
+const platformAdmin = admin({ bannedUserMessage: refuseBlocked });
 const CLOSED_ADMIN_PATHS = Object.values(platformAdmin.endpoints).map(
   ({ path }) => path,
 );
@@ -335,17 +355,23 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user, ctx) =>
-          ctx?.path === "/sign-up/email" &&
-          typeof ctx.body?.invitationId === "string" &&
-          typeof ctx.body.proof === "string" &&
-          (await opensInvitation(
-            ctx.body.invitationId,
-            user.email,
-            ctx.body.proof,
-          ))
-            ? { data: { ...user, emailVerified: true } }
-            : undefined,
+        before: async (user, ctx) => {
+          const invited =
+            ctx?.path === "/sign-up/email" &&
+            typeof ctx.body?.invitationId === "string" &&
+            typeof ctx.body.proof === "string" &&
+            (await opensInvitation(
+              ctx.body.invitationId,
+              user.email,
+              ctx.body.proof,
+            ));
+          return {
+            data: {
+              emailVerified: invited || user.emailVerified,
+              fromDashboard: await calledFromDashboard(ctx?.request),
+            },
+          };
+        },
       },
     },
     session: {
@@ -365,6 +391,12 @@ export const auth = betterAuth({
       },
       update: {
         after: markOrganizationUsed,
+      },
+    },
+    verification: {
+      create: {
+        after: (verification, ctx) =>
+          dropOutdatedTrust(verification, ctx?.context.newSession?.session.id),
       },
     },
   },
@@ -474,6 +506,13 @@ export const auth = betterAuth({
         defaultValue: "user",
         input: false,
         returned: true,
+      },
+      fromDashboard: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+        returned: false,
       },
     },
     changeEmail: {
@@ -672,6 +711,8 @@ export const auth = betterAuth({
         en: locales.en,
         fr: {
           ...locales.fr,
+          [BLOCKED]:
+            "Ce compte est bloqué. Contactez Rechop pour le débloquer.",
           INVALID_BACKUP_CODE: "Code de secours invalide.",
           INVALID_CODE: "Code invalide.",
           INVALID_OTP: "Code invalide.",
@@ -716,10 +757,11 @@ interface Ban {
 export const isActive = (user: Ban) =>
   !(user.banned && (!user.banExpires || user.banExpires > new Date()));
 
+export const hasAdminRole = ({ role }: Pick<User, "role">) =>
+  (role ?? "").split(",").includes("admin");
+
 const isPlatformAdmin = (user: Ban & Pick<User, "role" | "twoFactorEnabled">) =>
-  isActive(user) &&
-  user.twoFactorEnabled === true &&
-  (user.role ?? "").split(",").includes("admin");
+  isActive(user) && user.twoFactorEnabled === true && hasAdminRole(user);
 
 export const activeOrganizationOf = (session: object) =>
   "activeOrganizationId" in session &&

@@ -10,10 +10,10 @@ import { log } from "evlog";
 import type Stripe from "stripe";
 
 import { stripeEvents } from "../orders/metrics";
+import { isReplaceable } from "./constants";
 import {
   CountryNotSupported,
   CountryRequired,
-  PaymentAccountDisconnected,
   PaymentAccountNotFound,
   PaymentAccountOwnerRequired,
   StripeAccountUnavailable,
@@ -35,23 +35,23 @@ import {
 import type * as PaymentModel from "./model";
 
 export const paymentService = {
-  async get(organizationId: string, { refresh }: PaymentModel.getQuery) {
-    const account = await withTenant(organizationId, ownAccount, SNAPSHOT);
-    if (!account) {
-      return new PaymentAccountNotFound();
-    }
-    if (!refresh || account.status === "DISCONNECTED") {
-      return shownAccount(account);
+  async current(organizationId: string, { refresh = false } = {}) {
+    const read = () => withTenant(organizationId, ownAccount, SNAPSHOT);
+    const account = await read();
+    if (!(account && refresh)) {
+      return account;
     }
     try {
       await refreshPaymentAccount(organizationId, account.stripeAccountId);
     } catch (error) {
       log.warn({ message: "Stripe account not refreshed", error });
-      return shownAccount(account);
     }
-    return shownAccount(
-      (await withTenant(organizationId, ownAccount, SNAPSHOT)) ?? account,
-    );
+    return await read();
+  },
+
+  async get(organizationId: string, query: PaymentModel.getQuery) {
+    const account = await this.current(organizationId, query);
+    return account ? shownAccount(account) : new PaymentAccountNotFound();
   },
 
   async link(
@@ -61,18 +61,29 @@ export const paymentService = {
     if (role !== "owner") {
       return new PaymentAccountOwnerRequired();
     }
-    let account = await withTenant(organizationId, ownAccount, SNAPSHOT);
-    if (!account) {
+    let account = await this.current(organizationId);
+    if (account) {
+      try {
+        await refreshPaymentAccount(organizationId, account.stripeAccountId);
+      } catch (error) {
+        log.error({ message: "Stripe account not read", error });
+        return new StripeAccountUnavailable();
+      }
+      account = await this.current(organizationId);
+    }
+    if (!account || isReplaceable(account.status)) {
       if (!country) {
         return new CountryRequired();
       }
+      const replaces = account?.id;
       try {
         const opened = await openStripeAccount({
           organizationId,
           country,
+          replaces,
         });
         await withTenant(organizationId, (tx) =>
-          addPaymentAccount(tx, opened.id, stateOf(opened)),
+          addPaymentAccount(tx, opened.id, stateOf(opened), replaces),
         );
       } catch (error) {
         if (refusesCountry(error)) {
@@ -81,13 +92,10 @@ export const paymentService = {
         log.error({ message: "Stripe account not opened", error });
         return new StripeAccountUnavailable();
       }
-      account = await withTenant(organizationId, ownAccount, SNAPSHOT);
+      account = await this.current(organizationId);
     }
     if (!account) {
       return new PaymentAccountNotFound();
-    }
-    if (account.status === "DISCONNECTED") {
-      return new PaymentAccountDisconnected();
     }
     try {
       const { url } = await accountLink(

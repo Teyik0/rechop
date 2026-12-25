@@ -22,6 +22,56 @@ const acceptedKeys = new Map<string, { body: string; id: string }>();
 const sha1 = (text: string) =>
   new Bun.CryptoHasher("sha1").update(text).digest("hex").toUpperCase();
 
+const segment = (value: object) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+
+export const googleCode = (account: {
+  email: string;
+  email_verified: boolean;
+  name: string;
+  sub: string;
+}) => segment(account);
+
+const googleTokens = (code: string) => ({
+  access_token: `token-${code}`,
+  expires_in: 3600,
+  id_token: `${segment({ alg: "RS256" })}.${code}.signature`,
+  scope: "openid email profile",
+  token_type: "Bearer",
+});
+
+const sendEmail = async (init: RequestInit | undefined) => {
+  const body = String(init?.body);
+  const sent = JSON.parse(body);
+  const key = new Headers(init?.headers).get("idempotency-key");
+  const [to] = [sent.to].flat();
+  if (to.endsWith(`@${UNREACHABLE_DOMAIN}`) || unreachable.has(to)) {
+    return Response.json({ message: "Down" }, { status: 500 });
+  }
+  if (tooFast.delete(to)) {
+    return Response.json(
+      { name: "rate_limit_exceeded", message: "Too many requests" },
+      { status: 429 },
+    );
+  }
+  await slow.get(to);
+  const accepted = key ? acceptedKeys.get(key) : undefined;
+  if (accepted) {
+    return accepted.body === body
+      ? Response.json({ id: accepted.id })
+      : Response.json(
+          { name: "invalid_idempotent_request", message: "Key used" },
+          { status: 409 },
+        );
+  }
+  const id = crypto.randomUUID();
+  if (key) {
+    acceptedKeys.set(key, { body, id });
+  }
+  sentEmails.push({ ...sent, key });
+  return Response.json({ id });
+};
+
 const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(
   async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -34,36 +84,12 @@ globalThis.fetch = Object.assign(
           : "",
       );
     }
+    if (url.host === "oauth2.googleapis.com" && url.pathname === "/token") {
+      const code = new URLSearchParams(String(init?.body)).get("code");
+      return Response.json(googleTokens(code ?? ""));
+    }
     if (url.host === "api.resend.com" && url.pathname === "/emails") {
-      const body = String(init?.body);
-      const sent = JSON.parse(body);
-      const key = new Headers(init?.headers).get("idempotency-key");
-      const [to] = [sent.to].flat();
-      if (to.endsWith(`@${UNREACHABLE_DOMAIN}`) || unreachable.has(to)) {
-        return Response.json({ message: "Down" }, { status: 500 });
-      }
-      if (tooFast.delete(to)) {
-        return Response.json(
-          { name: "rate_limit_exceeded", message: "Too many requests" },
-          { status: 429 },
-        );
-      }
-      await slow.get(to);
-      const accepted = key ? acceptedKeys.get(key) : undefined;
-      if (accepted) {
-        return accepted.body === body
-          ? Response.json({ id: accepted.id })
-          : Response.json(
-              { name: "invalid_idempotent_request", message: "Key used" },
-              { status: 409 },
-            );
-      }
-      const id = crypto.randomUUID();
-      if (key) {
-        acceptedKeys.set(key, { body, id });
-      }
-      sentEmails.push({ ...sent, key });
-      return Response.json({ id });
+      return await sendEmail(init);
     }
     return await realFetch(input, init);
   },

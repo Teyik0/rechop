@@ -436,14 +436,19 @@ export const paymentAccountTable = pgTable(
     stripeAccountId: text().notNull(),
     status: paymentAccountStatus().default("ACTION_REQUIRED").notNull(),
     dueBy: timestamp({ precision: 3, withTimezone: true }),
-    reads: integer().default(0).notNull(),
-    syncedRead: integer().default(0).notNull(),
+    replacedAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     organizationReference(table, "PaymentAccount"),
-    uniqueIndex("PaymentAccount_organizationId_key").on(table.organizationId),
+    uniqueIndex("PaymentAccount_organizationId_current_key")
+      .on(table.organizationId)
+      .where(sql`${table.replacedAt} is null`),
+    check(
+      "PaymentAccount_replaced_check",
+      sql`${table.replacedAt} is null or ${table.status} in ('REJECTED', 'DISCONNECTED')`,
+    ),
     uniqueIndex("PaymentAccount_stripeAccountId_key").on(table.stripeAccountId),
     uniqueIndex("PaymentAccount_id_organizationId_key").on(
       table.id,
@@ -1648,6 +1653,7 @@ export const userTable = pgTable(
     banExpires: timestamp({ precision: 3, withTimezone: true }),
     twoFactorEnabled: boolean().default(false).notNull(),
     lastLoginMethod: text(),
+    fromDashboard: boolean().default(false).notNull(),
   },
   (table) => [
     uniqueIndex("user_email_key").using("btree", table.email.asc().nullsLast()),
