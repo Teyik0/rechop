@@ -1,4 +1,4 @@
-import type { publicSeller } from "@rechop/server/modules/seller/model";
+import type { publicSeller } from "@rechop/server/modules/legal/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import type { ReactNode } from "react";
 

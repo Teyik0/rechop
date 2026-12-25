@@ -1,5 +1,5 @@
-import { legalBlocks } from "@rechop/server/modules/legal-texts/format";
-import type { publicText } from "@rechop/server/modules/legal-texts/model";
+import { legalBlocks } from "@rechop/server/modules/legal/format";
+import type { publicText } from "@rechop/server/modules/legal/model";
 
 import { formatDate } from "../lib/format";
 import { m } from "../paraglide/messages";

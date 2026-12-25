@@ -1,4 +1,4 @@
-import type * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
+import type * as LegalModel from "@rechop/server/modules/legal/model";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +21,7 @@ export function AcceptedTerms({
   byAgent: boolean;
   id: string;
 }) {
-  const [terms, setTerms] = useState<LegalTextModel.legalTextResult>();
+  const [terms, setTerms] = useState<LegalModel.legalTextResult>();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const show = () =>

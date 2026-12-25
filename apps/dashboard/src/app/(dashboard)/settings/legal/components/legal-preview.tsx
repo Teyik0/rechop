@@ -1,4 +1,4 @@
-import { legalBlocks } from "@rechop/server/modules/legal-texts/format";
+import { legalBlocks } from "@rechop/server/modules/legal/format";
 
 export function LegalPreview({ text }: { text: string }) {
   return (

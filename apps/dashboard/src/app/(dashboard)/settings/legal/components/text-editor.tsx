@@ -1,5 +1,5 @@
-import { MAX_LEGAL_TEXT } from "@rechop/server/modules/legal-texts/constants";
-import * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
+import { MAX_LEGAL_TEXT } from "@rechop/server/modules/legal/constants";
+import * as LegalModel from "@rechop/server/modules/legal/model";
 import { Button } from "@rechop/ui/components/button";
 import {
   focusFirstError,
@@ -29,7 +29,7 @@ import { DRAFT_NOTICE, TERMS_NOTICE } from "../constants";
 import { LegalPreview } from "./legal-preview";
 import { editedText, textFormTool } from "./text-chat-form";
 
-const textForm = standardSchema(t.Object({ text: LegalTextModel.text }));
+const textForm = standardSchema(t.Object({ text: LegalModel.text }));
 
 export function TextEditor({
   canManage,
@@ -38,10 +38,10 @@ export function TextEditor({
   locale,
   published,
   title,
-}: Pick<LegalTextModel.publishBody, "kind" | "locale"> & {
+}: Pick<LegalModel.publishBody, "kind" | "locale"> & {
   canManage: boolean;
   draft: { language: string; text: string } | null;
-  published: LegalTextModel.legalTextResult | null;
+  published: LegalModel.legalTextResult | null;
   title: string;
 }) {
   const { refresh } = useRouter();

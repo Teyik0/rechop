@@ -8,9 +8,9 @@ import {
   storeSiteTable,
   storeTable,
 } from "../../../../drizzle/schema";
+import { isInvented } from "../../legal/helpers/seller";
 import { paidStatus, sinceShopDay } from "../../orders/helpers/queries";
 import { everPaid, keptAmount, perCurrency } from "../../orders/helpers/sales";
-import { isInvented } from "../../seller/helpers/queries";
 import { SALES_DAYS } from "../constants";
 import type * as PlatformModel from "../model";
 

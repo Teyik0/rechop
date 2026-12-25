@@ -6,7 +6,7 @@ import { collectionRouter } from "@rechop/server/modules/collections";
 import { customerRouter } from "@rechop/server/modules/customers";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
-import { legalTextsRouter } from "@rechop/server/modules/legal-texts";
+import { legalRouter } from "@rechop/server/modules/legal";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter, storeOrdersRouter } from "@rechop/server/modules/orders";
@@ -14,7 +14,6 @@ import { organizationRouter } from "@rechop/server/modules/organizations";
 import { paymentRouter } from "@rechop/server/modules/payments";
 import { platformRouter } from "@rechop/server/modules/platform";
 import { productsRouter } from "@rechop/server/modules/products";
-import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { withdrawalRouter } from "@rechop/server/modules/withdrawals";
 import { Elysia } from "elysia";
@@ -38,8 +37,7 @@ export const api = new Elysia({
   .use(addressRouter)
   .use(organizationRouter)
   .use(paymentRouter)
-  .use(sellerRouter)
-  .use(legalTextsRouter)
+  .use(legalRouter)
   .use(locationRouter)
   .use(storeRouter)
   .use(cartRouter)

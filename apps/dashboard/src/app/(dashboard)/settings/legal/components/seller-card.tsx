@@ -1,5 +1,5 @@
-import { LEGAL_FORMS } from "@rechop/server/modules/seller/constants";
-import * as SellerModel from "@rechop/server/modules/seller/model";
+import { LEGAL_FORMS } from "@rechop/server/modules/legal/constants";
+import * as LegalModel from "@rechop/server/modules/legal/model";
 import { FieldGroup, FieldLegend, FieldSet } from "@rechop/ui/components/field";
 import {
   focusFirstError,
@@ -22,41 +22,41 @@ import { CAPITAL, FORM_LABELS, VAT_CHOICES, VAT_NUMBER } from "../constants";
 import type { LegalForm } from "./legal-chat-form";
 import { legalFormTool } from "./legal-chat-form";
 
-const { properties } = SellerModel.identity;
+const { properties } = LegalModel.identity;
 
 const sellerForm = standardSchema(
   t.Object({
     legalName: properties.legalName,
     legalForm: properties.legalForm,
     shareCapital: t.String(),
-    siren: SellerModel.siren,
+    siren: LegalModel.siren,
     registry: properties.registry,
     vat: t.String(),
     vatNumber: t.String(),
     address: t.Object({
-      ...SellerModel.address.properties,
+      ...LegalModel.address.properties,
       line2: t.String({ maxLength: 200, error: "Use up to 200 characters." }),
     }),
     email: properties.email,
     phone: properties.phone,
     publisher: properties.publisher,
-    mediator: SellerModel.mediator,
+    mediator: LegalModel.mediator,
     packagingId: t.String({ maxLength: 50, error: "Use up to 50 characters." }),
   }),
 );
 
 type FormValues = Omit<
-  SellerModel.putBody,
+  LegalModel.sellerBody,
   "address" | "packagingId" | "shareCapital" | "vatExempt" | "vatNumber"
 > & {
-  address: Required<SellerModel.address>;
+  address: Required<LegalModel.address>;
   packagingId: string;
   shareCapital: string;
   vat: string;
   vatNumber: string;
 };
 
-const valuesOf = (seller: SellerModel.seller | null): FormValues => ({
+const valuesOf = (seller: LegalModel.seller | null): FormValues => ({
   legalName: seller?.legalName ?? "",
   legalForm: seller?.legalForm ?? "EI",
   shareCapital: String(seller?.shareCapital ?? ""),
@@ -85,7 +85,7 @@ const bodyOf = ({
   vat,
   vatNumber,
   ...seller
-}: FormValues): SellerModel.putBody => ({
+}: FormValues): LegalModel.sellerBody => ({
   ...seller,
   address: { ...address, ...(line2.trim() && { line2 }) },
   packagingId: packagingId.trim() || null,
@@ -104,7 +104,7 @@ export function SellerCard({
   seller,
 }: {
   canManage: boolean;
-  seller: SellerModel.seller | null;
+  seller: LegalModel.seller | null;
 }) {
   const { refresh } = useRouter();
   const form = useAppForm({

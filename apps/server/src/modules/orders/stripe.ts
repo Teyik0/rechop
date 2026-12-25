@@ -4,9 +4,9 @@ import Stripe from "stripe";
 
 import { deployment } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
+import type { publicSeller } from "../legal/model";
 import type { languageCode } from "../locales/model";
 import { MONEY_EVENTS } from "../payments/constants";
-import type { publicSeller } from "../seller/model";
 import {
   CLOSED_DISPUTES,
   LEGAL_NOTICE,

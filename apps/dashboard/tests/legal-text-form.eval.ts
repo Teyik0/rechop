@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { legalTextsRouter } from "@rechop/server/modules/legal-texts";
-import { legalTemplate } from "@rechop/server/modules/legal-texts/templates";
-import { sellerRouter } from "@rechop/server/modules/seller";
+import { legalRouter } from "@rechop/server/modules/legal";
+import { legalTemplate } from "@rechop/server/modules/legal/templates";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
@@ -36,7 +35,7 @@ const ask = async (question: string) => {
     text = edited;
     return { filled, form: { kind: "TERMS", locale: "fr", text } };
   });
-  const api = new Elysia().use(sellerRouter).use(legalTextsRouter);
+  const api = new Elysia().use(legalRouter);
   const { text: answer } = await asker(api, member, [tool])(question);
   return { answer, text };
 };
