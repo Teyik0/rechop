@@ -24,10 +24,20 @@ async function followPayment(
   }
 }
 
+export async function followAccount(payee: Payee) {
+  const status = await refreshPaymentAccount(
+    payee.organizationId,
+    payee.stripeAccountId,
+  );
+  if (status === "DISCONNECTED") {
+    await orderService.cancelDisconnected(payee);
+  }
+}
+
 export async function settleEvent(event: Stripe.Event, payee: Payee) {
   switch (event.type) {
     case "account.updated":
-      await refreshPaymentAccount(payee.organizationId, payee.stripeAccountId);
+      await followAccount(payee);
       return;
     case "account.application.deauthorized":
       await withTenant(payee.organizationId, (tx) =>
