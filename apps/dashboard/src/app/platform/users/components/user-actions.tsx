@@ -48,8 +48,8 @@ function Row({
   title: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-      <div className="grid min-w-56 flex-1 gap-0.5">
+    <div className="flex flex-col items-start gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="grid flex-1 gap-0.5">
         <h3 className="text-sm font-medium">{title}</h3>
         <p className="text-muted-foreground text-sm text-pretty">
           {description}

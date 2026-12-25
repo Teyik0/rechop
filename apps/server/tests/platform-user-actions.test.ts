@@ -307,7 +307,11 @@ describe.concurrent("block", () => {
   test("refuses a link and a code emailed before the block", async () => {
     const member = await createSession(testDb, "member", { twoFactor: false });
     const { email, userId } = member;
-    await send("sign-in/magic-link", { email, callbackURL: "/" });
+    await send("sign-in/magic-link", {
+      email,
+      callbackURL: "/",
+      errorCallbackURL: "/signin",
+    });
     const link = lastEmailTo(email)?.html.match(MAGIC_LINK)?.groups?.link;
     expectDefined(link);
     await send("email-otp/send-verification-otp", { email, type: "sign-in" });
@@ -316,7 +320,9 @@ describe.concurrent("block", () => {
 
     await platform.users({ id: userId }).block.put(reason);
 
-    await send(link.replaceAll("&amp;", "&"));
+    const opened = await send(link.replaceAll("&amp;", "&"));
+    expect(opened.status).toBe(302);
+    expect(opened.location).toEndWith("/signin?error=BANNED_USER");
     expect(await send("sign-in/email-otp", { email, otp })).toMatchObject(
       BANNED,
     );

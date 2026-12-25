@@ -1,25 +1,42 @@
-import { FieldSeparator } from "@rechop/ui/components/field";
+import { FieldError, FieldSeparator } from "@rechop/ui/components/field";
 import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
 import { SignUpForm } from "@rechop/ui/components/sign-up-form";
-import { defineRoute } from "@teyik0/furin";
+import { Await, defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
+import { t } from "elysia";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
+import { signInFailure } from "../../../lib/sign-in";
 import { WELCOME_PATH } from "./constants";
 
 export const route = defineRoute("/(login)/signup/")
-  .config({ mode: "ssg" })
+  .config({
+    mode: "ssg",
+    query: t.Object({ error: t.Optional(t.String()) }),
+  })
+  .requestLoader(({ query }) => ({ failure: query.error }))
   .head(() => ({ meta: [{ title: "Open Your Store — Rechop" }] }))
-  .page(() => <SignUp />);
+  .page(({ failure }) => (
+    <>
+      <AuthHeading title="Open your store">
+        Create your account, then name your store.
+      </AuthHeading>
+      <Await fallback={null} resolve={failure}>
+        {(code) =>
+          typeof code === "string" ? (
+            <FieldError>{signInFailure(code)}</FieldError>
+          ) : null
+        }
+      </Await>
+      <SignUp />
+    </>
+  ));
 
 function SignUp() {
   const { navigate } = useRouter();
   return (
     <>
-      <AuthHeading title="Open your store">
-        Create your account, then name your store.
-      </AuthHeading>
       <GoogleSignInForm
         action={async () => {
           const { error } = await authClient.signIn.social({

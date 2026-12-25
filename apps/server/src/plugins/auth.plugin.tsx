@@ -245,9 +245,19 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
   }
 };
 
-const platformAdmin = admin({
-  bannedUserMessage: "This account is blocked. Contact Rechop to unblock it.",
-});
+const BLOCKED = "BANNED_USER";
+const refuseBlocked = () => {
+  const ctx = getCurrentAuthEndpointContext();
+  if (ctx.path === "/magic-link/verify") {
+    const { callbackURL = "/", errorCallbackURL = callbackURL } =
+      ctx.query ?? {};
+    const page = new URL(errorCallbackURL, ctx.context.baseURL);
+    page.searchParams.set("error", BLOCKED);
+    throw new APIError("FOUND", undefined, { location: page.href });
+  }
+  return "This account is blocked. Contact Rechop to unblock it.";
+};
+const platformAdmin = admin({ bannedUserMessage: refuseBlocked });
 const CLOSED_ADMIN_PATHS = Object.values(platformAdmin.endpoints).map(
   ({ path }) => path,
 );
@@ -690,7 +700,7 @@ export const auth = betterAuth({
         en: locales.en,
         fr: {
           ...locales.fr,
-          BANNED_USER:
+          [BLOCKED]:
             "Ce compte est bloqué. Contactez Rechop pour le débloquer.",
           INVALID_BACKUP_CODE: "Code de secours invalide.",
           INVALID_CODE: "Code invalide.",
