@@ -249,6 +249,10 @@ export const facets = t.ObjectClosed({
     description:
       "Orders with a withdrawal to refund, whatever the status, the shipping and the period asked for.",
   }),
+  unmatchedWithdrawals: t.Integer({
+    description:
+      "Withdrawals to handle that match no paid order, whatever is asked for: list_unmatched_withdrawals.",
+  }),
 });
 export type facets = UnwrapSchema<typeof facets>;
 
@@ -533,7 +537,7 @@ export const shopperOrder = t.ObjectClosed({
   }),
   withdrawable: t.Boolean({
     description:
-      "true while the customer can withdraw: the order is paid, and a parcel is not delivered yet or the last one was at most 14 days ago, until Monday when the last day falls on a weekend.",
+      "true while the customer can withdraw: the order is paid, and a parcel is not delivered yet or the last one was at most 14 days ago, until the next working day when the last one falls on a weekend or a French public holiday.",
   }),
   fulfillments: t.ArrayUnbounded(t.ObjectClosed(parcel), {
     description: PARCELS,

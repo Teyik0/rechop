@@ -9,6 +9,7 @@ interface WithdrawalReceivedProps {
   email: string;
   order: number;
   receivedAt: Date;
+  someItems: boolean;
   typed: { items: string | null; name: string } | null;
 }
 
@@ -33,9 +34,10 @@ const TEXTS = {
     name: "Nom :",
     items: "Objet de la rétractation :",
     whole: "toute la commande",
+    some: "certains articles, précisés dans le formulaire",
     keep: "Gardez cet email : il prouve que vous avez envoyé votre rétractation, et quand.",
     sendBack:
-      "Le vendeur vérifie si vous pouvez vous rétracter de cet achat. Si oui, et si vous avez déjà reçu les articles, renvoyez-les au plus tard 14 jours après cette déclaration, sauf s'il propose de venir les chercher. Demandez-lui l'adresse de retour.",
+      "Le vendeur vérifie si vous pouvez vous rétracter de cet achat. Si oui, et si vous avez déjà reçu les articles, renvoyez-les au plus tard 14 jours après cette déclaration, sauf s'il propose de venir les chercher. Demandez-lui l'adresse de retour, et que faire si le colis est encore en route.",
     unmatched:
       "Aucune commande payée ne correspond à ce numéro et à cette adresse email. Votre déclaration est enregistrée et transmise au vendeur, avec le nom et les précisions saisis dans le formulaire. Vérifiez le numéro dans votre email de confirmation : s'il est faux, envoyez une nouvelle déclaration.",
     notYou:
@@ -53,9 +55,10 @@ const TEXTS = {
     name: "Name:",
     items: "What you withdraw from:",
     whole: "the whole order",
+    some: "some items, named in the form",
     keep: "Keep this email: it proves that you sent your withdrawal, and when.",
     sendBack:
-      "The seller checks whether you can withdraw from this purchase. If so, and if you already received the items, send them back within 14 days of this withdrawal, unless the seller offers to collect them. Ask them for the return address.",
+      "The seller checks whether you can withdraw from this purchase. If so, and if you already received the items, send them back within 14 days of this withdrawal, unless the seller offers to collect them. Ask them for the return address, and what to do if the parcel is still on its way.",
     unmatched:
       "No paid order matches this number and this email address. Your withdrawal is recorded and passed on to the seller, with the name and the details typed in the form. Check the number in your confirmation email: if it is wrong, send a new withdrawal.",
     notYou: "If you did not send this withdrawal, tell the seller quickly.",
@@ -74,6 +77,7 @@ function WithdrawalReceived({
   email,
   order,
   receivedAt,
+  someItems,
   typed,
 }: WithdrawalReceivedProps) {
   const texts = TEXTS[brand.language];
@@ -85,7 +89,7 @@ function WithdrawalReceived({
           [texts.name, unlinked(typed.name)],
           [texts.items, typed.items ? unlinked(typed.items) : texts.whole],
         ]
-      : []),
+      : [[texts.items, someItems ? texts.some : texts.whole]]),
   ];
   return (
     <Layout brand={brand} preview={withdrawnSubject({ brand, order })}>
@@ -116,6 +120,7 @@ WithdrawalReceived.PreviewProps = {
   email: "camille@example.com",
   order: 1001,
   receivedAt: new Date("2026-12-24T09:30:12Z"),
+  someItems: true,
   typed: { items: "2 × Poivre de Kampot, 100 g", name: "Camille Durand" },
 } satisfies Parameters<typeof WithdrawalReceived>[0];
 

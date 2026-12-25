@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
@@ -233,7 +241,9 @@ describe.concurrent("Withdrawals", () => {
     };
     await declare({ ...typed, email: stranger, orderNumber: 999_998 });
     await declare({ ...typed, email, orderNumber: order.number });
-    expect((await receiptTo(stranger)).html).not.toContain("spam");
+    const { html: toStranger } = await receiptTo(stranger);
+    expect(toStranger).not.toContain("spam");
+    expect(toStranger).toContain("certains articles");
     const { html } = await receiptTo(email);
     expect(html).toContain("https: / / spam. example/ win");
     expect(html).not.toContain("spam.example");
@@ -300,6 +310,11 @@ describe.concurrent("Withdrawals", () => {
     expect(subject).toContain("Your withdrawal, order #1001");
     expect(html).toContain("Paris time");
     expect(html).toContain("No paid order matches");
+    expect(html).toContain("the whole order");
+    const { data: facets } = await treaty(ordersRouter, {
+      headers: { cookie },
+    }).orders.facets.get({ query: {} });
+    expect(facets).toMatchObject({ unmatchedWithdrawals: 1, withdrawals: 0 });
   });
 
   test("refuses what is not a declaration, and never logs what was typed", async () => {
@@ -537,6 +552,36 @@ describe.concurrent("Withdrawals", () => {
     expect(
       (await rowsOf(email)).map(({ orderNumber }) => orderNumber).toSorted(),
     ).toEqual([order.number, 999_996]);
+  });
+});
+
+describe("The last day to withdraw", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
+  test.serial.each([
+    ["on a Tuesday", "2025-06-10T10:00:00Z", "2025-06-24T21:59:00Z"],
+    ["on a Saturday", "2025-06-07T10:00:00Z", "2025-06-23T21:59:00Z"],
+    ["on Christmas", "2025-12-11T10:00:00Z", "2025-12-26T22:59:00Z"],
+    ["on Easter Monday", "2026-03-23T10:00:00Z", "2026-04-07T21:59:00Z"],
+    ["on Ascension Day", "2026-04-30T10:00:00Z", "2026-05-15T21:59:00Z"],
+  ])("14 days that end %s", async (_day, delivered, lastMinute) => {
+    const { cookie, order } = await paidOrder();
+    await testDb.db
+      .update(fulfillmentTable)
+      .set({ deliveredAt: new Date(delivered) })
+      .where(eq(fulfillmentTable.orderId, order.id));
+    const { orders: placed } = await shopperAt(
+      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
+    setSystemTime(new Date(lastMinute));
+    const during = await placed.get({ query: {} });
+    expect(during.data).toMatchObject([{ withdrawable: true }]);
+    setSystemTime(new Date(new Date(lastMinute).getTime() + 2 * 60_000));
+    const after = await placed.get({ query: {} });
+    expect(after.data).toMatchObject([{ withdrawable: false }]);
   });
 });
 

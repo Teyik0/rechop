@@ -46,7 +46,7 @@ import { missingToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
 import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
 import { mayReceive } from "../withdrawals/helpers/limit";
-import { toRefund } from "../withdrawals/helpers/queries";
+import { toRefund, unmatchedCount } from "../withdrawals/helpers/queries";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
@@ -1116,6 +1116,7 @@ export const orderService = {
               toShip: counted(paidAnd("PREPARED")),
               inTransit: counted(paidAnd("SHIPPED")),
               withdrawals: counted(toRefund),
+              unmatchedWithdrawals: unmatchedCount,
             })
             .from(orderTable)
             .leftJoin(progress, eq(progress.orderId, orderTable.id))

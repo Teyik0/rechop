@@ -63,6 +63,13 @@ export const toRefund = and(
   ),
 );
 
+export const unmatchedCount = sql<number>`(${new QueryBuilder()
+  .select({ count: sql`count(*)::int` })
+  .from(withdrawalTable)
+  .where(
+    and(isNull(withdrawalTable.orderId), isNull(withdrawalTable.handledAt)),
+  )})`;
+
 const paidOrderOf = (
   tx: Tx,
   {

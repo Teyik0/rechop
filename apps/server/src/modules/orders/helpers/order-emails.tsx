@@ -155,6 +155,7 @@ export async function sendWithdrawn(
         email={email}
         order={orderNumber}
         receivedAt={receivedAt}
+        someItems={items !== null}
         typed={orderId ? { items, name } : null}
       />
     ),

@@ -42,7 +42,7 @@ interface Sent extends declared {
 interface Prefilled {
   customer: { email: string; name: string };
   order?: string;
-  orders: Pick<shopperOrder, "createdAt" | "number">[];
+  orders: Pick<shopperOrder, "createdAt" | "number" | "withdrawnAt">[];
   storeId: string;
 }
 
@@ -147,9 +147,11 @@ function WithdrawalForm({
                     <option disabled value="">
                       {m.withdrawal_pick_empty()}
                     </option>
-                    {orders.map(({ createdAt, number }) => (
+                    {orders.map(({ createdAt, number, withdrawnAt }) => (
                       <option key={number} value={String(number)}>
-                        {m.withdrawal_pick_option({
+                        {(withdrawnAt
+                          ? m.withdrawal_pick_sent
+                          : m.withdrawal_pick_option)({
                           date: formatDate(createdAt),
                           number,
                         })}
@@ -255,11 +257,11 @@ function Done({ onAgain, sent }: { onAgain: () => void; sent: Sent }) {
       <p className="border-line border-t pt-6">
         {RECEIPT[sent.receipt]({ email: sent.email })}
       </p>
-      {sent.receipt === "HELD" ? null : (
+      {sent.receipt === "SENDING" ? (
         <p className="text-mute mt-3 text-[13px]">
           {m.withdrawal_done_missing()}
         </p>
-      )}
+      ) : null}
       <button className={`${ghost} mt-8`} onClick={onAgain} type="button">
         {m.withdrawal_again()}
       </button>
