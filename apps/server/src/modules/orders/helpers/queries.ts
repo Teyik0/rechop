@@ -10,17 +10,14 @@ import {
   orderTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
-import { lastShippedTo } from "../../customers/helpers/sheet";
 import { defaultLocale } from "../../locales/helpers/queries";
 import { coverOf } from "../../products/helpers/covers";
 import { likePattern } from "../../shared";
-import { COUNTRIES } from "../../stores/constants";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
-import type { Holder } from "./holds";
 import { shippingAt, shownShipping, withParcels } from "./shipping";
-import { confirmationMissing, shippingMissing } from "./unsent";
+import { confirmationMissing, parcelMissing } from "./unsent";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -69,9 +66,9 @@ const findOptions = {
         orderId: false as const,
         locationId: false as const,
         organizationId: false as const,
-        shippedEmailAt: false as const,
+        emailedAt: false as const,
       },
-      extras: { notEmailed: shippingMissing },
+      extras: { notEmailed: parcelMissing },
       with: {
         location: { columns: { id: true as const, name: true as const } },
       },
@@ -131,13 +128,6 @@ export const forShopper = ({
   ),
 });
 
-export async function lastAddress(tx: Tx, held: Holder) {
-  const [order] = await lastShippedTo(tx, held);
-  const address = order?.shippingAddress;
-  const country = COUNTRIES.find((code) => code === address?.country);
-  return address && country && { ...address, country };
-}
-
 type Where = NonNullable<
   NonNullable<Parameters<Tx["query"]["order"]["findMany"]>[0]>["where"]
 >;
@@ -149,8 +139,11 @@ const toOrder = ({
   buyerEmail,
   buyerName,
   customerId,
+  delivery,
   fulfillments,
   items,
+  pickup,
+  shippingAddress,
   ...order
 }: Awaited<ReturnType<typeof readRows>>[number]) => {
   const contents = contentsOf(
@@ -162,6 +155,9 @@ const toOrder = ({
   return {
     ...order,
     customer: { id: customerId, name: buyerName, email: buyerEmail },
+    delivery: pickup
+      ? { method: "PICKUP" as const, ...pickup }
+      : { method: "HOME" as const, address: shippingAddress },
     fulfillments: fulfillments.map((parcel) => ({
       ...parcel,
       items: contents(parcel.id),
@@ -203,6 +199,7 @@ export const listConditions = ({
   customerId,
   status: orderStatus,
   shipping,
+  delivery,
   period,
   inventoryId,
   discountId,
@@ -222,6 +219,7 @@ export const listConditions = ({
     !shipping && (inventoryId || locationId)
       ? withParcels({ inventoryId, locationId })
       : undefined,
+  delivery: delivery && eq(orderTable.delivery, delivery),
   storeId: storeId ? eq(orderTable.storeId, storeId) : undefined,
   customerId: customerId ? eq(orderTable.customerId, customerId) : undefined,
   status: orderStatus && inArray(orderTable.status, orderStatus),

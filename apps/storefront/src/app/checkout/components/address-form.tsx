@@ -1,5 +1,8 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { orderResult } from "@rechop/server/modules/orders/model";
+import type {
+  checkoutBody,
+  deliveryAddress,
+} from "@rechop/server/modules/orders/model";
 import { shippingAddress } from "@rechop/server/modules/orders/model";
 import {
   hasPostalCode,
@@ -8,18 +11,14 @@ import {
 import type { country } from "@rechop/server/modules/stores/model";
 import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
-import { useLocale } from "@teyik0/furin";
-import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
 import { SubmitButton, useAppForm } from "../../../components/form";
-import { api } from "../../../lib/api";
-import { cartError, codeOf } from "../../../lib/cart";
 import { countryName } from "../../../lib/format";
-import { field as input, textLink } from "../../../lib/styles";
+import { field as input } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
@@ -52,14 +51,6 @@ const addressForm = (locale: Locale, shipped: country) =>
     }),
   );
 
-const NOT_CART = [
-  "ADDRESS_NOT_FOUND",
-  "STRIPE_UNAVAILABLE",
-  "PAYMENTS_NOT_READY",
-  "STORE_NOT_READY",
-  "CHECKOUT_IN_PROGRESS",
-];
-
 const WITH_REGION = new Set<country>([
   "AR",
   "AU",
@@ -79,26 +70,25 @@ const WITH_REGION = new Set<country>([
 export function AddressForm({
   countries,
   country: shipped,
+  leaving,
   name: fullName,
   onCountry,
+  onOrder,
   pricing,
   saved: last,
-  storeId,
-  expected,
 }: {
   countries: country[];
   country: country;
+  leaving: boolean;
   name?: string;
   onCountry: (country: country) => void;
+  onOrder: (
+    sent: Pick<checkoutBody, "addressConfirmed" | "delivery">,
+  ) => Promise<string | undefined>;
   pricing: boolean;
-  saved: orderResult["shippingAddress"];
-  storeId: string;
-  expected: { total: number; currency: orderResult["currency"] };
+  saved: deliveryAddress | null;
 }) {
-  const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
-  const [leaving, setLeaving] = useState(false);
   const [doubtful, setDoubtful] = useState<string>();
-  const locale = useLocale();
   const uiLocale = getLocale();
   const schema = useMemo(
     () => addressForm(uiLocale, shipped),
@@ -122,39 +112,22 @@ export function AddressForm({
     onSubmit: async ({ value }) => {
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
-      setFailure(undefined);
-      const { data, error } = await api.stores({ storeId }).checkout.post(
-        {
-          shippingAddress: {
+      const refused = await onOrder({
+        delivery: {
+          method: "HOME",
+          address: {
             ...address,
             postalCode: withPostalCode ? typedCode : "",
             ...(line2 ? { line2 } : {}),
             ...(withRegion && region ? { region } : {}),
             country: shipped,
           },
-          expected,
-          ...(doubtful === typed && { addressConfirmed: true }),
         },
-        { query: { locale } },
-      );
-      if (error) {
-        const code = codeOf(error.value);
-        if (code === "ADDRESS_UNCONFIRMED") {
-          setDoubtful(typed);
-          return;
-        }
-        setFailure({
-          error: cartError(code),
-          fix: code !== undefined && !NOT_CART.includes(code),
-        });
-        return;
+        ...(doubtful === typed && { addressConfirmed: true }),
+      });
+      if (refused === "ADDRESS_UNCONFIRMED") {
+        setDoubtful(typed);
       }
-      if (!data.checkoutUrl) {
-        setFailure({ error: cartError("STRIPE_UNAVAILABLE"), fix: false });
-        return;
-      }
-      setLeaving(true);
-      window.location.assign(data.checkoutUrl);
     },
   });
 
@@ -254,16 +227,6 @@ export function AddressForm({
           : `${m.checkout_delivery_only({ country: countryName(shipped) })} `}
         {m.checkout_delivery_note()}
       </p>
-      {failure ? (
-        <p className="text-ember text-[13px]" role="alert">
-          {failure.error}{" "}
-          {failure.fix ? (
-            <Link className={textLink} to="/cart">
-              {m.checkout_fix_cart()}
-            </Link>
-          ) : null}
-        </p>
-      ) : null}
       <form.Subscribe
         selector={({ values }) =>
           JSON.stringify([shipped, values]) === doubtful

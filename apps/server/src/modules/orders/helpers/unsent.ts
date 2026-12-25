@@ -1,6 +1,17 @@
 import type { Tx } from "@rechop/server/lib/db";
-import type { SQLWrapper } from "drizzle-orm";
-import { and, asc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   fulfillmentTable,
@@ -17,9 +28,15 @@ export const confirmationUnsent = and(
   isNull(orderTable.confirmedEmailAt),
 );
 
-export const shippingUnsent = and(
-  isNotNull(fulfillmentTable.shippedAt),
-  isNull(fulfillmentTable.shippedEmailAt),
+const readyToCollect = and(
+  eq(fulfillmentTable.status, "PREPARED"),
+  eq(orderTable.delivery, "PICKUP"),
+  eq(orderTable.status, "PAID"),
+);
+
+export const parcelUnsent = and(
+  isNull(fulfillmentTable.emailedAt),
+  or(isNotNull(fulfillmentTable.shippedAt), readyToCollect),
 );
 
 export const confirmationDue = and(
@@ -27,9 +44,12 @@ export const confirmationDue = and(
   notGivenUp(orderTable.paidAt),
 );
 
-export const shippingDue = and(
-  shippingUnsent,
-  notGivenUp(fulfillmentTable.shippedAt),
+export const parcelDue = and(
+  isNull(fulfillmentTable.emailedAt),
+  or(
+    notGivenUp(fulfillmentTable.shippedAt),
+    and(readyToCollect, notGivenUp(fulfillmentTable.preparedAt)),
+  ),
 );
 
 const refundsReadable = or(
@@ -51,29 +71,36 @@ export async function unsentEmails(tx: Tx) {
     )
     .where(and(confirmationDue, refundsReadable))
     .orderBy(asc(orderTable.paidAt));
-  const shipments = await tx
-    .select({
-      id: fulfillmentTable.orderId,
-      fulfillmentId: fulfillmentTable.id,
-    })
-    .from(fulfillmentTable)
-    .where(shippingDue)
-    .orderBy(asc(fulfillmentTable.shippedAt));
-  return { confirmations, shipments };
+  return { confirmations, parcels: await parcelsWhere(tx, parcelDue) };
 }
 
-export const unsentParcels = (tx: Tx, orderId: string) =>
+const parcelsWhere = (tx: Tx, unsent: SQL | undefined) =>
   tx
     .select({
       id: fulfillmentTable.orderId,
       fulfillmentId: fulfillmentTable.id,
     })
     .from(fulfillmentTable)
-    .where(and(eq(fulfillmentTable.orderId, orderId), shippingUnsent))
-    .orderBy(asc(fulfillmentTable.shippedAt));
+    .innerJoin(orderTable, eq(orderTable.id, fulfillmentTable.orderId))
+    .where(unsent)
+    .orderBy(asc(fulfillmentTable.shippedAt), asc(fulfillmentTable.preparedAt));
+
+export const unsentParcels = (tx: Tx, orderId: string) =>
+  parcelsWhere(tx, and(eq(fulfillmentTable.orderId, orderId), parcelUnsent));
 
 export const confirmationMissing = (order: typeof orderTable) =>
   sql<boolean>`(${order.status} = 'PAID' and ${order.confirmedEmailAt} is null and coalesce(${order.paidAt} < now() - interval '1 minute', false))`;
 
-export const shippingMissing = (parcel: typeof fulfillmentTable) =>
-  sql<boolean>`(${parcel.shippedEmailAt} is null and ${parcel.shippedAt} is not null)`;
+export const parcelMissing = (parcel: typeof fulfillmentTable) =>
+  sql<boolean>`(${parcel.emailedAt} is null and (${parcel.shippedAt} is not null or (${parcel.status} = 'PREPARED' and ${exists(
+    new QueryBuilder()
+      .select({ id: orderTable.id })
+      .from(orderTable)
+      .where(
+        and(
+          eq(orderTable.id, parcel.orderId),
+          eq(orderTable.delivery, "PICKUP"),
+          eq(orderTable.status, "PAID"),
+        ),
+      ),
+  )})))`;

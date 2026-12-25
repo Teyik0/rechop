@@ -24,6 +24,7 @@ import {
   createShopper,
   createTestOrder,
   createTestVariant,
+  delivery,
   expectDefined,
   expectSingle,
   file,
@@ -34,7 +35,6 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shippingAddress,
   translated,
   waitFor,
 } from "./utils/helper";
@@ -382,7 +382,7 @@ describe.concurrent("customer sheets", () => {
         query,
       );
       expect(filled.error).toBeNull();
-      const { data } = await shopper.checkout.post({ shippingAddress }, query);
+      const { data } = await shopper.checkout.post({ delivery }, query);
       expectDefined(data);
       return data.order.id;
     };

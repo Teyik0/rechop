@@ -15,6 +15,7 @@ import {
   createSessionCookie,
   createShop,
   createTestCategory,
+  delivery,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -27,7 +28,6 @@ import {
   randomLowerString,
   runBlocked,
   sentSlots,
-  shippingAddress,
   shopperAt,
   translated,
 } from "./utils/helper";
@@ -237,7 +237,7 @@ describe.concurrent("Pack prices per store", () => {
       });
       const { data: placed, error: refused } = await shopper.checkout.post(
         {
-          shippingAddress,
+          delivery,
           expected: { total: cart?.totalAmount ?? 0, currency: shop.currency },
         },
         query,

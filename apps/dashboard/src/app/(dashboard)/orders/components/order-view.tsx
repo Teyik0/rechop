@@ -44,7 +44,7 @@ import {
   ShippingState,
   unsentEmails,
 } from "./order-status";
-import { ShippingAddress } from "./shipping-address";
+import { DeliveredTo } from "./shipping-address";
 import { useOrder } from "./use-order";
 
 type Order = OrderModel.orderResult;
@@ -139,7 +139,7 @@ export function OrderView({ initial }: { initial: Order }) {
           {next.includes("REFUNDED") && keptOf(order) ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${customerName(order.customer)}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${customerName(order.customer)}. ${order.delivery.method === "PICKUP" ? "If the order is not picked up yet, its items go back on sale." : "Parcels not shipped yet are cancelled and their items go back on sale."} This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
@@ -209,10 +209,14 @@ export function OrderView({ initial }: { initial: Order }) {
 
           <Card size="sm">
             <CardHeader>
-              <CardTitle>Ship To</CardTitle>
+              <CardTitle>
+                {order.delivery.method === "PICKUP"
+                  ? "Collected By Customer"
+                  : "Ship To"}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              <ShippingAddress address={order.shippingAddress} />
+              <DeliveredTo order={order} />
             </CardContent>
           </Card>
 
@@ -282,11 +286,17 @@ const STEP = {
   refunded: "border-destructive bg-destructive text-white",
 } as const;
 
-const PARCEL_STEPS = [
-  { name: "Prepared", status: "PREPARED", date: "preparedAt" },
-  { name: "Shipped", status: "SHIPPED", date: "shippedAt" },
-  { name: "Delivered", status: "DELIVERED", date: "deliveredAt" },
-] as const;
+const PARCEL_STEPS = {
+  HOME: [
+    { name: "Prepared", status: "PREPARED", date: "preparedAt" },
+    { name: "Shipped", status: "SHIPPED", date: "shippedAt" },
+    { name: "Delivered", status: "DELIVERED", date: "deliveredAt" },
+  ],
+  PICKUP: [
+    { name: "Ready", status: "PREPARED", date: "preparedAt" },
+    { name: "Picked Up", status: "DELIVERED", date: "deliveredAt" },
+  ],
+} as const;
 
 interface Step {
   at: Date | null;
@@ -303,10 +313,11 @@ type ActiveParcel = Order["fulfillments"][number] & {
 };
 
 const stepsOf = (order: Order): Step[] => {
+  const parcelSteps = PARCEL_STEPS[order.delivery.method];
   if (order.status === "PENDING") {
     return [
       { name: "Awaiting Payment", at: order.createdAt, state: "current" },
-      ...PARCEL_STEPS.map(({ name }): Step => ({
+      ...parcelSteps.map(({ name }): Step => ({
         name,
         at: null,
         state: "todo",
@@ -332,21 +343,23 @@ const stepsOf = (order: Order): Step[] => {
   const parcels = order.fulfillments.filter(
     (parcel): parcel is ActiveParcel => parcel.status !== "CANCELLED",
   );
-  const reached = PARCEL_STEPS.map(({ date, name, status }) => {
-    const there = parcels.filter(
-      (parcel) =>
-        SHIPPING_STATUSES.indexOf(parcel.status) >=
-        SHIPPING_STATUSES.indexOf(status),
-    );
-    const done = parcels.length > 0 && there.length === parcels.length;
-    const dates = there.flatMap((parcel) => parcel[date] ?? []);
-    return {
-      name,
-      done,
-      at: done && dates.length ? latest(dates) : null,
-      hint: there.length ? `${there.length} of ${parcels.length}` : undefined,
-    };
-  }).filter(({ done }) => done || !refunded);
+  const reached = parcelSteps
+    .map(({ date, name, status }) => {
+      const there = parcels.filter(
+        (parcel) =>
+          SHIPPING_STATUSES.indexOf(parcel.status) >=
+          SHIPPING_STATUSES.indexOf(status),
+      );
+      const done = parcels.length > 0 && there.length === parcels.length;
+      const dates = there.flatMap((parcel) => parcel[date] ?? []);
+      return {
+        name,
+        done,
+        at: done && dates.length ? latest(dates) : null,
+        hint: there.length ? `${there.length} of ${parcels.length}` : undefined,
+      };
+    })
+    .filter(({ done }) => done || !refunded);
   const current = reached.findIndex(({ done }) => !done);
   return [
     { name: "Paid", at: order.paidAt, state: "done" },
@@ -499,7 +512,10 @@ function Items({ order }: { order: Order }) {
           ] as const,
         ]
       : []),
-    ["Shipping", formatPrice(order.shippingAmount, order.currency)],
+    [
+      order.delivery.method === "PICKUP" ? "Pickup" : "Shipping",
+      formatPrice(order.shippingAmount, order.currency),
+    ],
     ["Tax", formatPrice(order.taxAmount, order.currency)],
   ] as const;
   const returned = (

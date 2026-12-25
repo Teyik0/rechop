@@ -17,7 +17,7 @@ import { payWebhook, seenOrder } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const PRICE = 1000;
 const STOCK = 500;
@@ -64,7 +64,7 @@ const cartHost = host<Awaited<ReturnType<typeof openCart>>, Act, Reply, Snap>({
       return { op: a.op, status, code: null, orderId, quantity };
     }
     if (a.op === "checkout") {
-      const sent = await checkout.post({ shippingAddress }, query);
+      const sent = await checkout.post({ delivery }, query);
       const { data, error, status } = sent;
       const [line] = data?.order.items ?? [];
       const orderId = data?.order.id ?? null;

@@ -47,7 +47,7 @@ export const route = defineRoute("/checkout/")
       throw redirect(`/${locale}/cart`);
     }
     const last = await shop.orders.get({
-      query: { take: 1 },
+      query: { delivery: "HOME", take: 1 },
       headers: asShopper,
     });
     if (last.error) {
@@ -55,11 +55,12 @@ export const route = defineRoute("/checkout/")
         orders: { status: last.error.status },
       });
     }
+    const shipped = last.data?.[0]?.delivery;
     return {
       cart: cart.data,
       countries: countriesOf(store),
       name: session.data?.user.name,
-      saved: last.data?.[0]?.shippingAddress ?? null,
+      saved: shipped?.method === "HOME" ? shipped.address : null,
       storeId: store.id,
     };
   })

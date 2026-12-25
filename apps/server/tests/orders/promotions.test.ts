@@ -17,6 +17,7 @@ import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   inLocale,
@@ -25,7 +26,6 @@ import {
   named,
   payOrder,
   randomLowerString,
-  shippingAddress,
   shopOrigin,
   stockOf,
 } from "../utils/helper";
@@ -94,7 +94,7 @@ const set = async (
 const checkout = async (api: Shop) => {
   const { data, error } = await api
     .stores({ storeId: spiceWorldStoreId })
-    .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
+    .checkout.post({ delivery }, { query: { locale: LOCALE } });
   expect(error).toBeNull();
   expectDefined(data);
   return data.order;
@@ -853,7 +853,7 @@ describe.concurrent("Promotions", () => {
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
         {
-          shippingAddress,
+          delivery,
           expected: { total: cart.totalAmount + 100, currency: cart.currency },
         },
         { query: { locale: LOCALE } },
@@ -863,7 +863,7 @@ describe.concurrent("Promotions", () => {
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
         {
-          shippingAddress,
+          delivery,
           expected: { total: cart.totalAmount, currency: cart.currency },
         },
         { query: { locale: LOCALE } },

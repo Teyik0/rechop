@@ -34,7 +34,7 @@ import {
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 const { sentEmails } = await import("../utils/auth-services");
 
 type Order = SeenOrder & ReturnType<typeof sessionState>;
@@ -101,7 +101,7 @@ const openReplaced = async () => {
   });
   const shopper = await newShopper(shop);
   await fillCart(shopper, [{ variantId: item.variantId, quantity: 1 }], code);
-  const held = await shopper.checkout.post({ shippingAddress }, query);
+  const held = await shopper.checkout.post({ delivery }, query);
   assert(held.data, "open-hold", JSON.stringify(held.error?.value));
   const baseline = await driftBaseline();
   return { api, baseline, discountId: discount.id, item, shop, shopper };
@@ -129,7 +129,7 @@ const replacedHost = host<Replaced, ReplaceAct, ReplaceReply, Snap>({
     if (a.op !== "checkout") {
       return { rival: null, ...(await settle(app, a.op, a.order)), op: a.op };
     }
-    const pay = () => app.shopper.checkout.post({ shippingAddress }, query);
+    const pay = () => app.shopper.checkout.post({ delivery }, query);
     const { replaced, rival: op } = a;
     const moment = op === "paid" ? "beforeExpire" : "afterExpire";
     const { reply, rival } =
@@ -301,7 +301,7 @@ const lapsedHost = host<Lapsed, LapsedAct, LapsedReply, LapsedSnap>({
       const orderId = a.order.id;
       return { op: a.op, status, code: null, event: null, orderId };
     }
-    const buy = () => app.rival.checkout.post({ shippingAddress }, query);
+    const buy = () => app.rival.checkout.post({ delivery }, query);
     const { order } = a;
     const { reply, rival } = order
       ? await whileClosing(order, "beforeRetrieve", buy, () =>

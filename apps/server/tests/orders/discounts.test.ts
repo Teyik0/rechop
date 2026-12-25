@@ -31,6 +31,8 @@ import {
   createShopper,
   createTestStock,
   createTestVariant,
+  delivery,
+  deliveryTo,
   expectDefined,
   expectNoDrift,
   expireOrder,
@@ -47,7 +49,6 @@ import {
   runBlocked,
   sessionEvent,
   sessionOf,
-  shippingAddress,
   stripeAccountOf,
   waitFor,
 } from "../utils/helper";
@@ -94,7 +95,7 @@ describe.concurrent("Checkout with a discount code", () => {
   ) =>
     order({
       items,
-      shippingAddress,
+      delivery,
       locale: LOCALE,
       discountCode,
     });
@@ -114,7 +115,7 @@ describe.concurrent("Checkout with a discount code", () => {
   };
 
   const payCart = ({ checkout: pay }: Pick<Shopper, "checkout">) =>
-    pay.post({ shippingAddress }, query);
+    pay.post({ delivery }, query);
 
   const refused = (problem: string) => ({
     error: { value: { code: problem } },
@@ -677,7 +678,7 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const late = Promise.resolve(
       shopper.checkout.post(
-        { shippingAddress: { ...shippingAddress, line1 }, expected },
+        { delivery: deliveryTo({ line1 }), expected },
         query,
       ),
     );
@@ -762,10 +763,7 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
 
     await shopper.cart.patch({ items: { add: [item] } }, query);
-    const again = await shopper.checkout.post(
-      { shippingAddress, expected },
-      query,
-    );
+    const again = await shopper.checkout.post({ delivery, expected }, query);
     expect(again).toMatchObject(refused("PRICE_CHANGED"));
   });
 

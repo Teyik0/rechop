@@ -37,7 +37,7 @@ import {
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { FR_SHIPPING, shippingAddress } = await import("../utils/helper");
+const { FR_SHIPPING, delivery } = await import("../utils/helper");
 
 const FIRST_NUMBER = 1001;
 const PRICE = 1000;
@@ -121,7 +121,7 @@ const shopHost = (o: { stock: number; code: boolean }) =>
       if (a.op === "checkout") {
         const buyer = app.buyers[a.buyer];
         assert(buyer, "buyer-known", `${a.buyer}`);
-        const body = { shippingAddress, expected: a.expected };
+        const body = { delivery, expected: a.expected };
         const { data, error, status } = await buyer.checkout.post(body, query);
         const placed = data?.order ?? null;
         const orderId = placed?.id ?? null;

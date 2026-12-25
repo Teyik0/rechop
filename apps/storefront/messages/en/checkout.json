@@ -50,5 +50,17 @@
   "checkout_closed_detail": "If you paid, write to us to follow your refund.",
   "checkout_country_label": "Country",
   "checkout_region_label": "State, province or region (if needed)",
-  "checkout_delivery_only": "Delivery only to: {country}."
+  "checkout_delivery_only": "Delivery only to: {country}.",
+  "checkout_delivery_choice": "Delivery method",
+  "checkout_home": "Delivery",
+  "checkout_home_hint": "To your address",
+  "checkout_pickup_hint": "Free",
+  "checkout_pickup_out_of_stock": "Not all of the cart is available there.",
+  "checkout_pickup_title": "Pickup",
+  "checkout_pickup_places": "Pickup location",
+  "checkout_pickup_ready": "Ready within {hours} h",
+  "checkout_pickup_hours": "See opening hours",
+  "checkout_pickup_note": "We will email you as soon as your order is ready: wait for that email before you come.",
+  "checkout_collect_title": "Thank you, we are preparing your order.",
+  "checkout_collect_detail": "A confirmation email is on its way. A second one will tell you when your order is ready to collect."
 }

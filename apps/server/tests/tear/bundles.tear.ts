@@ -29,7 +29,7 @@ import {
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { sentSlots, shippingAddress } = await import("../utils/helper");
+const { sentSlots, delivery } = await import("../utils/helper");
 
 const STOCK = { a: 1, b: 2, box: 2 };
 const PRICE = 2000;
@@ -101,7 +101,7 @@ const call = (app: App, a: Act) => {
   if (a.op === "sale") {
     const buyer = app.buyers[a.buyer];
     assert(buyer, "buyer-known", String(a.buyer));
-    return buyer.checkout.post({ shippingAddress }, query);
+    return buyer.checkout.post({ delivery }, query);
   }
   if (a.op === "cancel") {
     return app.api

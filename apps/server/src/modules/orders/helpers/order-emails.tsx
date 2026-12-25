@@ -6,6 +6,7 @@ import {
 import OrderConfirmed, {
   confirmedSubject,
 } from "@rechop/emails/src/order-confirmed";
+import OrderReady, { readySubject } from "@rechop/emails/src/order-ready";
 import OrderShipped, { shippedSubject } from "@rechop/emails/src/order-shipped";
 import { sender } from "@rechop/server/lib/brand";
 import { deployment, env } from "@rechop/server/lib/env";
@@ -13,6 +14,7 @@ import { log } from "evlog";
 import type { ReactNode } from "react";
 import { Resend } from "resend";
 
+import type { readHours } from "../../locations/helpers/pickup";
 import type * as OrderModel from "../model";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -68,10 +70,16 @@ async function send(
   return true;
 }
 
+const placeOf = ({ address, name }: OrderModel.orderPickup) => ({
+  ...address,
+  name,
+});
+
 export async function sendConfirmed(
   order: OrderModel.orderResult,
   from: Sender,
 ) {
+  const { delivery } = order;
   const brand = brandOf(order, from);
   return await send(order, brand, `order-confirmed/${order.id}`, {
     subject: confirmedSubject({ brand, order: order.number }),
@@ -88,7 +96,12 @@ export async function sendConfirmed(
         currency={order.currency}
         items={order.items}
         order={order.number}
-        shippingAddress={order.shippingAddress}
+        pickup={
+          delivery.method === "PICKUP"
+            ? { place: placeOf(delivery), readyHours: delivery.readyHours }
+            : null
+        }
+        shippingAddress={delivery.method === "HOME" ? delivery.address : null}
       />
     ),
   });
@@ -116,5 +129,30 @@ export async function sendShipped(
   return await send(order, shipped.brand, `order-shipped/${fulfillmentId}`, {
     subject: shippedSubject(shipped),
     react: <OrderShipped {...shipped} />,
+  });
+}
+
+export async function sendReady(
+  order: OrderModel.orderResult,
+  fulfillmentId: string,
+  from: Sender,
+  hours: Awaited<ReturnType<typeof readHours>> | null,
+) {
+  const { delivery, fulfillments } = order;
+  const parcel = fulfillments.find(({ id }) => id === fulfillmentId);
+  if (!parcel || delivery.method === "HOME") {
+    return false;
+  }
+  const ready = {
+    brand: brandOf(order, from),
+    hours,
+    instructions: delivery.instructions,
+    items: parcel.items,
+    order: order.number,
+    place: placeOf(delivery),
+  };
+  return await send(order, ready.brand, `order-ready/${fulfillmentId}`, {
+    subject: readySubject(ready),
+    react: <OrderReady {...ready} />,
   });
 }

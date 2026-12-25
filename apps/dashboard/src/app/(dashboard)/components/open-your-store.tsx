@@ -8,11 +8,11 @@ import { ROW_LINK } from "../../../components/row-link";
 import { ROW } from "../constants";
 
 export interface setupState {
+  delivers: boolean;
   hasProduct: boolean;
   identified: boolean;
   paid: boolean;
   priced: boolean;
-  ships: boolean;
 }
 
 export const setupDone = ({
@@ -20,8 +20,8 @@ export const setupDone = ({
   identified,
   paid,
   priced,
-  ships,
-}: setupState) => hasProduct && identified && paid && priced && ships;
+  delivers,
+}: setupState) => hasProduct && identified && paid && priced && delivers;
 
 function Step({
   children,
@@ -65,7 +65,7 @@ export function OpenYourStore({
   identified,
   paid,
   priced,
-  ships,
+  delivers,
 }: setupState) {
   return (
     <Panel title="Open Your Store">
@@ -80,9 +80,12 @@ export function OpenYourStore({
             Price it in your store
           </Link>
         </Step>
-        <Step done={ships} hint="One flat rate per country you ship to.">
+        <Step
+          done={delivers}
+          hint="One flat rate per country, or order pickup at one of your locations."
+        >
           <Link className={ROW_LINK} to="/settings/shipping">
-            Add a shipping rate
+            Ship or offer pickup
           </Link>
         </Step>
         <Step

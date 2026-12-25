@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { locationRouter } from "@rechop/server/modules/locations";
+import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { platformRouter } from "@rechop/server/modules/platform";
@@ -31,6 +33,7 @@ import {
   randomLowerString,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
+import { hours, pickup, place as address } from "./utils/pickup-place";
 import { openTestPayments, serveDomains } from "./utils/stores";
 
 await mockUtapi();
@@ -305,6 +308,33 @@ describe.concurrent("a merchant with two stores", () => {
       productId: product.id,
     });
     expect(await missing()).toEqual(["PRICE", "SELLER", "PAYMENTS"]);
+  });
+
+  test("ships once it has a rate, or a location it sells from offers pickup", async () => {
+    const opened = await merchant();
+    const { cookie, organizationId } = opened;
+    const store = await opened.createStore();
+    const noRate = eq(shippingRateTable.storeId, store.id);
+    const missing = async () => (await listed(organizationId)).missing;
+    await testDb.db.delete(shippingRateTable).where(noRate);
+    expect(await missing()).toContain("SHIPPING");
+
+    const { locations } = treaty(locationRouter, { headers: { cookie } });
+    const { data } = await locations.get();
+    const [sold] = data ?? [];
+    expectDefined(sold);
+    const setPickup = async (body: LocationModel.patchBody, version: number) =>
+      (
+        await locations({ locationId: sold.id }).patch(body, {
+          headers: { "x-version": version },
+        })
+      ).error;
+    expect(
+      await setPickup({ address, hours, pickup }, sold.version),
+    ).toBeNull();
+    expect(await missing()).not.toContain("SHIPPING");
+    expect(await setPickup({ pickup: null }, sold.version + 1)).toBeNull();
+    expect(await missing()).toContain("SHIPPING");
   });
 });
 

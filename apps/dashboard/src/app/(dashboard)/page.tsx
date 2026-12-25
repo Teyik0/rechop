@@ -13,6 +13,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   PlusIcon,
+  StoreIcon,
   TriangleAlertIcon,
   TruckIcon,
 } from "lucide-react";
@@ -119,15 +120,24 @@ export const route = defineRoute("/(dashboard)/")
     })();
 
     const setup = (async (): Promise<setupState> => {
-      const [stores, products, payments, seller] = await Promise.all([
-        api.stores.get({ headers: { cookie } }),
-        api.products.count.get({ query: {}, headers: { cookie } }),
-        api["payment-account"].get({ headers: { cookie } }),
-        api.seller.get({ headers: { cookie } }),
-      ]);
+      const [stores, locations, products, payments, seller] = await Promise.all(
+        [
+          api.stores.get({ headers: { cookie } }),
+          api.locations.get({ headers: { cookie } }),
+          api.products.count.get({ query: {}, headers: { cookie } }),
+          api["payment-account"].get({ headers: { cookie } }),
+          api.seller.get({ headers: { cookie } }),
+        ],
+      );
       if (stores.error) {
         throw stores.error;
       }
+      if (locations.error) {
+        throw locations.error;
+      }
+      const collected = new Set(
+        locations.data.flatMap(({ id, pickup }) => (pickup ? [id] : [])),
+      );
       if (products.error) {
         throw products.error;
       }
@@ -154,7 +164,10 @@ export const route = defineRoute("/(dashboard)/")
         priced: cheapest.some(
           ({ data }) => typeof data?.[0]?.priceMin === "number",
         ),
-        ships: stores.data.some(({ shipping }) => shipping.length > 0),
+        delivers: stores.data.some(
+          ({ locations: sold, shipping }) =>
+            shipping.length > 0 || sold.some((id) => collected.has(id)),
+        ),
       };
     })();
 
@@ -383,6 +396,25 @@ function NeedsAttention({
             To ship
           </Link>
         </Attention>
+        {orders.toPickUp ? (
+          <Attention
+            count={orders.toPickUp}
+            hint="Ready, waiting for their customer"
+            icon={StoreIcon}
+          >
+            <Link
+              className={ROW_LINK}
+              search={{
+                delivery: "PICKUP",
+                locationId: ALL_LOCATIONS,
+                shipping: "PREPARED",
+              }}
+              to="/orders"
+            >
+              To pick up
+            </Link>
+          </Attention>
+        ) : null}
         <Attention
           count={stocks.state.low}
           hint="At or below their alert level"

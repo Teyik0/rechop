@@ -13,6 +13,7 @@ import {
   createMember,
   createSessionCookie,
   createTestCategory,
+  delivery,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -24,7 +25,6 @@ import {
   named,
   ownStock,
   randomLowerString,
-  shippingAddress,
   shopperAt,
   translated,
 } from "./utils/helper";
@@ -173,7 +173,7 @@ describe.concurrent("Store assortment", () => {
     });
     const refused = await store.order({
       items: [{ variantId: removed.variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(refused.error).toMatchObject({
@@ -182,7 +182,7 @@ describe.concurrent("Store assortment", () => {
     });
     const sold = await other.order({
       items: [{ variantId: removed.variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(sold.error).toBeNull();
@@ -358,7 +358,7 @@ describe.concurrent("Store assortment", () => {
     expectDefined(variant);
     const { error: bought } = await store.order({
       items: [{ variantId: variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(bought).toBeNull();
@@ -646,7 +646,7 @@ describe.concurrent("Store assortment", () => {
       ),
       store.order({
         items: [{ variantId: product.variant.id, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
       }),
     ]);
@@ -659,7 +659,7 @@ describe.concurrent("Store assortment", () => {
     }
     const after = await store.order({
       items: [{ variantId: product.variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(after.error).toMatchObject({

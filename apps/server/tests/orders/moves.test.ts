@@ -12,13 +12,13 @@ import {
   createSession,
   createTestOrder,
   createTestUser,
+  delivery,
   expectDefined,
   expectNoDrift,
   LOCALE,
   mockStripe,
   mockUtapi,
   race,
-  shippingAddress,
 } from "../utils/helper";
 import type { Order } from "../utils/parcels";
 import {
@@ -853,7 +853,7 @@ describe.concurrent("Moving a parcel to another location", () => {
       () =>
         shop.customer.order({
           items: [{ variantId: pepper.id, quantity: 1 }],
-          shippingAddress,
+          delivery,
           locale: LOCALE,
         }),
     );

@@ -9,12 +9,12 @@ import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   LOCALE,
   mockStripe,
   named,
-  shippingAddress,
   shopOrigin,
 } from "../utils/helper";
 
@@ -112,7 +112,7 @@ describe.concurrent("Cart-wide promotions", () => {
     });
     const { data: placed, error } = await shopper
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
+      .checkout.post({ delivery }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(placed);
     expect(placed.order).toMatchObject({

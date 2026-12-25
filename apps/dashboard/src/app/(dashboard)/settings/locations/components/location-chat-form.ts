@@ -9,7 +9,7 @@ import { MAX_STORES } from "@rechop/server/modules/stores/constants";
 import type { UnwrapSchema } from "elysia";
 
 import type { LocationDraft, PeriodDraft, StoreName } from "./location-draft";
-import { soldAfter, withPeriod } from "./location-draft";
+import { pickupOf, soldAfter, withPeriod } from "./location-draft";
 
 const closed = { additionalProperties: false };
 const { country, ...addressParts } = LocationModel.address.properties;
@@ -24,6 +24,12 @@ const locationForm = t.Object(
       description:
         "Whether the stores that sell from it show the place and its hours on their site.",
     }),
+    collects: t.Boolean({
+      description:
+        "Whether customers can collect their orders there for free (click and collect), in every store that sells from it.",
+    }),
+    readyHours: LocationModel.pickup.properties.readyHours,
+    instructions: LocationModel.pickup.properties.instructions,
     timeZone: LocationModel.hours.properties.timeZone,
     week: t.Partial(LocationModel.hours.properties.week, closed),
     specialDates: t.Object(
@@ -61,13 +67,15 @@ export const locationFormTool = {
     prompt: "Set the opening hours and holidays of this location: ",
   },
   description:
-    "Fill the form of the location open in the dashboard: its name, address, weekly opening hours, special dates and the stores that sell what it holds. It does not save: the user reviews and saves it, so never call update_location or update_store for what this form holds. Send only what the user gave you, never an invented hour or address. week takes only the days to change, each with all its ranges, [] for a closed day; an open day also turns shown on. shown false takes the place off the stores' sites and, once saved, deletes its hours and its special dates: use it only when the user asks to stop showing the hours, never to close for holidays. specialDates replace the weekly hours from startsOn to endsOn, both included: ranges [] for closed, such as holidays, other ranges to open at those times; label is a short note shown to customers as written, null when the user gave none. An added date takes over the days it shares with an earlier one, so to open one day in the middle of holidays, add the holidays, then that day. Dates are written YYYY-MM-DD: a date without a year is the next one to come. stores: { add, remove } takes the ids of the stores (list_stores) that start or stop selling what this location holds, sent only when the user speaks of stores; it says nothing of the others. A store always keeps one location, so one that sells from this location alone cannot be removed. The result shows what the form now holds.",
+    "Fill the form of the location open in the dashboard: its name, address, weekly opening hours, special dates, order pickup and the stores that sell what it holds. It does not save: the user reviews and saves it, so never call update_location or update_store for what this form holds. Send only what the user gave you, never an invented hour or address. week takes only the days to change, each with all its ranges, [] for a closed day; an open day also turns shown on. shown false takes the place off the stores' sites and, once saved, deletes its hours and its special dates: use it only when the user asks to stop showing the hours, never to close for holidays. specialDates replace the weekly hours from startsOn to endsOn, both included: ranges [] for closed, such as holidays, other ranges to open at those times; label is a short note shown to customers as written, null when the user gave none. An added date takes over the days it shares with an earlier one, so to open one day in the middle of holidays, add the holidays, then that day. collects true lets customers collect their orders there: it needs the address and the opening hours, in the form already or sent in the same call, so ask for them when they are missing. readyHours is within how many hours an order is ready (1 day is 24), instructions a short note on how to collect it, null for none. Dates are written YYYY-MM-DD: a date without a year is the next one to come. stores: { add, remove } takes the ids of the stores (list_stores) that start or stop selling what this location holds, sent only when the user speaks of stores; it says nothing of the others. A store always keeps one location, so one that sells from this location alone cannot be removed. The result shows what the form now holds.",
   schema: locationForm,
 };
 
 export function filledFrom(
   {
     address,
+    instructions,
+    readyHours,
     shown,
     specialDates,
     stores,
@@ -97,8 +105,15 @@ export function filledFrom(
   );
   const opens = Object.values(week ?? {}).some((day) => day.length);
   const visible = shown ?? (opens || added.length ? true : undefined);
+  if (fields.collects && !(visible ?? current.shown)) {
+    throw new Error(
+      "Customers can collect only where the opening hours show: ask the user for them, and send week in the same call.",
+    );
+  }
   return {
     ...fields,
+    ...(readyHours === undefined ? {} : { readyHours: String(readyHours) }),
+    ...(instructions === undefined ? {} : { instructions: instructions ?? "" }),
     ...(address ? { address: { ...current.address, ...address } } : {}),
     ...(visible === undefined ? {} : { shown: visible }),
     ...(week ? { week: { ...current.week, ...week } } : {}),
@@ -121,10 +136,19 @@ export function filledFrom(
 }
 
 export const locationRecap = (
-  { exceptions, stores, week, ...draft }: LocationDraft,
+  {
+    collects,
+    exceptions,
+    instructions,
+    readyHours,
+    stores,
+    week,
+    ...draft
+  }: LocationDraft,
   known: StoreName[],
 ) => ({
   ...draft,
+  pickup: pickupOf({ collects, instructions, readyHours, shown: draft.shown }),
   soldBy: known.flatMap(({ id, name }) =>
     stores.includes(id) ? [{ id, name }] : [],
   ),

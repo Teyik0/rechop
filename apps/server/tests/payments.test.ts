@@ -24,6 +24,7 @@ import {
   createTestOrder,
   createTestUser,
   createTestVariant,
+  delivery,
   enableTwoFactor,
   expectDefined,
   expectNoDrift,
@@ -42,7 +43,6 @@ import {
   runBlocked,
   sendStripeEvent,
   sessionOf,
-  shippingAddress,
   stockOf,
   stripeAccountOf,
   translated,
@@ -332,7 +332,7 @@ describe.concurrent("Payment account", () => {
     const refuse = async () => {
       const { error } = await buyer.order({
         items: [{ variantId, quantity: 1 }],
-        shippingAddress,
+        delivery,
       });
       expect(error?.status).toBe(409);
       expect(error?.value).toMatchObject({ code: "PAYMENTS_NOT_READY" });
@@ -356,7 +356,7 @@ describe.concurrent("Payment account", () => {
     const order = async () =>
       await buyer.order({
         items: [{ variantId, quantity: 1 }],
-        shippingAddress,
+        delivery,
       });
     expect((await order()).error).toMatchObject({
       status: 409,
@@ -392,7 +392,7 @@ describe.concurrent("Payment account", () => {
       const order = async () =>
         await buyer.order({
           items: [{ variantId, quantity: 1 }],
-          shippingAddress,
+          delivery,
         });
       const testKey = env.STRIPE_SECRET_KEY;
       env.STRIPE_SECRET_KEY = "sk_live_dummy";
@@ -419,7 +419,7 @@ describe.concurrent("Payment account", () => {
     const buyer = await shopper.shopAt(origin, shop.id);
     const { data, error } = await buyer.order({
       items: [{ variantId, quantity: 1 }],
-      shippingAddress,
+      delivery,
     });
     expect(error).toBeNull();
     expectDefined(data);
@@ -554,7 +554,7 @@ describe.concurrent("Payment account", () => {
     });
     const { error } = await buyer.order({
       items: [{ variantId, quantity: 1 }],
-      shippingAddress,
+      delivery,
     });
     expect(error?.status).toBe(409);
     expect(error?.value).toMatchObject({ code: "PAYMENTS_NOT_READY" });
@@ -646,10 +646,10 @@ describe.concurrent("One unpaid order per customer and store", () => {
   test("a second checkout cancels the first and closes its Stripe page at once", async () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     const shopper = await filledShopper(variant.id);
-    const first = await shopper.checkout.post({ shippingAddress }, query);
+    const first = await shopper.checkout.post({ delivery }, query);
     expectDefined(first.data);
     const firstSession = await sessionOf(testDb, first.data.order.id);
-    const second = await shopper.checkout.post({ shippingAddress }, query);
+    const second = await shopper.checkout.post({ delivery }, query);
     expect(second.error).toBeNull();
     expectDefined(second.data);
     expect(await statusOf(first.data.order.id)).toBe("CANCELLED");
@@ -677,8 +677,8 @@ describe.concurrent("One unpaid order per customer and store", () => {
       return firstDone.promise;
     });
     const replies = [
-      shopper.checkout.post({ shippingAddress }, query),
-      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ delivery }, query),
+      shopper.checkout.post({ delivery }, query),
     ];
     await Promise.race(replies);
     firstDone.resolve();
@@ -728,8 +728,8 @@ describe.concurrent("One unpaid order per customer and store", () => {
     const shopper = await filledShopper(variant.id);
     meetAtStripe(stripe.beforeCreate, variant.productName, 2);
     const both = await Promise.all([
-      shopper.checkout.post({ shippingAddress }, query),
-      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ delivery }, query),
+      shopper.checkout.post({ delivery }, query),
     ]);
     expect(both.filter(({ data }) => data)).toHaveLength(1);
     expect(both.map(({ error }) => error)).toContainEqual(
@@ -756,8 +756,8 @@ describe.concurrent("One unpaid order per customer and store", () => {
       return firstPaid.promise;
     });
     const replies = [
-      shopper.checkout.post({ shippingAddress }, query),
-      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ delivery }, query),
+      shopper.checkout.post({ delivery }, query),
     ];
     const { data } = await Promise.race(replies);
     expectDefined(data);
@@ -790,11 +790,9 @@ describe.concurrent("One unpaid order per customer and store", () => {
         throw new Error("Stripe is down");
       }
     });
-    const late = Promise.resolve(
-      shopper.checkout.post({ shippingAddress }, query),
-    );
+    const late = Promise.resolve(shopper.checkout.post({ delivery }, query));
     await arrived.promise;
-    const { data } = await shopper.checkout.post({ shippingAddress }, query);
+    const { data } = await shopper.checkout.post({ delivery }, query);
     expectDefined(data);
     placed.resolve();
     expect((await late).error).toMatchObject({
@@ -820,8 +818,8 @@ describe.concurrent("One unpaid order per customer and store", () => {
       return firstPaid.promise;
     });
     const replies = [
-      shopper.checkout.post({ shippingAddress }, query),
-      shopper.checkout.post({ shippingAddress }, query),
+      shopper.checkout.post({ delivery }, query),
+      shopper.checkout.post({ delivery }, query),
     ];
     const { data } = await Promise.race(replies);
     expectDefined(data);
@@ -852,8 +850,8 @@ describe.concurrent("One unpaid order per customer and store", () => {
           .for("update"),
       () =>
         Promise.all([
-          shopper.checkout.post({ shippingAddress }, query),
-          shopper.checkout.post({ shippingAddress }, query),
+          shopper.checkout.post({ delivery }, query),
+          shopper.checkout.post({ delivery }, query),
         ]),
       async (tx) => {
         const [holder] = await tx.execute<{ pid: number }>(
@@ -893,11 +891,11 @@ describe.concurrent("One unpaid order per customer and store", () => {
   test("a checkout is refused when the order it would replace is paid while it opens its Stripe page", async () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     const shopper = await filledShopper(variant.id);
-    const first = await shopper.checkout.post({ shippingAddress }, query);
+    const first = await shopper.checkout.post({ delivery }, query);
     expectDefined(first.data);
     const { order } = first.data;
     stripe.beforeCreate.set(variant.productName, () => payOrder(order));
-    const second = await shopper.checkout.post({ shippingAddress }, query);
+    const second = await shopper.checkout.post({ delivery }, query);
     expect(second.error).toMatchObject({
       status: 409,
       value: { code: "CHECKOUT_IN_PROGRESS" },
@@ -910,7 +908,7 @@ describe.concurrent("One unpaid order per customer and store", () => {
       query,
     );
     expect(error).toBeNull();
-    const next = await shopper.checkout.post({ shippingAddress }, query);
+    const next = await shopper.checkout.post({ delivery }, query);
     expect(next.error).toBeNull();
     expect(await statusOf(order.id)).toBe("PAID");
   });
@@ -926,7 +924,7 @@ describe.concurrent("One unpaid order per customer and store", () => {
           .from(customerTable)
           .where(eq(customerTable.userId, shopper.userId))
           .for("no key update"),
-      () => shopper.checkout.post({ shippingAddress }, query),
+      () => shopper.checkout.post({ delivery }, query),
       () => createTestOrder(testDb, shopper.userId, "PAID"),
     );
     expect(error).toMatchObject({
@@ -939,11 +937,11 @@ describe.concurrent("One unpaid order per customer and store", () => {
   test("a checkout after the first one was paid is refused, and settles that payment even without its webhook", async () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     const shopper = await filledShopper(variant.id);
-    const first = await shopper.checkout.post({ shippingAddress }, query);
+    const first = await shopper.checkout.post({ delivery }, query);
     expectDefined(first.data);
     const { order } = first.data;
     stripe.statuses.set(await sessionOf(testDb, order.id), "complete");
-    const second = await shopper.checkout.post({ shippingAddress }, query);
+    const second = await shopper.checkout.post({ delivery }, query);
     expect(second.error?.status).toBe(409);
     expect(second.error?.value).toMatchObject({
       code: "CHECKOUT_IN_PROGRESS",

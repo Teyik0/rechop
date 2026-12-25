@@ -1,0 +1,307 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "cf6ef4d3-8f64-49e2-a901-08c4012ca6e0",
+  "prevIds": [
+    "88b16e75-5875-4843-bffe-ebbefd5ed022",
+    "3c1a9064-2c96-4a43-9beb-8cfc129cfe64"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "DeliveryMethod"
+      ],
+      "writes": [
+        "s|enum|public.DeliveryMethod",
+        "n|enum|public.DeliveryMethod",
+        "e|enum|public.DeliveryMethod",
+        "n|type|public.DeliveryMethod"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Fulfillment",
+        "shippedEmailAt"
+      ],
+      "writes": [
+        "s|col|public.Fulfillment.shippedEmailAt",
+        "n|col|public.Fulfillment.shippedEmailAt",
+        "s|col|public.Fulfillment.emailedAt",
+        "n|col|public.Fulfillment.emailedAt"
+      ],
+      "reads": [
+        "n|tbl|public.Fulfillment",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Location",
+        "pickup"
+      ],
+      "writes": [
+        "s|col|public.Location.pickup",
+        "n|col|public.Location.pickup",
+        "e|col|public.Location.pickup"
+      ],
+      "reads": [
+        "n|tbl|public.Location",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "delivery"
+      ],
+      "writes": [
+        "s|col|public.Order.delivery",
+        "n|col|public.Order.delivery",
+        "e|col|public.Order.delivery"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|enum|public.DeliveryMethod"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "pickup"
+      ],
+      "writes": [
+        "s|col|public.Order.pickup",
+        "n|col|public.Order.pickup",
+        "e|col|public.Order.pickup"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Fulfillment",
+        "Fulfillment_shipping_unsent_idx"
+      ],
+      "writes": [
+        "s|idx|public.Fulfillment_shipping_unsent_idx",
+        "n|idx|public.Fulfillment_shipping_unsent_idx",
+        "e|idx|public.Fulfillment_shipping_unsent_idx",
+        "n|rel|public.Fulfillment_shipping_unsent_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Fulfillment",
+        "n|sch|public",
+        "n|col|public.Fulfillment.shippedAt"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "d5f7d0e884dc5229"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Fulfillment",
+        "Fulfillment_ready_unsent_idx"
+      ],
+      "writes": [
+        "s|idx|public.Fulfillment_ready_unsent_idx",
+        "n|idx|public.Fulfillment_ready_unsent_idx",
+        "e|idx|public.Fulfillment_ready_unsent_idx",
+        "n|rel|public.Fulfillment_ready_unsent_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Fulfillment",
+        "n|sch|public",
+        "n|col|public.Fulfillment.preparedAt"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Location"
+      ],
+      "writes": [
+        "s|ck|public.Location.Location_pickup_check",
+        "n|ck|public.Location.Location_pickup_check",
+        "e|ck|public.Location.Location_pickup_check",
+        "n|con|public.Location.Location_pickup_check"
+      ],
+      "reads": [
+        "n|tbl|public.Location",
+        "n|sch|public",
+        "n|col|public.Location.pickup",
+        "n|col|public.Location.address",
+        "n|col|public.Location.hours"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_delivery_check",
+        "n|ck|public.Order.Order_delivery_check",
+        "e|ck|public.Order.Order_delivery_check",
+        "n|con|public.Order.Order_delivery_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.delivery",
+        "n|col|public.Order.pickup",
+        "n|col|public.Order.shippingAddress"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"Fulfillment\",\"shippedEmailAt\"]",
+      "set": {
+        "name": "emailedAt"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "DeliveryMethod",
+        "values": [
+          "HOME",
+          "PICKUP"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Location",
+        "name": "pickup",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "delivery",
+        "type": "DeliveryMethod",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'HOME'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "pickup",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Fulfillment",
+        "name": "Fulfillment_ready_unsent_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "preparedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'PREPARED' and \"emailedAt\" is null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Location",
+        "name": "Location_pickup_check",
+        "value": "\"pickup\" is null or (\"address\" is not null and \"hours\" is not null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_delivery_check",
+        "value": "(\"delivery\" = 'PICKUP') = (\"pickup\" is not null) and (\"delivery\" = 'HOME' or \"shippingAddress\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"Fulfillment_shipping_unsent_idx\"]",
+      "set": {
+        "where": "\"shippedAt\" is not null and \"emailedAt\" is null"
+      }
+    }
+  ]
+}

@@ -65,6 +65,7 @@ export const heldOrders = (tx: Tx, where: SQL) =>
       id: orderTable.id,
       sessionId: orderTable.stripeSessionId,
       status: orderTable.status,
+      delivery: orderTable.delivery,
       paymentAccountId: paymentAccountTable.id,
       stripeAccountId: paymentAccountTable.stripeAccountId,
     })
@@ -89,13 +90,14 @@ export async function unlessOverlapped<T>(
   return newer ? new CheckoutInProgress() : result;
 }
 
-export async function heldBy(
+export const heldBy = (
   tx: Pick<Tx, "select">,
   { storeId, customerId }: Holder,
   stockPoolId: string,
-) {
-  const held = await tx
+) =>
+  tx
     .select({
+      locationId: fulfillmentTable.locationId,
       inventoryId: orderItemInventoryTable.inventoryId,
       quantity: sql<number>`sum(${orderItemInventoryTable.quantity})`.mapWith(
         Number,
@@ -119,13 +121,7 @@ export async function heldBy(
         ),
       ),
     )
-    .groupBy(orderItemInventoryTable.inventoryId);
-  return new Map(
-    held.flatMap(({ inventoryId, quantity }) =>
-      inventoryId ? [[inventoryId, quantity] as const] : [],
-    ),
-  );
-}
+    .groupBy(fulfillmentTable.locationId, orderItemInventoryTable.inventoryId);
 
 export async function lockReplaced(tx: Tx, ids: string[]) {
   const orders = ids.length
@@ -153,16 +149,6 @@ export async function lockReplaced(tx: Tx, ids: string[]) {
 }
 
 type Replaced = Awaited<ReturnType<typeof lockReplaced>>;
-
-export function stockIn(stock: Replaced["stock"], locationIds: string[]) {
-  const held = new Map<string, number>();
-  for (const { inventoryId, locationId, quantity } of stock) {
-    if (inventoryId && locationIds.includes(locationId)) {
-      held.set(inventoryId, (held.get(inventoryId) ?? 0) + quantity);
-    }
-  }
-  return held;
-}
 
 export async function releaseReplaced(
   tx: Tx,

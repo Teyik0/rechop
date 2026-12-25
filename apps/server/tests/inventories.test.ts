@@ -26,6 +26,7 @@ import {
   createTestStock,
   createTestUser,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -36,7 +37,6 @@ import {
   mockUtapi,
   payOrder,
   randomLowerString,
-  shippingAddress,
   translated,
 } from "./utils/helper";
 import { recordPurges } from "./utils/storefront";
@@ -717,7 +717,7 @@ describe.concurrent("Inventory routes", () => {
     const shopper = await createShopper(testDb);
     const checkout = await shopper.order({
       items: [{ variantId: product.variants[0]?.id ?? "", quantity: 2 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(checkout.status).toBe(201);
@@ -882,7 +882,7 @@ describe.concurrent("Inventory routes", () => {
     const shopper = await createShopper(testDb);
     const { data: checkout } = await shopper.order({
       items: [{ variantId: variant.id, quantity: 2 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expectDefined(checkout);
@@ -907,7 +907,7 @@ describe.concurrent("Inventory routes", () => {
     const shopper = await createShopper(testDb);
     const { data: checkout } = await shopper.order({
       items: [{ variantId: variant.id, quantity: 2 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expectDefined(checkout);

@@ -26,6 +26,7 @@ import { lastEmailTo } from "./utils/auth-services";
 import {
   createSession,
   createTestCategory,
+  delivery,
   enableTwoFactor,
   expectDefined,
   expectSingle,
@@ -36,7 +37,6 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shippingAddress,
   shopOrigin,
   translated,
   waitFor,
@@ -456,7 +456,7 @@ describe.concurrent("merchant signup", () => {
           { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
           { query },
         );
-        const paid = await checkout.post({ shippingAddress }, { query });
+        const paid = await checkout.post({ delivery }, { query });
         return [added.error, paid.error];
       }),
     );

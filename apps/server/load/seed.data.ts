@@ -718,6 +718,12 @@ const SPLIT_DAY = [
   { opens: "10:00", closes: "13:00" },
   { opens: "14:30", closes: "19:00" },
 ];
+const SHOP_ADDRESS = {
+  line1: "12 rue des Martyrs",
+  postalCode: "75009",
+  city: "Paris",
+  country: "FR" as const,
+};
 const SHOP_HOURS = {
   timeZone: "Europe/Paris",
   week: {
@@ -731,17 +737,16 @@ const SHOP_HOURS = {
   },
 };
 
+const PICKUP = { readyHours: 24, instructions: null };
+const PICKUP_EVERY = 6;
+
 async function seedOpeningHours(tx: Tx, locationId: string) {
   await tx
     .update(locationTable)
     .set({
-      address: {
-        line1: "12 rue des Martyrs",
-        postalCode: "75009",
-        city: "Paris",
-        country: "FR",
-      },
+      address: SHOP_ADDRESS,
       hours: SHOP_HOURS,
+      pickup: PICKUP,
     })
     .where(eq(locationTable.id, locationId));
   const today = localNow(SHOP_HOURS.timeZone, new Date()).date;
@@ -933,16 +938,22 @@ function parcelStatus(status: OrderStatus, ageDays: number): FulfillmentStatus {
   return ageDays < 6 ? "SHIPPED" : "DELIVERED";
 }
 
-function lifecycle() {
+function lifecycle(collected: boolean) {
   const ageDays = ORDER_DAYS * random();
   const createdAt = new Date(NOW - ageDays * DAY);
   const at = (days?: number) =>
     days === undefined ? null : new Date(createdAt.getTime() + days * DAY);
   const status = orderStatus(ageDays);
-  const shipping = parcelStatus(status, ageDays);
+  const usual = parcelStatus(status, ageDays);
+  const shipping = collected && usual === "SHIPPED" ? "DELIVERED" : usual;
   const reached = (...steps: FulfillmentStatus[]) => steps.includes(shipping);
   const paid = status !== "CANCELLED";
-  const shippedAt = at(reached("SHIPPED", "DELIVERED") ? 1.5 : undefined);
+  const preparedAt = at(
+    reached("PREPARED", "SHIPPED", "DELIVERED") ? 1 : undefined,
+  );
+  const shippedAt = at(
+    !collected && reached("SHIPPED", "DELIVERED") ? 1.5 : undefined,
+  );
   return {
     ageDays,
     order: {
@@ -956,12 +967,12 @@ function lifecycle() {
     parcel: {
       status: shipping,
       createdAt,
-      preparedAt: at(
-        reached("PREPARED", "SHIPPED", "DELIVERED") ? 1 : undefined,
-      ),
+      preparedAt,
       shippedAt,
-      shippedEmailAt: shippedAt,
-      deliveredAt: at(reached("DELIVERED") ? 4 : undefined),
+      emailedAt: collected ? preparedAt : shippedAt,
+      deliveredAt: at(
+        reached("DELIVERED") ? Math.min(4, collected ? ageDays : 4) : undefined,
+      ),
       trackingNumber:
         shippedAt && `LP${Math.round(shippedAt.getTime()).toString(36)}FR`,
     },
@@ -1127,11 +1138,16 @@ async function seedOrders(
     // biome-ignore lint/performance/noAwaitInLoops: Keep seed reads sequential inside the transaction.
     const read = await seedLines(tx, keyed, { packs, cartRows, stockRows });
     const { plans } = read;
-    const cart = priceCart(keyed, read, { code: null, list: [] });
+    const collected = n % PICKUP_EVERY === 0;
+    const cart = priceCart(
+      keyed,
+      { ...read, pickupLocationId: collected ? STOCK.locationId : undefined },
+      { code: null, list: [] },
+    );
     if (cart instanceof Error) {
       throw cart;
     }
-    const { ageDays, order, parcel } = lifecycle();
+    const { ageDays, order, parcel } = lifecycle(collected);
     const oldEnough = Math.ceil(
       Math.floor((ageDays / HISTORY_DAYS) * NUM_CUSTOMERS) / BUYER_EVERY,
     );
@@ -1181,7 +1197,17 @@ async function seedOrders(
         currency: PRICING.currency,
         stripeSessionId: `cs_seed_${id}`,
         stripePaymentIntentId: order.paidAt && `pi_seed_${id}`,
-        shippingAddress: customer.address,
+        ...(collected
+          ? {
+              delivery: "PICKUP" as const,
+              pickup: {
+                locationId: STOCK.locationId,
+                name: "Principal",
+                address: SHOP_ADDRESS,
+                ...PICKUP,
+              },
+            }
+          : { shippingAddress: customer.address }),
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
         totalAmount: total,

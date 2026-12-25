@@ -43,7 +43,10 @@ export function Parcels({
                     Once paid
                   </span>
                 ) : (
-                  <ParcelState status={parcel.status} />
+                  <ParcelState
+                    method={order.delivery.method}
+                    status={parcel.status}
+                  />
                 )}
               </CardAction>
             </CardHeader>

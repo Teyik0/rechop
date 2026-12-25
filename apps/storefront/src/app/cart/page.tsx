@@ -118,6 +118,8 @@ const empty = (currency: Cart["currency"]): Cart => ({
   subtotalAmount: 0,
   discountAmount: 0,
   shippingAmount: 0,
+  pickupLocations: [],
+  pickup: null,
   totalAmount: 0,
   blockedBy: null,
 });

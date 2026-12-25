@@ -15,6 +15,7 @@ import {
   createShopper,
   createTestCategory,
   createTestStock,
+  delivery,
   expectDefined,
   expectNoDrift,
   file,
@@ -23,7 +24,6 @@ import {
   mockUtapi,
   named,
   randomLowerString,
-  shippingAddress,
   shopOrigin,
   translated,
 } from "../utils/helper";
@@ -211,7 +211,7 @@ describe.concurrent("Variants sold only inside packs", () => {
     const buyer = await createShopper(testDb);
     const { data: order, error } = await buyer.order({
       items: [{ variantId: box.variant.id, quantity: 2 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(error).toBeNull();
@@ -257,7 +257,7 @@ describe.concurrent("Variants sold only inside packs", () => {
       const buyer = await createShopper(testDb);
       const { data: order, error } = await buyer.order({
         items: [{ variantId: draft.variant.id, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
       });
       expect(error).toBeNull();

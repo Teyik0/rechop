@@ -21,5 +21,8 @@
   "common_hours_open_until": "Open until {time}",
   "common_hours_opens_today": "Closed, opens at {time}",
   "common_hours_opens_tomorrow": "Closed, opens tomorrow at {time}",
-  "common_hours_opens_on": "Closed, opens {date} at {time}"
+  "common_hours_opens_on": "Closed, opens {date} at {time}",
+  "common_pickup": "Pickup",
+  "common_pickup_free": "Free",
+  "common_pickup_offered": "Free order pickup, ready within {hours} h"
 }

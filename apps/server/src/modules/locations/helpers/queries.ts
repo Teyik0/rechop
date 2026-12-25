@@ -44,6 +44,7 @@ export const leftIn = (
 export async function lockLocations(
   tx: Pick<Tx, "select">,
   ids: readonly string[],
+  mode: "key share" | "share" = "key share",
 ) {
   const locked = ids.length
     ? await tx
@@ -51,7 +52,7 @@ export async function lockLocations(
         .from(locationTable)
         .where(inArray(locationTable.id, [...new Set(ids)]))
         .orderBy(asc(locationTable.id))
-        .for("key share")
+        .for(mode)
     : [];
   return new Set(locked.map(({ id }) => id));
 }
@@ -129,9 +130,10 @@ export async function lockSelling(
   tx: Pick<Tx, "select">,
   stockPoolId: string,
   also: string[] = [],
+  mode?: "key share" | "share",
 ) {
   await lockPool(tx, stockPoolId);
   const locations = await poolLocations(tx, stockPoolId);
-  await lockLocations(tx, [...locations, ...also]);
+  await lockLocations(tx, [...locations, ...also], mode);
   return locations;
 }
