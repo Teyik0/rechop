@@ -27,9 +27,11 @@ export const refusesCountry = (error: unknown) =>
 export function openStripeAccount({
   organizationId,
   country,
+  replaces,
 }: {
   country: string;
   organizationId: string;
+  replaces?: string;
 }) {
   const params = {
     identity: { country: country.toLowerCase() },
@@ -49,8 +51,9 @@ export function openStripeAccount({
   const sent = new Bun.CryptoHasher("sha256")
     .update(JSON.stringify(params))
     .digest("hex");
+  const key = `payment-account:${deployment}:${sent}`;
   return stripeClient.v2.core.accounts.create(params, {
-    idempotencyKey: `payment-account:${deployment}:${sent}`,
+    idempotencyKey: replaces ? `${key}:${replaces}` : key,
     maxNetworkRetries: 5,
   });
 }

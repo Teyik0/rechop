@@ -6,6 +6,12 @@ export const PAYMENT_ACCOUNT_STATUSES = [
   "DISCONNECTED",
 ] as const;
 
+export const REPLACEABLE_STATUSES = ["REJECTED", "DISCONNECTED"] as const;
+
+export const isReplaceable = (
+  status: (typeof PAYMENT_ACCOUNT_STATUSES)[number],
+) => REPLACEABLE_STATUSES.some((replaceable) => replaceable === status);
+
 export const MONEY_EVENTS = [
   "charge.dispute.closed",
   "charge.dispute.created",

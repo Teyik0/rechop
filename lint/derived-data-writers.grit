@@ -171,11 +171,10 @@ or {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {
       JsFunctionDeclaration(id = `addPaymentAccount`),
-      JsFunctionDeclaration(id = `startRead`),
       JsFunctionDeclaration(id = `syncPaymentAccount`),
       JsFunctionDeclaration(id = `disconnectPaymentAccount`)
     },
-    register_diagnostic(span=$call, message="PaymentAccount copies the state of the merchant's Stripe account: only addPaymentAccount, startRead, syncPaymentAccount and disconnectPaymentAccount write it")
+    register_diagnostic(span=$call, message="PaymentAccount copies the state of the merchant's Stripe account: only addPaymentAccount, syncPaymentAccount and disconnectPaymentAccount write it")
   },
   `$db.$write(priceListTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },

@@ -1336,6 +1336,7 @@ export const seenByStaff = ({
     name: expect.any(String),
     email: expect.any(String),
   },
+  stripeAccountId: expect.any(String),
   stripeSessionId: expect.any(String),
   stripePaymentIntentId: null,
   fulfillments: order.fulfillments.map((parcel) => ({
@@ -2035,7 +2036,7 @@ export const openPayments = async (
   }
   const account = await testDb.db.query.paymentAccount.findFirst({
     columns: { stripeAccountId: true },
-    where: { organizationId },
+    where: { organizationId, replacedAt: { isNull: true } },
   });
   expectDefined(account);
   const stripe = await mockStripe();
@@ -2055,6 +2056,7 @@ type Lockable =
   | typeof inventoryTable
   | typeof locationTable
   | typeof orderTable
+  | typeof paymentAccountTable
   | typeof sessionTable
   | typeof stockPoolTable
   | typeof storeTable;

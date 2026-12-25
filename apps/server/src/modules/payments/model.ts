@@ -6,7 +6,7 @@ import { PAYMENT_ACCOUNT_STATUSES } from "./constants";
 
 export const status = t.UnionEnum(PAYMENT_ACCOUNT_STATUSES, {
   description:
-    "ACTIVE: the stores take card payments. ACTION_REQUIRED: Stripe waits for information, by dueBy at the latest. PENDING: Stripe checks it. REJECTED or DISCONNECTED: no payment, see the Stripe Dashboard.",
+    "ACTIVE: the stores take card payments. ACTION_REQUIRED: Stripe waits for information, by dueBy at the latest. PENDING: Stripe checks it. REJECTED or DISCONNECTED: no payment, until an owner opens another account on Settings > Organization.",
 });
 export type status = UnwrapSchema<typeof status>;
 

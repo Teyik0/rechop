@@ -36,14 +36,13 @@ export const ACCOUNT_STATUS: Record<
   REJECTED: {
     label: "Rejected",
     detail:
-      "Stripe refused this account: your stores cannot take payments. Stripe explains why by email and on its Dashboard.",
-    action: "See on Stripe",
+      "Stripe refused this account: your stores cannot take payments. Stripe explains why by email and on its Dashboard. An owner can open another account to sell again. Past orders stay on this one, refunds included.",
     tone: "destructive",
   },
   DISCONNECTED: {
     label: "Disconnected",
     detail:
-      "This Stripe account no longer gives Rechop access: your stores cannot take payments, and its orders are refunded from the Stripe Dashboard. Contact us to connect another one.",
+      "This Stripe account no longer gives Rechop access: your stores cannot take payments. An owner can open another account to sell again. Past orders stay on this one: refund them from its Stripe Dashboard.",
     tone: "destructive",
   },
 };

@@ -130,19 +130,26 @@ export async function lockReplaced(tx: Tx, ids: string[]) {
           id: orderTable.id,
           codeId: orderTable.discountCodeId,
           couponId: orderTable.stripeCouponId,
+          stripeAccountId: paymentAccountTable.stripeAccountId,
         })
         .from(orderTable)
+        .innerJoin(
+          paymentAccountTable,
+          eq(paymentAccountTable.id, orderTable.paymentAccountId),
+        )
         .where(
           and(inArray(orderTable.id, ids), eq(orderTable.status, "PENDING")),
         )
         .orderBy(asc(orderTable.id))
-        .for("no key update")
+        .for("no key update", { of: orderTable })
     : [];
   const orderIds = orders.map(({ id }) => id);
   return {
     orderIds,
     codeIds: orders.flatMap(({ codeId }) => codeId ?? []),
-    couponIds: orders.flatMap(({ couponId }) => couponId ?? []),
+    coupons: orders.flatMap(({ couponId, stripeAccountId }) =>
+      couponId ? [{ couponId, stripeAccountId }] : [],
+    ),
     releasing: orderIds.length ? inArray(orderTable.id, orderIds) : undefined,
     stock: orderIds.length ? await lockParcels(tx, unshippedOf(orderIds)) : [],
   };
