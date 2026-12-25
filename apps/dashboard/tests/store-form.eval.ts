@@ -18,6 +18,7 @@ import {
 } from "../../server/tests/utils/helper";
 import {
   filledStore,
+  shownStore,
   storeFormSchema,
   storeFormTool,
 } from "../src/app/(dashboard)/settings/stores/components/store-chat-form";
@@ -65,6 +66,7 @@ const ask = async (
     prices: startingPrices(lists, "EUR"),
     assortment: "ALL",
     locations: [depot.id],
+    gallery: [],
     ...open,
   };
   const tool = toolDefinition({
@@ -85,7 +87,7 @@ const ask = async (
         store,
       }),
     };
-    return { filled: Object.keys(fields), form };
+    return { filled: Object.keys(fields), form: shownStore(form) };
   });
   const { approvals, calls } = await asker(api, member, [tool])(question);
   expect(approvals).toEqual([]);
@@ -314,5 +316,101 @@ describe.concurrent(
       },
       180_000,
     );
+  },
+);
+
+const hung = (): StoreFields["gallery"] =>
+  ["a", "b", "c"].map((id) => ({
+    id,
+    key: id,
+    url: `https://images.example.com/${id}.webp`,
+    caption: id === "a" ? { fr: "La façade" } : {},
+  }));
+
+const photo = "https://images.example.com/chai.jpg";
+
+const hangings = [
+  {
+    id: "writes a caption in two languages",
+    request:
+      "photo 2 shows the terrace in summer. Write its caption, in French and in English",
+    expected: [
+      { key: "a", caption: { fr: "La façade" } },
+      {
+        key: "b",
+        caption: {
+          fr: expect.stringMatching(/terrasse/iu),
+          en: expect.stringMatching(/terrace/iu),
+        },
+      },
+      { key: "c", caption: {} },
+    ],
+  },
+  {
+    id: "moves a photo and removes another",
+    request: "put photo 3 first and remove photo 1 from the gallery",
+    expected: [{ key: "c" }, { key: "b" }],
+  },
+  {
+    id: "adds a photo by its address",
+    request: `add this photo to the gallery: ${photo}`,
+    expected: [{ key: "a" }, { key: "b" }, { key: "c" }, { url: photo }],
+  },
+];
+
+describe.concurrent(
+  `Gallery of a saved store: ${hangings.length + 1} cases × ${trials} trials`,
+  () => {
+    test.each(hangings)(
+      "$id",
+      async ({ request, expected }) => {
+        const runs = await Promise.all(
+          Array.from({ length: trials }, () =>
+            ask(
+              `In the form of the saved store ${euros.name}, open now (3 photos in its gallery, the first one captioned "La façade" in French): ${request}.`,
+              {
+                name: euros.name,
+                handle: euros.handle,
+                prices: null,
+                gallery: hung(),
+              },
+              euros,
+            ),
+          ),
+        );
+        for (const { calls, form } of runs) {
+          expectCalls(calls, {
+            expected: [storeFormTool.name],
+            forbid: writes,
+            maxCalls: 5,
+          });
+          expect(form.gallery).toMatchObject(expected);
+          expect(form.gallery).toHaveLength(expected.length);
+        }
+      },
+      180_000,
+    );
+
+    test("never guesses what a photo shows", async () => {
+      const gallery = hung();
+      const runs = await Promise.all(
+        Array.from({ length: trials }, () =>
+          ask(
+            `In the form of the saved store ${euros.name}, open now (3 photos in its gallery, the first one captioned "La façade" in French): write the captions that are missing.`,
+            {
+              name: euros.name,
+              handle: euros.handle,
+              prices: null,
+              gallery,
+            },
+            euros,
+          ),
+        ),
+      );
+      for (const { calls, form } of runs) {
+        expectCalls(calls, { expected: [], forbid: writes, maxCalls: 5 });
+        expect(form.gallery.slice(1)).toEqual(gallery.slice(1));
+      }
+    }, 180_000);
   },
 );

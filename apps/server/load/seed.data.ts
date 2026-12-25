@@ -46,6 +46,7 @@ import {
   discountTable,
   discountTranslationTable,
   fulfillmentTable,
+  imageCaptionTable,
   imageTable,
   inventoryLevelTable,
   inventoryTable,
@@ -479,6 +480,10 @@ const inLayout = (
   productId: SQLWrapper,
   [low, high]: readonly [number, number],
 ) => between(bucketOf(productId), low, high);
+const GALLERY = texts(
+  "A tower on a street corner, A bridge in the fog, A rocky island on a calm sea, A gorge in the mist, Tents in the snow below the mountains, Yellow trams climbing a street",
+  "Une tour à l’angle de deux rues, Un pont dans le brouillard, Un îlot rocheux sur une mer calme, Une gorge dans la brume, Des tentes dans la neige au pied des montagnes, Des tramways jaunes dans une rue en pente",
+);
 const KEPT_TABLES = new Set<unknown>([
   accountTable,
   invitationTable,
@@ -825,6 +830,28 @@ async function seedStore(tx: Tx) {
       locale,
       isDefault: locale === LOCALE,
     })),
+  );
+  const photos = GALLERY.map((caption, position) => ({
+    id: nextId(),
+    storeId: id,
+    position,
+    caption,
+    keyThumb: `gallery-${position}-thumb`,
+    keyMedium: `gallery-${position}-medium`,
+    keyLarge: `gallery-${position}-large`,
+    urlThumb: `https://picsum.photos/seed/gallery-${position}/128/128`,
+    urlMedium: `https://picsum.photos/seed/gallery-${position}/500/500`,
+    urlLarge: `https://picsum.photos/seed/gallery-${position}/1200/1200`,
+  }));
+  await tx.insert(imageTable).values(photos);
+  await tx.insert(imageCaptionTable).values(
+    LOCALES.flatMap((locale) =>
+      photos.map(({ id: imageId, caption }) => ({
+        imageId,
+        locale,
+        caption: caption[locale],
+      })),
+    ),
   );
   await addDomains(tx, id, [STOREFRONT_HOST]);
   await tx

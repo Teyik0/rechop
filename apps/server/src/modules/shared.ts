@@ -225,6 +225,12 @@ export interface ImageSource {
   url?: string;
 }
 
+export const inSequence = (images: { position: number }[]) =>
+  images
+    .map(({ position }) => position)
+    .toSorted((a, b) => a - b)
+    .every((position, index) => position === index);
+
 export const oneSource = ({ file, url }: ImageSource) => !(file && url);
 export const oneSourceMessage = () => "Send the image as file or url, not both";
 

@@ -34,6 +34,7 @@ import { sharedUpdates, storeLists } from "../price-lists/helpers/prices";
 import { lockPricedStores, storePricing } from "../price-lists/helpers/queries";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { referenced } from "../shared";
+import { uploadImages, writeImages } from "../uploads";
 import { RELINKED } from "./constants";
 import {
   BundleStockTooLarge,
@@ -74,7 +75,7 @@ import {
 } from "./helpers/collections";
 import { searchComponents } from "./helpers/components";
 import { facetCounts } from "./helpers/counts";
-import { relinkImages, uploadImages, writeImages } from "./helpers/images";
+import { relinkImages } from "./helpers/images";
 import { refreshListing, refreshPerUnit } from "./helpers/listing";
 import { pageIds, stockFigures } from "./helpers/page";
 import { pagePicks, pickOption } from "./helpers/picks";
@@ -528,9 +529,15 @@ export const productService = {
             locales,
           );
           const refs = await insertInventories(tx, id, inventories, locationId);
-          const imageRefs = await writeImages(tx, id, [], uploaded, {
-            create: images,
-          });
+          const imageRefs = await writeImages(
+            tx,
+            { productId: id },
+            [],
+            uploaded,
+            {
+              create: images,
+            },
+          );
           await insertVariants(tx, id, variants, refs, imageRefs);
           await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
           await refreshListing(tx, [id]);
@@ -801,7 +808,7 @@ export const productService = {
           );
           const imageRefs = await writeImages(
             tx,
-            id,
+            { productId: id },
             current.images,
             uploaded,
             iOps,

@@ -366,6 +366,7 @@ export const imageTable = pgTable(
     organizationId: tenant(),
     position: integer().notNull(),
     productId: uuid(),
+    storeId: uuid(),
     keyThumb: text().notNull(),
     keyMedium: text().notNull(),
     keyLarge: text().notNull(),
@@ -375,7 +376,7 @@ export const imageTable = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [
+  (table): PgTableExtraConfigValue[] => [
     organizationReference(table, "Image"),
     foreignKey({
       columns: [table.productId, table.organizationId],
@@ -384,6 +385,15 @@ export const imageTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "Image_storeId_fkey",
+    }).onDelete("restrict"),
+    check(
+      "Image_owner_check",
+      sql`num_nonnulls(${table.productId}, ${table.storeId}) <= 1`,
+    ),
     uniqueIndex("Image_id_organizationId_key").on(
       table.id,
       table.organizationId,
@@ -409,6 +419,36 @@ export const imageTable = pgTable(
       "btree",
       table.productId.asc().nullsLast(),
       table.position.asc().nullsLast(),
+    ),
+    index("Image_storeId_position_idx")
+      .on(table.storeId, table.position)
+      .where(sql`${table.storeId} is not null`),
+    tenantRows(table),
+  ],
+);
+
+export const imageCaptionTable = pgTable(
+  "ImageCaption",
+  {
+    imageId: uuid().notNull(),
+    organizationId: tenant(),
+    locale: text().$type<languageCode>().notNull(),
+    caption: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.imageId, table.locale],
+      name: "ImageCaption_pkey",
+    }),
+    foreignKey({
+      columns: [table.imageId, table.organizationId],
+      foreignColumns: [imageTable.id, imageTable.organizationId],
+      name: "ImageCaption_imageId_fkey",
+    }).onDelete("cascade"),
+    localeReference(table, "ImageCaption"),
+    index("ImageCaption_organizationId_locale_idx").on(
+      table.organizationId,
+      table.locale,
     ),
     tenantRows(table),
   ],

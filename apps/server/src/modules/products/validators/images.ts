@@ -1,3 +1,4 @@
+import { inSequence } from "../../shared";
 import {
   InvalidImagePositions,
   ProductImageInUse,
@@ -6,7 +7,7 @@ import {
   VariantImageUnknown,
 } from "../errors";
 import type * as ProductModel from "../model";
-import { applyVariantImageEdits, inSequence } from "../model";
+import { applyVariantImageEdits } from "../model";
 
 interface Current {
   images: { id: string; position: number }[];

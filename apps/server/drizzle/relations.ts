@@ -9,6 +9,7 @@ const tables = {
   attributeValue: schema.attributeValueTable,
   category: schema.categoryTable,
   image: schema.imageTable,
+  imageCaption: schema.imageCaptionTable,
   order: schema.orderTable,
   paymentAccount: schema.paymentAccountTable,
   seller: schema.sellerTable,
@@ -245,6 +246,10 @@ export const relations = defineRelations(tables, (r) => ({
     product: r.one.product({
       from: r.image.productId,
       to: r.product.id,
+    }),
+    captions: r.many.imageCaption({
+      from: r.image.id,
+      to: r.imageCaption.imageId,
     }),
   },
   product: {
