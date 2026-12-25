@@ -43,7 +43,6 @@ import { StoreNotReady } from "../seller/errors";
 import { missingToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
 import { shippedPricing } from "../stores/helpers/shipping";
-import { mayReceive } from "../withdrawals/helpers/limit";
 import { toRefund } from "../withdrawals/helpers/queries";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
@@ -744,9 +743,7 @@ export const orderService = {
       const receipts = await withTenant(organizationId, dueReceipts, SNAPSHOT);
       for (const receipt of receipts) {
         // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-        if (await mayReceive(receipt.email)) {
-          await notifyWithdrawn(organizationId, receipt.id);
-        }
+        await notifyWithdrawn(organizationId, receipt.id);
       }
     } catch (error) {
       log.error({ message: "Receipts not sent", organizationId, error });

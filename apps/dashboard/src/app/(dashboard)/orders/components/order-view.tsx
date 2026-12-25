@@ -207,7 +207,7 @@ export function OrderView({ initial }: { initial: Order }) {
                 <div className="mt-1 flex flex-col items-start gap-2">
                   <p className="text-warning text-xs text-pretty">
                     Not emailed: {formatList(unsent)}. Send it again, or write
-                    to them at this address.
+                    to them.
                   </p>
                   <Button
                     disabled={pending}

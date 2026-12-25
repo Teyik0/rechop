@@ -118,7 +118,11 @@ function WithdrawalForm({
     >
       <form.AppField name="name">
         {(field) => (
-          <field.TextField autoComplete="name" label={m.withdrawal_name()} />
+          <field.TextField
+            aria-required
+            autoComplete="name"
+            label={m.withdrawal_name()}
+          />
         )}
       </form.AppField>
       <form.AppField name="orderNumber">
@@ -137,6 +141,7 @@ function WithdrawalForm({
                   <select
                     aria-describedby={invalid ? `${orderId}-notes` : undefined}
                     aria-invalid={invalid}
+                    aria-required
                     className={`${input} aria-invalid:border-ember focus-visible:border-ink w-full outline-none`}
                     id={orderId}
                     name={typing ? undefined : field.name}
@@ -166,6 +171,7 @@ function WithdrawalForm({
               ) : null}
               {typing ? (
                 <field.TextField
+                  aria-required
                   hint={m.withdrawal_order_hint()}
                   inputMode="numeric"
                   label={m.withdrawal_order()}
@@ -178,6 +184,7 @@ function WithdrawalForm({
       <form.AppField name="email">
         {(field) => (
           <field.TextField
+            aria-required
             autoComplete="email"
             hint={m.withdrawal_email_hint()}
             label={m.withdrawal_email()}

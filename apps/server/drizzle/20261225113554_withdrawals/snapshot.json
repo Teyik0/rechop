@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "b830dc16-e8f8-4a9c-8621-4fabf66fb9f7",
+  "id": "09d01d11-9b98-44fe-b2d3-75eca7b01112",
   "prevIds": [
     "5a198ca3-084d-4a4b-b15d-b4de321279ca"
   ],
@@ -44,6 +44,27 @@
         "n|tbl|public.Withdrawal",
         "n|sch|public",
         "n|col|public.Withdrawal.orderId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Withdrawal",
+        "Withdrawal_email_receivedAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.Withdrawal_email_receivedAt_idx",
+        "n|idx|public.Withdrawal_email_receivedAt_idx",
+        "e|idx|public.Withdrawal_email_receivedAt_idx",
+        "n|rel|public.Withdrawal_email_receivedAt_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Withdrawal",
+        "n|sch|public",
+        "n|col|public.Withdrawal.email",
+        "n|col|public.Withdrawal.receivedAt"
       ]
     },
     {
@@ -310,6 +331,37 @@
         "columns": [
           {
             "value": "orderId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Withdrawal",
+        "name": "Withdrawal_email_receivedAt_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "receivedAt",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,

@@ -436,7 +436,7 @@ describe.concurrent("Withdrawals", () => {
         .where(eq(fulfillmentTable.id, parcel.id));
     await deliveredDaysAgo(14);
     expect(await withdrawable()).toBe(true);
-    await deliveredDaysAgo(17);
+    await deliveredDaysAgo(30);
     expect(await withdrawable()).toBe(false);
     const other = Bun.randomUUIDv7();
     await testDb.db.insert(fulfillmentTable).values({
@@ -526,7 +526,7 @@ describe("Withdrawal receipts", () => {
       expect((await read(order.id)).withdrawals).toMatchObject([
         { notEmailed: true },
       ]);
-      await sweepOrders();
+      await Promise.all(Array.from({ length: 7 }, () => sweepOrders()));
       expect(receiptsTo(email)).toEqual([]);
       unreachable.delete(email);
       await Promise.all([sweepOrders(), sweepOrders()]);

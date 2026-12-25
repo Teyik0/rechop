@@ -2,9 +2,6 @@ import { overLimit } from "@rechop/server/lib/rate-limit";
 
 import { WithdrawalLimitReached } from "../errors";
 
-const digest = (text: string) =>
-  new Bun.CryptoHasher("sha256").update(text).digest("hex");
-
 const networkOf = (ip: string) => {
   if (!ip.includes(":") || ip.includes(".")) {
     return ip;
@@ -22,6 +19,3 @@ export async function limitSender(ip: string | null | undefined) {
   const over = ip && (await overLimit("withdrawal:ip", networkOf(ip)));
   return over ? new WithdrawalLimitReached() : undefined;
 }
-
-export const mayReceive = async (email: string) =>
-  !(await overLimit("withdrawal:email", digest(email)));

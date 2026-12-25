@@ -74,9 +74,9 @@ export const unsentEmails = (
   ...order.fulfillments.flatMap((parcel, index) =>
     parcel.notEmailed ? [parcelEmail(order, index)] : [],
   ),
-  ...(order.withdrawals.some((withdrawal) => withdrawal.notEmailed)
-    ? ["the receipt of their withdrawal"]
-    : []),
+  ...order.withdrawals.flatMap(({ email, notEmailed }) =>
+    notEmailed ? [`the receipt of their withdrawal, for ${email}`] : [],
+  ),
 ];
 
 const WARNING = ORDER_BADGE.PENDING;

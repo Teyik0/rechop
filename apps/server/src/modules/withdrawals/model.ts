@@ -37,7 +37,7 @@ export const declared = t.ObjectClosed({
   }),
   receipt: t.UnionEnum(["SENDING", "SENT_BEFORE", "HELD"], {
     description:
-      "SENDING: the receipt leaves now. SENT_BEFORE: this same withdrawal was already received, on that date, and its receipt sent. HELD: recorded, but too many receipts went to this email today, so none leaves now.",
+      "SENDING: the receipt leaves now. SENT_BEFORE: this same withdrawal was already received, on that date, and its receipt sent. HELD: recorded, but this email already sent too many withdrawals in the last 24 hours, so its receipt does not leave by itself: the merchant can send it.",
   }),
 });
 

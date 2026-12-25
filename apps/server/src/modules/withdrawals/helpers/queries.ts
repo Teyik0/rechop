@@ -10,7 +10,7 @@ import {
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
 import { everPaid, keptAmount } from "../../orders/helpers/sales";
-import { receiptMissing } from "../../orders/helpers/unsent";
+import { receiptHeld, receiptMissing } from "../../orders/helpers/unsent";
 import { SHOP_TIME_ZONE } from "../../orders/model";
 import { REFUND_DAYS } from "../constants";
 import type * as WithdrawalModel from "../model";
@@ -98,7 +98,9 @@ export async function recordWithdrawal(
   }: WithdrawalModel.declareBody & { locale: languageCode; storeId: string },
 ) {
   const { email } = typed;
-  const [order] = await paidOrderOf(tx, { email, orderNumber, storeId });
+  const [order] = await paidOrderOf(tx, { email, orderNumber, storeId }).for(
+    "no key update",
+  );
   if (!order) {
     return;
   }
@@ -107,10 +109,19 @@ export async function recordWithdrawal(
   const id = Bun.randomUUIDv5(JSON.stringify([email, name, items]), order.id);
   await tx
     .insert(withdrawalTable)
-    .values({ id, orderId: order.id, name, email, items, locale })
+    .values({
+      id,
+      orderId: order.id,
+      name,
+      email,
+      items,
+      locale,
+      receivedAt: sql`clock_timestamp()`,
+    })
     .onConflictDoNothing();
   const [recorded] = await tx
     .select({
+      held: receiptHeld,
       id: withdrawalTable.id,
       receiptEmailAt: withdrawalTable.receiptEmailAt,
       receivedAt: withdrawalTable.receivedAt,

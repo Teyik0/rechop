@@ -13,6 +13,7 @@ CREATE TABLE "Withdrawal" (
 --> statement-breakpoint
 ALTER TABLE "Withdrawal" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE INDEX "Withdrawal_orderId_idx" ON "Withdrawal" ("orderId");--> statement-breakpoint
+CREATE INDEX "Withdrawal_email_receivedAt_idx" ON "Withdrawal" ("email","receivedAt");--> statement-breakpoint
 CREATE INDEX "Withdrawal_unhandled_idx" ON "Withdrawal" ("organizationId") WHERE "handledAt" is null;--> statement-breakpoint
 CREATE INDEX "Withdrawal_receipt_unsent_idx" ON "Withdrawal" ("receivedAt") WHERE "receiptEmailAt" is null;--> statement-breakpoint
 ALTER TABLE "Withdrawal" ADD CONSTRAINT "Withdrawal_orderId_fkey" FOREIGN KEY ("orderId","organizationId") REFERENCES "Order"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint

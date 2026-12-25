@@ -3,15 +3,17 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import {
   and,
   asc,
+  count,
   eq,
   exists,
   isNotNull,
   isNull,
   ne,
+  not,
   or,
   sql,
 } from "drizzle-orm";
-import { QueryBuilder } from "drizzle-orm/pg-core";
+import { alias, QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   fulfillmentTable,
@@ -19,6 +21,7 @@ import {
   paymentAccountTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
+import { MAX_RECEIPTS_A_DAY } from "../../withdrawals/constants";
 import { RESEND_HOURS } from "../constants";
 
 const notGivenUp = (since: SQLWrapper) =>
@@ -55,8 +58,22 @@ export const parcelDue = and(
 
 export const receiptUnsent = isNull(withdrawalTable.receiptEmailAt);
 
+const earlier = alias(withdrawalTable, "earlier");
+
+export const receiptHeld = sql<boolean>`(${new QueryBuilder()
+  .select({ count: count() })
+  .from(earlier)
+  .where(
+    and(
+      eq(earlier.email, withdrawalTable.email),
+      sql`${earlier.receivedAt} > ${withdrawalTable.receivedAt} - interval '24 hours'`,
+      sql`(${earlier.receivedAt}, ${earlier.id}) < (${withdrawalTable.receivedAt}, ${withdrawalTable.id})`,
+    ),
+  )}) >= ${MAX_RECEIPTS_A_DAY}`;
+
 export const receiptDue = and(
   receiptUnsent,
+  not(receiptHeld),
   notGivenUp(withdrawalTable.receivedAt),
 );
 
@@ -69,7 +86,6 @@ const unsentReceipts = (tx: Tx, unsent: SQL | undefined) =>
   tx
     .select({
       id: withdrawalTable.id,
-      email: withdrawalTable.email,
     })
     .from(withdrawalTable)
     .where(unsent)

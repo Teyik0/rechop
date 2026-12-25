@@ -2558,6 +2558,7 @@ export const withdrawalTable = pgTable(
       name: "Withdrawal_orderId_fkey",
     }).onDelete("cascade"),
     index("Withdrawal_orderId_idx").on(table.orderId),
+    index("Withdrawal_email_receivedAt_idx").on(table.email, table.receivedAt),
     index("Withdrawal_unhandled_idx")
       .on(table.organizationId)
       .where(sql`${table.handledAt} is null`),

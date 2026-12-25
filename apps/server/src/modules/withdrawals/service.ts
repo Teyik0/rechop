@@ -8,7 +8,7 @@ import { notifyWithdrawn } from "../orders/helpers/notify";
 import { receiptUnsent } from "../orders/helpers/unsent";
 import type { uuidGuard } from "../shared";
 import { WithdrawalNotFound, WithdrawalOrderNotFound } from "./errors";
-import { limitSender, mayReceive } from "./helpers/limit";
+import { limitSender } from "./helpers/limit";
 import { recordWithdrawal, shownWithdrawal } from "./helpers/queries";
 import type * as WithdrawalModel from "./model";
 
@@ -34,11 +34,11 @@ export const withdrawalService = {
     if (!recorded) {
       return new WithdrawalOrderNotFound();
     }
-    const { id, receiptEmailAt, receivedAt } = recorded;
+    const { held, id, receiptEmailAt, receivedAt } = recorded;
     if (receiptEmailAt) {
       return status("Created", { receivedAt, receipt: "SENT_BEFORE" });
     }
-    if (!(await mayReceive(email))) {
+    if (held) {
       return status("Created", { receivedAt, receipt: "HELD" });
     }
     notifyWithdrawn(organizationId, id, receiptUnsent);
