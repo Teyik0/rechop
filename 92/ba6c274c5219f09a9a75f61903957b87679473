@@ -1,0 +1,87 @@
+apps/server/tests/utils/auth-services.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 24-73,86-89,91
+apps/dashboard/src/app/platform/[id]/page.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 29
+apps/dashboard/src/lib/search.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-2
+apps/dashboard/src/app/platform/users/components/users-toolbar.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-71
+apps/dashboard/src/app/platform/components/merchant-facts.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 3,8,10,14-20,63-67,70-76,78
+apps/dashboard/src/app/platform/users/components/user-state.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-9
+apps/dashboard/src/app/(dashboard)/settings/team/constants.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 20-22
+apps/server/drizzle/20261225111514_user_from_dashboard/migration.sql
+  s_68676ce3ecee00::t_daffb5c60a1b27 1
+apps/dashboard/src/app/platform/page.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 38
+apps/server/src/modules/platform/service.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 7,9,35,37,50-59
+apps/dashboard/src/app/platform/users/constants.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-63
+apps/server/src/modules/platform/index.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 36-54
+apps/dashboard/src/app/platform/users/components/user-facts.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-110
+apps/dashboard/src/app/platform/components/merchants-toolbar.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 10,12,67-68,70,72-73
+apps/server/src/plugins/auth.plugin.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 119-121,341-357,487-493,735-737,739
+apps/dashboard/src/app/platform/users/components/users-table.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-120
+apps/dashboard/src/app/platform/components/platform-page.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 10-14,17-18,21-22,29-44,48,55-65
+  s_68676ce3ecee00::t_4c5036daed8411 66-67
+apps/server/src/modules/platform/errors.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 9-12
+apps/dashboard/src/app/(dashboard)/settings/team/components/members-card.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 31
+apps/dashboard/src/app/platform/users/[id]/page.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-33
+apps/dashboard/src/app/platform/components/filter-button.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-27
+AGENTS.md
+  s_68676ce3ecee00::t_daffb5c60a1b27 44-45
+apps/server/drizzle/20261225111514_user_from_dashboard/snapshot.json
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-47
+apps/server/src/modules/platform/helpers/users.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-64
+apps/server/drizzle/schema.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 1638
+apps/server/src/modules/platform/model.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 3,57-61,68-98
+  s_68676ce3ecee00::t_75ef53c417b4d3 99
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 26
+apps/server/tests/platform-users.test.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-376
+apps/dashboard/src/app/platform/users/page.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-55
+apps/dashboard/src/app/platform/layout.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 3,32
+apps/server/tests/platform.test.ts
+  s_68676ce3ecee00::t_daffb5c60a1b27 126-127,132-133,135
+apps/dashboard/src/components/copyable.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 1-34
+apps/dashboard/src/app/(dashboard)/orders/components/parcel-body.tsx
+  s_68676ce3ecee00::t_daffb5c60a1b27 10
+apps/dashboard/src/app/(dashboard)/orders/components/shipping-address.tsx
+  s_68676ce3ecee00::t_940c042c08ab18 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92ba6c274c5219f09a9a75f61903957b87679473",
+  "prompts": {},
+  "sessions": {
+    "s_68676ce3ecee00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db00e708-94f1-4381-a0fb-f7d30b460bae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
