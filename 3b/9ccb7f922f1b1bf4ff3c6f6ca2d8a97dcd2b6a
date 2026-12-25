@@ -1,0 +1,125 @@
+apps/server/src/modules/withdrawals/index.ts
+  s_27d6144d5f695d::t_17059f15edae91 30,34,39-40,51
+apps/server/tests/stores.test.ts
+  s_27d6144d5f695d::t_17059f15edae91 103,112,122-126,152-153
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_27d6144d5f695d::t_17059f15edae91 118,207,232-234
+apps/server/src/modules/stores/plugin.ts
+  s_27d6144d5f695d::t_17059f15edae91 10,25-26,33-34,43-53
+  s_27d6144d5f695d::t_d78c2f57aefa78 54
+apps/server/tests/tear/stores.tear.ts
+  s_27d6144d5f695d::t_17059f15edae91 132,143-147
+apps/server/src/modules/carts/index.ts
+  s_27d6144d5f695d::t_17059f15edae91 114,117-121,179,183
+apps/server/src/lib/env.ts
+  s_27d6144d5f695d::t_17059f15edae91 110-113
+apps/server/src/plugins/cors.plugin.ts
+  s_27d6144d5f695d::t_17059f15edae91 3-19,22-42
+apps/server/src/modules/locations/index.ts
+  s_27d6144d5f695d::t_29ecc90452c851 85,123
+apps/server/src/modules/seller/index.ts
+  s_27d6144d5f695d::t_17059f15edae91 57
+apps/server/src/modules/payments/service.ts
+  s_27d6144d5f695d::t_17059f15edae91 25,28,45,67
+apps/server/src/modules/stores/model.ts
+  s_27d6144d5f695d::t_bee9975368b327 184
+  s_27d6144d5f695d::t_17059f15edae91 151,166,274
+apps/server/src/modules/stores/index.ts
+  s_27d6144d5f695d::t_29ecc90452c851 73,112,145,202
+  s_27d6144d5f695d::t_17059f15edae91 24-25,140,169,172-173,175,178,181,187,216,240-248,260,282,303,334,341-345,355-363,371,374-377
+apps/server/tests/public-api.test.ts
+  s_27d6144d5f695d::t_41bfbd96d36b9e 91
+  s_27d6144d5f695d::t_17059f15edae91 1-18,20-90,92-250
+  s_27d6144d5f695d::t_29ecc90452c851 19
+.github/workflows/ci.yaml
+  s_27d6144d5f695d::t_17059f15edae91 250-252
+apps/server/src/modules/mcp/instructions.ts
+  s_27d6144d5f695d::t_29ecc90452c851 12
+  s_27d6144d5f695d::t_17059f15edae91 10,74
+  s_27d6144d5f695d::t_bee9975368b327 50
+apps/server/src/plugins/public-docs.plugin.ts
+  s_27d6144d5f695d::t_17059f15edae91 1-142
+infra/gateway.test.ts
+  s_27d6144d5f695d::t_17059f15edae91 1-207
+infra/gateway.ts
+  s_27d6144d5f695d::t_17059f15edae91 1-16,21-64,68-70,72-74,76
+apps/server/src/modules/orders/helpers/holds.ts
+  s_27d6144d5f695d::t_17059f15edae91 133,150-151
+AGENTS.md
+  s_27d6144d5f695d::t_17059f15edae91 34,97-98
+infra/previews.ts
+  s_27d6144d5f695d::t_17059f15edae91 1-30
+infra/README.md
+  s_27d6144d5f695d::t_17059f15edae91 9-10,14-24,144,154-155
+infra/server.test.ts
+  s_27d6144d5f695d::t_17059f15edae91 65-66,293-352,426-442,449-461
+  s_27d6144d5f695d::t_2e8aec3f38c7e9 462
+infra/systemd/rechop-gateway.service
+  s_27d6144d5f695d::t_17059f15edae91 2,6-9,17
+infra/systemd/rechop-previews.service
+  s_27d6144d5f695d::t_17059f15edae91 1-27
+knip.json
+  s_27d6144d5f695d::t_17059f15edae91 12-13,18
+apps/server/src/modules/stores/constants.ts
+  s_27d6144d5f695d::t_17059f15edae91 27-28
+apps/server/src/modules/payments/errors.ts
+  s_27d6144d5f695d::t_17059f15edae91 57
+infra/systemd/rechop-tunnel.service
+  s_27d6144d5f695d::t_17059f15edae91 12
+apps/server/tests/gallery.test.ts
+  s_27d6144d5f695d::t_41bfbd96d36b9e 25,458-479
+  s_27d6144d5f695d::t_5dc4bae53e0dc7 480-537
+apps/server/src/modules/stores/helpers/profile.ts
+  s_27d6144d5f695d::t_17059f15edae91 1-41
+apps/server/src/modules/stores/service.ts
+  s_27d6144d5f695d::t_17059f15edae91 59,304,309
+apps/server/tests/payments.test.ts
+  s_27d6144d5f695d::t_17059f15edae91 978-1022,1025-1029,1032-1037,1045
+apps/server/src/index.ts
+  s_27d6144d5f695d::t_17059f15edae91 22,46
+apps/server/src/modules/payments/helpers/account.ts
+  s_27d6144d5f695d::t_17059f15edae91 64-68,70-71,98-106,151,158-159,163,165-171
+apps/server/tests/mcp/routes.test.ts
+  s_27d6144d5f695d::t_17059f15edae91 370
+apps/dashboard/tests/store-form.eval.ts
+  s_27d6144d5f695d::t_a1f5d623b3eb3f 35,38,44
+  s_27d6144d5f695d::t_bee9975368b327 376,408-432,435-441
+  s_27d6144d5f695d::t_967829d56bb3e0 36-37,43,87
+  s_27d6144d5f695d::t_f76c5f83008ed3 359-362,365-371
+  s_27d6144d5f695d::t_021c7700f17fef 433-434
+  s_27d6144d5f695d::t_35da4fc7361020 358,442
+apps/server/src/modules/mcp/tools.ts
+  s_27d6144d5f695d::t_17059f15edae91 114,116,136,153,303
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-chat-form.ts
+  s_27d6144d5f695d::t_f76c5f83008ed3 52-58,135,137-138,142-146,156-166,182,185,202,208,261-262
+  s_27d6144d5f695d::t_cf938ad91ac8a9 79,139-141
+  s_27d6144d5f695d::t_cc1eb5800c38dd 263-265
+apps/server/tests/sites.test.ts
+  s_27d6144d5f695d::t_17059f15edae91 107,201,246
+apps/server/src/modules/payments/helpers/events.ts
+  s_27d6144d5f695d::t_17059f15edae91 27-36,40
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_27d6144d5f695d::t_17059f15edae91 45
+apps/server/tests/mcp/shop.test.ts
+  s_27d6144d5f695d::t_17059f15edae91 371,380-381,384,388-390,529,535
+infra/setup.sh
+  s_27d6144d5f695d::t_17059f15edae91 35,42,112,117-118
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_27d6144d5f695d::t_f76c5f83008ed3 163,273,280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b9ccb7f922f1b1bf4ff3c6f6ca2d8a97dcd2b6a",
+  "prompts": {},
+  "sessions": {
+    "s_27d6144d5f695d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "00b26d8a-786a-4fe7-9d53-85ebe310f38a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
