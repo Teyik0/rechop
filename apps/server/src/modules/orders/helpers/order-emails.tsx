@@ -13,6 +13,7 @@ import WithdrawalReceived, {
 } from "@rechop/emails/src/withdrawal-received";
 import { sender } from "@rechop/server/lib/brand";
 import { deployment, env } from "@rechop/server/lib/env";
+import { originOf } from "@rechop/server/lib/hosts/origins";
 import { log } from "evlog";
 import type { ComponentProps, ReactNode } from "react";
 import { Resend } from "resend";
@@ -20,10 +21,13 @@ import { Resend } from "resend";
 import type { withdrawalTable } from "../../../../drizzle/schema";
 import type { readHours } from "../../locations/helpers/pickup";
 import type * as OrderModel from "../model";
+import type { Contract } from "./attachments";
+import { contractFiles } from "./attachments";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
 export interface Sender {
+  host: string | null;
   name: string;
   replyTo: string | null;
 }
@@ -47,7 +51,11 @@ async function send(
   to: string,
   brand: Brand,
   key: string,
-  email: { react: ReactNode; subject: string },
+  email: {
+    attachments?: { content: Buffer; filename: string }[];
+    react: ReactNode;
+    subject: string;
+  },
   triesLeft = 3,
 ): Promise<boolean> {
   const { contactEmail, name } = brand;
@@ -79,9 +87,16 @@ const placeOf = ({ address, name }: OrderModel.orderPickup) => ({
   name,
 });
 
+const withdrawalUrl = (
+  { locale, number }: Pick<OrderModel.orderResult, "locale" | "number">,
+  host: string | null,
+) =>
+  host && new URL(`/${locale}/withdrawal?order=${number}`, originOf(host)).href;
+
 export async function sendConfirmed(
   order: OrderModel.orderResult,
   from: Sender,
+  contract: Contract,
 ) {
   const { delivery } = order;
   const brand = brandOf(order, from);
@@ -91,6 +106,7 @@ export async function sendConfirmed(
     `order-confirmed/${order.id}`,
     {
       subject: confirmedSubject({ brand, order: order.number }),
+      attachments: await contractFiles(order, brand.language, contract),
       react: (
         <OrderConfirmed
           amounts={{
@@ -103,13 +119,17 @@ export async function sendConfirmed(
           brand={brand}
           currency={order.currency}
           items={order.items}
+          maxDays={order.maxDays}
           order={order.number}
           pickup={
             delivery.method === "PICKUP"
               ? { place: placeOf(delivery), readyHours: delivery.readyHours }
               : null
           }
+          seller={contract.seller ?? null}
           shippingAddress={delivery.method === "HOME" ? delivery.address : null}
+          withdrawalUrl={withdrawalUrl(order, from.host)}
+          withTerms={contract.terms !== undefined}
         />
       ),
     },

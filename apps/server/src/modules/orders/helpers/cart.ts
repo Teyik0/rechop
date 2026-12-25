@@ -37,6 +37,7 @@ import {
   PriceChanged,
   VariantNotAvailable,
 } from "../errors";
+import type { checkoutBody } from "../model";
 import type { Chosen, Plan, Plans } from "./bundles";
 import {
   chosenKey,
@@ -615,12 +616,23 @@ export const refusal = <Problem extends Error>(
   amountTooLarge(totals) ??
   amountTooSmall(totals);
 
+export interface Promised {
+  maxDays?: number;
+  readyHours?: number;
+}
+
+const slower = (now: Promised, said: Promised) =>
+  (now.maxDays ?? 0) > (said.maxDays ?? Number.POSITIVE_INFINITY) ||
+  (now.readyHours ?? 0) > (said.readyHours ?? Number.POSITIVE_INFINITY);
+
 export const unseenTotal = (
-  { totalAmount, currency: sold }: { totalAmount: number; currency: currency },
-  expected: { total: number; currency: currency } | undefined,
+  quote: { totalAmount: number; currency: currency; promised: Promised },
+  expected: checkoutBody["expected"],
 ) =>
   expected === undefined ||
-  (expected.total === totalAmount && expected.currency === sold)
+  (expected.total === quote.totalAmount &&
+    expected.currency === quote.currency &&
+    !slower(quote.promised, expected))
     ? undefined
     : new PriceChanged();
 
@@ -673,7 +685,11 @@ export function priceCart(items: CartItem[], read: ReadLines, offers: Offers) {
   );
 }
 
-export const quoteChanged = (cart: Totals<CartLine>, quote: Totals<CartLine>) =>
+export const quoteChanged = (
+  cart: Totals<CartLine> & { promised: Promised },
+  quote: Totals<CartLine> & { promised: Promised },
+) =>
+  slower(cart.promised, quote.promised) ||
   cart.totalAmount !== quote.totalAmount ||
   cart.discountAmount !== quote.discountAmount ||
   cart.lines.length !== quote.lines.length ||

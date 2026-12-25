@@ -35,6 +35,7 @@ import {
   formatPrice,
 } from "../../../../lib/format";
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
+import { AcceptedTerms } from "./accepted-terms";
 import { Parcels } from "./order-parcels";
 import {
   keptOf,
@@ -232,6 +233,12 @@ export function OrderView({ initial }: { initial: Order }) {
             </CardHeader>
             <CardContent>
               <DeliveredTo order={order} />
+              {order.maxDays ? (
+                <p className="text-muted-foreground mt-2 text-xs">
+                  Promised within {order.maxDays}{" "}
+                  {order.maxDays === 1 ? "day" : "days"} of the order.
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -267,6 +274,9 @@ export function OrderView({ initial }: { initial: Order }) {
                   {FEE_NOTE[order.status]}
                 </p>
               )}
+              {order.termsId ? (
+                <AcceptedTerms byAgent={!!order.placedBy} id={order.termsId} />
+              ) : null}
             </CardContent>
           </Card>
         </aside>

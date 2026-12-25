@@ -14,5 +14,9 @@
   "legal_publisher": "Publication director",
   "legal_mediator": "Consumer mediator",
   "legal_mediator_detail": "If the seller has not settled your dispute, you can turn to, for free:",
-  "legal_host": "Hosting"
+  "legal_host": "Hosting",
+  "legal_terms_title": "Terms of sale",
+  "legal_privacy_title": "Privacy policy",
+  "legal_version": "Version {version}, published on {date}",
+  "legal_text_missing": "The seller has not published this text yet: this shop takes no order."
 }

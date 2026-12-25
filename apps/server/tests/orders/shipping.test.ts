@@ -61,9 +61,9 @@ afterAll(async () => {
 });
 
 const EUROPE: StoreModel.shippingRate[] = [
-  { country: "FR", amount: 490 },
-  { country: "BE", amount: 790 },
-  { country: "CH", amount: 1500 },
+  { country: "FR", amount: 490, maxDays: 5 },
+  { country: "BE", amount: 790, maxDays: 5 },
+  { country: "CH", amount: 1500, maxDays: 5 },
 ];
 
 const open = async (
@@ -86,12 +86,12 @@ const open = async (
     const shopper = await shopperAt(signedIn, id);
     return {
       ...shopper,
-      pay: (country: StoreModel.country, expected?: number) =>
+      pay: (country: StoreModel.country, expected?: number, maxDays?: number) =>
         shopper.checkout.post(
           {
             delivery: deliveryTo({ country }),
             ...(expected !== undefined && {
-              expected: { total: expected, currency: sold },
+              expected: { total: expected, currency: sold, maxDays },
             }),
           },
           { query },
@@ -140,7 +140,7 @@ describe.concurrent("Shipping per store and country", () => {
       { query: { ...query, country: "BE" } },
     );
     expect(first.data).toMatchObject({
-      shipping: { country: "BE", amount: 790 },
+      shipping: { country: "BE", amount: 790, maxDays: 5 },
       shippingAmount: 790,
       totalAmount: 3290,
       promotions: [
@@ -160,7 +160,7 @@ describe.concurrent("Shipping per store and country", () => {
       { query: { ...query, country: "CH" } },
     );
     expect(reached.data).toMatchObject({
-      shipping: { country: "CH", amount: 1500 },
+      shipping: { country: "CH", amount: 1500, maxDays: 5 },
       subtotalAmount: 5000,
       shippingAmount: 0,
       totalAmount: 5000,
@@ -248,9 +248,9 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("prices a cart for the last address, then the country of the visitor, then the cheapest one", async () => {
     const shop = await open([
-      { country: "FR", amount: 600 },
-      { country: "BE", amount: 790 },
-      { country: "LU", amount: 300 },
+      { country: "FR", amount: 600, maxDays: 5 },
+      { country: "BE", amount: 790, maxDays: 5 },
+      { country: "LU", amount: 300, maxDays: 5 },
     ]);
     const [{ variantId }, traveller, unknown] = await Promise.all([
       sell(shop.id, 1000),
@@ -270,7 +270,7 @@ describe.concurrent("Shipping per store and country", () => {
     expect(back.data?.shipping?.country).toBe("BE");
   });
 
-  test("refuses the payment when the rate changed after the cart was read", async () => {
+  test("refuses the payment when the rate or a longer delivery changed after the cart was read", async () => {
     const shop = await open();
     const [{ variantId, name }, { cart, pay }] = await Promise.all([
       sell(shop.id, 1000),
@@ -281,10 +281,10 @@ describe.concurrent("Shipping per store and country", () => {
       { query },
     );
     let { version } = shop;
-    const raise = async (amount: number) => {
+    const raise = async (amount: number, maxDays = 5) => {
       const { data, error } = await stores({ storeId: shop.id }).patch(
         {
-          shipping: { update: [{ country: "FR", amount }] },
+          shipping: { update: [{ country: "FR", amount, maxDays }] },
         },
         { headers: { "x-version": version } },
       );
@@ -297,7 +297,20 @@ describe.concurrent("Shipping per store and country", () => {
     stripe.beforeCreate.set(name, () => raise(690));
     expect(await pay("FR", 1590)).toMatchObject(refused(409, "PRICE_CHANGED"));
     stripe.beforeCreate.delete(name);
-    expect(await pay("FR", 1690)).toMatchObject({ status: 201 });
+    await raise(690, 30);
+    expect(await pay("FR", 1690, 5)).toMatchObject(
+      refused(409, "PRICE_CHANGED"),
+    );
+    stripe.beforeCreate.set(name, () => raise(690, 45));
+    expect(await pay("FR", 1690, 30)).toMatchObject(
+      refused(409, "PRICE_CHANGED"),
+    );
+    stripe.beforeCreate.delete(name);
+    await raise(690, 30);
+    expect(await pay("FR", 1690, 30)).toMatchObject({
+      status: 201,
+      data: { order: { maxDays: 30 } },
+    });
   });
 
   test("a checkout waits for the rate being written, then refuses the old total", async () => {
@@ -388,7 +401,7 @@ describe.concurrent("Shipping per store and country", () => {
   });
 
   test("a card payment is at least 1.00", async () => {
-    const shop = await open([{ country: "FR", amount: 0 }]);
+    const shop = await open([{ country: "FR", amount: 0, maxDays: 5 }]);
     const [{ variantId }, { cart, pay }] = await Promise.all([
       sell(shop.id, 99),
       shop.customer(),
@@ -410,7 +423,7 @@ describe.concurrent("Shipping per store and country", () => {
   });
 
   test("a cart free of shipping holds items up to the highest amount", async () => {
-    const shop = await open([{ country: "FR", amount: 500 }]);
+    const shop = await open([{ country: "FR", amount: 500, maxDays: 5 }]);
     const [{ variantId }, { cart }] = await Promise.all([
       sell(shop.id, MAX_PRICE),
       shop.customer(),
@@ -429,8 +442,8 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("a country shipped for free promises no free shipping to reach", async () => {
     const shop = await open([
-      { country: "FR", amount: 0 },
-      { country: "BE", amount: 790 },
+      { country: "FR", amount: 0, maxDays: 5 },
+      { country: "BE", amount: 790, maxDays: 5 },
     ]);
     const [{ variantId }, { cart }] = await Promise.all([
       sell(shop.id, 2000),
@@ -451,7 +464,7 @@ describe.concurrent("Shipping per store and country", () => {
   });
 
   test("an address abroad that Google cannot place ships once confirmed", async () => {
-    const shop = await open([{ country: "HK", amount: 2000 }]);
+    const shop = await open([{ country: "HK", amount: 2000, maxDays: 5 }]);
     const [{ variantId }, { order }] = await Promise.all([
       sell(shop.id, 1000),
       shop.customer(),
@@ -495,7 +508,7 @@ describe.concurrent("Shipping per store and country", () => {
   });
 
   test("a region reaches the order and the postal code of any country is accepted", async () => {
-    const shop = await open([{ country: "IE", amount: 900 }]);
+    const shop = await open([{ country: "IE", amount: 900, maxDays: 5 }]);
     const [{ variantId }, { order }] = await Promise.all([
       sell(shop.id, 1000),
       shop.customer(),
@@ -524,8 +537,8 @@ describe.concurrent("Shipping rates of a store", () => {
     const { data, error } = await stores({ storeId: id }).patch(
       {
         shipping: {
-          create: [{ country: "LU", amount: 600 }],
-          update: [{ country: "BE", amount: 700 }],
+          create: [{ country: "LU", amount: 600, maxDays: 5 }],
+          update: [{ country: "BE", amount: 700, maxDays: 5 }],
           delete: ["CH"],
         },
       },
@@ -533,9 +546,9 @@ describe.concurrent("Shipping rates of a store", () => {
     );
     expect(error).toBeNull();
     const shipping = [
-      { country: "BE", amount: 700 },
-      { country: "FR", amount: 490 },
-      { country: "LU", amount: 600 },
+      { country: "BE", amount: 700, maxDays: 5 },
+      { country: "FR", amount: 490, maxDays: 5 },
+      { country: "LU", amount: 600, maxDays: 5 },
     ] as const;
     expect(data?.shipping).toEqual([...shipping]);
     const { data: listed } = await stores.get();
@@ -549,18 +562,24 @@ describe.concurrent("Shipping rates of a store", () => {
     const shop = stores({ storeId: id });
     const [taken, unknown, twice] = await Promise.all([
       shop.patch(
-        { shipping: { create: [{ country: "FR", amount: 1 }] } },
+        { shipping: { create: [{ country: "FR", amount: 1, maxDays: 5 }] } },
         { headers: { "x-version": version } },
       ),
       shop.patch(
         {
-          shipping: { update: [{ country: "US", amount: 1 }], delete: ["IT"] },
+          shipping: {
+            update: [{ country: "US", amount: 1, maxDays: 5 }],
+            delete: ["IT"],
+          },
         },
         { headers: { "x-version": version } },
       ),
       shop.patch(
         {
-          shipping: { update: [{ country: "FR", amount: 1 }], delete: ["FR"] },
+          shipping: {
+            update: [{ country: "FR", amount: 1, maxDays: 5 }],
+            delete: ["FR"],
+          },
         },
         { headers: { "x-version": version } },
       ),
@@ -590,7 +609,10 @@ describe.concurrent("Shipping rates of a store", () => {
     const before = await rows();
     const { error } = await stores({ storeId: id }).patch(
       {
-        shipping: { update: [{ country: "FR", amount: 490 }], create: [] },
+        shipping: {
+          update: [{ country: "FR", amount: 490, maxDays: 5 }],
+          create: [],
+        },
       },
       { headers: { "x-version": version } },
     );

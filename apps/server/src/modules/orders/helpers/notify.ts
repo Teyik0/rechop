@@ -1,18 +1,20 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, min, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
   fulfillmentTable,
   orderTable,
+  storeDomainTable,
   storeTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
+import { readText } from "../../legal-texts/helpers/queries";
 import { readHours } from "../../locations/helpers/pickup";
 import { sellerEmail } from "../../seller/helpers/email";
-import { readSeller } from "../../seller/helpers/queries";
+import { currentSeller, sellerOf } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
 import {
@@ -32,13 +34,19 @@ import {
 
 async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
   const [store] = await tx
-    .select({ name: storeTable.name, replyTo: storeTable.contactEmail })
+    .select({
+      name: storeTable.name,
+      replyTo: storeTable.contactEmail,
+      host: min(storeDomainTable.host),
+    })
     .from(storeTable)
-    .where(eq(storeTable.id, storeId));
+    .leftJoin(storeDomainTable, eq(storeDomainTable.storeId, storeTable.id))
+    .where(eq(storeTable.id, storeId))
+    .groupBy(storeTable.id);
   return (
     store && {
       ...store,
-      replyTo: store.replyTo ?? sellerEmail(await readSeller(tx)),
+      replyTo: store.replyTo ?? sellerEmail(await currentSeller(tx)),
     }
   );
 }
@@ -80,7 +88,16 @@ export async function notifyConfirmed(
     if (!due) {
       return true;
     }
-    if (!(await sendConfirmed(due.order, due.sender))) {
+    const { termsId } = due.order;
+    const contract = await withTenant(
+      organizationId,
+      async (tx) => ({
+        seller: await sellerOf(tx, id),
+        terms: termsId ? await readText(tx, termsId) : undefined,
+      }),
+      SNAPSHOT,
+    );
+    if (!(await sendConfirmed(due.order, due.sender, contract))) {
       return false;
     }
     await withTenant(organizationId, (tx) =>

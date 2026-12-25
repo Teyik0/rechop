@@ -24,6 +24,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { LEGAL_TEXT_KINDS } from "../src/modules/legal-texts/constants";
 import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import {
@@ -41,6 +42,7 @@ import {
   ASSORTMENTS,
   LOOPBACK_IP,
   LOOPBACK_NAME,
+  MAX_DELIVERY_DAYS,
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
   NUMERIC_HOST,
@@ -183,6 +185,7 @@ export const paymentAccountStatus = pgEnum(
   PAYMENT_ACCOUNT_STATUSES,
 );
 export const legalForm = pgEnum("LegalForm", LEGAL_FORMS);
+export const legalTextKind = pgEnum("LegalTextKind", LEGAL_TEXT_KINDS);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -458,7 +461,9 @@ export const paymentAccountTable = pgTable(
 export const sellerTable = pgTable(
   "Seller",
   {
+    id: uuid().primaryKey(),
     organizationId: tenant(),
+    version: integer().notNull(),
     legalName: text().notNull(),
     legalForm: legalForm().notNull(),
     shareCapital: integer(),
@@ -472,13 +477,19 @@ export const sellerTable = pgTable(
     publisher: text().notNull(),
     mediator: jsonb().$type<SellerModel.mediator>().notNull(),
     packagingId: text(),
-    version: integer().notNull().default(1),
     createdAt: createdAt(),
-    updatedAt: updatedAt(),
   },
   (table) => [
-    primaryKey({ columns: [table.organizationId], name: "Seller_pkey" }),
     organizationReference(table, "Seller"),
+    uniqueIndex("Seller_organizationId_version_key").on(
+      table.organizationId,
+      table.version,
+    ),
+    uniqueIndex("Seller_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    check("Seller_version_check", sql`${table.version} > 0`),
     check(
       "Seller_shareCapital_check",
       sql`(${table.legalForm} = 'EI') = (${table.shareCapital} is null)`,
@@ -486,6 +497,38 @@ export const sellerTable = pgTable(
     check(
       "Seller_vatNumber_check",
       sql`${table.vatExempt} or ${table.vatNumber} is not null`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const legalTextTable = pgTable(
+  "LegalText",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    kind: legalTextKind().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    version: integer().notNull(),
+    text: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    organizationReference(table, "LegalText"),
+    uniqueIndex("LegalText_organizationId_kind_locale_version_key").on(
+      table.organizationId,
+      table.kind,
+      table.locale,
+      table.version,
+    ),
+    uniqueIndex("LegalText_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    check("LegalText_version_check", sql`${table.version} > 0`),
+    check(
+      "LegalText_locale_check",
+      sql`${table.locale} ~ ${sql.raw(`'${LOCALE_CODE.source}'`)}`,
     ),
     tenantRows(table),
   ],
@@ -528,6 +571,10 @@ export const orderTable = pgTable(
     disputed: boolean().default(false).notNull(),
     lostAmount: integer().default(0).notNull(),
     confirmedEmailAt: timestamp({ precision: 3, withTimezone: true }),
+    termsId: uuid(),
+    sellerId: uuid(),
+    placedBy: text(),
+    maxDays: integer(),
   },
   (table) => [
     foreignKey({
@@ -559,6 +606,24 @@ export const orderTable = pgTable(
       ],
       name: "Order_paymentAccountId_fkey",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.termsId, table.organizationId],
+      foreignColumns: [legalTextTable.id, legalTextTable.organizationId],
+      name: "Order_termsId_fkey",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.sellerId, table.organizationId],
+      foreignColumns: [sellerTable.id, sellerTable.organizationId],
+      name: "Order_sellerId_fkey",
+    }).onDelete("restrict"),
+    check(
+      "Order_seller_check",
+      sql`(${table.termsId} is null) = (${table.sellerId} is null)`,
+    ),
+    check(
+      "Order_terms_check",
+      sql`(${table.termsId} is null or ${table.delivery} = 'PICKUP') = (${table.maxDays} is null)`,
+    ),
     index("Order_paymentAccountId_status_idx").on(
       table.paymentAccountId,
       table.status,
@@ -1922,6 +1987,7 @@ export const shippingRateTable = pgTable(
     organizationId: tenant(),
     currency: currency().notNull(),
     amount: integer().notNull(),
+    maxDays: integer().notNull(),
   },
   (table) => [
     primaryKey({
@@ -1942,6 +2008,10 @@ export const shippingRateTable = pgTable(
     check(
       "ShippingRate_amount_check",
       sql`${table.amount} between 0 and ${sql.raw(String(MAX_PRICE))}`,
+    ),
+    check(
+      "ShippingRate_maxDays_check",
+      sql`${table.maxDays} between 1 and ${sql.raw(String(MAX_DELIVERY_DAYS))}`,
     ),
     tenantRows(table),
   ],

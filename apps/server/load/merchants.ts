@@ -1,5 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { setTenant } from "@rechop/server/lib/db/tenant";
+import { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal-texts/constants";
+import { legalTemplate } from "@rechop/server/modules/legal-texts/templates";
 import { addFirstLocale } from "@rechop/server/modules/organizations/helpers/open";
 import { addPaymentAccount } from "@rechop/server/modules/payments/helpers/account";
 import { DEMO_SIREN } from "@rechop/server/modules/seller/constants";
@@ -13,6 +15,7 @@ import {
   customerTable,
   fulfillmentTable,
   imageTable,
+  legalTextTable,
   memberTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -135,6 +138,9 @@ export async function dropMerchants(tx: Tx) {
     .delete(paymentAccountTable)
     .where(inArray(paymentAccountTable.organizationId, demo));
   await tx.delete(sellerTable).where(inArray(sellerTable.organizationId, demo));
+  await tx
+    .delete(legalTextTable)
+    .where(inArray(legalTextTable.organizationId, demo));
   await tx
     .delete(organizationTable)
     .where(inArray(organizationTable.slug, MERCHANTS.map(slugFor)));
@@ -351,7 +357,8 @@ async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
     locales: [LOCALE],
     defaultLocale: LOCALE,
     currency: "EUR",
-    shipping: steps >= 3 ? [{ country: "FR", amount: SHIPPING }] : [],
+    shipping:
+      steps >= 3 ? [{ country: "FR", amount: SHIPPING, maxDays: 5 }] : [],
   });
   if (store instanceof Error) {
     throw store;
@@ -359,7 +366,9 @@ async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
   const product =
     steps >= 1 ? await addProduct(tx, merchant, store.id) : undefined;
   if (steps >= 4) {
-    await tx.insert(sellerTable).values({
+    const seller = {
+      id: Bun.randomUUIDv7(),
+      version: 1,
       legalName: name,
       legalForm: "SAS",
       shareCapital: 1000,
@@ -378,7 +387,21 @@ async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
         name: "Médiateur de démonstration",
         url: "https://example.com",
       },
-    });
+    } satisfies typeof sellerTable.$inferInsert;
+    await tx.insert(sellerTable).values(seller);
+    await tx.insert(legalTextTable).values(
+      LEGAL_TEXT_KINDS.map((kind) => ({
+        id: Bun.randomUUIDv7(),
+        kind,
+        locale: LOCALE,
+        version: 1,
+        text: legalTemplate(kind, LOCALE, {
+          ...seller,
+          packagingId: null,
+          vatNumber: null,
+        }).text,
+      })),
+    );
     await addPaymentAccount(
       tx,
       `acct_seed_${handle}`,

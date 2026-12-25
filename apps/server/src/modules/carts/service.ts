@@ -271,6 +271,7 @@ export const cartService = {
       ip?: string | null;
       locale: languageCode;
       origin: string;
+      placedBy: string | null;
     }) {
     const held = await withTenant(
       organizationId,

@@ -8,6 +8,7 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 
 import {
+  legalTextTable,
   paymentAccountTable,
   storeLocaleTable,
   storeTable,
@@ -119,3 +120,23 @@ export const openTestPayments = async (
     }
     return opened.id;
   });
+
+export const acceptedTermsId = async (
+  testDb: TestDatabase,
+  storeId: string,
+) => {
+  const [terms] = await testDb.db
+    .select({ id: legalTextTable.id })
+    .from(legalTextTable)
+    .where(
+      and(
+        eq(legalTextTable.organizationId, await tenantOf(testDb, storeId)),
+        eq(legalTextTable.kind, "TERMS"),
+        eq(legalTextTable.locale, "fr"),
+      ),
+    );
+  if (!terms) {
+    throw new Error("The migrations give Spice World its demo terms");
+  }
+  return terms.id;
+};

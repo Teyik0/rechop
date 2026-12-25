@@ -25,6 +25,7 @@ export interface Destination {
 const rateColumns = {
   country: shippingRateTable.country,
   amount: shippingRateTable.amount,
+  maxDays: shippingRateTable.maxDays,
 };
 
 export async function readRates(tx: Pick<Tx, "select">, storeIds: string[]) {
@@ -40,10 +41,7 @@ export const ratesOf = (
   rates: Awaited<ReturnType<typeof readRates>>,
   storeId: string,
 ): StoreModel.shippingRate[] =>
-  (rates.get(storeId) ?? []).map(({ country, amount }) => ({
-    country,
-    amount,
-  }));
+  (rates.get(storeId) ?? []).map(({ storeId: _, ...rate }) => rate);
 
 async function rateTo(
   tx: Pick<Tx, "select">,
@@ -109,7 +107,7 @@ export function planRates(
   { create = [], update = [], delete: removed = [] }: StoreModel.shippingEdits,
   revalued: boolean,
 ) {
-  const held = new Map(current.map((rate) => [rate.country, rate.amount]));
+  const held = new Map(current.map((rate) => [rate.country, rate]));
   const taken = create.flatMap(({ country }) =>
     held.has(country) ? [country] : [],
   );
@@ -123,7 +121,10 @@ export function planRates(
   const written = [
     ...create,
     ...update.filter(
-      ({ country, amount }) => revalued || held.get(country) !== amount,
+      ({ country, amount, maxDays }) =>
+        revalued ||
+        held.get(country)?.amount !== amount ||
+        held.get(country)?.maxDays !== maxDays,
     ),
   ];
   return {

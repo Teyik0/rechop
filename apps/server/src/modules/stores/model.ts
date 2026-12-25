@@ -9,6 +9,7 @@ import {
   CONTACT_EMAIL,
   COUNTRIES,
   MAX_ASSORTMENT_EDITS,
+  MAX_DELIVERY_DAYS,
   MAX_EMAIL_LENGTH,
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
@@ -74,13 +75,20 @@ export const country = t.UnionEnum(COUNTRIES, {
 });
 export type country = UnwrapSchema<typeof country>;
 
-export const shippingRate = t.ObjectClosed({ country, amount });
+export const maxDays = t.Integer({
+  minimum: 1,
+  maximum: MAX_DELIVERY_DAYS,
+  description:
+    "How long delivery takes at most, in calendar days from the order to the customer's door. Customers read it before they pay and in their confirmation email, and it binds the merchant.",
+});
+
+export const shippingRate = t.ObjectClosed({ country, amount, maxDays });
 export type shippingRate = UnwrapSchema<typeof shippingRate>;
 
 const shipping = t.Array(shippingRate, {
   maxItems: COUNTRIES.length,
   description:
-    "The countries the store ships to, each with its flat rate per order, whatever the number of parcels. Empty: the store ships nowhere, so it sells nothing.",
+    "The countries the store ships to, each with its flat rate per order, whatever the number of parcels, and its longest delivery time. Empty: the store ships nowhere, so it sells only to customers who collect their order.",
 });
 
 const repeatedCountry = (countries: country[]) => {

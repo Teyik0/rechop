@@ -3,6 +3,7 @@ export const COMPROMISED_PASSWORD = "compromised-password-42";
 export const UNREACHABLE_DOMAIN = "unreachable.example.com";
 
 export const sentEmails: {
+  attachments?: { content: string; filename: string }[];
   html: string;
   key: string | null;
   reply_to?: string;

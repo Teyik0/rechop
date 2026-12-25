@@ -50,6 +50,7 @@ import {
   inventoryLevelTable,
   inventoryTable,
   invitationTable,
+  legalTextTable,
   localeTable,
   locationExceptionTable,
   locationTable,
@@ -189,7 +190,7 @@ const PRICING = {
   priceListId: "00000000-0000-7000-8000-ffffffffffff",
   currency: "EUR",
 } as const;
-const SHIPPING = { country: "FR", amount: 500 } as const;
+const SHIPPING = { country: "FR", amount: 500, maxDays: 5 } as const;
 const FREE_SHIPPING_FROM = 5000;
 type Text = Record<(typeof LOCALES)[number], string>;
 const texts = (en: string, fr: string) => {
@@ -482,6 +483,7 @@ const inLayout = (
 const KEPT_TABLES = new Set<unknown>([
   accountTable,
   invitationTable,
+  legalTextTable,
   memberTable,
   organizationTable,
   passkeyTable,

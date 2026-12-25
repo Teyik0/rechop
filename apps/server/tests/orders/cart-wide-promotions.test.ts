@@ -5,7 +5,7 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 
-import { spiceWorldStoreId, testDb } from "../setup";
+import { spiceWorldStoreId, termsId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
@@ -112,7 +112,7 @@ describe.concurrent("Cart-wide promotions", () => {
     });
     const { data: placed, error } = await shopper
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ delivery }, { query: { locale: LOCALE } });
+      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(placed);
     expect(placed.order).toMatchObject({

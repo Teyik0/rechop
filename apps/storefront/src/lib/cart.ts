@@ -167,6 +167,7 @@ const ERRORS: Record<string, () => string> = {
   QUANTITY_TOO_LARGE: m.cart_error_quantity_too_large,
   STORE_NOT_READY: m.cart_error_store_not_ready,
   STRIPE_UNAVAILABLE: m.cart_error_stripe_unavailable,
+  TERMS_CHANGED: m.checkout_terms_changed,
   VARIANT_NOT_AVAILABLE: m.cart_error_variant_not_available,
 };
 

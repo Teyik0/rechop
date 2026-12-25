@@ -21,6 +21,7 @@ import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
+import { TermsChanged } from "../legal-texts/errors";
 import { availableLocale } from "../locales/helpers/queries";
 import type { languageCode } from "../locales/model";
 import { allocate } from "../locations/helpers/allocation";
@@ -39,8 +40,7 @@ import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
 import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
-import { StoreNotReady } from "../seller/errors";
-import { missingToSell } from "../seller/helpers/queries";
+import { readyToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
 import { shippedPricing } from "../stores/helpers/shipping";
 import { toRefund } from "../withdrawals/helpers/queries";
@@ -83,6 +83,7 @@ import {
   deliveryRefusal,
   destinationOf,
   lockDelivery,
+  promisedFor,
 } from "./helpers/delivery";
 import { couponName, moveUses } from "./helpers/discounts";
 import type { ExpiredOrder } from "./helpers/expired";
@@ -149,6 +150,7 @@ import {
   createStripeCheckout,
   deleteStripeCoupon,
   expireUnused,
+  legalNotice,
   paidOrderId,
   refundStripePayment,
   stripeItems,
@@ -169,8 +171,13 @@ export const orderService = {
     discountCode,
     origin,
     expected,
+    placedBy,
     start,
-  }: Pick<OrderModel.checkoutBody, "addressConfirmed" | "expected"> & {
+    termsId,
+  }: Pick<
+    OrderModel.checkoutBody,
+    "addressConfirmed" | "expected" | "termsId"
+  > & {
     delivery: OrderModel.deliveryChoice;
     discountCode?: string;
     buyer: { customerId: string; email: string; name: string };
@@ -179,6 +186,7 @@ export const orderService = {
     locale: languageCode;
     organizationId: string;
     origin: string;
+    placedBy: string | null;
     storeId: string;
     userId: string;
     start: CheckoutStart;
@@ -196,8 +204,13 @@ export const orderService = {
         if (own?.status !== "ACTIVE") {
           return new PaymentsNotReady();
         }
-        const missing = await missingToSell(tx);
-        return missing.length > 0 ? new StoreNotReady(missing) : own;
+        const ready = await readyToSell(tx, locale);
+        if (ready instanceof Error) {
+          return ready;
+        }
+        return ready.termsId === termsId
+          ? { ...own, seller: ready.seller }
+          : new TermsChanged(ready.termsId);
       },
       SNAPSHOT,
     );
@@ -251,6 +264,10 @@ export const orderService = {
           if (pricing instanceof Error) {
             return pricing;
           }
+          const promised = await promisedFor(tx, pricing, delivery);
+          if (promised instanceof Error) {
+            return promised;
+          }
           const offers = await readCode(
             tx,
             pricing,
@@ -273,7 +290,11 @@ export const orderService = {
           );
           return priced instanceof Error
             ? priced
-            : { ...priced, currency: pricing.currency };
+            : {
+                ...priced,
+                currency: pricing.currency,
+                promised,
+              };
         },
         SNAPSHOT,
       );
@@ -333,6 +354,12 @@ export const orderService = {
       expiresAt,
       origin,
       locale,
+      notice: legalNotice({
+        locale,
+        promised: quote.promised,
+        origin,
+        seller: account.seller,
+      }),
       discount: quote.discountAmount
         ? { name: couponName(quote.promotions), amount: quote.discountAmount }
         : undefined,
@@ -370,7 +397,7 @@ export const orderService = {
             if (locks instanceof Error) {
               return locks;
             }
-            const { first, pool, pricing, sent } = locks;
+            const { first, pool, pricing, promised, sent } = locks;
             const seen = await readLines(tx, quoteItems, locale, pricing);
             const locked = await lockStock(tx, [
               ...lineInventories(seen),
@@ -417,7 +444,7 @@ export const orderService = {
             if (cart instanceof Error) {
               return cart;
             }
-            if (quoteChanged(cart, quote)) {
+            if (quoteChanged({ ...cart, promised }, quote)) {
               return new PriceChanged();
             }
             const rows = orderRows(cart.lines, read.plans, read.linksOf, {
@@ -460,6 +487,9 @@ export const orderService = {
               totalAmount: cart.totalAmount,
               applicationFeeAmount,
               ...sent,
+              termsId,
+              sellerId: account.seller.id,
+              placedBy,
             });
             await insertGiven(tx, orderId, cart.promotions);
             await insertOrderRows(tx, {

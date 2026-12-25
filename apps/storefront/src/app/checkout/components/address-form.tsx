@@ -23,10 +23,11 @@ import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
 import { Street } from "./street";
+import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 
 const { city, line1, name, postalCode } = shippingAddress.properties;
 
-const addressForm = (locale: Locale, shipped: country) =>
+const addressForm = (locale: Locale, shipped: country, termsId: string) =>
   standardSchema(
     t.Object({
       name: { ...name, error: m.checkout_name_error({}, { locale }) },
@@ -48,6 +49,7 @@ const addressForm = (locale: Locale, shipped: country) =>
         maxLength: 200,
         error: m.checkout_line2_error({}, { locale }),
       }),
+      accepted: acceptedTerms(locale, termsId),
     }),
   );
 
@@ -71,15 +73,18 @@ export function AddressForm({
   countries,
   country: shipped,
   leaving,
+  maxDays,
   name: fullName,
   onCountry,
   onOrder,
   pricing,
   saved: last,
+  termsId,
 }: {
   countries: country[];
   country: country;
   leaving: boolean;
+  maxDays?: number;
   name?: string;
   onCountry: (country: country) => void;
   onOrder: (
@@ -87,12 +92,13 @@ export function AddressForm({
   ) => Promise<string | undefined>;
   pricing: boolean;
   saved: deliveryAddress | null;
+  termsId: string;
 }) {
   const [doubtful, setDoubtful] = useState<string>();
   const uiLocale = getLocale();
   const schema = useMemo(
-    () => addressForm(uiLocale, shipped),
-    [shipped, uiLocale],
+    () => addressForm(uiLocale, shipped, termsId),
+    [shipped, termsId, uiLocale],
   );
   const countryId = useId();
   const withPostalCode = hasPostalCode(shipped);
@@ -106,10 +112,11 @@ export function AddressForm({
       postalCode: saved?.postalCode ?? "",
       city: saved?.city ?? "",
       region: saved?.region ?? "",
+      accepted: "",
     },
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value: { accepted: _, ...value } }) => {
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
       const refused = await onOrder({
@@ -225,10 +232,16 @@ export function AddressForm({
         {countries.length > 1
           ? null
           : `${m.checkout_delivery_only({ country: countryName(shipped) })} `}
-        {m.checkout_delivery_note()}
+        {maxDays ? m.checkout_delivery_note({ days: maxDays }) : null}
       </p>
+      <form.AppField name="accepted">
+        {(field) => (
+          <field.CheckboxField label={<TermsLabel />} value={termsId} />
+        )}
+      </form.AppField>
+      <PrivacyNote />
       <form.Subscribe
-        selector={({ values }) =>
+        selector={({ values: { accepted: _, ...values } }) =>
           JSON.stringify([shipped, values]) === doubtful
         }
       >

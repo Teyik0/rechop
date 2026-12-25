@@ -28,8 +28,10 @@ import {
   createSession,
   createTestUser,
   expectDefined,
+  LOCALE,
   mockStripe,
   mockUtapi,
+  publishTexts,
   randomLowerString,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
@@ -228,6 +230,8 @@ describe.concurrent("what stops a merchant", () => {
     await treaty(sellerRouter, { headers: { cookie } }).seller.put(business, {
       headers: { "x-version": 0 },
     });
+    expect(await missing()).toEqual(["SELLER", "PAYMENTS", "SITE"]);
+    await publishTexts(cookie, LOCALE);
     expect(await missing()).toEqual(["PAYMENTS", "SITE"]);
 
     const paymentAccountId = await openTestPayments(testDb, organizationId);

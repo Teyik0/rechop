@@ -1,0 +1,1012 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "996bbf13-4e04-4729-aafa-618e6c443560",
+  "prevIds": [
+    "7285be5c-edfd-45a9-9f3a-f147b417eb05",
+    "6c6cfe7c-9c1d-44c5-a59c-ef45925a94da"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "LegalTextKind"
+      ],
+      "writes": [
+        "s|enum|public.LegalTextKind",
+        "n|enum|public.LegalTextKind",
+        "e|enum|public.LegalTextKind",
+        "n|type|public.LegalTextKind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "LegalText"
+      ],
+      "writes": [
+        "s|tbl|public.LegalText",
+        "n|tbl|public.LegalText",
+        "e|tbl|public.LegalText",
+        "n|rel|public.LegalText",
+        "n|type|public.LegalText",
+        "n|rel|public.LegalText_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.LegalTextKind"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "termsId"
+      ],
+      "writes": [
+        "s|col|public.Order.termsId",
+        "n|col|public.Order.termsId",
+        "e|col|public.Order.termsId"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "sellerId"
+      ],
+      "writes": [
+        "s|col|public.Order.sellerId",
+        "n|col|public.Order.sellerId",
+        "e|col|public.Order.sellerId"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "placedBy"
+      ],
+      "writes": [
+        "s|col|public.Order.placedBy",
+        "n|col|public.Order.placedBy",
+        "e|col|public.Order.placedBy"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "maxDays"
+      ],
+      "writes": [
+        "s|col|public.Order.maxDays",
+        "n|col|public.Order.maxDays",
+        "e|col|public.Order.maxDays"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Seller",
+        "id"
+      ],
+      "writes": [
+        "s|col|public.Seller.id",
+        "n|col|public.Seller.id",
+        "e|col|public.Seller.id"
+      ],
+      "reads": [
+        "n|tbl|public.Seller",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ShippingRate",
+        "maxDays"
+      ],
+      "writes": [
+        "s|col|public.ShippingRate.maxDays",
+        "n|col|public.ShippingRate.maxDays",
+        "e|col|public.ShippingRate.maxDays"
+      ],
+      "reads": [
+        "n|tbl|public.ShippingRate",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Seller",
+        "updatedAt"
+      ],
+      "writes": [
+        "s|col|public.Seller.updatedAt",
+        "n|col|public.Seller.updatedAt",
+        "e|col|public.Seller.updatedAt"
+      ],
+      "reads": [
+        "n|tbl|public.Seller",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Seller"
+      ],
+      "writes": [
+        "s|pk|public.Seller"
+      ],
+      "reads": [
+        "n|tbl|public.Seller",
+        "n|sch|public",
+        "n|col|public.Seller.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Seller.organizationId"
+      ],
+      "sqlHash": "226d4a191426c747"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Seller",
+        "version"
+      ],
+      "writes": [
+        "s|colprop|public.Seller.version.default"
+      ],
+      "reads": [
+        "n|tbl|public.Seller",
+        "n|sch|public",
+        "n|col|public.Seller.version"
+      ],
+      "sqlHash": "9d90571ffe256362"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "LegalText",
+        "LegalText_organizationId_kind_locale_version_key"
+      ],
+      "writes": [
+        "s|idx|public.LegalText_organizationId_kind_locale_version_key",
+        "n|idx|public.LegalText_organizationId_kind_locale_version_key",
+        "e|idx|public.LegalText_organizationId_kind_locale_version_key",
+        "n|rel|public.LegalText_organizationId_kind_locale_version_key"
+      ],
+      "reads": [
+        "n|tbl|public.LegalText",
+        "n|sch|public",
+        "n|col|public.LegalText.organizationId",
+        "n|col|public.LegalText.kind",
+        "n|col|public.LegalText.locale",
+        "n|col|public.LegalText.version"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "LegalText",
+        "LegalText_id_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.LegalText_id_organizationId_key",
+        "n|idx|public.LegalText_id_organizationId_key",
+        "e|idx|public.LegalText_id_organizationId_key",
+        "n|rel|public.LegalText_id_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.LegalText",
+        "n|sch|public",
+        "n|col|public.LegalText.id",
+        "n|col|public.LegalText.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Seller",
+        "Seller_organizationId_version_key"
+      ],
+      "writes": [
+        "s|idx|public.Seller_organizationId_version_key",
+        "n|idx|public.Seller_organizationId_version_key",
+        "e|idx|public.Seller_organizationId_version_key",
+        "n|rel|public.Seller_organizationId_version_key"
+      ],
+      "reads": [
+        "n|tbl|public.Seller",
+        "n|sch|public",
+        "n|col|public.Seller.organizationId",
+        "n|col|public.Seller.version"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Seller",
+        "Seller_id_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.Seller_id_organizationId_key",
+        "n|idx|public.Seller_id_organizationId_key",
+        "e|idx|public.Seller_id_organizationId_key",
+        "n|rel|public.Seller_id_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Seller",
+        "n|sch|public",
+        "n|col|public.Seller.id",
+        "n|col|public.Seller.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "LegalText"
+      ],
+      "writes": [
+        "s|fk|public.LegalText.LegalText_organizationId_fkey",
+        "n|fk|public.LegalText.LegalText_organizationId_fkey",
+        "e|fk|public.LegalText.LegalText_organizationId_fkey",
+        "n|con|public.LegalText.LegalText_organizationId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.LegalText",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.LegalText.organizationId",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|fk|public.Order.Order_termsId_fkey",
+        "n|fk|public.Order.Order_termsId_fkey",
+        "e|fk|public.Order.Order_termsId_fkey",
+        "n|con|public.Order.Order_termsId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|tbl|public.LegalText",
+        "n|sch|public",
+        "n|col|public.Order.termsId",
+        "n|col|public.Order.organizationId",
+        "n|col|public.LegalText.id",
+        "n|col|public.LegalText.organizationId",
+        "e|uniqueness|public.LegalText.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|fk|public.Order.Order_sellerId_fkey",
+        "n|fk|public.Order.Order_sellerId_fkey",
+        "e|fk|public.Order.Order_sellerId_fkey",
+        "n|con|public.Order.Order_sellerId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|tbl|public.Seller",
+        "n|sch|public",
+        "n|col|public.Order.sellerId",
+        "n|col|public.Order.organizationId",
+        "n|col|public.Seller.id",
+        "n|col|public.Seller.organizationId",
+        "e|uniqueness|public.Seller.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_seller_check",
+        "n|ck|public.Order.Order_seller_check",
+        "e|ck|public.Order.Order_seller_check",
+        "n|con|public.Order.Order_seller_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.termsId",
+        "n|col|public.Order.sellerId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_terms_check",
+        "n|ck|public.Order.Order_terms_check",
+        "e|ck|public.Order.Order_terms_check",
+        "n|con|public.Order.Order_terms_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.termsId",
+        "n|col|public.Order.delivery",
+        "n|col|public.Order.maxDays"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Seller"
+      ],
+      "writes": [
+        "s|ck|public.Seller.Seller_version_check",
+        "n|ck|public.Seller.Seller_version_check",
+        "e|ck|public.Seller.Seller_version_check",
+        "n|con|public.Seller.Seller_version_check"
+      ],
+      "reads": [
+        "n|tbl|public.Seller",
+        "n|sch|public",
+        "n|col|public.Seller.version"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ShippingRate"
+      ],
+      "writes": [
+        "s|ck|public.ShippingRate.ShippingRate_maxDays_check",
+        "n|ck|public.ShippingRate.ShippingRate_maxDays_check",
+        "e|ck|public.ShippingRate.ShippingRate_maxDays_check",
+        "n|con|public.ShippingRate.ShippingRate_maxDays_check"
+      ],
+      "reads": [
+        "n|tbl|public.ShippingRate",
+        "n|sch|public",
+        "n|col|public.ShippingRate.maxDays"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "LegalText"
+      ],
+      "writes": [
+        "s|pol|public.LegalText.tenant",
+        "n|pol|public.LegalText.tenant",
+        "e|pol|public.LegalText.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.LegalText",
+        "n|sch|public",
+        "e|rls|public.LegalText"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "LegalText",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "LegalTextKind",
+        "values": [
+          "TERMS",
+          "PRIVACY"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "kind",
+        "type": "LegalTextKind",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "termsId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "sellerId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "placedBy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "maxDays",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Seller",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "maxDays",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "LegalText_organizationId_kind_locale_version_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "version",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "LegalText_id_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Seller",
+        "name": "Seller_organizationId_version_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "version",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Seller",
+        "name": "Seller_id_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "LegalText_organizationId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_termsId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "termsId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "LegalText",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_sellerId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "sellerId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Seller",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "LegalText_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "LegalText_version_check",
+        "value": "\"version\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "LegalText_locale_check",
+        "value": "\"locale\" ~ '^(?:ar|ca|da|de|el|en|es|eu|fi|fr|ga|hi|hu|hy|id|it|lt|nb|ne|nl|pt|ro|ru|sr|sv|ta|tr|yi)$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_seller_check",
+        "value": "(\"termsId\" is null) = (\"sellerId\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_terms_check",
+        "value": "(\"termsId\" is null or \"delivery\" = 'PICKUP') = (\"maxDays\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Seller",
+        "name": "Seller_version_check",
+        "value": "\"version\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ShippingRate",
+        "name": "ShippingRate_maxDays_check",
+        "value": "\"maxDays\" between 1 and 90",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "LegalText",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"LegalText\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Seller\",\"updatedAt\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"Seller\",\"version\"]",
+      "set": {
+        "default": null
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"Seller\",\"Seller_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false
+      }
+    }
+  ]
+}

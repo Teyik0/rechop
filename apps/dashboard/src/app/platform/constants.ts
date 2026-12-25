@@ -21,8 +21,8 @@ export const STEPS: Record<
   },
   SELLER: {
     short: "Legal",
-    title: "Say who sells",
-    hint: "The business shown on the legal notice, which must not charge VAT yet.",
+    title: "Say who sells, and on what terms",
+    hint: "Its business, not charging VAT yet, then its terms and privacy policy in a language of that store.",
   },
   PAYMENTS: {
     short: "Payments",

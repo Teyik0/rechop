@@ -45,6 +45,7 @@ import {
   ownStock,
   paidSession,
   payOrder,
+  publishTexts,
   race,
   randomLowerString,
   runBlocked,
@@ -390,7 +391,7 @@ describe.concurrent("Payment account", () => {
     expect(await stockOf(testDb, variantId)).toBe(1);
   });
 
-  test("a store refuses checkout until its merchant says who sells, and while it charges VAT", async () => {
+  test("a store refuses checkout until its merchant says who sells and publishes its terms, and while it charges VAT", async () => {
     const { cookie, organizationId } = await merchant();
     const { shop, origin, variantId } = await merchantProduct(cookie);
     const { seller } = treaty(sellerRouter, { headers: { cookie } });
@@ -404,9 +405,13 @@ describe.concurrent("Payment account", () => {
       });
     expect((await order()).error).toMatchObject({
       status: 409,
-      value: { code: "STORE_NOT_READY", missing: ["SELLER"] },
+      value: {
+        code: "STORE_NOT_READY",
+        missing: ["SELLER", "TERMS", "PRIVACY"],
+      },
     });
 
+    await publishTexts(cookie);
     await seller.put(
       { ...business, vatExempt: false, vatNumber: `FR44${business.siren}` },
       { headers: { "x-version": 0 } },

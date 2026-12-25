@@ -1,3 +1,4 @@
+import { languageOf } from "@rechop/emails/src/_components/brand";
 import { log } from "evlog";
 import Stripe from "stripe";
 
@@ -5,14 +6,16 @@ import { deployment } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
 import type { languageCode } from "../locales/model";
 import { MONEY_EVENTS } from "../payments/constants";
+import type { publicSeller } from "../seller/model";
 import {
   CLOSED_DISPUTES,
+  LEGAL_NOTICE,
   MAX_PAYMENT_READ,
   MONEY_EVENTS_DAYS,
   SHIPPING_LABEL,
   STRIPE_LOCALES,
 } from "./constants";
-import type { CartLine } from "./helpers/cart";
+import type { CartLine, Promised } from "./helpers/cart";
 
 export interface CheckoutItem {
   currency: string;
@@ -48,6 +51,7 @@ export async function createStripeCheckout({
   discount,
   origin,
   locale,
+  notice,
 }: OnAccount & {
   orderId: string;
   applicationFeeAmount: number;
@@ -57,6 +61,7 @@ export async function createStripeCheckout({
   discount?: { name: string; amount: number };
   origin: string;
   locale: string;
+  notice: string;
 }) {
   const options = { stripeAccount };
   const metadata = { orderId, deployment };
@@ -100,6 +105,7 @@ export async function createStripeCheckout({
           metadata,
         },
         customer_email: email,
+        custom_text: { submit: { message: notice } },
         ...(coupon && { discounts: [{ coupon: coupon.id }] }),
       },
       { ...options, idempotencyKey: `checkout:${orderId}` },
@@ -280,6 +286,28 @@ export const stripeItems = (
       ]
     : []),
 ];
+
+const LINK_BRACKETS = /[[\]]/gu;
+
+export function legalNotice({
+  locale,
+  origin,
+  promised,
+  seller,
+}: {
+  locale: languageCode;
+  origin: string;
+  promised: Promised;
+  seller: Pick<publicSeller, "legalName" | "siren">;
+}) {
+  const page = (path: string) => new URL(`/${locale}/${path}`, origin).href;
+  return LEGAL_NOTICE[languageOf(locale)]({
+    promised,
+    seller: `${seller.legalName.replaceAll(LINK_BRACKETS, "")} (SIREN ${seller.siren})`,
+    terms: page("terms"),
+    privacy: page("privacy"),
+  });
+}
 
 export async function expireUnused(sessionId: string, options: OnAccount) {
   try {

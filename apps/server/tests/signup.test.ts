@@ -38,6 +38,7 @@ import {
   randomLowerString,
   runBlocked,
   shopOrigin,
+  termsIdOf,
   translated,
   waitFor,
 } from "./utils/helper";
@@ -436,7 +437,7 @@ describe.concurrent("merchant signup", () => {
     const rated = await treaty(storeRouter, owner)
       .stores({ storeId })
       .patch(
-        { shipping: { create: [{ country: "FR", amount: 500 }] } },
+        { shipping: { create: [{ country: "FR", amount: 500, maxDays: 5 }] } },
         { headers: { "x-version": merchant.store.version } },
       );
     expect(rated.error).toBeNull();
@@ -456,7 +457,10 @@ describe.concurrent("merchant signup", () => {
           { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
           { query },
         );
-        const paid = await checkout.post({ delivery }, { query });
+        const paid = await checkout.post(
+          { delivery, termsId: await termsIdOf(storeId) },
+          { query },
+        );
         return [added.error, paid.error];
       }),
     );

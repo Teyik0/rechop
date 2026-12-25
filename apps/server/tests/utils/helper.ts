@@ -5,6 +5,7 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
 import type * as CartModel from "@rechop/server/modules/carts/model";
+import { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal-texts/constants";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
@@ -369,8 +370,22 @@ export const createMember = async (
   return { cookie, organizationId, user };
 };
 
-type PlacedOrder = OrderModel.checkoutBody &
+type CheckoutBody = Omit<OrderModel.checkoutBody, "termsId"> &
+  Partial<Pick<OrderModel.checkoutBody, "termsId">>;
+
+type PlacedOrder = CheckoutBody &
   CartModel.itemsBody & { discountCode?: string; locale?: languageCode };
+
+export const termsIdOf = async (
+  storeId: string,
+  locale: languageCode = LOCALE,
+) => {
+  const { sellerRouter } = await import("@rechop/server/modules/seller");
+  const { data } = await treaty(sellerRouter)
+    .stores({ storeId })
+    .legal.get({ query: { locale } });
+  return data?.terms?.id ?? Bun.randomUUIDv7();
+};
 
 export const shopperAt = async (
   headers: Record<string, string>,
@@ -380,9 +395,24 @@ export const shopperAt = async (
     import("@rechop/server/modules/carts"),
     import("@rechop/server/modules/orders"),
   ]);
-  const { cart, checkout } = treaty<typeof cartRouter>(cartRouter, {
+  const { cart, checkout: asked } = treaty<typeof cartRouter>(cartRouter, {
     headers,
   }).stores({ storeId });
+  const checkout = {
+    ...asked,
+    return: asked.return,
+    post: async (
+      { termsId, ...body }: CheckoutBody,
+      options: Parameters<typeof asked.post>[1],
+    ) =>
+      await asked.post(
+        {
+          ...body,
+          termsId: termsId ?? (await termsIdOf(storeId, options.query.locale)),
+        },
+        options,
+      ),
+  };
   const { orders } = treaty<typeof storeOrdersRouter>(storeOrdersRouter, {
     headers,
   }).stores({ storeId });
@@ -1464,14 +1494,16 @@ const shippingAddress = {
   country: "FR" as const,
 };
 
+export const FR_SHIPPING = [
+  { country: "FR" as const, amount: 500, maxDays: 5 },
+];
+
 export const deliveryTo = (address: Partial<OrderModel.shippingAddress>) => ({
   method: "HOME" as const,
   address: { ...shippingAddress, ...address },
 });
 
 export const delivery = deliveryTo({});
-
-export const FR_SHIPPING = [{ country: "FR" as const, amount: 500 }];
 
 export const testCustomer = async (tx: TenantTx, userId: string) => {
   const [opened] = await tx
@@ -2027,6 +2059,23 @@ export const business: SellerModel.putBody = {
   packagingId: null,
 };
 
+export const publishTexts = async (
+  cookie: string,
+  locale: languageCode = LOCALE,
+) => {
+  const { legalTextsRouter } =
+    await import("@rechop/server/modules/legal-texts");
+  const api = treaty(legalTextsRouter, { headers: { cookie } });
+  for (const kind of LEGAL_TEXT_KINDS) {
+    // biome-ignore lint/performance/noAwaitInLoops: Each text is published alone, as an owner does.
+    const { error } = await api["legal-texts"].post(
+      { kind, locale, text: `## ${kind}\n\nŒuvre à 42,70 € (${locale}).` },
+      { headers: { "x-version": 0 } },
+    );
+    expect(error).toBeNull();
+  }
+};
+
 export const openPayments = async (
   testDb: TestDatabase,
   { cookie, organizationId }: { cookie: string; organizationId: string },
@@ -2042,6 +2091,7 @@ export const openPayments = async (
       headers: { cookie },
     }).seller.put(seller, { headers: { "x-version": 0 } });
     expect(identified.error).toBeNull();
+    await publishTexts(cookie);
   }
   const account = await testDb.db.query.paymentAccount.findFirst({
     columns: { stripeAccountId: true },

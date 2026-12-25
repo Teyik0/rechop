@@ -10,7 +10,7 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { eq } from "drizzle-orm";
 
 import { inventoryTable } from "../../drizzle/schema";
-import { priced, spiceWorldStoreId, testDb } from "../setup";
+import { priced, spiceWorldStoreId, termsId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestStock,
@@ -578,7 +578,7 @@ describe.concurrent("cart choices", () => {
     expect(merged.data?.lines).toHaveLength(1);
     const refused = await api
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ delivery }, { query: { locale: LOCALE } });
+      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
     expect(refused.error).toMatchObject({
       status: 409,
       value: { code: "CHOICE_INCOMPLETE", ids: [setup.variant.id] },
@@ -932,7 +932,7 @@ describe.concurrent("cart choices", () => {
       );
     const { data, error } = await api
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ delivery }, { query: { locale: LOCALE } });
+      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(data);
     expect(data.order).toMatchObject({
@@ -1063,7 +1063,7 @@ describe.concurrent("cart choices", () => {
     expect(data?.lines).toMatchObject([{ issue: "INSUFFICIENT_STOCK" }]);
     const refused = await api
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ delivery }, { query: { locale: LOCALE } });
+      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
     expect(refused.error).toMatchObject({
       status: 409,
       value: { code: "INSUFFICIENT_STOCK" },
@@ -1170,7 +1170,7 @@ describe.concurrent("cart choices", () => {
     ]);
     const refused = await api
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ delivery }, { query: { locale: LOCALE } });
+      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
     expect(refused.error).toMatchObject({
       status: 409,
       value: { code: "CHOICE_UNAVAILABLE" },

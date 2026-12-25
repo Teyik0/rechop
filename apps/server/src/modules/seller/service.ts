@@ -2,15 +2,18 @@ import { purge, tag } from "@rechop/server/lib/cdn";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 
 import { VersionConflict } from "../errors";
+import { currentText } from "../legal-texts/helpers/queries";
+import type { languageCode } from "../locales/model";
 import type { Owner } from "../payments/helpers/account";
 import { SellerNotFound, SellerOwnerRequired } from "./errors";
-import { readSeller, writeSeller } from "./helpers/queries";
+import { isSame, publicSeller, publicText } from "./helpers/public";
+import { addSeller, currentSeller } from "./helpers/queries";
 import type * as SellerModel from "./model";
 
 export const sellerService = {
   async get(organizationId: string) {
     return (
-      (await withTenant(organizationId, readSeller, SNAPSHOT)) ??
+      (await withTenant(organizationId, currentSeller, SNAPSHOT)) ??
       new SellerNotFound()
     );
   },
@@ -24,17 +27,23 @@ export const sellerService = {
       return new SellerOwnerRequired();
     }
     const seller = await withTenant(organizationId, async (tx) => {
-      const written = await writeSeller(tx, body, expectedVersion);
-      const current = await readSeller(tx);
-      if (!current) {
+      const before = await currentSeller(tx);
+      if (!before && expectedVersion > 0) {
         return new SellerNotFound();
       }
-      return written
+      if (before?.version === expectedVersion && isSame(before, body)) {
+        return before;
+      }
+      const added =
+        (before?.version ?? 0) === expectedVersion &&
+        (await addSeller(tx, body, expectedVersion + 1));
+      const current = await currentSeller(tx);
+      return added && current
         ? current
         : new VersionConflict(
             "legal identity",
             expectedVersion,
-            current.version,
+            current?.version ?? 0,
           );
     });
     if (!(seller instanceof Error)) {
@@ -43,12 +52,23 @@ export const sellerService = {
     return seller;
   },
 
-  async legal(organizationId: string): Promise<SellerModel.legal> {
-    const found = await withTenant(organizationId, readSeller, SNAPSHOT);
-    if (!found) {
-      return { seller: null };
-    }
-    const { version: _, ...seller } = found;
-    return { seller };
+  async legal(
+    organizationId: string,
+    locale: languageCode,
+  ): Promise<SellerModel.legal> {
+    const { privacy, seller, terms } = await withTenant(
+      organizationId,
+      async (tx) => ({
+        seller: await currentSeller(tx),
+        terms: await currentText(tx, "TERMS", locale),
+        privacy: await currentText(tx, "PRIVACY", locale),
+      }),
+      SNAPSHOT,
+    );
+    return {
+      seller: publicSeller(seller),
+      terms: publicText(terms),
+      privacy: publicText(privacy),
+    };
   },
 };
