@@ -295,8 +295,8 @@ const textErrors = (translations: Translations): FieldErrors => {
   );
 };
 
-const imagesError = ({ images, status }: PackFields): FieldErrors => {
-  const message = imagesProblem(images, status);
+const imagesError = ({ images }: PackFields): FieldErrors => {
+  const message = imagesProblem(images);
   return message ? { images: { message } } : {};
 };
 

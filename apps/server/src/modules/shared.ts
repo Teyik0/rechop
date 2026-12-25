@@ -4,28 +4,24 @@ import type { TObjectOptions, TProperties, TSchema } from "typebox";
 
 import "../lib/validation";
 
-export const WORD = "[\\p{Ll}\\p{Lo}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}]*";
-const WORD_OR_NUMBER =
-  "[\\p{Ll}\\p{Lo}\\p{Nd}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}\\p{Nd}]*";
+const NAME_WORD =
+  "[\\p{Ll}\\p{Lo}\\p{Nd}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}\\p{Nd}'.-]*";
 
-export const nameLowerPattern = base.String({
-  pattern: `^${WORD}(?: ${WORD})*$`,
-  minLength: 3,
+export const nameRule = (refused = "") => ({
+  pattern: `^${refused}${NAME_WORD}(?: ${NAME_WORD})*$`,
+  minLength: 2,
   maxLength: 100,
-  error: "Use 3 to 100 lowercase letters, with single spaces between words.",
 });
 
-export const nameLowerPatternWithNumber = base.String({
-  pattern: `^${WORD_OR_NUMBER}(?: ${WORD_OR_NUMBER})*$`,
-  minLength: 3,
-  maxLength: 100,
-  error:
-    "Use 3 to 100 lowercase letters or digits, with single spaces between words.",
-});
+export const NAME_ERROR =
+  "Use 2 to 100 lowercase letters, digits, hyphens, dots and straight apostrophes ('), with single spaces between words. Each word starts with a letter or a digit.";
+
+export const catalogName = base.String({ ...nameRule(), error: NAME_ERROR });
 
 const LIKE_WILDCARDS = /[\\%_]/gu;
+const APOSTROPHES = /['’]/gu;
 export const likePattern = (term: string) =>
-  `%${term.replace(LIKE_WILDCARDS, "\\$&")}%`;
+  `%${term.replace(LIKE_WILDCARDS, "\\$&").replace(APOSTROPHES, "_")}%`;
 
 /** Bounds for array inputs: keeps bulk inserts under the Postgres parameter limit. */
 export const MAX_ATTRIBUTES = 50;

@@ -5,11 +5,10 @@ import {
 } from "@rechop/server/modules/locales/model";
 import { resolveCategory } from "@rechop/server/modules/locales/resolve";
 import {
+  catalogName,
   imageFile,
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
-  nameLowerPattern,
-  nameLowerPatternWithNumber,
 } from "@rechop/server/modules/shared";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
@@ -58,7 +57,7 @@ import type { TOptional } from "typebox";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { label as capitalized } from "../../../../lib/format";
+import { label as capitalized, typedName } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
   hasEdits,
@@ -77,14 +76,14 @@ type Names = Texts<string>;
 
 const draftBody = (file: typeof imageFile | TOptional<typeof imageFile>) =>
   t.Object({
-    name: localized(nameLowerPattern),
+    name: localized(catalogName),
     file,
     attributes: t.Refine(
       t.Array(
         t.Object({
-          name: localized(nameLowerPattern),
+          name: localized(catalogName),
           values: t.Refine(
-            t.Array(localized(nameLowerPatternWithNumber), {
+            t.Array(localized(catalogName), {
               minItems: 1,
               maxItems: MAX_ATTRIBUTE_VALUES,
             }),
@@ -107,7 +106,7 @@ interface Draft {
   valueIds: (string | undefined)[];
   values: Names[];
 }
-const valueSchema = standardSchema(nameLowerPatternWithNumber)["~standard"];
+const valueSchema = standardSchema(catalogName)["~standard"];
 
 const emptyAttribute = (name: Names): Draft => ({
   key: crypto.randomUUID(),
@@ -437,11 +436,7 @@ function CategoryForm({
                   label="Name"
                   onChange={(e) =>
                     form.setFieldValue("name", (texts) =>
-                      withText(
-                        texts,
-                        language.code,
-                        e.target.value.toLowerCase(),
-                      ),
+                      withText(texts, language.code, typedName(e.target.value)),
                     )
                   }
                   placeholder={
@@ -745,7 +740,7 @@ function TextCell({
           id={id}
           lang={lang}
           onBlur={onBlur}
-          onChange={(e) => onChange(e.target.value.toLowerCase())}
+          onChange={(e) => onChange(typedName(e.target.value))}
           placeholder={placeholder}
           spellCheck={false}
           value={value}
@@ -852,7 +847,7 @@ function ValuesCombobox({
       inputValue={query}
       items={items}
       multiple
-      onInputValueChange={(next) => setQuery(next.toLowerCase())}
+      onInputValueChange={(next) => setQuery(typedName(next))}
       onValueChange={(next: string[]) => {
         onChange(next);
         setQuery("");

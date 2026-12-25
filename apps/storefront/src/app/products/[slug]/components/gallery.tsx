@@ -20,6 +20,14 @@ export function Gallery({
     ({ imageId }) => images.find(({ id }) => id === imageId) ?? [],
   );
   const shown = own.length ? own : images;
+  if (!shown.length) {
+    return (
+      <div
+        aria-hidden="true"
+        className={`${shot} aspect-square max-md:hidden`}
+      />
+    );
+  }
   return (
     <Track images={shown} key={shown.map(({ id }) => id).join()} name={name} />
   );

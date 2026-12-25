@@ -126,7 +126,7 @@ import type * as ProductModel from "./model";
 import { splitVariantOperations } from "./validators/bundles";
 import { validateChange } from "./validators/change";
 import { hasProductChanges } from "./validators/has-changes";
-import { remainingImages, validateImages } from "./validators/images";
+import { validateImages } from "./validators/images";
 import { referenceProblems } from "./validators/patch";
 import { validateStock } from "./validators/stock";
 
@@ -451,7 +451,6 @@ export const productService = {
           product: { status: requestedStatus, variants: [] },
           category,
           categoryChanged: true,
-          images: images.length,
           requestedStatus,
           inPack: (
             await packedProducts(tx, [
@@ -671,8 +670,6 @@ export const productService = {
       product: current,
       category,
       categoryChanged,
-      images: remainingImages(current.images.length, iOps),
-      imagesRemoved: Boolean(iOps?.delete?.length),
       requestedStatus,
       inPack,
       vOps: vOps && { ...vOps, update: sharedUpdates(vOps.update, lists) },

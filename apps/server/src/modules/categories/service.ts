@@ -47,6 +47,7 @@ import {
   writeAttributeEdits,
 } from "./helpers/attributes";
 import { categoryProblems, emptiedAttribute, isEmpty } from "./helpers/edits";
+import { lastPosition, reordered, writeOrder } from "./helpers/order";
 import { findCategories, localize, readCategory } from "./helpers/queries";
 import { writeCategoryName } from "./helpers/translations";
 import type * as CategoryModel from "./model";
@@ -68,13 +69,14 @@ export const categoryService = {
       const page = await tx
         .select({ id: translation.categoryId })
         .from(translation)
+        .innerJoin(categoryTable, eq(categoryTable.id, translation.categoryId))
         .where(
           and(
             eq(translation.locale, locale),
             name ? ilike(translation.name, likePattern(name)) : undefined,
           ),
         )
-        .orderBy(asc(translation.name))
+        .orderBy(asc(categoryTable.position), asc(categoryTable.id))
         .limit(take ?? 25)
         .offset(skip ?? 0);
       const ids = page.map(({ id }) => id);
@@ -166,7 +168,9 @@ export const categoryService = {
           id: imageId,
           position: 0,
         });
-        await tx.insert(categoryTable).values({ id, imageId });
+        await tx
+          .insert(categoryTable)
+          .values({ id, imageId, position: lastPosition });
         await writeCategoryName(tx, id, name);
         await insertAttributes(tx, id, created);
         return await readCategory(tx, id);
@@ -192,6 +196,7 @@ export const categoryService = {
     url,
     attributes,
     values,
+    position,
     expectedVersion,
   }: CategoryModel.patchBody &
     uuidGuard &
@@ -251,6 +256,7 @@ export const categoryService = {
         organizationId,
         async (tx) => {
           const locales = translates ? await lockLocales(tx) : [];
+          const order = await reordered(tx, id, position);
           const [locked] = await tx
             .select({ version: categoryTable.version })
             .from(categoryTable)
@@ -283,7 +289,7 @@ export const categoryService = {
           if (invalid) {
             return invalid;
           }
-          if (!imageUpdate && isEmpty(edits)) {
+          if (!(imageUpdate || order) && isEmpty(edits)) {
             return current;
           }
 
@@ -315,6 +321,7 @@ export const categoryService = {
             await writeCategoryName(tx, id, name);
           }
           await writeAttributeEdits(tx, current, edits);
+          await writeOrder(tx, order);
 
           return await readCategory(tx, id);
         },

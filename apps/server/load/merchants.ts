@@ -214,7 +214,11 @@ async function addProduct(
   const cover = pictureOf("everything");
   const categoryId = Bun.randomUUIDv7();
   await tx.insert(imageTable).values(cover);
-  await tx.insert(categoryTable).values({ id: categoryId, imageId: cover.id });
+  await tx.insert(categoryTable).values({
+    id: categoryId,
+    imageId: cover.id,
+    position: 0,
+  });
   await tx
     .insert(categoryTranslationTable)
     .values({ categoryId, locale: LOCALE, name: "everything" });

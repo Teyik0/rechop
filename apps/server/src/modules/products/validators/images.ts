@@ -54,11 +54,6 @@ export function variantImageProblems(
   ];
 }
 
-export const remainingImages = (
-  current: number,
-  { create = [], delete: deleted = [] }: ProductModel.imageOperations = {},
-) => current - deleted.length + create.length;
-
 export function validateImages(
   { images, variants }: Current,
   iOps: ProductModel.imageOperations = {},

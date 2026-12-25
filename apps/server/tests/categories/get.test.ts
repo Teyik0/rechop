@@ -48,7 +48,7 @@ describe.concurrent("category GET", () => {
   test("should keep pages stable after a patch", async () => {
     const prefix = `page ${randomLowerString()}`;
     const names = ["d", "b", "a", "c"].map((suffix) => `${prefix} ${suffix}`);
-    await Promise.all(
+    const created = await Promise.all(
       names.map((name) => createTestCategory({ testDb, name })),
     );
     const first = await api.categories.get({
@@ -72,9 +72,9 @@ describe.concurrent("category GET", () => {
     const second = await api.categories.get({
       query: { locale: LOCALE, name: prefix, take: 2, skip: 2 },
     });
-    expect(
-      [...first.data, ...(second.data ?? [])].map(({ name }) => name),
-    ).toEqual(names.toSorted());
+    expect([...first.data, ...(second.data ?? [])].map(({ id }) => id)).toEqual(
+      created.map(({ id }) => id).toSorted(),
+    );
   });
 
   test("should keep the order of attributes and values after a patch", async () => {

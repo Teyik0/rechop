@@ -11,13 +11,12 @@ import {
 } from "../locales/model";
 import type { ImageSource } from "../shared";
 import {
+  catalogName,
   imageFile,
   imageLink,
   imageResult,
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
-  nameLowerPattern,
-  nameLowerPatternWithNumber,
   oneSource,
   oneSourceMessage,
   skip,
@@ -34,7 +33,7 @@ export const getQuery = t.ObjectClosed({
 });
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-const valueName = textTranslations(nameLowerPatternWithNumber);
+const valueName = textTranslations(catalogName);
 
 const attributeValues = t.Refine(
   t.Array(t.ObjectClosed({ translations: valueName }), {
@@ -48,7 +47,7 @@ const attributeValues = t.Refine(
 );
 
 const postAttribute = t.ObjectClosed({
-  translations: textTranslations(nameLowerPattern),
+  translations: textTranslations(catalogName),
   values: attributeValues,
 });
 
@@ -80,7 +79,7 @@ const hasSource = (body: ImageSource) =>
 export const postBody = t.Refine(
   t.ObjectClosed(
     {
-      translations: textTranslations(nameLowerPattern),
+      translations: textTranslations(catalogName),
       file: t.Optional(imageFile),
       url: t.Optional(imageLink),
       attributes: t.Optional(postAttributes),
@@ -98,7 +97,7 @@ export const attributeOperations = t.Refine(
     postAttribute,
     t.ObjectClosed({
       id: uuid,
-      translations: textEditsSchema(nameLowerPattern),
+      translations: textEditsSchema(catalogName),
     }),
     MAX_ATTRIBUTES,
     "Attribute names are unique in each language.",
@@ -130,7 +129,7 @@ export const valueOperations = t.Refine(
     }),
     t.ObjectClosed({
       id: uuid,
-      translations: textEditsSchema(nameLowerPatternWithNumber),
+      translations: textEditsSchema(catalogName),
     }),
     MAX_ATTRIBUTES * MAX_ATTRIBUTE_VALUES,
     "New values of one attribute are unique in each language.",
@@ -143,11 +142,19 @@ export type valueOperations = UnwrapSchema<typeof valueOperations>;
 
 export const patchBody = t.Refine(
   t.ObjectClosed({
-    translations: t.Optional(textEditsSchema(nameLowerPattern)),
+    translations: t.Optional(textEditsSchema(catalogName)),
     file: t.Optional(imageFile),
     url: t.Optional(imageLink),
     attributes: t.Optional(attributeOperations),
     values: t.Optional(valueOperations),
+    position: t.Optional(
+      t.Integer({
+        minimum: 0,
+        maximum: 2_147_483_647,
+        description:
+          "Its new place in the list, from 0 for the first; past the end puts it last. The others keep their order.",
+      }),
+    ),
   }),
   oneSource,
   oneSourceMessage,

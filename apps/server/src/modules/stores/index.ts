@@ -316,7 +316,7 @@ const storefrontRouter = new Elysia({
       detail: {
         operationId: "list_shop_categories",
         description:
-          "List the categories of the shop, to filter list_products by their ids.",
+          "List the categories of the shop, in the order the merchant chose, to filter list_products by their ids.",
       },
     },
     async ({ query, shop }) =>

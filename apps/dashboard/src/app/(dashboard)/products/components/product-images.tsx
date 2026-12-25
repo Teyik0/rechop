@@ -1,5 +1,3 @@
-import type { DragEndEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/dom";
-import { Accessibility } from "@dnd-kit/dom";
 import { arrayMove } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
@@ -29,6 +27,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { hasEdits } from "../../../../lib/locales";
+import { announcing } from "./announcements";
 
 export interface ImageDraft {
   file?: File;
@@ -119,39 +118,12 @@ export function useObjectUrl(file?: File) {
   return file ? url : undefined;
 }
 
-const announcements = Accessibility.configure({
-  announcements: {
-    dragstart: ({ operation: { source } }: DragStartEvent) =>
-      isSortable(source) ? `Picked up image ${source.index + 1}.` : undefined,
-    dragover: ({ operation: { source } }: DragOverEvent) =>
-      isSortable(source)
-        ? `Image moved to position ${source.index + 1}.`
-        : undefined,
-    dragend: ({ canceled, operation: { source } }: DragEndEvent) => {
-      if (!isSortable(source)) {
-        return;
-      }
-      return canceled
-        ? `Reorder cancelled: image back to position ${source.initialIndex + 1}.`
-        : `Image dropped at position ${source.index + 1}${source.index ? "" : ", the cover"}.`;
-    },
-  },
-});
+const announcements = announcing("Image", ", the cover");
 
-export const imagesProblem = (
-  images: ImageDraft[],
-  status: ProductModel.productStatus,
-) => {
-  if (
-    images.reduce((sum, { file }) => sum + (file?.size ?? 0), 0) >
-    MAX_FILES_BYTES
-  ) {
-    return `The new images weigh more than ${MAX_FILES_BYTES / 1_000_000} MB together: save some of them first, then add the others.`;
-  }
-  return status === "PUBLISHED" && images.length === 0
-    ? "Add an image to publish, or keep it as a draft."
+export const imagesProblem = (images: ImageDraft[]) =>
+  images.reduce((sum, { file }) => sum + (file?.size ?? 0), 0) > MAX_FILES_BYTES
+    ? `The new images weigh more than ${MAX_FILES_BYTES / 1_000_000} MB together: save some of them first, then add the others.`
     : undefined;
-};
 
 export function DraftImage({
   className,

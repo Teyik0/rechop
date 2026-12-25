@@ -338,6 +338,7 @@ export const categoryTable = pgTable(
     id: uuid().primaryKey(),
     organizationId: tenant(),
     imageId: uuid().notNull(),
+    position: integer().notNull(),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -358,6 +359,7 @@ export const categoryTable = pgTable(
       table.organizationId,
       table.id,
     ),
+    check("Category_position_check", sql`${table.position} >= 0`),
     tenantRows(table),
   ],
 );

@@ -9,7 +9,11 @@ import { CategoryNotFound } from "../errors";
 import type * as CategoryModel from "../model";
 
 export const findOptions = {
-  columns: { imageId: false as const, organizationId: false as const },
+  columns: {
+    imageId: false as const,
+    organizationId: false as const,
+    position: false as const,
+  },
   with: {
     translations: nameTexts,
     image: {

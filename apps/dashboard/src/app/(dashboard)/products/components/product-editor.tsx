@@ -176,7 +176,7 @@ const sentSchema: typeof editorSchema = {
       const body = value as UnwrapSchema<typeof editorBody> & {
         images: ImageDraft[];
       };
-      const imageIssue = imagesProblem(body.images, body.status ?? "DRAFT");
+      const imageIssue = imagesProblem(body.images);
       const unsent = unsentStocks(body.stock);
       const result = editorSchema["~standard"].validate({
         ...body,

@@ -60,7 +60,7 @@ import {
   surchargeProblem,
 } from "../validators/bundles";
 import { hasProductChanges } from "../validators/has-changes";
-import { remainingImages, validateImages } from "../validators/images";
+import { validateImages } from "../validators/images";
 import { referenceProblems } from "../validators/patch";
 import { refreshBundleStock } from "./bundle-stock";
 import type { ProductOf } from "./bundle-variants";
@@ -282,9 +282,7 @@ export async function postBundle(
   const unpriced =
     surchargeProblem(resulting) ??
     choiceCountProblem(resulting) ??
-    (publishing
-      ? bundlePublishProblem(resulting, images.length > 0)
-      : undefined);
+    (publishing ? bundlePublishProblem(resulting) : undefined);
   if (unpriced) {
     return unpriced;
   }
@@ -486,14 +484,9 @@ async function reviewBundlePatch(
     return current;
   }
   const publishing = (requestedStatus ?? current.status) === "PUBLISHED";
-  const imagesRemoved = Boolean(iOps?.delete?.length);
   const unpriced =
-    publishing && (requestedStatus || variants || imagesRemoved)
-      ? bundlePublishProblem(
-          resulting,
-          remainingImages(current.images.length, iOps) > 0 ||
-            !(requestedStatus || imagesRemoved),
-        )
+    publishing && (requestedStatus || variants)
+      ? bundlePublishProblem(resulting)
       : undefined;
   return (
     unpriced ?? {
