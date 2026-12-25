@@ -54,7 +54,7 @@ export class PaymentAccountDisconnected extends HTTPError.id(
   "Conflict",
 ) {
   override readonly detail =
-    "The Stripe account of this order no longer gives access to Rechop: refund it from the Stripe Dashboard";
+    "The Stripe account of this order no longer gives access to Rechop: refund it from the Stripe Dashboard, or through Stripe support if the account is closed";
 }
 
 export class StripeAccountUnavailable extends HTTPError.id(
