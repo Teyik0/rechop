@@ -12,7 +12,8 @@
       "./messages/{locale}/checkout.json",
       "./messages/{locale}/account.json",
       "./messages/{locale}/auth.json",
-      "./messages/{locale}/legal.json"
+      "./messages/{locale}/legal.json",
+      "./messages/{locale}/withdrawal.json"
     ]
   }
 }

@@ -62,6 +62,7 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
           "Order not confirmed yet: Stripe sends its event again",
         );
       }
+      orderService.sendReceipts(payee.organizationId);
       return;
     }
     case "checkout.session.async_payment_failed":

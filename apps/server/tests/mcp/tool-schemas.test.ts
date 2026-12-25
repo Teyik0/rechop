@@ -87,6 +87,7 @@ describe.concurrent("tool schemas", () => {
       "send_order_emails",
       "update_fulfillment",
       "update_order_status",
+      "update_withdrawal",
     ]);
   });
 

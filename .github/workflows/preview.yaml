@@ -139,6 +139,7 @@ jobs:
           update "Order" set "confirmedEmailAt" = "paidAt" where "paidAt" is not null and "confirmedEmailAt" is null;
           update "Fulfillment" set "emailedAt" = "shippedAt" where "shippedAt" is not null and "emailedAt" is null;
           update "Fulfillment" p set "emailedAt" = p."preparedAt" from "Order" o where o.id = p."orderId" and o.delivery = 'PICKUP' and p.status = 'PREPARED' and p."emailedAt" is null;
+          update "Withdrawal" set "receiptEmailAt" = "receivedAt" where "receiptEmailAt" is null;
           SQL
 
       # Copied from production, whose secret encrypts them: the preview creates its own.

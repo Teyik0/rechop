@@ -1,6 +1,7 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
 
+import { formatShopDay } from "../../../../lib/format";
 import { COLLECTED, SHIPPING, STATUS } from "../constants";
 
 const ORDER_BADGE = {
@@ -29,6 +30,7 @@ type Order = Pick<
   | "refundedAmount"
   | "status"
   | "totalAmount"
+  | "withdrawals"
 >;
 
 export const keptOf = ({
@@ -63,18 +65,42 @@ const parcelEmail = (
 };
 
 export const unsentEmails = (
-  order: Pick<Order, "delivery" | "fulfillments" | "notEmailed">,
+  order: Pick<
+    Order,
+    "delivery" | "fulfillments" | "notEmailed" | "withdrawals"
+  >,
 ) => [
   ...(order.notEmailed ? ["its confirmation"] : []),
   ...order.fulfillments.flatMap((parcel, index) =>
     parcel.notEmailed ? [parcelEmail(order, index)] : [],
+  ),
+  ...order.withdrawals.flatMap(({ email, notEmailed }) =>
+    notEmailed ? [`the receipt of their withdrawal, for ${email}`] : [],
   ),
 ];
 
 const WARNING = ORDER_BADGE.PENDING;
 const ALERT = ORDER_BADGE.REFUNDED;
 
+export const hasLeft = ({ fulfillments }: Pick<Order, "fulfillments">) =>
+  fulfillments.some(
+    ({ deliveredAt, shippedAt }) => shippedAt !== null || deliveredAt !== null,
+  );
+
+const withdrawalAlert = (order: Order) => {
+  const [due] = order.withdrawals.filter(({ open }) => open);
+  if (!due) {
+    return ["Withdrawal", ORDER_BADGE.CANCELLED] as const;
+  }
+  const late = new Date(due.refundBy).getTime() < Date.now() && !hasLeft(order);
+  return [
+    `Withdrawal · Refund by ${formatShopDay(due.refundBy)}`,
+    late ? ALERT : WARNING,
+  ] as const;
+};
+
 const alertsOf = (order: Order) => [
+  ...(order.withdrawals.length ? [withdrawalAlert(order)] : []),
   ...(order.disputed ? [["Disputed", ALERT] as const] : []),
   ...(order.lostAmount ? [["Dispute Lost", ALERT] as const] : []),
   ...(refundDue(order) ? [["Refund Due", WARNING] as const] : []),

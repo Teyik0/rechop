@@ -147,6 +147,12 @@ or {
     writer = `notifyConfirmed`,
     message = "Order.confirmedEmailAt says the confirmation was sent: only notifyConfirmed writes it, once Resend took the email"
   ),
+  written_only_by(
+    table = `withdrawalTable`,
+    columns = `receiptEmailAt`,
+    writer = `notifyWithdrawn`,
+    message = "Withdrawal.receiptEmailAt says the receipt was sent: only notifyWithdrawn writes it, once Resend took the email"
+  ),
   `$db.$write($table)` as $call where {
     $table <: or { `storeDomainTable`, `oauthResourceTable` },
     $write <: or { `insert`, `update`, `delete` },

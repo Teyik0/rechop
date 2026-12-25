@@ -22,7 +22,6 @@ export class LocationHoldsStock extends HTTPError.id(
   "LOCATION_HOLDS_STOCK",
   "Conflict",
 ) {
-  static readonly constraints = ["23001:InventoryLevel_locationId_fkey"];
   override readonly detail =
     "This location still holds stock: transfer it to another location first (transfer_stock)";
 }

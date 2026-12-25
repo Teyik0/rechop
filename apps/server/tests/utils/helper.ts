@@ -1320,10 +1320,13 @@ export const createSharedVariants = async (
   });
 };
 
-export const seenByStaff = (
-  order: OrderModel.shopperOrder,
-): OrderModel.orderResult => ({
+export const seenByStaff = ({
+  withdrawable: _withdrawable,
+  withdrawnAt: _withdrawnAt,
+  ...order
+}: OrderModel.shopperOrder): OrderModel.orderResult => ({
   ...order,
+  withdrawals: [],
   applicationFeeAmount: Math.round(order.totalAmount / 50),
   disputed: false,
   lostAmount: 0,

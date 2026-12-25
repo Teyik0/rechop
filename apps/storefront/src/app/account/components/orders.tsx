@@ -8,6 +8,7 @@ import { useActionState, useState } from "react";
 
 import { api } from "../../../lib/api";
 import { formatDate, formatPrice } from "../../../lib/format";
+import { contentsOf } from "../../../lib/order-line";
 import { ghost, shot, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { Failure } from "./row";
@@ -200,6 +201,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
         <Steps order={order} />
       )}
       <Parcels order={order} />
+      <Withdraw order={order} />
       <div className="grid gap-7 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:gap-12">
         <ul className="grid content-start gap-3.5">
           {order.items.map((item) => (
@@ -241,15 +243,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
                 {item.children.length ? (
                   <span className="text-mute block text-[13px]">
                     {m.account_order_contents({
-                      items: item.children
-                        .map(({ productName, quantity, variantName }) => {
-                          const perPack = quantity / item.quantity;
-                          const name = variantName
-                            ? `${productName} ${variantName}`
-                            : productName;
-                          return perPack > 1 ? `${name} ×${perPack}` : name;
-                        })
-                        .join(", "),
+                      items: contentsOf(item),
                     })}
                   </span>
                 ) : null}
@@ -318,6 +312,25 @@ function OrderDetail({ order }: { order: shopperOrder }) {
       </div>
     </div>
   );
+}
+
+function Withdraw({ order }: { order: shopperOrder }) {
+  return order.withdrawable || order.withdrawnAt ? (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      {order.withdrawnAt ? (
+        <p>{m.withdrawal_sent_on({ date: formatDate(order.withdrawnAt) })}</p>
+      ) : null}
+      {order.withdrawable ? (
+        <Link
+          className={ghost}
+          search={{ order: String(order.number) }}
+          to="/withdrawal"
+        >
+          {m.withdrawal_open()}
+        </Link>
+      ) : null}
+    </div>
+  ) : null;
 }
 
 function Steps({ order }: { order: shopperOrder }) {

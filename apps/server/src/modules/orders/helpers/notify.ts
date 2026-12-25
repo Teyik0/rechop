@@ -1,22 +1,34 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
   fulfillmentTable,
   orderTable,
   storeTable,
+  withdrawalTable,
 } from "../../../../drizzle/schema";
 import { readHours } from "../../locations/helpers/pickup";
 import { sellerEmail } from "../../seller/helpers/email";
 import { readSeller } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
-import { sendConfirmed, sendReady, sendShipped } from "./order-emails";
+import {
+  sendConfirmed,
+  sendReady,
+  sendShipped,
+  sendWithdrawn,
+} from "./order-emails";
 import { find, now } from "./queries";
-import { confirmationDue, confirmationUnsent, parcelDue } from "./unsent";
+import {
+  confirmationDue,
+  confirmationUnsent,
+  parcelDue,
+  receiptDue,
+  receiptUnsent,
+} from "./unsent";
 
 async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
   const [store] = await tx
@@ -118,6 +130,77 @@ export async function notifyParcel(
     return true;
   } catch (error) {
     log.error({ message: "Order email not sent", id, fulfillmentId, error });
+    return false;
+  }
+}
+
+export async function notifyWithdrawn(
+  organizationId: string,
+  id: string,
+  unsent = receiptDue,
+) {
+  const own = eq(withdrawalTable.id, id);
+  try {
+    const due = await withTenant(
+      organizationId,
+      async (tx) => {
+        const [withdrawal] = await tx
+          .select({
+            ...getTableColumns(withdrawalTable),
+            orderNumber: orderTable.number,
+            storeId: orderTable.storeId,
+          })
+          .from(withdrawalTable)
+          .innerJoin(orderTable, eq(orderTable.id, withdrawalTable.orderId))
+          .where(and(own, unsent));
+        if (!withdrawal) {
+          return;
+        }
+        const items = await tx.query.withdrawalItem.findMany({
+          columns: { orderItemId: true, quantity: true },
+          where: { withdrawalId: id },
+          orderBy: { orderItemId: "asc" },
+          with: {
+            line: {
+              columns: {
+                giftOf: true,
+                productName: true,
+                quantity: true,
+                variantName: true,
+              },
+              with: {
+                children: {
+                  columns: {
+                    productName: true,
+                    quantity: true,
+                    variantName: true,
+                  },
+                  orderBy: { id: "asc" },
+                },
+              },
+            },
+          },
+        });
+        const from = await senderOf(tx, withdrawal.storeId);
+        return from && { from, withdrawal: { ...withdrawal, items } };
+      },
+      SNAPSHOT,
+    );
+    if (!due) {
+      return true;
+    }
+    if (!(await sendWithdrawn(due.withdrawal, due.from))) {
+      return false;
+    }
+    await withTenant(organizationId, (tx) =>
+      tx
+        .update(withdrawalTable)
+        .set({ receiptEmailAt: now })
+        .where(and(own, receiptUnsent)),
+    );
+    return true;
+  } catch (error) {
+    log.error({ message: "Withdrawal receipt not sent", id, error });
     return false;
   }
 }

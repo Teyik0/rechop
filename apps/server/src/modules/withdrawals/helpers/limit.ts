@@ -1,0 +1,21 @@
+import { overLimit } from "@rechop/server/lib/rate-limit";
+
+import { WithdrawalLimitReached } from "../errors";
+
+const networkOf = (ip: string) => {
+  if (!ip.includes(":") || ip.includes(".")) {
+    return ip;
+  }
+  const [head = "", tail] = ip.split("::");
+  const groups = head ? head.split(":") : [];
+  const ending = tail ? tail.split(":") : [];
+  const zeros = tail === undefined ? 0 : 8 - groups.length - ending.length;
+  return [...groups, ...Array.from({ length: zeros }, () => "0"), ...ending]
+    .slice(0, 4)
+    .join(":");
+};
+
+export async function limitSender(ip: string | null | undefined) {
+  const over = ip && (await overLimit("withdrawal:ip", networkOf(ip)));
+  return over ? new WithdrawalLimitReached() : undefined;
+}

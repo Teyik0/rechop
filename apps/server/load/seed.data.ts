@@ -79,6 +79,8 @@ import {
   variantInventoryTable,
   verificationTable,
   verificationTokenTable,
+  withdrawalItemTable,
+  withdrawalTable,
 } from "../drizzle/schema";
 import { setTenant } from "../src/lib/db/tenant";
 import { env } from "../src/lib/env";
@@ -1081,6 +1083,48 @@ const readStoreId = async (tx: Tx) => {
   return store.id;
 };
 
+const WITHDRAWN_EVERY = 40;
+
+function withdrawalsOf(
+  placed: {
+    items: (typeof orderItemTable.$inferInsert)[];
+    order: typeof orderTable.$inferInsert & { createdAt: Date };
+  }[],
+) {
+  const received = (order: { createdAt: Date }) =>
+    new Date(Math.min(order.createdAt.getTime() + 5 * DAY, NOW - DAY / 4));
+  return placed
+    .filter(({ order }) => order.paidAt)
+    .filter((_, index) => index % WITHDRAWN_EVERY === 0)
+    .map(({ items, order }, index) => {
+      const receivedAt = received(order);
+      const late = NOW - receivedAt.getTime() > 20 * DAY;
+      const id = nextId();
+      const [line, ...others] = items.filter(({ parentId }) => !parentId);
+      return {
+        id,
+        items:
+          line && others.length && index % 3 === 0
+            ? [
+                {
+                  withdrawalId: id,
+                  orderId: order.id,
+                  orderItemId: line.id,
+                  quantity: 1,
+                },
+              ]
+            : [],
+        orderId: order.id,
+        name: order.buyerName,
+        email: order.buyerEmail,
+        locale: LOCALE,
+        receivedAt,
+        receiptEmailAt: receivedAt,
+        handledAt: late ? new Date(receivedAt.getTime() + 6 * DAY) : null,
+      };
+    });
+}
+
 async function seedOrders(
   tx: Tx,
   customers: Awaited<ReturnType<typeof seedUsers>>,
@@ -1249,6 +1293,14 @@ async function seedOrders(
       .insert(orderItemInventoryTable)
       .values(chunk.flatMap(({ stock }) => stock));
   });
+  const withdrawn = withdrawalsOf(numbered);
+  await insertAll(withdrawn, (chunk) =>
+    tx.insert(withdrawalTable).values(chunk),
+  );
+  await insertAll(
+    withdrawn.flatMap(({ items }) => items),
+    (chunk) => tx.insert(withdrawalItemTable).values(chunk),
+  );
   if (numbered.length) {
     await tx.insert(storeOrderCounterTable).values({
       storeId,

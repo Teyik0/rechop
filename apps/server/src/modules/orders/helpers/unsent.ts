@@ -3,21 +3,26 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import {
   and,
   asc,
+  count,
   eq,
   exists,
   isNotNull,
   isNull,
+  lte,
   ne,
+  not,
   or,
   sql,
 } from "drizzle-orm";
-import { QueryBuilder } from "drizzle-orm/pg-core";
+import { alias, QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   fulfillmentTable,
   orderTable,
   paymentAccountTable,
+  withdrawalTable,
 } from "../../../../drizzle/schema";
+import { MAX_RECEIPTS_A_DAY } from "../../withdrawals/constants";
 import { RESEND_HOURS } from "../constants";
 
 const notGivenUp = (since: SQLWrapper) =>
@@ -52,10 +57,41 @@ export const parcelDue = and(
   ),
 );
 
+export const receiptUnsent = isNull(withdrawalTable.receiptEmailAt);
+
+const earlier = alias(withdrawalTable, "earlier");
+
+export const receiptHeld = sql<boolean>`(${new QueryBuilder()
+  .select({ count: count() })
+  .from(earlier)
+  .where(
+    and(
+      eq(earlier.email, withdrawalTable.email),
+      sql`${earlier.receivedAt} > ${withdrawalTable.receivedAt} - interval '24 hours'`,
+      lte(earlier.receivedAt, withdrawalTable.receivedAt),
+      ne(earlier.id, withdrawalTable.id),
+    ),
+  )}) >= ${MAX_RECEIPTS_A_DAY}`;
+
+export const receiptDue = and(
+  receiptUnsent,
+  not(receiptHeld),
+  notGivenUp(withdrawalTable.receivedAt),
+);
+
 const refundsReadable = or(
   isNull(orderTable.stripePaymentIntentId),
   ne(paymentAccountTable.status, "DISCONNECTED"),
 );
+
+const unsentReceipts = (tx: Tx, unsent: SQL | undefined) =>
+  tx
+    .select({
+      id: withdrawalTable.id,
+    })
+    .from(withdrawalTable)
+    .where(unsent)
+    .orderBy(asc(withdrawalTable.receivedAt));
 
 export async function unsentEmails(tx: Tx) {
   const confirmations = await tx
@@ -74,6 +110,11 @@ export async function unsentEmails(tx: Tx) {
   return { confirmations, parcels: await parcelsWhere(tx, parcelDue) };
 }
 
+export const dueReceipts = (tx: Tx) => unsentReceipts(tx, receiptDue);
+
+export const unsentReceiptsOf = (tx: Tx, orderId: string) =>
+  unsentReceipts(tx, and(eq(withdrawalTable.orderId, orderId), receiptUnsent));
+
 const parcelsWhere = (tx: Tx, unsent: SQL | undefined) =>
   tx
     .select({
@@ -90,6 +131,9 @@ export const unsentParcels = (tx: Tx, orderId: string) =>
 
 export const confirmationMissing = (order: typeof orderTable) =>
   sql<boolean>`(${order.status} = 'PAID' and ${order.confirmedEmailAt} is null and coalesce(${order.paidAt} < now() - interval '1 minute', false))`;
+
+export const receiptMissing = (withdrawal: typeof withdrawalTable) =>
+  sql<boolean>`(${withdrawal.receiptEmailAt} is null and ${withdrawal.receivedAt} < now() - interval '1 minute')`;
 
 export const parcelMissing = (parcel: typeof fulfillmentTable) =>
   sql<boolean>`(${parcel.emailedAt} is null and (${parcel.shippedAt} is not null or (${parcel.status} = 'PREPARED' and ${exists(

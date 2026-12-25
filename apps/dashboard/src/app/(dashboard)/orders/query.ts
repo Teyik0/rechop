@@ -39,14 +39,15 @@ export const tabQuery = (tab: Tab | undefined) =>
 export const shownStatuses = ({
   q,
   status,
-}: Pick<OrdersQuery, "q" | "status">) =>
-  status ?? (q ? undefined : PAID_STATUSES);
+  withdrawal,
+}: Pick<OrdersQuery, "q" | "status" | "withdrawal">) =>
+  status ?? (q || withdrawal ? undefined : PAID_STATUSES);
 
 export const locationOf = ({ locationId }: Pick<OrdersQuery, "locationId">) =>
   locationId === ALL_LOCATIONS ? undefined : locationId;
 
 export const listOf = (query: OrdersQuery) => {
-  const { q, shipping, status } = query;
+  const { shipping, status } = query;
   return {
     ...query,
     ...(stepOf(query) && {
@@ -56,7 +57,7 @@ export const listOf = (query: OrdersQuery) => {
     delivery: shipping === "PREPARED" ? (query.delivery ?? "HOME") : undefined,
     locationId: locationOf(query),
     shipping: shipping && [shipping],
-    status: shipping ? status : shownStatuses({ q, status }),
+    status: shipping ? status : shownStatuses(query),
     take: PAGE_SIZE,
   } satisfies OrderModel.getQuery;
 };
@@ -76,5 +77,6 @@ export const facetsOf = (query: OrdersQuery) =>
     inventoryId: query.inventoryId,
     locationId: locationOf(query),
     period: query.period,
+    withdrawal: query.withdrawal,
     status: query.shipping && query.status,
   }) satisfies OrderModel.facetsQuery;

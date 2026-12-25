@@ -32,7 +32,7 @@ import {
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
-import { CalendarIcon, CreditCardIcon } from "lucide-react";
+import { CalendarIcon, CreditCardIcon, Undo2Icon } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import type { QueryState } from "../../../components/filters";
@@ -291,7 +291,11 @@ function OrdersView({
   shown,
   stale,
   state,
-}: OrdersState & { names: FilterNames; shown: OrdersQuery; stale: boolean }) {
+}: OrdersState & {
+  names: FilterNames;
+  shown: OrdersQuery;
+  stale: boolean;
+}) {
   const { data: facets = loaded } = useQuery(
     api.orders.facets.get.live({ query: facetsOf(shown) }),
   );
@@ -306,7 +310,8 @@ function OrdersView({
     shown.period ||
     shown.customerId ||
     shown.inventoryId ||
-    shown.discountId,
+    shown.discountId ||
+    shown.withdrawal,
   );
   return (
     <div className="flex flex-col gap-4">
@@ -355,7 +360,10 @@ function StepTabs({ facets, state: [current, update] }: OrdersState) {
     countAt(facets, "PICKUP") > 0 ||
     locations.some(({ pickup }) => pickup);
   const tabs = TABS.filter((tab) => collects || tab !== "PICKUP");
-  const all = countOf(facets, shownStatuses({ q: current.q }) ?? STATUSES);
+  const all = countOf(
+    facets,
+    shownStatuses({ ...current, status: undefined }) ?? STATUSES,
+  );
   return (
     <ToggleGroup
       aria-label="Step"
@@ -503,6 +511,32 @@ function OrdersToolbar({
             <PeriodFilter state={state} />
           </DropdownMenuContent>
         </DropdownMenu>
+        {facets.withdrawals || current.withdrawal ? (
+          <Button
+            aria-pressed={current.withdrawal === "OPEN"}
+            className="aria-pressed:bg-accent"
+            onClick={() =>
+              update(
+                current.withdrawal
+                  ? { withdrawal: undefined }
+                  : {
+                      delivery: undefined,
+                      period: undefined,
+                      shipping: undefined,
+                      status: undefined,
+                      withdrawal: "OPEN",
+                    },
+              )
+            }
+            variant="outline"
+          >
+            <Undo2Icon data-icon="inline-start" />
+            Withdrawals
+            <span className="tabular-nums">
+              · {formatCount(facets.withdrawals)}
+            </span>
+          </Button>
+        ) : null}
         {stepOf(current) ? null : (
           <SortMenu
             onChange={update}
@@ -565,6 +599,15 @@ function OrdersToolbar({
                 },
               ]
             : []),
+          ...(current.withdrawal
+            ? [
+                {
+                  key: "withdrawal",
+                  text: "Withdrawal to refund",
+                  onRemove: () => update({ withdrawal: undefined }),
+                },
+              ]
+            : []),
         ]}
         onClear={() =>
           update({
@@ -574,6 +617,7 @@ function OrdersToolbar({
             customerId: undefined,
             inventoryId: undefined,
             discountId: undefined,
+            withdrawal: undefined,
           })
         }
       >

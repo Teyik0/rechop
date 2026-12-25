@@ -16,6 +16,7 @@ import {
   StoreIcon,
   TriangleAlertIcon,
   TruckIcon,
+  Undo2Icon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -415,6 +416,20 @@ function NeedsAttention({
             </Link>
           </Attention>
         ) : null}
+        <Attention
+          count={orders.withdrawals}
+          hint="To refund within 14 days"
+          icon={Undo2Icon}
+          tone="warning"
+        >
+          <Link
+            className={ROW_LINK}
+            search={{ locationId: ALL_LOCATIONS, withdrawal: "OPEN" }}
+            to="/orders"
+          >
+            Withdrawals
+          </Link>
+        </Attention>
         <Attention
           count={stocks.state.low}
           hint="At or below their alert level"

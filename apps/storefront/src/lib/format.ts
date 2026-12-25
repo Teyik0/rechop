@@ -44,6 +44,17 @@ const day = perLocale(
 
 export const formatDate = (date: Date) => day().format(new Date(date));
 
+const moment = perLocale(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      dateStyle: "long",
+      timeStyle: "medium",
+      timeZone: "Europe/Paris",
+    }),
+);
+
+export const formatMoment = (date: Date) => moment().format(new Date(date));
+
 const month = perLocale(
   (locale) =>
     new Intl.DateTimeFormat(locale, {

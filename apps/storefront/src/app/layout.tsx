@@ -138,6 +138,14 @@ export const route = defineRootRoute()
                 {m.legal_title()}
               </Link>
             </p>
+            <p>
+              <Link
+                className={`${navLink} text-bone underline`}
+                to="/withdrawal"
+              >
+                {m.withdrawal_open()}
+              </Link>
+            </p>
             <p className="text-label uppercase">© 2026 {storeName}</p>
           </footer>
           <Scripts />

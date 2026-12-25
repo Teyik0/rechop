@@ -46,6 +46,7 @@ import {
 } from "./order-status";
 import { DeliveredTo } from "./shipping-address";
 import { useOrder } from "./use-order";
+import { OrderWithdrawals } from "./withdrawals";
 
 type Order = OrderModel.orderResult;
 
@@ -150,6 +151,20 @@ export function OrderView({ initial }: { initial: Order }) {
         </div>
       </header>
 
+      {order.withdrawals.length ? (
+        <OrderWithdrawals
+          onChange={(changed) =>
+            setOrder((current) => ({
+              ...current,
+              withdrawals: current.withdrawals.map((withdrawal) =>
+                withdrawal.id === changed.id ? changed : withdrawal,
+              ),
+            }))
+          }
+          order={order}
+        />
+      ) : null}
+
       <Progress order={order} />
 
       <div className="grid grid-cols-1 items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]">
@@ -192,7 +207,7 @@ export function OrderView({ initial }: { initial: Order }) {
                 <div className="mt-1 flex flex-col items-start gap-2">
                   <p className="text-warning text-xs text-pretty">
                     Not emailed: {formatList(unsent)}. Send it again, or write
-                    to them at this address.
+                    to them.
                   </p>
                   <Button
                     disabled={pending}

@@ -124,6 +124,15 @@ const ordersOf = async (tx: Tx, customerId: string) => {
     disputed: order.disputed,
     lostAmount: order.lostAmount,
     buyer: { name: order.customer.name, email: order.customer.email },
+    withdrawals: order.withdrawals.map(
+      ({ email, handledAt, items, name, receivedAt }) => ({
+        name,
+        email,
+        items,
+        receivedAt,
+        handledAt,
+      }),
+    ),
   }));
 };
 

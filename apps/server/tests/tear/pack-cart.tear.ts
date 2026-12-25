@@ -87,7 +87,10 @@ const openPacks = async (bStock: number) => {
 };
 type App = Awaited<ReturnType<typeof openPacks>>;
 
-const placedOf = (app: App, order: OrderModel.shopperOrder): Placed => ({
+const placedOf = (
+  app: App,
+  order: Omit<OrderModel.shopperOrder, "withdrawable" | "withdrawnAt">,
+): Placed => ({
   id: order.id,
   storeId: order.storeId,
   total: order.totalAmount,

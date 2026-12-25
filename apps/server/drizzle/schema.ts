@@ -2537,6 +2537,74 @@ export const discountCodeTable = pgTable(
   ],
 );
 
+export const withdrawalTable = pgTable(
+  "Withdrawal",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    orderId: uuid().notNull(),
+    name: text().notNull(),
+    email: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    receivedAt: createdAt(),
+    receiptEmailAt: timestamp({ precision: 3, withTimezone: true }),
+    handledAt: timestamp({ precision: 3, withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
+      name: "Withdrawal_orderId_fkey",
+    }).onDelete("cascade"),
+    uniqueIndex("Withdrawal_id_orderId_key").on(table.id, table.orderId),
+    index("Withdrawal_orderId_idx").on(table.orderId),
+    index("Withdrawal_email_receivedAt_idx").on(table.email, table.receivedAt),
+    index("Withdrawal_unhandled_idx")
+      .on(table.organizationId)
+      .where(sql`${table.handledAt} is null`),
+    index("Withdrawal_receipt_unsent_idx")
+      .on(table.receivedAt)
+      .where(sql`${table.receiptEmailAt} is null`),
+    tenantRows(table),
+  ],
+);
+
+export const withdrawalItemTable = pgTable(
+  "WithdrawalItem",
+  {
+    withdrawalId: uuid().notNull(),
+    orderItemId: uuid().notNull(),
+    orderId: uuid().notNull(),
+    organizationId: tenant(),
+    quantity: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.withdrawalId, table.orderItemId],
+      name: "WithdrawalItem_pkey",
+    }),
+    foreignKey({
+      columns: [table.withdrawalId, table.orderId],
+      foreignColumns: [withdrawalTable.id, withdrawalTable.orderId],
+      name: "WithdrawalItem_withdrawalId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.orderItemId, table.orderId],
+      foreignColumns: [orderItemTable.id, orderItemTable.orderId],
+      name: "WithdrawalItem_orderItemId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
+      name: "WithdrawalItem_orderId_fkey",
+    }).onDelete("cascade"),
+    index("WithdrawalItem_orderItemId_idx").on(table.orderItemId),
+    index("WithdrawalItem_orderId_idx").on(table.orderId),
+    check("WithdrawalItem_quantity_check", sql`${table.quantity} >= 1`),
+    tenantRows(table),
+  ],
+);
+
 export const rateLimitTable = pgTable(
   "RateLimit",
   {
