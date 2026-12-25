@@ -1,0 +1,77 @@
+apps/server/drizzle/20261225115947_withdrawals/snapshot.json
+  s_9d9ecdbdd59000::t_d75ed107736ce4 1-910
+apps/storefront/messages/en/withdrawal.json
+  s_9d9ecdbdd59000::t_268c3356e69fe8 22-30
+apps/server/src/modules/account/model.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 99-101
+apps/server/drizzle/schema.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 2559,2572-2603
+  s_9d9ecdbdd59000::t_f6d6f5bd87cb39 2604-2607
+apps/storefront/src/app/withdrawal/components/withdrawal.tsx
+  s_9d9ecdbdd59000::t_2ebdaf96aa8c69 357-362
+  s_9d9ecdbdd59000::t_268c3356e69fe8 1,8,10,15,33,37-43,46,54-56,60-65,109,114,116,122-125,130-139,180,225-238,240-266,277-356,363-388,402,404
+  s_9d9ecdbdd59000::t_f75dddad216bf1 403,405
+apps/server/tests/withdrawals.test.ts
+  s_9d9ecdbdd59000::t_3114b0e7bfbaac 38,62-67,102-137,213,223,269-328,330-334,339,372,378,385
+  s_9d9ecdbdd59000::t_d60a7d5355dca6 39
+  s_9d9ecdbdd59000::t_a264d793dda402 329
+  s_9d9ecdbdd59000::t_f12288de987335 382-384,578-580,587
+apps/server/drizzle/20261225115947_withdrawals/migration.sql
+  s_9d9ecdbdd59000::t_d75ed107736ce4 1-53
+packages/emails/src/withdrawal-received.tsx
+  s_9d9ecdbdd59000::t_f62f873a315390 10-15,84-92,119-126
+apps/storefront/messages/fr/withdrawal.json
+  s_9d9ecdbdd59000::t_268c3356e69fe8 22-30
+apps/server/tests/withdrawal-limits.test.ts
+  s_9d9ecdbdd59000::t_3114b0e7bfbaac 31,59
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_9d9ecdbdd59000::t_f62f873a315390 17,158-161
+apps/dashboard/src/app/(dashboard)/orders/components/withdrawals.tsx
+  s_9d9ecdbdd59000::t_268c3356e69fe8 32-47,49-51,90-91,98-108
+  s_9d9ecdbdd59000::t_f73cc8b14de23e 109-111
+apps/server/src/modules/orders/helpers/notify.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 4,9,12,158-176
+AGENTS.md
+  s_9d9ecdbdd59000::t_f62f873a315390 23
+apps/server/src/modules/withdrawals/index.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 34
+apps/server/src/modules/withdrawals/errors.ts
+  s_9d9ecdbdd59000::t_d75ed107736ce4 3-4
+  s_9d9ecdbdd59000::t_f62f873a315390 21-32
+apps/server/src/modules/withdrawals/service.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 10,34-35
+apps/storefront/src/app/withdrawal/page.tsx
+  s_9d9ecdbdd59000::t_268c3356e69fe8 53,55-60
+apps/server/drizzle/relations.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 36,302-305
+  s_9d9ecdbdd59000::t_079653c25ac31f 306-307
+apps/server/src/modules/withdrawals/model.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 11,26-28,30,54-57
+  s_9d9ecdbdd59000::t_268c3356e69fe8 4
+  s_9d9ecdbdd59000::t_d9e84c2208f7ca 6-10,78
+apps/server/src/modules/mcp/instructions.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 21,29
+apps/server/load/seed.data.ts
+  s_9d9ecdbdd59000::t_f62f873a315390 82,1093,1102-1103,1105-1116,1296-1297,1300-1302
+  s_9d9ecdbdd59000::t_a4f081b5c5c4b0 1303
+apps/server/src/modules/withdrawals/helpers/queries.ts
+  s_9d9ecdbdd59000::t_268c3356e69fe8 2
+  s_9d9ecdbdd59000::t_f62f873a315390 7-12,17,20,28,52-57,103-130,135-136,147-152,155-162,167,174-179
+  s_9d9ecdbdd59000::t_873b684e8add16 3-6,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f263334894da84e88649c1050163029d38868951",
+  "prompts": {},
+  "sessions": {
+    "s_9d9ecdbdd59000": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f6af8432-6099-4494-b47c-c037bbcae17c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
