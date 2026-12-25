@@ -2941,7 +2941,7 @@ export const productTranslationTable = pgTable(
     description: text().notNull(),
     searchVector: tsvector().generatedAlwaysAs(
       (): SQL =>
-        sql`to_tsvector(${productTranslationTable.searchConfig}, ${productTranslationTable.name})`,
+        sql`to_tsvector(${productTranslationTable.searchConfig}, translate(${productTranslationTable.name}, '-.', '  '))`,
     ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

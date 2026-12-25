@@ -260,15 +260,13 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
     await tx
       .insert(imageTable)
       .values(categories.map(({ image, imageId: id }) => ({ ...image, id })));
-    await tx
-      .insert(categoryTable)
-      .values(
-        categories.map(({ id, imageId }, position) => ({
-          id,
-          imageId,
-          position,
-        })),
-      );
+    await tx.insert(categoryTable).values(
+      categories.map(({ id, imageId }, position) => ({
+        id,
+        imageId,
+        position,
+      })),
+    );
     await tx.insert(categoryTranslationTable).values(
       categories.map(({ id, name }) => ({
         categoryId: id,

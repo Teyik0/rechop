@@ -1,0 +1,3 @@
+ALTER TABLE "ProductTranslation" DROP COLUMN "searchVector";--> statement-breakpoint
+ALTER TABLE "ProductTranslation" ADD COLUMN "searchVector" tsvector GENERATED ALWAYS AS (to_tsvector("ProductTranslation"."c_searchConfig", translate("ProductTranslation"."name", '-.', '  '))) STORED;--> statement-breakpoint
+CREATE INDEX "ProductTranslation_locale_search_idx" ON "ProductTranslation" USING gin ("locale","searchVector");

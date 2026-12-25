@@ -199,7 +199,7 @@ function Readiness({
     {
       label: "Cover image",
       ok: values.images.length > 0,
-      detail: "Shown in listings and at the top of the pack page",
+      detail: "Optional: shown in listings and at the top of the pack page",
     },
     {
       label: "Items",

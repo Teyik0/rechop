@@ -502,7 +502,7 @@ function Readiness({
     {
       label: "Cover image",
       ok: images.length > 0,
-      detail: "Shown in listings and search",
+      detail: "Optional: shown in listings and search",
     },
     priceCheck(product, stock, locale),
     {

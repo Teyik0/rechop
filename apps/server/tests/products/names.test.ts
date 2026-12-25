@@ -88,6 +88,27 @@ describe.concurrent("Product names and addresses", () => {
     });
   });
 
+  it.each([
+    ["chicken-65", ["chicken 65", "65"]],
+    ["st.germain", ["st germain", "germain"]],
+    ["menu no.1", ["menu 1", "no.1"]],
+    ["vittel 1.5 l", ["vittel 1.5", "1.5"]],
+  ])("finds %s without its hyphen or its dot", async (name, searches) => {
+    const word = randomLowerString(8);
+    const { id } = await posted(`${word} ${name}`);
+    const found = await Promise.all(
+      searches.map(
+        async (search) =>
+          await shop.products.get({
+            query: { locale: LOCALE, name: `${word} ${search}` },
+          }),
+      ),
+    );
+    for (const { data } of found) {
+      expect(data).toEqual([expect.objectContaining({ id })]);
+    }
+  });
+
   it("refuses a second name with the same address, however it is written", async () => {
     const word = randomLowerString(8);
     const [taken, other] = await Promise.all([

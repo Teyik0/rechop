@@ -292,7 +292,7 @@ export const shelfColumns = {
 };
 
 export const searched = (locale: languageCode, name: string) =>
-  sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, ${name})`;
+  sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, translate(${name}, '-.', '  '))`;
 
 export const listingFilters = ({
   locale,
