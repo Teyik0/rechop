@@ -1,0 +1,88 @@
+apps/dashboard/src/app/(dashboard)/settings/team/components/role-field.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 1-41
+apps/dashboard/src/app/platform/components/invitation-expiry.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 1-15
+apps/server/src/modules/organizations/service.ts
+  s_fc6c88ad3ac7f7::t_08ca377f6871e2 2,31,141,166,181-190
+apps/server/tests/mcp/shop.test.ts
+  s_fc6c88ad3ac7f7::t_492f0c627636b9 953-997
+apps/dashboard/src/app/platform/components/invite-dialog.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 1-226
+apps/server/src/modules/platform/service.ts
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 27-33,49-57,70
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 1,6,8-9,13-19,73,87-94,96,120-156
+apps/server/src/plugins/auth.plugin.tsx
+  s_fc6c88ad3ac7f7::t_08ca377f6871e2 91,179,182-186,626-631
+apps/server/src/modules/platform/errors.ts
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 29-49
+apps/server/src/modules/platform/helpers/users.ts
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 4,7,24-29,80-88,93-100,102-145
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 6,10-14,33,74-78
+  s_fc6c88ad3ac7f7::t_c70df0def34708 79
+apps/server/src/modules/platform/model.ts
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 54-66,70
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 3,7,71,77-82,92,113-131,146-180,190-199
+apps/server/tests/platform-teams.test.ts
+  s_fc6c88ad3ac7f7::t_492f0c627636b9 1-145,147-275,277-610,612-677,682-706,713-718,721-762,768-773,775-788
+  s_fc6c88ad3ac7f7::t_c4e862ea45abe8 146,276,678-681,707-712,763-767,774
+  s_fc6c88ad3ac7f7::t_c907f4601267e5 611,719-720
+apps/dashboard/src/app/platform/users/[id]/page.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 7-8,32
+apps/server/src/modules/organizations/helpers/invitation-email.tsx
+  s_fc6c88ad3ac7f7::t_08ca377f6871e2 1-39
+apps/dashboard/src/app/platform/users/components/user-organizations.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 1-122
+AGENTS.md
+  s_fc6c88ad3ac7f7::t_c907f4601267e5 27,46
+apps/dashboard/src/app/platform/[id]/page.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 5,9,29-44,46-48
+packages/emails/src/team-changed.tsx
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 1-59
+apps/server/src/modules/platform/helpers/user-access.ts
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 30
+apps/server/drizzle/schema.ts
+  s_fc6c88ad3ac7f7::t_08ca377f6871e2 2199
+apps/server/tests/utils/helper.ts
+  s_fc6c88ad3ac7f7::t_492f0c627636b9 2060
+  s_fc6c88ad3ac7f7::t_af99ddf890957c 27
+apps/server/src/modules/organizations/helpers/invitations.ts
+  s_fc6c88ad3ac7f7::t_08ca377f6871e2 5,25,34,38-53
+  s_fc6c88ad3ac7f7::t_c402d6018e8701 54
+apps/dashboard/src/app/platform/components/team-actions.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 1-129
+apps/server/src/modules/platform/helpers/teams.ts
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 21,187,189-191
+  s_fc6c88ad3ac7f7::t_9506d6e11cb187 1-20,22-186,188,192-219
+apps/server/drizzle/20261225203641_platform_invitations/snapshot.json
+  s_fc6c88ad3ac7f7::t_08ca377f6871e2 1-48
+apps/dashboard/src/app/platform/users/components/user-actions.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 12-14,110,127,156,166
+apps/dashboard/src/app/platform/components/action-dialog.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 1-129
+apps/server/src/modules/platform/helpers/team-notice.tsx
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 1-50
+apps/dashboard/src/app/(dashboard)/settings/team/components/invite-dialog.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 13,27,114-117
+apps/server/drizzle/20261225203641_platform_invitations/migration.sql
+  s_fc6c88ad3ac7f7::t_9506d6e11cb187 1-32
+apps/dashboard/src/app/platform/components/merchant-team.tsx
+  s_fc6c88ad3ac7f7::t_01ca0f4edf1522 1-169
+apps/server/src/modules/platform/index.ts
+  s_fc6c88ad3ac7f7::t_8b9a4d2a5dc341 37-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "14091d6a48b039436419ab7aae611e858e618e87",
+  "prompts": {},
+  "sessions": {
+    "s_fc6c88ad3ac7f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "624e512f-fc05-4137-ab4d-7887983f9939",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
