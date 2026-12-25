@@ -30,7 +30,7 @@ import {
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { LOCALE, shippingAddress } = await import("../utils/helper");
+const { LOCALE, delivery } = await import("../utils/helper");
 
 const ITEMS = ["p", "r"] as const;
 type Item = (typeof ITEMS)[number];
@@ -122,10 +122,7 @@ const readShelf = async (api: MerchantApi, storeId: string) => {
 
 const call = (app: App, a: Act) => {
   if (a.op === "buy") {
-    return app.buyers[a.store][a.item].checkout.post(
-      { shippingAddress },
-      query,
-    );
+    return app.buyers[a.store][a.item].checkout.post({ delivery }, query);
   }
   if (a.op === "cancel") {
     return app.api

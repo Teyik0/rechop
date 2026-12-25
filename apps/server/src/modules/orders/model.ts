@@ -133,16 +133,27 @@ export const checkoutItems = t.Refine(
   () => "An item can only appear once per checkout, and a choice once per item",
 );
 
-const checkoutFields = t.ObjectClosed({
-  shippingAddress: t.Optional(shippingAddress),
-  pickupLocationId: t.Optional(
-    t.String({
-      format: "uuid",
-      pattern: UUID_PATTERN,
-      description:
-        "Where the customer collects the order, for free, instead of having it shipped: one of the pickupLocations of the cart.",
+export const deliveryChoice = t.Union(
+  [
+    t.ObjectClosed({ method: t.Literal("HOME"), address: shippingAddress }),
+    t.ObjectClosed({
+      method: t.Literal("PICKUP"),
+      locationId: t.String({
+        format: "uuid",
+        pattern: UUID_PATTERN,
+        description: "One of the pickupLocations of the cart.",
+      }),
     }),
-  ),
+  ],
+  {
+    description:
+      "HOME ships the order to address. PICKUP lets the customer collect it, for free, at locationId.",
+  },
+);
+export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
+
+export const checkoutBody = t.ObjectClosed({
+  delivery: t.Optional(deliveryChoice),
   addressConfirmed: t.Optional(
     t.Boolean({
       description:
@@ -162,11 +173,6 @@ const checkoutFields = t.ObjectClosed({
     ),
   ),
 });
-export const checkoutBody = t.Refine(
-  checkoutFields,
-  ({ pickupLocationId, shippingAddress: to }) => !(pickupLocationId && to),
-  () => "An order is either shipped or collected: send one of the two.",
-);
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
 export const returnBody = t.ObjectClosed({
@@ -184,7 +190,7 @@ export const returnResult = t.ObjectClosed({
     description:
       "PAID once Stripe took the payment. PENDING: not paid, or Stripe did not answer yet.",
   }),
-  delivery: DeliveryMethod,
+  deliveryMethod: DeliveryMethod,
 });
 
 export const getQuery = t.ObjectClosed({
@@ -487,15 +493,22 @@ export const orderResult = t.ObjectClosed({
   ),
   stripeSessionId: t.String(),
   stripePaymentIntentId: t.Nullable(t.String()),
-  delivery: t.Union(DeliveryMethod.anyOf, {
-    description:
-      "HOME: the order ships to shippingAddress. PICKUP: the customer collects it, for free, at pickup.",
-  }),
-  shippingAddress: t.Nullable(deliveryAddress, BUYER_DATA),
-  pickup: t.Nullable(orderPickup, {
-    description:
-      "Where the customer collects the order, as it was when they ordered; null for an order that ships.",
-  }),
+  delivery: t.Union(
+    [
+      t.ObjectClosed({
+        method: t.Literal("HOME"),
+        address: t.Nullable(deliveryAddress, BUYER_DATA),
+      }),
+      t.ObjectClosed({
+        method: t.Literal("PICKUP"),
+        ...orderPickup.properties,
+      }),
+    ],
+    {
+      description:
+        "HOME: the order ships to address, null once its customer's data is erased. PICKUP: the customer collects it, for free, at this location, described as it was when they ordered.",
+    },
+  ),
   shippingAmount: t.Integer(),
   shipping: t.Nullable(ShippingStatus, {
     description:

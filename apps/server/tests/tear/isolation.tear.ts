@@ -27,8 +27,7 @@ import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
 const { PUBLIC_ORIGIN_HEADER } = await import("@rechop/server/client");
-const { createSession, shippingAddress, shopperAt } =
-  await import("../utils/helper");
+const { createSession, delivery, shopperAt } = await import("../utils/helper");
 
 const PARTIES = [0, 1] as const;
 type Party = (typeof PARTIES)[number];
@@ -242,7 +241,7 @@ const storeHost = host<Stores, StoreAct, StoreReply, StoreSnap>({
     }
     if (a.op === "checkout") {
       const expected = { total: a.total, currency: "EUR" as const };
-      const body = { shippingAddress, expected };
+      const body = { delivery, expected };
       const { data, error, status } = await checkout.post(body, query);
       const storeId = data?.order.storeId ?? null;
       return { status, code: codeOf(error), storeId };

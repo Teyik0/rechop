@@ -2,7 +2,7 @@ import type { cart as Cart } from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type {
   checkoutBody,
-  orderResult,
+  deliveryAddress,
 } from "@rechop/server/modules/orders/model";
 import type { country } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
@@ -39,12 +39,12 @@ export function Checkout({
   initial: Cart;
   locale: languageCode;
   name?: string;
-  saved: orderResult["shippingAddress"];
+  saved: deliveryAddress | null;
   storeId: string;
 }) {
   const [cart, setCart] = useState(initial);
   const [shipped, setShipped] = useState(initial.shipping?.country);
-  const [place, setPlace] = useState(initial.pickupLocationId ?? undefined);
+  const [place, setPlace] = useState(initial.pickup?.id);
   const [collecting, setCollecting] = useState(!shipped);
   const [error, setError] = useState<string>();
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
@@ -57,7 +57,7 @@ export function Checkout({
   const nearest = places.find(({ available }) => available)?.id;
 
   const price = (
-    delivery: { country: country } | { pickupLocationId: string },
+    to: { country: country } | { delivery: "PICKUP"; locationId: string },
   ) => {
     latest.current += 1;
     const read = latest.current;
@@ -65,7 +65,7 @@ export function Checkout({
     start(async () => {
       const { data, error: failed } = await api
         .stores({ storeId })
-        .cart.get({ query: { ...delivery, locale } });
+        .cart.get({ query: { ...to, locale } });
       if (read !== latest.current) {
         return;
       }
@@ -77,16 +77,16 @@ export function Checkout({
         return;
       }
       setCart(data);
-      const at = data.pickupLocationId ?? undefined;
+      const at = data.pickup?.id;
       setPlace(at);
-      if ("country" in delivery) {
+      if ("country" in to) {
         priced.current = {
           collecting: false,
           place: at,
-          shipped: delivery.country,
+          shipped: to.country,
         };
         setError(undefined);
-        rememberCountry(delivery.country);
+        rememberCountry(to.country);
       } else {
         priced.current = { ...priced.current, collecting: true, place: at };
         setError(at ? undefined : cartError("PICKUP_NOT_OFFERED"));
@@ -99,24 +99,21 @@ export function Checkout({
     setCollecting(false);
     price({ country: chosen });
   };
-  const collectAt = (pickupLocationId: string) => {
-    setPlace(pickupLocationId);
+  const collectAt = (locationId: string) => {
+    setPlace(locationId);
     setCollecting(true);
-    price({ pickupLocationId });
+    price({ delivery: "PICKUP", locationId });
   };
 
   const order = async (
-    delivery: Pick<
-      checkoutBody,
-      "addressConfirmed" | "pickupLocationId" | "shippingAddress"
-    >,
+    sent: Pick<checkoutBody, "addressConfirmed" | "delivery">,
   ) => {
     setFailure(undefined);
     const { data, error: refused } = await api
       .stores({ storeId })
       .checkout.post(
         {
-          ...delivery,
+          ...sent,
           expected: { total: cart.totalAmount, currency: cart.currency },
         },
         { query: { locale } },
@@ -185,7 +182,9 @@ export function Checkout({
         {collecting ? (
           <PickupForm
             leaving={leaving}
-            onOrder={(pickupLocationId) => order({ pickupLocationId })}
+            onOrder={(locationId) =>
+              order({ delivery: { method: "PICKUP", locationId } })
+            }
             onPick={collectAt}
             picked={place}
             places={places}

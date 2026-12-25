@@ -16,6 +16,7 @@ import {
   createShop,
   createShopper,
   createTestCategory,
+  delivery,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -27,7 +28,6 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shippingAddress,
   shopOrigin,
   shopperAt,
   translated,
@@ -841,7 +841,7 @@ describe.concurrent("Store prices", () => {
 
     const euros = await shopper.checkout.post(
       {
-        shippingAddress,
+        delivery,
         expected: { total: cart?.totalAmount ?? 0, currency: "EUR" },
       },
       query,
@@ -852,7 +852,7 @@ describe.concurrent("Store prices", () => {
     });
     const { data: placed, error: refused } = await shopper.checkout.post(
       {
-        shippingAddress,
+        delivery,
         expected: { total: cart?.totalAmount ?? 0, currency: "USD" },
       },
       query,
@@ -919,7 +919,7 @@ describe.concurrent("Store prices", () => {
       [unpriced, delisted].map(({ variant }) =>
         shopper.order({
           items: [{ variantId: variant.id, quantity: 1 }],
-          shippingAddress,
+          delivery,
           locale: LOCALE,
         }),
       ),
@@ -1199,7 +1199,7 @@ describe.concurrent("Store prices", () => {
       ...made.map(({ variant }, index) =>
         shoppers[index]?.order({
           items: [{ variantId: variant.id, quantity: 10 }],
-          shippingAddress,
+          delivery,
           locale: LOCALE,
         }),
       ),

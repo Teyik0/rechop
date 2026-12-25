@@ -165,7 +165,7 @@ export class ShippingCurrencyMismatch extends shippingConflict(
 export class CountryNotShipped extends unresolved("COUNTRY_NOT_SHIPPED") {
   constructor(to?: country) {
     super(
-      "shippingAddress.country",
+      "delivery.address.country",
       to
         ? `This store does not ship to ${to}.`
         : "This store does not ship anywhere yet.",

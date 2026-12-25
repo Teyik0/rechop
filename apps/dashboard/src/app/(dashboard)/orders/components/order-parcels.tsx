@@ -44,7 +44,7 @@ export function Parcels({
                   </span>
                 ) : (
                   <ParcelState
-                    delivery={order.delivery}
+                    method={order.delivery.method}
                     status={parcel.status}
                   />
                 )}

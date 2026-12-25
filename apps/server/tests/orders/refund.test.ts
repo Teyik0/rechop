@@ -11,6 +11,7 @@ import {
   createSessionCookie,
   createShopper,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   LOCALE,
@@ -18,7 +19,6 @@ import {
   payOrder,
   refundEvent,
   sendStripeEvent,
-  shippingAddress,
   stockOf,
   stripeAccountOf,
   WHOLE_PAYMENT,
@@ -46,7 +46,7 @@ describe.concurrent("order refunds", () => {
     ]);
     const { data } = await shopper.order({
       items: [{ variantId: variant.id, quantity }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expectDefined(data);
@@ -310,7 +310,7 @@ describe.concurrent("order refunds", () => {
     ]);
     const { data } = await shopper.order({
       items: [{ variantId: variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expectDefined(data);

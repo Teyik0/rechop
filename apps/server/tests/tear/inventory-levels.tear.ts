@@ -31,7 +31,7 @@ import { payWebhook } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound, watchOverlap } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const SHORT = { status: 409, code: "INSUFFICIENT_STOCK" };
 const LATER = [0, 3, 6, 10, 20];
@@ -94,7 +94,7 @@ const call = (app: App, a: Act) => {
   if (a.op === "buy") {
     const buyer = app.buyers[a.buyer];
     assert(buyer, "buyer-known", String(a.buyer));
-    return buyer.checkout.post({ shippingAddress }, query);
+    return buyer.checkout.post({ delivery }, query);
   }
   if (a.op === "cancel" || a.op === "prepare") {
     const order = app.api.orders({ id: a.orderId });

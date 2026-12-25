@@ -39,10 +39,10 @@ export const route = defineRoute("/checkout/success/")
       });
       return { text: "PENDING" as const };
     }
-    const { delivery, status } = returned.data;
+    const { deliveryMethod, status } = returned.data;
     return {
       text:
-        status === "PAID" && delivery === "PICKUP"
+        status === "PAID" && deliveryMethod === "PICKUP"
           ? ("COLLECT" as const)
           : status,
     };

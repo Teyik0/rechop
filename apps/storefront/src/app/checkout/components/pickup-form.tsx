@@ -17,8 +17,8 @@ export function PickupForm({
   pricing,
 }: {
   leaving: boolean;
-  onOrder: (pickupLocationId: string) => void;
-  onPick: (pickupLocationId: string) => void;
+  onOrder: (locationId: string) => void;
+  onPick: (locationId: string) => void;
   picked: string | undefined;
   places: Cart["pickupLocations"];
   pricing: boolean;
@@ -66,7 +66,7 @@ function PlaceChoice({
   place,
 }: {
   checked: boolean;
-  onPick: (pickupLocationId: string) => void;
+  onPick: (locationId: string) => void;
   place: Cart["pickupLocations"][number];
 }) {
   const { address, available, id, instructions, name, readyHours } = place;

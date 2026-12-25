@@ -77,7 +77,6 @@ import {
   readOffered,
   unseenTotal,
 } from "./helpers/cart";
-import type { Delivery } from "./helpers/delivery";
 import {
   addressRefusal,
   deliveryRefusal,
@@ -164,7 +163,7 @@ export const orderService = {
     expected,
     start,
   }: Pick<OrderModel.checkoutBody, "addressConfirmed" | "expected"> & {
-    delivery: Delivery;
+    delivery: OrderModel.deliveryChoice;
     discountCode?: string;
     buyer: { customerId: string; email: string; name: string };
     ip?: string | null;
@@ -423,7 +422,7 @@ export const orderService = {
               pricing.stockPoolId,
               rows.stock,
               Bun.randomUUIDv7,
-              delivery.pickupLocationId,
+              pricing.pickupLocationId,
             );
             restocked = await refreshMoved(
               tx,
@@ -625,7 +624,7 @@ export const orderService = {
       held.status !== "PENDING" ||
       (await overLimit("return:session", sessionId))
     ) {
-      return { status: held.status, delivery: held.delivery };
+      return { status: held.status, deliveryMethod: held.delivery };
     }
     const payee = { organizationId, paymentAccountId, stripeAccountId };
     try {
@@ -636,7 +635,7 @@ export const orderService = {
     }
     const order = await findOwnOrder(organizationId, { id });
     return order
-      ? { status: order.status, delivery: order.delivery }
+      ? { status: order.status, deliveryMethod: order.delivery.method }
       : new OrderNotFound();
   },
 
@@ -1312,7 +1311,8 @@ export const orderService = {
     });
     if (
       !(advanced instanceof Error) &&
-      step.status === (advanced.delivery === "PICKUP" ? "PREPARED" : "SHIPPED")
+      step.status ===
+        (advanced.delivery.method === "PICKUP" ? "PREPARED" : "SHIPPED")
     ) {
       await notifyParcel(organizationId, { id, fulfillmentId });
       return await this.getById({ id, organizationId });

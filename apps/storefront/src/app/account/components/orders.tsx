@@ -124,7 +124,9 @@ export function Orders({
 
 function Order({ order }: { order: shopperOrder }) {
   const [label, tone] = order.shipping
-    ? (order.pickup ? COLLECTING : SHIPPING)[order.shipping]
+    ? (order.delivery.method === "PICKUP" ? COLLECTING : SHIPPING)[
+        order.shipping
+      ]
     : STATUS[order.status];
   const count = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   return (
@@ -179,10 +181,12 @@ function Order({ order }: { order: shopperOrder }) {
 }
 
 function OrderDetail({ order }: { order: shopperOrder }) {
-  const address = order.pickup
-    ? { ...order.pickup.address, name: order.pickup.name, region: undefined }
-    : order.shippingAddress;
-  const method = order.pickup ? m.common_pickup : m.account_order_shipping;
+  const { delivery } = order;
+  const collected = delivery.method === "PICKUP";
+  const address = collected
+    ? { ...delivery.address, name: delivery.name, region: undefined }
+    : delivery.address;
+  const method = collected ? m.common_pickup : m.account_order_shipping;
   const locale = useLocale();
   return (
     <div className="grid gap-9 pt-2 pb-9">
@@ -279,9 +283,9 @@ function OrderDetail({ order }: { order: shopperOrder }) {
                   address.country,
                 )}
               </address>
-              {order.pickup?.instructions ? (
+              {collected && delivery.instructions ? (
                 <p className="text-mute mt-2 text-sm wrap-anywhere whitespace-pre-line">
-                  {order.pickup.instructions}
+                  {delivery.instructions}
                 </p>
               ) : null}
             </div>
@@ -293,7 +297,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
             <dd>
               {order.shippingAmount
                 ? formatPrice(order.shippingAmount, order.currency)
-                : (order.pickup
+                : (collected
                     ? m.common_pickup_free
                     : m.account_order_shipping_free)()}
             </dd>
@@ -317,23 +321,22 @@ function OrderDetail({ order }: { order: shopperOrder }) {
 }
 
 function Steps({ order }: { order: shopperOrder }) {
+  const collected = order.delivery.method === "PICKUP";
   const progress = PROGRESS.filter(
-    (step) => !(order.pickup && step === "SHIPPED"),
+    (step) => !(collected && step === "SHIPPED"),
   );
   const reached = order.shipping ? progress.indexOf(order.shipping) : -1;
   const steps = [
     { label: m.account_step_paid, date: order.paidAt, done: reached >= 0 },
-    ...(order.pickup ? PICKUP_STEPS : PARCEL_STEPS).map(
-      ([key, label], index) => {
-        const done = index < reached;
-        const dates = order.fulfillments.flatMap((parcel) => parcel[key] ?? []);
-        return {
-          label,
-          date: done ? latest(dates) : null,
-          done,
-        };
-      },
-    ),
+    ...(collected ? PICKUP_STEPS : PARCEL_STEPS).map(([key, label], index) => {
+      const done = index < reached;
+      const dates = order.fulfillments.flatMap((parcel) => parcel[key] ?? []);
+      return {
+        label,
+        date: done ? latest(dates) : null,
+        done,
+      };
+    }),
   ];
   return (
     <ol className="text-label grid uppercase md:auto-cols-fr md:grid-flow-col">

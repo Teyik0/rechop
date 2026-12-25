@@ -54,7 +54,7 @@ const parcelEmail = (
   { delivery, fulfillments }: Pick<Order, "delivery" | "fulfillments">,
   index: number,
 ) => {
-  if (delivery === "PICKUP") {
+  if (delivery.method === "PICKUP") {
     return "that it is ready";
   }
   return fulfillments.length > 1
@@ -119,13 +119,13 @@ export const isOverdue = (date: Date | string | null) =>
   date !== null && Date.now() - new Date(date).getTime() > STUCK_AFTER;
 
 export function ParcelState({
-  delivery,
+  method,
   status,
 }: {
-  delivery: OrderModel.DeliveryMethod;
+  method: OrderModel.DeliveryMethod;
   status: OrderModel.FulfillmentStatus;
 }) {
-  const names = delivery === "PICKUP" ? COLLECTED : SHIPPING;
+  const names = method === "PICKUP" ? COLLECTED : SHIPPING;
   return (
     <span className="text-muted-foreground inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
       <span aria-hidden className={`size-1.5 rounded-full ${DOT[status]}`} />
@@ -144,13 +144,13 @@ export function ShippingState({
   }
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
-      <ParcelState delivery={delivery} status={shipping} />
+      <ParcelState method={delivery.method} status={shipping} />
       {fulfillments.length > 1 ? (
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
           {fulfillments.length} parcels
         </span>
       ) : null}
-      {delivery === "PICKUP" && shipping === "PENDING" ? (
+      {delivery.method === "PICKUP" && shipping === "PENDING" ? (
         <span className="text-muted-foreground text-xs whitespace-nowrap">
           Pickup
         </span>

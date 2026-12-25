@@ -23,18 +23,22 @@ function PickupPlace({
   );
 }
 
-export function DeliveredTo({ order }: { order: OrderModel.orderResult }) {
-  return order.pickup ? (
-    <PickupPlace name={customerName(order.customer)} pickup={order.pickup} />
+export function DeliveredTo({
+  order: { customer, delivery },
+}: {
+  order: OrderModel.orderResult;
+}) {
+  return delivery.method === "PICKUP" ? (
+    <PickupPlace name={customerName(customer)} pickup={delivery} />
   ) : (
-    <ShippingAddress address={order.shippingAddress} />
+    <ShippingAddress address={delivery.address} />
   );
 }
 
 function ShippingAddress({
   address,
 }: {
-  address: OrderModel.orderResult["shippingAddress"];
+  address: OrderModel.deliveryAddress | null;
 }) {
   return address ? (
     <address className="leading-relaxed not-italic">

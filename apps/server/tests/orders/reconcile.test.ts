@@ -8,12 +8,12 @@ import { testDb } from "../setup";
 import {
   createShopper,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   LOCALE,
   mockStripe,
   sessionOf,
-  shippingAddress,
   stockOf,
 } from "../utils/helper";
 
@@ -32,7 +32,7 @@ describe("Expired checkout reconciliation", () => {
     const { order } = await createShopper(testDb);
     const { data } = await order({
       items: [{ variantId, quantity: 1 }],
-      shippingAddress,
+      delivery,
     });
     expectDefined(data);
     return data.order;
@@ -72,7 +72,7 @@ describe("Expired checkout reconciliation", () => {
       .where(eq(orderTable.id, expired.id));
     stripe.statuses.set(await sessionOf(testDb, expired.id), "expired");
     const settle = async (passes: number): Promise<string | undefined> => {
-      const { data } = await pay.post({ shippingAddress }, query);
+      const { data } = await pay.post({ delivery }, query);
       const order = await testDb.db.query.order.findFirst({
         where: { id: expired.id },
       });

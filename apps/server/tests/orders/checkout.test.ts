@@ -35,6 +35,7 @@ import {
   createTestProducts,
   createTestStock,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   expireOrder,
@@ -50,7 +51,6 @@ import {
   seenByStaff,
   sessionEvent,
   sessionOf,
-  shippingAddress,
   stockOf as helperStockOf,
 } from "../utils/helper";
 import { recordPurges } from "../utils/storefront";
@@ -80,7 +80,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     items: { variantId: string; quantity: number }[],
   ) => {
     const { order } = await createShopper(testDb);
-    return await order({ items, shippingAddress });
+    return await order({ items, delivery });
   };
 
   const checkoutTogether = async (
@@ -97,7 +97,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     );
     return () =>
       Promise.all(
-        buyers.map(({ checkout: pay }) => pay.post({ shippingAddress }, query)),
+        buyers.map(({ checkout: pay }) => pay.post({ delivery }, query)),
       );
   };
 
@@ -175,7 +175,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const buy = ({ order }: typeof back) =>
       order({
         items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
       });
     const statusOf = async (orderId: string) =>
@@ -217,7 +217,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const buy = ({ order }: typeof back, quantity = 1) =>
       order({
         items: [{ variantId: variant.id, quantity }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
       });
     const short = { error: { value: { code: "INSUFFICIENT_STOCK" } } };
@@ -390,7 +390,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     ]);
     const { data } = await shopper.order({
       items: [{ variantId: variant.id, quantity: 2 }],
-      shippingAddress,
+      delivery,
     });
     expectDefined(data);
     const { order } = data;
@@ -398,7 +398,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       status: "PENDING",
       shipping: null,
       fulfillments: [{ status: "PENDING", items: [{ quantity: 2 }] }],
-      shippingAddress,
+      delivery,
       items: [
         {
           variantId: variant.id,
@@ -416,7 +416,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       .select({ city: sql<string>`${orderTable.shippingAddress} ->> 'city'` })
       .from(orderTable)
       .where(eq(orderTable.id, order.id));
-    expect(row?.city).toBe(shippingAddress.city);
+    expect(row?.city).toBe(delivery.address.city);
   });
 
   test("keeps the variant label it was sold under when its attribute values change later", async () => {

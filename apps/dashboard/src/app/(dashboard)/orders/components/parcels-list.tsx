@@ -178,7 +178,7 @@ function OrderParcels({
   if (!parcels.length) {
     return null;
   }
-  const waiting = step === "PREPARED" && order.delivery === "PICKUP";
+  const waiting = step === "PREPARED" && order.delivery.method === "PICKUP";
   const late = step !== "SHIPPED" && !waiting && isOverdue(order.paidAt);
 
   return (
@@ -230,7 +230,7 @@ function OrderParcels({
                 ) : null}
                 {several && !locationId ? (
                   <ParcelState
-                    delivery={order.delivery}
+                    method={order.delivery.method}
                     status={parcel.status}
                   />
                 ) : null}

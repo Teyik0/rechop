@@ -25,7 +25,7 @@ import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
 const { PUBLIC_ORIGIN_HEADER } = await import("@rechop/server/client");
-const { shippingAddress, shopperAt } = await import("../utils/helper");
+const { delivery, shopperAt } = await import("../utils/helper");
 
 const RIVALS = [0, 1] as const;
 type Rival = (typeof RIVALS)[number];
@@ -90,10 +90,7 @@ const rivalHost = (o: Options) =>
     async act(app, a) {
       if (a.op === "checkout") {
         const { checkout } = app.rivals[a.by];
-        const { error, status } = await checkout.post(
-          { shippingAddress },
-          query,
-        );
+        const { error, status } = await checkout.post({ delivery }, query);
         return { op: a.op, by: a.by, status, code: codeOf(error) };
       }
       const { by, id } = a.order;

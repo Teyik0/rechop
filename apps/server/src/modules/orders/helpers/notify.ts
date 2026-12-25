@@ -47,7 +47,10 @@ const readDue = (organizationId: string, due: SQL | undefined) =>
         sender && {
           order,
           sender,
-          hours: order.pickup && (await readHours(tx, order.pickup.locationId)),
+          hours:
+            order.delivery.method === "PICKUP"
+              ? await readHours(tx, order.delivery.locationId)
+              : null,
         }
       );
     },
@@ -96,9 +99,10 @@ export async function notifyParcel(
       return true;
     }
     const { hours, order, sender } = due;
-    const sent = order.pickup
-      ? await sendReady(order, fulfillmentId, sender, hours)
-      : await sendShipped(order, fulfillmentId, sender);
+    const sent =
+      order.delivery.method === "PICKUP"
+        ? await sendReady(order, fulfillmentId, sender, hours)
+        : await sendShipped(order, fulfillmentId, sender);
     if (!sent) {
       return false;
     }

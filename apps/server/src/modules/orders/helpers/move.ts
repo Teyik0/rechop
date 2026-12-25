@@ -112,7 +112,7 @@ export async function moveParcel(
   if (order.status !== "PAID") {
     return new OrderNotPaid();
   }
-  if (order.delivery === "PICKUP") {
+  if (order.delivery.method === "PICKUP") {
     return new PickupNotMovable();
   }
   if (parcel.status !== "PENDING" && parcel.status !== "PREPARED") {

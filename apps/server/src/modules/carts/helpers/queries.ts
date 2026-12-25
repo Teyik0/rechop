@@ -60,6 +60,13 @@ export interface CartKey {
 
 export type CartQuery = CartModel.cartQuery & Pick<Destination, "near">;
 
+type Priced<Query> = Query extends CartQuery ? Omit<Query, "locale"> : never;
+
+export const destinationOf = (to: Priced<CartQuery>): Destination =>
+  to.delivery === "PICKUP"
+    ? { near: to.near, pickupLocationId: to.locationId }
+    : { country: to.country, near: to.near };
+
 export interface Shopper {
   organizationId: string;
   storeId: string;
@@ -321,6 +328,7 @@ async function readDelivery(
     : usual;
   return {
     pickups,
+    pickup: chosen ?? null,
     read: chosen ? atLocation(read, stock, chosen.id) : read,
     refused:
       pickupLocationId && !chosen
@@ -344,7 +352,7 @@ export async function priceItems(
     pricing,
     applied,
   );
-  const { pickups, read, refused } = await readDelivery(
+  const { pickup, pickups, read, refused } = await readDelivery(
     tx,
     items,
     offers,
@@ -423,7 +431,7 @@ export async function priceItems(
     shipping: pricing.rate,
     shippingAmount: totals.shippingAmount,
     pickupLocations: pickups,
-    pickupLocationId: read.pickupLocationId ?? null,
+    pickup,
     totalAmount: totals.totalAmount,
     blockedBy: items.length
       ? (reasonOf(refused) ??

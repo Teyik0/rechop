@@ -31,7 +31,7 @@ export const blocker = (cart: Cart) => {
   if (cart.lines.some(({ issue }) => issue)) {
     return m.cart_blocked_issues();
   }
-  if (!(cart.shipping || cart.pickupLocationId)) {
+  if (!(cart.shipping || cart.pickup)) {
     return m.cart_blocked_shipping();
   }
   if (cart.discount?.problem && !codeOutranked(cart)) {
@@ -175,9 +175,6 @@ export function Summary({
   );
 }
 
-export const pickedPlace = ({ pickupLocationId, pickupLocations }: Cart) =>
-  pickupLocations.find(({ id }) => id === pickupLocationId);
-
 function Collected({ cart }: { cart: Cart }) {
   const places = cart.pickupLocations.filter(({ available }) => available);
   return cart.shipping && places.length ? (
@@ -190,7 +187,7 @@ function Collected({ cart }: { cart: Cart }) {
 }
 
 export function Totals({ cart }: { cart: Cart }) {
-  const place = pickedPlace(cart);
+  const { pickup: place } = cart;
   return (
     <dl className="border-soft/18 grid grid-cols-[1fr_auto] gap-y-2.5 border-t pt-5 text-[15px] tabular-nums">
       <dt>{m.cart_subtotal()}</dt>
@@ -233,13 +230,8 @@ export function Totals({ cart }: { cart: Cart }) {
   );
 }
 
-function shippingText({
-  currency,
-  pickupLocationId,
-  shipping,
-  shippingAmount,
-}: Cart) {
-  if (pickupLocationId) {
+function shippingText({ currency, pickup, shipping, shippingAmount }: Cart) {
+  if (pickup) {
     return m.common_pickup_free();
   }
   if (!shipping) {

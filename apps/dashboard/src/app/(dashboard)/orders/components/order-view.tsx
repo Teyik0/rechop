@@ -139,7 +139,7 @@ export function OrderView({ initial }: { initial: Order }) {
           {next.includes("REFUNDED") && keptOf(order) ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${customerName(order.customer)}. ${order.delivery === "PICKUP" ? "If the order is not picked up yet, its items go back on sale." : "Parcels not shipped yet are cancelled and their items go back on sale."} This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${customerName(order.customer)}. ${order.delivery.method === "PICKUP" ? "If the order is not picked up yet, its items go back on sale." : "Parcels not shipped yet are cancelled and their items go back on sale."} This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
@@ -210,7 +210,7 @@ export function OrderView({ initial }: { initial: Order }) {
           <Card size="sm">
             <CardHeader>
               <CardTitle>
-                {order.delivery === "PICKUP"
+                {order.delivery.method === "PICKUP"
                   ? "Collected By Customer"
                   : "Ship To"}
               </CardTitle>
@@ -313,7 +313,7 @@ type ActiveParcel = Order["fulfillments"][number] & {
 };
 
 const stepsOf = (order: Order): Step[] => {
-  const parcelSteps = PARCEL_STEPS[order.delivery];
+  const parcelSteps = PARCEL_STEPS[order.delivery.method];
   if (order.status === "PENDING") {
     return [
       { name: "Awaiting Payment", at: order.createdAt, state: "current" },
@@ -513,7 +513,7 @@ function Items({ order }: { order: Order }) {
         ]
       : []),
     [
-      order.delivery === "PICKUP" ? "Pickup" : "Shipping",
+      order.delivery.method === "PICKUP" ? "Pickup" : "Shipping",
       formatPrice(order.shippingAmount, order.currency),
     ],
     ["Tax", formatPrice(order.taxAmount, order.currency)],

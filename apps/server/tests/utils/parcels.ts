@@ -15,6 +15,7 @@ import {
   createSessionCookie,
   createShopper,
   createTestVariant,
+  delivery,
   expectDefined,
   file,
   FR_SHIPPING,
@@ -22,7 +23,6 @@ import {
   named,
   payOrder,
   randomLowerString,
-  shippingAddress,
   translated,
 } from "./helper";
 import { hours, pickup, place as address } from "./pickup-place";
@@ -89,7 +89,7 @@ export const openShop = async () => {
   ) => {
     const { data, error } = await customer.order({
       items,
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(error).toBeNull();
@@ -218,7 +218,7 @@ export const openPickup = async (places: ("far" | "near")[] = ["near"]) => {
   ) => {
     const { data, error } = await shop.customer.order({
       items,
-      pickupLocationId: at.id,
+      delivery: { method: "PICKUP", locationId: at.id },
     });
     expect(error).toBeNull();
     expectDefined(data);

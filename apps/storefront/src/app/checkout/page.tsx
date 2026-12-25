@@ -55,11 +55,12 @@ export const route = defineRoute("/checkout/")
         orders: { status: last.error.status },
       });
     }
+    const shipped = last.data?.[0]?.delivery;
     return {
       cart: cart.data,
       countries: countriesOf(store),
       name: session.data?.user.name,
-      saved: last.data?.[0]?.shippingAddress ?? null,
+      saved: shipped?.method === "HOME" ? shipped.address : null,
       storeId: store.id,
     };
   })

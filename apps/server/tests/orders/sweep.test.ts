@@ -496,12 +496,12 @@ describe("Order sweep", () => {
       const session = await sessionOf(testDb, order.id);
       expect((await back(shop.store.id, session)).data).toEqual({
         status: "PENDING",
-        delivery: "HOME",
+        deliveryMethod: "HOME",
       });
       stripe.unreadable.add(session);
       expect((await back(shop.store.id, session)).data).toEqual({
         status: "PENDING",
-        delivery: "HOME",
+        deliveryMethod: "HOME",
       });
       stripe.unreadable.delete(session);
       stripe.statuses.set(session, "complete");
@@ -526,8 +526,8 @@ describe("Order sweep", () => {
       mail.resolve();
       slow.delete(order.customer.email);
       expect(twice.map(({ data }) => data)).toEqual([
-        { status: "PAID", delivery: "HOME" },
-        { status: "PAID", delivery: "HOME" },
+        { status: "PAID", deliveryMethod: "HOME" },
+        { status: "PAID", deliveryMethod: "HOME" },
       ]);
       await payOrder(order);
       expect(confirmationsOf(order.id)).toHaveLength(1);

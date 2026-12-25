@@ -1,7 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type {
   checkoutBody,
-  orderResult,
+  deliveryAddress,
 } from "@rechop/server/modules/orders/model";
 import { shippingAddress } from "@rechop/server/modules/orders/model";
 import {
@@ -83,10 +83,10 @@ export function AddressForm({
   name?: string;
   onCountry: (country: country) => void;
   onOrder: (
-    delivery: Pick<checkoutBody, "addressConfirmed" | "shippingAddress">,
+    sent: Pick<checkoutBody, "addressConfirmed" | "delivery">,
   ) => Promise<string | undefined>;
   pricing: boolean;
-  saved: orderResult["shippingAddress"];
+  saved: deliveryAddress | null;
 }) {
   const [doubtful, setDoubtful] = useState<string>();
   const uiLocale = getLocale();
@@ -113,12 +113,15 @@ export function AddressForm({
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
       const refused = await onOrder({
-        shippingAddress: {
-          ...address,
-          postalCode: withPostalCode ? typedCode : "",
-          ...(line2 ? { line2 } : {}),
-          ...(withRegion && region ? { region } : {}),
-          country: shipped,
+        delivery: {
+          method: "HOME",
+          address: {
+            ...address,
+            postalCode: withPostalCode ? typedCode : "",
+            ...(line2 ? { line2 } : {}),
+            ...(withRegion && region ? { region } : {}),
+            country: shipped,
+          },
         },
         ...(doubtful === typed && { addressConfirmed: true }),
       });

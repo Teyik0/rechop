@@ -27,7 +27,7 @@ const reachedAt = (
   }
   if (deliveredAt) {
     return [
-      delivery === "PICKUP" ? "Picked up" : "Delivered",
+      delivery.method === "PICKUP" ? "Picked up" : "Delivered",
       deliveredAt,
     ] as const;
   }
@@ -99,10 +99,10 @@ export function ParcelBody({
             onAdvance={(step, done) => onAdvance(parcel.id, step, done)}
             parcel={parcel}
             pending={pending}
-            pickup={order.delivery === "PICKUP"}
+            pickup={order.delivery.method === "PICKUP"}
           />
           {locations.length > 1 &&
-          order.delivery === "HOME" &&
+          order.delivery.method === "HOME" &&
           MOVABLE.includes(parcel.status) ? (
             <MoveParcel
               disabled={pending}

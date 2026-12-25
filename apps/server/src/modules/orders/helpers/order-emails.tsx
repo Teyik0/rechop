@@ -79,6 +79,7 @@ export async function sendConfirmed(
   order: OrderModel.orderResult,
   from: Sender,
 ) {
+  const { delivery } = order;
   const brand = brandOf(order, from);
   return await send(order, brand, `order-confirmed/${order.id}`, {
     subject: confirmedSubject({ brand, order: order.number }),
@@ -96,12 +97,11 @@ export async function sendConfirmed(
         items={order.items}
         order={order.number}
         pickup={
-          order.pickup && {
-            place: placeOf(order.pickup),
-            readyHours: order.pickup.readyHours,
-          }
+          delivery.method === "PICKUP"
+            ? { place: placeOf(delivery), readyHours: delivery.readyHours }
+            : null
         }
-        shippingAddress={order.shippingAddress}
+        shippingAddress={delivery.method === "HOME" ? delivery.address : null}
       />
     ),
   });
@@ -138,17 +138,18 @@ export async function sendReady(
   from: Sender,
   hours: Awaited<ReturnType<typeof readHours>> | null,
 ) {
-  const parcel = order.fulfillments.find(({ id }) => id === fulfillmentId);
-  if (!(parcel && order.pickup)) {
+  const { delivery, fulfillments } = order;
+  const parcel = fulfillments.find(({ id }) => id === fulfillmentId);
+  if (!parcel || delivery.method === "HOME") {
     return false;
   }
   const ready = {
     brand: brandOf(order, from),
     hours,
-    instructions: order.pickup.instructions,
+    instructions: delivery.instructions,
     items: parcel.items,
     order: order.number,
-    place: placeOf(order.pickup),
+    place: placeOf(delivery),
   };
   return await send(order, ready.brand, `order-ready/${fulfillmentId}`, {
     subject: readySubject(ready),

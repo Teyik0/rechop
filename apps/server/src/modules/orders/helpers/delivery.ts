@@ -10,13 +10,6 @@ import { AddressNotFound, AddressUnconfirmed } from "../errors";
 import type * as OrderModel from "../model";
 import type { Holder } from "./holds";
 
-export type Delivery =
-  | {
-      pickupLocationId?: undefined;
-      shippingAddress: OrderModel.shippingAddress;
-    }
-  | { pickupLocationId: string; shippingAddress?: undefined };
-
 async function lastAddress(tx: Tx, held: Holder) {
   const [order] = await lastShippedTo(tx, held);
   const address = order?.shippingAddress;
@@ -24,36 +17,31 @@ async function lastAddress(tx: Tx, held: Holder) {
   return address && country && { ...address, country };
 }
 
-export async function deliveryOf(
+export async function lastDelivery(
   tx: Tx,
   held: Holder,
-  {
-    pickupLocationId,
-    shippingAddress,
-  }: Pick<OrderModel.checkoutBody, "pickupLocationId" | "shippingAddress">,
-): Promise<Delivery | undefined> {
-  if (pickupLocationId) {
-    return { pickupLocationId };
-  }
-  const address = shippingAddress ?? (await lastAddress(tx, held));
-  return address ? { shippingAddress: address } : undefined;
+): Promise<OrderModel.deliveryChoice | undefined> {
+  const address = await lastAddress(tx, held);
+  return address ? { method: "HOME", address } : undefined;
 }
 
 export const deliveryRefusal = (
   tx: Tx,
   storeId: string,
-  { pickupLocationId, shippingAddress }: Delivery,
+  to: OrderModel.deliveryChoice,
 ) =>
-  shippingAddress
-    ? countryRefusal(tx, storeId, shippingAddress)
-    : pickupRefusal(tx, storeId, pickupLocationId);
+  to.method === "HOME"
+    ? countryRefusal(tx, storeId, to.address)
+    : pickupRefusal(tx, storeId, to.locationId);
 
 export async function addressRefusal(
-  { shippingAddress }: Delivery,
+  to: OrderModel.deliveryChoice,
   confirmed = false,
 ) {
-  const verdict =
-    shippingAddress && (await addressValidation.check(shippingAddress));
+  if (to.method === "PICKUP") {
+    return;
+  }
+  const verdict = await addressValidation.check(to.address);
   if (verdict === "FIX") {
     return new AddressNotFound();
   }
@@ -62,15 +50,15 @@ export async function addressRefusal(
     : undefined;
 }
 
-export const destinationOf = ({
-  pickupLocationId,
-  shippingAddress,
-}: Delivery) => ({ country: shippingAddress?.country, pickupLocationId });
+export const destinationOf = (to: OrderModel.deliveryChoice) =>
+  to.method === "HOME"
+    ? { country: to.address.country }
+    : { pickupLocationId: to.locationId };
 
 export async function lockDelivery(
   tx: Tx,
   storeId: string,
-  to: Delivery,
+  to: OrderModel.deliveryChoice,
   also: string[],
 ) {
   const pricing = await shippedPricing(tx, storeId, destinationOf(to), true);
@@ -81,25 +69,23 @@ export async function lockDelivery(
     tx,
     pricing.stockPoolId,
     also,
-    to.pickupLocationId ? "share" : "key share",
+    to.method === "PICKUP" ? "share" : "key share",
   );
-  if (to.shippingAddress) {
-    const { shippingAddress } = to;
+  if (to.method === "HOME") {
     return {
       pricing,
       pool,
       first: pool[0],
-      sent: { delivery: "HOME" as const, shippingAddress },
+      sent: { delivery: to.method, shippingAddress: to.address },
     };
   }
-  const { pickupLocationId } = to;
-  const pickup = await pickupAt(tx, pricing.stockPoolId, pickupLocationId);
+  const pickup = await pickupAt(tx, pricing.stockPoolId, to.locationId);
   return pickup instanceof Error
     ? pickup
     : {
         pricing,
         pool,
-        first: pickupLocationId,
-        sent: { delivery: "PICKUP" as const, pickup },
+        first: to.locationId,
+        sent: { delivery: to.method, pickup },
       };
 }

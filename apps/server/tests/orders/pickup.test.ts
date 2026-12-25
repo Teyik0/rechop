@@ -11,6 +11,7 @@ import { sentEmails } from "../utils/auth-services";
 import {
   createSessionCookie,
   createShopper,
+  delivery,
   expectDefined,
   expectNoDrift,
   LOCALE,
@@ -19,7 +20,6 @@ import {
   named,
   randomLowerString,
   runBlocked,
-  shippingAddress,
 } from "../utils/helper";
 import {
   advance,
@@ -56,6 +56,16 @@ beforeAll(async () => {
 afterAll(async () => {
   stripe.restore();
   await expectNoDrift(testDb);
+});
+
+const collectAt = ({ id }: { id: string }) => ({
+  method: "PICKUP" as const,
+  locationId: id,
+});
+
+const collectedAt = ({ id }: { id: string }) => ({
+  delivery: "PICKUP" as const,
+  locationId: id,
 });
 
 describe.concurrent("Pickup at a location", () => {
@@ -103,16 +113,16 @@ describe.concurrent("Pickup at a location", () => {
   test("a cart collected ships for free and is checked against the stock of its location only", async () => {
     const shop = await openPickup(["near", "far"]);
     const pepper = await shop.stockAt({ near: 1, far: 4 }, 900);
-    const cartOf = (pickupLocationId?: string) =>
-      shop.customer.cart.get({ query: { ...query, pickupLocationId } });
+    const cartOf = (at: { id: string }) =>
+      shop.customer.cart.get({ query: { ...query, ...collectedAt(at) } });
     await shop.customer.cart.patch(
       { items: { add: [{ variantId: pepper.id, quantity: 3 }] } },
       { query },
     );
 
-    const { data: shipped } = await cartOf();
+    const { data: shipped } = await shop.customer.cart.get({ query });
     expect(shipped).toMatchObject({
-      pickupLocationId: null,
+      pickup: null,
       shippingAmount: 500,
       totalAmount: 3200,
       blockedBy: null,
@@ -121,23 +131,23 @@ describe.concurrent("Pickup at a location", () => {
         { id: shop.far.id, available: true },
       ],
     });
-    const { data: far } = await cartOf(shop.far.id);
+    const { data: far } = await cartOf(shop.far);
     expect(far).toMatchObject({
-      pickupLocationId: shop.far.id,
+      pickup: { id: shop.far.id, available: true },
       shipping: { country: "FR", amount: 500 },
       shippingAmount: 0,
       totalAmount: 2700,
       blockedBy: null,
     });
-    const { data: near } = await cartOf(shop.near.id);
+    const { data: near } = await cartOf(shop.near);
     expect(near).toMatchObject({
-      pickupLocationId: shop.near.id,
+      pickup: { id: shop.near.id, available: false },
       lines: [{ issue: "INSUFFICIENT_STOCK", available: 1 }],
       blockedBy: expect.stringContaining("Insufficient stock"),
     });
 
     const refused = await shop.customer.checkout.post(
-      { pickupLocationId: shop.near.id },
+      { delivery: collectAt(shop.near) },
       { query },
     );
     expect(refused.error).toMatchObject({
@@ -160,26 +170,73 @@ describe.concurrent("Pickup at a location", () => {
     for (const { id } of [shop.far, other.near, { id: Bun.randomUUIDv7() }]) {
       // biome-ignore lint/performance/noAwaitInLoops: one cart
       const { data } = await shop.customer.cart.get({
-        query: { ...query, pickupLocationId: id },
+        query: { ...query, ...collectedAt({ id }) },
       });
       expect(data).toMatchObject({
-        pickupLocationId: null,
+        pickup: null,
         blockedBy: expect.stringContaining("cannot collect"),
       });
       const { error } = await shop.customer.checkout.post(
-        { pickupLocationId: id },
+        { delivery: collectAt({ id }) },
         { query },
       );
       expect(error).toMatchObject({
         status: 422,
-        value: { code: "PICKUP_NOT_OFFERED", field: "pickupLocationId" },
+        value: { code: "PICKUP_NOT_OFFERED", field: "delivery.locationId" },
       });
     }
-    const both = await shop.customer.checkout.post(
-      { pickupLocationId: shop.near.id, shippingAddress },
-      { query },
-    );
-    expect(both.error?.status).toBe(422);
+  });
+
+  test("a delivery is one method with what it needs: anything else is refused, naming the field", async () => {
+    const shop = await openPickup();
+    const { address } = delivery;
+    const locationId = shop.near.id;
+    const checkout = async (sent: object) => {
+      const { error } = await shop.customer.checkout.post(
+        { delivery: sent as typeof delivery },
+        { query },
+      );
+      expectDefined(error);
+      return [error.status, (error.value as { property?: string }).property];
+    };
+    expect(
+      await Promise.all(
+        [
+          { method: "PICKUP" },
+          { method: "PICKUP", locationId: "near" },
+          { method: "PICKUP", locationId, address },
+          { method: "HOME", locationId, address },
+          { method: "HOME", address: { ...address, postalCode: "750" } },
+          { method: "MAIL", address },
+        ].map(checkout),
+      ),
+    ).toEqual([
+      [422, "/delivery/locationId"],
+      [422, "/delivery/locationId"],
+      [422, "/delivery/address"],
+      [422, "/delivery/locationId"],
+      [422, "/delivery/address"],
+      [422, "/delivery/method"],
+    ]);
+
+    const priced = async (sent: object) => {
+      const { status } = await shop.customer.cart.get({
+        query: { ...query, ...sent },
+      });
+      return status;
+    };
+    expect(
+      await Promise.all(
+        [
+          { delivery: "HOME" },
+          { delivery: "HOME", country: "FR" },
+          { delivery: "PICKUP", locationId },
+          { delivery: "PICKUP" },
+          { delivery: "PICKUP", locationId, country: "FR" },
+          { locationId },
+        ].map(priced),
+      ),
+    ).toEqual([200, 200, 200, 422, 422, 422]);
   });
 
   test("an order to collect is one parcel at its location, ready then collected, never shipped nor moved", async () => {
@@ -190,11 +247,10 @@ describe.concurrent("Pickup at a location", () => {
       shop.far,
     );
     expect(order).toMatchObject({
-      delivery: "PICKUP",
-      shippingAddress: null,
       shippingAmount: 0,
       totalAmount: 1800,
-      pickup: {
+      delivery: {
+        method: "PICKUP",
         locationId: shop.far.id,
         name: shop.far.name,
         address: place,
@@ -265,8 +321,11 @@ describe.concurrent("Pickup at a location", () => {
     const { data } = await shop.customer.orders.get({ query: {} });
     expect(data).toMatchObject([
       {
-        delivery: "PICKUP",
-        pickup: { name: shop.near.name, instructions: pickup.instructions },
+        delivery: {
+          method: "PICKUP",
+          name: shop.near.name,
+          instructions: pickup.instructions,
+        },
         fulfillments: [{ status: "PENDING" }],
       },
     ]);
@@ -286,7 +345,7 @@ describe.concurrent("Pickup at a location", () => {
     expect(error).toBeNull();
     const parcel = parcelAt(order, shop.near);
     const { data } = await advance(order, parcel.id, { status: "PREPARED" });
-    expect(data?.pickup).toEqual(order.pickup);
+    expect(data?.delivery).toEqual(order.delivery);
     expect(emailsOf("order-ready", parcel.id)).toHaveLength(1);
     const collected = await advance(order, parcel.id, { status: "DELIVERED" });
     expect(collected.error).toBeNull();
@@ -297,7 +356,7 @@ describe.concurrent("Pickup at a location", () => {
     const pepper = await shop.stockAt({ near: 5 });
     const items = [{ variantId: pepper.id, quantity: 1 }];
     const first = await shop.collectPaid(items);
-    expect(first.shippingAddress).toBeNull();
+    expect(first.delivery.method).toBe("PICKUP");
     const without = await shop.customer.order({ items });
     expect(without.error).toMatchObject({
       status: 422,
@@ -306,15 +365,11 @@ describe.concurrent("Pickup at a location", () => {
     await shop.place(items);
     await shop.collectPaid(items);
     const again = await shop.customer.order({ items });
-    expect(again.data?.order).toMatchObject({
-      delivery: "HOME",
-      shippingAddress,
-      pickup: null,
-    });
+    expect(again.data?.order.delivery).toEqual(delivery);
     const { data: collected } = await shop.customer.orders.get({
       query: { delivery: "PICKUP" },
     });
-    expect(collected?.map(({ delivery }) => delivery)).toEqual([
+    expect(collected?.map((order) => order.delivery.method)).toEqual([
       "PICKUP",
       "PICKUP",
     ]);
@@ -326,7 +381,7 @@ describe.concurrent("Pickup at a location", () => {
     const items = [{ variantId: pepper.id, quantity: 2 }];
     const first = await shop.collect(items);
     const { data: cart } = await shop.customer.cart.get({
-      query: { ...query, pickupLocationId: shop.near.id },
+      query: { ...query, ...collectedAt(shop.near) },
     });
     expect(cart).toMatchObject({
       blockedBy: null,
@@ -382,12 +437,12 @@ describe.concurrent("Pickup at a location", () => {
     );
     expect(cart).toMatchObject({
       shipping: null,
-      pickupLocationId: shop.near.id,
+      pickup: { id: shop.near.id },
       totalAmount: 900,
       blockedBy: null,
     });
     const { data } = await shop.customer.checkout.post(
-      { pickupLocationId: shop.near.id },
+      { delivery: collectAt(shop.near) },
       { query },
     );
     expect(data?.order.totalAmount).toBe(900);
@@ -458,7 +513,7 @@ describe.concurrent("Pickup under concurrency", () => {
     ).shopAt(originOf(`${shop.store.handle}.example.com`), shop.store.id);
     const body = {
       items: [{ variantId: pepper.id, quantity: 1 }],
-      pickupLocationId: shop.near.id,
+      delivery: collectAt(shop.near),
     };
     const results = await Promise.all([
       shop.customer.order(body),
@@ -490,7 +545,7 @@ describe.concurrent("Pickup under concurrency", () => {
           .where(eq(locationTable.id, shop.near.id)),
       () =>
         shop.customer.checkout.post(
-          { pickupLocationId: shop.near.id },
+          { delivery: collectAt(shop.near) },
           { query },
         ),
       () => Promise.resolve(),
@@ -524,13 +579,13 @@ describe.concurrent("Pickup under concurrency", () => {
           .for("no key update"),
       () =>
         shop.customer.checkout.post(
-          { pickupLocationId: shop.near.id },
+          { delivery: collectAt(shop.near) },
           { query },
         ),
       (tx) => tx.update(locationTable).set({ name }).where(here),
     );
     expect(error).toBeNull();
-    expect(data?.order.pickup?.name).toBe(name);
+    expect(data?.order.delivery).toMatchObject({ method: "PICKUP", name });
   });
 
   test("a free shipping code neither refuses a pickup nor is used by it", async () => {
@@ -557,9 +612,8 @@ describe.concurrent("Pickup under concurrency", () => {
       discount: { code, problem: null },
       totalAmount: 900,
     });
-    const pickupLocationId = shop.near.id;
     const { data: collected } = await shop.customer.cart.get({
-      query: { ...query, pickupLocationId },
+      query: { ...query, ...collectedAt(shop.near) },
     });
     expect(collected).toMatchObject({
       blockedBy: null,
@@ -567,7 +621,7 @@ describe.concurrent("Pickup under concurrency", () => {
       totalAmount: 900,
     });
     const { data: placed, error } = await shop.customer.checkout.post(
-      { pickupLocationId },
+      { delivery: collectAt(shop.near) },
       { query },
     );
     expect(error).toBeNull();

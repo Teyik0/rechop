@@ -25,7 +25,7 @@ import {
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const STOCK = 5;
 const NOT_READY = "PAYMENTS_NOT_READY";
@@ -65,7 +65,7 @@ const openShop = async () => {
   const held = await Promise.all(
     buyers
       .slice(0, 2)
-      .map(({ checkout }) => checkout.post({ shippingAddress }, query)),
+      .map(({ checkout }) => checkout.post({ delivery }, query)),
   );
   assert(
     held.every(({ data }) => data),
@@ -79,7 +79,7 @@ type App = Awaited<ReturnType<typeof openShop>>;
 const checkoutOf = async (app: App, a: Act & { op: "checkout" }) => {
   const buyer = app.buyers[a.buyer];
   assert(buyer, "buyer-known", `${a.buyer}`);
-  const buy = () => buyer.checkout.post({ shippingAddress }, query);
+  const buy = () => buyer.checkout.post({ delivery }, query);
   return a.cut
     ? await whileClosing(a.cut, "afterExpire", buy, () =>
         disconnectAccount(app.account),

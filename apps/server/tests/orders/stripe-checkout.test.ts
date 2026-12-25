@@ -10,6 +10,7 @@ import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createSetupProduct,
+  delivery,
   expectDefined,
   expectNoDrift,
   file,
@@ -112,13 +113,7 @@ describe("Stripe Checkout", () => {
       // Validation should pass (checkout flow uses inline Stripe checkout)
       const { status } = await shopper.order({
         items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress: {
-          name: "Test User",
-          line1: "123 Test Street",
-          city: "Test City",
-          postalCode: "12345",
-          country: "FR",
-        },
+        delivery,
       });
 
       // Should pass validation with Stripe (no polarProductId requirement)
@@ -156,13 +151,7 @@ describe("Stripe Checkout", () => {
       // Checkout should create a Stripe session
       const { data, status } = await shopper.order({
         items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress: {
-          name: "Test User",
-          line1: "123 Test Street",
-          city: "Test City",
-          postalCode: "12345",
-          country: "FR",
-        },
+        delivery,
       });
 
       expect(status).toBe(201);

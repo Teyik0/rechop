@@ -139,8 +139,11 @@ const toOrder = ({
   buyerEmail,
   buyerName,
   customerId,
+  delivery,
   fulfillments,
   items,
+  pickup,
+  shippingAddress,
   ...order
 }: Awaited<ReturnType<typeof readRows>>[number]) => {
   const contents = contentsOf(
@@ -152,6 +155,9 @@ const toOrder = ({
   return {
     ...order,
     customer: { id: customerId, name: buyerName, email: buyerEmail },
+    delivery: pickup
+      ? { method: "PICKUP" as const, ...pickup }
+      : { method: "HOME" as const, address: shippingAddress },
     fulfillments: fulfillments.map((parcel) => ({
       ...parcel,
       items: contents(parcel.id),

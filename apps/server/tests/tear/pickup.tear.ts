@@ -19,7 +19,7 @@ import { payWebhook, seenOrder } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 type Act =
   | { op: "collect"; at: string; buyer: number }
@@ -37,9 +37,9 @@ type Reply = Act & Outcome & { placed: string | null };
 
 const viewOf = (order: OrderModel.orderResult) => ({
   ...seenOrder(order),
-  delivery: order.delivery,
-  address: order.shippingAddress !== null,
-  at: order.pickup?.locationId ?? null,
+  delivery: order.delivery.method,
+  address: order.delivery.method === "HOME" && order.delivery.address !== null,
+  at: order.delivery.method === "PICKUP" ? order.delivery.locationId : null,
   shipping: order.shippingAmount,
   parcels: order.fulfillments.map((parcel) => ({
     id: parcel.id,
@@ -96,7 +96,8 @@ const shopHost = host<App, Act, Reply, Snap>({
       assert(buyer, "buyer-known", `${a.buyer}`);
       const { data, error, status } = await buyer.order({
         items: [{ variantId: app.item.variantId, quantity: 1 }],
-        ...(a.op === "ship" ? { shippingAddress } : { pickupLocationId: a.at }),
+        delivery:
+          a.op === "ship" ? delivery : { method: "PICKUP", locationId: a.at },
       });
       const placed = data && "order" in data ? data.order.id : null;
       return { ...a, status, code: codeOf(error), placed };

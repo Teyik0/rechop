@@ -11,6 +11,7 @@ import {
   createShopper,
   createTestStock,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   file,
@@ -21,7 +22,6 @@ import {
   randomLowerString,
   sentSlots,
   sessionEvent,
-  shippingAddress,
   stockOf,
   translated,
 } from "../utils/helper";
@@ -87,7 +87,7 @@ describe.concurrent("Checkout of a pack", () => {
     const shopper = await createShopper(testDb);
     const { data, error } = await shopper.order({
       items,
-      shippingAddress,
+      delivery,
       locale: LOCALE,
       discountCode,
     });

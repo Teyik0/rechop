@@ -134,7 +134,7 @@ export class PickupNeedsPlace extends HTTPError.id(
 export class PickupNotOffered extends unresolved("PICKUP_NOT_OFFERED") {
   constructor(locationId: string) {
     super(
-      "pickupLocationId",
+      "delivery.locationId",
       `Customers of this store cannot collect their order at ${locationId}: pick one of the pickupLocations of the cart.`,
       { ids: [locationId] },
     );

@@ -11,7 +11,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
 import { ShippingAddressRequired } from "../orders/errors";
-import { deliveryOf } from "../orders/helpers/delivery";
+import { lastDelivery } from "../orders/helpers/delivery";
 import { checkoutStart, replaceable } from "../orders/helpers/holds";
 import type * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
@@ -22,6 +22,7 @@ import { lockChoices, reviewChoices } from "./helpers/choices";
 import { changesLines, editLines, patchedItems } from "./helpers/patch";
 import type { CartQuery, Shopper } from "./helpers/queries";
 import {
+  destinationOf,
   liveVariants,
   lockCart,
   ofCart,
@@ -39,9 +40,7 @@ export const cartService = {
     storeId,
     userId,
     locale,
-    country,
-    near,
-    pickupLocationId,
+    ...to
   }: CartQuery & Shopper) {
     return await withTenant(
       organizationId,
@@ -50,7 +49,7 @@ export const cartService = {
           tx,
           { storeId, customerId: await customerOf(tx, userId) },
           locale,
-          { country, near, pickupLocationId },
+          destinationOf(to),
         ),
       SNAPSHOT,
     );
@@ -61,19 +60,13 @@ export const cartService = {
     storeId,
     items,
     locale,
-    country,
-    near,
-    pickupLocationId,
+    ...to
   }: CartModel.itemsBody &
     CartQuery & { organizationId: string; storeId: string }) {
     return await withTenant(
       organizationId,
       async (tx) => {
-        const pricing = await shippedPricing(tx, storeId, {
-          country,
-          near,
-          pickupLocationId,
-        });
+        const pricing = await shippedPricing(tx, storeId, destinationOf(to));
         if (pricing instanceof Error) {
           return pricing;
         }
@@ -107,9 +100,7 @@ export const cartService = {
     items,
     discountCode,
     locale,
-    country,
-    near,
-    pickupLocationId,
+    ...to
   }: CartModel.patchBody &
     CartQuery &
     Shopper & {
@@ -135,11 +126,12 @@ export const cartService = {
           customerId !== undefined &&
           (await readCode(tx, { storeId, customerId })) !== undefined;
         if (!(customerId && (opens || clears))) {
-          return await readPricedCart(tx, { storeId, customerId }, locale, {
-            country,
-            near,
-            pickupLocationId,
-          });
+          return await readPricedCart(
+            tx,
+            { storeId, customerId },
+            locale,
+            destinationOf(to),
+          );
         }
         const cart = { storeId, customerId };
         const patched = await patchedItems(tx, cart, items, locale);
@@ -177,11 +169,7 @@ export const cartService = {
             .set({ discountCodeId: discount?.code?.codeId ?? null })
             .where(ofCart(cartTable, cart));
         }
-        return await readPricedCart(tx, cart, locale, {
-          country,
-          near,
-          pickupLocationId,
-        });
+        return await readPricedCart(tx, cart, locale, destinationOf(to));
       }),
     );
   },
@@ -192,9 +180,7 @@ export const cartService = {
     userId,
     items,
     locale,
-    country,
-    near,
-    pickupLocationId,
+    ...to
   }: CartModel.itemsBody & CartQuery & Shopper) {
     const merged = await catchConstraints(
       [CartFull],
@@ -249,11 +235,12 @@ export const cartService = {
             set: { cart: { storeId, customerId }, combine: "max", lines: kept },
           });
         }
-        const priced = await readPricedCart(tx, cart, locale, {
-          country,
-          near,
-          pickupLocationId,
-        });
+        const priced = await readPricedCart(
+          tx,
+          cart,
+          locale,
+          destinationOf(to),
+        );
         if (priced instanceof Error) {
           return priced;
         }
@@ -268,9 +255,7 @@ export const cartService = {
       storeId,
       userId,
       locale,
-      country,
-      near,
-      pickupLocationId,
+      ...to,
     });
     return cart instanceof Error ? cart : { cart, skipped: merged.skipped };
   },
@@ -279,8 +264,7 @@ export const cartService = {
     organizationId,
     storeId,
     userId,
-    shippingAddress,
-    pickupLocationId,
+    delivery: sent,
     ...order
   }: OrderModel.checkoutBody &
     Shopper & {
@@ -300,10 +284,7 @@ export const cartService = {
           buyer,
           items: await readItems(tx, cart),
           discountCode: await readCode(tx, cart),
-          delivery: await deliveryOf(tx, cart, {
-            shippingAddress,
-            pickupLocationId,
-          }),
+          delivery: sent ?? (await lastDelivery(tx, cart)),
           start: await checkoutStart(tx, cart),
         };
       },

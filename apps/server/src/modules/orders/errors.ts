@@ -115,7 +115,7 @@ export class ShippingAddressRequired extends HTTPError.id(
   "Unprocessable Content",
 ) {
   override readonly detail =
-    "This store never shipped to this customer: send a shippingAddress, or a pickupLocationId to collect the order";
+    "This store never shipped to this customer: send a delivery, with the address to ship to or the location where they collect the order";
 }
 
 export class AddressNotFound extends HTTPError.id(

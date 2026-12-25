@@ -63,18 +63,25 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
-export const cartQuery = t.ObjectClosed({
-  locale: localeCode,
-  country: t.Optional(country),
-  pickupLocationId: t.Optional(
-    t.String({
+export const cartQuery = t.Union([
+  t.ObjectClosed({
+    locale: localeCode,
+    delivery: t.Optional(t.Literal("HOME")),
+    country: t.Optional(country),
+  }),
+  t.ObjectClosed({
+    locale: localeCode,
+    delivery: t.Literal("PICKUP", {
+      description: "Price the cart as collected at locationId, for free.",
+    }),
+    locationId: t.String({
       format: "uuid",
       pattern: UUID_PATTERN,
       description:
-        "Price the cart as collected at this location, one of its pickupLocations, instead of shipped.",
+        "One of the pickupLocations of the cart. Only with delivery PICKUP, which needs it.",
     }),
-  ),
-});
+  }),
+]);
 export type cartQuery = UnwrapSchema<typeof cartQuery>;
 
 export const itemsBody = t.ObjectClosed({ items: checkoutItems });
@@ -120,6 +127,16 @@ export const promotion = t.ObjectClosed(
       "A promotion the cart reaches: applied, almost (missingQuantity more items or missingAmount more cents of eligible items unlock it), unavailable (its gift is out of stock for now) or outranked (another promotion gives more and they do not stack). A promotion whose gift this store does not sell is left out.",
   },
 );
+
+const pickupLocation = t.ObjectClosed({
+  ...t.Omit(publicLocation, ["pickup", "address"]).properties,
+  address,
+  ...pickup.properties,
+  available: t.Boolean({
+    description:
+      "false when this location lacks the stock of the whole cart: it cannot be collected there.",
+  }),
+});
 
 export const cart = t.ObjectClosed({
   lines: t.ArrayUnbounded(
@@ -189,28 +206,14 @@ export const cart = t.ObjectClosed({
       "The country the cart is priced for and its rate before any free shipping; null when the store does not ship there. Without a country in the request: the one of the customer's last order, then the one they connect from, then the cheapest.",
   }),
   shippingAmount: t.Integer(),
-  pickupLocations: t.ArrayUnbounded(
-    t.ObjectClosed({
-      ...t.Omit(publicLocation, ["pickup", "address"]).properties,
-      address,
-      ...pickup.properties,
-      available: t.Boolean({
-        description:
-          "false when this location lacks the stock of the whole cart: it cannot be collected there.",
-      }),
-    }),
-    {
-      description:
-        "Where the customer can collect the cart for free instead of having it shipped; empty when the store offers no pickup.",
-    },
-  ),
-  pickupLocationId: t.Nullable(
-    t.String({
-      format: "uuid",
-      description:
-        "The location the cart is priced and its stock checked for, with no shipping; null when it ships. Set without being asked for when the store ships nowhere.",
-    }),
-  ),
+  pickupLocations: t.ArrayUnbounded(pickupLocation, {
+    description:
+      "Where the customer can collect the cart for free instead of having it shipped; empty when the store offers no pickup.",
+  }),
+  pickup: t.Nullable(pickupLocation, {
+    description:
+      "The one of pickupLocations the cart is priced and its stock checked for, with no shipping; null when it ships. Set without being asked for when the store ships nowhere.",
+  }),
   totalAmount: t.Integer(),
   blockedBy: t.Nullable(t.String()),
 });
