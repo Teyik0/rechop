@@ -29,11 +29,26 @@ const mark = async (id: string, handled: boolean) => {
   return data;
 };
 
-const notesOf = (order: Order, { items, refundBy }: withdrawalResult) =>
+const linesOf = (order: Order, { items }: withdrawalResult) =>
+  items.flatMap(({ orderItemId, quantity }) =>
+    order.items.flatMap((line) =>
+      line.id === orderItemId ? [{ ...line, withdrawn: quantity }] : [],
+    ),
+  );
+
+const paidFor = (lines: ReturnType<typeof linesOf>) =>
+  lines.reduce(
+    (total, { discountAmount, quantity, totalPrice, withdrawn }) =>
+      total +
+      Math.round(((totalPrice - discountAmount) * withdrawn) / quantity),
+    0,
+  );
+
+const notesOf = (order: Order, withdrawal: withdrawalResult) =>
   [
-    `Refund by ${formatShopDay(refundBy)}, 14 days after you received it.`,
-    items
-      ? "Only some items: refund them from the payment in your Stripe Dashboard, then mark it as handled."
+    `Refund by ${formatShopDay(withdrawal.refundBy)}, 14 days after you received it.`,
+    withdrawal.items.length
+      ? `The customer paid ${formatPrice(paidFor(linesOf(order, withdrawal)), order.currency)} for these items, discounts taken off: refund it from the payment in your Stripe Dashboard, then mark it as handled.`
       : `Refund pays back what is left, ${formatPrice(keptOf(order), order.currency)}${order.shippingAmount ? `, shipping included (${formatPrice(order.shippingAmount, order.currency)}): a withdrawal from the whole order gives it back too.` : "."}`,
     hasLeft(order) &&
       "The goods already left, at least in part. Unless you offered to collect the goods, you can wait until they are back or the customer proves they sent them, whichever comes first.",
@@ -72,17 +87,28 @@ export function OrderWithdrawals({
       </CardHeader>
       <CardContent className="flex flex-col divide-y">
         {order.withdrawals.map((withdrawal) => {
-          const { email, handledAt, id, items, name, open, receivedAt } =
-            withdrawal;
+          const { email, handledAt, id, name, open, receivedAt } = withdrawal;
+          const lines = linesOf(order, withdrawal);
           return (
             <section
               className="flex flex-wrap items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
               key={id}
             >
               <div className="flex max-w-[70ch] min-w-0 flex-col gap-2">
-                <p className="wrap-anywhere whitespace-pre-line">
-                  {items ? `“${items}”` : "The whole order"}
-                </p>
+                {lines.length ? (
+                  <ul className="flex flex-col gap-1 wrap-anywhere">
+                    {lines.map(
+                      ({ id: line, productName, variantName, withdrawn }) => (
+                        <li key={line}>
+                          {withdrawn} × {productName}
+                          {variantName ? ` · ${variantName}` : ""}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                ) : (
+                  <p>The whole order</p>
+                )}
                 <p className="text-muted-foreground text-xs">
                   {name} · {email} ·{" "}
                   <time

@@ -7,7 +7,7 @@ import type { languageCode } from "../locales/model";
 import { notifyWithdrawn } from "../orders/helpers/notify";
 import { receiptUnsent } from "../orders/helpers/unsent";
 import type { uuidGuard } from "../shared";
-import { WithdrawalNotFound, WithdrawalOrderNotFound } from "./errors";
+import { WithdrawalNotFound } from "./errors";
 import { limitSender } from "./helpers/limit";
 import { recordWithdrawal, shownWithdrawal } from "./helpers/queries";
 import type * as WithdrawalModel from "./model";
@@ -31,8 +31,8 @@ export const withdrawalService = {
     const recorded = await withTenant(organizationId, (tx) =>
       recordWithdrawal(tx, { ...withdrawal, email }),
     );
-    if (!recorded) {
-      return new WithdrawalOrderNotFound();
+    if (recorded instanceof Error) {
+      return recorded;
     }
     const { held, id, receiptEmailAt, receivedAt } = recorded;
     if (receiptEmailAt) {

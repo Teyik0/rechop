@@ -1,16 +1,18 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { shopperOrder } from "@rechop/server/modules/orders/model";
 import type { declared } from "@rechop/server/modules/withdrawals/model";
 import { declareBody } from "@rechop/server/modules/withdrawals/model";
 import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { useLocale } from "@teyik0/furin";
+import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { FormField, SubmitButton, useAppForm } from "../../../components/form";
 import { api } from "../../../lib/api";
 import { formatDate, formatMoment } from "../../../lib/format";
-import { field as input, ghost } from "../../../lib/styles";
+import { field as input, ghost, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
@@ -28,13 +30,20 @@ const formSchema = (locale: Locale) =>
         error: m.withdrawal_order_error({}, { locale }),
       }),
       email: { ...email, error: m.withdrawal_email_error({}, { locale }) },
-      items: { ...items, error: m.withdrawal_items_error({}, { locale }) },
+      items: t.Array(items.items),
     }),
   );
 
+type Picked = NonNullable<declareBody["items"]>;
+
+type Line = Pick<
+  shopperOrder["items"][number],
+  "id" | "productName" | "quantity" | "variantName"
+>;
+
 interface Sent extends declared {
   email: string;
-  items: string;
+  items: string[];
   name: string;
   orderNumber: number;
 }
@@ -42,9 +51,17 @@ interface Sent extends declared {
 interface Prefilled {
   customer: { email: string; name: string };
   order?: string;
-  orders: Pick<shopperOrder, "createdAt" | "number" | "withdrawnAt">[];
+  orders: (Pick<shopperOrder, "createdAt" | "number" | "withdrawnAt"> & {
+    items: Line[];
+  })[];
   storeId: string;
 }
+
+const linesOf = (orders: Prefilled["orders"], orderNumber: string) =>
+  orders.find(({ number }) => String(number) === orderNumber)?.items ?? [];
+
+const nameOf = ({ productName, variantName }: Line) =>
+  variantName ? `${productName} · ${variantName}` : productName;
 
 const FAILURE: Partial<Record<string, () => string>> = {
   WITHDRAWAL_LIMIT_REACHED: m.withdrawal_limited,
@@ -84,30 +101,42 @@ function WithdrawalForm({
   const uiLocale = getLocale();
   const schema = useMemo(() => formSchema(uiLocale), [uiLocale]);
   const orderId = useId();
-  const itemsId = useId();
   const form = useAppForm({
     defaultValues: {
       name: customer.name,
       orderNumber: order ?? "",
       email: customer.email,
-      items: "",
+      items: [] as Picked,
     },
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
+      const { items: picked, ...rest } = value;
       const typed = {
-        ...value,
+        ...rest,
         orderNumber: Number(value.orderNumber.replace("#", "")),
       };
       setFailure(undefined);
       const { data, error } = await api
         .stores({ storeId })
-        .withdrawals.post(typed, { query: { locale } });
+        .withdrawals.post(
+          { ...typed, items: picked.length ? picked : undefined },
+          { query: { locale } },
+        );
       if (error) {
         setFailure((FAILURE[error.value.code] ?? m.withdrawal_failed)());
         return;
       }
-      onSent({ ...typed, ...data });
+      const lines = linesOf(orders, value.orderNumber);
+      onSent({
+        ...typed,
+        ...data,
+        items: picked.flatMap(({ orderItemId, quantity }) =>
+          lines.flatMap((line) =>
+            line.id === orderItemId ? [`${quantity} × ${nameOf(line)}`] : [],
+          ),
+        ),
+      });
     },
   });
   return (
@@ -148,6 +177,7 @@ function WithdrawalForm({
                     onBlur={field.handleBlur}
                     onChange={({ target: { value } }) => {
                       setTyping(value === OTHER);
+                      form.setFieldValue("items", []);
                       field.handleChange(value === OTHER ? "" : value);
                     }}
                     value={typing ? OTHER : field.state.value}
@@ -192,34 +222,48 @@ function WithdrawalForm({
           />
         )}
       </form.AppField>
-      <form.AppField name="items">
-        {(field) => {
-          const { errors, isTouched, isValid } = field.state.meta;
-          const invalid = isTouched && !isValid;
-          return (
-            <FormField
-              errors={errors}
-              hint={m.withdrawal_items_hint()}
-              htmlFor={itemsId}
-              invalid={invalid}
-              label={m.withdrawal_items()}
-            >
-              <textarea
-                aria-describedby={`${itemsId}-notes`}
-                aria-invalid={invalid}
-                className={`${input} aria-invalid:border-ember focus-visible:border-ink h-auto w-full py-2.5 outline-none`}
-                id={itemsId}
-                name={field.name}
-                onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.target.value)}
-                placeholder={m.withdrawal_items_placeholder()}
-                rows={3}
-                value={field.state.value}
-              />
-            </FormField>
-          );
+      <form.Subscribe selector={({ values }) => values.orderNumber}>
+        {(number) => {
+          const lines = typing ? [] : linesOf(orders, number);
+          return lines.length ? (
+            <form.AppField name="items">
+              {(field) => (
+                <ItemsPicker
+                  lines={lines}
+                  onChange={field.handleChange}
+                  picked={field.state.value}
+                />
+              )}
+            </form.AppField>
+          ) : null;
         }}
-      </form.AppField>
+      </form.Subscribe>
+      {typing ? (
+        <div className="grid gap-1.5">
+          <p className="text-label uppercase">{m.withdrawal_items()}</p>
+          <p>{m.withdrawal_done_whole()}</p>
+          <p className="text-mute text-[13px]">
+            {customer.email ? (
+              m.withdrawal_items_write()
+            ) : (
+              <ParaglideMessage
+                inputs={{}}
+                markup={{
+                  a: ({ children }) => (
+                    <Link
+                      className="text-ink underline underline-offset-3"
+                      to="/sign-in?returnTo=/withdrawal"
+                    >
+                      {children}
+                    </Link>
+                  ),
+                }}
+                message={m.withdrawal_items_sign_in}
+              />
+            )}
+          </p>
+        </div>
+      ) : null}
       {failure ? (
         <p className="text-ember text-[13px]" role="alert">
           {failure}
@@ -227,6 +271,118 @@ function WithdrawalForm({
       ) : null}
       <SubmitButton>{m.withdrawal_confirm()}</SubmitButton>
     </form>
+  );
+}
+
+function ItemsPicker({
+  lines,
+  onChange,
+  picked,
+}: {
+  lines: Line[];
+  onChange: (picked: Picked) => void;
+  picked: Picked;
+}) {
+  const id = useId();
+  const select = useRef<HTMLSelectElement>(null);
+  const isPicked = (line: Line) =>
+    picked.some(({ orderItemId }) => orderItemId === line.id);
+  const left = lines.filter((line) => !isPicked(line));
+  const more = left.length
+    ? m.withdrawal_items_add()
+    : m.withdrawal_items_all();
+  return (
+    <div className="grid gap-3">
+      <FormField
+        errors={[]}
+        hint={m.withdrawal_items_hint()}
+        htmlFor={id}
+        invalid={false}
+        label={m.withdrawal_items()}
+      >
+        <select
+          aria-describedby={`${id}-notes`}
+          className={`${input} focus-visible:border-ink w-full outline-none`}
+          id={id}
+          onChange={({ target: { value } }) =>
+            onChange([
+              ...picked,
+              ...left.flatMap((line) =>
+                line.id === value
+                  ? [{ orderItemId: line.id, quantity: line.quantity }]
+                  : [],
+              ),
+            ])
+          }
+          ref={select}
+          value=""
+        >
+          <option value="">
+            {picked.length ? more : m.withdrawal_done_whole()}
+          </option>
+          {left.map((line) => (
+            <option key={line.id} value={line.id}>
+              {nameOf(line)}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      {picked.length ? (
+        <ul className="grid">
+          {lines.filter(isPicked).map((line) => (
+            <li
+              className="border-line flex items-center gap-4 border-t py-3 last:border-b"
+              key={line.id}
+            >
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                {nameOf(line)}
+              </span>
+              <select
+                aria-label={m.withdrawal_items_quantity({ item: nameOf(line) })}
+                className={`${input} focus-visible:border-ink outline-none`}
+                onChange={({ target: { value } }) =>
+                  onChange(
+                    picked.map((one) =>
+                      one.orderItemId === line.id
+                        ? { ...one, quantity: Number(value) }
+                        : one,
+                    ),
+                  )
+                }
+                value={
+                  picked.find(({ orderItemId }) => orderItemId === line.id)
+                    ?.quantity
+                }
+              >
+                {Array.from(
+                  { length: line.quantity },
+                  (_, index) => index + 1,
+                ).map((quantity) => (
+                  <option key={quantity} value={quantity}>
+                    {quantity}
+                  </option>
+                ))}
+              </select>
+              <button
+                aria-label={m.withdrawal_items_remove_one({
+                  item: nameOf(line),
+                })}
+                className={textLink}
+                onClick={() => {
+                  onChange(
+                    picked.filter(({ orderItemId }) => orderItemId !== line.id),
+                  );
+                  select.current?.focus();
+                }}
+                type="button"
+              >
+                {m.withdrawal_items_remove()}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 
@@ -243,7 +399,10 @@ function Done({ onAgain, sent }: { onAgain: () => void; sent: Sent }) {
     [m.withdrawal_name(), sent.name],
     [m.withdrawal_order(), String(sent.orderNumber)],
     [m.withdrawal_email(), sent.email],
-    [m.withdrawal_done_items(), sent.items.trim() || m.withdrawal_done_whole()],
+    [
+      m.withdrawal_done_items(),
+      sent.items.join("\n") || m.withdrawal_done_whole(),
+    ],
   ];
   return (
     <>

@@ -79,6 +79,7 @@ import {
   variantInventoryTable,
   verificationTable,
   verificationTokenTable,
+  withdrawalItemTable,
   withdrawalTable,
 } from "../drizzle/schema";
 import { setTenant } from "../src/lib/db/tenant";
@@ -1089,7 +1090,7 @@ function withdrawalsOf(
     items: (typeof orderItemTable.$inferInsert)[];
     order: typeof orderTable.$inferInsert & { createdAt: Date };
   }[],
-): (typeof withdrawalTable.$inferInsert)[] {
+) {
   const received = (order: { createdAt: Date }) =>
     new Date(Math.min(order.createdAt.getTime() + 5 * DAY, NOW - DAY / 4));
   return placed
@@ -1098,12 +1099,24 @@ function withdrawalsOf(
     .map(({ items, order }, index) => {
       const receivedAt = received(order);
       const late = NOW - receivedAt.getTime() > 20 * DAY;
+      const id = nextId();
+      const [line, ...others] = items.filter(({ parentId }) => !parentId);
       return {
-        id: nextId(),
+        id,
+        items:
+          line && others.length && index % 3 === 0
+            ? [
+                {
+                  withdrawalId: id,
+                  orderId: order.id,
+                  orderItemId: line.id,
+                  quantity: 1,
+                },
+              ]
+            : [],
         orderId: order.id,
         name: order.buyerName,
         email: order.buyerEmail,
-        items: index % 3 === 0 ? (items[0]?.productName ?? null) : null,
         locale: LOCALE,
         receivedAt,
         receiptEmailAt: receivedAt,
@@ -1280,8 +1293,13 @@ async function seedOrders(
       .insert(orderItemInventoryTable)
       .values(chunk.flatMap(({ stock }) => stock));
   });
-  await insertAll(withdrawalsOf(numbered), (chunk) =>
+  const withdrawn = withdrawalsOf(numbered);
+  await insertAll(withdrawn, (chunk) =>
     tx.insert(withdrawalTable).values(chunk),
+  );
+  await insertAll(
+    withdrawn.flatMap(({ items }) => items),
+    (chunk) => tx.insert(withdrawalItemTable).values(chunk),
   );
   if (numbered.length) {
     await tx.insert(storeOrderCounterTable).values({

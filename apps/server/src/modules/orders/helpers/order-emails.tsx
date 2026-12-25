@@ -14,7 +14,7 @@ import WithdrawalReceived, {
 import { sender } from "@rechop/server/lib/brand";
 import { deployment, env } from "@rechop/server/lib/env";
 import { log } from "evlog";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Resend } from "resend";
 
 import type { withdrawalTable } from "../../../../drizzle/schema";
@@ -155,7 +155,10 @@ export async function sendWithdrawn(
     name,
     orderNumber,
     receivedAt,
-  }: typeof withdrawalTable.$inferSelect & { orderNumber: number },
+  }: typeof withdrawalTable.$inferSelect & {
+    items: ComponentProps<typeof WithdrawalReceived>["items"];
+    orderNumber: number;
+  },
   from: Sender,
 ) {
   const brand = brandOf({ locale }, from);

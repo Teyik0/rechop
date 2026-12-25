@@ -96,7 +96,9 @@ export const exported = t.ObjectClosed({
             t.ObjectClosed({
               name: t.String(),
               email: t.String(),
-              items: t.Nullable(t.String()),
+              items: t.ArrayUnbounded(
+                t.ObjectClosed({ orderItemId: uuid, quantity: t.Integer() }),
+              ),
               receivedAt: t.Date(),
               handledAt: t.Nullable(t.Date()),
             }),

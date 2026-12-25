@@ -1,13 +1,14 @@
 import type { UnwrapSchema } from "elysia";
 
 import { BUYER_DATA } from "../mcp/constants";
-import { MAX_ORDER_NUMBER } from "../orders/constants";
+import { MAX_CHECKOUT_ITEMS, MAX_ORDER_NUMBER } from "../orders/constants";
 import { t, uuid } from "../shared";
-import {
-  MAX_WITHDRAWAL_ITEMS,
-  MAX_WITHDRAWAL_NAME,
-  REFUND_DAYS,
-} from "./constants";
+import { MAX_WITHDRAWAL_NAME, REFUND_DAYS } from "./constants";
+
+const withdrawnItem = t.ObjectClosed({
+  orderItemId: uuid,
+  quantity: t.Integer({ minimum: 1 }),
+});
 
 export const declareBody = t.ObjectClosed({
   name: t.String({
@@ -22,10 +23,11 @@ export const declareBody = t.ObjectClosed({
       "The one of the order, or of the account that placed it. The receipt is sent there.",
   }),
   items: t.Optional(
-    t.String({
-      maxLength: MAX_WITHDRAWAL_ITEMS,
+    t.Array(withdrawnItem, {
+      minItems: 1,
+      maxItems: MAX_CHECKOUT_ITEMS,
       description:
-        "What the customer withdraws from, in their words. Without it, the whole order.",
+        "The lines of the order the customer withdraws from. Without it, or with every line in full, the whole order.",
     }),
   ),
 });
@@ -49,12 +51,10 @@ export const withdrawalResult = t.ObjectClosed(
     orderId: uuid,
     name: t.String(),
     email: t.String(),
-    items: t.Nullable(
-      t.String({
-        description:
-          "What the customer withdraws from, in their words; null for the whole order.",
-      }),
-    ),
+    items: t.ArrayUnbounded(withdrawnItem, {
+      description:
+        "The lines of the order the customer withdraws from, with their quantity; empty for the whole order.",
+    }),
     receivedAt: t.Date(),
     refundBy: t.Date({
       description: `The end of the last day to refund, ${REFUND_DAYS} days after the withdrawal was received. For goods already sent, the merchant may wait until they are back or the customer proves they sent them, whichever comes first, unless the merchant offered to collect them. The refund of a whole order includes its shipping.`,
@@ -75,7 +75,7 @@ export const withdrawalResult = t.ObjectClosed(
   {
     ...BUYER_DATA,
     description:
-      "A customer withdrew from their purchase on the public form, without signing in. Its texts were typed by whoever filled in the form.",
+      "A customer withdrew from their purchase on the public form, without signing in. Its name was typed by whoever filled in the form.",
   },
 );
 export type withdrawalResult = UnwrapSchema<typeof withdrawalResult>;

@@ -35,6 +35,8 @@ import {
   createSessionCookie,
   createTestOrder,
   createTestUser,
+  createTestVariant,
+  delivery,
   expectDefined,
   LOCALE,
   mockStripe,
@@ -57,7 +59,12 @@ const { withdrawals } = treaty(withdrawalRouter, { headers });
 const anyEmail = () => `${randomLowerString(14)}@example.com`;
 
 const declare = async (
-  body: { email: string; items?: string; name?: string; orderNumber: number },
+  body: {
+    email: string;
+    items?: { orderItemId: string; quantity: number }[];
+    name?: string;
+    orderNumber: number;
+  },
   {
     locale = LOCALE,
     storeId = spiceWorldStoreId,
@@ -90,6 +97,42 @@ const paidOrder = async () => {
   const { cookie, email, userId } = await createSession(testDb, "customer");
   const order = await createTestOrder(testDb, userId, "PAID");
   return { cookie, email, order, userId };
+};
+
+const mixedOrder = async () => {
+  const { cookie, email, userId } = await createSession(testDb, "customer");
+  const shopper = await shopperAt(
+    { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+    spiceWorldStoreId,
+  );
+  const [pepper, salt] = await Promise.all([
+    createTestVariant(testDb, { stock: 5 }),
+    createTestVariant(testDb, { stock: 5 }),
+  ]);
+  const { data, error } = await shopper.order({
+    items: [
+      { variantId: pepper.id, quantity: 3 },
+      { variantId: salt.id, quantity: 1 },
+    ],
+    delivery,
+  });
+  expect(error).toBeNull();
+  expectDefined(data);
+  await payOrder(data.order);
+  const { items } = await read(data.order.id);
+  const lineOf = (variantId: string) => {
+    const line = items.find((one) => one.variantId === variantId);
+    expectDefined(line);
+    return line;
+  };
+  return {
+    cookie,
+    email,
+    order: data.order,
+    pepper: lineOf(pepper.id),
+    salt: lineOf(salt.id),
+    userId,
+  };
 };
 
 const merchantOrder = async () => {
@@ -151,7 +194,6 @@ describe.concurrent("Withdrawals", () => {
     const { email, order } = await paidOrder();
     const { data, error, status } = await declare({
       email: email.toUpperCase(),
-      items: "2 pots de cumin",
       orderNumber: order.number,
     });
     expect(error).toBeNull();
@@ -168,7 +210,7 @@ describe.concurrent("Withdrawals", () => {
       "heure de Paris",
       email,
       "Camille Durand",
-      "2 pots de cumin",
+      "toute la commande",
     ]) {
       expect(receipt.html).toContain(text);
     }
@@ -178,7 +220,7 @@ describe.concurrent("Withdrawals", () => {
     expect(withdrawal).toMatchObject({
       email,
       handledAt: null,
-      items: "2 pots de cumin",
+      items: [],
       name: "Camille Durand",
       notEmailed: false,
       open: true,
@@ -224,12 +266,77 @@ describe.concurrent("Withdrawals", () => {
     expect((await read(order.id)).withdrawals).toHaveLength(1);
   });
 
+  test("the customer chooses items and quantities of the order: the merchant and the receipt show them", async () => {
+    const { email, order, pepper, salt } = await mixedOrder();
+    const picked = [{ orderItemId: pepper.id, quantity: 2 }];
+    const { error } = await declare({
+      email,
+      items: picked,
+      orderNumber: order.number,
+    });
+    expect(error).toBeNull();
+    expect((await read(order.id)).withdrawals).toMatchObject([
+      { items: picked, open: true },
+    ]);
+    const { html } = await receiptTo(email);
+    expect(html).toContain(`2 × ${pepper.productName}`);
+    expect(html).not.toContain(salt.productName);
+    expect(html).not.toContain("toute la commande");
+  });
+
+  test("the same items in another order are one declaration, and every item in full is the whole order", async () => {
+    const { email, order, pepper, salt } = await mixedOrder();
+    const { number: orderNumber } = order;
+    const some = [
+      { orderItemId: pepper.id, quantity: 1 },
+      { orderItemId: salt.id, quantity: 1 },
+    ];
+    await declare({ email, items: some, orderNumber });
+    await declare({ email, items: some.toReversed(), orderNumber });
+    await declare({ email, orderNumber });
+    await declare({
+      email,
+      items: [
+        { orderItemId: salt.id, quantity: 1 },
+        { orderItemId: pepper.id, quantity: 3 },
+      ],
+      orderNumber,
+    });
+    const { withdrawals: recorded } = await read(order.id);
+    expect(recorded).toHaveLength(2);
+    expect(recorded[0]?.items).toHaveLength(2);
+    expect(recorded[0]?.items).toEqual(expect.arrayContaining(some));
+    expect(recorded[1]?.items).toEqual([]);
+  });
+
+  test("refuses items the order does not hold, or more than it holds: nothing is recorded", async () => {
+    const [{ email, order, pepper, salt }, other] = await Promise.all([
+      mixedOrder(),
+      mixedOrder(),
+    ]);
+    const valid = { orderItemId: salt.id, quantity: 1 };
+    const twice = { orderItemId: pepper.id, quantity: 2 };
+    const refused = await Promise.all(
+      [
+        [valid, { orderItemId: other.pepper.id, quantity: 1 }],
+        [valid, { orderItemId: pepper.id, quantity: 4 }],
+        [twice, twice],
+      ].map((items) => declare({ email, items, orderNumber: order.number })),
+    );
+    expect(refused.map(({ error }) => error)).toMatchObject(
+      [other.pepper.id, pepper.id, pepper.id].map((id) => ({
+        status: 422,
+        value: { code: "WITHDRAWAL_ITEM_NOT_FOUND", ids: [id] },
+      })),
+    );
+    expect(await rowsOf(email)).toEqual([]);
+  });
+
   test("the links typed in a declaration are broken in its receipt", async () => {
     const { email, order } = await paidOrder();
     await declare({
       email,
-      items: "https://spam.example/win\u202E now@spam.example",
-      name: "www.spam.example",
+      name: "https://spam.example/win\u202E now@spam.example",
       orderNumber: order.number,
     });
     const { html } = await receiptTo(email);
@@ -262,19 +369,20 @@ describe.concurrent("Withdrawals", () => {
     await waitFor(async () =>
       expect((await rowsOf(email))[0]?.receiptEmailAt).toBeInstanceOf(Date),
     );
-    const again = await declare({ ...same, items: " " });
+    const again = await declare({ ...same, name: " Camille Durand " });
     expect(again.data).toMatchObject({
       receipt: "SENT_BEFORE",
       receivedAt: first.data?.receivedAt,
     });
     expect(await rowsOf(email)).toHaveLength(1);
-    await declare({ ...same, items: "le cumin" });
+    await declare({ ...same, name: "C. Durand" });
     await waitFor(() =>
       Promise.resolve(expect(receiptsTo(email)).toHaveLength(2)),
     );
-    expect(
-      (await read(order.id)).withdrawals.map(({ items }) => items),
-    ).toEqual([null, "le cumin"]);
+    expect((await read(order.id)).withdrawals.map(({ name }) => name)).toEqual([
+      "Camille Durand",
+      "C. Durand",
+    ]);
   });
 
   test("writes the receipt in the language of the page", async () => {
@@ -467,15 +575,16 @@ describe.concurrent("Withdrawals", () => {
   });
 
   test("the account exports the withdrawals of its orders, and leaves them once deleted", async () => {
-    const { cookie, email, order, userId } = await paidOrder();
-    await declare({ email, items: "le cumin", orderNumber: order.number });
+    const { cookie, email, order, pepper, userId } = await mixedOrder();
+    const items = [{ orderItemId: pepper.id, quantity: 1 }];
+    await declare({ email, items, orderNumber: order.number });
     const { data } = await treaty(accountRouter, {
       headers: { cookie },
     }).account.export.get();
     expect(data?.merchants.flatMap((one) => one.orders)).toMatchObject([
       {
         number: order.number,
-        withdrawals: [{ email, handledAt: null, items: "le cumin" }],
+        withdrawals: [{ email, handledAt: null, items }],
       },
     ]);
     await testDb.db.delete(userTable).where(eq(userTable.id, userId));

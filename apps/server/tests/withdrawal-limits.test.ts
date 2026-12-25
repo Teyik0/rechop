@@ -28,7 +28,7 @@ const paidOrder = async () => {
 
 const declareFrom = async (
   ip: string,
-  typed: { email: string; items?: string; orderNumber: number },
+  typed: { email: string; name?: string; orderNumber: number },
 ) =>
   await treaty(withdrawalRouter, {
     headers: { [SHOPPER_IP_HEADER]: ip, [PROXY_SECRET_HEADER]: PROXY_SECRET },
@@ -56,7 +56,7 @@ describe.concurrent("Withdrawal limits", () => {
     const { email } = typed;
     const answers = await Promise.all(
       Array.from({ length: 7 }, (_, index) =>
-        declareFrom(anyIp(), { ...typed, items: `${index + 1} pots` }),
+        declareFrom(anyIp(), { ...typed, name: `Camille ${index + 1}` }),
       ),
     );
     expect(answers.map(({ status }) => status)).toEqual(

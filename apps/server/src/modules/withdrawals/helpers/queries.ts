@@ -1,11 +1,23 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, eq, gt, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   customerTable,
+  orderItemTable,
   orderTable,
   userTable,
+  withdrawalItemTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
@@ -13,6 +25,7 @@ import { everPaid, keptAmount } from "../../orders/helpers/sales";
 import { receiptHeld, receiptMissing } from "../../orders/helpers/unsent";
 import { SHOP_TIME_ZONE } from "../../orders/model";
 import { REFUND_DAYS } from "../constants";
+import { WithdrawalItemNotFound, WithdrawalOrderNotFound } from "../errors";
 import type * as WithdrawalModel from "../model";
 
 const settledOrder = (withdrawal: typeof withdrawalTable) =>
@@ -35,6 +48,12 @@ export const shownWithdrawal = {
     open: (withdrawal: typeof withdrawalTable) =>
       sql<boolean>`(${withdrawal.handledAt} is null and ${notExists(settledOrder(withdrawal))})`,
     notEmailed: receiptMissing,
+  },
+  with: {
+    items: {
+      columns: { orderItemId: true as const, quantity: true as const },
+      orderBy: { orderItemId: "asc" as const },
+    },
   },
 };
 
@@ -81,44 +100,83 @@ const paidOrderOf = (
 
 const UNSHOWN = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu;
 
-const cleaned = (text: string) =>
-  text
-    .split("\n")
-    .map((line) => line.replace(UNSHOWN, " ").trimEnd())
-    .join("\n")
-    .trim();
+type Items = NonNullable<WithdrawalModel.declareBody["items"]>;
+
+const pickItems = async (tx: Tx, orderId: string, items: Items) => {
+  const lines = await tx
+    .select({ id: orderItemTable.id, quantity: orderItemTable.quantity })
+    .from(orderItemTable)
+    .where(
+      and(eq(orderItemTable.orderId, orderId), isNull(orderItemTable.parentId)),
+    )
+    .orderBy(asc(orderItemTable.id));
+  const wanted = new Map<string, number>();
+  for (const { orderItemId, quantity } of items) {
+    wanted.set(orderItemId, (wanted.get(orderItemId) ?? 0) + quantity);
+  }
+  const ordered = new Map(lines.map(({ id, quantity }) => [id, quantity]));
+  const unknown = [...wanted].flatMap(([id, quantity]) =>
+    quantity > (ordered.get(id) ?? 0) ? [id] : [],
+  );
+  if (unknown.length) {
+    return new WithdrawalItemNotFound(unknown);
+  }
+  return lines.every(({ id, quantity }) => wanted.get(id) === quantity)
+    ? []
+    : lines.flatMap(({ id }) => {
+        const quantity = wanted.get(id);
+        return quantity ? [{ orderItemId: id, quantity }] : [];
+      });
+};
 
 export async function recordWithdrawal(
   tx: Tx,
   {
+    email,
+    items: asked = [],
     locale,
     orderNumber,
     storeId,
     ...typed
   }: WithdrawalModel.declareBody & { locale: languageCode; storeId: string },
 ) {
-  const { email } = typed;
   const [order] = await paidOrderOf(tx, { email, orderNumber, storeId }).for(
     "no key update",
   );
   if (!order) {
-    return;
+    return new WithdrawalOrderNotFound();
+  }
+  const orderId = order.id;
+  const items = asked.length ? await pickItems(tx, orderId, asked) : [];
+  if (items instanceof Error) {
+    return items;
   }
   const name = typed.name.replace(UNSHOWN, " ").trim();
-  const items = cleaned(typed.items ?? "") || null;
-  const id = Bun.randomUUIDv5(JSON.stringify([email, name, items]), order.id);
+  const id = Bun.randomUUIDv5(
+    JSON.stringify([
+      email,
+      name,
+      items.map(({ orderItemId, quantity }) => [orderItemId, quantity]),
+    ]),
+    orderId,
+  );
   await tx
     .insert(withdrawalTable)
     .values({
       id,
-      orderId: order.id,
+      orderId,
       name,
       email,
-      items,
       locale,
       receivedAt: sql`clock_timestamp()`,
     })
     .onConflictDoNothing();
+  if (items.length) {
+    await tx
+      .insert(withdrawalItemTable)
+      .values(items.map((item) => ({ ...item, orderId, withdrawalId: id })))
+      .onConflictDoNothing();
+  }
   const [recorded] = await tx
     .select({
       held: receiptHeld,
@@ -128,5 +186,5 @@ export async function recordWithdrawal(
     })
     .from(withdrawalTable)
     .where(eq(withdrawalTable.id, id));
-  return recorded;
+  return recorded as NonNullable<typeof recorded>;
 }

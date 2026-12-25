@@ -1,13 +1,15 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
   fulfillmentTable,
+  orderItemTable,
   orderTable,
   storeTable,
+  withdrawalItemTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
 import { readHours } from "../../locations/helpers/pickup";
@@ -153,8 +155,25 @@ export async function notifyWithdrawn(
           .from(withdrawalTable)
           .innerJoin(orderTable, eq(orderTable.id, withdrawalTable.orderId))
           .where(and(own, unsent));
-        const from = withdrawal && (await senderOf(tx, withdrawal.storeId));
-        return from && { from, withdrawal };
+        if (!withdrawal) {
+          return;
+        }
+        const items = await tx
+          .select({
+            orderItemId: withdrawalItemTable.orderItemId,
+            productName: orderItemTable.productName,
+            variantName: orderItemTable.variantName,
+            quantity: withdrawalItemTable.quantity,
+          })
+          .from(withdrawalItemTable)
+          .innerJoin(
+            orderItemTable,
+            eq(orderItemTable.id, withdrawalItemTable.orderItemId),
+          )
+          .where(eq(withdrawalItemTable.withdrawalId, id))
+          .orderBy(asc(orderItemTable.id));
+        const from = await senderOf(tx, withdrawal.storeId);
+        return from && { from, withdrawal: { ...withdrawal, items } };
       },
       SNAPSHOT,
     );

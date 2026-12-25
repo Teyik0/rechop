@@ -7,7 +7,12 @@ import { Layout, paragraph, title } from "./_components/layout";
 interface WithdrawalReceivedProps {
   brand: Brand;
   email: string;
-  items: string | null;
+  items: {
+    orderItemId: string;
+    productName: string;
+    quantity: number;
+    variantName: string | null;
+  }[];
   name: string;
   order: number;
   receivedAt: Date;
@@ -76,7 +81,15 @@ function WithdrawalReceived({
     [texts.order, `#${order}`],
     [texts.email, email],
     [texts.name, unlinked(name)],
-    [texts.items, items ? unlinked(items) : texts.whole],
+    [
+      texts.items,
+      items
+        .map(
+          ({ productName, quantity, variantName }) =>
+            `${quantity} × ${productName}${variantName ? ` · ${variantName}` : ""}`,
+        )
+        .join("\n") || texts.whole,
+    ],
   ];
   return (
     <Layout brand={brand} preview={withdrawnSubject({ brand, order })}>
@@ -103,7 +116,14 @@ WithdrawalReceived.PreviewProps = {
     name: "Spice World",
   },
   email: "camille@example.com",
-  items: "2 × Poivre de Kampot, 100 g",
+  items: [
+    {
+      orderItemId: "1",
+      productName: "Poivre de Kampot",
+      quantity: 2,
+      variantName: "100 g",
+    },
+  ],
   name: "Camille Durand",
   order: 1001,
   receivedAt: new Date("2026-12-24T09:30:12Z"),

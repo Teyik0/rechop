@@ -50,8 +50,14 @@ export const route = defineRoute("/withdrawal/")
       },
       orders: (orders?.data ?? [])
         .filter(({ withdrawable }) => withdrawable)
-        .map(({ createdAt, number, withdrawnAt }) => ({
+        .map(({ createdAt, items, number, withdrawnAt }) => ({
           createdAt,
+          items: items.map(({ id, productName, quantity, variantName }) => ({
+            id,
+            productName,
+            quantity,
+            variantName,
+          })),
           number,
           withdrawnAt,
         })),
