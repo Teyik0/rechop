@@ -1,15 +1,23 @@
 import type * as PlatformModel from "@rechop/server/modules/platform/model";
 import { Badge } from "@rechop/ui/components/badge";
+import { Link } from "@teyik0/furin/link";
 import { ShieldCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ACCOUNT_STATUS } from "../../(dashboard)/settings/constants";
-import { ROLES } from "../../(dashboard)/settings/team/constants";
+import { roleLabel } from "../../(dashboard)/settings/team/constants";
 import { Panel } from "../../../components/panel";
+import { ROW_LINK } from "../../../components/row-link";
 import { UserAvatar } from "../../../components/user-avatar";
 import { formatAgo, formatCount, formatDate } from "../../../lib/format";
 
-function Fact({ children, term }: { children: ReactNode; term: string }) {
+export function Fact({
+  children,
+  term,
+}: {
+  children: ReactNode;
+  term: string;
+}) {
   return (
     <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-sm">
       <dt className="text-muted-foreground">{term}</dt>
@@ -52,13 +60,22 @@ export const Team = ({
 }: Pick<PlatformModel.merchantSheet, "members">) => (
   <Panel title="Team">
     <ul className="divide-y">
-      {members.map(({ email, id, name, role, twoFactorEnabled }) => (
-        <li className="flex items-center gap-3 px-4 py-2.5" key={id}>
+      {members.map(({ email, id, name, role, twoFactorEnabled, userId }) => (
+        <li
+          className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative flex items-center gap-3 px-4 py-2.5"
+          key={id}
+        >
           <UserAvatar user={{ id, name, email, image: null }} />
           <div className="grid min-w-0 flex-1 text-sm">
-            <span className="truncate font-medium">{name}</span>
+            <Link
+              className={`truncate font-medium ${ROW_LINK}`}
+              params={{ id: userId }}
+              to="/platform/users/:id"
+            >
+              {name}
+            </Link>
             <span className="text-muted-foreground truncate text-xs">
-              {ROLES.find(({ value }) => value === role)?.label} · {email}
+              {roleLabel(role)} · {email}
             </span>
           </div>
           {twoFactorEnabled ? (

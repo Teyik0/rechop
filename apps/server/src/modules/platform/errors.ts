@@ -6,3 +6,7 @@ export class MerchantNotFound extends HTTPError.id(
 ) {
   override readonly detail = "Merchant not found";
 }
+
+export class UserNotFound extends HTTPError.id("USER_NOT_FOUND", "Not Found") {
+  override readonly detail = "User not found";
+}

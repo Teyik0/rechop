@@ -1,5 +1,6 @@
 import { defineRoute } from "@teyik0/furin";
 
+import { Toaster } from "../../components/toaster";
 import { authClient } from "../../lib/api";
 import { HasDashboardContext, isPlatformAdmin } from "../../lib/platform";
 
@@ -28,5 +29,6 @@ export const route = defineRoute("/platform")
   .layout(({ children, hasDashboard }) => (
     <HasDashboardContext value={hasDashboard}>
       <div className="@container/main flex min-h-svh flex-col">{children}</div>
+      <Toaster />
     </HasDashboardContext>
   ));

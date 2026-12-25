@@ -116,6 +116,9 @@ const publicLink = async (url: string, request?: Request) => {
   const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
+const dashboardOrigin = new URL(env.DASHBOARD_URL).origin;
+const calledFromDashboard = async (request?: Request) =>
+  (await publicOrigin(request)) === dashboardOrigin;
 const platform = sender(PLATFORM);
 
 export const API_KEY_PREFIX = "sw_";
@@ -335,17 +338,23 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user, ctx) =>
-          ctx?.path === "/sign-up/email" &&
-          typeof ctx.body?.invitationId === "string" &&
-          typeof ctx.body.proof === "string" &&
-          (await opensInvitation(
-            ctx.body.invitationId,
-            user.email,
-            ctx.body.proof,
-          ))
-            ? { data: { ...user, emailVerified: true } }
-            : undefined,
+        before: async (user, ctx) => {
+          const invited =
+            ctx?.path === "/sign-up/email" &&
+            typeof ctx.body?.invitationId === "string" &&
+            typeof ctx.body.proof === "string" &&
+            (await opensInvitation(
+              ctx.body.invitationId,
+              user.email,
+              ctx.body.proof,
+            ));
+          return {
+            data: {
+              emailVerified: invited || user.emailVerified,
+              fromDashboard: await calledFromDashboard(ctx?.request),
+            },
+          };
+        },
       },
     },
     session: {
@@ -474,6 +483,13 @@ export const auth = betterAuth({
         defaultValue: "user",
         input: false,
         returned: true,
+      },
+      fromDashboard: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+        returned: false,
       },
     },
     changeEmail: {
@@ -716,10 +732,11 @@ interface Ban {
 export const isActive = (user: Ban) =>
   !(user.banned && (!user.banExpires || user.banExpires > new Date()));
 
+export const hasAdminRole = ({ role }: Pick<User, "role">) =>
+  (role ?? "").split(",").includes("admin");
+
 const isPlatformAdmin = (user: Ban & Pick<User, "role" | "twoFactorEnabled">) =>
-  isActive(user) &&
-  user.twoFactorEnabled === true &&
-  (user.role ?? "").split(",").includes("admin");
+  isActive(user) && user.twoFactorEnabled === true && hasAdminRole(user);
 
 export const activeOrganizationOf = (session: object) =>
   "activeOrganizationId" in session &&

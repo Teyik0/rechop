@@ -23,6 +23,7 @@ import { CheckIcon, ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Copyable } from "../../../../components/copyable";
 import { ROW_LINK } from "../../../../components/row-link";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
@@ -34,7 +35,6 @@ import {
   formatPrice,
 } from "../../../../lib/format";
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
-import { Copyable } from "./copyable";
 import { Parcels } from "./order-parcels";
 import {
   keptOf,

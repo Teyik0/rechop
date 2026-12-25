@@ -123,13 +123,16 @@ describe.concurrent("who opens the platform", () => {
       ].flatMap((caller) => [
         caller.merchants.get(),
         caller.merchants({ id: testDb.shopOrganizationId }).get(),
+        caller.users.get(),
+        caller.users({ id: member.userId }).get(),
       ]),
     );
 
     expect(answers.map(({ status }) => status)).toEqual([
-      401, 401, 403, 403, 403, 403, 403, 403,
+      ...Array.from({ length: 4 }, () => 401),
+      ...Array.from({ length: 12 }, () => 403),
     ]);
-    expect(answers[2]?.error).toMatchObject({
+    expect(answers[4]?.error).toMatchObject({
       value: { code: "PLATFORM_ADMIN_REQUIRED" },
     });
   });

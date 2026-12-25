@@ -4,8 +4,9 @@ import { usedOf } from "@rechop/server/lib/rate-limit";
 import { isLiveKey } from "@rechop/server/lib/stripe-key";
 
 import { teamMembers } from "../organizations/helpers/members";
-import { MerchantNotFound } from "./errors";
+import { MerchantNotFound, UserNotFound } from "./errors";
 import { merchantStores, readMerchants } from "./helpers/merchants";
+import { readUsers } from "./helpers/users";
 import type * as PlatformModel from "./model";
 
 export const platformService = {
@@ -31,8 +32,9 @@ export const platformService = {
       merchant: found.merchant,
       stores,
       members: members.map(
-        ({ id: memberId, name, email, role, ...member }) => ({
+        ({ id: memberId, userId, name, email, role, ...member }) => ({
           id: memberId,
+          userId,
           name,
           email,
           role,
@@ -44,5 +46,15 @@ export const platformService = {
         found.stripeAccountId &&
         `https://dashboard.stripe.com/${mode}connect/accounts/${found.stripeAccountId}`,
     };
+  },
+
+  async users() {
+    const rows = await readUsers();
+    return rows.map(({ user }) => user);
+  },
+
+  async user(id: string) {
+    const [found] = await readUsers(id);
+    return found ?? new UserNotFound();
   },
 };

@@ -1607,6 +1607,7 @@ export const userTable = pgTable(
     banExpires: timestamp({ precision: 3, withTimezone: true }),
     twoFactorEnabled: boolean().default(false).notNull(),
     lastLoginMethod: text(),
+    fromDashboard: boolean().default(false).notNull(),
   },
   (table) => [
     uniqueIndex("user_email_key").using("btree", table.email.asc().nullsLast()),
