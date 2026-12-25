@@ -49,10 +49,11 @@ export const editedText = (
 ) => {
   let edited = text;
   for (const { by, find } of replace) {
-    const found = edited.split(find).length - 1;
-    if (found !== 1) {
+    const at = edited.indexOf(find);
+    const found = at !== -1;
+    if (!found || at !== edited.lastIndexOf(find)) {
       throw new Error(
-        `This passage is ${found ? `${found} times` : "not"} in the text, so nothing changed: ${JSON.stringify(find)}. Copy ${found ? "a longer one" : "one exactly"} from the text, which the tool returns when called with {}.`,
+        `This passage is ${found ? "more than once" : "not"} in the text, so nothing changed: ${JSON.stringify(find)}. Copy ${found ? "a longer one" : "one exactly"} from the text, which the tool returns when called with {}.`,
       );
     }
     edited = edited.replace(find, () => by);

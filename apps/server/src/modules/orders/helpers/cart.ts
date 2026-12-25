@@ -582,7 +582,13 @@ export function priceCart(items: CartItem[], read: ReadLines, offers: Offers) {
   );
 }
 
-export const quoteChanged = (cart: Totals<CartLine>, quote: Totals<CartLine>) =>
+export const quoteChanged = (
+  cart: Totals<CartLine>,
+  rate: StoreModel.shippingRate | null,
+  quote: Totals<CartLine> & { maxDays: number },
+) =>
+  !rate ||
+  rate.maxDays > quote.maxDays ||
   cart.totalAmount !== quote.totalAmount ||
   cart.discountAmount !== quote.discountAmount ||
   cart.lines.length !== quote.lines.length ||

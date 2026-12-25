@@ -1,14 +1,15 @@
 import type { UnwrapSchema } from "elysia";
 
+import { PRINTED } from "../legal-texts/constants";
 import { publicText } from "../legal-texts/model";
 import { t } from "../shared";
 import { LEGAL_FORMS } from "./constants";
 
 const line = (maxLength: number, error: string, description?: string) =>
   t.String({
-    pattern: "^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$",
+    pattern: `^(?=\\s*\\S)[${PRINTED}]*$`,
     maxLength,
-    error,
+    error: `${error} Latin letters only, without emoji.`,
     description,
   });
 
@@ -58,8 +59,9 @@ export const mediator = t.ObjectClosed(
     url: t.String({
       format: "url",
       pattern: "^https?://",
-      maxLength: 500,
-      error: "Enter the address of its website, starting with https://.",
+      maxLength: 250,
+      error:
+        "Enter the address of its website, starting with https://, up to 250 characters.",
     }),
   },
   {

@@ -1,5 +1,5 @@
 const HEADING = "## ";
-const EMPTY_LINE = /\n\s*\n/u;
+const BLOCK_END = /\n\s*\n|\n(?=## )/u;
 
 export interface LegalBlock {
   id: string;
@@ -8,7 +8,7 @@ export interface LegalBlock {
 }
 
 export const legalBlocks = (text: string): LegalBlock[] =>
-  text.split(EMPTY_LINE).flatMap((block, index): LegalBlock[] => {
+  text.split(BLOCK_END).flatMap((block, index): LegalBlock[] => {
     const trimmed = block.trim();
     const id = String(index);
     if (!trimmed.startsWith(HEADING)) {

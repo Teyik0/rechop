@@ -2,7 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { localeCode } from "../locales/model";
 import { t, uuid } from "../shared";
-import { LEGAL_TEXT_KINDS, MAX_LEGAL_TEXT } from "./constants";
+import { LEGAL_TEXT_KINDS, MAX_LEGAL_TEXT, PRINTED } from "./constants";
 
 export const kind = t.UnionEnum(LEGAL_TEXT_KINDS, {
   description:
@@ -11,13 +11,12 @@ export const kind = t.UnionEnum(LEGAL_TEXT_KINDS, {
 export type kind = UnwrapSchema<typeof kind>;
 
 export const text = t.String({
-  pattern:
-    "^(?=\\s*\\S)(?![\\s\\S]*\\S{200})(?:[^\\p{L}\\p{Nd}\\u0000\\u{10000}-\\u{10FFFF}]|[0-9\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}\\p{Script=Armenian}])*$",
+  pattern: `^(?=\\s*\\S)(?![\\s\\S]*\\S{300})[${PRINTED}]*$`,
   maxLength: MAX_LEGAL_TEXT,
   description:
     "Plain text: an empty line starts a new paragraph, and a line that starts with ## is a heading.",
   error:
-    "Write up to 50,000 characters, in Latin, Greek, Cyrillic or Armenian letters, without emoji nor a word of 200 characters: the PDF joined to the order emails prints nothing else.",
+    "Write up to 50,000 characters, in Latin, Greek, Cyrillic or Armenian letters, without emoji nor a word of 300 characters: the PDF joined to the order emails prints nothing else.",
 });
 
 const legalText = {

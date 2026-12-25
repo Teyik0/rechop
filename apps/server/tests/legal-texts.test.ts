@@ -169,11 +169,12 @@ describe.concurrent("Legal texts", () => {
         "販売条件",
         "a\u0000b",
         "Merci 😀",
-        "a".repeat(200),
+        "Retours ❌",
+        "a".repeat(300),
       ].map((text) => texts.post(terms(text), at(0))),
     );
     expect(unprintable.map(({ status }) => status)).toEqual(
-      new Array(7).fill(422),
+      new Array(8).fill(422),
     );
   });
 

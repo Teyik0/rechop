@@ -33,7 +33,7 @@ export const route = defineRoute("/(dashboard)/settings/legal/")
     return defer({ legal });
   })
   .head(() => ({ meta: [{ title: "Legal — Rechop" }] }))
-  .page(({ legal }) => (
+  .page(({ legal, organization }) => (
     <Page parents={[{ label: "Settings", to: "/settings" }]} title="Legal">
       <div className="grid max-w-3xl gap-4">
         <Await fallback={<ListSkeleton />} resolve={legal}>
@@ -41,7 +41,7 @@ export const route = defineRoute("/(dashboard)/settings/legal/")
             <>
               <SellerCard
                 canManage={canManage}
-                key={seller?.version ?? 0}
+                key={`${organization.id}:${seller?.version ?? 0}`}
                 seller={seller}
               />
               <TextsCard {...texts} />

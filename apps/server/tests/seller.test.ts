@@ -124,6 +124,11 @@ describe.concurrent("Legal identity", () => {
       "Enter the city",
     ],
     [
+      "a name the PDF cannot print",
+      { legalName: "王商店" },
+      "Latin letters only",
+    ],
+    [
       "a VAT number with a wrong key",
       { vatExempt: false, vatNumber: `FR00${business.siren}` },
       "not the one of this SIREN",

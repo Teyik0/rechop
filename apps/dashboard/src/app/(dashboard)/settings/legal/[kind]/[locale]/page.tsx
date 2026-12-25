@@ -55,39 +55,41 @@ export const route = defineRoute("/(dashboard)/settings/legal/$kind/$locale/")
     };
   })
   .head(({ title }) => ({ meta: [{ title: `${title} — Rechop` }] }))
-  .page(({ canManage, draft, kind, locale, published, title }) => (
-    <Page
-      parents={[
-        { label: "Settings", to: "/settings" },
-        { label: "Legal", to: "/settings/legal" },
-      ]}
-      title={title}
-    >
-      <div className="grid max-w-3xl gap-4">
-        {draft ? null : (
-          <p className="text-sm text-pretty">
-            Say who sells first: the draft names your business.{" "}
-            <Button
-              nativeButton={false}
-              render={<Link to="/settings/legal" />}
-              size="sm"
-              variant="outline"
-            >
-              Fill In Your Business
-            </Button>
-          </p>
-        )}
-        {draft || published ? (
-          <TextEditor
-            canManage={canManage}
-            draft={draft}
-            key={`${kind}:${locale}:${published?.version ?? 0}`}
-            kind={kind}
-            locale={locale}
-            published={published}
-            title={title}
-          />
-        ) : null}
-      </div>
-    </Page>
-  ));
+  .page(
+    ({ canManage, draft, kind, locale, organization, published, title }) => (
+      <Page
+        parents={[
+          { label: "Settings", to: "/settings" },
+          { label: "Legal", to: "/settings/legal" },
+        ]}
+        title={title}
+      >
+        <div className="grid max-w-3xl gap-4">
+          {draft ? null : (
+            <p className="text-sm text-pretty">
+              Say who sells first: the draft names your business.{" "}
+              <Button
+                nativeButton={false}
+                render={<Link to="/settings/legal" />}
+                size="sm"
+                variant="outline"
+              >
+                Fill In Your Business
+              </Button>
+            </p>
+          )}
+          {draft || published ? (
+            <TextEditor
+              canManage={canManage}
+              draft={draft}
+              key={`${organization.id}:${kind}:${locale}:${published?.version ?? 0}`}
+              kind={kind}
+              locale={locale}
+              published={published}
+              title={title}
+            />
+          ) : null}
+        </div>
+      </Page>
+    ),
+  );

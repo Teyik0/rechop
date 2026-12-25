@@ -434,7 +434,7 @@ export const orderService = {
             if (cart instanceof Error) {
               return cart;
             }
-            if (quoteChanged(cart, quote)) {
+            if (quoteChanged(cart, pricing.rate, quote)) {
               return new PriceChanged();
             }
             const rows = orderRows(cart.lines, read.plans, read.linksOf, {

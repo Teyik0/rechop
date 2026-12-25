@@ -20,8 +20,7 @@ const FILES = {
     title: "Conditions générales de vente",
     version: (version: number, date: string) =>
       `Version ${version} du ${date}, acceptée`,
-    order: (number: number, shop: string) =>
-      `pour la commande #${number}, ${shop}`,
+    order: (number: number) => `pour la commande #${number}`,
   },
   en: {
     terms: "terms-of-sale.pdf",
@@ -29,18 +28,17 @@ const FILES = {
     title: "Terms of sale",
     version: (version: number, date: string) =>
       `Version ${version} of ${date}, accepted`,
-    order: (number: number, shop: string) => `for order #${number}, ${shop}`,
+    order: (number: number) => `for order #${number}`,
   },
 };
 
 export async function contractFiles(
   { createdAt, number }: OrderModel.orderResult,
-  shop: string,
   language: Language,
   { seller, terms }: Contract,
 ) {
   const texts = FILES[language];
-  const placed = texts.order(number, shop);
+  const placed = texts.order(number);
   const dated = { createdAt, language };
   const form =
     seller &&

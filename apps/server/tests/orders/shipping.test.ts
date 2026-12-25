@@ -301,6 +301,12 @@ describe.concurrent("Shipping per store and country", () => {
     expect(await pay("FR", 1690, 5)).toMatchObject(
       refused(409, "PRICE_CHANGED"),
     );
+    stripe.beforeCreate.set(name, () => raise(690, 45));
+    expect(await pay("FR", 1690, 30)).toMatchObject(
+      refused(409, "PRICE_CHANGED"),
+    );
+    stripe.beforeCreate.delete(name);
+    await raise(690, 30);
     expect(await pay("FR", 1690, 30)).toMatchObject({
       status: 201,
       data: { order: { maxDays: 30 } },

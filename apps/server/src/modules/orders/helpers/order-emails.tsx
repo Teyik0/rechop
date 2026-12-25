@@ -82,12 +82,7 @@ export async function sendConfirmed(
   const brand = brandOf(order, from);
   return await send(order, brand, `order-confirmed/${order.id}`, {
     subject: confirmedSubject({ brand, order: order.number }),
-    attachments: await contractFiles(
-      order,
-      brand.name,
-      brand.language,
-      contract,
-    ),
+    attachments: await contractFiles(order, brand.language, contract),
     react: (
       <OrderConfirmed
         amounts={{
