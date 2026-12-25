@@ -1,0 +1,27 @@
+[Unit]
+Description=Rechop previews gateway
+StartLimitIntervalSec=0
+
+[Service]
+# A preview can replace its own socket by a link to any other: this user reaches the previews' and no other.
+User=rechop-previews
+SupplementaryGroups=rechop-preview
+Slice=rechop-preview.slice
+Environment=SOCKET_PATH=/run/rechop/previews/http.sock
+ExecStart=/usr/local/bin/bun /opt/rechop/infra/previews.ts
+RuntimeDirectory=rechop/previews
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=always
+RestartSec=1
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

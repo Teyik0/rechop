@@ -32,14 +32,14 @@ echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudf
 apt-get update -qq
 apt-get install -y -qq cloudflared >/dev/null
 
-for user in rechop-production rechop-preview rechop-gateway rechop-tunnel; do
+for user in rechop-production rechop-preview rechop-previews rechop-gateway rechop-tunnel; do
   id "$user" >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$user"
 done
 id rechop-deploy >/dev/null 2>&1 || useradd --system --user-group --create-home --shell /bin/sh rechop-deploy
 
 install -d -m 755 /opt/rechop /opt/rechop/infra /opt/rechop/releases /var/lib/rechop
 install -d -m 700 /etc/rechop
-install -m 644 deploy.ts gateway.ts /opt/rechop/infra/
+install -m 644 deploy.ts gateway.ts previews.ts /opt/rechop/infra/
 
 # One deploy at a time: two at once would double the memory twice. The archive is received
 # before the lock, so a stuck upload cannot keep production from deploying.
@@ -109,11 +109,11 @@ for scope in production preview; do
   sed "s/SCOPE/$scope/g" systemd/rechop-app@.service >"/etc/systemd/system/rechop-$scope@.service"
   install -m 644 "systemd/rechop-$scope.slice" /etc/systemd/system/
 done
-install -m 644 systemd/rechop-gateway.service systemd/rechop-tunnel.service /etc/systemd/system/
+install -m 644 systemd/rechop-previews.service systemd/rechop-gateway.service systemd/rechop-tunnel.service /etc/systemd/system/
 if [ -n "${TUNNEL_TOKEN:-}" ]; then
   (umask 077 && printf %s "$TUNNEL_TOKEN" >/etc/rechop/tunnel.token)
 fi
 systemctl daemon-reload
-systemctl enable --quiet rechop-gateway rechop-tunnel
-systemctl restart rechop-gateway rechop-tunnel
+systemctl enable --quiet rechop-previews rechop-gateway rechop-tunnel
+systemctl restart rechop-previews rechop-gateway rechop-tunnel
 echo "✓ server ready: $(bun --version), $(cloudflared --version | cut -d' ' -f3)"

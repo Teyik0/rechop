@@ -1,12 +1,5 @@
 const LINKS = Bun.env.LINKS ?? "/var/lib/rechop";
-const PREVIEW =
-  /^(?<name>dashboard|spice-world|landing|api)-(?<stage>pr-\d+)\./u;
-const SOCKETS = {
-  api: "api-1",
-  dashboard: "app",
-  landing: "site",
-  "spice-world": "shop",
-} as const;
+const PREVIEWS = Bun.env.PREVIEWS_SOCKET ?? "/run/rechop/previews/http.sock";
 const PUBLIC_API = /^api\./u;
 const PUBLIC_PATH = /^\/(?:stores\/|openapi\/public$)/u;
 const APIS = ["api-1", "api-2"] as const;
@@ -30,7 +23,7 @@ const send = (request: Request, socket: string) =>
     decompress: false,
     keepalive: false,
     redirect: "manual",
-    unix: `${LINKS}/${socket}.sock`,
+    unix: socket,
   });
 
 let turn = 0;
@@ -51,7 +44,7 @@ const callApi = async (
   [api, ...others] = inTurn(),
 ): Promise<Response> => {
   try {
-    return await send(request, `production/${api}`);
+    return await send(request, `${LINKS}/production/${api}.sock`);
   } catch (error) {
     return others.length > 0 && canRepeat(request, error)
       ? await callApi(request, others)
@@ -76,12 +69,9 @@ Bun.serve({
     if (PUBLIC_API.test(hostname) && PUBLIC_PATH.test(pathname)) {
       return publicApi(request);
     }
-    const preview = PREVIEW.exec(hostname)?.groups;
-    if (!preview) {
-      return new Response("Not Found", { status: 404 });
-    }
-    const name = SOCKETS[preview.name as keyof typeof SOCKETS];
-    return send(request, `${preview.stage}/${name}`);
+    return PUBLIC_API.test(hostname)
+      ? new Response("Not Found", { status: 404 })
+      : send(request, PREVIEWS);
   },
-  error: () => new Response("Preview unavailable", { status: 502 }),
+  error: () => new Response("Previews unavailable", { status: 502 }),
 });

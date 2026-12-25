@@ -109,7 +109,6 @@ const storeCartRouter = new Elysia({
   .post(
     "/quote",
     {
-      access: "optional",
       body: CartModel.itemsBody,
       storeLocale: true,
       anySite: true,

@@ -432,10 +432,32 @@ describe("server", () => {
       .quiet()
       .nothrow();
     expect(stopped.exitCode).not.toBe(0);
+    const groups = (
+      await $`systemctl show --property=SupplementaryGroups --value rechop-tunnel`.text()
+    ).trim();
+    const tunnel =
+      await $`systemd-run --quiet --wait --uid=rechop-tunnel --property=${`SupplementaryGroups=${groups}`} curl --silent --max-time 5 --output /dev/null --unix-socket ${GATEWAY} http://x/`
+        .quiet()
+        .nothrow();
+    expect(tunnel.exitCode).toBe(0);
     const secrets = await $`sudo -u rechop-preview ls /etc/rechop`
       .quiet()
       .nothrow();
     expect(secrets.exitCode).not.toBe(0);
+  });
+
+  test("leads nowhere when a preview links its socket to production", async () => {
+    const own = await readlink(`${LINKS}/pr-1/api-1.sock`);
+    const production = await readlink(`${LINKS}/production/api-1.sock`);
+    expect((await preview("api-pr-1", "/health")).status).toBe(200);
+    await $`sudo -u rechop-preview mv ${own} ${own}.kept`;
+    try {
+      await $`sudo -u rechop-preview ln --symbolic ${production} ${own}`;
+      expect((await preview("api-pr-1", "/health")).status).toBe(502);
+    } finally {
+      await $`sudo -u rechop-preview mv ${own}.kept ${own}`;
+    }
+    expect((await preview("api-pr-1", "/health")).status).toBe(200);
   });
 
   test("keeps the apps off the private network", async () => {

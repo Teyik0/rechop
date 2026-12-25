@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 
 const folder = await mkdtemp(`${tmpdir()}/rechop-gateway-`);
 const SOCKET_PATH = `${folder}/gateway.sock`;
+const PREVIEWS_SOCKET = `${folder}/previews.sock`;
 const CALLS = 6;
 
 interface Received {
@@ -29,11 +31,17 @@ const serve = async (api: string) => {
   });
 };
 
-const gateway = Bun.spawn(["bun", `${import.meta.dir}/gateway.ts`], {
-  env: { ...Bun.env, LINKS: folder, SOCKET_PATH },
-  stdout: "inherit",
-  stderr: "inherit",
-});
+const start = (file: string, env: Record<string, string>) =>
+  Bun.spawn(["bun", `${import.meta.dir}/${file}`], {
+    env: { ...Bun.env, LINKS: folder, ...env },
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+
+const processes = [
+  start("previews.ts", { SOCKET_PATH: PREVIEWS_SOCKET }),
+  start("gateway.ts", { SOCKET_PATH, PREVIEWS_SOCKET }),
+];
 
 const call = (host: string, path: string, init: RequestInit = {}) =>
   fetch(`http://${host}.rechop.test${path}`, {
@@ -42,9 +50,23 @@ const call = (host: string, path: string, init: RequestInit = {}) =>
     unix: SOCKET_PATH,
   });
 
+const statusOfRaw = (path: string) => {
+  const { promise, resolve, reject } = Promise.withResolvers<number>();
+  httpRequest(
+    { headers: { host: "api.rechop.test" }, path, socketPath: SOCKET_PATH },
+    (response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+    },
+  )
+    .on("error", reject)
+    .end();
+  return promise;
+};
+
 const started = async (): Promise<void> => {
   try {
-    await call("api", "/");
+    expect((await call("www", "/")).status).toBe(404);
   } catch {
     await Bun.sleep(50);
     await started();
@@ -63,7 +85,9 @@ const repeated = (init?: RequestInit) =>
 beforeAll(started);
 
 afterAll(async () => {
-  gateway.kill();
+  for (const running of processes) {
+    running.kill();
+  }
   await rm(folder, { recursive: true });
 });
 
@@ -82,8 +106,6 @@ describe("gateway", () => {
         "/openapi",
         "/openapi/json",
         "/api/auth/get-session",
-        "/stores/../orders",
-        "/stores/%2e%2e/orders",
       ].map(async (path) => [path, (await call("api", path)).status]),
     );
     expect(statuses.filter(([, status]) => status === 200)).toEqual([
@@ -94,6 +116,17 @@ describe("gateway", () => {
       statuses.filter(([, status]) => status !== 200 && status !== 404),
     ).toEqual([]);
     expect((await call("www", "/stores/1/profile")).status).toBe(404);
+    expect(
+      await Promise.all(
+        [
+          "/stores/../orders",
+          "/stores/%2e%2e/orders",
+          "/stores/1/../../orders",
+          "//stores/1/profile",
+          "http://api.rechop.test/orders",
+        ].map(statusOfRaw),
+      ),
+    ).toEqual([404, 404, 404, 404, 404]);
   });
 
   test("forwards the call without its cookies nor the secret of the proxies", async () => {

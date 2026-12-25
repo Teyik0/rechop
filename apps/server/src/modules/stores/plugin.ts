@@ -3,7 +3,6 @@ import {
   delegatedUsers,
   requestOrigin,
 } from "@rechop/server/plugins/auth.plugin";
-import { openToAll } from "@rechop/server/plugins/cors.plugin";
 import { Elysia } from "elysia";
 
 import { localeCode } from "../locales/model";
@@ -43,14 +42,14 @@ export const storePlugin = new Elysia({
   },
   anySite: {
     detail: { "x-any-site": true },
-    transform({ set }) {
-      openToAll(set.headers);
-    },
     afterHandle({ request, responseValue, set }) {
       if (!(responseValue instanceof Error)) {
         set.headers["cache-control"] =
           request.method === "GET" ? CATALOG_CACHE : "private, no-store";
       }
+    },
+    error({ set }) {
+      Reflect.deleteProperty(set.headers, "cache-control");
     },
   },
   shopper: {

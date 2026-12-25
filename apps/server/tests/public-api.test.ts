@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import { api } from "@rechop/server/api";
 import { env } from "@rechop/server/lib/env";
+import { storePlugin } from "@rechop/server/modules/stores/plugin";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { publicDocs } from "@rechop/server/plugins/public-docs.plugin";
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 
 import { spiceWorldStoreId, testDb } from "./setup";
 import { createTestVariant, LOCALE } from "./utils/helper";
@@ -134,6 +135,41 @@ describe.concurrent("The public API of a store", () => {
     );
   });
 
+  test("tells a site what it sent wrong before any route reads it", async () => {
+    const quote = `${STORE}/cart/quote?locale=${LOCALE}`;
+    const refusals = await Promise.all([
+      call(quote, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{",
+      }),
+      call(quote, { method: "POST", body: "items" }),
+      call(`${STORE}/nothing-here`),
+    ]);
+    for (const refusal of refusals) {
+      expect(refusal.ok).toBe(false);
+      expect(policy(refusal)).toMatchObject({
+        origin: "*",
+        credentials: null,
+        cache: null,
+      });
+    }
+  });
+
+  test("never keeps an answer that fails its own schema", async () => {
+    const broken = new Elysia({ normalize: false })
+      .use(storePlugin)
+      .get(
+        "/stores/:storeId/broken",
+        { anySite: true, response: { 200: t.Integer() } },
+        () => "broken" as unknown as number,
+      );
+    const response = await broken.handle(
+      new Request(`http://localhost${STORE}/broken`),
+    );
+    expect(policy(response)).toMatchObject({ status: 500, cache: null });
+  });
+
   test("allows no credential from another site, nor the routes of the team", async () => {
     const [open, admin, team, cart, orders] = await Promise.all([
       preflight(`${STORE}/cart/quote`, "POST"),
@@ -152,9 +188,14 @@ describe.concurrent("The public API of a store", () => {
       "Content-Type",
     );
     expect(admin.headers.get("access-control-allow-origin")).toBeNull();
-    for (const closed of [team, cart, orders]) {
+    for (const closed of [team, orders]) {
       expect(policy(closed)).toMatchObject({ status: 401, origin: null });
     }
+    expect(policy(cart)).toMatchObject({
+      status: 401,
+      origin: "*",
+      credentials: null,
+    });
   });
 
   test("keeps the platform's own CORS, with cookies, on the routes of the team", async () => {
@@ -175,6 +216,8 @@ describe.concurrent("The public API of a store", () => {
     expect(document.servers).toEqual([{ url: `http://localhost:${env.PORT}` }]);
 
     for (const { operationId, parameters, responses } of operations.values()) {
+      const names = parameters.map(({ in: place, name }) => `${place} ${name}`);
+      expect(names).toEqual([...new Set(names)]);
       expect(operationId).toBeString();
       expect(parameters).toContainEqual(
         expect.objectContaining({ name: "storeId", in: "path" }),
@@ -183,6 +226,9 @@ describe.concurrent("The public API of a store", () => {
         true,
       );
     }
+    expect(
+      JSON.stringify(operations.get("GET /stores/{storeId}/products")),
+    ).toContain('"createdAt":{"type":"string","format":"date-time"}');
     const quote = operations.get("POST /stores/{storeId}/cart/quote");
     expect(
       quote?.parameters.map(({ name, required }) => [name, required]),

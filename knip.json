@@ -9,12 +9,13 @@
     "pg_dump",
     "pg_restore",
     "ss",
-    "stripe"
+    "stripe",
+    "systemd-run"
   ],
   "workspaces": {
     ".": {
       "entry": [
-        "infra/{backup,backup.test,deploy,gateway,gateway.test,server.test}.ts",
+        "infra/{backup,backup.test,deploy,gateway,gateway.test,previews,server.test}.ts",
         "scripts/*.ts"
       ],
       "project": ["infra/*.ts", "scripts/*.ts"],

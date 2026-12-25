@@ -43,17 +43,46 @@ interface Operation {
   responses?: Record<string, unknown>;
 }
 
-const parametersOf = (route: AnyElysia["routes"][number]) =>
-  inputsOf(route).flatMap(({ key, properties, required }) =>
+const isDate = (branch: unknown) =>
+  (branch as Record<string, unknown>)["~kind"] === "Date";
+
+const withDates = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withDates);
+  }
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+  const { anyOf, ...schema } = value as { anyOf?: unknown };
+  return Array.isArray(anyOf) && anyOf.some(isDate)
+    ? { ...schema, type: "string", format: "date-time" }
+    : Object.fromEntries(
+        Object.entries(value).map(([key, child]) => [key, withDates(child)]),
+      );
+};
+
+const documented = (schema: unknown) => portable(withDates(schema));
+
+const parametersOf = (route: AnyElysia["routes"][number]) => {
+  const parameters = inputsOf(route).flatMap(({ key, properties, required }) =>
     key === "body"
       ? []
       : Object.entries(properties).map(([name, schema]) => ({
           name,
           in: { params: "path", query: "query", headers: "header" }[key],
           required: required.includes(name),
-          schema: portable(schema),
+          schema: documented(schema),
         })),
   );
+  return [
+    ...new Map(
+      parameters.map((parameter) => [
+        `${parameter.in} ${parameter.name}`,
+        parameter,
+      ]),
+    ).values(),
+  ];
+};
 
 const documentOf = (api: AnyElysia) => {
   const { paths } = toOpenAPISchema(api);
@@ -61,7 +90,7 @@ const documentOf = (api: AnyElysia) => {
     ({ hooks }) =>
       (hooks.detail as Record<string, unknown> | undefined)?.["x-any-site"],
   );
-  const documented: Record<string, Record<string, unknown>> = {};
+  const operations: Record<string, Record<string, unknown>> = {};
   for (const route of open) {
     const path = route.path.replace(PATH_PARAM, "{$<name>}");
     const method = route.method.toLowerCase();
@@ -69,8 +98,8 @@ const documentOf = (api: AnyElysia) => {
       paths[path] as Record<string, Operation>
     )[method] as Operation;
     const served = path.replace(TRAILING_SLASH, "");
-    documented[served] = {
-      ...documented[served],
+    operations[served] = {
+      ...operations[served],
       [method]: {
         operationId,
         description,
@@ -78,11 +107,13 @@ const documentOf = (api: AnyElysia) => {
         ...(requestBody && {
           requestBody: {
             required: true,
-            content: { [JSON_TYPE]: portable(requestBody.content[JSON_TYPE]) },
+            content: {
+              [JSON_TYPE]: documented(requestBody.content[JSON_TYPE]),
+            },
           },
         }),
         responses: {
-          ...(portable(responses) as typeof responses),
+          ...(documented(responses) as typeof responses),
           default: refused,
         },
       },
@@ -92,7 +123,7 @@ const documentOf = (api: AnyElysia) => {
     openapi: "3.1.2",
     info: INFO,
     servers: [{ url: publicApiUrl }],
-    paths: documented,
+    paths: operations,
   };
 };
 
