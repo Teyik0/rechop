@@ -18,6 +18,7 @@ import {
 } from "better-auth/client/plugins";
 
 import { env } from "./env";
+import { isPlatformAdmin } from "./platform";
 
 export const api = createIsomorphicFn()
   .server(() =>
@@ -59,5 +60,8 @@ export const landingPath = async () => {
   if (error || !data) {
     return { error: "We couldn’t check your account. Try again." };
   }
-  return { path: data.session.activeOrganizationId ? "/" : "/welcome" };
+  if (data.session.activeOrganizationId) {
+    return { path: "/" };
+  }
+  return { path: isPlatformAdmin(data.user) ? "/platform" : "/welcome" };
 };

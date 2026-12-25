@@ -7,11 +7,13 @@ import {
   BreadcrumbSeparator,
 } from "@rechop/ui/components/breadcrumb";
 import { Button } from "@rechop/ui/components/button";
-import { Link } from "@teyik0/furin/link";
-import { ArrowLeftIcon } from "lucide-react";
+import { Link, useNavigate } from "@teyik0/furin/link";
+import { ArrowLeftIcon, LogOutIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Logo } from "../../../components/logo";
+import { authClient } from "../../../lib/api";
+import { useHasDashboard } from "../../../lib/platform";
 
 export function PlatformPage({
   children,
@@ -20,6 +22,7 @@ export function PlatformPage({
   children: ReactNode;
   merchant?: string;
 }) {
+  const hasDashboard = useHasDashboard();
   return (
     <>
       <header className="bg-background/85 sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b px-4 backdrop-blur-sm sm:px-6">
@@ -49,19 +52,42 @@ export function PlatformPage({
             ) : null}
           </BreadcrumbList>
         </Breadcrumb>
-        <Button
-          aria-label="Back to Dashboard"
-          nativeButton={false}
-          render={<Link to="/" />}
-          variant="outline"
-        >
-          <ArrowLeftIcon data-icon="inline-start" />
-          <span className="hidden sm:inline">Back to Dashboard</span>
-        </Button>
+        {hasDashboard ? <BackToDashboard /> : <LogOut />}
       </header>
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 p-4 sm:p-6">
         {children}
       </main>
     </>
+  );
+}
+
+function BackToDashboard() {
+  return (
+    <Button
+      aria-label="Back to Dashboard"
+      nativeButton={false}
+      render={<Link to="/" />}
+      variant="outline"
+    >
+      <ArrowLeftIcon data-icon="inline-start" />
+      <span className="hidden sm:inline">Back to Dashboard</span>
+    </Button>
+  );
+}
+
+function LogOut() {
+  const navigate = useNavigate();
+  return (
+    <Button
+      aria-label="Log Out"
+      onClick={async () => {
+        await authClient.signOut();
+        await navigate({ to: "/signin" });
+      }}
+      variant="outline"
+    >
+      <LogOutIcon data-icon="inline-start" />
+      <span className="hidden sm:inline">Log Out</span>
+    </Button>
   );
 }
