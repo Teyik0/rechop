@@ -639,8 +639,10 @@ const createStripeMock = async () => {
   );
   const { accounts, accountLinks } = stripeClient.v2.core;
   const cardPayments = new Map<string, "active" | "pending" | "rejected">();
+  const closedAccounts = new Set<string>();
   const accountOf = (id: string, include: readonly string[] = []) => ({
     id,
+    closed: closedAccounts.has(id),
     configuration: include.includes("configuration.merchant")
       ? {
           merchant: {
@@ -663,7 +665,8 @@ const createStripeMock = async () => {
   });
   const accountIds = new Map<string, { id: string; params: string }>();
   const downFor = new Set<string>();
-  const openAccount = spyOn(accounts, "create").mockImplementation(((
+  const beforeOpenAccount = new Map<string, () => Promise<unknown>>();
+  const openAccount = spyOn(accounts, "create").mockImplementation((async (
     params: Stripe.V2.Core.AccountCreateParams,
     options?: Stripe.RequestOptions,
   ) => {
@@ -698,7 +701,9 @@ const createStripeMock = async () => {
         }),
       );
     }
-    return Promise.resolve(accountOf(id, params.include));
+    const merchantId = String(params.metadata?.organizationId);
+    await beforeOpenAccount.get(merchantId)?.();
+    return accountOf(id, params.include);
   }) as never);
   const afterReadAccount = new Map<string, () => Promise<unknown>>();
   const readAccount = spyOn(accounts, "retrieve").mockImplementation((async (
@@ -726,8 +731,10 @@ const createStripeMock = async () => {
     beforeCreate,
     beforeDeleteCoupon,
     beforeExpire,
+    beforeOpenAccount,
     beforeRetrievePayment,
     cardPayments,
+    closedAccounts,
     coupons,
     create,
     downFor,
@@ -1338,6 +1345,7 @@ export const seenByStaff = ({
     name: expect.any(String),
     email: expect.any(String),
   },
+  stripeAccountId: expect.any(String),
   stripeSessionId: expect.any(String),
   stripePaymentIntentId: null,
   fulfillments: order.fulfillments.map((parcel) => ({
@@ -2037,7 +2045,7 @@ export const openPayments = async (
   }
   const account = await testDb.db.query.paymentAccount.findFirst({
     columns: { stripeAccountId: true },
-    where: { organizationId },
+    where: { organizationId, replacedAt: { isNull: true } },
   });
   expectDefined(account);
   const stripe = await mockStripe();
@@ -2058,6 +2066,7 @@ type Lockable =
   | typeof locationTable
   | typeof orderTable
   | typeof organizationTable
+  | typeof paymentAccountTable
   | typeof sessionTable
   | typeof stockPoolTable
   | typeof storeTable
