@@ -5,7 +5,7 @@ import {
   SNAPSHOT,
   withTenant,
 } from "@rechop/server/lib/db";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne, or } from "drizzle-orm";
 import { status } from "elysia";
 
 import { inventoryLevelTable, locationTable } from "../../../drizzle/schema";
@@ -163,7 +163,7 @@ export const locationService = {
     locationId,
   }: LocationModel.locationParams & { organizationId: string }) {
     const outcome = await catchConstraints(
-      [LocationHoldsStock, LocationInUse],
+      [LocationInUse],
       withTenant(organizationId, async (tx) => {
         const locations = await tx
           .select({ id: locationTable.id, hours: locationTable.hours })
@@ -184,11 +184,20 @@ export const locationService = {
         const [held] = await tx
           .select({ id: inventoryLevelTable.inventoryId })
           .from(inventoryLevelTable)
-          .where(eq(inventoryLevelTable.locationId, locationId))
+          .where(
+            and(
+              eq(inventoryLevelTable.locationId, locationId),
+              or(
+                ne(inventoryLevelTable.onHand, 0),
+                ne(inventoryLevelTable.reserved, 0),
+              ),
+            ),
+          )
           .limit(1);
         if (held) {
-          await dropEmptyLevels(tx, locationId);
+          return new LocationHoldsStock();
         }
+        await dropEmptyLevels(tx, locationId);
         const stale = location.hours ? await storesShowing(tx, locationId) : [];
         await tx.delete(locationTable).where(eq(locationTable.id, locationId));
         return { stale };
