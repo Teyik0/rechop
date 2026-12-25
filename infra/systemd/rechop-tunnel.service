@@ -9,7 +9,7 @@ ConditionPathExists=/etc/rechop/tunnel.token
 [Service]
 User=rechop-tunnel
 # The groups that own the sockets it forwards to.
-SupplementaryGroups=rechop-production rechop-preview
+SupplementaryGroups=rechop-production rechop-gateway
 LoadCredential=token:/etc/rechop/tunnel.token
 ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run --token-file %d/token
 Restart=always

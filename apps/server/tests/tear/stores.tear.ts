@@ -129,7 +129,7 @@ const storeHost = host({
     const sold = { query: { locale: ENGLISH } };
     const [store, served, onHost, product, en, drifts] = await Promise.all([
       app.api.stores({ storeId: app.shop.id }).get(),
-      shop.locales.get(),
+      shop.profile.get(),
       anyone.host({ host: app.host }).get(),
       app.api.products({ id: app.productId }).get(query),
       shop.products({ id: app.productId }).get(sold),
@@ -140,7 +140,11 @@ const storeHost = host({
       "read-store",
       JSON.stringify([store.error, served.error, onHost.error]),
     );
-    const locales = [store.data.locales, served.data, onHost.data.locales];
+    const locales = [
+      store.data.locales,
+      served.data.locales,
+      onHost.data.locales,
+    ];
     const [admin = []] = locales;
     return {
       version: store.data.version,

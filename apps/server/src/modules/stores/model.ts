@@ -130,7 +130,7 @@ export const storeSite = t.ObjectClosed({
   host,
   verified: t.Boolean({
     description:
-      "Proven by its TXT record: the site may then read the store's public catalog routes (GET) from a browser (CORS).",
+      "Proven by its TXT record. Any website may read the store's public routes: the proof is what will let this one take the customers back after they pay.",
   }),
   proof: t.Nullable(siteProof, {
     description:
@@ -145,6 +145,7 @@ export type siteParams = UnwrapSchema<typeof siteParams>;
 export const hostResult = t.ObjectClosed({
   id: uuid,
   name: storeName,
+  contactEmail,
   currency,
   locales,
   shipping,
@@ -189,7 +190,7 @@ export const storeResult = t.ObjectClosed({
   sites: t.Array(storeSite, {
     maxItems: MAX_STORE_SITES,
     description:
-      "The merchant's own websites, hosted elsewhere, that may read the store's public catalog routes (GET) from a browser once their domain is proven.",
+      "The merchant's own websites, hosted elsewhere, with whether the domain of each is proven.",
   }),
   version: t.Integer({
     description:

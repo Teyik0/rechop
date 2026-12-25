@@ -54,6 +54,7 @@ export const sellerRouter = new Elysia({
     "/stores/:storeId/legal",
     {
       liveStore: true,
+      anySite: true,
       response: { 200: SellerModel.legal },
       mcp: {
         name: "get_legal",

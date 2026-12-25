@@ -109,11 +109,16 @@ const storeCartRouter = new Elysia({
   .post(
     "/quote",
     {
-      access: "optional",
       body: CartModel.itemsBody,
       storeLocale: true,
+      anySite: true,
       query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
+      detail: {
+        operationId: "quote_cart",
+        description:
+          "Price a cart kept by the site, without saving anything: its lines with their issue, automatic promotions, shipping, pickup places and total. Read it again before each payment: a price or a stock read from the catalog can be a minute old. blockedBy says why the order would be refused, null when it would not.",
+      },
     },
     async ({ body, query, request, shop }) =>
       await cartService.quote({
@@ -171,9 +176,11 @@ const checkoutRouter = new Elysia({
     "/return",
     {
       liveStore: true,
+      anySite: true,
       body: OrderModel.returnBody,
       response: { 200: OrderModel.returnResult },
       detail: {
+        operationId: "settle_return",
         description:
           "Where a customer back from Stripe stands: reads the session on Stripe when its order is still PENDING and marks it paid, without waiting for the webhook. Knowing the session is enough, so a customer whose agent ordered needs no login.",
       },

@@ -115,7 +115,7 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
           </Button>
         ) : null}
         <ConfirmDelete
-          description={`${site.host} can no longer read ${store.name}'s catalog from a browser. You can add it again, with a new proof.`}
+          description={`${site.host} will no longer count as one of ${store.name}'s websites. You can add it again and verify it.`}
           kind="Domain"
           name={site.host}
           onConfirm={remove}
@@ -204,7 +204,7 @@ function AddSite({ store }: { store: Store }) {
 function StoreCard({ alone, store }: { alone: boolean; store: Store }) {
   return (
     <SettingsCard
-      description={`Your own websites may read ${store.name}'s catalog from a browser once their domain is proven, up to ${MAX_STORE_SITES}.`}
+      description={`The websites where you will sell ${store.name}'s products, up to ${MAX_STORE_SITES}.`}
       footer={
         store.domains.length ? (
           <span>Served by Rechop on {formatList(store.domains)}</span>
@@ -229,9 +229,9 @@ export function StoreSites() {
   return (
     <>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-        A website you host elsewhere calls the Rechop API from your
-        customers&apos; browsers: prove that you hold its domain with a DNS
-        record, and the API answers it.
+        Any website can already show your products and prices. To let one take
+        your customers back after they pay, prove that you hold its domain with
+        a DNS record. Paying from your own website is not open yet.
       </p>
       <div className="grid max-w-3xl gap-4">
         {stores.map((store) => (

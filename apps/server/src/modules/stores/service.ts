@@ -2,17 +2,14 @@ import { purge, tag } from "@rechop/server/lib/cdn";
 import {
   allOrNothing,
   catchConstraints,
-  SNAPSHOT,
   withTenant,
 } from "@rechop/server/lib/db";
 import { txtRecords } from "@rechop/server/lib/dns";
 import { storeOfHost } from "@rechop/server/lib/hosts";
-import { forgetSites } from "@rechop/server/lib/hosts/sites";
 import { and, eq } from "drizzle-orm";
 import { status } from "elysia";
 
 import { storeSiteTable } from "../../../drizzle/schema";
-import { freeShippingFrom } from "../discounts/helpers/redeem";
 import { patchProblem } from "../errors";
 import { LocationLimit, LocationNameTaken } from "../locations/errors";
 import { lockStorePool } from "../locations/helpers/pools";
@@ -21,7 +18,6 @@ import {
   unknownLocations,
 } from "../locations/helpers/queries";
 import type { MemberRole } from "../organizations/helpers/api-keys";
-import { storePricing } from "../price-lists/helpers/queries";
 import {
   fillShelves,
   lockReshelved,
@@ -52,7 +48,7 @@ import {
   pricesProblems,
   settleCopy,
 } from "./helpers/prices";
-import type { Shop } from "./helpers/queries";
+import { readProfile } from "./helpers/profile";
 import {
   liveShop,
   readStore,
@@ -260,7 +256,6 @@ export const storeService = {
     if (outcome instanceof Error) {
       return outcome;
     }
-    forgetSites([storeId]);
     const { changed, reshelved, resold, removed, store } = outcome;
     if (changed) {
       const pages = [tag.store(storeId)];
@@ -278,34 +273,12 @@ export const storeService = {
     return store;
   },
 
-  locales(shop: Shop) {
-    return shop.locales;
-  },
+  profile: readProfile,
 
   async byHost({ host }: StoreModel.hostParams) {
     const served = await storeOfHost(host);
     const shop = served && (await liveShop(served.id));
-    if (!shop) {
-      return new StoreNotFound();
-    }
-    const { id, name, locales, organizationId } = shop;
-    return await withTenant(
-      organizationId,
-      async (tx) => {
-        const store = await storePricing(tx, id);
-        return store instanceof Error
-          ? store
-          : {
-              id,
-              name,
-              currency: store.currency,
-              locales,
-              shipping: ratesOf(await readRates(tx, [id]), id),
-              freeShippingFrom: await freeShippingFrom(tx, store),
-            };
-      },
-      SNAPSHOT,
-    );
+    return shop ? await readProfile(shop) : new StoreNotFound();
   },
 
   async verifySite({
@@ -348,7 +321,6 @@ export const storeService = {
       if (!proven) {
         return new SiteNotFound();
       }
-      forgetSites([storeId, ...proven]);
     }
     return await this.get({ organizationId, storeId });
   },
