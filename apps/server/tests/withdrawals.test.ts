@@ -279,14 +279,12 @@ describe.concurrent("Withdrawals", () => {
 
   test("writes the receipt in the language of the page", async () => {
     const { order, organizationId, storeId } = await merchantOrder();
-    await testDb.db
-      .insert(localeTable)
-      .values({
-        code: "en",
-        enabled: true,
-        organizationId,
-        searchConfig: "english",
-      });
+    await testDb.db.insert(localeTable).values({
+      code: "en",
+      enabled: true,
+      organizationId,
+      searchConfig: "english",
+    });
     await serveLocales(testDb, storeId, ["en"]);
     const { error } = await declare(
       { email: order.buyerEmail, orderNumber: order.number },
