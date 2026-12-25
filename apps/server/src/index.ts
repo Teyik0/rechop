@@ -19,6 +19,7 @@ import { api } from "./api";
 import { authHandler } from "./plugins/auth.plugin.tsx";
 import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
+import { publicDocs } from "./plugins/public-docs.plugin.ts";
 
 const UNLISTED_MS = 1000;
 const DRAIN_MS = 30_000;
@@ -42,6 +43,7 @@ export const app = new Elysia({
   .mount(authHandler)
   .use(openApiConfig)
   .use(openApiLogin)
+  .use(publicDocs(api))
   .use(aiRouter(api))
   .get("/health", { detail: { hide: true } }, async () => {
     await db

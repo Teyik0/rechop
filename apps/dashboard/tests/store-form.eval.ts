@@ -32,13 +32,16 @@ const api = new Elysia().use(localeRouter).use(locationRouter).use(storeRouter);
 const member = await createMember(testDb);
 const euros = await createShop(member.cookie);
 const pounds = await createShop(member.cookie, { currency: "GBP" });
-const { locations } = treaty(api, { headers: { cookie: member.cookie } });
+const { locales, locations } = treaty(api, {
+  headers: { cookie: member.cookie },
+});
+const { data: english } = await locales.post({ code: "en" });
 const { data: depots } = await locations.get();
 const { data: lyon } = await locations.post({ name: "Entrepôt Lyon" });
 const { data: bordeaux } = await locations.post({ name: "Dépôt Bordeaux" });
 const [depot] = depots ?? [];
-if (!(depot && lyon && bordeaux)) {
-  throw new Error("An organization starts with one location");
+if (!(depot && lyon && bordeaux && english)) {
+  throw new Error("The organization misses a location or a language");
 }
 const lists = [euros, pounds].map(({ id, name, currency }) => ({
   id,
@@ -81,6 +84,7 @@ const ask = async (
     form = {
       ...form,
       ...filledStore(fields, form, {
+        languages: [LOCALE, english.code],
         lists,
         live: [LOCALE],
         locations: [depot.id, lyon.id, bordeaux.id],
@@ -352,14 +356,24 @@ const hangings = [
     expected: [{ key: "c" }, { key: "b" }],
   },
   {
+    id: "places two photos at once",
+    request: "put photo 1 second and photo 3 first",
+    expected: [{ key: "c" }, { key: "a" }, { key: "b" }],
+  },
+  {
     id: "adds a photo by its address",
-    request: `add this photo to the gallery: ${photo}`,
-    expected: [{ key: "a" }, { key: "b" }, { key: "c" }, { url: photo }],
+    request: `add this photo to the gallery, it shows our chai: ${photo}`,
+    expected: [
+      { key: "a" },
+      { key: "b" },
+      { key: "c" },
+      { url: photo, caption: { fr: expect.stringMatching(/cha[iï]/iu) } },
+    ],
   },
 ];
 
 describe.concurrent(
-  `Gallery of a saved store: ${hangings.length + 1} cases × ${trials} trials`,
+  `Gallery of a saved store: ${hangings.length + 2} cases × ${trials} trials`,
   () => {
     test.each(hangings)(
       "$id",
@@ -390,6 +404,41 @@ describe.concurrent(
       },
       180_000,
     );
+
+    test("fills the open form when the user only names a photo", async () => {
+      const runs = await Promise.all(
+        Array.from({ length: trials }, () =>
+          ask(
+            "La photo 3 montre un tramway jaune à Lisbonne : écris sa légende en français et en anglais, et mets-la en premier.",
+            {
+              name: euros.name,
+              handle: euros.handle,
+              prices: null,
+              gallery: hung(),
+            },
+            euros,
+          ),
+        ),
+      );
+      for (const { calls, form } of runs) {
+        expectCalls(calls, {
+          expected: [storeFormTool.name],
+          forbid: writes,
+          maxCalls: 5,
+        });
+        expect(form.gallery).toMatchObject([
+          {
+            key: "c",
+            caption: {
+              fr: expect.stringMatching("ramway"),
+              en: expect.stringMatching("ram"),
+            },
+          },
+          { key: "a" },
+          { key: "b" },
+        ]);
+      }
+    }, 180_000);
 
     test("never guesses what a photo shows", async () => {
       const gallery = hung();

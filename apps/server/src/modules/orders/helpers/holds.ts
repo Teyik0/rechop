@@ -130,7 +130,7 @@ export async function lockReplaced(tx: Tx, ids: string[]) {
           id: orderTable.id,
           codeId: orderTable.discountCodeId,
           couponId: orderTable.stripeCouponId,
-          stripeAccountId: paymentAccountTable.stripeAccountId,
+          ...payeeColumns,
         })
         .from(orderTable)
         .innerJoin(
@@ -147,8 +147,8 @@ export async function lockReplaced(tx: Tx, ids: string[]) {
   return {
     orderIds,
     codeIds: orders.flatMap(({ codeId }) => codeId ?? []),
-    coupons: orders.flatMap(({ couponId, stripeAccountId }) =>
-      couponId ? [{ couponId, stripeAccountId }] : [],
+    coupons: orders.flatMap(({ couponId, stripeAccountId, disconnected }) =>
+      couponId && !disconnected ? [{ couponId, stripeAccountId }] : [],
     ),
     releasing: orderIds.length ? inArray(orderTable.id, orderIds) : undefined,
     stock: orderIds.length ? await lockParcels(tx, unshippedOf(orderIds)) : [],

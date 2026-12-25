@@ -22,7 +22,7 @@ import { serveLocales } from "./utils/stores";
 
 const ENGLISH = "en" as const;
 
-const { failNextUpload } = await mockUtapi();
+const { failNextUpload, uploadFiles } = await mockUtapi();
 const remote = await mockRemoteImages();
 const photo = `${import.meta.dir}/public/cumin.webp`;
 const at = (version: number) => ({ headers: { "x-version": version } });
@@ -452,6 +452,86 @@ test.serial(
     const orphans = uploaded.filter((key) => !kept.has(key));
     expect(orphans).toHaveLength(3);
     expect((await queued(uploaded)).toSorted()).toEqual(orphans.toSorted());
+  },
+);
+
+const duringUpload = async <T>(
+  call: () => PromiseLike<T>,
+  meanwhile: () => Promise<unknown>,
+) => {
+  const upload = uploadFiles.getMockImplementation();
+  expectDefined(upload);
+  const keys: string[] = [];
+  uploadFiles.mockImplementationOnce((async (
+    files: (File & { customId: string })[],
+  ) => {
+    keys.push(...files.map(({ customId }) => customId));
+    await meanwhile();
+    return await (upload as unknown as (sent: File[]) => Promise<unknown>)(
+      files,
+    );
+  }) as unknown as typeof upload);
+  const outcome = await call();
+  expect(keys).toHaveLength(3);
+  expect((await queued(keys)).toSorted()).toEqual(keys.toSorted());
+  return outcome;
+};
+
+test.serial(
+  "a store edited during the upload keeps that edit and none of the photos",
+  async () => {
+    const { store, route } = await hung(1);
+    const { error } = await duringUpload(
+      () =>
+        route.patch(
+          { gallery: { create: [{ file: file(photo), position: 1 }] } },
+          at(store.version),
+        ),
+      async () => await route.patch({ name: "Renamed" }, at(store.version)),
+    );
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "VERSION_CONFLICT", version: store.version + 1 },
+    });
+    const { data } = await route.get();
+    expect(data).toMatchObject({ name: "Renamed", gallery: store.gallery });
+  },
+);
+
+test.serial(
+  "a language removed during the upload refuses its caption, and saves nothing",
+  async () => {
+    const { store, route, locales } = await hung(1);
+    const { error } = await duringUpload(
+      () =>
+        route.patch(
+          {
+            gallery: {
+              create: [
+                {
+                  file: file(photo),
+                  position: 1,
+                  translations: [{ locale: ENGLISH, caption: "The terrace" }],
+                },
+              ],
+            },
+          },
+          at(store.version),
+        ),
+      async () => await locales({ code: ENGLISH }).delete(),
+    );
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        details: {
+          problems: [
+            { code: "TRANSLATION_LOCALE_NOT_FOUND", locales: [ENGLISH] },
+          ],
+        },
+      },
+    });
+    const { data } = await route.get();
+    expect(data).toEqual(store);
   },
 );
 

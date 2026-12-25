@@ -160,6 +160,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
   const { locale, locales } = useLocales();
   const live = locales.filter(({ enabled }) => enabled).map(({ code }) => code);
   const liveCodes = live.join();
+  const codes = locales.map(({ code }) => code).join();
   const [saved, setSaved] = useState(loaded);
   const sharing = loaded?.sharesPricesWith;
   const store = useMemo(
@@ -269,13 +270,14 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
   const toForm = useCallback(
     (fields: Partial<StoreForm>) => ({
       ...filledStore(fields, form.state.values, {
+        languages: codes.split(",") as languageCode[],
         lists,
         live: liveCodes.split(",") as languageCode[],
         locations: locations.map(({ id }) => id),
         store,
       }),
     }),
-    [form, lists, liveCodes, locations, store],
+    [codes, form, lists, liveCodes, locations, store],
   );
   const recap = useCallback(() => shownStore(form.state.values), [form]);
   const aiFilled = useChatForm(form, {

@@ -148,7 +148,7 @@ export const storeSite = t.ObjectClosed({
   host,
   verified: t.Boolean({
     description:
-      "Proven by its TXT record: the site may then read the store's public catalog routes (GET) from a browser (CORS).",
+      "Proven by its TXT record. Any website may read the store's public routes: the proof is what will let this one take the customers back after they pay.",
   }),
   proof: t.Nullable(siteProof, {
     description:
@@ -163,6 +163,7 @@ export type siteParams = UnwrapSchema<typeof siteParams>;
 export const hostResult = t.ObjectClosed({
   id: uuid,
   name: storeName,
+  contactEmail,
   currency,
   locales,
   shipping,
@@ -180,7 +181,7 @@ const SOLD_LOCATIONS =
   "The locations whose stock the store sells, by priority. An order leaves from the first one that holds all of it. Otherwise checkout aims for few split lines, then few locations: step by step, it takes the locations the order already uses, then the one that fits the most whole lines when they are placed one after the other, priority deciding a tie. Another choice could sometimes fit more, so it does not guarantee the fewest. A line is split when no location still holds it whole once the other lines are served.";
 
 export const caption = t.String({
-  pattern: String.raw`\S`,
+  pattern: String.raw`.*\S.*`,
   maxLength: MAX_CAPTION,
   description:
     "What the photo shows, in this language, for those who do not see it.",
@@ -270,7 +271,7 @@ export const storeResult = t.ObjectClosed({
   sites: t.Array(storeSite, {
     maxItems: MAX_STORE_SITES,
     description:
-      "The merchant's own websites, hosted elsewhere, that may read the store's public catalog routes (GET) from a browser once their domain is proven.",
+      "The merchant's own websites, hosted elsewhere, with whether the domain of each is proven.",
   }),
   gallery: t.Array(galleryPhoto, {
     maxItems: MAX_GALLERY_PHOTOS,

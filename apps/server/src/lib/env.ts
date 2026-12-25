@@ -107,4 +107,8 @@ export const mcpResourceUrl = new URL("/mcp", env.DASHBOARD_URL).href;
 
 export const apiUrl = new URL("/api", env.DASHBOARD_URL).href;
 
+export const publicApiUrl = deployed
+  ? env.DASHBOARD_URL.replace("://dashboard", "://api")
+  : `http://localhost:${env.PORT}`;
+
 export const deployment = new URL(env.BETTER_AUTH_URL).host;

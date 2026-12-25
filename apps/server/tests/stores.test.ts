@@ -100,6 +100,7 @@ describe.concurrent("Stores", () => {
     expect(first.data).toEqual({
       id: french.id,
       name: french.name,
+      contactEmail: null,
       currency: "EUR",
       locales: [{ code: LOCALE, isDefault: true }],
       shipping: [],
@@ -108,6 +109,7 @@ describe.concurrent("Stores", () => {
     expect(second.data).toEqual({
       id: bilingual.id,
       name: bilingual.name,
+      contactEmail: null,
       currency: "EUR",
       locales: [
         { code: LOCALE, isDefault: true },
@@ -116,6 +118,11 @@ describe.concurrent("Stores", () => {
       shipping: [],
       freeShippingFrom: 5000,
     });
+
+    const { data: profile } = await anyone
+      .stores({ storeId: bilingual.id })
+      .profile.get();
+    expect(profile).toEqual(second.data);
 
     const [frenchOnly, englishToo] = await Promise.all([
       anyone.stores({ storeId: french.id }).products.get({
@@ -142,8 +149,8 @@ describe.concurrent("Stores", () => {
 
   test("answers an unknown store with a problem, and an invalid id with a validation error", async () => {
     const [missing, invalid] = await Promise.all([
-      anyone.stores({ storeId: Bun.randomUUIDv7() }).locales.get(),
-      anyone.stores({ storeId: "not-a-store" }).locales.get(),
+      anyone.stores({ storeId: Bun.randomUUIDv7() }).profile.get(),
+      anyone.stores({ storeId: "not-a-store" }).profile.get(),
     ]);
     expect(missing.error).toMatchObject({
       status: 404,

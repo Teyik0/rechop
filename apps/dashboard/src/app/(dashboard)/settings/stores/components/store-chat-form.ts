@@ -1,4 +1,3 @@
-import { arrayMove } from "@dnd-kit/helpers";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import {
   localeCode,
@@ -50,7 +49,13 @@ const savedForm = t.ObjectClosed({
     }),
     { maxItems: MAX_GALLERY_PHOTOS },
   ),
-  addPhotos: t.Array(imageLink, { maxItems: MAX_GALLERY_PHOTOS }),
+  addPhotos: t.Array(
+    t.ObjectClosed({
+      url: imageLink,
+      caption: t.Optional(localized(StoreModel.caption)),
+    }),
+    { maxItems: MAX_GALLERY_PHOTOS },
+  ),
   removePhotos: t.Array(photoNumber, { maxItems: MAX_GALLERY_PHOTOS }),
 });
 
@@ -71,7 +76,7 @@ export const storeFormTool = {
     prompt: "Fill the store form: ",
   },
   description:
-    "Fill the store form open in the dashboard: it is already on its store, so send only the fields to change, never a storeId. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency and newLocation exist only on a new store; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. Send prices only when the user speaks of prices: a new store otherwise shares those of the first store in its currency, if any. { shareWith: storeId } is the same prices as another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } only when the user asks for a copy or for prices of its own, starting from that store's, or, with the store's own id, stops sharing and keeps its prices; {} starts without any price, for a new store. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. addLocations, removeLocations, locations and newLocation say whose stock it sells, sent only when the user says where its stock is, with ids from list_locations. To also sell from a location, send addLocations: it goes last, and the others stay as the form holds them, even not saved yet; removeLocations takes one away the same way. Send locations, the whole list by priority, only when the user names every location to sell from or gives their order: it replaces what the form holds. A saved store keeps at least one. newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. adding one with newLocation alone unticks the others: send addLocations too to also sell their stock. Sending newLocation again renames it, and null removes it. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. On a saved store, the form also holds its gallery, the photos its website can show, numbered from 1 as in the result: photos: [{ photo: 3, caption: { fr: \"La terrasse\" }, moveTo: 1 }] writes the caption of photo 3 and moves it first; send only the languages to write, and null to remove one. addPhotos adds photos at the end from public https addresses, removePhotos takes some away. The numbers of the user are those on the screen: use them as they are, without reading the store first. Every number is the one shown before this call. You cannot see the photos: write what the user says they show, translated into every language of the store, and never guess; ask when they did not say. The result shows what the form now holds.",
+    'Fill the store form open in the dashboard: it is already on its store, so send only the fields to change, never a storeId, and read no store first. On a saved store it also holds the photos of its gallery: a request about "photo 3" is about this form. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency and newLocation exist only on a new store; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. Send prices only when the user speaks of prices: a new store otherwise shares those of the first store in its currency, if any. { shareWith: storeId } is the same prices as another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } only when the user asks for a copy or for prices of its own, starting from that store\'s, or, with the store\'s own id, stops sharing and keeps its prices; {} starts without any price, for a new store. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. addLocations, removeLocations, locations and newLocation say whose stock it sells, sent only when the user says where its stock is, with ids from list_locations. To also sell from a location, send addLocations: it goes last, and the others stay as the form holds them, even not saved yet; removeLocations takes one away the same way. Send locations, the whole list by priority, only when the user names every location to sell from or gives their order: it replaces what the form holds. A saved store keeps at least one. newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. adding one with newLocation alone unticks the others: send addLocations too to also sell their stock. Sending newLocation again renames it, and null removes it. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. On a saved store, the form also holds its gallery, the photos its website can show, numbered from 1 as in the result: photos: [{ photo: 3, caption: { fr: "La terrasse" }, moveTo: 1 }] writes the caption of photo 3 and moves it first; send only the languages to write, and null to remove one. addPhotos: [{ url, caption }] adds photos at the end from public https addresses, removePhotos takes some away. The numbers of the user are those on the screen: use them as they are, without reading the store first. Every number is the one shown before this call. You cannot see the photos: write what the user says they show, translated into every language of the store, and never guess; ask when they did not say. The result shows what the form now holds, its photos numbered again in their new order: when that order is the one asked for, the work is done.',
 };
 
 export const storeFormSchema = (saved: boolean) =>
@@ -127,7 +132,18 @@ function hungPhotos(
     removePhotos = [],
   }: Pick<Partial<StoreForm>, "addPhotos" | "photos" | "removePhotos">,
   current: PhotoDraft[],
+  languages: languageCode[],
 ) {
+  const unspoken = [...photos, ...addPhotos]
+    .flatMap(({ caption = {} }) => localeEntries(caption))
+    .flatMap(([code, text]) =>
+      text === null || languages.includes(code) ? [] : [code],
+    );
+  if (unspoken.length) {
+    throw new Error(
+      `The organization has no language ${[...new Set(unspoken)].join(", ")}: write captions in ${languages.join(", ")}.`,
+    );
+  }
   const captions = new Map<string, PhotoDraft["caption"]>();
   for (const { photo, caption = {} } of photos) {
     const draft = photoAt(current, photo);
@@ -137,17 +153,17 @@ function hungPhotos(
     }
     captions.set(draft.key, texts);
   }
-  let next = current;
-  for (const { photo, moveTo } of photos) {
-    if (moveTo) {
-      const { key } = photoAt(current, photo);
-      photoAt(current, moveTo);
-      next = arrayMove(
-        next,
-        next.findIndex((draft) => draft.key === key),
-        moveTo - 1,
-      );
-    }
+  const moves = photos
+    .flatMap(({ photo, moveTo }) =>
+      moveTo ? [{ draft: photoAt(current, photo), moveTo }] : [],
+    )
+    .toSorted((a, b) => a.moveTo - b.moveTo);
+  const next = current.filter(
+    ({ key }) => !moves.some(({ draft }) => draft.key === key),
+  );
+  for (const { draft, moveTo } of moves) {
+    photoAt(current, moveTo);
+    next.splice(moveTo - 1, 0, draft);
   }
   const removed = new Set(
     removePhotos.map((number) => photoAt(current, number).key),
@@ -163,10 +179,10 @@ function hungPhotos(
       ...draft,
       caption: captions.get(draft.key) ?? draft.caption,
     })),
-    ...addPhotos.map((url) => ({
+    ...addPhotos.map(({ url, caption = {} }) => ({
       key: crypto.randomUUID(),
       url,
-      caption: {},
+      caption,
     })),
   ];
 }
@@ -183,11 +199,13 @@ export function filledStore(
   fields: Partial<StoreForm>,
   current: StoreFields,
   {
+    languages,
     lists,
     live,
     locations: known,
     store,
   }: {
+    languages: languageCode[];
     lists: PriceList[];
     live: languageCode[];
     locations: string[];
@@ -240,7 +258,11 @@ export function filledStore(
     ...rest,
     ...(newLocation !== undefined && { newLocation: newLocation ?? undefined }),
     ...((addPhotos ?? photos ?? removePhotos) && {
-      gallery: hungPhotos({ addPhotos, photos, removePhotos }, current.gallery),
+      gallery: hungPhotos(
+        { addPhotos, photos, removePhotos },
+        current.gallery,
+        languages,
+      ),
     }),
     ...(prices && { prices: chosenPrices(prices, sold, lists, store) }),
   };

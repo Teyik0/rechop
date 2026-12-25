@@ -21,6 +21,8 @@ import { storeService } from "./service";
 
 const productParams = t.Object({ storeId: uuid, id: uuid });
 
+const count = t.Integer({ minimum: 0 });
+
 const PUBLISHED = { status: "PUBLISHED" } as const;
 
 const adminRouter = new Elysia({
@@ -68,6 +70,7 @@ const adminRouter = new Elysia({
       });
       if (!(outcome instanceof Error)) {
         invalidate("/stores");
+        invalidate("/stores/:storeId");
         invalidate("/products");
         invalidate("/products/facets");
         invalidate("/stores/:storeId/products");
@@ -106,7 +109,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "update_store",
         description:
-          "Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices), and what it sells among the products its prices cover. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store's (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. locations is the whole ordered list of the locations whose stock the store sells (ids from list_locations, at least one): read the current one with list_stores and send it back with the change, a new location last unless the user says otherwise. It applies at once, to this store only; orders already placed keep the location they leave from. An order leaves from the first location that holds all of it, otherwise from a few of them, their order deciding a tie. Warn the user when every location sent has holdsStock false: the products that count their stock would show as sold out. shipping: { create: [{ country, amount }], update: [{ country, amount }], delete: [country] } sets the countries the store ships to, by ISO code such as FR, each with a flat rate per order in the smallest unit of the currency of the store; a new currency needs every rate kept updated in the same call. Free shipping above an amount is not a rate but an automatic FREE_SHIPPING discount (create_discount). contactEmail is the address the customers of the store reply to: it goes on its order emails, as reply address and at their bottom; null removes it, and replies then go to the email of the merchant's business (get_seller). The default language cannot be removed: make another one the default in the same call. sites: { add: [domain], remove: [domain] } lists the merchant's own websites, hosted elsewhere, such as shop.example.com (no scheme, no port, not a platform domain), up to 10: each answers with the TXT record to add at its DNS host, then verify_store_site proves it, and only then may it read the store's public catalog routes (GET) from a browser; carts and checkout from such a site are not open yet. gallery: { create: [{ url, position, translations: [{ locale, caption }] }], update: [{ id, position, url, translations: { create, update, delete } }], delete: [id] } edits the photos its site shows, up to 100: read them with get_store first. Positions run from 0 without a gap once the call is applied, so move the others in the same call. url is a public https address the server copies. A caption says what the photo shows, in any language of the organization, served or not; without one, screen readers skip the photo. You cannot see the photos: ask the user what they show, never guess. Pass x-version: the store's version from list_stores; a stale version is rejected with the current one, and a call that changes nothing keeps it. Example: { prices: { copyFrom: \"<this store id>\" } }.",
+          "Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices), and what it sells among the products its prices cover. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store's (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. locations is the whole ordered list of the locations whose stock the store sells (ids from list_locations, at least one): read the current one with list_stores and send it back with the change, a new location last unless the user says otherwise. It applies at once, to this store only; orders already placed keep the location they leave from. An order leaves from the first location that holds all of it, otherwise from a few of them, their order deciding a tie. Warn the user when every location sent has holdsStock false: the products that count their stock would show as sold out. shipping: { create: [{ country, amount }], update: [{ country, amount }], delete: [country] } sets the countries the store ships to, by ISO code such as FR, each with a flat rate per order in the smallest unit of the currency of the store; a new currency needs every rate kept updated in the same call. Free shipping above an amount is not a rate but an automatic FREE_SHIPPING discount (create_discount). contactEmail is the address the customers of the store reply to: it goes on its order emails, as reply address and at their bottom; null removes it, and replies then go to the email of the merchant's business (get_seller). The default language cannot be removed: make another one the default in the same call. sites: { add: [domain], remove: [domain] } lists the merchant's own websites, hosted elsewhere, such as shop.example.com (no scheme, no port, not a platform domain), up to 10: each answers with the TXT record to add at its DNS host, then verify_store_site proves it. Any website may already read the store's public routes (catalog, profile, legal notice, quote); the proof is what will let a site take its customers back after they pay, and checkout from such a site is not open yet. gallery: { create: [{ url, position, translations: [{ locale, caption }] }], update: [{ id, position, url, translations: { create, update, delete } }], delete: [id] } edits the photos its site shows, up to 100: read them with get_store first. Positions run from 0 without a gap once the call is applied, so move the others in the same call. url is a public https address the server copies. A caption says what the photo shows, in any language of the organization, served or not; without one, screen readers skip the photo. You cannot see the photos: ask the user what they show, never guess. Pass x-version: the store's version from list_stores; a stale version is rejected with the current one, and a call that changes nothing keeps it. Example: { prices: { copyFrom: \"<this store id>\" } }.",
       },
     },
     async ({ params, body, headers, invalidate, organizationId }) => {
@@ -134,11 +137,12 @@ const adminRouter = new Elysia({
         name: "verify_store_site",
         destructive: true,
         description:
-          "Prove a site the store lists (sites in update_store) by reading its TXT record over public DNS: once proven, the site may read the store's public catalog routes (GET) from a browser. Without the record yet, answers SITE_NOT_PROVEN with the record to add; a DNS change can take up to an hour to show. Proving a domain another store had proven takes it from that store.",
+          "Prove a site the store lists (sites in update_store) by reading its TXT record over public DNS: it shows the domain is the merchant's. Without the record yet, answers SITE_NOT_PROVEN with the record to add; a DNS change can take up to an hour to show. Proving a domain another store had proven takes it from that store.",
       },
     },
     async ({ params, invalidate, organizationId }) => {
       invalidate("/stores");
+      invalidate("/stores/:storeId");
       return await storeService.verifySite({ ...params, organizationId });
     },
   );
@@ -162,23 +166,25 @@ const storefrontRouter = new Elysia({
     async ({ params }) => await storeService.byHost(params),
   )
   .get(
-    "/:storeId/locales",
+    "/:storeId/profile",
     {
       liveStore: true,
-      response: { 200: StoreModel.locales },
+      anySite: true,
+      response: { 200: StoreModel.hostResult },
       mcp: {
-        name: "list_languages",
+        name: "get_shop",
         audience: ["shop"],
         description:
-          "List the languages this shop serves. Pass the default one's code as locale to the catalog and cart tools, unless the user names another one it serves.",
+          "This shop: its name, its currency, the languages it serves (pass the default one's code as locale to the catalog and cart tools, unless the user speaks another one it serves), the countries it ships to with the rate of each, the amount from which shipping is free, and its contact email.",
       },
     },
-    ({ shop }) => storeService.locales(shop),
+    async ({ shop }) => await storeService.profile(shop),
   )
   .get(
     "/:storeId/locations",
     {
       liveStore: true,
+      anySite: true,
       response: { 200: LocationModel.publicLocations },
       mcp: {
         name: "list_locations",
@@ -193,6 +199,7 @@ const storefrontRouter = new Elysia({
     "/:storeId/gallery",
     {
       storeLocale: true,
+      anySite: true,
       response: { 200: StoreModel.publicGallery },
       detail: {
         operationId: "list_photos",
@@ -206,6 +213,7 @@ const storefrontRouter = new Elysia({
     "/:storeId/products",
     {
       storeLocale: true,
+      anySite: true,
       query: ProductModel.publicQuery,
       response: {
         200: t.Array(ProductModel.publicListItem, { maxItems: TAKE_MAX }),
@@ -229,7 +237,15 @@ const storefrontRouter = new Elysia({
   )
   .get(
     "/:storeId/products/count",
-    { liveStore: true },
+    {
+      liveStore: true,
+      anySite: true,
+      response: { 200: count },
+      detail: {
+        operationId: "count_shop_products",
+        description: "How many products this shop sells.",
+      },
+    },
     async ({ shop }) =>
       await productService.count({
         ...PUBLISHED,
@@ -241,6 +257,7 @@ const storefrontRouter = new Elysia({
     "/:storeId/products/slug/:slug",
     {
       storeLocale: true,
+      anySite: true,
       params: t.Object({ storeId: uuid, slug: t.String({ minLength: 1 }) }),
       response: { 200: ProductModel.publicProductResult },
       mcp: {
@@ -262,6 +279,7 @@ const storefrontRouter = new Elysia({
     "/:storeId/products/:id",
     {
       storeLocale: true,
+      anySite: true,
       params: productParams,
       response: { 200: ProductModel.publicProductResult },
       mcp: {
@@ -282,6 +300,7 @@ const storefrontRouter = new Elysia({
     "/:storeId/products/:id/picks/:optionId",
     {
       storeLocale: true,
+      anySite: true,
       params: t.Object({ storeId: uuid, id: uuid, optionId: uuid }),
       query: ProductModel.picksQuery,
       response: { 200: ProductModel.publicPicksResult },
@@ -312,11 +331,17 @@ const storefrontRouter = new Elysia({
     "/:storeId/categories",
     {
       storeLocale: true,
+      anySite: true,
       query: CategoryModel.getQuery,
       response: {
         200: t.Array(CategoryModel.publicCategoryResult, {
           maxItems: TAKE_MAX,
         }),
+      },
+      detail: {
+        operationId: "list_shop_categories",
+        description:
+          "List the categories of the shop, to filter list_products by their ids.",
       },
     },
     async ({ query, shop }) =>
@@ -327,7 +352,15 @@ const storefrontRouter = new Elysia({
   )
   .get(
     "/:storeId/categories/count",
-    { liveStore: true },
+    {
+      liveStore: true,
+      anySite: true,
+      response: { 200: count },
+      detail: {
+        operationId: "count_shop_categories",
+        description: "How many categories the shop has.",
+      },
+    },
     async ({ shop }) =>
       await categoryService.count({ organizationId: shop.organizationId }),
   )
@@ -335,8 +368,13 @@ const storefrontRouter = new Elysia({
     "/:storeId/categories/:id",
     {
       storeLocale: true,
+      anySite: true,
       params: productParams,
       response: { 200: CategoryModel.publicCategoryResult },
+      detail: {
+        operationId: "get_shop_category",
+        description: "Return one category by id.",
+      },
     },
     async ({ params: { id }, query: { locale }, shop }) => {
       const category = await categoryService.getById({

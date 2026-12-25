@@ -42,7 +42,7 @@ export const ACCOUNT_STATUS: Record<
   DISCONNECTED: {
     label: "Disconnected",
     detail:
-      "This Stripe account no longer gives Rechop access: your stores cannot take payments. An owner can open another account to sell again. Past orders stay on this one: refund them from its Stripe Dashboard.",
+      "This Stripe account no longer gives Rechop access: your stores cannot take payments. An owner can open another account to sell again. Past orders stay on this one: refund them from its Stripe Dashboard, or through Stripe support if you closed it.",
     tone: "destructive",
   },
 };
