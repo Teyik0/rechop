@@ -1,0 +1,98 @@
+apps/server/tests/stores.test.ts
+  s_fd8a22533b5179::t_1dc1c22c5c0f10 103,112,122-126,152-153
+apps/server/tests/mcp/routes.test.ts
+  s_fd8a22533b5179::t_1dc1c22c5c0f10 369
+knip.json
+  s_fd8a22533b5179::t_41dd1c2f9eefa5 17
+apps/server/src/modules/carts/index.ts
+  s_fd8a22533b5179::t_04975809e54c0b 118-122,184
+  s_fd8a22533b5179::t_38968587b189b4 115,180
+apps/server/src/modules/stores/helpers/profile.ts
+  s_fd8a22533b5179::t_668e2791327ead 1-41
+infra/systemd/rechop-tunnel.service
+  s_fd8a22533b5179::t_3c48159fdfef27 12
+apps/server/tests/public-api.test.ts
+  s_fd8a22533b5179::t_9c5477f25ae1c9 1-76,78-82,84-202
+  s_fd8a22533b5179::t_c8ded9fe2c3be0 77,83
+infra/systemd/rechop-gateway.service
+  s_fd8a22533b5179::t_3c48159fdfef27 2,6-9,17
+apps/server/src/modules/stores/model.ts
+  s_fd8a22533b5179::t_668e2791327ead 133,148,193
+apps/server/src/plugins/public-docs.plugin.ts
+  s_fd8a22533b5179::t_04975809e54c0b 1-53,55-73,75-80,82-83,89-111
+  s_fd8a22533b5179::t_2100b58aefa7a2 54,74,81,84-88
+infra/gateway.test.ts
+  s_fd8a22533b5179::t_3c48159fdfef27 1-174
+apps/server/src/modules/stores/index.ts
+  s_fd8a22533b5179::t_04975809e54c0b 23-24,215-223,316-320,330-338,349-352
+  s_fd8a22533b5179::t_38968587b189b4 161,176,191,235,257,278,309,346
+  s_fd8a22533b5179::t_668e2791327ead 103,130,158,162,164,167,170
+apps/server/src/modules/seller/index.ts
+  s_fd8a22533b5179::t_38968587b189b4 57
+apps/server/tests/mcp/shop.test.ts
+  s_fd8a22533b5179::t_9c5477f25ae1c9 380,384,388-390
+  s_fd8a22533b5179::t_1dc1c22c5c0f10 371,381,529,535
+infra/setup.sh
+  s_fd8a22533b5179::t_3c48159fdfef27 35
+AGENTS.md
+  s_fd8a22533b5179::t_8713be7304724b 95-96
+.github/workflows/ci.yaml
+  s_fd8a22533b5179::t_dc55f871b78318 250-252
+apps/server/src/index.ts
+  s_fd8a22533b5179::t_04975809e54c0b 22,46
+apps/server/src/modules/mcp/tools.ts
+  s_fd8a22533b5179::t_04975809e54c0b 114,116,136,153,303
+apps/server/src/modules/mcp/instructions.ts
+  s_fd8a22533b5179::t_8713be7304724b 12
+  s_fd8a22533b5179::t_668e2791327ead 73
+apps/server/tests/tear/stores.tear.ts
+  s_fd8a22533b5179::t_1dc1c22c5c0f10 132,143
+  s_fd8a22533b5179::t_7a0f500f53c5d5 144-147
+apps/server/src/modules/stores/constants.ts
+  s_fd8a22533b5179::t_668e2791327ead 27-28
+apps/server/src/modules/stores/plugin.ts
+  s_fd8a22533b5179::t_38968587b189b4 26,34,44-49,51-52,54
+  s_fd8a22533b5179::t_668e2791327ead 11,50,53
+  s_fd8a22533b5179::t_22cb653d355b4e 6,27,35
+  s_fd8a22533b5179::t_383f9c7b2f3b58 55
+apps/server/src/modules/stores/service.ts
+  s_fd8a22533b5179::t_668e2791327ead 51,276,281
+apps/server/src/lib/env.ts
+  s_fd8a22533b5179::t_04975809e54c0b 110-113
+apps/server/tests/sites.test.ts
+  s_fd8a22533b5179::t_1dc1c22c5c0f10 107,201,246
+infra/README.md
+  s_fd8a22533b5179::t_3c48159fdfef27 9-10,14-23,143,153-154
+infra/gateway.ts
+  s_fd8a22533b5179::t_8b914c17129891 10-13,28-37,39,53,68,70-71,75-76,78-80,83-84
+  s_fd8a22533b5179::t_cd323f45836ad7 20-23,38,40-42,49-52,54,57-67,69,77
+  s_fd8a22533b5179::t_3c48159fdfef27 1,14-19,43-48,55-56
+apps/server/src/modules/withdrawals/index.ts
+  s_fd8a22533b5179::t_38968587b189b4 30,39-40,51
+  s_fd8a22533b5179::t_04975809e54c0b 34
+apps/server/src/plugins/cors.plugin.ts
+  s_fd8a22533b5179::t_04975809e54c0b 20,25
+  s_fd8a22533b5179::t_22cb653d355b4e 3-16,19,21-24,26-37
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_fd8a22533b5179::t_8713be7304724b 118,207,232-234
+infra/server.test.ts
+  s_fd8a22533b5179::t_41dd1c2f9eefa5 293-300,313,323,348
+  s_fd8a22533b5179::t_40b530aa51e6c1 426
+  s_fd8a22533b5179::t_dc55f871b78318 65-66,301-312,314-322,324-347,349-352,427-434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d671e3d4a47a729474084d91f572c41a08eda4ed",
+  "prompts": {},
+  "sessions": {
+    "s_fd8a22533b5179": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9a665e38-362b-4f63-9292-66cfeff50c5b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
