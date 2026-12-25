@@ -25,6 +25,7 @@ import {
   createShop,
   createShopper,
   createTestVariant,
+  delivery,
   enableTwoFactor,
   expectDefined,
   LOCALE,
@@ -32,7 +33,6 @@ import {
   publishTexts,
   randomLowerString,
   sessionEvent,
-  shippingAddress,
   termsIdOf,
 } from "./utils/helper";
 import { serveLocales } from "./utils/stores";
@@ -201,7 +201,7 @@ describe("Terms accepted at checkout", () => {
     const shopper = await createShopper(testDb);
     return await shopper.order({
       items: [{ variantId, quantity: 1 }],
-      shippingAddress,
+      delivery,
       ...body,
     });
   };
@@ -376,6 +376,7 @@ describe("Terms accepted at checkout", () => {
         "Spice World (boutique de démonstration)",
         "30 jours",
         "8,00",
+        `/fr/withdrawal?order=${order.number}"`,
       ]) {
         expect(sent.html.replaceAll("<!-- -->", "")).toContain(text);
       }

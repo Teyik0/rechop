@@ -1,4 +1,3 @@
-import { addressValidation } from "@rechop/server/lib/address-validation";
 import type { Purge } from "@rechop/server/lib/cdn";
 import { purge } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
@@ -26,7 +25,6 @@ import { TermsChanged } from "../legal-texts/errors";
 import { availableLocale } from "../locales/helpers/queries";
 import type { languageCode } from "../locales/model";
 import { allocate } from "../locations/helpers/allocation";
-import { lockSelling } from "../locations/helpers/queries";
 import {
   PaymentAccountDisconnected,
   PaymentsNotReady,
@@ -44,12 +42,10 @@ import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
 import { readyToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
-import { CountryNotShipped } from "../stores/errors";
-import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
+import { shippedPricing } from "../stores/helpers/shipping";
+import { toRefund } from "../withdrawals/helpers/queries";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
-  AddressNotFound,
-  AddressUnconfirmed,
   CheckoutInProgress,
   ChoiceOutOfStock,
   NoPaymentToRefund,
@@ -82,6 +78,13 @@ import {
   readOffered,
   unseenTotal,
 } from "./helpers/cart";
+import {
+  addressRefusal,
+  deliveryRefusal,
+  destinationOf,
+  lockDelivery,
+  promisedFor,
+} from "./helpers/delivery";
 import { couponName, moveUses } from "./helpers/discounts";
 import type { ExpiredOrder } from "./helpers/expired";
 import { expiredAfter, expiredOrders } from "./helpers/expired";
@@ -92,12 +95,15 @@ import {
   overlapping,
   releaseReplaced,
   replaceable,
-  stockIn,
   unlessOverlapped,
 } from "./helpers/holds";
 import type { CheckoutStart, Holder } from "./helpers/holds";
 import { moveParcel } from "./helpers/move";
-import { notifyConfirmed, notifyShipped } from "./helpers/notify";
+import {
+  notifyConfirmed,
+  notifyParcel,
+  notifyWithdrawn,
+} from "./helpers/notify";
 import { nextOrderNumber } from "./helpers/number";
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
 import { accountOf, applicationFeeOf, pendingOf } from "./helpers/payee";
@@ -129,9 +135,12 @@ import { transitionError } from "./helpers/transitions";
 import {
   confirmationDue,
   confirmationUnsent,
-  shippingUnsent,
+  dueReceipts,
+  parcelUnsent,
+  receiptUnsent,
   unsentEmails,
   unsentParcels,
+  unsentReceiptsOf,
 } from "./helpers/unsent";
 import { paidAmount, refundedOrders } from "./metrics";
 import * as OrderModel from "./model";
@@ -157,7 +166,7 @@ export const orderService = {
     ip,
     locale,
     items,
-    shippingAddress,
+    delivery,
     addressConfirmed,
     discountCode,
     origin,
@@ -168,6 +177,7 @@ export const orderService = {
     OrderModel.checkoutBody,
     "addressConfirmed" | "expected" | "termsId"
   > & {
+    delivery: OrderModel.deliveryChoice;
     discountCode?: string;
     buyer: { customerId: string; email: string; name: string };
     ip?: string | null;
@@ -175,7 +185,6 @@ export const orderService = {
     locale: languageCode;
     organizationId: string;
     origin: string;
-    shippingAddress: OrderModel.shippingAddress;
     storeId: string;
     userId: string;
     start: CheckoutStart;
@@ -185,7 +194,7 @@ export const orderService = {
       async (tx) => {
         const refused =
           (await availableLocale(tx, locale)) ??
-          (await countryRefusal(tx, storeId, shippingAddress));
+          (await deliveryRefusal(tx, storeId, delivery));
         if (refused) {
           return refused;
         }
@@ -207,12 +216,9 @@ export const orderService = {
       return account;
     }
     const onAccount = { stripeAccount: account.stripeAccountId };
-    const verdict = await addressValidation.check(shippingAddress);
-    if (verdict === "FIX") {
-      return new AddressNotFound();
-    }
-    if (verdict === "CONFIRM" && !addressConfirmed) {
-      return new AddressUnconfirmed();
+    const misaddressed = await addressRefusal(delivery, addressConfirmed);
+    if (misaddressed) {
+      return misaddressed;
     }
     const lineItems = items.map((item, index) => ({
       ...item,
@@ -248,13 +254,17 @@ export const orderService = {
       const quoted = await withTenant(
         organizationId,
         async (tx) => {
-          const pricing = await shippedPricing(tx, storeId, shippingAddress);
+          const pricing = await shippedPricing(
+            tx,
+            storeId,
+            destinationOf(delivery),
+          );
           if (pricing instanceof Error) {
             return pricing;
           }
-          const { rate } = pricing;
-          if (!rate) {
-            return new CountryNotShipped(shippingAddress.country);
+          const promised = await promisedFor(tx, pricing, delivery);
+          if (promised instanceof Error) {
+            return promised;
           }
           const offers = await readCode(
             tx,
@@ -281,7 +291,7 @@ export const orderService = {
             : {
                 ...priced,
                 currency: pricing.currency,
-                maxDays: rate.maxDays,
+                promised,
               };
         },
         SNAPSHOT,
@@ -344,7 +354,7 @@ export const orderService = {
       locale,
       notice: legalNotice({
         locale,
-        maxDays: quote.maxDays,
+        promised: quote.promised,
         origin,
         seller: account.seller,
       }),
@@ -376,20 +386,16 @@ export const orderService = {
             if (!(await stillActive(tx, account.id))) {
               return new PaymentsNotReady();
             }
-            const pricing = await shippedPricing(
+            const locks = await lockDelivery(
               tx,
               storeId,
-              shippingAddress,
-              true,
-            );
-            if (pricing instanceof Error) {
-              return pricing;
-            }
-            const pool = await lockSelling(
-              tx,
-              pricing.stockPoolId,
+              delivery,
               replaced.stock.map(({ locationId }) => locationId),
             );
+            if (locks instanceof Error) {
+              return locks;
+            }
+            const { first, pool, pricing, promised, sent } = locks;
             const seen = await readLines(tx, quoteItems, locale, pricing);
             const locked = await lockStock(tx, [
               ...lineInventories(seen),
@@ -425,7 +431,9 @@ export const orderService = {
               quoteItems,
               locale,
               pricing,
-              stockIn(replaced.stock, pool),
+              replaced.stock.filter(({ locationId }) =>
+                pool.includes(locationId),
+              ),
             );
             if (lineInventories(read).some((id) => !locked.has(id))) {
               return RELINKED;
@@ -434,7 +442,7 @@ export const orderService = {
             if (cart instanceof Error) {
               return cart;
             }
-            if (quoteChanged(cart, pricing.rate, quote)) {
+            if (quoteChanged({ ...cart, promised }, quote)) {
               return new PriceChanged();
             }
             const rows = orderRows(cart.lines, read.plans, read.linksOf, {
@@ -447,6 +455,7 @@ export const orderService = {
               pricing.stockPoolId,
               rows.stock,
               Bun.randomUUIDv7,
+              pricing.pickupLocationId,
             );
             restocked = await refreshMoved(
               tx,
@@ -475,9 +484,8 @@ export const orderService = {
               stripeCouponId: checkout.couponId,
               totalAmount: cart.totalAmount,
               applicationFeeAmount,
-              shippingAddress,
+              ...sent,
               termsId,
-              maxDays: quote.maxDays,
             });
             await insertGiven(tx, orderId, cart.promotions);
             await insertOrderRows(tx, {
@@ -485,7 +493,7 @@ export const orderService = {
               ...splitParcels(
                 orderId,
                 { taken, untracked: rows.untracked },
-                pool[0],
+                first,
                 Bun.randomUUIDv7,
               ),
             });
@@ -650,7 +658,7 @@ export const orderService = {
       held.status !== "PENDING" ||
       (await overLimit("return:session", sessionId))
     ) {
-      return { status: held.status };
+      return { status: held.status, deliveryMethod: held.delivery };
     }
     const payee = { organizationId, paymentAccountId, stripeAccountId };
     try {
@@ -660,7 +668,9 @@ export const orderService = {
       log.warn({ message: "Returned order not settled", id, error });
     }
     const order = await findOwnOrder(organizationId, { id });
-    return order ? { status: order.status } : new OrderNotFound();
+    return order
+      ? { status: order.status, deliveryMethod: order.delivery.method }
+      : new OrderNotFound();
   },
 
   async reconcileExpired(organizationId: string, discountCode?: string) {
@@ -738,7 +748,7 @@ export const orderService = {
   },
 
   async sendUnsent(organizationId: string) {
-    const { confirmations, shipments } = await withTenant(
+    const { confirmations, parcels } = await withTenant(
       organizationId,
       unsentEmails,
       SNAPSHOT,
@@ -747,9 +757,22 @@ export const orderService = {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
       await this.confirm({ organizationId, ...payee }, id);
     }
-    for (const parcel of shipments) {
+    for (const parcel of parcels) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-      await notifyShipped(organizationId, parcel);
+      await notifyParcel(organizationId, parcel);
+    }
+    await this.sendReceipts(organizationId);
+  },
+
+  async sendReceipts(organizationId: string) {
+    try {
+      const receipts = await withTenant(organizationId, dueReceipts, SNAPSHOT);
+      for (const receipt of receipts) {
+        // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
+        await notifyWithdrawn(organizationId, receipt.id);
+      }
+    } catch (error) {
+      log.error({ message: "Receipts not sent", organizationId, error });
     }
   },
 
@@ -757,11 +780,12 @@ export const orderService = {
     id,
     organizationId,
   }: uuidGuard & { organizationId: string }) {
-    const { account, parcels } = await withTenant(
+    const { account, parcels, receipts } = await withTenant(
       organizationId,
       async (tx) => ({
         account: await orderAccount(tx, id),
         parcels: await unsentParcels(tx, id),
+        receipts: await unsentReceiptsOf(tx, id),
       }),
       SNAPSHOT,
     );
@@ -776,7 +800,16 @@ export const orderService = {
     let sent = await this.confirm(payee, id, confirmationUnsent);
     for (const parcel of parcels) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-      const told = await notifyShipped(organizationId, parcel, shippingUnsent);
+      const told = await notifyParcel(organizationId, parcel, parcelUnsent);
+      sent &&= told;
+    }
+    for (const receipt of receipts) {
+      // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
+      const told = await notifyWithdrawn(
+        organizationId,
+        receipt.id,
+        receiptUnsent,
+      );
       sent &&= told;
     }
     return sent
@@ -1004,6 +1037,7 @@ export const orderService = {
     organizationId,
     storeId,
     userId,
+    delivery,
     skip = 0,
     take = 25,
   }: OrderModel.shopperQuery & {
@@ -1022,7 +1056,12 @@ export const orderService = {
           .select({ id: orderTable.id })
           .from(orderTable)
           .where(
-            listFilter({ storeId, customerId, status: ["PAID", "REFUNDED"] }),
+            listFilter({
+              storeId,
+              customerId,
+              delivery,
+              status: ["PAID", "REFUNDED"],
+            }),
           )
           .orderBy(desc(orderTable.createdAt), desc(orderTable.id))
           .offset(skip)
@@ -1045,6 +1084,8 @@ export const orderService = {
     locationId,
     inventoryId,
     discountId,
+    withdrawal,
+    delivery,
     ...filters
   }: OrderModel.facetsQuery & { organizationId: string }) {
     const { createdAt } = orderTable;
@@ -1060,6 +1101,8 @@ export const orderService = {
       shippingIn(reachedIn(progress, [shipping]), filters.status);
     const paidAnd = (shipping: OrderModel.ShippingStatus) =>
       and(paidStatus, reachedIn(progress, [shipping]));
+    const by = (method: OrderModel.DeliveryMethod) =>
+      eq(orderTable.delivery, method);
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
@@ -1073,6 +1116,8 @@ export const orderService = {
       locationId,
       inventoryId,
       discountId,
+      withdrawal,
+      delivery,
     });
     const days = OrderModel.REVENUE_DAYS["30d"];
     const recent = gte(createdAt, sinceShopDay(days - 1));
@@ -1104,8 +1149,19 @@ export const orderService = {
                 sql<Date | null>`min(${orderTable.paidAt}) filter (where ${paidAnd("PENDING")})`.mapWith(
                   orderTable.paidAt,
                 ),
-              toShip: counted(paidAnd("PREPARED")),
+              toShip: counted(paidAnd("PREPARED"), by("HOME")),
+              toPickUp: counted(paidAnd("PREPARED"), by("PICKUP")),
+              prepared: {
+                HOME: counted(ships("PREPARED"), byStatus, period, by("HOME")),
+                PICKUP: counted(
+                  ships("PREPARED"),
+                  byStatus,
+                  period,
+                  by("PICKUP"),
+                ),
+              },
               inTransit: counted(paidAnd("SHIPPED")),
+              withdrawals: counted(toRefund),
             })
             .from(orderTable)
             .leftJoin(progress, eq(progress.orderId, orderTable.id))
@@ -1313,8 +1369,12 @@ export const orderService = {
       }
       return (await find({ id }, tx)) ?? new OrderNotFound();
     });
-    if (!(advanced instanceof Error) && step.status === "SHIPPED") {
-      await notifyShipped(organizationId, { id, fulfillmentId });
+    if (
+      !(advanced instanceof Error) &&
+      step.status ===
+        (advanced.delivery.method === "PICKUP" ? "PREPARED" : "SHIPPED")
+    ) {
+      await notifyParcel(organizationId, { id, fulfillmentId });
       return await this.getById({ id, organizationId });
     }
     return advanced;

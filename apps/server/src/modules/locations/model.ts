@@ -9,6 +9,8 @@ import {
   MAX_EXCEPTIONS,
   MAX_LOCATION_NAME,
   MAX_LOCATIONS,
+  MAX_PICKUP_INSTRUCTIONS,
+  MAX_READY_HOURS,
 } from "./constants";
 
 const name = t.String({ minLength: 1, maxLength: MAX_LOCATION_NAME });
@@ -139,6 +141,32 @@ const exceptions = t.Array(exception, {
     "The current and coming periods that replace the weekly hours, holidays for example, from startsOn to endsOn, both included, by date. Closed when ranges is empty.",
 });
 
+export const pickup = t.ObjectClosed(
+  {
+    readyHours: t.Integer({
+      minimum: 1,
+      maximum: MAX_READY_HOURS,
+      error: "Enter a number of hours, from 1 to 720.",
+      description:
+        "Within how many hours an order is ready there, told to the customer before they pay.",
+    }),
+    instructions: t.Nullable(
+      t.String({
+        minLength: 1,
+        maxLength: MAX_PICKUP_INSTRUCTIONS,
+        error: "Enter 500 characters at most.",
+        description:
+          "How to collect there, a floor or a doorbell: shown to customers as written in every language.",
+      }),
+    ),
+  },
+  {
+    description:
+      "Customers collect their order there for free (click & collect), in every store that sells from it. Needs an address and hours.",
+  },
+);
+export type pickup = UnwrapSchema<typeof pickup>;
+
 export const locationParams = t.Object({ locationId: uuid });
 export type locationParams = UnwrapSchema<typeof locationParams>;
 
@@ -150,6 +178,7 @@ export const locationResult = t.ObjectClosed({
     description:
       "The weekly opening hours; null while the location publishes none, and then no store shows it.",
   }),
+  pickup: t.Nullable(pickup),
   exceptions,
   version: t.Integer({
     description:
@@ -187,7 +216,13 @@ export const patchBody = t.ObjectClosed({
   hours: t.Optional(
     t.Nullable(hours, {
       description:
-        "The whole week, replaced at once. Null publishes no hours any more and deletes the exceptions.",
+        "The whole week, replaced at once. Null publishes no hours any more and deletes the exceptions: while customers collect orders there, send pickup null with it.",
+    }),
+  ),
+  pickup: t.Optional(
+    t.Nullable(pickup, {
+      description:
+        "Both fields, replaced at once. Null: customers no longer collect there; orders already placed stay to pick up.",
     }),
   ),
   exceptions: t.Optional(
@@ -214,6 +249,7 @@ export const publicLocation = t.ObjectClosed({
   address: t.Nullable(address),
   hours,
   exceptions,
+  pickup: t.Nullable(pickup),
 });
 export type publicLocation = UnwrapSchema<typeof publicLocation>;
 

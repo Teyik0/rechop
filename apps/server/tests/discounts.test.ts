@@ -20,6 +20,7 @@ import {
   createShopper,
   createTestStock,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   LOCALE,
@@ -27,7 +28,6 @@ import {
   named,
   randomLowerString,
   runBlocked,
-  shippingAddress,
 } from "./utils/helper";
 
 const GENERATED = /^GEN-[A-HJKMNP-Z2-9]{6}$/u;
@@ -420,7 +420,7 @@ describe.concurrent("Discount routes", () => {
     const shopper = await createShopper(testDb);
     const order = await shopper.order({
       items: [{ variantId: variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
       discountCode: used.code,
     });
@@ -508,7 +508,7 @@ describe.concurrent("Discount routes", () => {
     const shopper = await createShopper(testDb);
     const order = await shopper.order({
       items: [{ variantId: (await createTestVariant(testDb)).id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
       discountCode: created.codes[0]?.code,
     });

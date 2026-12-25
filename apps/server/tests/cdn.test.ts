@@ -28,6 +28,7 @@ import {
   createTestProducts,
   createTestStock,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   expireOrder,
@@ -39,7 +40,6 @@ import {
   named,
   ownStock,
   randomLowerString,
-  shippingAddress,
   translated,
 } from "./utils/helper";
 import { recordPurges } from "./utils/storefront";
@@ -838,7 +838,7 @@ describe.concurrent("storefront purges", () => {
         await createShopper(testDb)
       ).order({
         items: [{ variantId, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
       });
 

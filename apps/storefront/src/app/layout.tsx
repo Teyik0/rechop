@@ -144,6 +144,14 @@ export const route = defineRootRoute()
                 {m.legal_privacy_title()}
               </Link>
             </p>
+            <p>
+              <Link
+                className={`${navLink} text-bone underline`}
+                to="/withdrawal"
+              >
+                {m.withdrawal_open()}
+              </Link>
+            </p>
             <p className="text-label uppercase">© 2026 {storeName}</p>
           </footer>
           <Scripts />
@@ -155,9 +163,7 @@ export const route = defineRootRoute()
 function Banner({ shipping }: { shipping: ShippingOffer }) {
   const promise = shippingPromise(shipping);
   return promise
-    ? m.common_shipping_banner({
-        promise: `${promise.title} ${promise.detail}`,
-      })
+    ? `${promise.title} ${promise.detail}`
     : m.home_promise_dispatch();
 }
 

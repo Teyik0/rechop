@@ -2,7 +2,6 @@ import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
 import type { stockDimension } from "../inventories/model";
-import { PREVIOUS_STEP } from "./constants";
 import type * as OrderModel from "./model";
 
 export class OrderNotFound extends HTTPError.id(
@@ -32,11 +31,28 @@ export class InvalidFulfillmentTransition extends HTTPError.id(
   constructor(
     from: OrderModel.FulfillmentStatus,
     to: OrderModel.fulfillmentStep["status"],
+    previous: OrderModel.FulfillmentStatus,
   ) {
     super(
-      `A ${from} fulfillment cannot become ${to}: only a ${PREVIOUS_STEP[to]} one can`,
+      `A ${from} fulfillment cannot become ${to}: only a ${previous} one can`,
     );
   }
+}
+
+export class PickupNotShipped extends HTTPError.id(
+  "PICKUP_NOT_SHIPPED",
+  "Conflict",
+) {
+  override readonly detail =
+    "The customer collects this order: once PREPARED, it becomes DELIVERED when they pick it up, with no tracking number";
+}
+
+export class PickupNotMovable extends HTTPError.id(
+  "PICKUP_NOT_MOVABLE",
+  "Conflict",
+) {
+  override readonly detail =
+    "The customer collects this order at the location they chose, so it is prepared there: transfer the missing stock to it (transfer_stock), or refund the order";
 }
 
 export class FulfillmentNotMovable extends HTTPError.id(
@@ -99,7 +115,7 @@ export class ShippingAddressRequired extends HTTPError.id(
   "Unprocessable Content",
 ) {
   override readonly detail =
-    "This customer has no earlier order in this store: send the shippingAddress";
+    "This store never shipped to this customer: send a delivery, with the address to ship to or the location where they collect the order";
 }
 
 export class AddressNotFound extends HTTPError.id(
@@ -226,7 +242,7 @@ export class OrderEmailNotSent extends HTTPError.id(
   "Service Unavailable",
 ) {
   override readonly detail =
-    "An email of this order could not be sent: retry later, or write to the customer at the email on the order";
+    "An email of this order could not be sent: retry later, or write to the customer at the email on the order, or on the withdrawal for its receipt";
 }
 
 export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {

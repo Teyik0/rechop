@@ -3,7 +3,7 @@ import { uuid } from "@rechop/server/modules/shared";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import type { Step } from "./constants";
+import type { Step, Tab } from "./constants";
 import { ALL_LOCATIONS, PAGE_SIZE, PAID_STATUSES, STEPS } from "./constants";
 
 export const ordersQuery = t.Object(
@@ -25,26 +25,39 @@ export const stepOf = ({
 }: Pick<OrdersQuery, "shipping" | "status">): Step | undefined =>
   status ? undefined : STEPS.find((step) => step === shipping);
 
+export const tabOf = ({
+  delivery,
+  shipping,
+}: Pick<OrdersQuery, "delivery" | "shipping">): Tab | undefined =>
+  shipping === "PREPARED" && delivery === "PICKUP" ? "PICKUP" : shipping;
+
+export const tabQuery = (tab: Tab | undefined) =>
+  tab === "PICKUP"
+    ? ({ delivery: "PICKUP", shipping: "PREPARED" } as const)
+    : { delivery: undefined, shipping: tab };
+
 export const shownStatuses = ({
   q,
   status,
-}: Pick<OrdersQuery, "q" | "status">) =>
-  status ?? (q ? undefined : PAID_STATUSES);
+  withdrawal,
+}: Pick<OrdersQuery, "q" | "status" | "withdrawal">) =>
+  status ?? (q || withdrawal ? undefined : PAID_STATUSES);
 
 export const locationOf = ({ locationId }: Pick<OrdersQuery, "locationId">) =>
   locationId === ALL_LOCATIONS ? undefined : locationId;
 
 export const listOf = (query: OrdersQuery) => {
-  const { q, shipping, status } = query;
+  const { shipping, status } = query;
   return {
     ...query,
     ...(stepOf(query) && {
       sortBy: "createdAt" as const,
       sortDir: shipping === "SHIPPED" ? ("desc" as const) : ("asc" as const),
     }),
+    delivery: shipping === "PREPARED" ? (query.delivery ?? "HOME") : undefined,
     locationId: locationOf(query),
     shipping: shipping && [shipping],
-    status: shipping ? status : shownStatuses({ q, status }),
+    status: shipping ? status : shownStatuses(query),
     take: PAGE_SIZE,
   } satisfies OrderModel.getQuery;
 };
@@ -64,5 +77,6 @@ export const facetsOf = (query: OrdersQuery) =>
     inventoryId: query.inventoryId,
     locationId: locationOf(query),
     period: query.period,
+    withdrawal: query.withdrawal,
     status: query.shipping && query.status,
   }) satisfies OrderModel.facetsQuery;

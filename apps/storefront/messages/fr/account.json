@@ -95,7 +95,7 @@
   "account_devices_sign_out_others": "Déconnecter les autres appareils",
   "account_export": "Télécharger mes données",
   "account_export_file": "Un fichier JSON",
-  "account_export_hint": "Votre profil, vos connexions, vos paniers et vos commandes, dans toutes les boutiques où vous utilisez ce compte.",
+  "account_export_hint": "Votre profil, vos connexions, vos paniers, vos commandes et vos rétractations, dans toutes les boutiques où vous utilisez ce compte.",
   "account_export_download": "Télécharger",
   "account_delete": "Supprimer le compte",
   "account_delete_scope": "Partout où vous l’utilisez",
@@ -112,7 +112,7 @@
   "account_delete_loses_access": "Vos appareils et assistants sont déconnectés",
   "account_delete_confirm_title": "Dernière étape",
   "account_delete_confirm_text": "Le compte {email} sera supprimé tout de suite et pour toujours, dans toutes les boutiques où vous l’utilisez.",
-  "account_delete_keeps": "Vos commandes payées restent chez chaque boutique, avec votre nom et votre adresse : la loi l’oblige à les conserver. Téléchargez vos données avant si vous voulez les garder.",
+  "account_delete_keeps": "Vos commandes payées restent chez chaque boutique, avec votre nom et votre adresse : la loi l’oblige à les conserver. Vos rétractations y restent aussi : elles prouvent votre demande. Téléchargez vos données avant si vous voulez les garder.",
   "account_delete_confirm": "Supprimer mon compte",
   "account_delete_pending": "Suppression…",
   "account_delete_back": "Garder mon compte",
@@ -138,5 +138,9 @@
   "account_connect_prompt_copy_failed": "Copie impossible. Sélectionnez le prompt ci-dessous pour le copier.",
   "account_connect_prompt_label": "Prompt de configuration",
   "account_connect_prompt_copy": "Copier le prompt",
-  "account_connect_prompt_text": "Connecte-toi à mon compte sur cette boutique via son serveur MCP : {url}\n\n1. Ajoute-le comme serveur MCP HTTP distant nommé « {name} », avec la commande de l’outil dans lequel tu tournes :\n   - Claude Code : claude mcp add --transport http {name} {url}\n   - Codex : codex mcp add {name} --url {url}\n   - Autre client MCP : ajoute cette URL à sa configuration MCP.\n2. Connecte-toi en OAuth (pas de clé d’API, j’autorise l’accès dans mon navigateur) :\n   - Codex : lance codex mcp login {name} et attends que j’aie validé.\n   - Claude Code : dis-moi de lancer /mcp, de choisir « {name} » puis Authenticate (redémarre d’abord Claude Code s’il n’apparaît pas).\n3. Une fois connecté, liste les outils disponibles et attends mes instructions. Tu peux parcourir le catalogue, remplir mon panier et préparer ma commande : tu me donnes le lien de paiement, tu ne paies jamais."
+  "account_connect_prompt_text": "Connecte-toi à mon compte sur cette boutique via son serveur MCP : {url}\n\n1. Ajoute-le comme serveur MCP HTTP distant nommé « {name} », avec la commande de l’outil dans lequel tu tournes :\n   - Claude Code : claude mcp add --transport http {name} {url}\n   - Codex : codex mcp add {name} --url {url}\n   - Autre client MCP : ajoute cette URL à sa configuration MCP.\n2. Connecte-toi en OAuth (pas de clé d’API, j’autorise l’accès dans mon navigateur) :\n   - Codex : lance codex mcp login {name} et attends que j’aie validé.\n   - Claude Code : dis-moi de lancer /mcp, de choisir « {name} » puis Authenticate (redémarre d’abord Claude Code s’il n’apparaît pas).\n3. Une fois connecté, liste les outils disponibles et attends mes instructions. Tu peux parcourir le catalogue, remplir mon panier et préparer ma commande : tu me donnes le lien de paiement, tu ne paies jamais.",
+  "account_status_ready": "Prête à retirer",
+  "account_status_collected": "Retirée",
+  "account_step_ready": "Prête à retirer",
+  "account_step_collected": "Retirée"
 }

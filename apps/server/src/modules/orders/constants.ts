@@ -77,17 +77,17 @@ export const SHIPPING_LABEL: { [code in languageCode]?: string } = {
 };
 
 interface Notice {
-  days: number;
   privacy: string;
+  promised: { maxDays?: number; readyHours?: number };
   seller: string;
   terms: string;
 }
 
 export const LEGAL_NOTICE = {
-  en: ({ days, privacy, seller, terms }: Notice) =>
-    `Sold by ${seller}. Delivered within ${days} ${days === 1 ? "day" : "days"} at most. By paying, you accept the [terms of sale](${terms}). See also the [privacy policy](${privacy}).`,
-  fr: ({ days, privacy, seller, terms }: Notice) =>
-    `Vendu par ${seller}. Livraison sous ${days} ${days === 1 ? "jour" : "jours"} au plus. En payant, vous acceptez les [conditions générales de vente](${terms}). Voir aussi la [politique de confidentialité](${privacy}).`,
+  en: ({ privacy, promised, seller, terms }: Notice) =>
+    `Sold by ${seller}. ${promised.maxDays ? `Delivered within ${promised.maxDays} ${promised.maxDays === 1 ? "day" : "days"} at most.` : `Ready to collect within ${promised.readyHours} h.`} By paying, you accept the [terms of sale](${terms}). See also the [privacy policy](${privacy}).`,
+  fr: ({ privacy, promised, seller, terms }: Notice) =>
+    `Vendu par ${seller}. ${promised.maxDays ? `Livraison sous ${promised.maxDays} ${promised.maxDays === 1 ? "jour" : "jours"} au plus.` : `Commande prête à retirer sous ${promised.readyHours} h.`} En payant, vous acceptez les [conditions générales de vente](${terms}). Voir aussi la [politique de confidentialité](${privacy}).`,
 };
 
 export const STOCK_CHANGES = {
@@ -98,12 +98,14 @@ export const STOCK_CHANGES = {
 } as const;
 
 export const PREVIOUS_STEP = {
-  PREPARED: "PENDING",
-  SHIPPED: "PREPARED",
-  DELIVERED: "SHIPPED",
+  HOME: { PREPARED: "PENDING", SHIPPED: "PREPARED", DELIVERED: "SHIPPED" },
+  PICKUP: { PREPARED: "PENDING", SHIPPED: null, DELIVERED: "PREPARED" },
 } as const satisfies Record<
-  OrderModel.fulfillmentStep["status"],
-  OrderModel.FulfillmentStatus
+  OrderModel.DeliveryMethod,
+  Record<
+    OrderModel.fulfillmentStep["status"],
+    OrderModel.FulfillmentStatus | null
+  >
 >;
 
 export const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;

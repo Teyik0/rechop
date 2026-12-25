@@ -17,8 +17,7 @@ import { assertWrite, newRound, replyOf, roundOf, startRound } from "./rounds";
 
 const { treaty } = await import("@elysia/eden");
 const { storeRouter } = await import("@rechop/server/modules/stores");
-const { file, LOCALE, ownStock, shippingAddress } =
-  await import("../utils/helper");
+const { file, LOCALE, ownStock, delivery } = await import("../utils/helper");
 
 const anyone = treaty(storeRouter).stores;
 const image = `${import.meta.dir}/../public/cumin.webp`;
@@ -109,7 +108,7 @@ const storeHost = host({
     if (a.op === "checkout") {
       const inEnglish = { query: { locale: ENGLISH } };
       const { checkout } = app.shopper;
-      return replyOf(a.op, await checkout.post({ shippingAddress }, inEnglish));
+      return replyOf(a.op, await checkout.post({ delivery }, inEnglish));
     }
     const headers = { headers: { "x-version": a.version } };
     const done =

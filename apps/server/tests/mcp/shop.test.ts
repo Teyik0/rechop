@@ -29,10 +29,10 @@ import {
   createSession,
   createSessionCookie,
   createTestVariant,
+  delivery,
   expectDefined,
   LOCALE,
   mockStripe,
-  shippingAddress,
 } from "../utils/helper";
 import { serveDomains, SHOP_HOSTS } from "../utils/stores";
 
@@ -415,7 +415,7 @@ describe.concurrent("shop MCP", () => {
     const { body: legal } = await call("get_legal", {});
     const accepted = { termsId: legal.terms.id };
     expect(
-      await call("checkout_cart", { shippingAddress, ...accepted }),
+      await call("checkout_cart", { delivery, ...accepted }),
     ).toMatchObject({
       isError: true,
       body: { code: "CART_EMPTY" },
@@ -425,13 +425,13 @@ describe.concurrent("shop MCP", () => {
       isError: true,
       body: { code: "SHIPPING_ADDRESS_REQUIRED" },
     });
-    expect(await call("checkout_cart", { shippingAddress })).toMatchObject({
+    expect(await call("checkout_cart", { delivery })).toMatchObject({
       isError: true,
       body: { code: "validation", property: "/termsId" },
     });
     expect(
       await call("checkout_cart", {
-        shippingAddress,
+        delivery,
         termsId: Bun.randomUUIDv7(),
       }),
     ).toMatchObject({
@@ -439,12 +439,12 @@ describe.concurrent("shop MCP", () => {
       body: { code: "TERMS_CHANGED", termsId: accepted.termsId },
     });
 
-    const first = await call("checkout_cart", { shippingAddress, ...accepted });
+    const first = await call("checkout_cart", { delivery, ...accepted });
     expect(first).toMatchObject({
       isError: false,
       body: {
         checkoutUrl: expect.stringMatching(HTTPS_URL),
-        order: { status: "PENDING", shippingAddress, ...accepted, maxDays: 30 },
+        order: { status: "PENDING", delivery, ...accepted, maxDays: 30 },
       },
     });
     const session = await auth.api.getSession({ headers: { cookie } });
@@ -465,7 +465,7 @@ describe.concurrent("shop MCP", () => {
     const again = await call("checkout_cart", accepted);
     expect(again).toMatchObject({
       isError: false,
-      body: { order: { status: "PENDING", shippingAddress } },
+      body: { order: { status: "PENDING", delivery } },
     });
   });
 
@@ -473,7 +473,7 @@ describe.concurrent("shop MCP", () => {
     const { token } = await connectCustomer("shop:read");
     const refused = await rpc(shopMcpResourceUrl, token, "tools/call", {
       name: "checkout_cart",
-      arguments: { locale: LOCALE, shippingAddress },
+      arguments: { locale: LOCALE, delivery },
     });
     expect(refused.status).toBe(403);
     expect(refused.headers.get("www-authenticate")).toContain(

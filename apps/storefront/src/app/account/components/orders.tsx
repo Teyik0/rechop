@@ -8,6 +8,7 @@ import { useActionState, useState } from "react";
 
 import { api } from "../../../lib/api";
 import { formatDate, formatPrice } from "../../../lib/format";
+import { contentsOf } from "../../../lib/order-line";
 import { ghost, shot, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { Failure } from "./row";
@@ -28,6 +29,12 @@ const SHIPPING = {
   DELIVERED: [m.account_status_delivered, "text-leaf"],
 } as const;
 
+const COLLECTING = {
+  ...SHIPPING,
+  PREPARED: [m.account_status_ready, "text-leaf"],
+  DELIVERED: [m.account_status_collected, "text-leaf"],
+} as const;
+
 const CLOSED = {
   CANCELLED: m.account_order_cancelled_on,
   REFUNDED: m.account_order_refunded_on,
@@ -37,6 +44,11 @@ const PARCEL_STEPS = [
   ["preparedAt", m.account_step_prepared],
   ["shippedAt", m.account_step_shipped],
   ["deliveredAt", m.account_step_delivered],
+] as const;
+
+const PICKUP_STEPS = [
+  ["preparedAt", m.account_step_ready],
+  ["deliveredAt", m.account_step_collected],
 ] as const;
 
 const PROGRESS = ["PENDING", "PREPARED", "SHIPPED", "DELIVERED"] as const;
@@ -113,7 +125,9 @@ export function Orders({
 
 function Order({ order }: { order: shopperOrder }) {
   const [label, tone] = order.shipping
-    ? SHIPPING[order.shipping]
+    ? (order.delivery.method === "PICKUP" ? COLLECTING : SHIPPING)[
+        order.shipping
+      ]
     : STATUS[order.status];
   const count = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   return (
@@ -168,7 +182,12 @@ function Order({ order }: { order: shopperOrder }) {
 }
 
 function OrderDetail({ order }: { order: shopperOrder }) {
-  const address = order.shippingAddress;
+  const { delivery } = order;
+  const collected = delivery.method === "PICKUP";
+  const address = collected
+    ? { ...delivery.address, name: delivery.name, region: undefined }
+    : delivery.address;
+  const method = collected ? m.common_pickup : m.account_order_shipping;
   const locale = useLocale();
   return (
     <div className="grid gap-9 pt-2 pb-9">
@@ -182,6 +201,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
         <Steps order={order} />
       )}
       <Parcels order={order} />
+      <Withdraw order={order} />
       <div className="grid gap-7 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:gap-12">
         <ul className="grid content-start gap-3.5">
           {order.items.map((item) => (
@@ -223,15 +243,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
                 {item.children.length ? (
                   <span className="text-mute block text-[13px]">
                     {m.account_order_contents({
-                      items: item.children
-                        .map(({ productName, quantity, variantName }) => {
-                          const perPack = quantity / item.quantity;
-                          const name = variantName
-                            ? `${productName} ${variantName}`
-                            : productName;
-                          return perPack > 1 ? `${name} ×${perPack}` : name;
-                        })
-                        .join(", "),
+                      items: contentsOf(item),
                     })}
                   </span>
                 ) : null}
@@ -246,7 +258,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
           {address ? (
             <div>
               <h4 className="text-label mb-2 uppercase opacity-80">
-                {m.account_order_shipping()}
+                {method()}
               </h4>
               <address className="text-mute text-sm not-italic">
                 {address.name}
@@ -259,22 +271,29 @@ function OrderDetail({ order }: { order: shopperOrder }) {
                   </>
                 ) : null}
                 <br />
-                {address.postalCode} {address.city}
+                {`${address.postalCode} ${address.city}`.trim()}
                 {address.region ? `, ${address.region}` : null},{" "}
                 {new Intl.DisplayNames([locale], { type: "region" }).of(
                   address.country,
                 )}
               </address>
+              {collected && delivery.instructions ? (
+                <p className="text-mute mt-2 text-sm wrap-anywhere whitespace-pre-line">
+                  {delivery.instructions}
+                </p>
+              ) : null}
             </div>
           ) : null}
           <dl className="text-mute grid grid-cols-[1fr_auto] gap-y-1.5 text-sm tabular-nums *:[dd]:text-right">
             <dt>{m.account_order_subtotal()}</dt>
             <dd>{formatPrice(order.subtotalAmount, order.currency)}</dd>
-            <dt>{m.account_order_shipping()}</dt>
+            <dt>{method()}</dt>
             <dd>
               {order.shippingAmount
                 ? formatPrice(order.shippingAmount, order.currency)
-                : m.account_order_shipping_free()}
+                : (collected
+                    ? m.common_pickup_free
+                    : m.account_order_shipping_free)()}
             </dd>
             <dt className="border-line text-ink mt-1 border-t pt-2.5 text-[17px]">
               {m.account_order_total()}
@@ -295,11 +314,34 @@ function OrderDetail({ order }: { order: shopperOrder }) {
   );
 }
 
+function Withdraw({ order }: { order: shopperOrder }) {
+  return order.withdrawable || order.withdrawnAt ? (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      {order.withdrawnAt ? (
+        <p>{m.withdrawal_sent_on({ date: formatDate(order.withdrawnAt) })}</p>
+      ) : null}
+      {order.withdrawable ? (
+        <Link
+          className={ghost}
+          search={{ order: String(order.number) }}
+          to="/withdrawal"
+        >
+          {m.withdrawal_open()}
+        </Link>
+      ) : null}
+    </div>
+  ) : null;
+}
+
 function Steps({ order }: { order: shopperOrder }) {
-  const reached = order.shipping ? PROGRESS.indexOf(order.shipping) : -1;
+  const collected = order.delivery.method === "PICKUP";
+  const progress = PROGRESS.filter(
+    (step) => !(collected && step === "SHIPPED"),
+  );
+  const reached = order.shipping ? progress.indexOf(order.shipping) : -1;
   const steps = [
     { label: m.account_step_paid, date: order.paidAt, done: reached >= 0 },
-    ...PARCEL_STEPS.map(([key, label], index) => {
+    ...(collected ? PICKUP_STEPS : PARCEL_STEPS).map(([key, label], index) => {
       const done = index < reached;
       const dates = order.fulfillments.flatMap((parcel) => parcel[key] ?? []);
       return {
@@ -310,7 +352,7 @@ function Steps({ order }: { order: shopperOrder }) {
     }),
   ];
   return (
-    <ol className="text-label grid uppercase md:grid-cols-4">
+    <ol className="text-label grid uppercase md:auto-cols-fr md:grid-flow-col">
       {steps.map(({ date, done, label }) => (
         <li
           className={`border-l-2 pb-3.5 pl-4 md:border-t-2 md:border-l-0 md:pt-3 md:pl-0 ${done ? "border-ink" : "border-line text-mute"}`}

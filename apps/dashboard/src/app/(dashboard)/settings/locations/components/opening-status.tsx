@@ -119,6 +119,9 @@ export function CustomerView({
         ) : null}
         <OpeningStatus now={now} place={place} />
         {reason ? <span>{reason}</span> : null}
+        {draft.collects ? (
+          <span>Free pickup, ready within {draft.readyHours} h</span>
+        ) : null}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">
         {weekLines(draft.week).map(({ from, ranges, to }) => (

@@ -12,6 +12,7 @@ export function FormField({
   children,
   className = "",
   errors,
+  hint,
   htmlFor,
   invalid,
   label,
@@ -19,19 +20,23 @@ export function FormField({
   children: ReactNode;
   className?: string;
   errors: ({ message?: string } | undefined)[];
+  hint?: ReactNode;
   htmlFor: string;
   invalid: boolean;
   label: ReactNode;
 }) {
-  const [error] = errors;
+  const error = invalid && errors[0]?.message;
   return (
     <div className={`grid content-start gap-1.5 ${className}`}>
       <label className="text-label uppercase" htmlFor={htmlFor}>
         {label}
       </label>
       {children}
-      {invalid && error?.message ? (
-        <p className="text-ember text-[13px]">{error.message}</p>
+      {hint || error ? (
+        <div className="grid gap-1.5 text-[13px]" id={`${htmlFor}-notes`}>
+          {hint ? <p className="text-mute">{hint}</p> : null}
+          {error ? <p className="text-ember">{error}</p> : null}
+        </div>
       ) : null}
     </div>
   );
@@ -39,9 +44,10 @@ export function FormField({
 
 function TextField({
   className,
+  hint,
   label,
   ...props
-}: ComponentProps<typeof Input> & { label: ReactNode }) {
+}: ComponentProps<typeof Input> & { hint?: ReactNode; label: ReactNode }) {
   const field = useFieldContext<string>();
   const id = useId();
   const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
@@ -49,11 +55,13 @@ function TextField({
     <FormField
       className={className}
       errors={field.state.meta.errors}
+      hint={hint}
       htmlFor={id}
       invalid={invalid}
       label={label}
     >
       <Input
+        aria-describedby={hint || invalid ? `${id}-notes` : undefined}
         aria-invalid={invalid}
         id={id}
         name={field.name}
@@ -66,8 +74,8 @@ function TextField({
   );
 }
 
-function CheckboxField({ label }: { label: ReactNode }) {
-  const field = useFieldContext<boolean>();
+function CheckboxField({ label, value }: { label: ReactNode; value: string }) {
+  const field = useFieldContext<string>();
   const id = useId();
   const [error] = field.state.meta.errors;
   const invalid = field.state.meta.isTouched && !field.state.meta.isValid;
@@ -77,12 +85,14 @@ function CheckboxField({ label }: { label: ReactNode }) {
         <input
           aria-describedby={invalid ? `${id}-error` : undefined}
           aria-invalid={invalid}
-          checked={field.state.value}
+          checked={field.state.value === value}
           className="accent-ink mt-1 size-4 shrink-0"
           id={id}
           name={field.name}
           onBlur={field.handleBlur}
-          onChange={(event) => field.handleChange(event.target.checked)}
+          onChange={(event) =>
+            field.handleChange(event.target.checked ? value : "")
+          }
           type="checkbox"
         />
         <span>{label}</span>

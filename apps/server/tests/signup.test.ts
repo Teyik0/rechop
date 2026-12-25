@@ -26,6 +26,7 @@ import { lastEmailTo } from "./utils/auth-services";
 import {
   createSession,
   createTestCategory,
+  delivery,
   enableTwoFactor,
   expectDefined,
   expectSingle,
@@ -36,7 +37,6 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shippingAddress,
   shopOrigin,
   termsIdOf,
   translated,
@@ -458,7 +458,7 @@ describe.concurrent("merchant signup", () => {
           { query },
         );
         const paid = await checkout.post(
-          { shippingAddress, termsId: await termsIdOf(storeId) },
+          { delivery, termsId: await termsIdOf(storeId) },
           { query },
         );
         return [added.error, paid.error];

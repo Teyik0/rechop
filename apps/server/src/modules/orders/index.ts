@@ -60,7 +60,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "list_orders",
         description:
-          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }.',
+          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }; orders ready for their customer to collect: { delivery: "PICKUP", shipping: ["PREPARED"] }.',
       },
     },
     async ({ query, organizationId }) =>
@@ -75,7 +75,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "order_facets",
         description:
-          "Count orders by status and shipping (their least advanced parcel) over an optional period, for one store, one location or all of them. With locationId, each step counts the orders with a parcel there at that step, so an order with two parcels there can count twice. toPrepare, toShip, inTransit and oldestToPrepare are the current backlog of paid orders and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
+          "Count orders by status and shipping (their least advanced parcel) over an optional period, for one store, one location or all of them. With locationId, each step counts the orders with a parcel there at that step, so an order with two parcels there can count twice. toPrepare, toShip, toPickUp, inTransit and oldestToPrepare are the current backlog of paid orders and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
       },
     },
     async ({ query, organizationId }) =>
@@ -159,7 +159,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "update_fulfillment",
         description:
-          "Move one parcel of a paid order a step forward: PENDING to PREPARED (packed: its stock leaves the shelf), PREPARED to SHIPPED with its trackingNumber (emails the customer), SHIPPED to DELIVERED. id is the order's, fulfillmentId the parcel's: both come from list_orders or get_order. Returns the order.",
+          "Move one parcel of a paid order a step forward: PENDING to PREPARED (packed: its stock leaves the shelf), PREPARED to SHIPPED with its trackingNumber (emails the customer), SHIPPED to DELIVERED. An order the customer collects (delivery PICKUP) goes from PREPARED (ready: emails the customer where to come) to DELIVERED (collected), never SHIPPED. id is the order's, fulfillmentId the parcel's: both come from list_orders or get_order. Returns the order.",
       },
     },
     async ({ params, body, organizationId, invalidate }) => {
@@ -188,7 +188,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "send_order_emails",
         description:
-          "Send again the emails of one order that did not leave: its confirmation when notEmailed is true on the order, the tracking number of each parcel whose notEmailed is true. Only what is missing leaves, so with nothing missing it does nothing. Returns the order, or ORDER_EMAIL_NOT_SENT when one of them still cannot be sent: the merchant then writes to customer.email.",
+          "Send again the emails of one order that did not leave: its confirmation when notEmailed is true on the order, the tracking number, or that it is ready to collect, of each parcel whose notEmailed is true, the receipt of each withdrawal whose notEmailed is true, even one held because too many withdrawals came from its email that day. Only what is missing leaves, so with nothing missing it does nothing. Returns the order, or ORDER_EMAIL_NOT_SENT when one of them still cannot be sent: the merchant then writes to customer.email, or to the email of the withdrawal for its receipt.",
       },
     },
     async ({ params, organizationId, invalidate }) => {
@@ -220,7 +220,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "move_fulfillment",
         description:
-          'Have another location prepare one parcel of a paid order, or some of its items, when its own cannot (item missing, location closed). Only a PENDING or PREPARED parcel moves: its stock is freed there, back on the shelf if it was PREPARED, and reserved at the new location, where the items join the parcel already PENDING for this order or make a new one, always to prepare. Refused with LOCATION_LACKS_STOCK, which lists what is missing, when the new location has too little free stock. Every parcel whose content changed gets a new id, the one left behind too: read them in the order returned. Example: { id, fulfillmentId, locationId: "<list_locations id>", items: ["<orderItemId>"] }; leave items out to move the whole parcel.',
+          'Have another location prepare one parcel of a paid order, or some of its items, when its own cannot (item missing, location closed). An order the customer collects never moves (PICKUP_NOT_MOVABLE). Only a PENDING or PREPARED parcel moves: its stock is freed there, back on the shelf if it was PREPARED, and reserved at the new location, where the items join the parcel already PENDING for this order or make a new one, always to prepare. Refused with LOCATION_LACKS_STOCK, which lists what is missing, when the new location has too little free stock. Every parcel whose content changed gets a new id, the one left behind too: read them in the order returned. Example: { id, fulfillmentId, locationId: "<list_locations id>", items: ["<orderItemId>"] }; leave items out to move the whole parcel.',
       },
     },
     async ({ params, body, organizationId, invalidate }) => {

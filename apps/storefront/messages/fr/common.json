@@ -1,7 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "common_skip_to_content": "Aller au contenu",
-  "common_shipping_banner": "{promise} — Expédié sous 48 h",
   "common_main_nav": "Principale",
   "common_nav_catalog": "Catalogue",
   "common_nav_account": "Compte",
@@ -22,5 +21,8 @@
   "common_hours_open_until": "Ouvert jusqu’à {time}",
   "common_hours_opens_today": "Fermé, ouvre à {time}",
   "common_hours_opens_tomorrow": "Fermé, ouvre demain à {time}",
-  "common_hours_opens_on": "Fermé, ouvre {date} à {time}"
+  "common_hours_opens_on": "Fermé, ouvre {date} à {time}",
+  "common_pickup": "Retrait sur place",
+  "common_pickup_free": "Gratuit",
+  "common_pickup_offered": "Retrait gratuit des commandes, prêtes sous {hours} h"
 }

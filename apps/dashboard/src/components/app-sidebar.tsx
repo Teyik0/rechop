@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "../lib/api";
+import { isPlatformAdmin } from "../lib/platform";
 import { chatStorage } from "./chat";
 import type { Organization } from "./organization-switcher";
 import { OrganizationSwitcher } from "./organization-switcher";
@@ -206,7 +207,7 @@ export function AppSidebar({
                     <SettingsIcon />
                     Settings
                   </DropdownMenuItem>
-                  {!locked && user.role?.split(",").includes("admin") ? (
+                  {!locked && isPlatformAdmin(user) ? (
                     <DropdownMenuItem render={<Link to="/platform" />}>
                       <ShieldIcon />
                       Platform

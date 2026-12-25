@@ -1350,10 +1350,13 @@ export const createSharedVariants = async (
   });
 };
 
-export const seenByStaff = (
-  order: OrderModel.shopperOrder,
-): OrderModel.orderResult => ({
+export const seenByStaff = ({
+  withdrawable: _withdrawable,
+  withdrawnAt: _withdrawnAt,
+  ...order
+}: OrderModel.shopperOrder): OrderModel.orderResult => ({
   ...order,
+  withdrawals: [],
   applicationFeeAmount: Math.round(order.totalAmount / 50),
   disputed: false,
   lostAmount: 0,
@@ -1473,7 +1476,7 @@ export const stockOf = async (testDb: TestDatabase, variantId: string) => {
 
 export const shopOrigin = "http://localhost:4172";
 
-export const shippingAddress = {
+const shippingAddress = {
   name: "Test User",
   line1: "123 Test St",
   city: "Test City",
@@ -1484,6 +1487,13 @@ export const shippingAddress = {
 export const FR_SHIPPING = [
   { country: "FR" as const, amount: 500, maxDays: 5 },
 ];
+
+export const deliveryTo = (address: Partial<OrderModel.shippingAddress>) => ({
+  method: "HOME" as const,
+  address: { ...shippingAddress, ...address },
+});
+
+export const delivery = deliveryTo({});
 
 export const testCustomer = async (tx: TenantTx, userId: string) => {
   const [opened] = await tx

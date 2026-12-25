@@ -24,6 +24,7 @@ import {
   createShopper,
   createTestOrder,
   createTestVariant,
+  delivery,
   expectDefined,
   expectSingle,
   file,
@@ -34,7 +35,6 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shippingAddress,
   translated,
   waitFor,
 } from "./utils/helper";
@@ -47,7 +47,9 @@ const image = `${import.meta.dir}/public/cumin.webp`;
 const cookie = await createSessionCookie(testDb);
 const api = treaty(customerRouter, { headers: { cookie } });
 const removeAccount = (userId: string) =>
-  testDb.db.delete(userTable).where(eq(userTable.id, userId));
+  testDb.db.transaction((tx) =>
+    tx.delete(userTable).where(eq(userTable.id, userId)),
+  );
 const orders = treaty(ordersRouter, { headers: { cookie } });
 const query = { query: { locale: LOCALE } };
 
@@ -382,7 +384,7 @@ describe.concurrent("customer sheets", () => {
         query,
       );
       expect(filled.error).toBeNull();
-      const { data } = await shopper.checkout.post({ shippingAddress }, query);
+      const { data } = await shopper.checkout.post({ delivery }, query);
       expectDefined(data);
       return data.order.id;
     };

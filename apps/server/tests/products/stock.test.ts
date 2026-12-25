@@ -38,6 +38,7 @@ import {
   createTestCategory,
   createTestStock,
   createTestUser,
+  delivery,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -51,7 +52,6 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shippingAddress,
   tenantLocation,
   testBuyer,
   translated,
@@ -182,7 +182,7 @@ const orderOf = async (
       subtotalAmount: priceOf(variant),
       shippingAmount: 0,
       totalAmount: priceOf(variant),
-      shippingAddress,
+      shippingAddress: delivery.address,
     });
     await tx.insert(orderItemTable).values({
       id: orderItemId,

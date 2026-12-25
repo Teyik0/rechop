@@ -16,8 +16,8 @@ export const STEPS: Record<
   },
   SHIPPING: {
     short: "Shipping",
-    title: "Add a shipping rate",
-    hint: "One flat rate per country, in that store.",
+    title: "Ship or offer pickup",
+    hint: "A flat rate for a country in that store, or order pickup at a location it sells from.",
   },
   SELLER: {
     short: "Legal",

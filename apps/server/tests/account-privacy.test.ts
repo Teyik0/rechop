@@ -32,13 +32,13 @@ import {
   createTestStock,
   createTestVariant,
   customerIdOf,
+  delivery,
   expectDefined,
   expireOrder,
   LOCALE,
   mockStripe,
   mockUtapi,
   runBlocked,
-  shippingAddress,
   shopOrigin,
   shopperAt,
   waitFor,
@@ -174,7 +174,7 @@ describe("account deletion", () => {
     expect(order.data).toMatchObject({
       status: "PAID",
       customer: { name: "customer", email },
-      shippingAddress: paid.shippingAddress,
+      delivery: { method: "HOME", address: paid.shippingAddress },
     });
     expect(sheet.data).toMatchObject({ name: null, email: null });
 
@@ -201,7 +201,7 @@ describe("account deletion", () => {
     const { error } = await runBlocked(
       testDb,
       (tx) => tx.delete(userTable).where(eq(userTable.id, userId)),
-      () => checkout.post({ shippingAddress }, { query: { locale: LOCALE } }),
+      () => checkout.post({ delivery }, { query: { locale: LOCALE } }),
       () => Promise.resolve(),
     );
 
@@ -236,7 +236,7 @@ describe("account deletion", () => {
             .from(storeOrderCounterTable)
             .where(eq(storeOrderCounterTable.storeId, spiceWorldStoreId))
             .for("update"),
-        () => checkout.post({ shippingAddress }, { query: { locale: LOCALE } }),
+        () => checkout.post({ delivery }, { query: { locale: LOCALE } }),
         async () => {
           confirmed.resolve(deleteUser(cookie, { token }));
           await waitFor(async () => {

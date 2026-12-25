@@ -215,6 +215,7 @@ export async function allocate(
   stockPoolId: string,
   needed: Needed[],
   newId: () => string,
+  onlyAt?: string,
 ) {
   if (!needed.length) {
     return [];
@@ -234,6 +235,7 @@ export async function allocate(
     .where(
       and(
         eq(stockPoolLocationTable.stockPoolId, stockPoolId),
+        onlyAt ? eq(inventoryLevelTable.locationId, onlyAt) : undefined,
         inArray(inventoryLevelTable.inventoryId, [
           ...new Set(needed.map(({ inventoryId }) => inventoryId)),
         ]),

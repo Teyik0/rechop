@@ -22,7 +22,6 @@ export class LocationHoldsStock extends HTTPError.id(
   "LOCATION_HOLDS_STOCK",
   "Conflict",
 ) {
-  static readonly constraints = ["23001:InventoryLevel_locationId_fkey"];
   override readonly detail =
     "This location still holds stock: transfer it to another location first (transfer_stock)";
 }
@@ -120,6 +119,25 @@ export class ExceptionLimit extends HTTPError.id(
   "Conflict",
 ) {
   override readonly detail = `A location has at most ${MAX_EXCEPTIONS} current and coming exceptions`;
+}
+
+export class PickupNeedsPlace extends HTTPError.id(
+  "PICKUP_NEEDS_PLACE",
+  "Conflict",
+) {
+  static readonly constraints = ["23514:Location_pickup_check"];
+  override readonly detail =
+    "Customers collect orders only at a location with an address and opening hours: send both, or pickup null, in the same call";
+}
+
+export class PickupNotOffered extends unresolved("PICKUP_NOT_OFFERED") {
+  constructor(locationId: string) {
+    super(
+      "delivery.locationId",
+      `Customers of this store cannot collect their order at ${locationId}: pick one of the pickupLocations of the cart.`,
+      { ids: [locationId] },
+    );
+  }
 }
 
 export class HoursMissing extends HTTPError.id("HOURS_MISSING", "Conflict") {

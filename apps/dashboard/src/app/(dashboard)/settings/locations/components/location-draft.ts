@@ -1,6 +1,8 @@
 import {
   MAX_EXCEPTION_LABEL,
   MAX_LOCATION_NAME,
+  MAX_PICKUP_INSTRUCTIONS,
+  MAX_READY_HOURS,
   WEEKDAYS,
 } from "@rechop/server/modules/locations/constants";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
@@ -41,8 +43,11 @@ export interface LocationDraft {
     line2: string;
     postalCode: string;
   };
+  collects: boolean;
   exceptions: PeriodDraft[];
+  instructions: string;
   name: string;
+  readyHours: string;
   shown: boolean;
   stores: string[];
   timeZone: string;
@@ -58,6 +63,9 @@ export const DAY_NAMES: Record<Weekday, string> = {
   sat: "Saturday",
   sun: "Sunday",
 };
+
+const USUAL_READY_HOURS = 24;
+const WHOLE_HOURS = /^\d+$/u;
 
 const NINE_TO_SIX = [{ opens: "09:00", closes: "18:00" }];
 const USUAL_WEEK: Week = {
@@ -101,7 +109,8 @@ export const soldAfter = (
 ];
 
 export function draftOf(location: LocationModel.locationResult): LocationDraft {
-  const { address, exceptions, hours, name, stores } = withIsoDays(location);
+  const { address, exceptions, hours, name, pickup, stores } =
+    withIsoDays(location);
   return {
     name,
     address: {
@@ -111,6 +120,9 @@ export function draftOf(location: LocationModel.locationResult): LocationDraft {
       city: address?.city ?? "",
       country: address?.country ?? "FR",
     },
+    collects: pickup !== null,
+    readyHours: String(pickup?.readyHours ?? USUAL_READY_HOURS),
+    instructions: pickup?.instructions ?? "",
     shown: hours !== null,
     stores,
     timeZone: hours?.timeZone ?? SHOP_TIME_ZONE,
@@ -140,6 +152,22 @@ export function addressOf({
     : null;
 }
 
+export const pickupOf = ({
+  collects,
+  instructions,
+  readyHours,
+  shown,
+}: Pick<
+  LocationDraft,
+  "collects" | "instructions" | "readyHours" | "shown"
+>): LocationModel.pickup | null =>
+  collects && shown
+    ? {
+        readyHours: Number(readyHours),
+        instructions: instructions.trim() || null,
+      }
+    : null;
+
 const periodOf = ({ endsOn, label, ranges, startsOn }: PeriodDraft) => ({
   startsOn,
   endsOn,
@@ -157,6 +185,7 @@ export function editsOf(
   const hours = draft.shown
     ? { timeZone: draft.timeZone, week: draft.week }
     : null;
+  const pickup = pickupOf(draft);
   const before = new Map(
     saved.exceptions.map((exception) => [exception.id, exception]),
   );
@@ -176,6 +205,7 @@ export function editsOf(
     ...(name === saved.name ? {} : { name }),
     ...(Value.Equal(address, saved.address) ? {} : { address }),
     ...(Value.Equal(hours, saved.hours) ? {} : { hours }),
+    ...(Value.Equal(pickup, saved.pickup) ? {} : { pickup }),
     ...(hours && Object.values(exceptions).some((edits) => edits.length)
       ? { exceptions }
       : {}),
@@ -206,6 +236,29 @@ const addressProblems = (draft: LocationDraft) => {
         "address.city": address.city ? undefined : "Enter the city.",
       }
     : {};
+};
+
+const pickupProblems = (draft: LocationDraft) => {
+  const pickup = pickupOf(draft);
+  if (!pickup) {
+    return {};
+  }
+  const { instructions, readyHours } = pickup;
+  return {
+    ...(addressOf(draft)
+      ? {}
+      : { "address.line1": "Customers who collect need the address." }),
+    readyHours:
+      WHOLE_HOURS.test(draft.readyHours.trim()) &&
+      readyHours >= 1 &&
+      readyHours <= MAX_READY_HOURS
+        ? undefined
+        : `Enter a number of hours, from 1 to ${MAX_READY_HOURS}.`,
+    instructions:
+      (instructions?.length ?? 0) <= MAX_PICKUP_INSTRUCTIONS
+        ? undefined
+        : `Keep it under ${MAX_PICKUP_INSTRUCTIONS} characters.`,
+  };
 };
 
 const periodProblem = (
@@ -247,6 +300,7 @@ export function problemsOf(draft: LocationDraft, onlyHere: StoreName[]) {
         ? undefined
         : `Enter 1 to ${MAX_LOCATION_NAME} characters.`,
     ...addressProblems(draft),
+    ...pickupProblems(draft),
     stores: storesProblem(draft, onlyHere),
   };
   if (draft.shown) {

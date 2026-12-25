@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "9471328d-d640-4d00-8692-1aa9be2fd2ca",
+  "id": "4ee54b9a-9eec-46d6-bff0-04a35c708a1c",
   "prevIds": [
-    "5f7e15aa-bce0-465c-99dd-ea33c72c2752"
+    "b6073d1f-1d42-4fab-8d67-04c6c57c91b2"
   ],
   "footprints": [
     {
@@ -207,6 +207,7 @@
         "n|tbl|public.Order",
         "n|sch|public",
         "n|col|public.Order.termsId",
+        "n|col|public.Order.delivery",
         "n|col|public.Order.maxDays"
       ]
     },
@@ -587,7 +588,7 @@
         "schema": "public",
         "table": "Order",
         "name": "Order_terms_check",
-        "value": "(\"termsId\" is null) = (\"maxDays\" is null)",
+        "value": "(\"termsId\" is null or \"delivery\" = 'PICKUP') = (\"maxDays\" is null)",
         "entityType": "checks"
       }
     },

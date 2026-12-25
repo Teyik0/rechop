@@ -7,6 +7,7 @@ import { currency, sales } from "../price-lists/model";
 import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
 import { postalCodePattern } from "../stores/constants";
 import { country } from "../stores/model";
+import { withdrawalResult } from "../withdrawals/model";
 import {
   MAX_CHECKOUT_ITEMS,
   MAX_CHOICE_QUANTITY,
@@ -41,6 +42,12 @@ export const FulfillmentStatus = t.Union(
   { additionalProperties: false },
 );
 export type FulfillmentStatus = UnwrapSchema<typeof FulfillmentStatus>;
+
+export const DeliveryMethod = t.Union(
+  [t.Literal("HOME"), t.Literal("PICKUP")],
+  { additionalProperties: false },
+);
+export type DeliveryMethod = UnwrapSchema<typeof DeliveryMethod>;
 
 export const OrderPeriod = t.Union([
   t.Literal("1d"),
@@ -127,6 +134,25 @@ export const checkoutItems = t.Refine(
   () => "An item can only appear once per checkout, and a choice once per item",
 );
 
+export const deliveryChoice = t.Union(
+  [
+    t.ObjectClosed({ method: t.Literal("HOME"), address: shippingAddress }),
+    t.ObjectClosed({
+      method: t.Literal("PICKUP"),
+      locationId: t.String({
+        format: "uuid",
+        pattern: UUID_PATTERN,
+        description: "One of the pickupLocations of the cart.",
+      }),
+    }),
+  ],
+  {
+    description:
+      "HOME ships the order to address. PICKUP lets the customer collect it, for free, at locationId.",
+  },
+);
+export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
+
 export const checkoutBody = t.ObjectClosed({
   termsId: t.String({
     format: "uuid",
@@ -134,7 +160,7 @@ export const checkoutBody = t.ObjectClosed({
     description:
       "The terms of sale the customer accepted: terms.id, as the store's legal texts give it in this language. Send it only once the customer said they accept them. Other terms return TERMS_CHANGED with the current ones.",
   }),
-  shippingAddress: t.Optional(shippingAddress),
+  delivery: t.Optional(deliveryChoice),
   addressConfirmed: t.Optional(
     t.Boolean({
       description:
@@ -147,10 +173,11 @@ export const checkoutBody = t.ObjectClosed({
         total: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
         currency,
         maxDays: t.Optional(t.Integer({ minimum: 1 })),
+        readyHours: t.Optional(t.Integer({ minimum: 1 })),
       },
       {
         description:
-          "What the customer saw: the total, in the smallest unit of its currency, that currency, and shipping.maxDays, the longest delivery, all as the cart returned them. A different total or currency, or a longer delivery, returns PRICE_CHANGED.",
+          "What the customer saw: the total, in the smallest unit of its currency, that currency, and the longest delivery (shipping.maxDays) or preparation of a pickup (pickup.readyHours), all as the cart returned them. A different total or currency, or a longer time, returns PRICE_CHANGED.",
       },
     ),
   ),
@@ -172,6 +199,7 @@ export const returnResult = t.ObjectClosed({
     description:
       "PAID once Stripe took the payment. PENDING: not paid, or Stripe did not answer yet.",
   }),
+  deliveryMethod: DeliveryMethod,
 });
 
 export const getQuery = t.ObjectClosed({
@@ -191,6 +219,12 @@ export const getQuery = t.ObjectClosed({
       uniqueItems: true,
       description:
         "Orders by their least advanced parcel, or the least advanced one that holds inventoryId when it is sent. With locationId, orders with any parcel at one of these steps there: one location can hold two parcels of an order once one was moved to it. Among PAID orders unless status is sent: with status PENDING, unpaid orders count as to prepare.",
+    }),
+  ),
+  delivery: t.Optional(
+    t.Union(DeliveryMethod.anyOf, {
+      description:
+        "HOME: orders shipped to an address. PICKUP: orders the customer collects at a location.",
     }),
   ),
   storeId: t.Optional(uuid),
@@ -213,6 +247,12 @@ export const getQuery = t.ObjectClosed({
   ),
   inventoryId: t.Optional(uuid),
   discountId: t.Optional(uuid),
+  withdrawal: t.Optional(
+    t.Literal("OPEN", {
+      description:
+        "Orders with a withdrawal to refund: neither refunded in full nor marked as handled.",
+    }),
+  ),
   q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
 });
 export type getQuery = UnwrapSchema<typeof getQuery>;
@@ -223,12 +263,14 @@ export const facetsQuery = t.Pick(
     "q",
     "status",
     "shipping",
+    "delivery",
     "period",
     "customerId",
     "storeId",
     "locationId",
     "inventoryId",
     "discountId",
+    "withdrawal",
   ],
   { additionalProperties: false },
 );
@@ -243,7 +285,18 @@ export const facets = t.ObjectClosed({
   toPrepare: t.Integer(),
   oldestToPrepare: t.Nullable(t.Date()),
   toShip: t.Integer(),
+  toPickUp: t.Integer({
+    description: "Paid orders ready and waiting for their customer.",
+  }),
+  prepared: t.Record(DeliveryMethod, t.Integer(), {
+    description:
+      "The PREPARED orders of shipping, split into those to ship (HOME) and those to collect (PICKUP).",
+  }),
   inTransit: t.Integer(),
+  withdrawals: t.Integer({
+    description:
+      "Orders with a withdrawal to refund, whatever the status, the shipping and the period asked for.",
+  }),
 });
 export type facets = UnwrapSchema<typeof facets>;
 
@@ -358,9 +411,31 @@ const fulfillment = t.ObjectClosed({
   ),
   notEmailed: t.Boolean({
     description:
-      "true when the parcel shipped but the email with its tracking number was not sent: send it again with send_order_emails, or tell the customer at customer.email.",
+      "true when the parcel shipped, or is ready to collect, but the email telling the customer was not sent: send it again with send_order_emails, or tell the customer at customer.email.",
   }),
 });
+
+const deliveryAddress = t.ObjectClosed({
+  name: t.String(),
+  line1: t.String(),
+  line2: t.Optional(t.String()),
+  city: t.String(),
+  postalCode: t.String(),
+  region: t.Optional(t.String()),
+  country: t.String(),
+});
+export type deliveryAddress = UnwrapSchema<typeof deliveryAddress>;
+
+const orderPickup = t.ObjectClosed({
+  locationId: uuid,
+  name: t.String(),
+  address: t.Omit(deliveryAddress, ["name", "region"], {
+    additionalProperties: false,
+  }),
+  readyHours: t.Integer(),
+  instructions: t.Nullable(t.String()),
+});
+export type orderPickup = UnwrapSchema<typeof orderPickup>;
 
 const orderLine = {
   id: uuid,
@@ -386,7 +461,7 @@ const orderLine = {
 const PARCELS =
   "The parcels of the order, the shipped ones first in the order they left, so the place of a shipped parcel in this list, the number its customer was emailed, never changes.";
 
-const PREPARED_PARCELS = `${PARCELS} One per stock location at checkout; move_fulfillment can give a location a second one. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel.`;
+const PREPARED_PARCELS = `${PARCELS} One per stock location at checkout; move_fulfillment can give a location a second one. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel. An order to collect is one parcel, at its pickup location.`;
 
 export const orderResult = t.ObjectClosed({
   id: uuid,
@@ -446,27 +521,31 @@ export const orderResult = t.ObjectClosed({
   maxDays: t.Nullable(
     t.Integer({
       description:
-        "The longest delivery time announced to the customer, in calendar days from createdAt.",
+        "The longest delivery time announced to the customer, in calendar days from createdAt. Null on an order they collect (delivery.readyHours says when it is ready) or placed before it was asked for.",
     }),
   ),
   stripeSessionId: t.String(),
   stripePaymentIntentId: t.Nullable(t.String()),
-  shippingAddress: t.Nullable(
-    t.ObjectClosed({
-      name: t.String(),
-      line1: t.String(),
-      line2: t.Optional(t.String()),
-      city: t.String(),
-      postalCode: t.String(),
-      region: t.Optional(t.String()),
-      country: t.String(),
-    }),
-    BUYER_DATA,
+  delivery: t.Union(
+    [
+      t.ObjectClosed({
+        method: t.Literal("HOME"),
+        address: t.Nullable(deliveryAddress, BUYER_DATA),
+      }),
+      t.ObjectClosed({
+        method: t.Literal("PICKUP"),
+        ...orderPickup.properties,
+      }),
+    ],
+    {
+      description:
+        "HOME: the order ships to address, null once its customer's data is erased. PICKUP: the customer collects it, for free, at this location, described as it was when they ordered.",
+    },
   ),
   shippingAmount: t.Integer(),
   shipping: t.Nullable(ShippingStatus, {
     description:
-      "How far a paid order is, read from its least advanced parcel: PENDING while one is still to prepare, PREPARED, SHIPPED, then DELIVERED once all are. Null for an order that is not PAID.",
+      "How far a paid order is, read from its least advanced parcel: PENDING while one is still to prepare, PREPARED, SHIPPED, then DELIVERED once all are. An order to collect is never SHIPPED: PREPARED means ready and waiting, DELIVERED collected. Null for an order that is not PAID.",
   }),
   fulfillments: t.ArrayUnbounded(fulfillment, {
     description: PREPARED_PARCELS,
@@ -492,7 +571,11 @@ export const orderResult = t.ObjectClosed({
   }),
   notEmailed: t.Boolean({
     description:
-      "true when the email confirming this paid order is not sent yet, a minute after the payment: send it again with send_order_emails, or tell the customer at customer.email. Each parcel says the same of its shipping email.",
+      "true when the email confirming this paid order is not sent yet, a minute after the payment: send it again with send_order_emails, or tell the customer at customer.email. Each parcel says the same of its own email.",
+  }),
+  withdrawals: t.ArrayUnbounded(withdrawalResult, {
+    description:
+      "The withdrawals its customer sent, oldest first: each declares that they give up the purchase, whole or in part, which the merchant then refunds.",
   }),
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
@@ -530,14 +613,26 @@ export const shopperOrder = t.ObjectClosed({
     "notEmailed",
     "stripeSessionId",
     "stripePaymentIntentId",
+    "withdrawals",
   ]).properties,
+  withdrawnAt: t.Nullable(t.Date(), {
+    description: "When the customer first withdrew from this order.",
+  }),
+  withdrawable: t.Boolean({
+    description:
+      "true while the customer can withdraw: the order is paid, and a parcel is not delivered yet or the last one was at most 14 days ago, until the next working day when the last one falls on a weekend or a French public holiday.",
+  }),
   fulfillments: t.ArrayUnbounded(t.ObjectClosed(parcel), {
     description: PARCELS,
   }),
 });
 export type shopperOrder = UnwrapSchema<typeof shopperOrder>;
 
-export const shopperQuery = t.ObjectClosed({ skip, take: take(25) });
+export const shopperQuery = t.ObjectClosed({
+  skip,
+  take: take(25),
+  delivery: getQuery.properties.delivery,
+});
 export type shopperQuery = UnwrapSchema<typeof shopperQuery>;
 
 export const shopperOrders = t.Array(shopperOrder, { maxItems: TAKE_MAX });

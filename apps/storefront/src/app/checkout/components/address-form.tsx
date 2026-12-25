@@ -1,5 +1,8 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { orderResult } from "@rechop/server/modules/orders/model";
+import type {
+  checkoutBody,
+  deliveryAddress,
+} from "@rechop/server/modules/orders/model";
 import { shippingAddress } from "@rechop/server/modules/orders/model";
 import {
   hasPostalCode,
@@ -8,27 +11,23 @@ import {
 import type { country } from "@rechop/server/modules/stores/model";
 import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
-import { useLocale } from "@teyik0/furin";
-import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
-import type { ReactNode } from "react";
 import { useId, useMemo, useState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
 import { SubmitButton, useAppForm } from "../../../components/form";
-import { api } from "../../../lib/api";
-import { cartError, codeOf } from "../../../lib/cart";
 import { countryName } from "../../../lib/format";
-import { field as input, textLink } from "../../../lib/styles";
+import { field as input } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
 import { Street } from "./street";
+import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 
 const { city, line1, name, postalCode } = shippingAddress.properties;
 
-const addressForm = (locale: Locale, shipped: country) =>
+const addressForm = (locale: Locale, shipped: country, termsId: string) =>
   standardSchema(
     t.Object({
       name: { ...name, error: m.checkout_name_error({}, { locale }) },
@@ -50,21 +49,9 @@ const addressForm = (locale: Locale, shipped: country) =>
         maxLength: 200,
         error: m.checkout_line2_error({}, { locale }),
       }),
-      accepted: t.Boolean({
-        const: true,
-        error: m.checkout_terms_error({}, { locale }),
-      }),
+      accepted: acceptedTerms(locale, termsId),
     }),
   );
-
-const NOT_CART = [
-  "ADDRESS_NOT_FOUND",
-  "STRIPE_UNAVAILABLE",
-  "PAYMENTS_NOT_READY",
-  "STORE_NOT_READY",
-  "CHECKOUT_IN_PROGRESS",
-  "TERMS_CHANGED",
-];
 
 const WITH_REGION = new Set<country>([
   "AR",
@@ -82,48 +69,36 @@ const WITH_REGION = new Set<country>([
   "US",
 ]);
 
-const legalLink =
-  (to: "/privacy" | "/terms") =>
-  ({ children }: { children?: ReactNode }) => (
-    <Link className="underline underline-offset-3" target="_blank" to={to}>
-      {children}
-    </Link>
-  );
-
 export function AddressForm({
   countries,
   country: shipped,
+  leaving,
+  maxDays,
   name: fullName,
   onCountry,
+  onOrder,
   pricing,
   saved: last,
-  storeId,
-  termsId: shownTermsId,
-  expected,
+  termsId,
 }: {
   countries: country[];
   country: country;
+  leaving: boolean;
+  maxDays?: number;
   name?: string;
   onCountry: (country: country) => void;
+  onOrder: (
+    sent: Pick<checkoutBody, "addressConfirmed" | "delivery">,
+  ) => Promise<string | undefined>;
   pricing: boolean;
-  saved: orderResult["shippingAddress"];
-  storeId: string;
+  saved: deliveryAddress | null;
   termsId: string;
-  expected: {
-    total: number;
-    currency: orderResult["currency"];
-    maxDays?: number;
-  };
 }) {
-  const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
-  const [leaving, setLeaving] = useState(false);
   const [doubtful, setDoubtful] = useState<string>();
-  const [termsId, setTermsId] = useState(shownTermsId);
-  const locale = useLocale();
   const uiLocale = getLocale();
   const schema = useMemo(
-    () => addressForm(uiLocale, shipped),
-    [shipped, uiLocale],
+    () => addressForm(uiLocale, shipped, termsId),
+    [shipped, termsId, uiLocale],
   );
   const countryId = useId();
   const withPostalCode = hasPostalCode(shipped);
@@ -137,51 +112,29 @@ export function AddressForm({
       postalCode: saved?.postalCode ?? "",
       city: saved?.city ?? "",
       region: saved?.region ?? "",
-      accepted: false,
+      accepted: "",
     },
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
-    onSubmit: async ({ formApi, value: { accepted: _, ...value } }) => {
+    onSubmit: async ({ value: { accepted: _, ...value } }) => {
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
-      setFailure(undefined);
-      const { data, error } = await api.stores({ storeId }).checkout.post(
-        {
-          shippingAddress: {
+      const refused = await onOrder({
+        delivery: {
+          method: "HOME",
+          address: {
             ...address,
             postalCode: withPostalCode ? typedCode : "",
             ...(line2 ? { line2 } : {}),
             ...(withRegion && region ? { region } : {}),
             country: shipped,
           },
-          expected,
-          termsId,
-          ...(doubtful === typed && { addressConfirmed: true }),
         },
-        { query: { locale } },
-      );
-      if (error) {
-        const code = codeOf(error.value);
-        if (code === "ADDRESS_UNCONFIRMED") {
-          setDoubtful(typed);
-          return;
-        }
-        if (code === "TERMS_CHANGED" && "termsId" in error.value) {
-          setTermsId(error.value.termsId);
-          formApi.resetField("accepted");
-        }
-        setFailure({
-          error: cartError(code),
-          fix: code !== undefined && !NOT_CART.includes(code),
-        });
-        return;
+        ...(doubtful === typed && { addressConfirmed: true }),
+      });
+      if (refused === "ADDRESS_UNCONFIRMED") {
+        setDoubtful(typed);
       }
-      if (!data.checkoutUrl) {
-        setFailure({ error: cartError("STRIPE_UNAVAILABLE"), fix: false });
-        return;
-      }
-      setLeaving(true);
-      window.location.assign(data.checkoutUrl);
     },
   });
 
@@ -279,38 +232,14 @@ export function AddressForm({
         {countries.length > 1
           ? null
           : `${m.checkout_delivery_only({ country: countryName(shipped) })} `}
-        {expected.maxDays
-          ? m.checkout_delivery_note({ days: expected.maxDays })
-          : null}
+        {maxDays ? m.checkout_delivery_note({ days: maxDays }) : null}
       </p>
       <form.AppField name="accepted">
         {(field) => (
-          <field.CheckboxField
-            label={
-              <ParaglideMessage
-                markup={{ terms: legalLink("/terms") }}
-                message={m.checkout_terms_label}
-              />
-            }
-          />
+          <field.CheckboxField label={<TermsLabel />} value={termsId} />
         )}
       </form.AppField>
-      <p className="text-mute text-[13px]">
-        <ParaglideMessage
-          markup={{ privacy: legalLink("/privacy") }}
-          message={m.checkout_privacy_note}
-        />
-      </p>
-      {failure ? (
-        <p className="text-ember text-[13px]" role="alert">
-          {failure.error}{" "}
-          {failure.fix ? (
-            <Link className={textLink} to="/cart">
-              {m.checkout_fix_cart()}
-            </Link>
-          ) : null}
-        </p>
-      ) : null}
+      <PrivacyNote />
       <form.Subscribe
         selector={({ values: { accepted: _, ...values } }) =>
           JSON.stringify([shipped, values]) === doubtful

@@ -23,7 +23,7 @@ import {
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const SHOPS = [0, 1] as const;
 type Shop = (typeof SHOPS)[number];
@@ -87,7 +87,10 @@ const openPacks = async (bStock: number) => {
 };
 type App = Awaited<ReturnType<typeof openPacks>>;
 
-const placedOf = (app: App, order: OrderModel.shopperOrder): Placed => ({
+const placedOf = (
+  app: App,
+  order: Omit<OrderModel.shopperOrder, "withdrawable" | "withdrawnAt">,
+): Placed => ({
   id: order.id,
   storeId: order.storeId,
   total: order.totalAmount,
@@ -117,7 +120,7 @@ const actOn = async (app: App, a: Act): Promise<Reply> => {
   }
   if (a.op === "checkout") {
     const { data, error, status } = await app.shoppers[a.shop].checkout.post(
-      { shippingAddress, expected: { total: a.total, currency: "EUR" } },
+      { delivery, expected: { total: a.total, currency: "EUR" } },
       query,
     );
     const placed = data ? placedOf(app, data.order) : null;

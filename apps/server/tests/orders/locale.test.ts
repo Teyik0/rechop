@@ -23,11 +23,11 @@ import {
   createTestCategory,
   createTestOrder,
   createTestVariant,
+  delivery,
   expectDefined,
   LOCALE,
   mockStripe,
   randomLowerString,
-  shippingAddress,
   shopOrigin,
   termsIdOf,
 } from "../utils/helper";
@@ -149,7 +149,7 @@ describe.concurrent("checkout locale", () => {
       (["nl", DISABLED] as const).map((locale) =>
         user.order({
           items: [{ variantId, quantity: 1 }],
-          shippingAddress,
+          delivery,
           locale,
         }),
       ),
@@ -191,7 +191,7 @@ describe.concurrent("checkout locale", () => {
     const results = await Promise.all(
       ["FR", "fra", "zz", ""].map((locale) =>
         user.checkout.post(
-          { shippingAddress },
+          { delivery },
           { query: { locale: locale as languageCode } },
         ),
       ),
@@ -205,7 +205,7 @@ describe.concurrent("checkout locale", () => {
     const checkout = (locale: languageCode) =>
       buyer.order({
         items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale,
       });
     const [english, french] = await Promise.all([
@@ -286,10 +286,7 @@ describe.concurrent("checkout locale", () => {
     const placed = await shopper
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
-        {
-          shippingAddress,
-          termsId: await termsIdOf(spiceWorldStoreId, ENABLED),
-        },
+        { delivery, termsId: await termsIdOf(spiceWorldStoreId, ENABLED) },
         { query: { locale: ENABLED } },
       );
     expect(placed.data?.order).toMatchObject({

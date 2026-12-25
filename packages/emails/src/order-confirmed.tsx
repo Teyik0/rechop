@@ -1,5 +1,7 @@
-import { Column, Hr, Row, Text } from "react-email";
+import { Column, Hr, Link, Row, Text } from "react-email";
 
+import type { PostalAddress } from "./_components/address";
+import { Address } from "./_components/address";
 import type { Brand } from "./_components/brand";
 import { brandedSubject } from "./_components/brand";
 import { divider, Layout, paragraph, title } from "./_components/layout";
@@ -23,6 +25,7 @@ interface OrderConfirmedProps {
   }[];
   maxDays: number | null;
   order: number;
+  pickup: { place: PostalAddress; readyHours: number } | null;
   seller: {
     address: {
       city: string;
@@ -38,15 +41,8 @@ interface OrderConfirmedProps {
     siren: string;
     vatExempt: boolean;
   } | null;
-  shippingAddress: {
-    city: string;
-    country: string;
-    line1: string;
-    line2?: string;
-    name: string;
-    postalCode: string;
-    region?: string;
-  } | null;
+  shippingAddress: PostalAddress | null;
+  withdrawalUrl: string | null;
   withTerms: boolean;
 }
 
@@ -55,6 +51,10 @@ const TEXTS = {
     subject: (order: number) => `Commande #${order} confirmée`,
     thanks: (order: number) =>
       `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order} et nous la préparons. Vous recevrez un e-mail à l'expédition de chaque colis.`,
+    thanksPickup: (order: number, hours: number) =>
+      `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order}. Elle sera prête sous ${hours} h : attendez notre e-mail avant de venir la chercher.`,
+    pickup: "Lieu de retrait",
+    pickupPrice: "Retrait",
     items: "Votre commande",
     subtotal: "Sous-total",
     discount: "Remise",
@@ -73,11 +73,19 @@ const TEXTS = {
     form: "Vous trouverez en pièce jointe le formulaire de rétractation.",
     online:
       "Vous pouvez aussi vous rétracter en ligne, par le lien affiché sur le site où vous avez commandé.",
+    withdraw: "Vous changez d’avis ?",
+    withdrawLink: "Renoncer au contrat ici",
+    withdrawHow:
+      "Sans vous connecter, vous renoncez à toute la commande. Connecté à votre compte, vous pouvez choisir les articles.",
   },
   en: {
     subject: (order: number) => `Order #${order} confirmed`,
     thanks: (order: number) =>
       `Thank you for your order! We have received your payment for order #${order} and are preparing it. You will get an email as each parcel ships.`,
+    thanksPickup: (order: number, hours: number) =>
+      `Thank you for your order! We have received your payment for order #${order}. It will be ready within ${hours} h: wait for our email before you come to collect it.`,
+    pickup: "Pickup location",
+    pickupPrice: "Pickup",
     items: "Your order",
     subtotal: "Subtotal",
     discount: "Discount",
@@ -96,6 +104,10 @@ const TEXTS = {
     form: "The withdrawal form is attached to this email.",
     online:
       "You can also withdraw online, with the link shown on the site where you ordered.",
+    withdraw: "Changed your mind?",
+    withdrawLink: "Withdraw from contract here",
+    withdrawHow:
+      "Signed out, you give up the whole order. Signed in to your account, you can choose the items.",
   },
 };
 
@@ -136,8 +148,10 @@ function OrderConfirmed({
   items,
   maxDays,
   order,
+  pickup,
   seller,
   shippingAddress,
+  withdrawalUrl,
   withTerms,
 }: OrderConfirmedProps) {
   const texts = TEXTS[brand.language];
@@ -148,7 +162,11 @@ function OrderConfirmed({
   const price = (cents: number) => money.format(cents / 100);
   return (
     <Layout brand={brand} preview={confirmedSubject({ brand, order })}>
-      <Text className={paragraph}>{texts.thanks(order)}</Text>
+      <Text className={paragraph}>
+        {pickup
+          ? texts.thanksPickup(order, pickup.readyHours)
+          : texts.thanks(order)}
+      </Text>
       <Text className={title}>{texts.items}</Text>
       {items.map((item) => (
         <Line
@@ -163,7 +181,7 @@ function OrderConfirmed({
         <Line label={texts.discount} value={`−${price(amounts.discount)}`} />
       )}
       <Line
-        label={texts.shipping}
+        label={pickup ? texts.pickupPrice : texts.shipping}
         value={amounts.shipping > 0 ? price(amounts.shipping) : texts.free}
       />
       {amounts.tax > 0 && <Line label={texts.tax} value={price(amounts.tax)} />}
@@ -173,22 +191,18 @@ function OrderConfirmed({
           {price(amounts.total)}
         </Column>
       </Row>
+      {pickup ? (
+        <>
+          <Hr className={divider} />
+          <Text className={title}>{texts.pickup}</Text>
+          <Address address={pickup.place} language={brand.language} />
+        </>
+      ) : null}
       {shippingAddress ? (
         <>
           <Hr className={divider} />
           <Text className={title}>{texts.address}</Text>
-          <Lines
-            lines={{
-              name: shippingAddress.name,
-              line1: shippingAddress.line1,
-              line2: shippingAddress.line2,
-              city: `${shippingAddress.postalCode} ${shippingAddress.city}`,
-              region: shippingAddress.region,
-              country: new Intl.DisplayNames([brand.language], {
-                type: "region",
-              }).of(shippingAddress.country),
-            }}
-          />
+          <Address address={shippingAddress} language={brand.language} />
         </>
       ) : null}
       {maxDays ? (
@@ -211,8 +225,18 @@ function OrderConfirmed({
             }}
           />
           <Text className={paragraph}>
-            {withTerms ? texts.terms : texts.form} {texts.online}
+            {withTerms ? texts.terms : texts.form}{" "}
+            {withdrawalUrl ? null : texts.online}
           </Text>
+          {withdrawalUrl ? (
+            <Text className={paragraph}>
+              {texts.withdraw}{" "}
+              <Link className="text-[#525f7f] underline" href={withdrawalUrl}>
+                {texts.withdrawLink}
+              </Link>
+              . {texts.withdrawHow}
+            </Text>
+          ) : null}
         </>
       ) : null}
     </Layout>
@@ -251,6 +275,7 @@ OrderConfirmed.PreviewProps = {
   ],
   maxDays: 5,
   order: 1001,
+  pickup: null,
   seller: {
     address: {
       city: "Paris",
@@ -268,6 +293,7 @@ OrderConfirmed.PreviewProps = {
     siren: "000000000",
     vatExempt: true,
   },
+  withdrawalUrl: "https://spice-world.example/fr/withdrawal?order=1001",
   withTerms: true,
   shippingAddress: {
     city: "Lyon",

@@ -22,6 +22,8 @@ import {
   createShop,
   createShopper,
   createTestCategory,
+  delivery,
+  deliveryTo,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -33,7 +35,6 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shippingAddress,
   shopperAt,
   translated,
 } from "../utils/helper";
@@ -88,7 +89,7 @@ const open = async (
       pay: (country: StoreModel.country, expected?: number, maxDays?: number) =>
         shopper.checkout.post(
           {
-            shippingAddress: { ...shippingAddress, country },
+            delivery: deliveryTo({ country }),
             ...(expected !== undefined && {
               expected: { total: expected, currency: sold, maxDays },
             }),
@@ -151,7 +152,7 @@ describe.concurrent("Shipping per store and country", () => {
     expect(placed.data?.order).toMatchObject({
       shippingAmount: 790,
       totalAmount: 3290,
-      shippingAddress: { country: "BE" },
+      delivery: { address: { country: "BE" } },
     });
 
     const reached = await cart.patch(
@@ -221,27 +222,26 @@ describe.concurrent("Shipping per store and country", () => {
       sell(sister.id, 1000),
     ]);
     const items = [{ variantId, quantity: 1 }];
-    const brussels = {
-      ...shippingAddress,
+    const brussels = deliveryTo({
       city: "Bruxelles",
-      country: "BE" as const,
+      country: "BE",
       postalCode: "1000",
-    };
+    });
     const away = { items: [{ variantId: sold.variantId, quantity: 1 }] };
     expect(
-      (await there.order({ ...away, shippingAddress: brussels })).error,
+      (await there.order({ ...away, delivery: brussels })).error,
     ).toBeNull();
     expect(await here.order({ items })).toMatchObject(
       refused(422, "SHIPPING_ADDRESS_REQUIRED"),
     );
-    const first = await here.order({ items, shippingAddress });
+    const first = await here.order({ items, delivery });
     expect(first.error).toBeNull();
     expect(
-      (await there.order({ ...away, shippingAddress: brussels })).error,
+      (await there.order({ ...away, delivery: brussels })).error,
     ).toBeNull();
     const again = await here.order({ items });
     expect(again.data?.order).toMatchObject({
-      shippingAddress,
+      delivery,
       shippingAmount: 490,
     });
   });
@@ -472,13 +472,13 @@ describe.concurrent("Shipping per store and country", () => {
     const buy = (addressConfirmed: boolean) =>
       order({
         items: [{ variantId, quantity: 1 }],
-        shippingAddress: {
+        delivery: deliveryTo({
           name: "Wing Chan",
           line1: UNKNOWN_STREET,
           city: "Hong Kong",
           postalCode: "",
           country: "HK",
-        },
+        }),
         addressConfirmed,
         locale: LOCALE,
       });
@@ -495,13 +495,13 @@ describe.concurrent("Shipping per store and country", () => {
     expect(
       await order({
         items: [{ variantId, quantity: 1 }],
-        shippingAddress: {
+        delivery: deliveryTo({
           name: "Wing Chan",
           line1: UNKNOWN_STREET,
           city: "Hong Kong",
           postalCode: "",
           country: "HK",
-        },
+        }),
         locale: LOCALE,
       }),
     ).toMatchObject(refused(422, "COUNTRY_NOT_SHIPPED"));
@@ -523,11 +523,11 @@ describe.concurrent("Shipping per store and country", () => {
     };
     const { data, error } = await order({
       items: [{ variantId, quantity: 1 }],
-      shippingAddress: address,
+      delivery: deliveryTo(address),
       locale: LOCALE,
     });
     expect(error).toBeNull();
-    expect(data?.order.shippingAddress).toMatchObject(address);
+    expect(data?.order.delivery).toMatchObject({ address });
   });
 });
 

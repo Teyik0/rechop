@@ -1,7 +1,8 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
 
-import { SHIPPING, STATUS } from "../constants";
+import { formatShopDay } from "../../../../lib/format";
+import { COLLECTED, SHIPPING, STATUS } from "../constants";
 
 const ORDER_BADGE = {
   PENDING: "bg-warning/10 text-warning dark:bg-warning/20",
@@ -20,6 +21,7 @@ const DOT = {
 
 type Order = Pick<
   OrderModel.orderResult,
+  | "delivery"
   | "disputed"
   | "fulfillments"
   | "lostAmount"
@@ -28,6 +30,7 @@ type Order = Pick<
   | "refundedAmount"
   | "status"
   | "totalAmount"
+  | "withdrawals"
 >;
 
 export const keptOf = ({
@@ -49,26 +52,55 @@ export const paidLate = ({
 }: Pick<Order, "paidAt" | "status">) =>
   status === "CANCELLED" && paidAt !== null;
 
-export const unsentEmails = ({
-  fulfillments,
-  notEmailed,
-}: Pick<Order, "fulfillments" | "notEmailed">) => [
-  ...(notEmailed ? ["its confirmation"] : []),
-  ...fulfillments.flatMap((parcel, index) =>
-    parcel.notEmailed
-      ? [
-          fulfillments.length > 1
-            ? `the tracking number of parcel ${index + 1}`
-            : "its tracking number",
-        ]
-      : [],
+const parcelEmail = (
+  { delivery, fulfillments }: Pick<Order, "delivery" | "fulfillments">,
+  index: number,
+) => {
+  if (delivery.method === "PICKUP") {
+    return "that it is ready";
+  }
+  return fulfillments.length > 1
+    ? `the tracking number of parcel ${index + 1}`
+    : "its tracking number";
+};
+
+export const unsentEmails = (
+  order: Pick<
+    Order,
+    "delivery" | "fulfillments" | "notEmailed" | "withdrawals"
+  >,
+) => [
+  ...(order.notEmailed ? ["its confirmation"] : []),
+  ...order.fulfillments.flatMap((parcel, index) =>
+    parcel.notEmailed ? [parcelEmail(order, index)] : [],
+  ),
+  ...order.withdrawals.flatMap(({ email, notEmailed }) =>
+    notEmailed ? [`the receipt of their withdrawal, for ${email}`] : [],
   ),
 ];
 
 const WARNING = ORDER_BADGE.PENDING;
 const ALERT = ORDER_BADGE.REFUNDED;
 
+export const hasLeft = ({ fulfillments }: Pick<Order, "fulfillments">) =>
+  fulfillments.some(
+    ({ deliveredAt, shippedAt }) => shippedAt !== null || deliveredAt !== null,
+  );
+
+const withdrawalAlert = (order: Order) => {
+  const [due] = order.withdrawals.filter(({ open }) => open);
+  if (!due) {
+    return ["Withdrawal", ORDER_BADGE.CANCELLED] as const;
+  }
+  const late = new Date(due.refundBy).getTime() < Date.now() && !hasLeft(order);
+  return [
+    `Withdrawal · Refund by ${formatShopDay(due.refundBy)}`,
+    late ? ALERT : WARNING,
+  ] as const;
+};
+
 const alertsOf = (order: Order) => [
+  ...(order.withdrawals.length ? [withdrawalAlert(order)] : []),
   ...(order.disputed ? [["Disputed", ALERT] as const] : []),
   ...(order.lostAmount ? [["Dispute Lost", ALERT] as const] : []),
   ...(refundDue(order) ? [["Refund Due", WARNING] as const] : []),
@@ -113,31 +145,40 @@ export const isOverdue = (date: Date | string | null) =>
   date !== null && Date.now() - new Date(date).getTime() > STUCK_AFTER;
 
 export function ParcelState({
+  method,
   status,
 }: {
+  method: OrderModel.DeliveryMethod;
   status: OrderModel.FulfillmentStatus;
 }) {
+  const names = method === "PICKUP" ? COLLECTED : SHIPPING;
   return (
     <span className="text-muted-foreground inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
       <span aria-hidden className={`size-1.5 rounded-full ${DOT[status]}`} />
-      {status === "CANCELLED" ? "Cancelled" : SHIPPING[status]}
+      {status === "CANCELLED" ? "Cancelled" : names[status]}
     </span>
   );
 }
 
 export function ShippingState({
+  delivery,
   fulfillments,
   shipping,
-}: Pick<OrderModel.orderResult, "fulfillments" | "shipping">) {
+}: Pick<OrderModel.orderResult, "delivery" | "fulfillments" | "shipping">) {
   if (!shipping) {
     return <span className="text-muted-foreground">—</span>;
   }
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
-      <ParcelState status={shipping} />
+      <ParcelState method={delivery.method} status={shipping} />
       {fulfillments.length > 1 ? (
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
           {fulfillments.length} parcels
+        </span>
+      ) : null}
+      {delivery.method === "PICKUP" && shipping === "PENDING" ? (
+        <span className="text-muted-foreground text-xs whitespace-nowrap">
+          Pickup
         </span>
       ) : null}
     </span>

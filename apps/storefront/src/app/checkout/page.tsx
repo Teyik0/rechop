@@ -1,4 +1,5 @@
 import { defineRoute, notFound } from "@teyik0/furin";
+import { Link } from "@teyik0/furin/link";
 
 import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
@@ -8,6 +9,7 @@ import {
   COUNTRY_COOKIE,
   visitorHeaders,
 } from "../../lib/shipping";
+import { textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Checkout } from "./components/checkout";
 
@@ -51,7 +53,7 @@ export const route = defineRoute("/checkout/")
       throw redirect(`/${locale}/cart`);
     }
     const last = await shop.orders.get({
-      query: { take: 1 },
+      query: { delivery: "HOME", take: 1 },
       headers: asShopper,
     });
     if (last.error) {
@@ -59,11 +61,12 @@ export const route = defineRoute("/checkout/")
         orders: { status: last.error.status },
       });
     }
+    const shipped = last.data?.[0]?.delivery;
     return {
       cart: cart.data,
       countries: countriesOf(store),
       name: session.data?.user.name,
-      saved: last.data?.[0]?.shippingAddress ?? null,
+      saved: shipped?.method === "HOME" ? shipped.address : null,
       storeId: store.id,
       termsId: legal.data.terms?.id,
     };
@@ -75,14 +78,35 @@ export const route = defineRoute("/checkout/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ cart, countries, locale, name, saved, storeId, termsId }) => (
-    <Checkout
-      countries={countries}
-      initial={cart}
-      locale={locale}
-      name={name}
-      saved={saved}
-      storeId={storeId}
-      termsId={termsId}
-    />
-  ));
+  .page(({ cart, countries, locale, name, saved, storeId, termsId }) =>
+    termsId ? (
+      <Checkout
+        countries={countries}
+        initial={cart}
+        locale={locale}
+        name={name}
+        saved={saved}
+        storeId={storeId}
+        termsId={termsId}
+      />
+    ) : (
+      <section
+        aria-labelledby="titre"
+        className="px-gutter grid gap-6 pt-30 md:pt-36"
+        data-header="ink"
+      >
+        <h1
+          className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em]"
+          id="titre"
+        >
+          {m.checkout_title()}
+        </h1>
+        <p role="alert">{m.cart_error_store_not_ready()}</p>
+        <p>
+          <Link className={textLink} to="/cart">
+            {m.checkout_edit_cart()}
+          </Link>
+        </p>
+      </section>
+    ),
+  );

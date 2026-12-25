@@ -11,13 +11,14 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const rates = (async () => {
-      const [stores, discounts, seller] = await Promise.all([
+      const [stores, discounts, seller, locations] = await Promise.all([
         api.stores.get.live({ headers: { cookie } }),
         api.discounts.get.live({
           headers: { cookie },
           query: LIVE_FREE_SHIPPING,
         }),
         api.seller.get({ headers: { cookie } }),
+        api.locations.get.live({ headers: { cookie } }),
       ]);
       if (stores.error) {
         throw stores.error;
@@ -28,7 +29,11 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
       if (seller.error && seller.error.status !== 404) {
         throw seller.error;
       }
+      if (locations.error) {
+        throw locations.error;
+      }
       return {
+        locations: locations.data,
         businessEmail: sellerEmail(seller.data),
         discounts: discounts.data,
         stores: stores.data,

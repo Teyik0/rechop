@@ -60,6 +60,7 @@ const EMPTY = draftOf({
   address: null,
   hours: null,
   exceptions: [],
+  pickup: null,
   version: 1,
   stores: [],
   holdsStock: false,
@@ -179,6 +180,41 @@ const cases: {
       shown: true,
       week: { ...CLOSED, mon: [{ opens: "09:00", closes: "12:00" }] },
     },
+  },
+  {
+    id: "order pickup",
+    prompt: "In the location form open now: ",
+    request:
+      "les clients peuvent venir chercher leur commande ici, elle est prête sous 2 jours, il faut sonner à l'interphone",
+    initial: {
+      shown: true,
+      week: { ...CLOSED, mon: SPLIT },
+      address: {
+        line1: "12 rue des Halles",
+        line2: "",
+        postalCode: "75001",
+        city: "Paris",
+        country: "FR",
+      },
+    },
+    expected: {
+      collects: true,
+      readyHours: "48",
+      instructions: expect.stringMatching(/interphone|intercom/iu),
+      shown: true,
+      week: { ...CLOSED, mon: SPLIT },
+    },
+  },
+  {
+    id: "no more order pickup",
+    prompt: "In the location form open now: ",
+    request: "on arrête le retrait des commandes ici",
+    initial: {
+      collects: true,
+      shown: true,
+      week: { ...CLOSED, mon: SPLIT },
+    },
+    expected: { collects: false, shown: true, week: { ...CLOSED, mon: SPLIT } },
   },
 ];
 

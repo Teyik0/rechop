@@ -32,7 +32,7 @@ import {
   MAX_LOCATION_NAME,
 } from "../src/modules/locations/constants";
 import type * as LocationModel from "../src/modules/locations/model";
-import type { orderResult } from "../src/modules/orders/model";
+import type { deliveryAddress, orderPickup } from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import { LEGAL_FORMS } from "../src/modules/seller/constants";
@@ -158,6 +158,8 @@ export const productStatus = pgEnum("ProductStatus", [
   "PUBLISHED",
   "ARCHIVED",
 ]);
+export const deliveryMethod = pgEnum("DeliveryMethod", ["HOME", "PICKUP"]);
+
 export const fulfillmentStatus = pgEnum("FulfillmentStatus", [
   "PENDING",
   "PREPARED",
@@ -538,8 +540,9 @@ export const orderTable = pgTable(
     closedAt: timestamp({ precision: 3, withTimezone: true }),
     stripeSessionId: text().notNull(),
     stripePaymentIntentId: text(),
-    shippingAddress:
-      jsonb().$type<NonNullable<orderResult["shippingAddress"]>>(),
+    delivery: deliveryMethod().default("HOME").notNull(),
+    shippingAddress: jsonb().$type<deliveryAddress>(),
+    pickup: jsonb().$type<orderPickup>(),
     shippingAmount: integer().default(0).notNull(),
     subtotalAmount: integer().notNull(),
     taxAmount: integer().default(0).notNull(),
@@ -595,11 +598,15 @@ export const orderTable = pgTable(
     }).onDelete("restrict"),
     check(
       "Order_terms_check",
-      sql`(${table.termsId} is null) = (${table.maxDays} is null)`,
+      sql`(${table.termsId} is null or ${table.delivery} = 'PICKUP') = (${table.maxDays} is null)`,
     ),
     index("Order_paymentAccountId_status_idx").on(
       table.paymentAccountId,
       table.status,
+    ),
+    check(
+      "Order_delivery_check",
+      sql`(${table.delivery} = 'PICKUP') = (${table.pickup} is not null) and (${table.delivery} = 'HOME' or ${table.shippingAddress} is null)`,
     ),
     check(
       "Order_applicationFee_check",
@@ -915,6 +922,7 @@ export const locationTable = pgTable(
     name: text().notNull(),
     address: jsonb().$type<LocationModel.address>(),
     hours: jsonb().$type<LocationModel.hours>(),
+    pickup: jsonb().$type<LocationModel.pickup>(),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -937,6 +945,10 @@ export const locationTable = pgTable(
     check(
       "Location_name_check",
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_LOCATION_NAME))}`,
+    ),
+    check(
+      "Location_pickup_check",
+      sql`${table.pickup} is null or (${table.address} is not null and ${table.hours} is not null)`,
     ),
     tenantRows(table),
   ],
@@ -1496,7 +1508,7 @@ export const fulfillmentTable = pgTable(
     trackingNumber: text(),
     preparedAt: timestamp({ precision: 3, withTimezone: true }),
     shippedAt: timestamp({ precision: 3, withTimezone: true }),
-    shippedEmailAt: timestamp({ precision: 3, withTimezone: true }),
+    emailedAt: timestamp({ precision: 3, withTimezone: true }),
     deliveredAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1525,8 +1537,11 @@ export const fulfillmentTable = pgTable(
     index("Fulfillment_shipping_unsent_idx")
       .on(table.shippedAt)
       .where(
-        sql`${table.shippedAt} is not null and ${table.shippedEmailAt} is null`,
+        sql`${table.shippedAt} is not null and ${table.emailedAt} is null`,
       ),
+    index("Fulfillment_ready_unsent_idx")
+      .on(table.preparedAt)
+      .where(sql`${table.status} = 'PREPARED' and ${table.emailedAt} is null`),
     index("Fulfillment_organizationId_locationId_status_orderId_idx").on(
       table.organizationId,
       table.locationId,
@@ -2569,6 +2584,74 @@ export const discountCodeTable = pgTable(
       "DiscountCode_used_check",
       sql`${table.used} between 0 and coalesce(${table.usageLimit}, ${table.used})`,
     ),
+    tenantRows(table),
+  ],
+);
+
+export const withdrawalTable = pgTable(
+  "Withdrawal",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    orderId: uuid().notNull(),
+    name: text().notNull(),
+    email: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    receivedAt: createdAt(),
+    receiptEmailAt: timestamp({ precision: 3, withTimezone: true }),
+    handledAt: timestamp({ precision: 3, withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
+      name: "Withdrawal_orderId_fkey",
+    }).onDelete("cascade"),
+    uniqueIndex("Withdrawal_id_orderId_key").on(table.id, table.orderId),
+    index("Withdrawal_orderId_idx").on(table.orderId),
+    index("Withdrawal_email_receivedAt_idx").on(table.email, table.receivedAt),
+    index("Withdrawal_unhandled_idx")
+      .on(table.organizationId)
+      .where(sql`${table.handledAt} is null`),
+    index("Withdrawal_receipt_unsent_idx")
+      .on(table.receivedAt)
+      .where(sql`${table.receiptEmailAt} is null`),
+    tenantRows(table),
+  ],
+);
+
+export const withdrawalItemTable = pgTable(
+  "WithdrawalItem",
+  {
+    withdrawalId: uuid().notNull(),
+    orderItemId: uuid().notNull(),
+    orderId: uuid().notNull(),
+    organizationId: tenant(),
+    quantity: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.withdrawalId, table.orderItemId],
+      name: "WithdrawalItem_pkey",
+    }),
+    foreignKey({
+      columns: [table.withdrawalId, table.orderId],
+      foreignColumns: [withdrawalTable.id, withdrawalTable.orderId],
+      name: "WithdrawalItem_withdrawalId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.orderItemId, table.orderId],
+      foreignColumns: [orderItemTable.id, orderItemTable.orderId],
+      name: "WithdrawalItem_orderItemId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
+      name: "WithdrawalItem_orderId_fkey",
+    }).onDelete("cascade"),
+    index("WithdrawalItem_orderItemId_idx").on(table.orderItemId),
+    index("WithdrawalItem_orderId_idx").on(table.orderId),
+    check("WithdrawalItem_quantity_check", sql`${table.quantity} >= 1`),
     tenantRows(table),
   ],
 );

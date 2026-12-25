@@ -15,7 +15,7 @@ import {
   SHIPPING_LABEL,
   STRIPE_LOCALES,
 } from "./constants";
-import type { CartLine } from "./helpers/cart";
+import type { CartLine, Promised } from "./helpers/cart";
 
 export interface CheckoutItem {
   currency: string;
@@ -291,18 +291,18 @@ const LINK_BRACKETS = /[[\]]/gu;
 
 export function legalNotice({
   locale,
-  maxDays,
   origin,
+  promised,
   seller,
 }: {
   locale: languageCode;
-  maxDays: number;
   origin: string;
+  promised: Promised;
   seller: Pick<publicSeller, "legalName" | "siren">;
 }) {
   const page = (path: string) => new URL(`/${locale}/${path}`, origin).href;
   return LEGAL_NOTICE[languageOf(locale)]({
-    days: maxDays,
+    promised,
     seller: `${seller.legalName.replaceAll(LINK_BRACKETS, "")} (SIREN ${seller.siren})`,
     terms: page("terms"),
     privacy: page("privacy"),

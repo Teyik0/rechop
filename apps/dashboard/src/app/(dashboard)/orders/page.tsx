@@ -32,7 +32,7 @@ import {
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
-import { CalendarIcon, CreditCardIcon } from "lucide-react";
+import { CalendarIcon, CreditCardIcon, Undo2Icon } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import type { QueryState } from "../../../components/filters";
@@ -75,13 +75,14 @@ import {
   PAGE_SIZE,
   PERIOD_KEYS,
   PERIODS,
-  SHIPPING,
-  SHIPPING_STATUSES,
   SORTS,
   STATUS,
   STATUSES,
+  TAB,
+  TABS,
   TOTAL_SORTS,
 } from "./constants";
+import type { Tab } from "./constants";
 import type { OrdersQuery } from "./query";
 import {
   facetsOf,
@@ -92,6 +93,8 @@ import {
   pageQuery,
   shownStatuses,
   stepOf,
+  tabOf,
+  tabQuery,
 } from "./query";
 
 export const route = defineRoute("/(dashboard)/orders/")
@@ -220,7 +223,12 @@ function statsOf(
     {
       label: "To Ship",
       value: formatCount(facets.toShip),
-      hint: `${formatCount(facets.inTransit)} in transit`,
+      hint: [
+        `${formatCount(facets.inTransit)} in transit`,
+        ...(facets.toPickUp
+          ? [`${formatCount(facets.toPickUp)} to pick up`]
+          : []),
+      ].join(" · "),
     },
   ];
 }
@@ -283,13 +291,18 @@ function OrdersView({
   shown,
   stale,
   state,
-}: OrdersState & { names: FilterNames; shown: OrdersQuery; stale: boolean }) {
+}: OrdersState & {
+  names: FilterNames;
+  shown: OrdersQuery;
+  stale: boolean;
+}) {
   const { data: facets = loaded } = useQuery(
     api.orders.facets.get.live({ query: facetsOf(shown) }),
   );
   const step = stepOf(shown);
-  const total = shown.shipping
-    ? facets.shipping[shown.shipping]
+  const tab = tabOf(shown);
+  const total = tab
+    ? countAt(facets, tab)
     : countOf(facets, shownStatuses(shown) ?? STATUSES);
   const filtered = Boolean(
     shown.q ||
@@ -297,7 +310,8 @@ function OrdersView({
     shown.period ||
     shown.customerId ||
     shown.inventoryId ||
-    shown.discountId,
+    shown.discountId ||
+    shown.withdrawal,
   );
   return (
     <div className="flex flex-col gap-4">
@@ -331,30 +345,47 @@ function OrdersView({
   );
 }
 
+const countAt = ({ prepared, shipping }: OrderModel.facets, tab: Tab) => {
+  if (tab === "PICKUP") {
+    return prepared.PICKUP;
+  }
+  return tab === "PREPARED" ? prepared.HOME : shipping[tab];
+};
+
 function StepTabs({ facets, state: [current, update] }: OrdersState) {
-  const all = countOf(facets, shownStatuses({ q: current.q }) ?? STATUSES);
+  const { data: locations = [] } = useQuery(api.locations.get.live());
+  const selected = tabOf(current);
+  const collects =
+    selected === "PICKUP" ||
+    countAt(facets, "PICKUP") > 0 ||
+    locations.some(({ pickup }) => pickup);
+  const tabs = TABS.filter((tab) => collects || tab !== "PICKUP");
+  const all = countOf(
+    facets,
+    shownStatuses({ ...current, status: undefined }) ?? STATUSES,
+  );
   return (
     <ToggleGroup
       aria-label="Step"
       className="bg-muted max-w-full self-start overflow-x-auto p-0.5"
-      onValueChange={([value = current.shipping]) =>
+      onValueChange={([value = selected]) =>
         update({
-          shipping: SHIPPING_STATUSES.find((step) => step === value),
+          ...tabQuery(TABS.find((tab) => tab === value)),
           status: undefined,
         })
       }
       spacing={0.5}
-      value={[current.shipping ?? "ALL"]}
+      value={[selected ?? "ALL"]}
     >
-      {(["ALL", ...SHIPPING_STATUSES] as const).map((step) => (
+      {(["ALL", ...tabs] as const).map((tab) => (
         <ToggleGroupItem
           className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
-          key={step}
-          value={step}
+          key={tab}
+          value={tab}
         >
-          {step === "ALL" ? "All" : SHIPPING[step]}
+          {tab === "ALL" ? "All" : TAB[tab]}
           <span className="text-muted-foreground text-xs tabular-nums">
-            {formatCount(step === "ALL" ? all : facets.shipping[step])}
+            {formatCount(tab === "ALL" ? all : countAt(facets, tab))}
           </span>
         </ToggleGroupItem>
       ))}
@@ -480,6 +511,32 @@ function OrdersToolbar({
             <PeriodFilter state={state} />
           </DropdownMenuContent>
         </DropdownMenu>
+        {facets.withdrawals || current.withdrawal ? (
+          <Button
+            aria-pressed={current.withdrawal === "OPEN"}
+            className="aria-pressed:bg-accent"
+            onClick={() =>
+              update(
+                current.withdrawal
+                  ? { withdrawal: undefined }
+                  : {
+                      delivery: undefined,
+                      period: undefined,
+                      shipping: undefined,
+                      status: undefined,
+                      withdrawal: "OPEN",
+                    },
+              )
+            }
+            variant="outline"
+          >
+            <Undo2Icon data-icon="inline-start" />
+            Withdrawals
+            <span className="tabular-nums">
+              · {formatCount(facets.withdrawals)}
+            </span>
+          </Button>
+        ) : null}
         {stepOf(current) ? null : (
           <SortMenu
             onChange={update}
@@ -542,6 +599,15 @@ function OrdersToolbar({
                 },
               ]
             : []),
+          ...(current.withdrawal
+            ? [
+                {
+                  key: "withdrawal",
+                  text: "Withdrawal to refund",
+                  onRemove: () => update({ withdrawal: undefined }),
+                },
+              ]
+            : []),
         ]}
         onClear={() =>
           update({
@@ -551,6 +617,7 @@ function OrdersToolbar({
             customerId: undefined,
             inventoryId: undefined,
             discountId: undefined,
+            withdrawal: undefined,
           })
         }
       >

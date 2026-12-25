@@ -322,7 +322,7 @@ async function addSales(
         status: "DELIVERED" as const,
         preparedAt: at,
         shippedAt: at,
-        shippedEmailAt: at,
+        emailedAt: at,
         deliveredAt: at,
       },
       shipped: {

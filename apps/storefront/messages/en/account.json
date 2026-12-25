@@ -95,7 +95,7 @@
   "account_devices_sign_out_others": "Sign out of other devices",
   "account_export": "Download my data",
   "account_export_file": "A JSON file",
-  "account_export_hint": "Your profile, sign-ins, carts and orders, in every store where you use this account.",
+  "account_export_hint": "Your profile, sign-ins, carts, orders and withdrawals, in every store where you use this account.",
   "account_export_download": "Download",
   "account_delete": "Delete the account",
   "account_delete_scope": "Everywhere you use it",
@@ -112,7 +112,7 @@
   "account_delete_loses_access": "Your devices and assistants are signed out",
   "account_delete_confirm_title": "Last step",
   "account_delete_confirm_text": "The account {email} will be deleted at once and for good, in every store where you use it.",
-  "account_delete_keeps": "Your paid orders stay with each store, with your name and address: the law requires it to keep them. Download your data first if you want to keep it.",
+  "account_delete_keeps": "Your paid orders stay with each store, with your name and address: the law requires it to keep them. Your withdrawals stay too: they prove what you asked. Download your data first if you want to keep it.",
   "account_delete_confirm": "Delete my account",
   "account_delete_pending": "Deleting…",
   "account_delete_back": "Keep my account",
@@ -138,5 +138,9 @@
   "account_connect_prompt_copy_failed": "Couldn’t copy. Select the prompt below to copy it.",
   "account_connect_prompt_label": "Setup prompt",
   "account_connect_prompt_copy": "Copy the prompt",
-  "account_connect_prompt_text": "Connect yourself to my account on this shop through its MCP server: {url}\n\n1. Add it as a remote HTTP MCP server named \"{name}\", with the command for the tool you run in:\n   - Claude Code: claude mcp add --transport http {name} {url}\n   - Codex: codex mcp add {name} --url {url}\n   - Any other MCP client: add that URL to its MCP configuration.\n2. Sign in with OAuth (no API key needed, I approve access in my browser):\n   - Codex: run codex mcp login {name} and wait until I have approved it.\n   - Claude Code: tell me to run /mcp, pick \"{name}\" and choose Authenticate (restart Claude Code first if it is not listed).\n3. Once connected, list the tools you can use and wait for my instructions. You can browse the catalog, fill my cart and prepare my order: you give me the payment link, you never pay."
+  "account_connect_prompt_text": "Connect yourself to my account on this shop through its MCP server: {url}\n\n1. Add it as a remote HTTP MCP server named \"{name}\", with the command for the tool you run in:\n   - Claude Code: claude mcp add --transport http {name} {url}\n   - Codex: codex mcp add {name} --url {url}\n   - Any other MCP client: add that URL to its MCP configuration.\n2. Sign in with OAuth (no API key needed, I approve access in my browser):\n   - Codex: run codex mcp login {name} and wait until I have approved it.\n   - Claude Code: tell me to run /mcp, pick \"{name}\" and choose Authenticate (restart Claude Code first if it is not listed).\n3. Once connected, list the tools you can use and wait for my instructions. You can browse the catalog, fill my cart and prepare my order: you give me the payment link, you never pay.",
+  "account_status_ready": "Ready to collect",
+  "account_status_collected": "Collected",
+  "account_step_ready": "Ready to collect",
+  "account_step_collected": "Collected"
 }

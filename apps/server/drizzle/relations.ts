@@ -33,6 +33,8 @@ const tables = {
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
   fulfillment: schema.fulfillmentTable,
+  withdrawal: schema.withdrawalTable,
+  withdrawalItem: schema.withdrawalItemTable,
   orderItemInventory: schema.orderItemInventoryTable,
   orderDiscount: schema.orderDiscountTable,
   apikey: schema.apikeyTable,
@@ -289,9 +291,26 @@ export const relations = defineRelations(tables, (r) => ({
     }),
     items: r.many.orderItem(),
     fulfillments: r.many.fulfillment(),
+    withdrawals: r.many.withdrawal({
+      from: r.order.id,
+      to: r.withdrawal.orderId,
+    }),
     discounts: r.many.orderDiscount({
       from: r.order.id,
       to: r.orderDiscount.orderId,
+    }),
+  },
+  withdrawal: {
+    items: r.many.withdrawalItem({
+      from: r.withdrawal.id,
+      to: r.withdrawalItem.withdrawalId,
+    }),
+  },
+  withdrawalItem: {
+    line: r.one.orderItem({
+      from: r.withdrawalItem.orderItemId,
+      to: r.orderItem.id,
+      optional: false,
     }),
   },
   orderItem: {

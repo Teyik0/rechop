@@ -107,19 +107,21 @@ Le vendeur répond par email à ${seller.email} et par téléphone au ${seller.p
 
 Les caractéristiques essentielles de chaque produit sont décrites sur sa page. Le prix appliqué est celui affiché au moment de la commande, dans la monnaie de la boutique. ${seller.vatExempt ? "TVA non applicable, article 293 B du code général des impôts." : "Il comprend toutes les taxes."}
 
-Les frais de livraison s’ajoutent au prix des produits. Ils sont indiqués avant le paiement.
+Les frais de livraison s’ajoutent au prix des produits. Ils sont indiqués avant le paiement. Le retrait sur place, quand la boutique le propose, est gratuit.
 
 ## 3. La commande et le paiement
 
-Le client vérifie son panier, son adresse et le total, accepte ces conditions, puis paie par carte sur la page sécurisée de Stripe. La commande est conclue une fois le paiement accepté.
+Le client vérifie son panier, son adresse ou le lieu de retrait, et le total, accepte ces conditions, puis paie par carte sur la page sécurisée de Stripe. La commande est conclue une fois le paiement accepté.
 
 Le client reçoit alors un email de confirmation, avec ces conditions et le formulaire de rétractation.
 
-## 4. La livraison
+## 4. La livraison et le retrait
 
 Les pays livrés et le délai de livraison maximal, compté en jours à partir de la commande, sont indiqués avant le paiement. L’email de confirmation rappelle ce délai.
 
-Si le délai est dépassé, le client peut demander par écrit au vendeur de livrer dans un délai supplémentaire raisonnable. Si le vendeur ne livre toujours pas, le client peut mettre fin au contrat par écrit. Il est alors remboursé de la totalité des sommes versées, au plus tard dans les quatorze jours (articles L. 216-6 et L. 216-7 du code de la consommation).
+Quand le client choisit le retrait sur place, le lieu, ses horaires et le nombre d’heures au bout duquel la commande est prête sont indiqués avant le paiement, et le vendeur lui écrit dès qu’il peut venir la chercher.
+
+Si le délai de livraison ou de retrait est dépassé, le client peut demander par écrit au vendeur de lui remettre les produits dans un délai supplémentaire raisonnable. Si le vendeur ne le fait toujours pas, le client peut mettre fin au contrat par écrit. Il est alors remboursé de la totalité des sommes versées, au plus tard dans les quatorze jours (articles L. 216-6 et L. 216-7 du code de la consommation).
 
 Le risque de perte ou de dommage passe au client au moment où lui-même, ou une personne qu’il a désignée, prend physiquement possession des produits.
 
@@ -127,7 +129,7 @@ Le risque de perte ou de dommage passe au client au moment où lui-même, ou une
 
 Le client dispose de quatorze jours pour se rétracter, sans donner de motif. Ce délai court à partir du lendemain du jour où il reçoit son dernier produit, ou où une personne qu’il a désignée le reçoit.
 
-Il peut se rétracter en ligne, sur le site où il a commandé : le lien « Renoncer au contrat ici », ou une formule équivalente, y reste affiché pendant tout le délai. Il reçoit aussitôt par email un accusé de réception daté.
+Il peut se rétracter en ligne, sur le site où il a commandé : le lien « Annuler ou retourner : renoncer au contrat ici », ou une formule équivalente, y reste affiché pendant tout le délai. Sans se connecter, il donne son nom, le numéro de la commande et son email, et renonce à toute la commande. Connecté à son compte, il peut choisir les produits auxquels il renonce. Il reçoit aussitôt par email un accusé de réception daté.
 
 Il peut aussi envoyer, avant la fin du délai, le formulaire de rétractation qui termine ces conditions, joint aussi à l’email de confirmation, ou toute autre déclaration dénuée d’ambiguïté, à ${seller.email} ou à ${seller.legalName}, ${addressOf(seller)}.
 
@@ -197,19 +199,21 @@ The seller answers by email at ${seller.email} and by phone at ${seller.phone}.
 
 The main characteristics of each product are described on its page. The price that applies is the one shown when the order is placed, in the currency of the shop. ${seller.vatExempt ? "VAT not applicable, article 293 B of the French tax code." : "It includes all taxes."}
 
-Shipping costs are added to the price of the products. They are shown before payment.
+Shipping costs are added to the price of the products. They are shown before payment. Pickup, where the shop offers it, is free.
 
 ## 3. Order and payment
 
-The customer checks their cart, their address and the total, accepts these terms, then pays by card on the secure page of Stripe. The contract is concluded once the payment is accepted.
+The customer checks their cart, their address or the pickup location, and the total, accepts these terms, then pays by card on the secure page of Stripe. The contract is concluded once the payment is accepted.
 
 The customer then receives a confirmation email, with these terms and the withdrawal form.
 
-## 4. Delivery
+## 4. Delivery and pickup
 
 The countries the shop ships to and the maximum delivery time, counted in days from the order, are shown before payment. The confirmation email repeats this time.
 
-If the time is exceeded, the customer can ask the seller in writing to deliver within a reasonable additional period. If the seller still does not deliver, the customer can end the contract in writing. They are then refunded everything they paid, within fourteen days at the latest (articles L. 216-6 and L. 216-7 of the French Consumer Code).
+When the customer chooses pickup, the location, its opening hours and the number of hours within which the order is ready are shown before payment, and the seller writes to them as soon as they can come and collect it.
+
+If the delivery or pickup time is exceeded, the customer can ask the seller in writing to hand over the products within a reasonable additional period. If the seller still does not, the customer can end the contract in writing. They are then refunded everything they paid, within fourteen days at the latest (articles L. 216-6 and L. 216-7 of the French Consumer Code).
 
 The risk of loss or damage passes to the customer when they, or a person they named, take physical possession of the products.
 
@@ -217,7 +221,7 @@ The risk of loss or damage passes to the customer when they, or a person they na
 
 The customer has fourteen days to withdraw, without giving any reason. This period starts the day after they, or a person they named, receive the last product.
 
-They can withdraw online, on the site where they ordered: the link “Withdraw from contract here”, or an equivalent wording, stays displayed there throughout the period. They receive at once a dated acknowledgement by email.
+They can withdraw online, on the site where they ordered: the link “Cancel or return: withdraw from contract here”, or an equivalent wording, stays displayed there throughout the period. Signed out, they give their name, the order number and their email, and give up the whole order. Signed in to their account, they can choose the products they give up. They receive at once a dated acknowledgement by email.
 
 They can also send, before the end of the period, the withdrawal form at the end of these terms, also attached to the confirmation email, or any other unequivocal statement, to ${seller.email} or to ${seller.legalName}, ${addressOf(seller)}.
 

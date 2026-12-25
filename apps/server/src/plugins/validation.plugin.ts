@@ -25,7 +25,7 @@ const detailsOf = (error: ValidationError) => {
 const diagnose = (error: ValidationError) => {
   const { status: _, ...payload } = error.payload;
   const found =
-    error.type === "body"
+    error.type === "body" || (error.schema as Node).anyOf
       ? firstProblem(error.schema as Node, error.value)
       : undefined;
   if (found) {

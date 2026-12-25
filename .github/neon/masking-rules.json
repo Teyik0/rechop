@@ -112,6 +112,16 @@
     "masking_value": "NULL"
   },
   {
+    "table_name": "Withdrawal",
+    "column_name": "name",
+    "masking_function": "anon.dummy_first_name()"
+  },
+  {
+    "table_name": "Withdrawal",
+    "column_name": "email",
+    "masking_function": "pg_catalog.concat(anon.dummy_uuidv4(), '@example.com')"
+  },
+  {
     "table_name": "invitation",
     "column_name": "email",
     "masking_function": "pg_catalog.concat(anon.dummy_uuidv4(), '@example.com')"

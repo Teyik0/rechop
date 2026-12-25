@@ -11,12 +11,12 @@ import { languageName } from "../../../lib/locales";
 import { ROW } from "../constants";
 
 export interface setupState {
+  delivers: boolean;
   hasProduct: boolean;
   identified: boolean;
   missingTexts: LegalTextModel.listResult["missing"];
   paid: boolean;
   priced: boolean;
-  ships: boolean;
 }
 
 export const setupDone = ({
@@ -25,9 +25,14 @@ export const setupDone = ({
   missingTexts,
   paid,
   priced,
-  ships,
+  delivers,
 }: setupState) =>
-  hasProduct && identified && !missingTexts.length && paid && priced && ships;
+  hasProduct &&
+  identified &&
+  !missingTexts.length &&
+  paid &&
+  priced &&
+  delivers;
 
 function Step({
   children,
@@ -72,7 +77,7 @@ export function OpenYourStore({
   missingTexts,
   paid,
   priced,
-  ships,
+  delivers,
 }: setupState) {
   return (
     <Panel title="Open Your Store">
@@ -88,11 +93,11 @@ export function OpenYourStore({
           </Link>
         </Step>
         <Step
-          done={ships}
-          hint="One flat rate and one delivery time per country you ship to."
+          done={delivers}
+          hint="One flat rate and one delivery time per country, or order pickup at one of your locations."
         >
           <Link className={ROW_LINK} to="/settings/shipping">
-            Add a shipping rate
+            Ship or offer pickup
           </Link>
         </Step>
         <Step
