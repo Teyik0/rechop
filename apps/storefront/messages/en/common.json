@@ -1,6 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "common_skip_to_content": "Skip to content",
+  "common_shipping_banner": "{promise} — Ships within 48 h",
   "common_main_nav": "Main",
   "common_nav_catalog": "Shop",
   "common_nav_account": "Account",

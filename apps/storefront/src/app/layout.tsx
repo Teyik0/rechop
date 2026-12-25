@@ -155,7 +155,9 @@ export const route = defineRootRoute()
 function Banner({ shipping }: { shipping: ShippingOffer }) {
   const promise = shippingPromise(shipping);
   return promise
-    ? `${promise.title} ${promise.detail}`
+    ? m.common_shipping_banner({
+        promise: `${promise.title} ${promise.detail}`,
+      })
     : m.home_promise_dispatch();
 }
 

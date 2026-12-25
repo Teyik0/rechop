@@ -3,6 +3,7 @@ import { expect } from "bun:test";
 import { treaty } from "@elysia/eden";
 import type * as PriceListModel from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 
@@ -34,11 +35,14 @@ export const merchantTools = (
     options: Pick<Partial<StoreModel.postBody>, "currency" | "prices"> = {},
   ) => createShop(cookie, options);
 
-  const createProduct = async (prices: PriceListModel.priceEntry[]) => {
+  const createProduct = async (
+    prices: PriceListModel.priceEntry[],
+    status: ProductModel.productStatus = "PUBLISHED",
+  ) => {
     const category = await createTestCategory({ testDb, organizationId });
     const { data, error } = await products.post({
       translations: translated(`cumin ${randomLowerString(8)}`),
-      status: "PUBLISHED",
+      status,
       categoryId: category.id,
       images: [{ position: 0, file: file(image) }],
       ...ownStock([

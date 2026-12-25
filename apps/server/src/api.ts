@@ -12,6 +12,7 @@ import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter, storeOrdersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { paymentRouter } from "@rechop/server/modules/payments";
+import { platformRouter } from "@rechop/server/modules/platform";
 import { productsRouter } from "@rechop/server/modules/products";
 import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -39,4 +40,5 @@ export const api = new Elysia({
   .use(legalTextsRouter)
   .use(locationRouter)
   .use(storeRouter)
-  .use(cartRouter);
+  .use(cartRouter)
+  .use(platformRouter);

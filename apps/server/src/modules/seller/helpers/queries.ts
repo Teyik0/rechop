@@ -15,12 +15,14 @@ export const readSeller = async (tx: Tx) =>
     columns: { organizationId: false, createdAt: false, updatedAt: false },
   });
 
+export const isInvented = (siren: string | null | undefined) =>
+  siren === DEMO_SIREN && isLiveKey(env.STRIPE_SECRET_KEY);
+
 export async function readyToSell(tx: Tx, locale: languageCode) {
   const seller = await readSeller(tx);
   const terms = await currentText(tx, "TERMS", locale);
   const privacy = await currentText(tx, "PRIVACY", locale);
-  const invented =
-    seller?.siren === DEMO_SIREN && isLiveKey(env.STRIPE_SECRET_KEY);
+  const invented = isInvented(seller?.siren);
   if (seller?.vatExempt && !invented && terms && privacy) {
     return { seller, termsId: terms.id };
   }

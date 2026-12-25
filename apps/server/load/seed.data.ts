@@ -131,6 +131,7 @@ import {
   surchargeDrift,
   usageDrift,
 } from "../tests/utils/drift";
+import { dropMerchants, seedMerchants } from "./merchants";
 
 const db = drizzle({ client: new SQL(env.DATABASE_URL), relations });
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -2438,6 +2439,7 @@ async function main() {
         sql`, `,
       )} restart identity cascade`,
     );
+    await dropMerchants(tx);
     const organizationId = await seedOrganization(tx);
     await replaceAdmin(tx, organizationId);
     await seedPaymentAccount(tx, organizationId);
@@ -2455,6 +2457,7 @@ async function main() {
     await seedProducts(tx, categories);
     console.log("Variants, stocks and orders...");
     await seedCatalog(tx, combos, customers);
+    await step("other merchants", seedMerchants(tx, SEED_DOMAIN));
     const drift = {
       listing: await step("listing drift", listingDrift({ db: tx })),
       priceListListing: await step(
