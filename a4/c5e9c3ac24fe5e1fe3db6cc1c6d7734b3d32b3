@@ -1,0 +1,151 @@
+apps/storefront/src/app/withdrawal/page.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-99
+apps/server/src/modules/orders/helpers/notify.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 4,11,18-23,25-31,136-203
+  s_68676ce3ecee00::t_99bca7a7981657 204-206
+apps/server/src/modules/orders/model.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 11,251-256,274,297-300,574-577,614,616-622
+apps/server/src/modules/orders/service.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 46,101-105,137,139,142,742-754,761,766,784-792,1065,1097,1148
+apps/server/src/modules/withdrawals/helpers/queries.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-191
+apps/dashboard/src/app/(dashboard)/orders/components/withdrawals.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-167
+apps/server/src/modules/orders/helpers/queries.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 16-17,79-82,129,133-134,231,234
+apps/server/src/modules/withdrawals/errors.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-38
+apps/server/tests/customers.test.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 50-52
+apps/server/src/modules/withdrawals/index.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-75
+apps/server/tests/withdrawal-limits.test.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-150
+apps/server/src/modules/orders/errors.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 245
+packages/emails/src/withdrawal-received.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-156
+apps/server/drizzle/schema.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 2578-2645
+apps/storefront/messages/fr/account.json
+  s_68676ce3ecee00::t_c7017dfc1ee473 98,115
+lint/derived-data-writers.grit
+  s_68676ce3ecee00::t_c7017dfc1ee473 150-155
+apps/server/src/modules/withdrawals/service.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-70
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 4,33,68-71,77-79,85-101,103
+apps/server/src/modules/orders/index.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 191
+apps/server/tests/utils/parcels.ts
+  s_68676ce3ecee00::t_6df39c44da2fb8 117-125
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 35,294-298,313-314,363-366,514-539,602-610,620
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 19,419-432
+apps/storefront/src/app/withdrawal/components/withdrawal.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-435
+apps/server/drizzle/20261225115947_withdrawals/migration.sql
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-53
+apps/server/src/modules/orders/helpers/unsent.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 6,11,13,17,23,25,60-81,87-95,113-117,135-136
+  s_68676ce3ecee00::t_79892e91a54a65 137
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_68676ce3ecee00::t_37c94485370694 121
+  s_68676ce3ecee00::t_c7017dfc1ee473 11-13,17,20,36,40,48,58,69,72,97-120,122-126,149-187,210-218
+apps/storefront/messages/fr/withdrawal.json
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-46
+apps/server/tests/orders/relay.test.ts
+  s_68676ce3ecee00::t_7e72077c81c941 280
+  s_68676ce3ecee00::t_89189f79fd1e71 302
+  s_68676ce3ecee00::t_6df39c44da2fb8 5,9,33,248-279,281-301,303-309
+  s_68676ce3ecee00::t_a8d12f671b1041 310-311
+apps/server/src/lib/rate-limit.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 16
+apps/server/src/modules/withdrawals/helpers/deadline.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-69
+apps/storefront/messages/en/account.json
+  s_68676ce3ecee00::t_c7017dfc1ee473 98,115
+apps/server/src/plugins/logger.plugin.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 33
+apps/server/tests/tear/pack-cart.tear.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 90-93
+.github/workflows/preview.yaml
+  s_68676ce3ecee00::t_c7017dfc1ee473 142
+apps/server/tests/mcp/tool-schemas.test.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 90
+apps/storefront/src/app/layout.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 141-148
+apps/storefront/messages/en/withdrawal.json
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-46
+apps/storefront/src/lib/order-line.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-37
+apps/server/src/modules/withdrawals/constants.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-4
+apps/storefront/src/app/account/components/orders.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 13,227,269,348-364
+  s_68676ce3ecee00::t_906ef136e345ee 365-366
+apps/server/src/modules/account/helpers/export.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 127-135
+apps/server/src/modules/withdrawals/helpers/limit.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-21
+apps/server/drizzle/20261225115947_withdrawals/snapshot.json
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-910
+apps/server/load/seed.data.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 82-83,1156-1197,1361-1368
+apps/server/src/api.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 19,35
+apps/server/src/modules/account/model.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 95-105
+apps/server/src/modules/locations/service.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 8,166,187-195,198,200
+apps/server/src/modules/mcp/instructions.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 6,22,29-30,34-35,81
+  s_68676ce3ecee00::t_37c94485370694 23
+AGENTS.md
+  s_68676ce3ecee00::t_c7017dfc1ee473 24,33
+apps/storefront/src/lib/format.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 47-57
+apps/storefront/project.inlang/settings.json
+  s_68676ce3ecee00::t_c7017dfc1ee473 15-16
+apps/dashboard/src/app/(dashboard)/orders/query.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 44-46,52,63,83
+.github/neon/masking-rules.json
+  s_68676ce3ecee00::t_c7017dfc1ee473 124-133
+apps/server/drizzle/relations.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 36-37,294-297,303-315
+apps/server/src/modules/withdrawals/model.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-84
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 49,154-167,210
+apps/server/tests/orders/routes.test.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 81
+apps/server/drizzle/20261225165907_relay_points/migration.sql
+  s_68676ce3ecee00::t_3cbc812cb18a6b 17-43
+apps/server/src/modules/payments/helpers/events.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 65
+apps/server/tests/withdrawals.test.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1-736
+apps/server/tests/utils/helper.ts
+  s_68676ce3ecee00::t_c7017dfc1ee473 1344-1348,1350
+apps/storefront/src/components/form.tsx
+  s_68676ce3ecee00::t_c7017dfc1ee473 15,23,28,35-39,47,50,58,64
+apps/server/drizzle/20261225165907_relay_points/snapshot.json
+  s_68676ce3ecee00::t_75bd74f72d1134 5,7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a4c5e9c3ac24fe5e1fe3db6cc1c6d7734b3d32b3",
+  "prompts": {},
+  "sessions": {
+    "s_68676ce3ecee00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db00e708-94f1-4381-a0fb-f7d30b460bae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
