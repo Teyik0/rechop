@@ -1,10 +1,9 @@
 import type { Language } from "@rechop/emails/src/_components/brand";
 import { renderPdf } from "@rechop/server/lib/pdf";
 
-import { legalBlocks } from "../../legal-texts/format";
-import type { publicText } from "../../legal-texts/model";
-import { withdrawalForm } from "../../legal-texts/templates";
-import type { publicSeller } from "../../seller/model";
+import { legalBlocks } from "../../legal/format";
+import type { publicSeller, publicText } from "../../legal/model";
+import { withdrawalForm } from "../../legal/templates";
 import type * as OrderModel from "../model";
 import { SHOP_TIME_ZONE } from "../model";
 

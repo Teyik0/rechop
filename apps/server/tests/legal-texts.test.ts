@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { legalTextsRouter } from "@rechop/server/modules/legal-texts";
-import type * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
+import { legalRouter } from "@rechop/server/modules/legal";
+import type * as LegalModel from "@rechop/server/modules/legal/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { sellerRouter } from "@rechop/server/modules/seller";
 import { eq } from "drizzle-orm";
 
 import {
@@ -40,7 +39,7 @@ import {
 import { serveLocales } from "./utils/stores";
 
 const as = (cookie: string) =>
-  treaty(legalTextsRouter, { headers: { cookie } })["legal-texts"];
+  treaty(legalRouter, { headers: { cookie } })["legal-texts"];
 
 const terms = (text: string, locale: languageCode = LOCALE) => ({
   kind: "TERMS" as const,
@@ -80,7 +79,7 @@ describe.concurrent("Legal texts", () => {
     const shop = await createShop(cookie);
     const legal = async () =>
       (
-        await treaty(sellerRouter)
+        await treaty(legalRouter)
           .stores({ storeId: shop.id })
           .legal.get({ query: { locale: LOCALE } })
       ).data;
@@ -217,7 +216,7 @@ describe("Terms accepted at checkout", () => {
   };
 
   const publish = async (
-    kind: LegalTextModel.kind,
+    kind: LegalModel.kind,
     locale: languageCode,
     text: string,
   ) => {
@@ -361,7 +360,7 @@ describe("Terms accepted at checkout", () => {
         LOCALE,
         `Conditions d’après ${randomLowerString()}`,
       );
-      const { seller } = treaty(sellerRouter, { headers: { cookie } });
+      const { seller } = treaty(legalRouter, { headers: { cookie } });
       const { data: sold } = await seller.get();
       expectDefined(sold);
       const renamed = await seller.put(

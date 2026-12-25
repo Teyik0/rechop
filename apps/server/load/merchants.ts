@@ -1,10 +1,12 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { setTenant } from "@rechop/server/lib/db/tenant";
-import { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal-texts/constants";
-import { legalTemplate } from "@rechop/server/modules/legal-texts/templates";
+import {
+  DEMO_SIREN,
+  LEGAL_TEXT_KINDS,
+} from "@rechop/server/modules/legal/constants";
+import { legalTemplate } from "@rechop/server/modules/legal/templates";
 import { addFirstLocale } from "@rechop/server/modules/organizations/helpers/open";
 import { addPaymentAccount } from "@rechop/server/modules/payments/helpers/account";
-import { DEMO_SIREN } from "@rechop/server/modules/seller/constants";
 import { createStore } from "@rechop/server/modules/stores/helpers/create";
 import { addDomains } from "@rechop/server/modules/stores/helpers/writes";
 import { inArray, sql } from "drizzle-orm";

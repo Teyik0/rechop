@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { sellerRouter } from "@rechop/server/modules/seller";
+import { legalRouter } from "@rechop/server/modules/legal";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
@@ -26,7 +26,7 @@ const ask = async (question: string) => {
     form = { ...form, ...fields };
     return { filled: Object.keys(fields), form };
   });
-  await asker(new Elysia().use(sellerRouter), member, [tool])(question);
+  await asker(new Elysia().use(legalRouter), member, [tool])(question);
   return form;
 };
 

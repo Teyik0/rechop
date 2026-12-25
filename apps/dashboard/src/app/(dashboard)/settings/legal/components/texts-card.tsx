@@ -1,4 +1,4 @@
-import type * as LegalTextModel from "@rechop/server/modules/legal-texts/model";
+import type * as LegalModel from "@rechop/server/modules/legal/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { Link } from "@teyik0/furin/link";
 import { ChevronRightIcon } from "lucide-react";
@@ -13,11 +13,11 @@ export function TextsCard({
   identityAt,
   missing,
   texts,
-}: LegalTextModel.listResult & { identityAt: Date | undefined }) {
+}: LegalModel.listResult & { identityAt: Date | undefined }) {
   const { locales } = useLocales();
   const rows = locales.flatMap(({ code }) =>
     LEGAL_TEXTS.map(({ kind, path, title }) => {
-      const isIt = (one: Pick<LegalTextModel.publishBody, "kind" | "locale">) =>
+      const isIt = (one: Pick<LegalModel.publishBody, "kind" | "locale">) =>
         one.kind === kind && one.locale === code;
       const published = texts.find(isIt);
       return {

@@ -4,12 +4,12 @@ import { treaty } from "@elysia/eden";
 import { env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { categoryRouter } from "@rechop/server/modules/categories";
+import { legalRouter } from "@rechop/server/modules/legal";
+import { DEMO_SIREN } from "@rechop/server/modules/legal/constants";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { APPLICATION_FEE_BPS } from "@rechop/server/modules/orders/constants";
 import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
-import { sellerRouter } from "@rechop/server/modules/seller";
-import { DEMO_SIREN } from "@rechop/server/modules/seller/constants";
 import { eq, sql } from "drizzle-orm";
 
 import {
@@ -394,7 +394,7 @@ describe.concurrent("Payment account", () => {
   test("a store refuses checkout until its merchant says who sells and publishes its terms, and while it charges VAT", async () => {
     const { cookie, organizationId } = await merchant();
     const { shop, origin, variantId } = await merchantProduct(cookie);
-    const { seller } = treaty(sellerRouter, { headers: { cookie } });
+    const { seller } = treaty(legalRouter, { headers: { cookie } });
     await openPayments(testDb, { cookie, organizationId }, null);
     const shopper = await createShopper(testDb);
     const buyer = await shopper.shopAt(origin, shop.id);

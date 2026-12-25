@@ -1,4 +1,4 @@
-import { legalTemplate } from "@rechop/server/modules/legal-texts/templates";
+import { legalTemplate } from "@rechop/server/modules/legal/templates";
 import { localeCode } from "@rechop/server/modules/locales/model";
 import { Button } from "@rechop/ui/components/button";
 import { defineRoute, notFound } from "@teyik0/furin";
