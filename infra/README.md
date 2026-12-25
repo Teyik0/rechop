@@ -6,19 +6,21 @@ One Debian server runs production and the pull request previews: one executable 
 Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── dashboard ─┐
                                      ├─ shop.sock ──── storefront ┼── api-1.sock, api-2.sock ── Neon
                                      ├─ site.sock ──── landing, on the bare domain and without the API
-                                     ├─ gateway ────── dashboard-pr-N, spice-world-pr-N, landing-pr-N, api-pr-N
+                                     ├─ gateway ─┬──── api.<domain>: the public routes of api-1.sock, api-2.sock
+                                     │           └──── dashboard-pr-N, spice-world-pr-N, landing-pr-N, api-pr-N
                                      └─ ssh ────────── rechop-deploy, for the CI
 ```
 
-| File             | Role                                                                                                                    |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `setup.sh`       | Prepares the server. Can be run again, which restarts the tunnel: a few seconds without traffic                         |
-| `deploy.ts`      | `rechop-deploy` on the server: starts a release next to the old one, moves the links once it answers, stops the old one |
-| `gateway.ts`     | Sends `dashboard-pr-80.<domain>` to the dashboard of `pr-80`, and so on                                                 |
-| `pack.sh`        | Puts the four builds and their settings in the archive `rechop-deploy up` reads                                         |
-| `systemd/`       | The units: one instance per process                                                                                     |
-| `server.test.ts` | Runs on a real server in CI (job `Deploy to a server`)                                                                  |
-| `backup.ts`      | Copies the production database, encrypted, and restores a copy. Runs from GitHub, never on this server                  |
+| File              | Role                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `setup.sh`        | Prepares the server. Can be run again, which restarts the tunnel: a few seconds without traffic                          |
+| `deploy.ts`       | `rechop-deploy` on the server: starts a release next to the old one, moves the links once it answers, stops the old one  |
+| `gateway.ts`      | Sends `api.<domain>` to the production API, its public routes only, and `dashboard-pr-80.<domain>` to `pr-80`, and so on |
+| `gateway.test.ts` | What the gateway lets through, and what it does when an API process does not answer                                      |
+| `pack.sh`         | Puts the four builds and their settings in the archive `rechop-deploy up` reads                                          |
+| `systemd/`        | The units: one instance per process                                                                                      |
+| `server.test.ts`  | Runs on a real server in CI (job `Deploy to a server`)                                                                   |
+| `backup.ts`       | Copies the production database, encrypted, and restores a copy. Runs from GitHub, never on this server                   |
 
 The tunnel, its routes, the DNS records, the SSH access policy and the bucket of the backups are in `sst.config.ts`.
 
@@ -138,7 +140,7 @@ Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more 
 - **Previews take payments on one permanent test account.** Their database is a copy of production's: `preview.yaml` marks every `PaymentAccount` `DISCONNECTED`, then gives Spice World's current one the account named by `STRIPE_PREVIEW_ACCOUNT`. Another merchant of the copy sells nothing there. A live key is refused outside production: the API does not start with one. Each preview opens its own Connect endpoint (`load/stripe-webhook.ts`) and deletes it when its PR closes; Stripe allows 16 endpoints, so at most about 15 PRs can be open at once.
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
-- **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
+- **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's, nor the gateway, which has its own user. Only open pull requests to people you trust with the preview secrets.
 - **A lost Stripe event or order email catches up by itself.** Stripe sends an event again for 3 days, and the page a customer comes back to settles the order. When the API starts, it settles the expired orders, sends the missing emails of the last 23 hours and reads the refunds and disputes of the last 30 days: after a broken webhook, restart the API to catch up. There is no scheduled job. A failure is logged as `Sweep failed`. After a rollback to a release older than the sweep (#117), run the two `update` of "Count the copied orders as emailed" in `preview.yaml` on the production database before deploying again: that release marks no email as sent, so the next one would send those of the last 23 hours twice.
 - **`app.<domain>` and `shop.<domain>` are the former addresses.** Cloudflare redirects them, path and query kept, to `dashboard.<domain>` and `spice-world.<domain>`, and `www.<domain>` to `<domain>` (`rechop-moved-hosts` in `sst.config.ts`). Stripe and the MCP clients need the new address: Stripe follows no redirect, and a token is only valid for the address it was issued for.
 - **The landing's film is on R2**, in the bucket `rechop-media` served by `media.<domain>`: Cloudflare's terms want videos on its own storage, not passed through its cache from this server. Browsers keep a file for a year, so a new film gets a new name, then `FILMS` in `apps/landing/src/lib/site.ts` changes:
@@ -148,4 +150,5 @@ Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more 
     --content-type video/mp4 --cache-control 'public, max-age=31536000, immutable'
   ```
 
-- **`*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, not another subdomain of this one.
+- **`api.<domain>` is written in the websites of the merchants.** Never change it. The gateway lets through `/stores/*` and `/openapi/public`, answers 404 to the rest, and removes the cookies: the dashboard keeps its own address, `dashboard.<domain>/api`. A `GET` goes to the other API process when one does not answer; a `POST` only when it could not even be sent.
+- **The rest of `*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, not another subdomain of this one.

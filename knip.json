@@ -14,7 +14,7 @@
   "workspaces": {
     ".": {
       "entry": [
-        "infra/{backup,backup.test,deploy,gateway,server.test}.ts",
+        "infra/{backup,backup.test,deploy,gateway,gateway.test,server.test}.ts",
         "scripts/*.ts"
       ],
       "project": ["infra/*.ts", "scripts/*.ts"],

@@ -32,7 +32,7 @@ echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudf
 apt-get update -qq
 apt-get install -y -qq cloudflared >/dev/null
 
-for user in rechop-production rechop-preview rechop-tunnel; do
+for user in rechop-production rechop-preview rechop-gateway rechop-tunnel; do
   id "$user" >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$user"
 done
 id rechop-deploy >/dev/null 2>&1 || useradd --system --user-group --create-home --shell /bin/sh rechop-deploy

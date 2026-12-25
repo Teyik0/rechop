@@ -111,9 +111,9 @@ const returnsBuyer = (route: Route) => {
   return holdsBuyer([response, ...schemas.map((schema) => schema.response)]);
 };
 
-const json = (value: unknown): unknown => {
+export const portable = (value: unknown): unknown => {
   if (Array.isArray(value)) {
-    return value.map(json);
+    return value.map(portable);
   }
   if (!value || typeof value !== "object") {
     return value;
@@ -133,7 +133,7 @@ const json = (value: unknown): unknown => {
       .filter(([key, child]) => !(key.startsWith("~") || needsFile(child)))
       .filter(([key]) => key !== "nullable" || !Array.isArray(branches))
       .filter(([key]) => !(unportable && key === "pattern"))
-      .map(([key, child]) => [key, json(child)]),
+      .map(([key, child]) => [key, portable(child)]),
   );
 };
 
@@ -150,7 +150,7 @@ const validatedByRoute = (
 
 type Route = AnyElysia["routes"][number];
 
-const inputsOf = (route: Route) => {
+export const inputsOf = (route: Route) => {
   const { schemas = [], ...hooks } = route.hooks as Record<string, unknown> & {
     schemas?: Record<string, unknown>[];
   };
@@ -300,7 +300,7 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
       properties: Object.fromEntries(
         inputs.flatMap(({ properties }) =>
           Object.entries(properties).flatMap(([name, property]) =>
-            exposed(name) ? [[name, json(property)]] : [],
+            exposed(name) ? [[name, portable(property)]] : [],
           ),
         ),
       ),

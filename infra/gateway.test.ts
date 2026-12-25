@@ -1,0 +1,174 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+
+const folder = await mkdtemp(`${tmpdir()}/rechop-gateway-`);
+const SOCKET_PATH = `${folder}/gateway.sock`;
+const CALLS = 6;
+
+interface Received {
+  api: string;
+  body: string;
+  headers: Record<string, string>;
+  path: string;
+}
+
+const serve = async (api: string) => {
+  await mkdir(`${folder}/${api.split("/")[0]}`, { recursive: true });
+  return Bun.serve({
+    unix: `${folder}/${api}.sock`,
+    fetch: async (request) => {
+      const { pathname, search } = new URL(request.url);
+      return Response.json({
+        api,
+        body: await request.text(),
+        headers: request.headers.toJSON(),
+        path: `${pathname}${search}`,
+      } satisfies Received);
+    },
+  });
+};
+
+const gateway = Bun.spawn(["bun", `${import.meta.dir}/gateway.ts`], {
+  env: { ...Bun.env, LINKS: folder, SOCKET_PATH },
+  stdout: "inherit",
+  stderr: "inherit",
+});
+
+const call = (host: string, path: string, init: RequestInit = {}) =>
+  fetch(`http://${host}.rechop.test${path}`, {
+    ...init,
+    keepalive: false,
+    unix: SOCKET_PATH,
+  });
+
+const started = async (): Promise<void> => {
+  try {
+    await call("api", "/");
+  } catch {
+    await Bun.sleep(50);
+    await started();
+  }
+};
+
+const repeated = (init?: RequestInit) =>
+  Promise.all(
+    Array.from({ length: CALLS }, async () => {
+      const response = await call("api", "/stores/1/cart/quote", init);
+      const { api } = (await response.json()) as Partial<Received>;
+      return api ?? response.status;
+    }),
+  );
+
+beforeAll(started);
+
+afterAll(async () => {
+  gateway.kill();
+  await rm(folder, { recursive: true });
+});
+
+describe("gateway", () => {
+  test("opens the public routes of the API and nothing else", async () => {
+    using _one = await serve("production/api-1");
+    using _two = await serve("production/api-2");
+    const statuses = await Promise.all(
+      [
+        "/stores/1/profile",
+        "/openapi/public",
+        "/",
+        "/orders",
+        "/health",
+        "/mcp",
+        "/openapi",
+        "/openapi/json",
+        "/api/auth/get-session",
+        "/stores/../orders",
+        "/stores/%2e%2e/orders",
+      ].map(async (path) => [path, (await call("api", path)).status]),
+    );
+    expect(statuses.filter(([, status]) => status === 200)).toEqual([
+      ["/stores/1/profile", 200],
+      ["/openapi/public", 200],
+    ]);
+    expect(
+      statuses.filter(([, status]) => status !== 200 && status !== 404),
+    ).toEqual([]);
+    expect((await call("www", "/stores/1/profile")).status).toBe(404);
+  });
+
+  test("forwards the call without its cookies nor the secret of the proxies", async () => {
+    using _one = await serve("production/api-1");
+    using _two = await serve("production/api-2");
+    const response = await call("api", "/stores/1/cart/quote?locale=fr", {
+      method: "POST",
+      headers: {
+        "cf-connecting-ip": "203.0.113.7",
+        cookie: "session=stolen",
+        origin: "https://epices.example.com",
+        "x-proxy-secret": "guessed",
+      },
+      body: '{"items":[]}',
+    });
+    const { body, headers, path } = (await response.json()) as Received;
+    expect(path).toBe("/stores/1/cart/quote?locale=fr");
+    expect(body).toBe('{"items":[]}');
+    expect(headers).toMatchObject({
+      "cf-connecting-ip": "203.0.113.7",
+      origin: "https://epices.example.com",
+    });
+    expect(headers).not.toHaveProperty("cookie");
+    expect(headers).not.toHaveProperty("x-proxy-secret");
+  });
+
+  test("shares the calls between both processes, and keeps answering with one", async () => {
+    using _one = await serve("production/api-1");
+    {
+      using _two = await serve("production/api-2");
+      expect(new Set(await repeated())).toEqual(
+        new Set(["production/api-1", "production/api-2"]),
+      );
+    }
+    await rm(`${folder}/production/api-2.sock`, { force: true });
+    const alone = Array.from({ length: CALLS }, () => "production/api-1");
+    expect(await repeated()).toEqual(alone);
+    expect(await repeated({ method: "POST", body: "{}" })).toEqual(alone);
+  });
+
+  test("sends a write once when a process dies while it answers", async () => {
+    const seen: string[] = [];
+    const dying = (name: string) =>
+      Bun.listen({
+        unix: `${folder}/production/${name}.sock`,
+        socket: {
+          data(socket, data) {
+            seen.push(data.toString().split(" ")[0] as string);
+            socket.terminate();
+          },
+        },
+      });
+    using _one = dying("api-1");
+    using _two = dying("api-2");
+    const write = await call("api", "/stores/1/withdrawals", {
+      method: "POST",
+      body: "{}",
+    });
+    expect(seen).toEqual(["POST"]);
+    expect(write.status).toBe(503);
+    expect(write.headers.get("access-control-allow-origin")).toBe("*");
+    expect((await call("api", "/stores/1/profile")).status).toBe(503);
+    expect(seen).toEqual(["POST", "GET", "GET"]);
+  });
+
+  test("leaves the previews as they are", async () => {
+    using _api = await serve("pr-7/api-1");
+    const response = await call("api-pr-7", "/orders", {
+      headers: { cookie: "session=1" },
+    });
+    expect(await response.json()).toMatchObject({
+      api: "pr-7/api-1",
+      headers: { cookie: "session=1" },
+      path: "/orders",
+    });
+    expect((await call("dashboard-pr-7", "/")).status).toBe(502);
+  });
+});

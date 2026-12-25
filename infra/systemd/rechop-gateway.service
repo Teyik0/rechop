@@ -1,10 +1,12 @@
 [Unit]
-Description=Rechop previews gateway
+Description=Rechop gateway: the public API and the previews
 StartLimitIntervalSec=0
 
 [Service]
-User=rechop-preview
-Slice=rechop-preview.slice
+# Its own user: the code of a preview can neither open its socket nor stop it.
+User=rechop-gateway
+# The groups that own the sockets it forwards to.
+SupplementaryGroups=rechop-production rechop-preview
 Environment=SOCKET_PATH=/run/rechop/gateway/http.sock
 ExecStart=/usr/local/bin/bun /opt/rechop/infra/gateway.ts
 RuntimeDirectory=rechop/gateway
@@ -12,6 +14,7 @@ RuntimeDirectoryMode=0750
 UMask=0007
 Restart=always
 RestartSec=1
+MemoryMax=512M
 NoNewPrivileges=yes
 PrivateDevices=yes
 PrivateNetwork=yes
