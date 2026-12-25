@@ -116,7 +116,7 @@ function Row({
         </Link>
         {note}
       </div>
-      {children}
+      <div className="flex gap-2 empty:hidden">{children}</div>
     </li>
   );
 }
