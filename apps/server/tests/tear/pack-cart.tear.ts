@@ -23,7 +23,7 @@ import {
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const SHOPS = [0, 1] as const;
 type Shop = (typeof SHOPS)[number];
@@ -120,7 +120,7 @@ const actOn = async (app: App, a: Act): Promise<Reply> => {
   }
   if (a.op === "checkout") {
     const { data, error, status } = await app.shoppers[a.shop].checkout.post(
-      { shippingAddress, expected: { total: a.total, currency: "EUR" } },
+      { delivery, expected: { total: a.total, currency: "EUR" } },
       query,
     );
     const placed = data ? placedOf(app, data.order) : null;

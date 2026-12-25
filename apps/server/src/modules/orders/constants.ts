@@ -84,12 +84,14 @@ export const STOCK_CHANGES = {
 } as const;
 
 export const PREVIOUS_STEP = {
-  PREPARED: "PENDING",
-  SHIPPED: "PREPARED",
-  DELIVERED: "SHIPPED",
+  HOME: { PREPARED: "PENDING", SHIPPED: "PREPARED", DELIVERED: "SHIPPED" },
+  PICKUP: { PREPARED: "PENDING", SHIPPED: null, DELIVERED: "PREPARED" },
 } as const satisfies Record<
-  OrderModel.fulfillmentStep["status"],
-  OrderModel.FulfillmentStatus
+  OrderModel.DeliveryMethod,
+  Record<
+    OrderModel.fulfillmentStep["status"],
+    OrderModel.FulfillmentStatus | null
+  >
 >;
 
 export const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;

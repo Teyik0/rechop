@@ -1446,13 +1446,20 @@ export const stockOf = async (testDb: TestDatabase, variantId: string) => {
 
 export const shopOrigin = "http://localhost:4172";
 
-export const shippingAddress = {
+const shippingAddress = {
   name: "Test User",
   line1: "123 Test St",
   city: "Test City",
   postalCode: "12345",
   country: "FR" as const,
 };
+
+export const deliveryTo = (address: Partial<OrderModel.shippingAddress>) => ({
+  method: "HOME" as const,
+  address: { ...shippingAddress, ...address },
+});
+
+export const delivery = deliveryTo({});
 
 export const FR_SHIPPING = [{ country: "FR" as const, amount: 500 }];
 

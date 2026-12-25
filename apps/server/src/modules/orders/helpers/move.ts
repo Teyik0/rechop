@@ -22,6 +22,7 @@ import {
   NotInFulfillment,
   OrderNotFound,
   OrderNotPaid,
+  PickupNotMovable,
 } from "../errors";
 import type * as OrderModel from "../model";
 import { levelDeltas } from "./parcels";
@@ -110,6 +111,9 @@ export async function moveParcel(
   }
   if (order.status !== "PAID") {
     return new OrderNotPaid();
+  }
+  if (order.delivery.method === "PICKUP") {
+    return new PickupNotMovable();
   }
   if (parcel.status !== "PENDING" && parcel.status !== "PREPARED") {
     return new FulfillmentNotMovable(parcel.status);

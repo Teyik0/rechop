@@ -496,7 +496,14 @@ export const fulfillmentDrift = async ({ db }: Reader) => {
       and not exists (select 1 from ${orderItemTable} child where child."parentId" = i.id)
       and (pack.id is null or pack.quantity > (
         select coalesce(sum(s.quantity), 0) from ${orderItemInventoryTable} s where s."orderItemId" = pack.id
-      ))) as drift`);
+      ))
+    union all
+    select o.id from ${orderTable} o join ${fulfillmentTable} f on f."orderId" = o.id
+    where o.delivery = 'PICKUP'
+    group by o.id
+    having count(*) <> 1
+      or bool_or(f."locationId"::text <> o.pickup ->> 'locationId' or f."shippedAt" is not null)
+    ) as drift`);
   return rows.map(({ id }) => id);
 };
 

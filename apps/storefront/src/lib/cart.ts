@@ -162,6 +162,7 @@ const ERRORS: Record<string, () => string> = {
   PAYMENTS_NOT_READY: m.cart_error_payments_not_ready,
   ORDER_AMOUNT_TOO_LARGE: m.cart_error_order_amount_too_large,
   ORDER_AMOUNT_TOO_SMALL: m.cart_error_order_amount_too_small,
+  PICKUP_NOT_OFFERED: m.cart_error_pickup_not_offered,
   PRICE_CHANGED: m.cart_error_price_changed,
   QUANTITY_TOO_LARGE: m.cart_error_quantity_too_large,
   STORE_NOT_READY: m.cart_error_store_not_ready,

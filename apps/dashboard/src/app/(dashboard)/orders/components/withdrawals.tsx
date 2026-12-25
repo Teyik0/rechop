@@ -17,7 +17,7 @@ import {
   formatPrice,
   formatShopDay,
 } from "../../../../lib/format";
-import { keptOf } from "./order-status";
+import { hasLeft, keptOf } from "./order-status";
 
 type Order = OrderModel.orderResult;
 
@@ -29,9 +29,6 @@ const mark = async (id: string, handled: boolean) => {
   return data;
 };
 
-const hasLeft = ({ fulfillments }: Order) =>
-  fulfillments.some(({ shippedAt }) => shippedAt !== null);
-
 const notesOf = (order: Order, { items, refundBy }: withdrawalResult) =>
   [
     `Refund by ${formatShopDay(refundBy)}, 14 days after you received it.`,
@@ -39,7 +36,7 @@ const notesOf = (order: Order, { items, refundBy }: withdrawalResult) =>
       ? "Only some items: refund them from the payment in your Stripe Dashboard, then mark it as handled."
       : `Refund pays back what is left, ${formatPrice(keptOf(order), order.currency)}${order.shippingAmount ? `, shipping included (${formatPrice(order.shippingAmount, order.currency)}): a withdrawal from the whole order gives it back too.` : "."}`,
     hasLeft(order) &&
-      "It already left, at least in part. Unless you offered to collect the goods, you can wait until they are back or the customer proves they sent them, whichever comes first.",
+      "The goods already left, at least in part. Unless you offered to collect the goods, you can wait until they are back or the customer proves they sent them, whichever comes first.",
     order.refundedAmount > 0 &&
       `${formatPrice(order.refundedAmount, order.currency)} refunded so far.`,
   ].filter((note) => typeof note === "string");

@@ -14,7 +14,7 @@ const {
   named,
   ownStock,
   randomLowerString,
-  shippingAddress,
+  delivery,
   translated,
 } = await import("../utils/helper");
 const { serveDomains } = await import("../utils/stores");
@@ -221,7 +221,7 @@ export const placeOrder = async (
   shopper: Shopper,
   items: CartModel.itemsBody["items"],
 ) => {
-  const { data, error } = await shopper.order({ items, shippingAddress });
+  const { data, error } = await shopper.order({ items, delivery });
   if (error) {
     throw failed("placeOrder", error);
   }

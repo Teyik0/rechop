@@ -15,7 +15,7 @@ export const route = defineRoute("/checkout/success/")
   })
   .loader(async ({ log, query, site }) => {
     if (!query.session_id) {
-      return { status: "PENDING" as const };
+      return { text: "PENDING" as const };
     }
     const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
@@ -37,18 +37,24 @@ export const route = defineRoute("/checkout/success/")
       log.warn("The returned order could not be read", {
         checkout: { status: returned.error.status },
       });
-      return { status: "PENDING" as const };
+      return { text: "PENDING" as const };
     }
-    return { status: returned.data.status };
+    const { deliveryMethod, status } = returned.data;
+    return {
+      text:
+        status === "PAID" && deliveryMethod === "PICKUP"
+          ? ("COLLECT" as const)
+          : status,
+    };
   })
-  .head(({ status }) => ({
+  .head(({ text }) => ({
     meta: [
-      { title: TEXTS[status].metaTitle() },
+      { title: TEXTS[text].metaTitle() },
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ status }) => {
-    const { detail, eyebrow, title } = TEXTS[status];
+  .page(({ text }) => {
+    const { detail, eyebrow, title } = TEXTS[text];
     return (
       <section
         aria-labelledby="merci"
@@ -85,6 +91,12 @@ const CLOSED = {
 };
 
 const TEXTS = {
+  COLLECT: {
+    detail: m.checkout_collect_detail,
+    eyebrow: m.checkout_success_eyebrow,
+    metaTitle: m.checkout_success_meta_title,
+    title: m.checkout_collect_title,
+  },
   PAID: {
     detail: m.checkout_success_detail,
     eyebrow: m.checkout_success_eyebrow,

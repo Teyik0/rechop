@@ -1,11 +1,11 @@
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
 import { useQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
 import { PencilIcon, PlusIcon } from "lucide-react";
 
+import { ShipsNowhere, useCollects } from "../../../../../components/pickup";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { api } from "../../../../../lib/api";
 import {
@@ -95,6 +95,11 @@ const replyAddress = (contactEmail: string | null, business: string | null) =>
     ? `${business}, the email of your business on Settings › Legal.`
     : "None: a customer who replies to an order email reaches nobody.");
 
+const nowhereNote = (collects: boolean) =>
+  collects
+    ? "This store sells only to customers who collect their order, until it ships to a country."
+    : "This store sells nothing until it ships to a country, or a location it sells from offers order pickup.";
+
 function StoreRates({
   alone,
   businessEmail,
@@ -107,13 +112,12 @@ function StoreRates({
   store: Store;
 }) {
   const groups = groupsOf(store);
+  const collects = useCollects(store);
   return (
     <SettingsCard
       action={
         <div className="flex items-center gap-2">
-          {groups.length ? null : (
-            <Badge variant="destructive">Ships nowhere</Badge>
-          )}
+          {groups.length ? null : <ShipsNowhere store={store} />}
           <RateDialog
             store={store}
             trigger={
@@ -128,7 +132,7 @@ function StoreRates({
       description={
         groups.length
           ? `Paid once per order, in ${store.currency}.`
-          : "This store sells nothing until it ships to a country."
+          : nowhereNote(collects)
       }
       footer={<FreeShipping discounts={discounts} store={store} />}
       title={alone ? "Rates" : store.name}
@@ -207,8 +211,8 @@ export function ShippingRates({
     <>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
         Where {stores.length > 1 ? "each store ships" : "your store ships"}, and
-        what a customer pays for it. A country without a rate cannot be ordered
-        from.
+        what a customer pays for it. You cannot ship to a country without a
+        rate.
       </p>
       <div className="grid max-w-3xl gap-4">
         {stores.map((store) => (

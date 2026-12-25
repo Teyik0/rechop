@@ -25,7 +25,7 @@ import { CANCEL_LOST, payWebhook } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const STOCK = 7;
 
@@ -94,7 +94,7 @@ const call = async (app: App, a: Act) => {
   if (a.op === "buy") {
     const buyer = app.buyers[a.buyer];
     assert(buyer, "buyer-known", String(a.buyer));
-    return await buyer.checkout.post({ shippingAddress }, query);
+    return await buyer.checkout.post({ delivery }, query);
   }
   if (a.op === "cancel") {
     return await app.api

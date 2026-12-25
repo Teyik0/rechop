@@ -3,7 +3,7 @@ import { uuid } from "@rechop/server/modules/shared";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import type { Step } from "./constants";
+import type { Step, Tab } from "./constants";
 import { ALL_LOCATIONS, PAGE_SIZE, PAID_STATUSES, STEPS } from "./constants";
 
 export const ordersQuery = t.Object(
@@ -25,6 +25,17 @@ export const stepOf = ({
 }: Pick<OrdersQuery, "shipping" | "status">): Step | undefined =>
   status ? undefined : STEPS.find((step) => step === shipping);
 
+export const tabOf = ({
+  delivery,
+  shipping,
+}: Pick<OrdersQuery, "delivery" | "shipping">): Tab | undefined =>
+  shipping === "PREPARED" && delivery === "PICKUP" ? "PICKUP" : shipping;
+
+export const tabQuery = (tab: Tab | undefined) =>
+  tab === "PICKUP"
+    ? ({ delivery: "PICKUP", shipping: "PREPARED" } as const)
+    : { delivery: undefined, shipping: tab };
+
 export const shownStatuses = ({
   q,
   status,
@@ -43,6 +54,7 @@ export const listOf = (query: OrdersQuery) => {
       sortBy: "createdAt" as const,
       sortDir: shipping === "SHIPPED" ? ("desc" as const) : ("asc" as const),
     }),
+    delivery: shipping === "PREPARED" ? (query.delivery ?? "HOME") : undefined,
     locationId: locationOf(query),
     shipping: shipping && [shipping],
     status: shipping ? status : shownStatuses(query),

@@ -63,6 +63,7 @@ export async function readPublished(
       name: locationTable.name,
       address: locationTable.address,
       hours: locationTable.hours,
+      pickup: locationTable.pickup,
     })
     .from(storeTable)
     .innerJoin(

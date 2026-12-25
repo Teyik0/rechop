@@ -15,6 +15,7 @@ import {
   createSessionCookie,
   createShopper,
   createTestVariant,
+  delivery,
   expectDefined,
   file,
   FR_SHIPPING,
@@ -22,9 +23,9 @@ import {
   named,
   payOrder,
   randomLowerString,
-  shippingAddress,
   translated,
 } from "./helper";
+import { hours, pickup, place as address } from "./pickup-place";
 import { serveDomains } from "./stores";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
@@ -32,7 +33,7 @@ export const { inventories } = treaty(inventoryRouter, member);
 export const { locations } = treaty(locationRouter, member);
 export const { orders } = treaty(ordersRouter, member);
 export const { products } = treaty(productsRouter, member);
-const { stores } = treaty(storeRouter, member);
+export const { stores } = treaty(storeRouter, member);
 
 const { data: startLocations } = await locations.get();
 const [main] = startLocations ?? [];
@@ -88,7 +89,7 @@ export const openShop = async () => {
   ) => {
     const { data, error } = await customer.order({
       items,
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(error).toBeNull();
@@ -182,4 +183,55 @@ export const postPack = async (
   const variant = pack?.variants[0];
   expectDefined(variant);
   return variant;
+};
+
+export const readLocation = async (id: string) => {
+  const { data } = await locations({ locationId: id }).get();
+  expectDefined(data);
+  return data;
+};
+
+export const edit = async (
+  id: string,
+  body: Parameters<ReturnType<typeof locations>["patch"]>[0],
+) => {
+  const { version } = await readLocation(id);
+  return await locations({ locationId: id }).patch(body, {
+    headers: { "x-version": version },
+  });
+};
+
+export const openPickup = async (places: ("far" | "near")[] = ["near"]) => {
+  const shop = await openShop();
+  for (const which of places) {
+    // biome-ignore lint/performance/noAwaitInLoops: both locations share the lock of their store
+    const { error } = await edit(shop[which].id, {
+      address,
+      hours,
+      pickup,
+    });
+    expect(error).toBeNull();
+  }
+  const collect = async (
+    items: { quantity: number; variantId: string }[],
+    at: { id: string } = shop.near,
+  ) => {
+    const { data, error } = await shop.customer.order({
+      items,
+      delivery: { method: "PICKUP", locationId: at.id },
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    return data.order;
+  };
+  const collectPaid = async (...order: Parameters<typeof collect>) => {
+    const { id } = await collect(...order);
+    const { data: unpaid } = await orders({ id }).get();
+    expectDefined(unpaid);
+    await payOrder(unpaid);
+    const { data: paid } = await orders({ id }).get();
+    expectDefined(paid);
+    return paid;
+  };
+  return { ...shop, collect, collectPaid };
 };

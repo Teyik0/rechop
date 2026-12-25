@@ -12,12 +12,12 @@ import { lastEmailTo, sentEmails } from "./utils/auth-services";
 import {
   createSessionCookie,
   createShop,
+  delivery,
   expectDefined,
   LOCALE,
   mockStripe,
   payOrder,
   randomLowerString,
-  shippingAddress,
   verifyEmail,
 } from "./utils/helper";
 import { openShop } from "./utils/parcels";
@@ -212,7 +212,7 @@ describe.concurrent("store brand", () => {
       "Merci pour votre commande",
       line.productName,
       "9,00",
-      shippingAddress.line1,
+      delivery.address.line1,
       "France",
       `équipe ${shop.store.name}`,
     ]) {

@@ -24,7 +24,7 @@ import { sessionState, travel } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { shippingAddress } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 type Session = ReturnType<typeof sessionState>["session"];
 type Travel = "expired" | "complete";
@@ -79,7 +79,7 @@ const openShop = async (o: Options) => {
   await Promise.all(
     shoppers.map((one) => fillCart(one, items, discount ? code : undefined)),
   );
-  const held = await shoppers[0]?.checkout.post({ shippingAddress }, query);
+  const held = await shoppers[0]?.checkout.post({ delivery }, query);
   if (!held?.data) {
     throw new Error(`hold: ${JSON.stringify(held?.error?.value)}`);
   }
@@ -96,7 +96,7 @@ const shopHost = (o: Options) =>
         return { op: a.op, buyer: null, status: null, code: null };
       }
       const buyer = app.shoppers[a.buyer];
-      const sent = await buyer?.checkout.post({ shippingAddress }, query);
+      const sent = await buyer?.checkout.post({ delivery }, query);
       return {
         op: a.op,
         buyer: a.buyer,

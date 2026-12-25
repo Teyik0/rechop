@@ -21,7 +21,7 @@ import type { OrdersQuery } from "../query";
 import { facetsOf, listOf, pageQuery } from "../query";
 import { AlertBadges, isOverdue, ParcelState } from "./order-status";
 import { ParcelBody } from "./parcel-body";
-import { ShippingAddress } from "./shipping-address";
+import { DeliveredTo } from "./shipping-address";
 import { useOrder } from "./use-order";
 
 type Location = LocationModel.locationResult;
@@ -96,7 +96,9 @@ export function ParcelsList({
           ) : (
             <Empty className="border">
               <EmptyHeader>
-                <EmptyTitle>{NOTHING_AT[step]}</EmptyTitle>
+                <EmptyTitle>
+                  {NOTHING_AT[query.delivery === "PICKUP" ? "PICKUP" : step]}
+                </EmptyTitle>
                 <EmptyDescription>
                   {filtered
                     ? "No order at this step matches the filters."
@@ -176,7 +178,8 @@ function OrderParcels({
   if (!parcels.length) {
     return null;
   }
-  const late = step !== "SHIPPED" && isOverdue(order.paidAt);
+  const waiting = step === "PREPARED" && order.delivery.method === "PICKUP";
+  const late = step !== "SHIPPED" && !waiting && isOverdue(order.paidAt);
 
   return (
     <li
@@ -211,7 +214,7 @@ function OrderParcels({
           <AlertBadges order={order} />
         </div>
       </div>
-      <ShippingAddress address={order.shippingAddress} />
+      <DeliveredTo order={order} />
       <ul className="flex min-w-0 flex-col gap-5">
         {parcels.map(({ parcel, place }) => (
           <li className="flex flex-col gap-2" key={parcel.id}>
@@ -226,7 +229,10 @@ function OrderParcels({
                   <span>{parcel.location.name}</span>
                 ) : null}
                 {several && !locationId ? (
-                  <ParcelState status={parcel.status} />
+                  <ParcelState
+                    method={order.delivery.method}
+                    status={parcel.status}
+                  />
                 ) : null}
               </p>
             ) : null}

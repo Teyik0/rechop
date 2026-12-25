@@ -16,6 +16,7 @@ import {
   createShopper,
   createTestStock,
   createTestVariant,
+  delivery,
   expectDefined,
   expectNoDrift,
   file,
@@ -26,7 +27,6 @@ import {
   randomLowerString,
   sentSlots,
   sessionEvent,
-  shippingAddress,
   shopOrigin,
   translated,
 } from "./utils/helper";
@@ -472,7 +472,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
     const shopper = await createShopper(testDb);
     return await shopper.order({
       items: [{ variantId, quantity }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
   };
@@ -543,7 +543,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
+      .checkout.post({ delivery }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(data);
     const { order } = data;
@@ -609,7 +609,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ shippingAddress }, { query: { locale: LOCALE } });
+      .checkout.post({ delivery }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expect(data?.order.items).toEqual(
       expect.arrayContaining([

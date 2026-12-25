@@ -9,6 +9,7 @@ import {
   InvalidFulfillmentTransition,
   OrderNotFound,
   OrderNotPaid,
+  PickupNotShipped,
 } from "../errors";
 import type * as OrderModel from "../model";
 import { prepareStock } from "./parcels";
@@ -46,7 +47,7 @@ export async function advanceFulfillment(
   step: OrderModel.fulfillmentStep,
 ) {
   const [order] = await tx
-    .select({ status: orderTable.status })
+    .select({ status: orderTable.status, delivery: orderTable.delivery })
     .from(orderTable)
     .where(eq(orderTable.id, id))
     .for(step.status === "SHIPPED" ? "no key update" : "share");
@@ -68,8 +69,16 @@ export async function advanceFulfillment(
   if (order.status !== "PAID") {
     return new OrderNotPaid();
   }
-  if (current.status !== PREVIOUS_STEP[step.status]) {
-    return new InvalidFulfillmentTransition(current.status, step.status);
+  const previous = PREVIOUS_STEP[order.delivery][step.status];
+  if (!previous) {
+    return new PickupNotShipped();
+  }
+  if (current.status !== previous) {
+    return new InvalidFulfillmentTransition(
+      current.status,
+      step.status,
+      previous,
+    );
   }
   await tx
     .update(fulfillmentTable)

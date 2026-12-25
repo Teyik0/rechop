@@ -139,6 +139,7 @@ describe.concurrent("Opening hours", () => {
         name: location.name,
         address: ADDRESS,
         hours: HOURS,
+        pickup: null,
         exceptions: [{ ...closed(3, 17, "Congés"), id: expect.any(String) }],
       },
     ]);

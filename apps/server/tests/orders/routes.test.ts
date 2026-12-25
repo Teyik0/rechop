@@ -25,6 +25,8 @@ import {
   createTestOrder,
   createTestUser,
   createTestVariant,
+  delivery,
+  deliveryTo,
   expectDefined,
   expectNoDrift,
   insertImage,
@@ -32,7 +34,6 @@ import {
   mockStripe,
   payOrder,
   seenByStaff,
-  shippingAddress,
   shopOrigin,
   shopperAt,
 } from "../utils/helper";
@@ -59,7 +60,7 @@ describe.concurrent("orders routes", () => {
     ]);
     const { data, status } = await user.order({
       items: [{ variantId: variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     });
     expect(status).toBe(201);
@@ -255,7 +256,7 @@ describe.concurrent("orders routes", () => {
       const user = await createShopper(testDb);
       const { data } = await user.order({
         items: [{ variantId, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
       });
       expectDefined(data);
@@ -331,10 +332,10 @@ describe.concurrent("orders routes", () => {
     expect(filled.error).toBeNull();
     const taken = await other.order({
       items: [{ variantId: variant.id, quantity: 1 }],
-      shippingAddress,
+      delivery,
     });
     expect(taken.error).toBeNull();
-    const { error } = await user.checkout.post({ shippingAddress }, inFrench);
+    const { error } = await user.checkout.post({ delivery }, inFrench);
     expect(error).toMatchObject({
       status: 409,
       value: { code: "INSUFFICIENT_STOCK" },
@@ -354,7 +355,7 @@ describe.concurrent("orders routes", () => {
       ].map((add) => user.cart.patch({ items: { add } }, inFrench)),
     );
     expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
-    const empty = await user.checkout.post({ shippingAddress }, inFrench);
+    const empty = await user.checkout.post({ delivery }, inFrench);
     expect(empty.error).toMatchObject({
       status: 409,
       value: { code: "CART_EMPTY" },
@@ -374,10 +375,7 @@ describe.concurrent("orders routes", () => {
         { postalCode: "7".repeat(21) },
         { region: "x".repeat(201) },
       ].map((field) =>
-        user.checkout.post(
-          { shippingAddress: { ...shippingAddress, ...field } },
-          inFrench,
-        ),
+        user.checkout.post({ delivery: deliveryTo(field) }, inFrench),
       ),
     );
     expect(results.map(({ status }) => status)).toEqual([
@@ -393,7 +391,7 @@ describe.concurrent("orders routes", () => {
     const buy = async () => {
       const { data, error } = await user.order({
         items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
       });
       expect(error).toBeNull();
@@ -708,7 +706,7 @@ describe.concurrent("orders routes", () => {
       ["fr", "BE", "FRA"].map((country) =>
         user.order({
           items: [{ variantId, quantity: 1 }],
-          shippingAddress: { ...shippingAddress, country: country as "FR" },
+          delivery: deliveryTo({ country: country as "FR" }),
           locale: LOCALE,
         }),
       ),
@@ -724,7 +722,7 @@ describe.concurrent("orders routes", () => {
     const checkout = (line1: string, addressConfirmed?: boolean) =>
       user.order({
         items: [{ variantId, quantity: 1 }],
-        shippingAddress: { ...shippingAddress, line1 },
+        delivery: deliveryTo({ line1 }),
         locale: LOCALE,
         ...(addressConfirmed === undefined ? {} : { addressConfirmed }),
       });
@@ -749,8 +747,8 @@ describe.concurrent("orders routes", () => {
     expect(outage.status).toBe(201);
     const confirmed = await checkout(DOUBTFUL_STREET, true);
     expect(confirmed.status).toBe(201);
-    expect(confirmed.data?.order.shippingAddress).toMatchObject({
-      line1: DOUBTFUL_STREET,
+    expect(confirmed.data?.order.delivery).toMatchObject({
+      address: { line1: DOUBTFUL_STREET },
     });
   });
 
@@ -759,11 +757,11 @@ describe.concurrent("orders routes", () => {
       testDb,
       await createTestUser(testDb),
       "PAID",
-      { shippingAddress: { ...shippingAddress, country: "fr" } },
+      { shippingAddress: { ...delivery.address, country: "fr" } },
     );
     const { data, status } = await admin.orders({ id: order.id }).get();
     expect(status).toBe(200);
-    expect(data?.shippingAddress).toMatchObject({ country: "fr" });
+    expect(data?.delivery).toMatchObject({ address: { country: "fr" } });
   });
 
   test("reports the order lists to refetch only when an update succeeds", async () => {
@@ -789,7 +787,7 @@ describe.concurrent("orders routes", () => {
     const refused = await Promise.all([
       treaty(ordersRouter).orders.get({ query: { take: 10 } }),
       guest.orders.get({ query: {} }),
-      guest.checkout.post({ shippingAddress }, inFrench),
+      guest.checkout.post({ delivery }, inFrench),
     ]);
     expect(refused.map(({ status }) => status)).toEqual([401, 401, 401]);
   });

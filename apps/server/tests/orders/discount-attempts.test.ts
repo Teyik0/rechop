@@ -15,7 +15,7 @@ const {
   createTestVariant,
   LOCALE,
   randomLowerString,
-  shippingAddress,
+  delivery,
   shopOrigin,
   shopperAt,
 } = await import("../utils/helper");
@@ -43,7 +43,7 @@ describe.concurrent("Checkout code attempts", () => {
     const attempt = ({ order }: (typeof shoppers)[number]) =>
       order({
         items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress,
+        delivery,
         locale: LOCALE,
         discountCode: `T${randomLowerString(12).toUpperCase()}`,
       });

@@ -29,6 +29,7 @@ import {
   createMember,
   createSessionCookie,
   createTestCategory,
+  delivery,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -42,7 +43,6 @@ import {
   payOrder,
   race,
   randomLowerString,
-  shippingAddress,
   shopperAt,
   translated,
   waitFor,
@@ -304,7 +304,7 @@ const buyAll = async (
   items: { quantity: number; variantId: string }[],
 ) => {
   const { order } = await newcomer();
-  return await order({ items, shippingAddress, locale: LOCALE });
+  return await order({ items, delivery, locale: LOCALE });
 };
 
 const buy = (shop: Shop, variantId: string, quantity: number) =>
@@ -1410,7 +1410,7 @@ describe.concurrent("Stock locations", () => {
     await Promise.all([fill(store), fill(neighbour)]);
     const packOrder = {
       items: [{ variantId: packVariant.id, quantity: 2 }],
-      shippingAddress,
+      delivery,
       locale: LOCALE,
     };
     const { data: left } = await store.order(packOrder);

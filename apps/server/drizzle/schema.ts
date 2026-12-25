@@ -31,7 +31,7 @@ import {
   MAX_LOCATION_NAME,
 } from "../src/modules/locations/constants";
 import type * as LocationModel from "../src/modules/locations/model";
-import type { orderResult } from "../src/modules/orders/model";
+import type { deliveryAddress, orderPickup } from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import { LEGAL_FORMS } from "../src/modules/seller/constants";
@@ -156,6 +156,8 @@ export const productStatus = pgEnum("ProductStatus", [
   "PUBLISHED",
   "ARCHIVED",
 ]);
+export const deliveryMethod = pgEnum("DeliveryMethod", ["HOME", "PICKUP"]);
+
 export const fulfillmentStatus = pgEnum("FulfillmentStatus", [
   "PENDING",
   "PREPARED",
@@ -503,8 +505,9 @@ export const orderTable = pgTable(
     closedAt: timestamp({ precision: 3, withTimezone: true }),
     stripeSessionId: text().notNull(),
     stripePaymentIntentId: text(),
-    shippingAddress:
-      jsonb().$type<NonNullable<orderResult["shippingAddress"]>>(),
+    delivery: deliveryMethod().default("HOME").notNull(),
+    shippingAddress: jsonb().$type<deliveryAddress>(),
+    pickup: jsonb().$type<orderPickup>(),
     shippingAmount: integer().default(0).notNull(),
     subtotalAmount: integer().notNull(),
     taxAmount: integer().default(0).notNull(),
@@ -554,6 +557,10 @@ export const orderTable = pgTable(
     index("Order_paymentAccountId_status_idx").on(
       table.paymentAccountId,
       table.status,
+    ),
+    check(
+      "Order_delivery_check",
+      sql`(${table.delivery} = 'PICKUP') = (${table.pickup} is not null) and (${table.delivery} = 'HOME' or ${table.shippingAddress} is null)`,
     ),
     check(
       "Order_applicationFee_check",
@@ -869,6 +876,7 @@ export const locationTable = pgTable(
     name: text().notNull(),
     address: jsonb().$type<LocationModel.address>(),
     hours: jsonb().$type<LocationModel.hours>(),
+    pickup: jsonb().$type<LocationModel.pickup>(),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -891,6 +899,10 @@ export const locationTable = pgTable(
     check(
       "Location_name_check",
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_LOCATION_NAME))}`,
+    ),
+    check(
+      "Location_pickup_check",
+      sql`${table.pickup} is null or (${table.address} is not null and ${table.hours} is not null)`,
     ),
     tenantRows(table),
   ],
@@ -1450,7 +1462,7 @@ export const fulfillmentTable = pgTable(
     trackingNumber: text(),
     preparedAt: timestamp({ precision: 3, withTimezone: true }),
     shippedAt: timestamp({ precision: 3, withTimezone: true }),
-    shippedEmailAt: timestamp({ precision: 3, withTimezone: true }),
+    emailedAt: timestamp({ precision: 3, withTimezone: true }),
     deliveredAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1479,8 +1491,11 @@ export const fulfillmentTable = pgTable(
     index("Fulfillment_shipping_unsent_idx")
       .on(table.shippedAt)
       .where(
-        sql`${table.shippedAt} is not null and ${table.shippedEmailAt} is null`,
+        sql`${table.shippedAt} is not null and ${table.emailedAt} is null`,
       ),
+    index("Fulfillment_ready_unsent_idx")
+      .on(table.preparedAt)
+      .where(sql`${table.status} = 'PREPARED' and ${table.emailedAt} is null`),
     index("Fulfillment_organizationId_locationId_status_orderId_idx").on(
       table.organizationId,
       table.locationId,

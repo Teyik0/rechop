@@ -17,6 +17,7 @@ import {
   createSessionCookie,
   createShop,
   createTestCategory,
+  delivery,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -30,7 +31,6 @@ import {
   ownStock,
   payOrder,
   randomLowerString,
-  shippingAddress,
   shopperAt,
   translated,
 } from "../utils/helper";
@@ -154,7 +154,7 @@ const checkout = (
 ) =>
   order({
     items: [{ variantId, quantity }],
-    shippingAddress,
+    delivery,
     locale: LOCALE,
     discountCode,
   });
@@ -339,7 +339,7 @@ describe.concurrent("Discounts per store", () => {
       },
       blockedBy: "This discount code is not valid in this store",
     });
-    const refused = await shop.checkout.post({ shippingAddress }, query);
+    const refused = await shop.checkout.post({ delivery }, query);
     expect(refused.error).toMatchObject(notInStore);
     const { data: freed } = await shop.cart.patch(
       { discountCode: null },

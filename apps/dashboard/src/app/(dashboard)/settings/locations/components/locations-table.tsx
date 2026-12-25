@@ -186,6 +186,14 @@ export function LocationsTable() {
                             Default
                           </span>
                         ) : null}
+                        {location.pickup ? (
+                          <span
+                            className="text-success shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium"
+                            title="Customers can collect their orders here"
+                          >
+                            Pickup
+                          </span>
+                        ) : null}
                       </span>
                     </div>
                   </div>

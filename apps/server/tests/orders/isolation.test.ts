@@ -21,6 +21,7 @@ import {
   createTestOrder,
   createTestUser,
   createTestVariant,
+  delivery,
   expectDefined,
   FR_SHIPPING,
   LOCALE,
@@ -31,7 +32,6 @@ import {
   randomLowerString,
   refundEvent,
   sessionEvent,
-  shippingAddress,
   shopOrigin,
   shopperAt,
   stockOf,
@@ -145,7 +145,7 @@ describe.concurrent("Sales isolation", () => {
       shoppers.map((shopper) =>
         shopper.order({
           items: [{ variantId: variant.id, quantity: 1 }],
-          shippingAddress,
+          delivery,
           locale: LOCALE,
         }),
       ),
@@ -224,7 +224,7 @@ describe.concurrent("Sales isolation", () => {
         orders.get({ query: {} }),
         cart.get(query),
         cart.patch({ discountCode: null }, query),
-        checkout.post({ shippingAddress }, query),
+        checkout.post({ delivery }, query),
       ]),
     );
     expect(refusals.map(({ error }) => error)).toMatchObject(

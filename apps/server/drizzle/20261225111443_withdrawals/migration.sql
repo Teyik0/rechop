@@ -17,6 +17,7 @@ CREATE INDEX "Withdrawal_unhandled_idx" ON "Withdrawal" ("organizationId") WHERE
 CREATE INDEX "Withdrawal_receipt_unsent_idx" ON "Withdrawal" ("receivedAt") WHERE "receiptEmailAt" is null;--> statement-breakpoint
 ALTER TABLE "Withdrawal" ADD CONSTRAINT "Withdrawal_orderId_fkey" FOREIGN KEY ("orderId","organizationId") REFERENCES "Order"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint
 CREATE POLICY "tenant" ON "Withdrawal" AS PERMISSIVE FOR ALL TO public USING ("Withdrawal"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
+-- A withdrawal also has an email to send again: its receipt.
 CREATE OR REPLACE FUNCTION tenants_to_sweep(resend_within interval) RETURNS TABLE ("organizationId" text)
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
   AS $$
@@ -24,7 +25,11 @@ CREATE OR REPLACE FUNCTION tenants_to_sweep(resend_within interval) RETURNS TABL
     UNION
     SELECT "organizationId" FROM "Order" WHERE "status" = 'PAID' AND "confirmedEmailAt" IS NULL AND "paidAt" > now() - resend_within
     UNION
-    SELECT "organizationId" FROM "Fulfillment" WHERE "shippedEmailAt" IS NULL AND "shippedAt" > now() - resend_within
+    SELECT "organizationId" FROM "Fulfillment" WHERE "emailedAt" IS NULL AND "shippedAt" > now() - resend_within
+    UNION
+    SELECT parcel."organizationId" FROM "Fulfillment" parcel JOIN "Order" sale ON sale."id" = parcel."orderId"
+    WHERE parcel."status" = 'PREPARED' AND parcel."emailedAt" IS NULL AND parcel."preparedAt" > now() - resend_within
+      AND sale."delivery" = 'PICKUP' AND sale."status" = 'PAID'
     UNION
     SELECT "organizationId" FROM "Withdrawal" WHERE "receiptEmailAt" IS NULL AND "receivedAt" > now() - resend_within
   $$;
