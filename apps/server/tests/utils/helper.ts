@@ -25,6 +25,7 @@ import type {
   apikeyTable,
   discountTable,
   sessionTable,
+  verificationTable,
 } from "../../drizzle/schema";
 import {
   attributeTable,
@@ -2057,7 +2058,8 @@ type Lockable =
   | typeof orderTable
   | typeof sessionTable
   | typeof stockPoolTable
-  | typeof storeTable;
+  | typeof storeTable
+  | typeof verificationTable;
 
 const lockRow = (table: Lockable, id: string) => (tx: TestTx) =>
   tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("update");

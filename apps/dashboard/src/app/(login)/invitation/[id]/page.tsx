@@ -5,7 +5,7 @@ import { t } from "elysia";
 
 import { AuthHeading } from "../../../../components/auth-heading";
 import { api, authClient } from "../../../../lib/api";
-import { INVITATION_PATH } from "../../../../lib/sign-in";
+import { INVITATION_PATH, signInFailure } from "../../../../lib/sign-in";
 import { JoinWithAccount, SwitchAccount } from "./components/join-signed-in";
 import { JoinSignedOut } from "./components/join-signed-out";
 
@@ -75,9 +75,7 @@ export const route = defineRoute("/(login)/invitation/$id/")
             {invitation.role === "owner" ? "an owner" : "a member"}.
           </AuthHeading>
           {error && !signedInAs ? (
-            <FieldError>
-              Couldn’t sign you in. Try again, or use another method.
-            </FieldError>
+            <FieldError>{signInFailure(error)}</FieldError>
           ) : null}
           {signedInAs ? (
             <JoinWithAccount invitation={invitation} proof={proof} />

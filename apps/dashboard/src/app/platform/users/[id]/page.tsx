@@ -3,6 +3,7 @@ import { t } from "elysia";
 
 import { api } from "../../../../lib/api";
 import { PlatformPage } from "../../components/platform-page";
+import { UserActions } from "../components/user-actions";
 import { Organizations, SignIn, UserHeader } from "../components/user-facts";
 
 export const route = defineRoute("/platform/users/$id/")
@@ -29,5 +30,6 @@ export const route = defineRoute("/platform/users/$id/")
         <SignIn sheet={sheet} />
         <Organizations user={sheet.user} />
       </div>
+      <UserActions sheet={sheet} />
     </PlatformPage>
   ));

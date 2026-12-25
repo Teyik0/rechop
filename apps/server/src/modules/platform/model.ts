@@ -4,7 +4,7 @@ import { memberRole, teamMember } from "../organizations/model";
 import * as PaymentModel from "../payments/model";
 import { currency } from "../price-lists/model";
 import { t, uuid } from "../shared";
-import { MERCHANT_STATES, SETUP_STEPS } from "./constants";
+import { MAX_REASON, MERCHANT_STATES, SETUP_STEPS } from "./constants";
 
 export const setupStep = t.UnionEnum(SETUP_STEPS);
 export type setupStep = UnwrapSchema<typeof setupStep>;
@@ -94,7 +94,28 @@ export const userSheet = t.ObjectClosed({
       "Signed up from the dashboard. False too for an account older than this fact.",
   }),
   lastLoginMethod: t.Nullable(t.String()),
+  onlyOwnerOf: t.ArrayUnbounded(t.String(), {
+    description: "Names of the organizations that have no other owner.",
+  }),
 });
 export type userSheet = UnwrapSchema<typeof userSheet>;
+
+export const reasonBody = t.ObjectClosed({
+  reason: t.String({
+    pattern: "^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$",
+    maxLength: MAX_REASON,
+    description: "Why, kept in the logs with who did it.",
+    error: `Say why, in up to ${MAX_REASON} characters.`,
+  }),
+});
+export type reasonBody = UnwrapSchema<typeof reasonBody>;
+
+export const twoFactorReset = t.ObjectClosed({
+  emailed: t.Boolean({
+    description: "False when the email that tells the account did not leave.",
+  }),
+});
+
+export const changedUser = t.ObjectClosed({ id: t.String() });
 
 export const idParams = t.Object({ id: t.String({ minLength: 1 }) });

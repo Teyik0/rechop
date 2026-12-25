@@ -96,6 +96,7 @@ import {
 } from "../modules/organizations/helpers/invitations";
 import {
   dropOutdatedSession,
+  dropOutdatedTrust,
   hasUnconfirmedPassword,
   keepOnlySession,
 } from "../modules/organizations/helpers/sign-ins";
@@ -245,7 +246,23 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
   }
 };
 
-const platformAdmin = admin();
+const BLOCKED = "BANNED_USER";
+const EMAILED_LINKS = new Set(["/magic-link/verify", "/verify-email"]);
+const refuseBlocked = () => {
+  const ctx = getCurrentAuthEndpointContext();
+  if (EMAILED_LINKS.has(ctx.path ?? "")) {
+    const { callbackURL = "/", errorCallbackURL } = ctx.query ?? {};
+    const page = new URL(
+      (ctx.path === "/magic-link/verify" && errorCallbackURL) ||
+        OAUTH_PAGES.signin,
+      new URL(callbackURL, ctx.context.baseURL),
+    );
+    page.searchParams.set("error", BLOCKED);
+    throw new APIError("FOUND", undefined, { location: page.href });
+  }
+  return "This account is blocked. Contact Rechop to unblock it.";
+};
+const platformAdmin = admin({ bannedUserMessage: refuseBlocked });
 const CLOSED_ADMIN_PATHS = Object.values(platformAdmin.endpoints).map(
   ({ path }) => path,
 );
@@ -374,6 +391,12 @@ export const auth = betterAuth({
       },
       update: {
         after: markOrganizationUsed,
+      },
+    },
+    verification: {
+      create: {
+        after: (verification, ctx) =>
+          dropOutdatedTrust(verification, ctx?.context.newSession?.session.id),
       },
     },
   },
@@ -688,6 +711,8 @@ export const auth = betterAuth({
         en: locales.en,
         fr: {
           ...locales.fr,
+          [BLOCKED]:
+            "Ce compte est bloqué. Contactez Rechop pour le débloquer.",
           INVALID_BACKUP_CODE: "Code de secours invalide.",
           INVALID_CODE: "Code invalide.",
           INVALID_OTP: "Code invalide.",

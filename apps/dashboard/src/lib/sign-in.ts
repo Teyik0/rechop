@@ -4,6 +4,18 @@ import { landingPath } from "./api";
 
 export const INVITATION_PATH = "/invitation/";
 
+const SIGN_IN_FAILURES = new Map([
+  ["BANNED_USER", "This account is blocked. Contact Rechop to unblock it."],
+  [
+    "INVALID_TOKEN",
+    "This sign-in link is invalid or has expired. Request a new one.",
+  ],
+]);
+
+export const signInFailure = (code: string) =>
+  SIGN_IN_FAILURES.get(code) ??
+  "Couldn’t sign you in. Try again, or use another method.";
+
 export const navigateTo = async (navigate: Router["navigate"], url: string) => {
   const target = new URL(url, window.location.origin);
   if (target.origin !== window.location.origin) {

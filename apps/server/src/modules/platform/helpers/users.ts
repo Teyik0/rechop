@@ -1,3 +1,4 @@
+import type { Tx } from "@rechop/server/lib/db";
 import { db } from "@rechop/server/lib/db";
 import { hasAdminRole, isActive } from "@rechop/server/plugins/auth.plugin";
 import { EmptyFilter, sql } from "drizzle-orm";
@@ -12,8 +13,9 @@ const latest = (dates: (Date | null)[]) =>
 
 export async function readUsers(
   id?: string,
-): Promise<PlatformModel.userSheet[]> {
-  const rows = await db.query.user.findMany({
+  reader: Pick<Tx, "query"> = db,
+): Promise<Omit<PlatformModel.userSheet, "onlyOwnerOf">[]> {
+  const rows = await reader.query.user.findMany({
     where: {
       id: id ?? EmptyFilter,
       OR: [
@@ -62,3 +64,21 @@ export async function readUsers(
     lastLoginMethod: row.lastLoginMethod,
   }));
 }
+
+export const onlyOwnerOf = async (userId: string) => {
+  const organizations = await db.query.organization.findMany({
+    columns: { name: true },
+    where: {
+      members: { userId, role: "owner" },
+      NOT: {
+        members: {
+          role: "owner",
+          userId: { ne: userId },
+          user: { OR: [{ banned: false }, { banned: { isNull: true } }] },
+        },
+      },
+    },
+    orderBy: { name: "asc", id: "asc" },
+  });
+  return organizations.map(({ name }) => name);
+};
