@@ -1,0 +1,156 @@
+apps/server/src/modules/carts/service.ts
+  s_aaee645da1cb15::t_5310912dd4420e 274
+infra/systemd/rechop-tunnel.service
+  s_aaee645da1cb15::t_4ee9f805419025 12
+apps/server/src/modules/orders/model.ts
+  s_aaee645da1cb15::t_1ae69f3e141cba 521-526
+apps/server/tests/mcp/routes.test.ts
+  s_aaee645da1cb15::t_4ee9f805419025 369
+apps/server/tests/public-api.test.ts
+  s_aaee645da1cb15::t_1e0719cca33d59 88
+  s_aaee645da1cb15::t_4ee9f805419025 1-87,89-248
+AGENTS.md
+  s_aaee645da1cb15::t_cb912690d74b47 33-34
+  s_aaee645da1cb15::t_4ee9f805419025 35,97-98
+apps/server/drizzle/schema.ts
+  s_aaee645da1cb15::t_3804430d764f5d 464,466,484-492,575-576,614-622
+apps/server/src/modules/withdrawals/index.ts
+  s_aaee645da1cb15::t_4ee9f805419025 30,34,39-40,51
+apps/server/src/modules/payments/errors.ts
+  s_aaee645da1cb15::t_4ee9f805419025 57
+knip.json
+  s_aaee645da1cb15::t_4ee9f805419025 12-13,18
+apps/server/src/modules/stores/helpers/profile.ts
+  s_aaee645da1cb15::t_4ee9f805419025 1-41
+apps/server/src/index.ts
+  s_aaee645da1cb15::t_4ee9f805419025 22,46
+apps/server/src/lib/env.ts
+  s_aaee645da1cb15::t_4ee9f805419025 110-113
+apps/server/src/plugins/public-docs.plugin.ts
+  s_aaee645da1cb15::t_4ee9f805419025 1-142
+apps/server/src/modules/seller/service.ts
+  s_aaee645da1cb15::t_3804430d764f5d 9-10,16,30-31,34-41,46,62
+infra/systemd/rechop-previews.service
+  s_aaee645da1cb15::t_4ee9f805419025 1-27
+apps/server/src/modules/orders/service.ts
+  s_aaee645da1cb15::t_1ae69f3e141cba 174,189,491-492
+apps/server/src/modules/seller/helpers/queries.ts
+  s_aaee645da1cb15::t_3804430d764f5d 4,6,13-47,53,69-70,72,74-79
+apps/server/src/modules/stores/index.ts
+  s_aaee645da1cb15::t_4ee9f805419025 23-24,103,130,158,161-162,164,167,170,176,191,215-223,235,257,278,309,316-320,330-338,346,349-352
+apps/server/src/modules/legal-texts/model.ts
+  s_aaee645da1cb15::t_1ae69f3e141cba 13-15,19,24-25,36
+  s_aaee645da1cb15::t_77dffc6bb59cac 37-39,57
+apps/server/src/modules/stores/service.ts
+  s_aaee645da1cb15::t_4ee9f805419025 51,276,281
+apps/server/tests/payments.test.ts
+  s_aaee645da1cb15::t_4ee9f805419025 983-1027,1030-1034,1037-1042,1050
+apps/server/src/modules/stores/model.ts
+  s_aaee645da1cb15::t_4ee9f805419025 141,156,201
+apps/server/src/modules/orders/helpers/queries.ts
+  s_aaee645da1cb15::t_15826364a6c9e2 63
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_aaee645da1cb15::t_f3033e3257825a 277-278
+  s_aaee645da1cb15::t_cb912690d74b47 279
+apps/server/src/plugins/cors.plugin.ts
+  s_aaee645da1cb15::t_4ee9f805419025 3-19,22-42
+apps/server/src/modules/payments/service.ts
+  s_aaee645da1cb15::t_4ee9f805419025 25,28,45,67
+apps/server/src/modules/mcp/tools.ts
+  s_aaee645da1cb15::t_4ee9f805419025 114,116,136,153,303
+apps/server/tests/tear/stores.tear.ts
+  s_aaee645da1cb15::t_4ee9f805419025 132,143-147
+apps/dashboard/src/app/(dashboard)/orders/components/accepted-terms.tsx
+  s_aaee645da1cb15::t_f3033e3257825a 17-23,47-51
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_aaee645da1cb15::t_4ee9f805419025 118,207,232-234
+apps/server/src/modules/seller/model.ts
+  s_aaee645da1cb15::t_1ae69f3e141cba 22-24,51-64,67-86,89,123,139,147-152,183,190,196
+  s_aaee645da1cb15::t_3804430d764f5d 5,8-14
+  s_aaee645da1cb15::t_0ab019133eee42 197,200-201
+infra/systemd/rechop-gateway.service
+  s_aaee645da1cb15::t_4ee9f805419025 2,6-9,17
+apps/server/load/merchants.ts
+  s_aaee645da1cb15::t_5310912dd4420e 370-371
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_aaee645da1cb15::t_4ee9f805419025 45
+apps/server/drizzle/20261225220719_legal_texts/snapshot.json
+  s_aaee645da1cb15::t_15826364a6c9e2 1-1012
+.github/workflows/ci.yaml
+  s_aaee645da1cb15::t_4ee9f805419025 250-252
+apps/server/tests/mcp/shop.test.ts
+  s_aaee645da1cb15::t_4ee9f805419025 371,380-381,384,388-390,554,560
+  s_aaee645da1cb15::t_c00eecba95d388 424
+  s_aaee645da1cb15::t_64be8dce9b91b4 477-483
+infra/server.test.ts
+  s_aaee645da1cb15::t_4ee9f805419025 65-66,293-352,426-442,449-461
+  s_aaee645da1cb15::t_2d995b6113ef68 462
+apps/server/src/modules/mcp/instructions.ts
+  s_aaee645da1cb15::t_4ee9f805419025 10,13,74
+apps/server/src/modules/orders/helpers/holds.ts
+  s_aaee645da1cb15::t_4ee9f805419025 133,150-151
+apps/server/tests/sites.test.ts
+  s_aaee645da1cb15::t_4ee9f805419025 107,201,246
+apps/dashboard/src/app/(dashboard)/settings/legal/components/legal-chat-form.ts
+  s_aaee645da1cb15::t_1ae69f3e141cba 9
+infra/gateway.test.ts
+  s_aaee645da1cb15::t_4ee9f805419025 1-207
+infra/gateway.ts
+  s_aaee645da1cb15::t_4ee9f805419025 1-16,21-64,68-70,72-74,76
+apps/server/src/modules/seller/helpers/public.ts
+  s_aaee645da1cb15::t_3804430d764f5d 8,12-13
+  s_aaee645da1cb15::t_1d4f1bbd7975ed 14
+apps/server/src/modules/carts/index.ts
+  s_aaee645da1cb15::t_5310912dd4420e 167
+  s_aaee645da1cb15::t_4ee9f805419025 114,117-121,180,184
+apps/server/src/modules/payments/helpers/events.ts
+  s_aaee645da1cb15::t_4ee9f805419025 27-36,40
+apps/server/src/modules/stores/plugin.ts
+  s_aaee645da1cb15::t_4ee9f805419025 10,25-26,33-34,43-53
+  s_aaee645da1cb15::t_599108d8ba0ef2 54
+apps/server/tests/seller.test.ts
+  s_aaee645da1cb15::t_cb912690d74b47 15
+  s_aaee645da1cb15::t_5310912dd4420e 44-48,60,64-72,82-85,99,115,161
+apps/server/drizzle/20261225220719_legal_texts/migration.sql
+  s_aaee645da1cb15::t_15826364a6c9e2 1-18,25-27,29-40
+  s_aaee645da1cb15::t_68398c31f3be1f 19-24,28,41-455
+apps/server/src/modules/stores/constants.ts
+  s_aaee645da1cb15::t_4ee9f805419025 27-28
+apps/server/src/modules/orders/helpers/notify.ts
+  s_aaee645da1cb15::t_1ae69f3e141cba 17,49,95
+apps/server/src/modules/payments/helpers/account.ts
+  s_aaee645da1cb15::t_4ee9f805419025 64-68,70-71,98-106,151,158-159,163,165-171
+apps/server/tests/legal-texts.test.ts
+  s_aaee645da1cb15::t_1e0719cca33d59 18,373-376
+  s_aaee645da1cb15::t_cb912690d74b47 24,186-196,347,368-369
+  s_aaee645da1cb15::t_c57e7a75851976 183-185,197-198
+  s_aaee645da1cb15::t_64be8dce9b91b4 341,364-367,370-371,401-402
+apps/server/src/modules/seller/index.ts
+  s_aaee645da1cb15::t_4ee9f805419025 57
+infra/README.md
+  s_aaee645da1cb15::t_4ee9f805419025 9-10,14-24,144,154-155
+apps/server/tests/stores.test.ts
+  s_aaee645da1cb15::t_4ee9f805419025 103,112,122-126,152-153
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_aaee645da1cb15::t_1ae69f3e141cba 25
+infra/previews.ts
+  s_aaee645da1cb15::t_4ee9f805419025 1-30
+infra/setup.sh
+  s_aaee645da1cb15::t_4ee9f805419025 35,42,112,117-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f2e1ab2b7a90744bdf51b91b0fadee0a72c32f84",
+  "prompts": {},
+  "sessions": {
+    "s_aaee645da1cb15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a903c26b-0f8a-4bc0-a54b-e258eab365af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
