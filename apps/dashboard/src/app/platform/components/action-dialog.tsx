@@ -31,6 +31,7 @@ export interface Confirmation {
   children: ReactNode;
   destructive?: boolean;
   onConfirm: (body: PlatformModel.reasonBody) => Promise<string | undefined>;
+  onConfirmed?: () => Promise<unknown>;
   reasonExample?: string;
   title: string;
 }
@@ -76,15 +77,18 @@ function ConfirmForm({
   children,
   destructive = false,
   onConfirm,
+  onConfirmed,
   onDone,
   reasonExample,
   title,
 }: Confirmation & { onDone: () => void }) {
-  const { refresh } = useRouter();
+  const { invalidatePrefetch, refresh } = useRouter();
   const [{ error }, onSubmit] = useActionResult(
     async (body: PlatformModel.reasonBody) => {
       const failure = await onConfirm(body);
+      invalidatePrefetch("/platform", "layout");
       if (!failure) {
+        await onConfirmed?.();
         onDone();
       }
       await refresh();

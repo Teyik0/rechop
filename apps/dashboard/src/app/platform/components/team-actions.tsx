@@ -69,7 +69,7 @@ export const roleChange = (membership: Membership): Confirmation => {
 
 export const removal = (
   membership: Membership,
-  onRemoved?: () => Promise<unknown>,
+  onConfirmed?: () => Promise<unknown>,
 ): Confirmation => {
   const { email, organization } = membership;
   const name = membership.name || email;
@@ -98,8 +98,8 @@ export const removal = (
         `${name} no longer has access to ${organization.name}.`,
         data.ownersEmailed,
       );
-      await onRemoved?.();
     },
+    onConfirmed,
     reasonExample: TEAM_REASON,
     title: `Remove ${name} From ${organization.name}?`,
   };

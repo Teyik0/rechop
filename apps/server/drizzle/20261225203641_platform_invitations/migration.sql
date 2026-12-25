@@ -30,3 +30,23 @@ CREATE TRIGGER "platform_revoke" AFTER UPDATE OF "role" ON "user"
     'admin' = ANY (string_to_array(OLD."role", ','))
     AND NOT 'admin' = ANY (string_to_array(coalesce(NEW."role", ''), ','))
   ) EXECUTE FUNCTION "platform_revoke"();
+--> statement-breakpoint
+-- An invitation still waiting for someone who leaves the team would let them straight back in.
+CREATE OR REPLACE FUNCTION "member_revoke"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  DELETE FROM "apikey"
+    WHERE "referenceId" = OLD."organizationId" AND "metadata"::jsonb ->> 'createdBy' = OLD."userId";
+  DELETE FROM "oauth_access_token" WHERE "user_id" = OLD."userId" AND "reference_id" = OLD."organizationId";
+  DELETE FROM "oauth_refresh_token" WHERE "user_id" = OLD."userId" AND "reference_id" = OLD."organizationId";
+  DELETE FROM "oauth_consent" WHERE "user_id" = OLD."userId" AND "reference_id" = OLD."organizationId";
+  -- A code not exchanged yet would open an access after a return.
+  DELETE FROM "verification"
+    WHERE "value" LIKE '{"type":"authorization_code",%' AND "value" LIKE '%"userId":"' || OLD."userId" || '"%'
+      AND "value" LIKE '%"referenceId":"' || OLD."organizationId" || '"%';
+  DELETE FROM "invitation"
+    WHERE "organizationId" = OLD."organizationId" AND "status" = 'pending'
+      AND "email" = (SELECT "email" FROM "user" WHERE "id" = OLD."userId");
+  UPDATE "session" SET "activeOrganizationId" = NULL
+    WHERE "userId" = OLD."userId" AND "activeOrganizationId" = OLD."organizationId";
+  RETURN NULL;
+END $$;

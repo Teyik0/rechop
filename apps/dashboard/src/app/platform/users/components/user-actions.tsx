@@ -183,7 +183,7 @@ function Block({
 }
 
 function Unblock({ user }: Target) {
-  const { refresh } = useRouter();
+  const { invalidatePrefetch, refresh } = useRouter();
   const [pending, startTransition] = useTransition();
   return (
     <Row
@@ -202,6 +202,7 @@ function Unblock({ user }: Target) {
               return;
             }
             toast.success(`${nameOf(user)} is unblocked.`);
+            invalidatePrefetch("/platform", "layout");
             await refresh();
           })
         }

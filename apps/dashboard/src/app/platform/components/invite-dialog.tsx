@@ -77,7 +77,7 @@ function InviteForm({
   invitation: Invitation;
   onDone: () => void;
 }) {
-  const { refresh } = useRouter();
+  const { invalidatePrefetch, refresh } = useRouter();
   const invited = "user" in invitation ? invitation.user : null;
   const [organization, setOrganization] = useState(
     "organization" in invitation ? invitation.organization : null,
@@ -103,6 +103,7 @@ function InviteForm({
           `The invitation to ${body.email} did not leave. Cancel it, then invite them again.`,
         );
       }
+      invalidatePrefetch("/platform", "layout");
       onDone();
       await refresh();
     },

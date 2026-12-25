@@ -19,6 +19,14 @@ export class PlatformAdminProtected extends HTTPError.id(
     "Nobody changes an account of the Rechop team from here.";
 }
 
+export class PlatformAdminRequired extends HTTPError.id(
+  "PLATFORM_ADMIN_REQUIRED",
+  "Forbidden",
+) {
+  static readonly constraints = ["23514:invitation_owner_check"];
+  override readonly detail = "Only the Rechop team invites from here.";
+}
+
 export class TwoFactorNotEnabled extends HTTPError.id(
   "TWO_FACTOR_NOT_ENABLED",
   "Conflict",

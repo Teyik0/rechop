@@ -25,11 +25,11 @@ import {
   unblock,
 } from "./helpers/user-access";
 import {
-  adminsIn,
   invitationsTo,
   joinableBy,
   ownedBy,
   readUsers,
+  rechopEmails,
 } from "./helpers/users";
 import type * as PlatformModel from "./model";
 
@@ -50,7 +50,7 @@ export const platformService = {
       [
         withTenant(id, merchantStores, SNAPSHOT),
         teamMembers(id),
-        adminsIn(id),
+        rechopEmails(),
         pendingInvitations(id),
         usedOf("chat:organization", id),
       ],
@@ -67,10 +67,13 @@ export const platformService = {
           email,
           role,
           twoFactorEnabled: member.twoFactorEnabled,
-          admin: admins.some((admin) => admin.id === userId),
+          admin: admins.has(email),
         }),
       ),
-      invitations,
+      invitations: invitations.map((invitation) => ({
+        ...invitation,
+        admin: admins.has(invitation.email),
+      })),
       assistant,
       stripeUrl:
         found.stripeAccountId &&

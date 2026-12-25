@@ -424,7 +424,7 @@ describe.concurrent("invite", () => {
     const kept = await invite(owner.organizationId);
     expect((await sheetOf(owner.organizationId)).invitations).toHaveLength(2);
 
-    const { error } = await runBlocked(
+    const refused = await runBlocked(
       testDb,
       (tx) =>
         tx
@@ -435,7 +435,10 @@ describe.concurrent("invite", () => {
       async () => undefined,
     );
 
-    expect(error).not.toBeNull();
+    expect(problemOf(refused)).toEqual({
+      status: 403,
+      code: "PLATFORM_ADMIN_REQUIRED",
+    });
     expect((await sheetOf(owner.organizationId)).invitations).toMatchObject([
       { id: kept.id },
     ]);
@@ -500,6 +503,61 @@ describe.concurrent("cancel an invitation", () => {
       members: [{}, {}],
       invitations: [{ id: waiting.id }],
     });
+  });
+});
+
+describe.concurrent("an invitation around a member", () => {
+  test("to a Rechop admin, sent by an owner, is not cancelled from here", async () => {
+    const [owner, colleague] = await Promise.all([newOwner(), newAdmin()]);
+    const { organizationId } = owner;
+    await post(
+      "/organization/invite-member",
+      { email: colleague.email, role: "member" },
+      owner.cookie,
+    );
+    const { id } = linkTo(colleague.email);
+
+    const refused = await platform
+      .merchants({ id: organizationId })
+      .invitations({ invitationId: id })
+      .delete();
+
+    expect(problemOf(refused)).toEqual({
+      status: 403,
+      code: "PLATFORM_ADMIN_PROTECTED",
+    });
+    expect((await sheetOf(organizationId)).invitations).toMatchObject([
+      { id, admin: true },
+    ]);
+  });
+
+  test("still waiting when they are removed, no longer lets them back in", async () => {
+    const [owner, other] = await Promise.all([newOwner(), newOwner()]);
+    const { organizationId } = owner;
+    const colleague = await joinTeam(organizationId, "member");
+    const email = newAddress();
+    const [sent, elsewhere, someoneElse] = [
+      await invite(organizationId, email, "owner"),
+      await invite(other.organizationId, email),
+      await invite(organizationId),
+    ];
+    await testDb.db
+      .update(userTable)
+      .set({ email })
+      .where(eq(userTable.id, colleague.userId));
+
+    const { data } = await memberOf(organizationId, colleague.userId).delete(
+      reason,
+    );
+
+    expect(data).toEqual({ ownersEmailed: true });
+    expect((await accept(colleague.cookie, sent)).code).toBe(
+      "INVITATION_NOT_FOUND",
+    );
+    expect((await sheetOf(organizationId)).invitations).toMatchObject([
+      { id: someoneElse.id, admin: false },
+    ]);
+    expect((await accept(colleague.cookie, elsewhere)).status).toBe(200);
   });
 });
 

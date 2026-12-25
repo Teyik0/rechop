@@ -59,10 +59,12 @@ export function MerchantTeam({
               <span className="truncate font-medium">{invitation.email}</span>
               <InvitationExpiry {...invitation} />
             </div>
-            <ActionDialog
-              {...cancellation({ ...invitation, organization })}
-              trigger="Cancel"
-            />
+            {invitation.admin ? null : (
+              <ActionDialog
+                {...cancellation({ ...invitation, organization })}
+                trigger="Cancel"
+              />
+            )}
           </li>
         ))}
       </ul>

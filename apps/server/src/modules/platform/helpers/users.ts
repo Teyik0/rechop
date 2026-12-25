@@ -71,11 +71,13 @@ export async function readUsers(
   }));
 }
 
-export const adminsIn = (organizationId: string) =>
-  db.query.user.findMany({
-    columns: { id: true },
-    where: { ...rechopTeam, members: { organizationId } },
+export const rechopEmails = async () => {
+  const admins = await db.query.user.findMany({
+    columns: { email: true },
+    where: rechopTeam,
   });
+  return new Set(admins.map(({ email }) => email));
+};
 
 export const ownedBy = async (userId: string) => {
   const owned = await db.query.organization.findMany({
@@ -126,10 +128,11 @@ export const invitationsTo = (email: string) =>
 
 export const joinableBy = ({
   admin,
+  blocked,
   email,
   id,
-}: Pick<PlatformModel.user, "admin" | "email" | "id">) =>
-  admin
+}: PlatformModel.user) =>
+  admin || blocked
     ? []
     : db.query.organization.findMany({
         columns: { id: true, name: true },

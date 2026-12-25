@@ -18,6 +18,7 @@ import {
   MemberNotFound,
   MerchantNotFound,
   PlatformAdminProtected,
+  PlatformAdminRequired,
   RoleUnchanged,
 } from "../errors";
 import type * as PlatformModel from "../model";
@@ -51,65 +52,68 @@ export const invite = ({
   reason,
   role,
 }: Action & PlatformModel.invitationBody) =>
-  db.transaction(async (tx) => {
-    const email = typed.toLowerCase();
-    const [organization] = await tx
-      .select({ name: organizationTable.name })
-      .from(organizationTable)
-      .where(eq(organizationTable.id, organizationId));
-    if (!organization) {
-      return new MerchantNotFound();
-    }
-    const [account] = await tx
-      .select({ memberId: memberTable.id, role: userTable.role })
-      .from(userTable)
-      .leftJoin(
-        memberTable,
-        and(
-          eq(memberTable.userId, userTable.id),
-          eq(memberTable.organizationId, organizationId),
-        ),
-      )
-      .where(eq(userTable.email, email));
-    if (account && hasAdminRole(account)) {
-      return new PlatformAdminProtected();
-    }
-    if (account?.memberId) {
-      return new AlreadyMember();
-    }
-    const now = Date.now();
-    const invitation = {
-      id: crypto.randomUUID(),
-      role,
-      inviterId: adminId,
-      fromPlatform: true,
-      createdAt: new Date(now),
-      expiresAt: new Date(now + INVITATION_DAYS * DAY * 1000),
-    };
-    await tx
-      .insert(invitationTable)
-      .values({ ...invitation, organizationId, email })
-      .onConflictDoUpdate({
-        target: [invitationTable.organizationId, invitationTable.email],
-        targetWhere: eq(invitationTable.status, "pending"),
-        set: invitation,
+  catchConstraints(
+    [PlatformAdminRequired],
+    db.transaction(async (tx) => {
+      const email = typed.toLowerCase();
+      const [organization] = await tx
+        .select({ name: organizationTable.name })
+        .from(organizationTable)
+        .where(eq(organizationTable.id, organizationId));
+      if (!organization) {
+        return new MerchantNotFound();
+      }
+      const [account] = await tx
+        .select({ memberId: memberTable.id, role: userTable.role })
+        .from(userTable)
+        .leftJoin(
+          memberTable,
+          and(
+            eq(memberTable.userId, userTable.id),
+            eq(memberTable.organizationId, organizationId),
+          ),
+        )
+        .where(eq(userTable.email, email));
+      if (account && hasAdminRole(account)) {
+        return new PlatformAdminProtected();
+      }
+      if (account?.memberId) {
+        return new AlreadyMember();
+      }
+      const now = Date.now();
+      const invitation = {
+        id: crypto.randomUUID(),
+        role,
+        inviterId: adminId,
+        fromPlatform: true,
+        createdAt: new Date(now),
+        expiresAt: new Date(now + INVITATION_DAYS * DAY * 1000),
+      };
+      await tx
+        .insert(invitationTable)
+        .values({ ...invitation, organizationId, email })
+        .onConflictDoUpdate({
+          target: [invitationTable.organizationId, invitationTable.email],
+          targetWhere: eq(invitationTable.status, "pending"),
+          set: invitation,
+        });
+      log.info({
+        action: "member_invited",
+        organizationId,
+        invitationId: invitation.id,
+        role,
+        adminId,
+        reason,
       });
-    log.info({
-      action: "member_invited",
-      organizationId,
-      invitationId: invitation.id,
-      role,
-      adminId,
-      reason,
-    });
-    return {
-      id: invitation.id,
-      email,
-      role,
-      organization: organization.name,
-      owners: await ownersOf(tx, organizationId),
-    };
-  });
+      return {
+        id: invitation.id,
+        email,
+        role,
+        organization: organization.name,
+        owners: await ownersOf(tx, organizationId),
+      };
+    }),
+  );
 
 export const cancelInvitation = ({
   adminId,
@@ -117,9 +121,10 @@ export const cancelInvitation = ({
   organizationId,
 }: Action & { invitationId: string }) =>
   db.transaction(async (tx) => {
-    const [cancelled] = await tx
-      .update(invitationTable)
-      .set({ status: "canceled" })
+    const [invitation] = await tx
+      .select({ id: invitationTable.id, role: userTable.role })
+      .from(invitationTable)
+      .leftJoin(userTable, eq(userTable.email, invitationTable.email))
       .where(
         and(
           eq(invitationTable.id, invitationId),
@@ -127,17 +132,24 @@ export const cancelInvitation = ({
           eq(invitationTable.status, "pending"),
         ),
       )
-      .returning({ id: invitationTable.id });
-    if (!cancelled) {
+      .for("update", { of: invitationTable });
+    if (!invitation) {
       return new InvitationNotFound();
     }
+    if (hasAdminRole(invitation)) {
+      return new PlatformAdminProtected();
+    }
+    await tx
+      .update(invitationTable)
+      .set({ status: "canceled" })
+      .where(eq(invitationTable.id, invitationId));
     log.info({
       action: "invitation_cancelled",
       organizationId,
       invitationId,
       adminId,
     });
-    return cancelled;
+    return { id: invitationId };
   });
 
 const lockMember = async (

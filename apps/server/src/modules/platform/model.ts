@@ -53,6 +53,7 @@ export type merchantStore = UnwrapSchema<typeof merchantStore>;
 
 const { id, userId, name, email, role, twoFactorEnabled } =
   teamMember.properties;
+const admin = t.Boolean({ description: "Belongs to the Rechop team." });
 export const merchantMember = t.ObjectClosed({
   id,
   userId,
@@ -60,15 +61,20 @@ export const merchantMember = t.ObjectClosed({
   email,
   role,
   twoFactorEnabled,
-  admin: t.Boolean({ description: "Belongs to the Rechop team." }),
+  admin,
 });
 export type merchantMember = UnwrapSchema<typeof merchantMember>;
+
+export const merchantInvitation = t.ObjectClosed({
+  ...teamInvitation.properties,
+  admin,
+});
 
 export const merchantSheet = t.ObjectClosed({
   merchant,
   stores: t.ArrayUnbounded(merchantStore),
   members: t.ArrayUnbounded(merchantMember),
-  invitations: t.ArrayUnbounded(teamInvitation),
+  invitations: t.ArrayUnbounded(merchantInvitation),
   assistant: t.ObjectClosed({ used: t.Integer(), max: t.Integer() }),
   stripeUrl: t.Nullable(t.String({ format: "uri" })),
 });
@@ -86,7 +92,7 @@ export const user = t.ObjectClosed({
   email: t.String(),
   emailVerified: t.Boolean(),
   twoFactorEnabled: t.Boolean(),
-  admin: t.Boolean({ description: "Belongs to the Rechop team." }),
+  admin,
   blocked: t.Boolean(),
   organizations: t.ArrayUnbounded(
     t.ObjectClosed({ ...organization.properties, role: memberRole }),
@@ -128,7 +134,7 @@ export const userSheet = t.ObjectClosed({
   ),
   joinable: t.ArrayUnbounded(organization, {
     description:
-      "The organizations this person can be invited to: none for the Rechop team.",
+      "The organizations this person can be invited to: none for the Rechop team or a blocked account.",
   }),
 });
 export type userSheet = UnwrapSchema<typeof userSheet>;
