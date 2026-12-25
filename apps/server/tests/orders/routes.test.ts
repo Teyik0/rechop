@@ -77,6 +77,7 @@ describe.concurrent("orders routes", () => {
         ...order,
         status: "PAID",
         shipping: "PENDING",
+        withdrawable: true,
         paidAt: expect.any(Date),
         updatedAt: expect.any(Date),
       },

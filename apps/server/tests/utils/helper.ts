@@ -1321,6 +1321,7 @@ export const createSharedVariants = async (
 };
 
 export const seenByStaff = ({
+  withdrawable: _withdrawable,
   withdrawnAt: _withdrawnAt,
   ...order
 }: OrderModel.shopperOrder): OrderModel.orderResult => ({
