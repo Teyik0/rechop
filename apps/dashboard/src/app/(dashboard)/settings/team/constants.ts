@@ -17,3 +17,6 @@ export const ROLES: {
       "Also creates stores, manages the team and the API keys, and can remove other owners.",
   },
 ];
+
+export const roleLabel = (role: OrganizationModel.memberRole) =>
+  ROLES.find(({ value }) => value === role)?.label;

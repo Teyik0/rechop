@@ -28,7 +28,7 @@ import { SettingsCard } from "../../../../../components/settings-card";
 import { UserAvatar } from "../../../../../components/user-avatar";
 import { authClient } from "../../../../../lib/api";
 import { formatAgo, formatList } from "../../../../../lib/format";
-import { ROLES } from "../constants";
+import { roleLabel, ROLES } from "../constants";
 import { InviteDialog } from "./invite-dialog";
 import { toastTeamError } from "./team-error";
 
@@ -272,9 +272,6 @@ function RoleMenu({
     </DropdownMenu>
   );
 }
-
-const roleLabel = (role: OrganizationModel.memberRole) =>
-  ROLES.find(({ value }) => value === role)?.label;
 
 const activity = ({ lastActiveAt, twoFactorEnabled }: Member) => {
   if (!twoFactorEnabled) {

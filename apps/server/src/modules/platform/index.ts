@@ -33,4 +33,23 @@ export const platformRouter = new Elysia({
       response: { 200: PlatformModel.merchantSheet },
     },
     async ({ params }) => await platformService.merchant(params.id),
+  )
+  .get(
+    "/users",
+    {
+      platform: true,
+      detail: { hide: true },
+      response: { 200: t.ArrayUnbounded(PlatformModel.user) },
+    },
+    async () => await platformService.users(),
+  )
+  .get(
+    "/users/:id",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.idParams,
+      response: { 200: PlatformModel.userSheet },
+    },
+    async ({ params }) => await platformService.user(params.id),
   );

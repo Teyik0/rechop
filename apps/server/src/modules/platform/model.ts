@@ -1,6 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
-import { teamMember } from "../organizations/model";
+import { memberRole, teamMember } from "../organizations/model";
 import * as PaymentModel from "../payments/model";
 import { currency } from "../price-lists/model";
 import { t, uuid } from "../shared";
@@ -54,13 +54,47 @@ export const merchantSheet = t.ObjectClosed({
   merchant,
   stores: t.ArrayUnbounded(merchantStore),
   members: t.ArrayUnbounded(
-    t.Pick(teamMember, ["id", "name", "email", "role", "twoFactorEnabled"], {
-      additionalProperties: false,
-    }),
+    t.Pick(
+      teamMember,
+      ["id", "userId", "name", "email", "role", "twoFactorEnabled"],
+      { additionalProperties: false },
+    ),
   ),
   assistant: t.ObjectClosed({ used: t.Integer(), max: t.Integer() }),
   stripeUrl: t.Nullable(t.String({ format: "uri" })),
 });
 export type merchantSheet = UnwrapSchema<typeof merchantSheet>;
+
+export const user = t.ObjectClosed({
+  id: t.String(),
+  name: t.String(),
+  email: t.String(),
+  emailVerified: t.Boolean(),
+  twoFactorEnabled: t.Boolean(),
+  admin: t.Boolean({ description: "Belongs to the Rechop team." }),
+  blocked: t.Boolean(),
+  organizations: t.ArrayUnbounded(
+    t.ObjectClosed({ id: t.String(), name: t.String(), role: memberRole }),
+  ),
+  lastSeenAt: t.Nullable(
+    t.Date({
+      description:
+        "When its latest open session was opened or renewed, or it last used an organization. Renewed once a day at most.",
+    }),
+  ),
+  createdAt: t.Date(),
+});
+export type user = UnwrapSchema<typeof user>;
+
+export const userSheet = t.ObjectClosed({
+  user,
+  blockReason: t.Nullable(t.String()),
+  fromDashboard: t.Boolean({
+    description:
+      "Signed up from the dashboard. False too for an account older than this fact.",
+  }),
+  lastLoginMethod: t.Nullable(t.String()),
+});
+export type userSheet = UnwrapSchema<typeof userSheet>;
 
 export const idParams = t.Object({ id: t.String({ minLength: 1 }) });

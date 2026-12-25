@@ -26,7 +26,7 @@ export const route = defineRoute("/platform/$id/")
     meta: [{ title: `${merchant.name} — Rechop Platform` }],
   }))
   .page(({ sheet: { assistant, members, merchant, stores, stripeUrl } }) => (
-    <PlatformPage merchant={merchant.name}>
+    <PlatformPage section="Merchants" sheet>
       <MerchantHeader merchant={merchant} stripeUrl={stripeUrl} />
       <StripeNotice merchant={merchant} />
       <div className="grid items-start gap-5 @4xl/main:grid-cols-[minmax(0,1fr)_22rem]">

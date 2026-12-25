@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "fromDashboard" boolean DEFAULT false NOT NULL;
