@@ -1,0 +1,113 @@
+apps/server/src/modules/legal/constants.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-23
+apps/server/src/modules/legal/model.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-306
+apps/dashboard/src/app/(dashboard)/orders/components/accepted-terms.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1,24
+apps/dashboard/src/app/(dashboard)/settings/legal/constants.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 1
+  s_aaee645da1cb15::t_ff69358a640d54 2-4
+apps/server/tests/cdn.test.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 159
+  s_aaee645da1cb15::t_ab3107b2af8c41 11
+apps/server/src/api.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 9,40
+apps/server/tests/utils/helper.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 8-9,383-384,2046,2066-2067,2081,2088-2089
+apps/dashboard/src/app/(dashboard)/settings/shipping/page.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1
+apps/dashboard/src/app/(dashboard)/components/open-your-store.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1,17
+apps/server/src/modules/legal/helpers/email.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-6
+apps/server/src/modules/legal/helpers/texts.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-96
+apps/dashboard/src/app/(dashboard)/settings/legal/[kind]/[locale]/page.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1
+apps/dashboard/tests/legal-text-form.eval.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 3-4
+  s_aaee645da1cb15::t_ed06ab8c495819 38
+AGENTS.md
+  s_aaee645da1cb15::t_bbfc915a05139a 34
+apps/server/tests/payments.test.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 397
+  s_aaee645da1cb15::t_cfd06578920f0c 7-8
+apps/storefront/src/app/legal/page.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1
+apps/server/load/merchants.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 3-4
+  s_aaee645da1cb15::t_d0940e8b0d7196 5-7
+apps/dashboard/src/app/(dashboard)/settings/legal/components/text-editor.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1-2,32,41,44
+apps/dashboard/src/app/(dashboard)/settings/legal/components/text-chat-form.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 1,26
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1-2,25,32,37,43,49,52,59,88,107
+apps/server/src/modules/legal/index.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-116
+apps/storefront/src/components/legal-text.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1-2
+apps/server/src/modules/legal/errors.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-77
+apps/server/src/modules/orders/helpers/notify.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 14
+  s_aaee645da1cb15::t_74998a28292c40 15-16
+apps/dashboard/src/app/(dashboard)/settings/legal/components/legal-chat-form.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 1,9-12
+apps/server/tests/platform.test.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 230
+  s_aaee645da1cb15::t_8c7f9bc1a28613 4
+apps/server/tests/seller.test.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 23,126,176
+  s_aaee645da1cb15::t_9355fbbb3e4502 4-5
+apps/server/tests/mcp/shop.test.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 48
+  s_aaee645da1cb15::t_db00ef2ff0e534 8
+apps/dashboard/src/app/(dashboard)/settings/legal/components/texts-card.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1,16,20
+apps/server/drizzle/schema.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 27
+  s_aaee645da1cb15::t_f954d513814dd6 28,473,477
+apps/server/src/modules/legal/helpers/public.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-20
+apps/server/src/modules/orders/helpers/attachments.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 4-6
+apps/server/src/modules/legal/service.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-139
+apps/server/src/modules/legal/templates.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-406
+apps/server/src/modules/orders/service.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 24
+  s_aaee645da1cb15::t_b8615e7d65630c 25
+apps/server/tests/legal-texts.test.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 4-5,42,82,219,363
+apps/dashboard/src/app/(dashboard)/settings/legal/components/legal-preview.tsx
+  s_aaee645da1cb15::t_d6321667ff2de5 1
+apps/server/tests/orders/sweep.test.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 256
+  s_aaee645da1cb15::t_d343b22f0a2734 6-7
+apps/server/src/modules/legal/helpers/seller.ts
+  s_aaee645da1cb15::t_49e182059b51a7 1-81
+apps/dashboard/tests/legal-form.eval.ts
+  s_aaee645da1cb15::t_d6321667ff2de5 3,29
+apps/server/src/modules/orders/stripe.ts
+  s_aaee645da1cb15::t_fb35b96297d7f9 7
+apps/server/src/modules/platform/helpers/merchants.ts
+  s_aaee645da1cb15::t_bcab56871cdd0e 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "093ad303bd8fc774bfa8d8527c9ba03b0db35b5e",
+  "prompts": {},
+  "sessions": {
+    "s_aaee645da1cb15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a903c26b-0f8a-4bc0-a54b-e258eab365af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
