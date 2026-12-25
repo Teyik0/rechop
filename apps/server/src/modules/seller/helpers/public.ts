@@ -5,7 +5,7 @@ export const publicSeller = (seller: SellerModel.seller | undefined) => {
   if (!seller) {
     return null;
   }
-  const { id: _, version: __, ...shown } = seller;
+  const { id: _, version: __, createdAt: ___, ...shown } = seller;
   return shown;
 };
 

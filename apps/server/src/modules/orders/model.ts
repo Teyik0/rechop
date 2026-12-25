@@ -521,7 +521,7 @@ export const orderResult = t.ObjectClosed({
   placedBy: t.Nullable(
     t.String({
       description:
-        "The agent that placed the order for the customer and sent termsId in their name; null when they ordered in the shop themselves. They paid it themselves either way.",
+        "The agent (its OAuth client id) that placed the order for the customer and sent termsId in their name; null when they ordered in the shop themselves. They paid it themselves either way.",
     }),
   ),
   maxDays: t.Nullable(

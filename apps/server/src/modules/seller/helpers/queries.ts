@@ -26,6 +26,7 @@ const shown = {
   publisher: sellerTable.publisher,
   mediator: sellerTable.mediator,
   packagingId: sellerTable.packagingId,
+  createdAt: sellerTable.createdAt,
 };
 
 export async function currentSeller(tx: Pick<Tx, "select">) {

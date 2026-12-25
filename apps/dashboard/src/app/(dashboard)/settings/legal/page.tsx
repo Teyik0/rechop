@@ -44,7 +44,7 @@ export const route = defineRoute("/(dashboard)/settings/legal/")
                 key={`${organization.id}:${seller?.version ?? 0}`}
                 seller={seller}
               />
-              <TextsCard {...texts} />
+              <TextsCard {...texts} identityAt={seller?.createdAt} />
             </>
           )}
         </Await>

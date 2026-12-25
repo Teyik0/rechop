@@ -369,12 +369,14 @@ describe("Terms accepted at checkout", () => {
         at(sold.version),
       );
       expect(renamed.error).toBeNull();
-      const { error } = await placed.emails.post();
       expectDefined(renamed.data);
-      await testDb.db
-        .delete(sellerTable)
-        .where(eq(sellerTable.id, renamed.data.id));
-      expect(error).toBeNull();
+      try {
+        expect((await placed.emails.post()).error).toBeNull();
+      } finally {
+        await testDb.db
+          .delete(sellerTable)
+          .where(eq(sellerTable.id, renamed.data.id));
+      }
       const [sent, ...more] = sentEmails.filter(({ to }) => to.includes(email));
       expect(more).toEqual([]);
       expectDefined(sent);

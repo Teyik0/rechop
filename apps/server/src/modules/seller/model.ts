@@ -200,6 +200,10 @@ export const seller = t.ObjectClosed({
     description:
       "Counted from 1, and never changed once saved: an order keeps the one that sold it. Send it back as x-version to change the identity.",
   }),
+  createdAt: t.Date({
+    description:
+      "When this version was saved: a text published before may still name the business as it was.",
+  }),
 });
 export type seller = UnwrapSchema<typeof seller>;
 

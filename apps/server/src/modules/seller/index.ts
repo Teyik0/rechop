@@ -40,7 +40,7 @@ export const sellerRouter = new Elysia({
       response: { 200: SellerModel.seller },
       detail: {
         description:
-          "Owners only. Replaces the whole legal identity of the business.",
+          "Owners only. Replaces the whole legal identity of the business: this adds a version, and the orders already placed keep the one that sold them. Saving the same identity changes nothing.",
       },
     },
     async ({ body, headers, organizationId, role }) =>
