@@ -14,6 +14,7 @@ import { BuyerGone, CheckoutInProgress } from "../errors";
 import { moveUses } from "./discounts";
 import { lastOrderNumber } from "./number";
 import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
+import { payeeColumns } from "./payee";
 import { now } from "./queries";
 
 export interface Holder {
@@ -66,8 +67,7 @@ export const heldOrders = (tx: Tx, where: SQL) =>
       sessionId: orderTable.stripeSessionId,
       status: orderTable.status,
       delivery: orderTable.delivery,
-      paymentAccountId: paymentAccountTable.id,
-      stripeAccountId: paymentAccountTable.stripeAccountId,
+      ...payeeColumns,
     })
     .from(orderTable)
     .innerJoin(

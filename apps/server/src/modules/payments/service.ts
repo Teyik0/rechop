@@ -61,7 +61,16 @@ export const paymentService = {
     if (role !== "owner") {
       return new PaymentAccountOwnerRequired();
     }
-    let account = await this.current(organizationId, { refresh: true });
+    let account = await this.current(organizationId);
+    if (account) {
+      try {
+        await refreshPaymentAccount(organizationId, account.stripeAccountId);
+      } catch (error) {
+        log.error({ message: "Stripe account not read", error });
+        return new StripeAccountUnavailable();
+      }
+      account = await this.current(organizationId);
+    }
     if (!account || isReplaceable(account.status)) {
       if (!country) {
         return new CountryRequired();

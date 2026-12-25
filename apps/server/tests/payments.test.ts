@@ -939,6 +939,62 @@ describe.concurrent("Replacing a payment account", () => {
     },
   );
 
+  test("an account that Stripe makes active while the new one opens is kept", async () => {
+    const owner = await merchant();
+    const account = await openPayments(testDb, owner);
+    await updated(account, "rejected");
+    stripe.beforeOpenAccount.set(owner.organizationId, () =>
+      updated(account, "active"),
+    );
+    const { data } = await owner.payments["payment-account"].link.post({
+      country: "BE",
+    });
+    expect(data).toEqual({
+      url: `https://connect.stripe.com/account_dashboard/${account}`,
+    });
+    expect(await accountsOf(owner.organizationId)).toMatchObject([
+      { replacedAt: null, status: "ACTIVE", stripeAccountId: account },
+    ]);
+  });
+
+  test("a rejected account that Stripe does not read again is not replaced", async () => {
+    const owner = await merchant();
+    const account = await openPayments(testDb, owner);
+    await updated(account, "rejected");
+    const rows = await accountsOf(owner.organizationId);
+    stripe.afterReadAccount.set(account, () =>
+      Promise.reject(new Error("Stripe is down")),
+    );
+    const { error } = await owner.payments["payment-account"].link.post({
+      country: "BE",
+    });
+    expect(error).toMatchObject({
+      status: 503,
+      value: { code: "STRIPE_ACCOUNT_UNAVAILABLE" },
+    });
+    expect(await accountsOf(owner.organizationId)).toEqual(rows);
+  });
+
+  test("an account closed on Stripe is replaced, and the order it left unpaid does not block its customer", async () => {
+    const { old, order, owner, read, variantId } = await selling();
+    const waiting = await order();
+    stripe.closedAccounts.add(old);
+    await updated(old, "pending");
+    expect(await accountRow(owner.organizationId)).toMatchObject({
+      status: "DISCONNECTED",
+    });
+    const current = await replace(owner);
+    stripe.unreadable.add(await sessionOf(testDb, waiting.id));
+    expect((await read(waiting.id)).status).toBe("PENDING");
+    const next = await order();
+    expect((await read(waiting.id)).status).toBe("CANCELLED");
+    expect(await read(next.id)).toMatchObject({
+      status: "PENDING",
+      stripeAccountId: current,
+    });
+    expect(await stockOf(testDb, variantId)).toBe(0);
+  });
+
   test("a Stripe that does not answer replaces nothing", async () => {
     const owner = await merchant();
     const old = await openPayments(testDb, owner);

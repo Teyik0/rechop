@@ -78,6 +78,9 @@ export const accountLink = (stripeAccountId: string, active: boolean) =>
   });
 
 export function stateOf(account: Stripe.V2.Core.Account): AccountState {
+  if (account.closed) {
+    return { status: "DISCONNECTED", dueBy: null };
+  }
   const card =
     account.configuration?.merchant?.capabilities?.card_payments?.status;
   const deadline = account.requirements?.summary?.minimum_deadline;

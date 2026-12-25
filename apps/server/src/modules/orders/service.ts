@@ -554,8 +554,11 @@ export const orderService = {
       ),
     );
     const outcomes = await Promise.all(
-      held.map(async ({ id, sessionId, paymentAccountId, stripeAccountId }) => {
-        const payee = { organizationId, paymentAccountId, stripeAccountId };
+      held.map(async ({ id, sessionId, disconnected, ...account }) => {
+        if (disconnected) {
+          return { closed: [id], paid: false };
+        }
+        const payee = { organizationId, ...account };
         try {
           if (await closeStripeCheckout(sessionId, accountOf(payee))) {
             return { closed: [id], paid: false };

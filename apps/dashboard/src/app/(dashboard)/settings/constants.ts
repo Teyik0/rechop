@@ -36,7 +36,7 @@ export const ACCOUNT_STATUS: Record<
   REJECTED: {
     label: "Rejected",
     detail:
-      "Stripe refused this account: your stores cannot take payments. Stripe explains why by email and on its Dashboard. An owner can open another account to sell again. Past orders stay on this one, refunds included.",
+      "Stripe refused this account: your stores cannot take payments. Read the email Stripe sent first, since some refusals can be fixed there. Otherwise, an owner can open another account to sell again. Past orders stay on this one, refunds included.",
     tone: "destructive",
   },
   DISCONNECTED: {
