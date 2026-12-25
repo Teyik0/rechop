@@ -96,6 +96,7 @@ import {
 } from "../modules/organizations/helpers/invitations";
 import {
   dropOutdatedSession,
+  dropOutdatedTrust,
   hasUnconfirmedPassword,
   keepOnlySession,
 } from "../modules/organizations/helpers/sign-ins";
@@ -246,12 +247,16 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
 };
 
 const BLOCKED = "BANNED_USER";
+const EMAILED_LINKS = new Set(["/magic-link/verify", "/verify-email"]);
 const refuseBlocked = () => {
   const ctx = getCurrentAuthEndpointContext();
-  if (ctx.path === "/magic-link/verify") {
-    const { callbackURL = "/", errorCallbackURL = callbackURL } =
-      ctx.query ?? {};
-    const page = new URL(errorCallbackURL, ctx.context.baseURL);
+  if (EMAILED_LINKS.has(ctx.path ?? "")) {
+    const { callbackURL = "/", errorCallbackURL } = ctx.query ?? {};
+    const page = new URL(
+      (ctx.path === "/magic-link/verify" && errorCallbackURL) ||
+        OAUTH_PAGES.signin,
+      new URL(callbackURL, ctx.context.baseURL),
+    );
     page.searchParams.set("error", BLOCKED);
     throw new APIError("FOUND", undefined, { location: page.href });
   }
@@ -386,6 +391,12 @@ export const auth = betterAuth({
       },
       update: {
         after: markOrganizationUsed,
+      },
+    },
+    verification: {
+      create: {
+        after: (verification, ctx) =>
+          dropOutdatedTrust(verification, ctx?.context.newSession?.session.id),
       },
     },
   },

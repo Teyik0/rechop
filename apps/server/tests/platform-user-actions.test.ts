@@ -10,7 +10,13 @@ import { symmetricDecrypt } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { log } from "evlog";
 
-import { memberTable, sessionTable, twoFactorTable } from "../drizzle/schema";
+import {
+  memberTable,
+  sessionTable,
+  twoFactorTable,
+  userTable,
+  verificationTable,
+} from "../drizzle/schema";
 import { testDb } from "./setup";
 import { lastEmailTo, unreachable } from "./utils/auth-services";
 import {
@@ -22,6 +28,7 @@ import {
 
 const password = "password";
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;
+const VERIFY_LINK = /href="(?<link>[^"]*verify-email[^"]*)"/u;
 const OTP = /\b\d{6}\b/u;
 const REASON = "Lost phone, called back on the number we had";
 const reason = { reason: REASON };
@@ -141,6 +148,23 @@ const newOwner = async () => {
   return owner;
 };
 
+const trustDevice = async ({
+  email,
+  userId,
+}: Record<"email" | "userId", string>) =>
+  (
+    await send(
+      "two-factor/verify-totp",
+      { code: await codeOf(userId), trustDevice: true },
+      (await signIn(email)).cookie,
+    )
+  ).cookie;
+
+const trustedDevice = (userId: string) =>
+  testDb.db.query.verification.findFirst({
+    where: { identifier: { like: "trust-device-%" }, value: userId },
+  });
+
 const sessionsOf = (userId: string) =>
   testDb.db.$count(sessionTable, eq(sessionTable.userId, userId));
 
@@ -195,13 +219,7 @@ describe.concurrent("sign out everywhere", () => {
 
   test("asks a trusted device for its code again", async () => {
     const owner = await newOwner();
-    const challenged = await signIn(owner.email);
-    const trusted = await send(
-      "two-factor/verify-totp",
-      { code: await codeOf(owner.userId), trustDevice: true },
-      challenged.cookie,
-    );
-    const again = await signIn(owner.email, trusted.cookie);
+    const again = await signIn(owner.email, await trustDevice(owner));
     expect(again).toMatchObject({ status: 200, twoFactorRedirect: false });
 
     await platform.users({ id: owner.userId }).sessions.delete();
@@ -329,6 +347,26 @@ describe.concurrent("block", () => {
     expect(await sessionsOf(userId)).toBe(0);
   });
 
+  test("sends the link that verifies an address to the sign-in page", async () => {
+    const { email, userId } = await createSession(testDb, "member", {
+      twoFactor: false,
+    });
+    await testDb.db
+      .update(userTable)
+      .set({ emailVerified: false })
+      .where(eq(userTable.id, userId));
+    await send("send-verification-email", { email, callbackURL: "/welcome" });
+    const link = lastEmailTo(email)?.html.match(VERIFY_LINK)?.groups?.link;
+    expectDefined(link);
+
+    await platform.users({ id: userId }).block.put(reason);
+
+    const opened = await send(link.replaceAll("&amp;", "&"));
+    expect(opened.status).toBe(302);
+    expect(opened.location).toEndWith("/oauth/signin?error=BANNED_USER");
+    expect(await sessionsOf(userId)).toBe(0);
+  });
+
   test("names the organizations left without another owner", async () => {
     const owner = await newOwner();
     const { data } = await platform.users({ id: owner.userId }).get();
@@ -348,6 +386,11 @@ describe.concurrent("block", () => {
       ),
     );
     expect(sheets.map((sheet) => sheet.data?.onlyOwnerOf)).toEqual([[], []]);
+
+    await platform.users({ id: colleague.userId }).block.put(reason);
+    expect(
+      (await platform.users({ id: owner.userId }).get()).data?.onlyOwnerOf,
+    ).toEqual([`Shop ${owner.userId}`]);
   });
 });
 
@@ -439,6 +482,26 @@ describe("a sign-in under way", () => {
     expect(signedIn.status).toBe(401);
     expect(await sessionsOf(userId)).toBe(0);
   });
+
+  test.serial(
+    "trusts no device whose sign-in began before the reset",
+    async () => {
+      const owner = await newOwner();
+      const cookie = await trustDevice(owner);
+      const trusted = await trustedDevice(owner.userId);
+      expectDefined(trusted);
+      const [, reset] = await inTurn(
+        testDb,
+        verificationTable,
+        trusted.id,
+        () => signIn(owner.email, cookie),
+        () => platform.users({ id: owner.userId })["two-factor"].delete(reason),
+      );
+      expect(reset.error).toBeNull();
+      expect(await sessionsOf(owner.userId)).toBe(0);
+      expect(await trustedDevice(owner.userId)).toBeUndefined();
+    },
+  );
 
   test.serial(
     "opens no session with a code checked before the reset",

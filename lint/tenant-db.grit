@@ -15,7 +15,8 @@ pattern platform_table() {
     `rateLimitTable`,
     `sessionTable`,
     `twoFactorTable`,
-    `userTable`
+    `userTable`,
+    `verificationTable`
   }
 }
 

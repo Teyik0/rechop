@@ -70,7 +70,13 @@ export const onlyOwnerOf = async (userId: string) => {
     columns: { name: true },
     where: {
       members: { userId, role: "owner" },
-      NOT: { members: { role: "owner", userId: { ne: userId } } },
+      NOT: {
+        members: {
+          role: "owner",
+          userId: { ne: userId },
+          user: { OR: [{ banned: false }, { banned: { isNull: true } }] },
+        },
+      },
     },
     orderBy: { name: "asc", id: "asc" },
   });

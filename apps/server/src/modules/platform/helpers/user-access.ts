@@ -12,6 +12,7 @@ import {
   userTable,
   verificationTable,
 } from "../../../../drizzle/schema";
+import { TRUSTED_DEVICE } from "../../organizations/helpers/sign-ins";
 import {
   PlatformAdminProtected,
   TwoFactorNotEnabled,
@@ -56,7 +57,7 @@ const closeEveryAccess = async (tx: Tx, userId: string) => {
         eq(verificationTable.value, userId),
         or(
           like(verificationTable.identifier, "2fa-%"),
-          like(verificationTable.identifier, "trust-device-%"),
+          like(verificationTable.identifier, `${TRUSTED_DEVICE}%`),
         ),
       ),
     );

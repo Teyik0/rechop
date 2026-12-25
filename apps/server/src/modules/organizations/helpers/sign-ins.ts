@@ -8,6 +8,7 @@ import {
   sessionTable,
   twoFactorTable,
   userTable,
+  verificationTable,
 } from "../../../../drizzle/schema";
 
 export const hasUnconfirmedPassword = async (userId: string) => {
@@ -62,6 +63,29 @@ export const dropOutdatedSession = async (
   }
   await db.delete(sessionTable).where(eq(sessionTable.id, id));
   return true;
+};
+
+export const TRUSTED_DEVICE = "trust-device-";
+
+export const dropOutdatedTrust = async (
+  { identifier, value: userId }: { identifier: string; value: string },
+  sessionId = "",
+) => {
+  if (!identifier.startsWith(TRUSTED_DEVICE)) {
+    return;
+  }
+  await db.transaction(async (tx) => {
+    await tx
+      .select({ id: userTable.id })
+      .from(userTable)
+      .where(eq(userTable.id, userId))
+      .for("key share");
+    if (!(await tx.$count(sessionTable, eq(sessionTable.id, sessionId)))) {
+      await tx
+        .delete(verificationTable)
+        .where(eq(verificationTable.identifier, identifier));
+    }
+  });
 };
 
 export const keepOnlySession = (userId: string, sessionId: string) =>
