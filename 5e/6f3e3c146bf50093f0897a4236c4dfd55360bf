@@ -1,0 +1,22 @@
+packages/emails/src/order-confirmed.tsx
+  s_aaee645da1cb15::t_98fbc5ad02cd0e 58,90,189
+  s_aaee645da1cb15::t_193ded71767265 165-166
+apps/server/tests/orders/pickup.test.ts
+  s_aaee645da1cb15::t_a99dbb5ab46700 320-321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e6f3e3c146bf50093f0897a4236c4dfd55360bf",
+  "prompts": {},
+  "sessions": {
+    "s_aaee645da1cb15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a903c26b-0f8a-4bc0-a54b-e258eab365af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
