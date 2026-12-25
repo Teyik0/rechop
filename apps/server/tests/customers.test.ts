@@ -47,7 +47,9 @@ const image = `${import.meta.dir}/public/cumin.webp`;
 const cookie = await createSessionCookie(testDb);
 const api = treaty(customerRouter, { headers: { cookie } });
 const removeAccount = (userId: string) =>
-  testDb.db.delete(userTable).where(eq(userTable.id, userId));
+  testDb.db.transaction((tx) =>
+    tx.delete(userTable).where(eq(userTable.id, userId)),
+  );
 const orders = treaty(ordersRouter, { headers: { cookie } });
 const query = { query: { locale: LOCALE } };
 
