@@ -7,8 +7,8 @@ import { Spinner } from "@rechop/ui/components/spinner";
 import { CheckIcon, PackageCheckIcon, TruckIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 
+import { Copyable } from "../../../../components/copyable";
 import { formatDateTime } from "../../../../lib/format";
-import { Copyable } from "./copyable";
 import type { Refusal } from "./move-parcel";
 import { MoveParcel } from "./move-parcel";
 import { ParcelItem } from "./parcel-item";

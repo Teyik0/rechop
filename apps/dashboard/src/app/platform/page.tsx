@@ -35,7 +35,7 @@ export const route = defineRoute("/platform/")
   })
   .head(() => ({ meta: [{ title: "Merchants — Rechop Platform" }] }))
   .page(({ merchants, query }) => (
-    <PlatformPage>
+    <PlatformPage section="Merchants">
       <h1 className="text-2xl font-semibold tracking-tight">Merchants</h1>
       <Await fallback={<ListSkeleton />} resolve={merchants}>
         {(all) => <Merchants merchants={all} query={query} />}

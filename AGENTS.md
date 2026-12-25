@@ -40,6 +40,8 @@ The Rechop team's view of every merchant. A route opens to it only with the `pla
 
 - Reading across merchants goes through a `SECURITY DEFINER` function (`platform_merchants`) that returns totals only: never a buyer, an address or an order. What one merchant's sheet adds is read inside `withTenant`.
 - Its sales follow the same definition as `revenue`, so a merchant and Rechop read the same amounts.
+- `/platform/users` lists the members of a team, the Rechop team and the accounts that signed up from the dashboard, never a buyer: every other account answers 404, by id too. `readUsers` alone decides it, and reads only the account tables, which belong to no merchant, so it needs no SQL function.
+- `user.fromDashboard` says where an account signed up. The hook that creates it sets it once, true only when the front that sent the request is the dashboard (`calledFromDashboard`): an unknown origin counts as a buyer. Accounts older than the column keep false, never guessed.
 
 ## Operations in a PATCH body
 
