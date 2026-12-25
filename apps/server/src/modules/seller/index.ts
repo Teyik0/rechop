@@ -54,6 +54,7 @@ export const sellerRouter = new Elysia({
     "/stores/:storeId/legal",
     {
       storeLocale: true,
+      anySite: true,
       response: { 200: SellerModel.legal },
       mcp: {
         name: "get_legal",

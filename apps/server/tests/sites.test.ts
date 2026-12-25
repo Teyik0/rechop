@@ -2,12 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { DOH_URL } from "@rechop/server/lib/dns";
-import { env } from "@rechop/server/lib/env";
-import { cartRouter } from "@rechop/server/modules/carts";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { Elysia } from "elysia";
 
 import { storeSiteTable } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
@@ -65,8 +61,6 @@ afterAll(() => {
   globalThis.fetch = realFetch;
 });
 
-const api = new Elysia().use(corsPlugin).use(storeRouter).use(cartRouter);
-
 const merchant = async () => {
   const { cookie } = await createMember(testDb);
   const shop = await createShop(cookie);
@@ -76,22 +70,6 @@ const merchant = async () => {
 type Merchant = Awaited<ReturnType<typeof merchant>>;
 
 const site = () => `shop-${randomLowerString(10)}.example.com`;
-
-const call = (path: string, origin: string, method = "GET") =>
-  api.handle(
-    new Request(`http://localhost${path}`, {
-      method,
-      headers: {
-        origin,
-        ...(method === "OPTIONS" && { "access-control-request-method": "GET" }),
-      },
-    }),
-  );
-
-const allowedOrigin = async (storeId: string, host: string) =>
-  (await call(`/stores/${storeId}/locales`, `https://${host}`)).headers.get(
-    "access-control-allow-origin",
-  );
 
 const rowOf = async (storeId: string, host: string) => {
   const [row] = await testDb.db
@@ -126,7 +104,7 @@ const verify = ({ shop, stores }: Merchant, host: string) =>
   stores({ storeId: shop.id }).sites({ host }).verify.post();
 
 describe.concurrent("Merchant sites", () => {
-  test("answers CORS for a site only once its TXT record proves it", async () => {
+  test("proves a site only once its TXT record is there", async () => {
     const owner = await merchant();
     const { shop } = owner;
     const host = site();
@@ -137,7 +115,6 @@ describe.concurrent("Merchant sites", () => {
       value: expect.stringMatching(PROOF_VALUE),
     });
     expect(await rowOf(shop.id, host)).toEqual({ verifiedAt: null });
-    expect(await allowedOrigin(shop.id, host)).toBeNull();
 
     const refused = await verify(owner, host);
     expect(refused.error).toMatchObject({
@@ -151,44 +128,6 @@ describe.concurrent("Merchant sites", () => {
     expect(proven.error).toBeNull();
     expect(proven.data?.sites).toEqual([{ host, verified: true, proof: null }]);
     expect((await rowOf(shop.id, host))?.verifiedAt).toBeInstanceOf(Date);
-
-    const origin = `https://${host}`;
-    const [read, admin, preflight, plainHttp, quote] = await Promise.all([
-      call(`/stores/${shop.id}/products/count`, origin),
-      call(`/stores/${shop.id}`, origin),
-      call(`/stores/${shop.id}/locales`, origin, "OPTIONS"),
-      call(`/stores/${shop.id}/locales`, `http://${host}`),
-      api.handle(
-        new Request(`http://localhost/stores/${shop.id}/cart/quote?locale=fr`, {
-          method: "POST",
-          headers: { origin, "content-type": "application/json" },
-          body: JSON.stringify({
-            items: [{ variantId: crypto.randomUUID(), quantity: 1 }],
-          }),
-        }),
-      ),
-    ]);
-    expect(read.status).toBe(200);
-    expect(read.headers.get("access-control-allow-origin")).toBe(origin);
-    expect(read.headers.get("access-control-allow-credentials")).toBeNull();
-    expect(read.headers.get("vary")).toContain("Origin");
-    expect(quote.status).not.toBe(422);
-    for (const closed of [admin, preflight, plainHttp, quote]) {
-      expect(closed.headers.get("access-control-allow-origin")).toBeNull();
-    }
-
-    const other = await merchant();
-    expect(await allowedOrigin(other.shop.id, host)).toBeNull();
-  });
-
-  test("keeps the platform's own CORS, with cookies", async () => {
-    const { shop } = await merchant();
-    const dashboard = new URL(env.DASHBOARD_URL).origin;
-    const response = await call(`/stores/${shop.id}/locales`, dashboard);
-    expect(response.headers.get("access-control-allow-origin")).toBe(dashboard);
-    expect(response.headers.get("access-control-allow-credentials")).toBe(
-      "true",
-    );
   });
 
   test("refuses a served, local or numeric domain, a port, a name too long to prove, and an eleventh site", async () => {
@@ -256,16 +195,10 @@ describe.concurrent("Merchant sites", () => {
     const host = site();
     publish(await claim(first, host));
     expect((await verify(first, host)).data?.sites[0]?.verified).toBe(true);
-    expect(await allowedOrigin(first.shop.id, host)).toBe(`https://${host}`);
 
     publish(await claim(second, host));
     expect((await verify(second, host)).data?.sites[0]?.verified).toBe(true);
-    const [lost, won, left] = await Promise.all([
-      allowedOrigin(first.shop.id, host),
-      allowedOrigin(second.shop.id, host),
-      first.stores({ storeId: first.shop.id }).get(),
-    ]);
-    expect([lost, won]).toEqual([null, `https://${host}`]);
+    const left = await first.stores({ storeId: first.shop.id }).get();
     expect(left.data?.sites).toEqual([]);
   });
 
@@ -310,12 +243,11 @@ describe.concurrent("Merchant sites", () => {
     ]);
   });
 
-  test("stops answering CORS for a site the merchant removes", async () => {
+  test("forgets the proof of a site the merchant removes", async () => {
     const owner = await merchant();
     const host = site();
     publish(await claim(owner, host));
     await verify(owner, host);
-    expect(await allowedOrigin(owner.shop.id, host)).toBe(`https://${host}`);
 
     const { data: claimed } = await owner
       .stores({ storeId: owner.shop.id })
@@ -329,7 +261,6 @@ describe.concurrent("Merchant sites", () => {
       );
     expect(removed.data?.sites).toEqual([]);
     expect(await rowOf(owner.shop.id, host)).toBeUndefined();
-    expect(await allowedOrigin(owner.shop.id, host)).toBeNull();
   });
 
   test("keeps a merchant's sites to its own members", async () => {

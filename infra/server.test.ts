@@ -62,8 +62,8 @@ const changed = async (change: (folder: string) => Promise<unknown>) => {
 const get = (unix: string, url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, keepalive: false, redirect: "manual", unix });
 
-const preview = (host: string, path = "/") =>
-  get(GATEWAY, `http://${host}.rechop.test${path}`);
+const preview = (host: string, path = "/", init?: RequestInit) =>
+  get(GATEWAY, `http://${host}.rechop.test${path}`, init);
 
 const active = async (prefix: string) =>
   (
@@ -290,6 +290,66 @@ describe("production", () => {
     expect((await health("api-2")).status).toBe(200);
   });
 
+  const answersAgain = async (name: string): Promise<void> => {
+    try {
+      expect((await health(name)).status).toBe(200);
+    } catch {
+      await Bun.sleep(250);
+      await answersAgain(name);
+    }
+  };
+  const profile = async () => {
+    const served = await get(
+      `${LINKS}/production/api-1.sock`,
+      `http://api.internal/stores/host/${SHOP}`,
+    );
+    const { id } = (await served.json()) as { id: string };
+    return `/stores/${id}/profile`;
+  };
+
+  test("opens the public routes of the API to any site, and nothing else", async () => {
+    const path = await profile();
+    const site = { headers: { origin: "https://epices.example.com" } };
+    const [store, document, orders, alive] = await Promise.all([
+      preview("api", path, site),
+      preview("api", "/openapi/public", site),
+      preview("api", "/orders", site),
+      preview("api", "/health", site),
+    ]);
+    expect([
+      store.status,
+      document.status,
+      orders.status,
+      alive.status,
+    ]).toEqual([200, 200, 404, 404]);
+    expect(store.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await document.json()).toMatchObject({
+      servers: [{ url: "https://api.rechop.test" }],
+    });
+  });
+
+  test(
+    "keeps the public API answering while one process is stopped",
+    async () => {
+      const path = await profile();
+      const unit = `rechop-production@${await release("production")}`.replace(
+        "-app",
+        "-api-2.service",
+      );
+      const statuses = await statusesDuring(
+        (async () => {
+          await $`systemctl stop ${unit}`;
+          await Bun.sleep(2000);
+          await $`systemctl start ${unit}`;
+        })(),
+        () => preview("api", path),
+      );
+      expect(Object.keys(statuses)).toEqual(["200"]);
+      await answersAgain("api-2");
+    },
+    SLOW,
+  );
+
   test(
     "loses under 1% of the calls when a process is killed, and starts it again",
     async () => {
@@ -363,10 +423,41 @@ describe("server", () => {
     const production = `${LINKS}/production/api-1.sock`;
     expect((await as("rechop-production", production)).exitCode).toBe(0);
     expect((await as("rechop-preview", production)).exitCode).not.toBe(0);
+    expect((await as("rechop-gateway", GATEWAY)).exitCode).toBe(0);
+    expect((await as("rechop-preview", GATEWAY)).exitCode).not.toBe(0);
+    const gateway = (
+      await $`systemctl show --property=MainPID --value rechop-gateway`.text()
+    ).trim();
+    const stopped = await $`sudo -u rechop-preview kill ${gateway}`
+      .quiet()
+      .nothrow();
+    expect(stopped.exitCode).not.toBe(0);
+    const groups = (
+      await $`systemctl show --property=SupplementaryGroups --value rechop-tunnel`.text()
+    ).trim();
+    const tunnel =
+      await $`systemd-run --quiet --wait --uid=rechop-tunnel --property=${`SupplementaryGroups=${groups}`} curl --silent --max-time 5 --output /dev/null --unix-socket ${GATEWAY} http://x/`
+        .quiet()
+        .nothrow();
+    expect(tunnel.exitCode).toBe(0);
     const secrets = await $`sudo -u rechop-preview ls /etc/rechop`
       .quiet()
       .nothrow();
     expect(secrets.exitCode).not.toBe(0);
+  });
+
+  test("leads nowhere when a preview links its socket to production", async () => {
+    const own = await readlink(`${LINKS}/pr-1/api-1.sock`);
+    const production = await readlink(`${LINKS}/production/api-1.sock`);
+    expect((await preview("api-pr-1", "/health")).status).toBe(200);
+    await $`sudo -u rechop-preview mv ${own} ${own}.kept`;
+    try {
+      await $`sudo -u rechop-preview ln --symbolic ${production} ${own}`;
+      expect((await preview("api-pr-1", "/health")).status).toBe(502);
+    } finally {
+      await $`sudo -u rechop-preview mv ${own}.kept ${own}`;
+    }
+    expect((await preview("api-pr-1", "/health")).status).toBe(200);
   });
 
   test("keeps the apps off the private network", async () => {

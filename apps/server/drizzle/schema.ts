@@ -461,7 +461,9 @@ export const paymentAccountTable = pgTable(
 export const sellerTable = pgTable(
   "Seller",
   {
+    id: uuid().primaryKey(),
     organizationId: tenant(),
+    version: integer().notNull(),
     legalName: text().notNull(),
     legalForm: legalForm().notNull(),
     shareCapital: integer(),
@@ -475,13 +477,19 @@ export const sellerTable = pgTable(
     publisher: text().notNull(),
     mediator: jsonb().$type<SellerModel.mediator>().notNull(),
     packagingId: text(),
-    version: integer().notNull().default(1),
     createdAt: createdAt(),
-    updatedAt: updatedAt(),
   },
   (table) => [
-    primaryKey({ columns: [table.organizationId], name: "Seller_pkey" }),
     organizationReference(table, "Seller"),
+    uniqueIndex("Seller_organizationId_version_key").on(
+      table.organizationId,
+      table.version,
+    ),
+    uniqueIndex("Seller_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    check("Seller_version_check", sql`${table.version} > 0`),
     check(
       "Seller_shareCapital_check",
       sql`(${table.legalForm} = 'EI') = (${table.shareCapital} is null)`,
@@ -564,6 +572,8 @@ export const orderTable = pgTable(
     lostAmount: integer().default(0).notNull(),
     confirmedEmailAt: timestamp({ precision: 3, withTimezone: true }),
     termsId: uuid(),
+    sellerId: uuid(),
+    placedBy: text(),
     maxDays: integer(),
   },
   (table) => [
@@ -601,6 +611,15 @@ export const orderTable = pgTable(
       foreignColumns: [legalTextTable.id, legalTextTable.organizationId],
       name: "Order_termsId_fkey",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.sellerId, table.organizationId],
+      foreignColumns: [sellerTable.id, sellerTable.organizationId],
+      name: "Order_sellerId_fkey",
+    }).onDelete("restrict"),
+    check(
+      "Order_seller_check",
+      sql`(${table.termsId} is null) = (${table.sellerId} is null)`,
+    ),
     check(
       "Order_terms_check",
       sql`(${table.termsId} is null or ${table.delivery} = 'PICKUP') = (${table.maxDays} is null)`,

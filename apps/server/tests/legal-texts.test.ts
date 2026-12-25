@@ -15,11 +15,13 @@ import {
   localeTable,
   orderTable,
   productTranslationTable,
+  sellerTable,
 } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import { sentEmails, unreachable } from "./utils/auth-services";
 import { APP_ROLE } from "./utils/db-manager";
 import {
+  business,
   createMember,
   createSession,
   createShop,
@@ -178,19 +180,22 @@ describe.concurrent("Legal texts", () => {
     );
   });
 
-  test("a published version can be neither changed nor deleted by the API", async () => {
-    const [rights] = await testDb.db.execute(`select
-      has_table_privilege('${APP_ROLE}', '"LegalText"', 'insert') as add,
-      has_table_privilege('${APP_ROLE}', '"LegalText"', 'update') as edit,
-      has_any_column_privilege('${APP_ROLE}', '"LegalText"', 'update') as edit_column,
-      has_table_privilege('${APP_ROLE}', '"LegalText"', 'delete') as remove`);
-    expect(rights).toEqual({
-      add: true,
-      edit: false,
-      edit_column: false,
-      remove: false,
-    });
-  });
+  test.each(["LegalText", "Seller"])(
+    "a version in %s can be neither changed nor deleted by the API",
+    async (table) => {
+      const [rights] = await testDb.db.execute(`select
+        has_table_privilege('${APP_ROLE}', '"${table}"', 'insert') as add,
+        has_table_privilege('${APP_ROLE}', '"${table}"', 'update') as edit,
+        has_any_column_privilege('${APP_ROLE}', '"${table}"', 'update') as edit_column,
+        has_table_privilege('${APP_ROLE}', '"${table}"', 'delete') as remove`);
+      expect(rights).toEqual({
+        add: true,
+        edit: false,
+        edit_column: false,
+        remove: false,
+      });
+    },
+  );
 });
 
 describe("Terms accepted at checkout", () => {
@@ -333,12 +338,13 @@ describe("Terms accepted at checkout", () => {
   );
 
   test.serial(
-    "the confirmation carries the version the customer accepted, whatever was published since",
+    "the confirmation carries the terms the customer accepted and the business that sold, whatever changed since",
     async () => {
       await mockStripe();
       const { data } = await placeOrder();
       expectDefined(data);
       const { order } = data;
+      expect(order.placedBy).toBeNull();
       const { cookie } = await createMember(testDb, "shop");
       const placed = treaty(ordersRouter, { headers: { cookie } }).orders({
         id: order.id,
@@ -355,7 +361,19 @@ describe("Terms accepted at checkout", () => {
         LOCALE,
         `Conditions d’après ${randomLowerString()}`,
       );
+      const { seller } = treaty(sellerRouter, { headers: { cookie } });
+      const { data: sold } = await seller.get();
+      expectDefined(sold);
+      const renamed = await seller.put(
+        { ...business, legalName: "Repreneur" },
+        at(sold.version),
+      );
+      expect(renamed.error).toBeNull();
       const { error } = await placed.emails.post();
+      expectDefined(renamed.data);
+      await testDb.db
+        .delete(sellerTable)
+        .where(eq(sellerTable.id, renamed.data.id));
       expect(error).toBeNull();
       const [sent, ...more] = sentEmails.filter(({ to }) => to.includes(email));
       expect(more).toEqual([]);
@@ -380,6 +398,8 @@ describe("Terms accepted at checkout", () => {
       ]) {
         expect(sent.html.replaceAll("<!-- -->", "")).toContain(text);
       }
+      expect(sent.html).not.toContain("Repreneur");
+      expect(holds(form, "Repreneur")).toBe(false);
     },
   );
 });

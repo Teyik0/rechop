@@ -22,10 +22,10 @@ import type { Owner } from "./helpers/account";
 import {
   addPaymentAccount,
   ownAccount,
-  refreshPaymentAccount,
+  payeeOf,
   shownAccount,
 } from "./helpers/account";
-import { settleEvent } from "./helpers/events";
+import { followAccount, settleEvent } from "./helpers/events";
 import {
   accountLink,
   openStripeAccount,
@@ -42,7 +42,7 @@ export const paymentService = {
       return account;
     }
     try {
-      await refreshPaymentAccount(organizationId, account.stripeAccountId);
+      await followAccount(payeeOf(organizationId, account));
     } catch (error) {
       log.warn({ message: "Stripe account not refreshed", error });
     }
@@ -64,7 +64,7 @@ export const paymentService = {
     let account = await this.current(organizationId);
     if (account) {
       try {
-        await refreshPaymentAccount(organizationId, account.stripeAccountId);
+        await followAccount(payeeOf(organizationId, account));
       } catch (error) {
         log.error({ message: "Stripe account not read", error });
         return new StripeAccountUnavailable();

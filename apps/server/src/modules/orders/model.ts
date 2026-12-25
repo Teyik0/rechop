@@ -518,6 +518,12 @@ export const orderResult = t.ObjectClosed({
         "The terms of sale the customer accepted, a version that never changes. Null on an order placed before terms were asked for.",
     }),
   ),
+  placedBy: t.Nullable(
+    t.String({
+      description:
+        "The agent that placed the order for the customer and sent termsId in their name; null when they ordered in the shop themselves. They paid it themselves either way.",
+    }),
+  ),
   maxDays: t.Nullable(
     t.Integer({
       description:

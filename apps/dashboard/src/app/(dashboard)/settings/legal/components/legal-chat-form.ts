@@ -6,7 +6,7 @@ const closed = { additionalProperties: false };
 
 const legalForm = t.Object(
   {
-    ...SellerModel.publicSeller.properties,
+    ...SellerModel.identity.properties,
     siren: SellerModel.siren,
     address: t.Partial(SellerModel.address, closed),
     mediator: t.Partial(SellerModel.mediator, closed),

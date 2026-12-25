@@ -10,14 +10,18 @@ export const kind = t.UnionEnum(LEGAL_TEXT_KINDS, {
 });
 export type kind = UnwrapSchema<typeof kind>;
 
+const WRITTEN =
+  "Plain text: an empty line starts a new paragraph, and a line that starts with ## is a heading.";
+
 export const text = t.String({
   pattern: `^(?=\\s*\\S)(?![\\s\\S]*\\S{300})[${PRINTED}]*$`,
   maxLength: MAX_LEGAL_TEXT,
-  description:
-    "Plain text: an empty line starts a new paragraph, and a line that starts with ## is a heading.",
+  description: WRITTEN,
   error:
     "Write up to 50,000 characters, in Latin, Greek, Cyrillic or Armenian letters, without emoji nor a word of 300 characters: the PDF joined to the order emails prints nothing else.",
 });
+
+const storedText = t.String({ description: WRITTEN });
 
 const legalText = {
   id: uuid,
@@ -29,7 +33,10 @@ const legalText = {
   createdAt: t.Date({ description: "When this version was published." }),
 };
 
-export const legalTextResult = t.ObjectClosed({ ...legalText, text });
+export const legalTextResult = t.ObjectClosed({
+  ...legalText,
+  text: storedText,
+});
 export type legalTextResult = UnwrapSchema<typeof legalTextResult>;
 
 export const listResult = t.ObjectClosed({
@@ -47,7 +54,7 @@ export const publicText = t.ObjectClosed({
   id: uuid,
   version: legalText.version,
   createdAt: legalText.createdAt,
-  text,
+  text: storedText,
 });
 export type publicText = UnwrapSchema<typeof publicText>;
 

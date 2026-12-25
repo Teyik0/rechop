@@ -367,6 +367,8 @@ async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
     steps >= 1 ? await addProduct(tx, merchant, store.id) : undefined;
   if (steps >= 4) {
     const seller = {
+      id: Bun.randomUUIDv7(),
+      version: 1,
       legalName: name,
       legalForm: "SAS",
       shareCapital: 1000,

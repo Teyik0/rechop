@@ -980,17 +980,66 @@ describe.concurrent("Replacing a payment account", () => {
     expect(await accountsOf(owner.organizationId)).toEqual(rows);
   });
 
-  test("an account closed on Stripe is replaced, and the order it left unpaid does not block its customer", async () => {
+  const closed = async () => {
+    const shop = await selling();
+    const waiting = await shop.order();
+    await testDb.db
+      .update(orderTable)
+      .set({ stripeCouponId: `co_${waiting.id}` })
+      .where(eq(orderTable.id, waiting.id));
+    stripe.closedAccounts.add(shop.old);
+    return { ...shop, waiting, session: await sessionOf(testDb, waiting.id) };
+  };
+
+  const expectNoCallFor = (session: string, orderId: string) => {
+    for (const { mock } of [stripe.expire, stripe.deleteCoupon]) {
+      const ids = mock.calls.map(([id]) => id);
+      expect(ids).not.toContain(session);
+      expect(ids).not.toContain(`co_${orderId}`);
+    }
+  };
+
+  test.each(["its event", "the screen", "the replacement"] as const)(
+    "an account found closed on Stripe through %s cancels its unpaid orders and gives their stock back",
+    async (through) => {
+      const { old, order, owner, read, session, variantId, waiting } =
+        await closed();
+      const account = owner.payments["payment-account"];
+      if (through === "its event") {
+        await updated(old, "pending");
+      } else if (through === "the screen") {
+        const { data } = await account.get({ query: { refresh: true } });
+        expect(data).toEqual({ status: "DISCONNECTED", dueBy: null });
+      }
+      if (through !== "the replacement") {
+        expect((await read(waiting.id)).status).toBe("CANCELLED");
+        expect(await stockOf(testDb, variantId)).toBe(1);
+      }
+      const current = await replace(owner);
+      expect((await read(waiting.id)).status).toBe("CANCELLED");
+      expect(await stockOf(testDb, variantId)).toBe(1);
+      expectNoCallFor(session, waiting.id);
+      const next = await order();
+      expect((await read(next.id)).stripeAccountId).toBe(current);
+    },
+  );
+
+  test("an unpaid order whose old account was disconnected, but not cancelled in time, does not block its customer", async () => {
     const { old, order, owner, read, variantId } = await selling();
     const waiting = await order();
-    stripe.closedAccounts.add(old);
-    await updated(old, "pending");
-    expect(await accountRow(owner.organizationId)).toMatchObject({
-      status: "DISCONNECTED",
-    });
+    await testDb.db
+      .update(orderTable)
+      .set({ stripeCouponId: `co_${waiting.id}` })
+      .where(eq(orderTable.id, waiting.id));
+    await updated(old, "rejected");
     const current = await replace(owner);
-    stripe.unreadable.add(await sessionOf(testDb, waiting.id));
     expect((await read(waiting.id)).status).toBe("PENDING");
+    await testDb.db
+      .update(paymentAccountTable)
+      .set({ status: "DISCONNECTED" })
+      .where(eq(paymentAccountTable.stripeAccountId, old));
+    const session = await sessionOf(testDb, waiting.id);
+    stripe.unreadable.add(session);
     const next = await order();
     expect((await read(waiting.id)).status).toBe("CANCELLED");
     expect(await read(next.id)).toMatchObject({
@@ -998,6 +1047,7 @@ describe.concurrent("Replacing a payment account", () => {
       stripeAccountId: current,
     });
     expect(await stockOf(testDb, variantId)).toBe(0);
+    expectNoCallFor(session, waiting.id);
   });
 
   test("a Stripe that does not answer replaces nothing", async () => {

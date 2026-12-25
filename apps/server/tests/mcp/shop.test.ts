@@ -368,7 +368,7 @@ describe.concurrent("shop MCP", () => {
       "get_legal",
       "get_product",
       "get_product_by_slug",
-      "list_languages",
+      "get_shop",
       "list_locations",
       "list_option_picks",
       "list_products",
@@ -377,17 +377,17 @@ describe.concurrent("shop MCP", () => {
     for (const { inputSchema } of result.tools) {
       expect(inputSchema).not.toMatchObject({ properties: { storeId: {} } });
     }
-    const languages = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "list_languages",
+    const profile = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "get_shop",
       arguments: {},
     });
-    const listed = (await languages.json()) as {
+    const listed = (await profile.json()) as {
       result: { isError: boolean; content: [{ text: string }] };
     };
     expect(listed.result.isError).toBe(false);
-    expect(JSON.parse(listed.result.content[0].text)).toContainEqual({
-      code: LOCALE,
-      isDefault: true,
+    expect(JSON.parse(listed.result.content[0].text)).toMatchObject({
+      name: "Spice World",
+      locales: [{ code: LOCALE, isDefault: true }],
     });
 
     const variant = await createTestVariant(testDb, { price: 800 });
@@ -421,7 +421,7 @@ describe.concurrent("shop MCP", () => {
   });
 
   test("lets an agent check out the cart, and leaves the payment to the customer", async () => {
-    const [{ cookie, token }, variant] = await Promise.all([
+    const [{ clientId, cookie, token }, variant] = await Promise.all([
       connectCustomer(),
       createTestVariant(testDb, { price: 800 }),
     ]);
@@ -474,7 +474,13 @@ describe.concurrent("shop MCP", () => {
       isError: false,
       body: {
         checkoutUrl: expect.stringMatching(HTTPS_URL),
-        order: { status: "PENDING", delivery, ...accepted, maxDays: 30 },
+        order: {
+          status: "PENDING",
+          delivery,
+          ...accepted,
+          maxDays: 30,
+          placedBy: clientId,
+        },
       },
     });
     const session = await auth.api.getSession({ headers: { cookie } });
@@ -545,13 +551,13 @@ describe.concurrent("shop MCP", () => {
     const languagesOf = async (shop: string) => {
       const { token } = await connectCustomer("shop:read", "customer", shop);
       const call = await rpc(shop, token, "tools/call", {
-        name: "list_languages",
+        name: "get_shop",
         arguments: {},
       });
       const { result } = (await call.json()) as {
         result: { content: [{ text: string }] };
       };
-      return JSON.parse(result.content[0].text);
+      return JSON.parse(result.content[0].text).locales;
     };
     expect(await languagesOf(resource)).toEqual([
       { code: ENGLISH, isDefault: true },

@@ -27,16 +27,17 @@ export const withdrawalRouter = new Elysia({
     "/stores/:storeId/withdrawals",
     {
       storeLocale: true,
+      anySite: true,
       body: WithdrawalModel.declareBody,
       response: { 201: WithdrawalModel.declared },
       detail: {
+        operationId: "declare_withdrawal",
         description:
           "Public, no sign-in: a customer withdraws from a purchase. It is recorded on the paid order of the store with this number and this email, whatever its age, and a receipt goes to the email; with no such order, or a line it does not hold, nothing is recorded (422). Sending the same withdrawal again records nothing more and answers with its first date. Too many withdrawals from one email only hold the receipt; too many tries from one network address are refused (429).",
       },
     },
-    async ({ body, query, request, server, set, shop }) => {
-      set.headers["cache-control"] = "private, no-store";
-      return await withdrawalService.declare({
+    async ({ body, query, request, server, shop }) =>
+      await withdrawalService.declare({
         ...body,
         locale: query.locale,
         organizationId: shop.organizationId,
@@ -47,8 +48,7 @@ export const withdrawalRouter = new Elysia({
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
-      });
-    },
+      }),
   )
   .patch(
     "/withdrawals/:id",

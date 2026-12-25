@@ -171,6 +171,7 @@ export const orderService = {
     discountCode,
     origin,
     expected,
+    placedBy,
     start,
     termsId,
   }: Pick<
@@ -185,6 +186,7 @@ export const orderService = {
     locale: languageCode;
     organizationId: string;
     origin: string;
+    placedBy: string | null;
     storeId: string;
     userId: string;
     start: CheckoutStart;
@@ -486,6 +488,8 @@ export const orderService = {
               applicationFeeAmount,
               ...sent,
               termsId,
+              sellerId: account.seller.id,
+              placedBy,
             });
             await insertGiven(tx, orderId, cart.promotions);
             await insertOrderRows(tx, {

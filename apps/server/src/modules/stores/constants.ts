@@ -24,6 +24,8 @@ export const MAX_STORES = 50;
 
 export const HOST_TTL_MS = 30_000;
 
+export const CATALOG_CACHE = "public, max-age=60";
+
 export const MAX_STORE_SITES = 10;
 
 export const PROOF_LABEL = "_rechop";

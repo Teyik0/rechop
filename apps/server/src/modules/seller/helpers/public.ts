@@ -5,9 +5,12 @@ export const publicSeller = (seller: SellerModel.seller | undefined) => {
   if (!seller) {
     return null;
   }
-  const { version: _, ...shown } = seller;
+  const { id: _, version: __, ...shown } = seller;
   return shown;
 };
+
+export const isSame = (seller: SellerModel.seller, body: SellerModel.putBody) =>
+  Bun.deepEquals(publicSeller(seller), body);
 
 export const publicText = (text: legalTextResult | undefined) => {
   if (!text) {

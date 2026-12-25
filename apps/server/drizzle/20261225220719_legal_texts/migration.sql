@@ -13,19 +13,34 @@ CREATE TABLE "LegalText" (
 --> statement-breakpoint
 ALTER TABLE "LegalText" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "Order" ADD COLUMN "termsId" uuid;--> statement-breakpoint
+ALTER TABLE "Order" ADD COLUMN "sellerId" uuid;--> statement-breakpoint
+ALTER TABLE "Order" ADD COLUMN "placedBy" text;--> statement-breakpoint
 ALTER TABLE "Order" ADD COLUMN "maxDays" integer;--> statement-breakpoint
+-- A change of identity now adds a version, so an order still says who sold it: what is saved today is the version it already has.
+ALTER TABLE "Seller" ADD COLUMN "id" uuid DEFAULT gen_random_uuid();--> statement-breakpoint
+ALTER TABLE "Seller" ALTER COLUMN "id" DROP DEFAULT;--> statement-breakpoint
 -- The rates announced no delivery time: they get the 30 days the law sets then (article L. 216-1 of the French Consumer Code).
 ALTER TABLE "ShippingRate" ADD COLUMN "maxDays" integer DEFAULT 30 NOT NULL;--> statement-breakpoint
 ALTER TABLE "ShippingRate" ALTER COLUMN "maxDays" DROP DEFAULT;--> statement-breakpoint
+ALTER TABLE "Seller" DROP COLUMN "updatedAt";--> statement-breakpoint
+ALTER TABLE "Seller" DROP CONSTRAINT "Seller_pkey";--> statement-breakpoint
+ALTER TABLE "Seller" ADD PRIMARY KEY ("id");--> statement-breakpoint
+ALTER TABLE "Seller" ALTER COLUMN "organizationId" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "Seller" ALTER COLUMN "version" DROP DEFAULT;--> statement-breakpoint
 CREATE UNIQUE INDEX "LegalText_organizationId_kind_locale_version_key" ON "LegalText" ("organizationId","kind","locale","version");--> statement-breakpoint
 CREATE UNIQUE INDEX "LegalText_id_organizationId_key" ON "LegalText" ("id","organizationId");--> statement-breakpoint
+CREATE UNIQUE INDEX "Seller_organizationId_version_key" ON "Seller" ("organizationId","version");--> statement-breakpoint
+CREATE UNIQUE INDEX "Seller_id_organizationId_key" ON "Seller" ("id","organizationId");--> statement-breakpoint
 ALTER TABLE "LegalText" ADD CONSTRAINT "LegalText_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE "Order" ADD CONSTRAINT "Order_termsId_fkey" FOREIGN KEY ("termsId","organizationId") REFERENCES "LegalText"("id","organizationId") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "Order" ADD CONSTRAINT "Order_sellerId_fkey" FOREIGN KEY ("sellerId","organizationId") REFERENCES "Seller"("id","organizationId") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "Order" ADD CONSTRAINT "Order_seller_check" CHECK (("termsId" is null) = ("sellerId" is null));--> statement-breakpoint
 ALTER TABLE "Order" ADD CONSTRAINT "Order_terms_check" CHECK (("termsId" is null or "delivery" = 'PICKUP') = ("maxDays" is null));--> statement-breakpoint
+ALTER TABLE "Seller" ADD CONSTRAINT "Seller_version_check" CHECK ("version" > 0);--> statement-breakpoint
 ALTER TABLE "ShippingRate" ADD CONSTRAINT "ShippingRate_maxDays_check" CHECK ("maxDays" between 1 and 90);--> statement-breakpoint
 CREATE POLICY "tenant" ON "LegalText" AS PERMISSIVE FOR ALL TO public USING ("LegalText"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
--- An order keeps the version its customer accepted, so a published text never changes.
-REVOKE UPDATE, DELETE ON "LegalText" FROM rechop_app;--> statement-breakpoint
+-- An order keeps the terms its customer accepted and the business that sold it, so neither ever changes.
+REVOKE UPDATE, DELETE ON "LegalText", "Seller" FROM rechop_app;--> statement-breakpoint
 -- Spice World is the demo merchant: without these texts, marked as a demonstration, its checkout would be refused.
 INSERT INTO "LegalText" ("id", "organizationId", "kind", "locale", "version", "text")
   SELECT gen_random_uuid(), "organization"."id", demo."kind", demo."locale", 1, demo."text"
@@ -411,7 +426,9 @@ CREATE FUNCTION platform_merchants(since timestamptz, merchant text) RETURNS TAB
       FROM "Store" store WHERE store."organizationId" = o."id") stores
       ORDER BY "priced"::int + "ships"::int + "hasSite"::int + "hasTexts"::int DESC, "priced" DESC, "ships" DESC LIMIT 1
     ) best ON true
-    LEFT JOIN "Seller" seller ON seller."organizationId" = o."id"
+    LEFT JOIN LATERAL (
+      SELECT "vatExempt", "siren" FROM "Seller" WHERE "organizationId" = o."id" ORDER BY "version" DESC LIMIT 1
+    ) seller ON true
     LEFT JOIN "PaymentAccount" account ON account."organizationId" = o."id" AND account."replacedAt" IS NULL
     LEFT JOIN (
       SELECT "organizationId", min("first") AS "first", max("last") AS "last",

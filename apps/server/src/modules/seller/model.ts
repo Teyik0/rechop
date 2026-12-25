@@ -2,16 +2,25 @@ import type { UnwrapSchema } from "elysia";
 
 import { PRINTED } from "../legal-texts/constants";
 import { publicText } from "../legal-texts/model";
-import { t } from "../shared";
+import { t, uuid } from "../shared";
 import { LEGAL_FORMS } from "./constants";
 
-const line = (maxLength: number, error: string, description?: string) =>
+type Line = (
+  maxLength: number,
+  error: string,
+  description?: string,
+) => ReturnType<typeof t.String>;
+
+const typed: Line = (maxLength, error, description) =>
   t.String({
     pattern: `^(?=\\s*\\S)[${PRINTED}]*$`,
     maxLength,
     error: `${error} Latin letters only, without emoji.`,
     description,
   });
+
+const stored: Line = (_maxLength, _error, description) =>
+  t.String({ description });
 
 const passesLuhn = (digits: string) =>
   [...digits].toReversed().reduce((sum, digit, index) => {
@@ -39,39 +48,45 @@ export const siren = t.Refine(
   () => NO_SIREN,
 );
 
-export const address = t.ObjectClosed(
-  {
-    line1: line(200, "Enter the street and its number."),
-    line2: t.Optional(line(200, "Use up to 200 characters.")),
-    postalCode: t.String({
-      pattern: "^\\d{5}$",
-      error: "Enter a French postal code, 5 digits.",
-    }),
-    city: line(100, "Enter the city."),
-  },
-  { description: "The registered address of the business, in France." },
-);
+const addressOf = (line: Line) =>
+  t.ObjectClosed(
+    {
+      line1: line(200, "Enter the street and its number."),
+      line2: t.Optional(line(200, "Use up to 200 characters.")),
+      postalCode: t.String({
+        pattern: "^\\d{5}$",
+        error: "Enter a French postal code, 5 digits.",
+      }),
+      city: line(100, "Enter the city."),
+    },
+    { description: "The registered address of the business, in France." },
+  );
+export const address = addressOf(typed);
 export type address = UnwrapSchema<typeof address>;
 
-export const mediator = t.ObjectClosed(
-  {
-    name: line(200, "Enter the name of the mediator."),
-    url: t.String({
-      format: "url",
-      pattern: "^https?://",
-      maxLength: 250,
-      error:
-        "Enter the address of its website, starting with https://, up to 250 characters.",
-    }),
-  },
-  {
-    description:
-      "The consumer mediator the merchant joined, whom a customer can turn to for free.",
-  },
-);
+const website = t.String({
+  format: "url",
+  pattern: "^https?://",
+  maxLength: 250,
+  error:
+    "Enter the address of its website, starting with https://, up to 250 characters.",
+});
+
+const mediatorOf = (line: Line, url: typeof website) =>
+  t.ObjectClosed(
+    {
+      name: line(200, "Enter the name of the mediator."),
+      url,
+    },
+    {
+      description:
+        "The consumer mediator the merchant joined, whom a customer can turn to for free.",
+    },
+  );
+export const mediator = mediatorOf(typed, website);
 export type mediator = UnwrapSchema<typeof mediator>;
 
-const identity = {
+const identityOf = (line: Line) => ({
   legalName: line(
     200,
     "Enter the name of the business.",
@@ -105,7 +120,7 @@ const identity = {
       error: "Enter a French VAT number, such as FR40303265045.",
     }),
   ),
-  address,
+  address: addressOf(line),
   email: t.String({
     format: "email",
     maxLength: 254,
@@ -121,7 +136,7 @@ const identity = {
     "Enter the name of a person.",
     "Who answers for what the stores publish (directeur de la publication): the sole trader, or the legal representative of the company.",
   ),
-  mediator,
+  mediator: mediatorOf(line, line === stored ? t.String() : website),
   packagingId: t.Nullable(
     line(
       50,
@@ -129,7 +144,12 @@ const identity = {
       "The unique identifier of the packaging scheme (REP emballages), such as FR123456_01ABCD.",
     ),
   ),
-};
+});
+
+export const identity = t.ObjectClosed({
+  ...identityOf(typed),
+  siren: sirenDigits,
+});
 
 interface Checked {
   legalForm: (typeof LEGAL_FORMS)[number];
@@ -160,23 +180,25 @@ const problemOf = ({
 };
 
 export const putBody = t.Refine(
-  t.ObjectClosed({ ...identity, siren }),
+  t.ObjectClosed({ ...identity.properties, siren }),
   (sent) => !problemOf(sent),
   problemOf,
 );
 export type putBody = UnwrapSchema<typeof putBody>;
 
 export const publicSeller = t.ObjectClosed({
-  ...identity,
+  ...identityOf(stored),
   siren: sirenDigits,
 });
 export type publicSeller = UnwrapSchema<typeof publicSeller>;
 
 export const seller = t.ObjectClosed({
-  ...identity,
+  id: uuid,
+  ...identityOf(stored),
   siren: sirenDigits,
   version: t.Integer({
-    description: "Send it back as x-version to change the identity.",
+    description:
+      "Counted from 1, and never changed once saved: an order keeps the one that sold it. Send it back as x-version to change the identity.",
   }),
 });
 export type seller = UnwrapSchema<typeof seller>;

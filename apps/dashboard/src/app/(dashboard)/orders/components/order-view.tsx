@@ -274,7 +274,9 @@ export function OrderView({ initial }: { initial: Order }) {
                   {FEE_NOTE[order.status]}
                 </p>
               )}
-              {order.termsId ? <AcceptedTerms id={order.termsId} /> : null}
+              {order.termsId ? (
+                <AcceptedTerms byAgent={!!order.placedBy} id={order.termsId} />
+              ) : null}
             </CardContent>
           </Card>
         </aside>

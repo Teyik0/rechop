@@ -61,10 +61,14 @@ const version = sql<string>`${paymentAccountTable}.xmin::text`;
 
 async function readAccountVersion(tx: Tx, stripeAccountId: string) {
   const [seen] = await tx
-    .select({ version })
+    .select({
+      version,
+      status: paymentAccountTable.status,
+      replacedAt: paymentAccountTable.replacedAt,
+    })
     .from(paymentAccountTable)
-    .where(followed(stripeAccountId));
-  return seen?.version;
+    .where(eq(paymentAccountTable.stripeAccountId, stripeAccountId));
+  return seen;
 }
 
 async function syncPaymentAccount(
@@ -90,6 +94,15 @@ export async function disconnectPaymentAccount(
     .set({ status: "DISCONNECTED", dueBy: null })
     .where(eq(paymentAccountTable.stripeAccountId, stripeAccountId));
 }
+
+export const payeeOf = (
+  organizationId: string,
+  account: { id: string; stripeAccountId: string },
+): Payee => ({
+  organizationId,
+  paymentAccountId: account.id,
+  stripeAccountId: account.stripeAccountId,
+});
 
 export const ownAccount = async (tx: Tx) =>
   await tx.query.paymentAccount.findFirst({
@@ -135,23 +148,27 @@ export async function refreshPaymentAccount(
   organizationId: string,
   stripeAccountId: string,
   readsLeft = PAYMENT_READS,
-): Promise<void> {
+): Promise<PaymentModel.status | undefined> {
   if (readsLeft === 0) {
     throw new Error("The payment account kept changing while Stripe was read");
   }
   const seen = await withTenant(organizationId, (tx) =>
     readAccountVersion(tx, stripeAccountId),
   );
-  if (!seen) {
-    return;
+  if (!seen || seen.replacedAt || seen.status === "DISCONNECTED") {
+    return seen?.status;
   }
   const state = stateOf(await readStripeAccount(stripeAccountId));
   const written = await withTenant(organizationId, (tx) =>
-    syncPaymentAccount(tx, stripeAccountId, state, seen),
+    syncPaymentAccount(tx, stripeAccountId, state, seen.version),
   );
-  if (!written) {
-    await refreshPaymentAccount(organizationId, stripeAccountId, readsLeft - 1);
-  }
+  return written
+    ? state.status
+    : await refreshPaymentAccount(
+        organizationId,
+        stripeAccountId,
+        readsLeft - 1,
+      );
 }
 
 export const shownAccount = ({

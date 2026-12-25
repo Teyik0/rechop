@@ -14,7 +14,7 @@ import {
 import { readText } from "../../legal-texts/helpers/queries";
 import { readHours } from "../../locations/helpers/pickup";
 import { sellerEmail } from "../../seller/helpers/email";
-import { readSeller } from "../../seller/helpers/queries";
+import { currentSeller, sellerOf } from "../../seller/helpers/queries";
 import type * as OrderModel from "../model";
 import type { Sender } from "./order-emails";
 import {
@@ -46,7 +46,7 @@ async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
   return (
     store && {
       ...store,
-      replyTo: store.replyTo ?? sellerEmail(await readSeller(tx)),
+      replyTo: store.replyTo ?? sellerEmail(await currentSeller(tx)),
     }
   );
 }
@@ -92,7 +92,7 @@ export async function notifyConfirmed(
     const contract = await withTenant(
       organizationId,
       async (tx) => ({
-        seller: await readSeller(tx),
+        seller: await sellerOf(tx, id),
         terms: termsId ? await readText(tx, termsId) : undefined,
       }),
       SNAPSHOT,

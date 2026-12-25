@@ -14,7 +14,13 @@ import { formatDate } from "../../../../lib/format";
 import { languageName } from "../../../../lib/locales";
 import { LegalPreview } from "../../settings/legal/components/legal-preview";
 
-export function AcceptedTerms({ id }: { id: string }) {
+export function AcceptedTerms({
+  byAgent,
+  id,
+}: {
+  byAgent: boolean;
+  id: string;
+}) {
   const [terms, setTerms] = useState<LegalTextModel.legalTextResult>();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -38,6 +44,11 @@ export function AcceptedTerms({ id }: { id: string }) {
       >
         Terms the customer accepted
       </button>
+      {byAgent ? (
+        <p className="text-muted-foreground mt-2 text-xs">
+          Placed by an AI agent the customer connected to their account.
+        </p>
+      ) : null}
       {terms ? (
         <Dialog onOpenChange={setOpen} open={open}>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
