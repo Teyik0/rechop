@@ -28,7 +28,16 @@
   "checkout_postal_code_error_fr": "Indiquez un code postal à 5 chiffres.",
   "checkout_city_label": "Ville",
   "checkout_city_error": "Indiquez la ville.",
-  "checkout_delivery_note": "Expédiée sous 48 h.",
+  "checkout_delivery_note": [
+    {
+      "declarations": ["input days", "local daysPlural = days: plural"],
+      "selectors": ["daysPlural"],
+      "match": {
+        "daysPlural=one": "Livraison sous {days} jour au plus.",
+        "daysPlural=other": "Livraison sous {days} jours au plus."
+      }
+    }
+  ],
   "checkout_fix_cart": "Corriger le panier",
   "checkout_address_unconfirmed": "{#b}Nous n’avons pas pu vérifier cette adresse.{/b} Corrigez-la si besoin, ou confirmez qu’elle est exacte.",
   "checkout_redirecting": "Redirection vers Stripe…",
@@ -37,7 +46,7 @@
   "checkout_success_meta_title": "Commande confirmée — Spice World",
   "checkout_success_eyebrow": "Commande confirmée",
   "checkout_success_title": "Merci, vos épices sont en route.",
-  "checkout_success_detail": "Vous recevez un e-mail de confirmation. Nous expédions votre commande sous 48 h depuis Paris.",
+  "checkout_success_detail": "Vous recevez un e-mail de confirmation, avec les documents à conserver.",
   "checkout_success_track": "Suivre ma commande",
   "checkout_success_continue": "Continuer mes achats",
   "checkout_pending_meta_title": "Paiement en cours de vérification — Spice World",
@@ -51,6 +60,10 @@
   "checkout_country_label": "Pays",
   "checkout_region_label": "État, province ou région (si besoin)",
   "checkout_delivery_only": "Livraison uniquement : {country}.",
+  "checkout_terms_label": "J’ai lu et j’accepte les {#terms}conditions générales de vente{/terms}.",
+  "checkout_terms_error": "Acceptez les conditions générales de vente pour commander.",
+  "checkout_terms_changed": "Les conditions générales de vente viennent de changer. Lisez-les à nouveau, puis cochez la case.",
+  "checkout_privacy_note": "Vos données servent à traiter votre commande : {#privacy}politique de confidentialité{/privacy}.",
   "checkout_delivery_choice": "Mode de livraison",
   "checkout_home": "Livraison",
   "checkout_home_hint": "À votre adresse",

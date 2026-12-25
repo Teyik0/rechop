@@ -21,14 +21,21 @@ import { RateDialog } from "./rate-dialog";
 type Store = StoreModel.storeListItem;
 
 const groupsOf = ({ shipping }: Store) =>
-  [...Map.groupBy(shipping, ({ amount }) => amount)]
-    .map(([amount, rates]) => ({
+  Object.values(
+    Object.groupBy(shipping, ({ amount, maxDays }) => `${amount}:${maxDays}`),
+  )
+    .flatMap((rates = []) => {
+      const [first] = rates;
+      return first ? [{ ...first, rates }] : [];
+    })
+    .map(({ amount, maxDays, rates }) => ({
       amount,
+      maxDays,
       countries: rates
         .map(({ country }) => country)
         .toSorted((a, b) => countryName(a).localeCompare(countryName(b))),
     }))
-    .toSorted((a, b) => a.amount - b.amount);
+    .toSorted((a, b) => a.amount - b.amount || a.maxDays - b.maxDays);
 
 const freeShippingIn = (
   { currency, id }: Store,
@@ -139,16 +146,22 @@ function StoreRates({
     >
       {groups.length ? (
         <ul className="divide-y border-t">
-          {groups.map(({ amount, countries }) => (
-            <li className="flex items-center gap-4 px-4 py-3" key={amount}>
-              <span className="min-w-0 flex-1 text-sm text-pretty">
+          {groups.map(({ amount, countries, maxDays }) => (
+            <li
+              className="flex items-center gap-4 px-4 py-3"
+              key={`${amount}:${maxDays}`}
+            >
+              <span className="grid min-w-0 flex-1 gap-0.5 text-sm text-pretty">
                 {formatList(countries.map(countryName))}
+                <span className="text-muted-foreground text-xs">
+                  Delivered within {maxDays} {maxDays === 1 ? "day" : "days"}
+                </span>
               </span>
               <span className="text-sm font-medium tabular-nums">
                 {amount ? formatPrice(amount, store.currency) : "Free"}
               </span>
               <RateDialog
-                group={{ amount, countries }}
+                group={{ amount, countries, maxDays }}
                 store={store}
                 trigger={
                   <Button
@@ -211,8 +224,8 @@ export function ShippingRates({
     <>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
         Where {stores.length > 1 ? "each store ships" : "your store ships"}, and
-        what a customer pays for it. You cannot ship to a country without a
-        rate.
+        what a customer pays for it, and the longest it takes. Customers read it
+        before they pay. You cannot ship to a country without a rate.
       </p>
       <div className="grid max-w-3xl gap-4">
         {stores.map((store) => (

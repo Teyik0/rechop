@@ -1,12 +1,18 @@
 import type { cart as Cart } from "@rechop/server/modules/carts/model";
 import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
+import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
+import { standardSchema } from "@rechop/ui/lib/schema";
+import { t } from "elysia";
 import { LockIcon } from "lucide-react";
 import { useMemo } from "react";
 
+import { SubmitButton, useAppForm } from "../../../components/form";
 import { PlaceStatus, Week } from "../../../components/opening-hours";
 import { countryName } from "../../../lib/format";
-import { solid, textLink } from "../../../lib/styles";
+import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
+import { getLocale } from "../../../paraglide/runtime";
+import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 
 export function PickupForm({
   leaving,
@@ -15,25 +21,39 @@ export function PickupForm({
   picked,
   places,
   pricing,
+  termsId,
 }: {
   leaving: boolean;
-  onOrder: (locationId: string) => void;
+  onOrder: (locationId: string) => Promise<string | undefined>;
   onPick: (locationId: string) => void;
   picked: string | undefined;
   places: Cart["pickupLocations"];
   pricing: boolean;
+  termsId: string;
 }) {
   const ready = places.some(({ available, id }) => available && id === picked);
+  const uiLocale = getLocale();
+  const schema = useMemo(
+    () =>
+      standardSchema(
+        t.Object({
+          accepted: acceptedTerms(uiLocale, termsId),
+        }),
+      ),
+    [termsId, uiLocale],
+  );
+  const form = useAppForm({
+    defaultValues: { accepted: "" },
+    validators: { onSubmit: schema },
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async () => {
+      if (picked) {
+        await onOrder(picked);
+      }
+    },
+  });
   return (
-    <form
-      className="grid max-w-[560px] gap-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (picked) {
-          onOrder(picked);
-        }
-      }}
-    >
+    <form {...submitOnce(form)} className="grid max-w-[560px] gap-5" noValidate>
       <fieldset className="grid gap-3" disabled={leaving}>
         <legend className="text-label mb-3 uppercase">
           {m.checkout_pickup_places()}
@@ -48,14 +68,16 @@ export function PickupForm({
         ))}
       </fieldset>
       <p className="text-mute text-[13px]">{m.checkout_pickup_note()}</p>
-      <button
-        className={`${solid} min-h-12 gap-2 disabled:cursor-not-allowed`}
-        disabled={!ready || leaving || pricing}
-        type="submit"
-      >
+      <form.AppField name="accepted">
+        {(field) => (
+          <field.CheckboxField label={<TermsLabel />} value={termsId} />
+        )}
+      </form.AppField>
+      <PrivacyNote />
+      <SubmitButton disabled={!ready || leaving || pricing}>
         <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
         {leaving ? m.checkout_redirecting() : m.checkout_pay()}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

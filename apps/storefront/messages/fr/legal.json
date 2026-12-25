@@ -14,5 +14,9 @@
   "legal_publisher": "Directeur de la publication",
   "legal_mediator": "Médiateur de la consommation",
   "legal_mediator_detail": "En cas de litige que le vendeur n’a pas résolu, vous pouvez saisir gratuitement :",
-  "legal_host": "Hébergeur"
+  "legal_host": "Hébergeur",
+  "legal_terms_title": "Conditions générales de vente",
+  "legal_privacy_title": "Politique de confidentialité",
+  "legal_version": "Version {version}, publiée le {date}",
+  "legal_text_missing": "Le vendeur n’a pas encore publié ce texte : cette boutique ne prend pas de commande."
 }

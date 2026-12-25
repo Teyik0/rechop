@@ -22,7 +22,7 @@ import { CAPITAL, FORM_LABELS, VAT_CHOICES, VAT_NUMBER } from "../constants";
 import type { LegalForm } from "./legal-chat-form";
 import { legalFormTool } from "./legal-chat-form";
 
-const { properties } = SellerModel.publicSeller;
+const { properties } = SellerModel.identity;
 
 const sellerForm = standardSchema(
   t.Object({

@@ -26,7 +26,11 @@ const responseOf = (method: string, path: string, code: number) =>
 const resources = routes
   .filter(({ method, path }) => method === "POST" && path.endsWith("/"))
   .map(({ path }) => path)
-  .filter((path) => responseOf("GET", `${path}:id`, 200));
+  .filter(
+    (path) =>
+      responseOf("GET", `${path}:id`, 200) &&
+      routes.some((one) => one.method === "PATCH" && one.path === `${path}:id`),
+  );
 
 test("finds the resources to compare", () => {
   expect(resources.length).toBeGreaterThan(0);

@@ -216,6 +216,12 @@ export function Totals({ cart }: { cart: Cart }) {
           <span className="text-pebble">
             {place?.name ??
               (cart.shipping && countryName(cart.shipping.country))}
+            <span className="block text-[13px]">
+              {place
+                ? m.checkout_pickup_ready({ hours: place.readyHours })
+                : cart.shipping &&
+                  m.checkout_delivery_note({ days: cart.shipping.maxDays })}
+            </span>
           </span>
         ) : null}
       </dt>

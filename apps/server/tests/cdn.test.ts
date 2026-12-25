@@ -218,10 +218,14 @@ describe.concurrent("storefront purges", () => {
     const dropped = { stale: [], gone: page };
     expect(await edit({ name: "Renamed" })).toEqual({ stale: page, gone: [] });
     expect(
-      await edit({ shipping: { create: [{ country: "BE", amount: 700 }] } }),
+      await edit({
+        shipping: { create: [{ country: "BE", amount: 700, maxDays: 5 }] },
+      }),
     ).toEqual({ stale: page, gone: [] });
     expect(
-      await edit({ shipping: { update: [{ country: "BE", amount: 700 }] } }),
+      await edit({
+        shipping: { update: [{ country: "BE", amount: 700, maxDays: 5 }] },
+      }),
     ).toEqual({ stale: [], gone: [] });
     expect(await edit({ products: { remove: [product.id] } })).toEqual(dropped);
     expect(await edit({ products: { remove: [product.id] } })).toEqual({

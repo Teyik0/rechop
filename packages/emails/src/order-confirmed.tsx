@@ -1,4 +1,4 @@
-import { Column, Hr, Row, Text } from "react-email";
+import { Column, Hr, Link, Row, Text } from "react-email";
 
 import type { PostalAddress } from "./_components/address";
 import { Address } from "./_components/address";
@@ -23,9 +23,27 @@ interface OrderConfirmedProps {
     totalPrice: number;
     variantName: string | null;
   }[];
+  maxDays: number | null;
   order: number;
   pickup: { place: PostalAddress; readyHours: number } | null;
+  seller: {
+    address: {
+      city: string;
+      line1: string;
+      line2?: string;
+      postalCode: string;
+    };
+    email: string;
+    legalName: string;
+    mediator: { name: string; url: string };
+    phone: string;
+    registry: string;
+    siren: string;
+    vatExempt: boolean;
+  } | null;
   shippingAddress: PostalAddress | null;
+  withdrawalUrl: string | null;
+  withTerms: boolean;
 }
 
 const TEXTS = {
@@ -37,6 +55,7 @@ const TEXTS = {
       `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order}. Elle sera prête sous ${hours} h : attendez notre e-mail avant de venir la chercher.`,
     pickup: "Lieu de retrait",
     pickupPrice: "Retrait",
+    pickupFree: "Gratuit",
     items: "Votre commande",
     subtotal: "Sous-total",
     discount: "Remise",
@@ -45,6 +64,20 @@ const TEXTS = {
     tax: "Taxes",
     total: "Total",
     address: "Adresse de livraison",
+    delay: (days: number) =>
+      `Livraison sous ${days} ${days === 1 ? "jour" : "jours"} au plus à compter de votre commande.`,
+    seller: "Vendeur",
+    vatExempt: "TVA non applicable, article 293 B du CGI",
+    mediator: "Médiateur de la consommation :",
+    terms:
+      "Vous trouverez en pièces jointes les conditions générales de vente que vous avez acceptées et le formulaire de rétractation.",
+    form: "Vous trouverez en pièce jointe le formulaire de rétractation.",
+    online:
+      "Vous pouvez aussi vous rétracter en ligne, par le lien affiché sur le site où vous avez commandé.",
+    withdraw: "Vous changez d’avis ?",
+    withdrawLink: "Renoncer au contrat ici",
+    withdrawHow:
+      "Sans vous connecter, vous renoncez à toute la commande. Connecté à votre compte, vous pouvez choisir les articles.",
   },
   en: {
     subject: (order: number) => `Order #${order} confirmed`,
@@ -54,6 +87,7 @@ const TEXTS = {
       `Thank you for your order! We have received your payment for order #${order}. It will be ready within ${hours} h: wait for our email before you come to collect it.`,
     pickup: "Pickup location",
     pickupPrice: "Pickup",
+    pickupFree: "Free",
     items: "Your order",
     subtotal: "Subtotal",
     discount: "Discount",
@@ -62,6 +96,20 @@ const TEXTS = {
     tax: "Taxes",
     total: "Total",
     address: "Shipping address",
+    delay: (days: number) =>
+      `Delivered within ${days} ${days === 1 ? "day" : "days"} of your order at most.`,
+    seller: "Seller",
+    vatExempt: "VAT not applicable, article 293 B of the French tax code",
+    mediator: "Consumer mediator:",
+    terms:
+      "The terms of sale you accepted and the withdrawal form are attached to this email.",
+    form: "The withdrawal form is attached to this email.",
+    online:
+      "You can also withdraw online, with the link shown on the site where you ordered.",
+    withdraw: "Changed your mind?",
+    withdrawLink: "Withdraw from contract here",
+    withdrawHow:
+      "Signed out, you give up the whole order. Signed in to your account, you can choose the items.",
   },
 };
 
@@ -80,14 +128,33 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
+function Lines({ lines }: { lines: Record<string, string | undefined> }) {
+  return (
+    <Text className={`mt-1 ${paragraph}`}>
+      {Object.entries(lines)
+        .filter(([, line]) => line)
+        .map(([field, line]) => (
+          <span key={field}>
+            {line}
+            <br />
+          </span>
+        ))}
+    </Text>
+  );
+}
+
 function OrderConfirmed({
   amounts,
   brand,
   currency,
   items,
+  maxDays,
   order,
   pickup,
+  seller,
   shippingAddress,
+  withdrawalUrl,
+  withTerms,
 }: OrderConfirmedProps) {
   const texts = TEXTS[brand.language];
   const money = new Intl.NumberFormat(brand.language, {
@@ -95,6 +162,8 @@ function OrderConfirmed({
     style: "currency",
   });
   const price = (cents: number) => money.format(cents / 100);
+  const shippingPrice =
+    amounts.shipping > 0 ? price(amounts.shipping) : texts.free;
   return (
     <Layout brand={brand} preview={confirmedSubject({ brand, order })}>
       <Text className={paragraph}>
@@ -117,7 +186,7 @@ function OrderConfirmed({
       )}
       <Line
         label={pickup ? texts.pickupPrice : texts.shipping}
-        value={amounts.shipping > 0 ? price(amounts.shipping) : texts.free}
+        value={pickup ? texts.pickupFree : shippingPrice}
       />
       {amounts.tax > 0 && <Line label={texts.tax} value={price(amounts.tax)} />}
       <Row>
@@ -138,6 +207,40 @@ function OrderConfirmed({
           <Hr className={divider} />
           <Text className={title}>{texts.address}</Text>
           <Address address={shippingAddress} language={brand.language} />
+        </>
+      ) : null}
+      {maxDays ? (
+        <Text className={paragraph}>{texts.delay(maxDays)}</Text>
+      ) : null}
+      {seller ? (
+        <>
+          <Hr className={divider} />
+          <Text className={title}>{texts.seller}</Text>
+          <Lines
+            lines={{
+              name: seller.legalName,
+              siren: `SIREN ${seller.siren.replace(/\d{3}(?=\d)/gu, "$& ")}, ${seller.registry}`,
+              line1: seller.address.line1,
+              line2: seller.address.line2,
+              city: `${seller.address.postalCode} ${seller.address.city}, France`,
+              contact: `${seller.email} · ${seller.phone}`,
+              vat: seller.vatExempt ? texts.vatExempt : undefined,
+              mediator: `${texts.mediator} ${seller.mediator.name}, ${seller.mediator.url}`,
+            }}
+          />
+          <Text className={paragraph}>
+            {withTerms ? texts.terms : texts.form}{" "}
+            {withdrawalUrl ? null : texts.online}
+          </Text>
+          {withdrawalUrl ? (
+            <Text className={paragraph}>
+              {texts.withdraw}{" "}
+              <Link className="text-[#525f7f] underline" href={withdrawalUrl}>
+                {texts.withdrawLink}
+              </Link>
+              . {texts.withdrawHow}
+            </Text>
+          ) : null}
         </>
       ) : null}
     </Layout>
@@ -174,8 +277,28 @@ OrderConfirmed.PreviewProps = {
       variantName: null,
     },
   ],
+  maxDays: 5,
   order: 1001,
   pickup: null,
+  seller: {
+    address: {
+      city: "Paris",
+      line1: "1 rue de l’Exemple",
+      postalCode: "75000",
+    },
+    email: "contact@spice-world.example",
+    legalName: "Spice World (boutique de démonstration)",
+    mediator: {
+      name: "Médiateur de démonstration",
+      url: "https://example.com",
+    },
+    phone: "01 99 00 00 00",
+    registry: "RCS (démonstration)",
+    siren: "000000000",
+    vatExempt: true,
+  },
+  withdrawalUrl: "https://spice-world.example/fr/withdrawal?order=1001",
+  withTerms: true,
   shippingAddress: {
     city: "Lyon",
     country: "FR",

@@ -27,6 +27,7 @@ import {
   usageDrift,
 } from "./utils/drift";
 import {
+  acceptedTermsId,
   openTestPayments,
   serveShopHosts,
   shopPriceListId,
@@ -51,6 +52,8 @@ export const spiceWorldPriceListId = await shopPriceListId(
   testDb,
   spiceWorldStoreId,
 );
+
+export const termsId = await acceptedTermsId(testDb, spiceWorldStoreId);
 
 export const priced = (amount: number) => [
   { storeId: spiceWorldStoreId, amount },

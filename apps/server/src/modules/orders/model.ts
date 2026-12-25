@@ -154,6 +154,12 @@ export const deliveryChoice = t.Union(
 export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
 
 export const checkoutBody = t.ObjectClosed({
+  termsId: t.String({
+    format: "uuid",
+    pattern: UUID_PATTERN,
+    description:
+      "The terms of sale the customer accepted: terms.id, as the store's legal texts give it in this language. Send it only once the customer said they accept them. Other terms return TERMS_CHANGED with the current ones.",
+  }),
   delivery: t.Optional(deliveryChoice),
   addressConfirmed: t.Optional(
     t.Boolean({
@@ -166,10 +172,12 @@ export const checkoutBody = t.ObjectClosed({
       {
         total: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
         currency,
+        maxDays: t.Optional(t.Integer({ minimum: 1 })),
+        readyHours: t.Optional(t.Integer({ minimum: 1 })),
       },
       {
         description:
-          "What the customer saw: the total, in the smallest unit of its currency, and that currency, both as the cart returned them. A different total or currency returns PRICE_CHANGED.",
+          "What the customer saw: the total, in the smallest unit of its currency, that currency, and the longest delivery (shipping.maxDays) or preparation of a pickup (pickup.readyHours), all as the cart returned them. A different total or currency, or a longer time, returns PRICE_CHANGED.",
       },
     ),
   ),
@@ -501,6 +509,25 @@ export const orderResult = t.ObjectClosed({
           }),
         }),
       ),
+    }),
+  ),
+  termsId: t.Nullable(
+    t.String({
+      format: "uuid",
+      description:
+        "The terms of sale the customer accepted, a version that never changes. Null on an order placed before terms were asked for.",
+    }),
+  ),
+  placedBy: t.Nullable(
+    t.String({
+      description:
+        "The agent (its OAuth client id) that placed the order for the customer and sent termsId in their name; null when they ordered in the shop themselves. They paid it themselves either way.",
+    }),
+  ),
+  maxDays: t.Nullable(
+    t.Integer({
+      description:
+        "The longest delivery time announced to the customer, in calendar days from createdAt. Null on an order they collect (delivery.readyHours says when it is ready) or placed before it was asked for.",
     }),
   ),
   stripeSessionId: t.String(),

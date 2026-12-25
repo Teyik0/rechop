@@ -121,15 +121,15 @@ export const route = defineRoute("/(dashboard)/")
     })();
 
     const setup = (async (): Promise<setupState> => {
-      const [stores, locations, products, payments, seller] = await Promise.all(
-        [
+      const [stores, locations, products, payments, seller, texts] =
+        await Promise.all([
           api.stores.get({ headers: { cookie } }),
           api.locations.get({ headers: { cookie } }),
           api.products.count.get({ query: {}, headers: { cookie } }),
           api["payment-account"].get({ headers: { cookie } }),
           api.seller.get({ headers: { cookie } }),
-        ],
-      );
+          api["legal-texts"].get({ headers: { cookie } }),
+        ]);
       if (stores.error) {
         throw stores.error;
       }
@@ -141,6 +141,9 @@ export const route = defineRoute("/(dashboard)/")
       );
       if (products.error) {
         throw products.error;
+      }
+      if (texts.error) {
+        throw texts.error;
       }
       const hasProduct = products.data > 0;
       const cheapest = hasProduct
@@ -165,6 +168,7 @@ export const route = defineRoute("/(dashboard)/")
         priced: cheapest.some(
           ({ data }) => typeof data?.[0]?.priceMin === "number",
         ),
+        missingTexts: texts.data.missing,
         delivers: stores.data.some(
           ({ locations: sold, shipping }) =>
             shipping.length > 0 || sold.some((id) => collected.has(id)),

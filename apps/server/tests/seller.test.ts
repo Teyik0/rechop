@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import { sellerRouter } from "@rechop/server/modules/seller";
 import type * as SellerModel from "@rechop/server/modules/seller/model";
 
@@ -11,6 +12,8 @@ import {
   createSession,
   createShop,
   enableTwoFactor,
+  expectDefined,
+  LOCALE,
 } from "./utils/helper";
 
 const FIRST = { headers: { "x-version": 0 } };
@@ -38,8 +41,11 @@ const joinAsMember = async (organizationId: string) => {
   return as(cookie);
 };
 
-const rowOf = async (organizationId: string) =>
-  await testDb.db.query.seller.findFirst({ where: { organizationId } });
+const versionsOf = async (organizationId: string) =>
+  await testDb.db.query.seller.findMany({
+    where: { organizationId },
+    orderBy: { version: "asc" },
+  });
 
 describe.concurrent("Legal identity", () => {
   test("is filled in once by an owner, then replaced at its version", async () => {
@@ -51,16 +57,19 @@ describe.concurrent("Legal identity", () => {
     });
 
     const first = await seller.put(business, FIRST);
-    expect(first.data).toEqual({ ...business, version: 1 });
+    expect(first.data).toMatchObject({ ...business, version: 1 });
 
     const renamed = { ...business, legalName: "Maison Renommée" };
     const second = await seller.put(renamed, { headers: { "x-version": 1 } });
-    expect(second.data).toEqual({ ...renamed, version: 2 });
-    expect((await seller.get()).data).toEqual({ ...renamed, version: 2 });
-    expect(await rowOf(organizationId)).toMatchObject({
-      legalName: "Maison Renommée",
-      version: 2,
-    });
+    expect(second.data).toMatchObject({ ...renamed, version: 2 });
+    expectDefined(second.data);
+    expect((await seller.get()).data).toEqual(second.data);
+    const again = await seller.put(renamed, { headers: { "x-version": 2 } });
+    expect(again.data).toEqual(second.data);
+    expect(await versionsOf(organizationId)).toMatchObject([
+      { legalName: business.legalName, version: 1 },
+      { legalName: "Maison Renommée", version: 2 },
+    ]);
   });
 
   test("refuses a write that did not see the last one, a second first write included", async () => {
@@ -70,7 +79,10 @@ describe.concurrent("Legal identity", () => {
       seller.put(business, FIRST),
     ]);
     expect(both.map(({ status }) => status).toSorted()).toEqual([200, 409]);
-    await seller.put(business, { headers: { "x-version": 1 } });
+    await seller.put(
+      { ...business, legalName: "Maison Renommée" },
+      { headers: { "x-version": 1 } },
+    );
     const stale = await seller.put(business, { headers: { "x-version": 1 } });
     expect(stale.error).toMatchObject({
       status: 409,
@@ -84,7 +96,7 @@ describe.concurrent("Legal identity", () => {
       headers: { "x-version": 1 },
     });
     expect(error?.status).toBe(404);
-    expect(await rowOf(organizationId)).toBeUndefined();
+    expect(await versionsOf(organizationId)).toEqual([]);
   });
 
   test("a member reads it but only an owner writes it", async () => {
@@ -100,7 +112,7 @@ describe.concurrent("Legal identity", () => {
       status: 403,
       value: { code: "SELLER_OWNER_REQUIRED" },
     });
-    expect((await rowOf(organizationId))?.legalName).toBe(business.legalName);
+    expect(await versionsOf(organizationId)).toMatchObject([business]);
   });
 
   test("stays with its merchant", async () => {
@@ -122,6 +134,11 @@ describe.concurrent("Legal identity", () => {
       "Enter the city",
     ],
     [
+      "a name the PDF cannot print",
+      { legalName: "王商店" },
+      "Latin letters only",
+    ],
+    [
       "a VAT number with a wrong key",
       { vatExempt: false, vatNumber: `FR00${business.siren}` },
       "not the one of this SIREN",
@@ -141,7 +158,7 @@ describe.concurrent("Legal identity", () => {
     expect(error?.value).toMatchObject({
       detail: expect.stringContaining(detail),
     });
-    expect(await rowOf(organizationId)).toBeUndefined();
+    expect(await versionsOf(organizationId)).toEqual([]);
   });
 
   test("accepts a sole trader without capital and a business that charges VAT", async () => {
@@ -155,22 +172,27 @@ describe.concurrent("Legal identity", () => {
 });
 
 describe.concurrent("Public legal notice", () => {
+  const legalOf = async (storeId: string, locale: languageCode = LOCALE) =>
+    await treaty(sellerRouter)
+      .stores({ storeId })
+      .legal.get({ query: { locale } });
+
   test("shows every store's visitor who sells, without a version", async () => {
     const { cookie, seller } = await merchant();
     const shop = await createShop(cookie);
-    const { stores } = treaty(sellerRouter);
-    const before = await stores({ storeId: shop.id }).legal.get();
-    expect(before.data).toEqual({ seller: null });
+    const before = await legalOf(shop.id);
+    expect(before.data).toEqual({ seller: null, terms: null, privacy: null });
     await seller.put(business, FIRST);
-    const after = await stores({ storeId: shop.id }).legal.get();
-    expect(after.data).toEqual({ seller: business });
+    const after = await legalOf(shop.id);
+    expect(after.data?.seller).toEqual(business);
   });
 
-  test("shows Spice World as the invented business it is", async () => {
-    const { data, error } = await treaty(sellerRouter)
-      .stores({ storeId: spiceWorldStoreId })
-      .legal.get();
-    expect(error).toBeNull();
-    expect(data?.seller).toMatchObject({ siren: "000000000", vatExempt: true });
+  test("shows Spice World as the invented business it is, and its texts as a demonstration", async () => {
+    const { data } = await legalOf(spiceWorldStoreId);
+    expect(data).toMatchObject({
+      seller: { siren: "000000000", vatExempt: true },
+      terms: { text: expect.stringContaining("Texte de démonstration") },
+      privacy: { text: expect.stringContaining("Texte de démonstration") },
+    });
   });
 });

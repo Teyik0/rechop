@@ -60,6 +60,7 @@ const findOptions = {
     paymentAccountId: false as const,
     stripeCouponId: false as const,
     confirmedEmailAt: false as const,
+    sellerId: false as const,
   },
   extras: { shipping: shownShipping, notEmailed: confirmationMissing },
   with: {

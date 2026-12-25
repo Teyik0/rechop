@@ -86,7 +86,7 @@ describe.concurrent("The public API of a store", () => {
     const reads = await Promise.all(
       [
         `${STORE}/profile`,
-        `${STORE}/legal`,
+        `${STORE}/legal?locale=${LOCALE}`,
         `${STORE}/locations`,
         `${STORE}/gallery?locale=${LOCALE}`,
         `${STORE}/products?locale=${LOCALE}`,

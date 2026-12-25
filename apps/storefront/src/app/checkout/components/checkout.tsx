@@ -24,6 +24,7 @@ const NOT_CART = [
   "PAYMENTS_NOT_READY",
   "STORE_NOT_READY",
   "CHECKOUT_IN_PROGRESS",
+  "TERMS_CHANGED",
 ];
 
 export function Checkout({
@@ -33,6 +34,7 @@ export function Checkout({
   name,
   saved,
   storeId,
+  termsId: shownTermsId,
 }: {
   countries: country[];
   initial: Cart;
@@ -40,8 +42,10 @@ export function Checkout({
   name?: string;
   saved: deliveryAddress | null;
   storeId: string;
+  termsId: string;
 }) {
   const [cart, setCart] = useState(initial);
+  const [termsId, setTermsId] = useState(shownTermsId);
   const [shipped, setShipped] = useState(initial.shipping?.country);
   const [place, setPlace] = useState(initial.pickup?.id);
   const [collecting, setCollecting] = useState(!shipped);
@@ -113,7 +117,14 @@ export function Checkout({
       .checkout.post(
         {
           ...sent,
-          expected: { total: cart.totalAmount, currency: cart.currency },
+          termsId,
+          expected: {
+            total: cart.totalAmount,
+            currency: cart.currency,
+            ...(cart.pickup
+              ? { readyHours: cart.pickup.readyHours }
+              : { maxDays: cart.shipping?.maxDays }),
+          },
         },
         { query: { locale } },
       );
@@ -122,6 +133,9 @@ export function Checkout({
       if (code === "PICKUP_NOT_OFFERED" && sent.delivery?.method === "PICKUP") {
         collectAt(sent.delivery.locationId);
         return code;
+      }
+      if (code === "TERMS_CHANGED" && "termsId" in refused.value) {
+        setTermsId(refused.value.termsId);
       }
       if (code !== "ADDRESS_UNCONFIRMED") {
         setFailure({
@@ -174,11 +188,13 @@ export function Checkout({
               countries={countries}
               country={shipped}
               leaving={leaving}
+              maxDays={cart.shipping?.maxDays}
               name={name}
               onCountry={shipTo}
               onOrder={order}
               pricing={pending || Boolean(blocked)}
               saved={saved}
+              termsId={termsId}
             />
           </Activity>
         ) : null}
@@ -192,6 +208,7 @@ export function Checkout({
             picked={place}
             places={places}
             pricing={pending || Boolean(blocked)}
+            termsId={termsId}
           />
         ) : null}
         {failure ? <Refused {...failure} /> : null}

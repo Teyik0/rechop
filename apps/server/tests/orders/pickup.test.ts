@@ -187,6 +187,47 @@ describe.concurrent("Pickup at a location", () => {
     }
   });
 
+  test("an order collected promises hours, not days, and a longer preparation than the one shown is refused", async () => {
+    const shop = await openPickup();
+    const pepper = await shop.stockAt({ near: 2 }, 900);
+    await shop.customer.cart.patch(
+      { items: { add: [{ variantId: pepper.id, quantity: 1 }] } },
+      { query },
+    );
+    const ready = async (readyHours: number) => {
+      const { error } = await edit(shop.near.id, {
+        pickup: { ...pickup, readyHours },
+      });
+      expect(error).toBeNull();
+    };
+    const collect = (readyHours: number) =>
+      shop.customer.checkout.post(
+        {
+          delivery: collectAt(shop.near),
+          expected: { total: 900, currency: "EUR", readyHours },
+        },
+        { query },
+      );
+    const longer = { status: 409, value: { code: "PRICE_CHANGED" } };
+    await ready(48);
+    expect((await collect(24)).error).toMatchObject(longer);
+    stripe.beforeCreate.set(pepper.productName, () => ready(72));
+    expect((await collect(48)).error).toMatchObject(longer);
+    stripe.beforeCreate.delete(pepper.productName);
+    expect((await collect(72)).data?.order).toMatchObject({
+      termsId: expect.any(String),
+      maxDays: null,
+      delivery: { method: "PICKUP", readyHours: 72 },
+    });
+    const page = JSON.stringify(
+      stripe.create.mock.calls.findLast((call) =>
+        JSON.stringify(call).includes(pepper.productName),
+      ),
+    );
+    expect(page).toContain("prête à retirer sous 72 h.");
+    expect(page).not.toContain("Livraison sous");
+  });
+
   test("a delivery is one method with what it needs: anything else is refused, naming the field", async () => {
     const shop = await openPickup();
     const { address } = delivery;
@@ -276,6 +317,8 @@ describe.concurrent("Pickup at a location", () => {
     const [confirmed] = emailsOf("order-confirmed", order.id);
     expect(confirmed?.html).toContain("8 rue Mercière");
     expect(confirmed?.html).toContain("24");
+    expect(confirmed?.html).toContain("Gratuit");
+    expect(confirmed?.html).not.toContain("Offerte");
 
     const early = await advance(order, parcel.id, { status: "DELIVERED" });
     expect(early.error).toMatchObject({
