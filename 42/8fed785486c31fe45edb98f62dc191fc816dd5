@@ -1,0 +1,182 @@
+apps/server/src/modules/platform/model.ts
+  s_aaee645da1cb15::t_bb61cb639200da 3,7,57-61,68-119
+  s_aaee645da1cb15::t_8415d737d14d1c 120
+apps/server/src/modules/platform/helpers/two-factor-notice.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-32
+apps/dashboard/src/app/(dashboard)/settings/components/payment-account-card.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 3,19-24,26,28,34,40-117,149
+apps/dashboard/src/app/platform/components/merchant-facts.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 3,8,10,14-20,63-67,70-76,78
+apps/server/src/modules/orders/model.ts
+  s_aaee645da1cb15::t_bb61cb639200da 528-531,618
+apps/server/tests/platform.test.ts
+  s_aaee645da1cb15::t_bb61cb639200da 128-129,134-135,137,287-308
+  s_aaee645da1cb15::t_2a9b427853b3fe 309
+apps/server/drizzle/20261225205152_legal_texts/migration.sql
+  s_aaee645da1cb15::t_b99a0ca5b5eeb8 1-435
+  s_aaee645da1cb15::t_8e81c1ee9ec986 436-438
+apps/server/tests/utils/helper.ts
+  s_aaee645da1cb15::t_bb61cb639200da 29,671,674,697-698,733-735,763,766,1377,2097,2117,2120-2121
+apps/server/src/plugins/auth.plugin.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 99,120-122,249-265,358-374,396-401,510-516,714-715,760-762,764
+apps/dashboard/src/app/platform/components/platform-page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 10-14,17-18,21-22,29-44,48,55-65
+  s_aaee645da1cb15::t_627f9721cf005a 66-67
+apps/server/src/modules/organizations/helpers/sign-ins.ts
+  s_aaee645da1cb15::t_bb61cb639200da 11,47-52,57-61,68-88
+  s_aaee645da1cb15::t_90f80d6ec9f276 89-90
+apps/dashboard/src/app/platform/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 38
+apps/dashboard/src/app/(login)/invitation/[id]/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 8,78
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 26,253
+apps/dashboard/src/lib/search.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-2
+apps/server/src/modules/mcp/instructions.ts
+  s_aaee645da1cb15::t_1ac06ca8601092 21
+apps/server/src/modules/payments/helpers/stripe.ts
+  s_aaee645da1cb15::t_bb61cb639200da 30,34,54,56,81-83
+apps/dashboard/src/app/(dashboard)/settings/team/components/members-card.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 31
+packages/emails/src/two-factor-reset.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-40
+apps/server/src/modules/payments/constants.ts
+  s_aaee645da1cb15::t_bb61cb639200da 9-14
+apps/dashboard/src/app/platform/users/constants.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-63
+apps/server/src/modules/orders/sweep.ts
+  s_aaee645da1cb15::t_bb61cb639200da 10-11,49-50,60-70,72
+  s_aaee645da1cb15::t_bf721e9789525d 71,73-74
+apps/storefront/messages/fr/auth.json
+  s_aaee645da1cb15::t_bb61cb639200da 57
+apps/server/drizzle/20261225205152_legal_texts/snapshot.json
+  s_aaee645da1cb15::t_b99a0ca5b5eeb8 1-623
+apps/server/src/modules/payments/helpers/account.ts
+  s_aaee645da1cb15::t_bb61cb639200da 3,6-7,23-26,31,33-43,46-50,53-67,74,76,78-81,97,100-108,137-143,145-147,149-150,152-154
+apps/server/src/modules/platform/errors.ts
+  s_aaee645da1cb15::t_bb61cb639200da 9-28
+apps/server/src/modules/orders/helpers/holds.ts
+  s_aaee645da1cb15::t_bb61cb639200da 17,70,133,136-139,144,150-152
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_aaee645da1cb15::t_bb61cb639200da 39,45
+lint/derived-data-writers.grit
+  s_aaee645da1cb15::t_bb61cb639200da 177
+apps/dashboard/src/app/platform/layout.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 3,32
+apps/dashboard/src/app/platform/users/components/user-facts.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-110
+apps/dashboard/src/lib/sign-in.ts
+  s_aaee645da1cb15::t_bb61cb639200da 7-18
+apps/server/src/modules/platform/helpers/users.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-84
+apps/dashboard/src/app/(login)/signup/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1,4,6,10,14-18,20-34
+apps/server/tests/utils/auth-services.ts
+  s_aaee645da1cb15::t_bb61cb639200da 25-74,87-90,92
+apps/dashboard/src/app/platform/users/[id]/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-35
+apps/dashboard/src/app/platform/users/components/users-table.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-120
+apps/server/tests/platform-users.test.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-376
+apps/dashboard/src/app/platform/components/merchants-toolbar.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 10,12,67-68,70,72-73
+AGENTS.md
+  s_aaee645da1cb15::t_bb61cb639200da 21,35,44-46
+apps/storefront/messages/en/auth.json
+  s_aaee645da1cb15::t_bb61cb639200da 57
+apps/server/src/modules/platform/index.ts
+  s_aaee645da1cb15::t_bb61cb639200da 36-108
+apps/dashboard/tests/payment-form.eval.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-76
+apps/server/drizzle/20261225111514_user_from_dashboard/snapshot.json
+  s_aaee645da1cb15::t_bb61cb639200da 1-47
+apps/dashboard/src/app/platform/components/filter-button.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-27
+apps/server/src/modules/payments/service.ts
+  s_aaee645da1cb15::t_bb61cb639200da 13,38-42,49-54,64-74,78,83,86,95
+apps/server/tests/platform-user-actions.test.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-530
+apps/dashboard/src/app/platform/[id]/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 29
+apps/server/src/modules/platform/service.ts
+  s_aaee645da1cb15::t_bb61cb639200da 7,9-16,42,44,57-93
+apps/server/drizzle/20261225111514_user_from_dashboard/migration.sql
+  s_aaee645da1cb15::t_bb61cb639200da 1
+apps/server/drizzle/20261225170606_payment_account_replaced/snapshot.json
+  s_aaee645da1cb15::t_bb61cb639200da 1-192
+apps/dashboard/src/app/platform/users/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-55
+apps/dashboard/src/app/platform/users/components/action-dialog.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-109
+apps/dashboard/src/app/platform/users/components/users-toolbar.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-71
+apps/server/tests/mcp/shop.test.ts
+  s_aaee645da1cb15::t_bb61cb639200da 11,34,109-114,138-140,153-157,176,230-244,820-824,834-838,898-970
+  s_aaee645da1cb15::t_2acc00624ea3a5 971
+apps/server/tests/orders/sweep.test.ts
+  s_aaee645da1cb15::t_bb61cb639200da 40,706-744
+  s_aaee645da1cb15::t_972e6e28e5592a 745-746
+infra/README.md
+  s_aaee645da1cb15::t_bb61cb639200da 138
+apps/server/src/modules/platform/helpers/user-access.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-121
+apps/dashboard/src/app/(dashboard)/settings/components/payment-chat-form.ts
+  s_aaee645da1cb15::t_bb61cb639200da 1-13
+apps/dashboard/src/components/copyable.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-34
+apps/storefront/src/app/(auth)/sign-in/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 38-46,54
+apps/server/src/modules/payments/index.ts
+  s_aaee645da1cb15::t_bb61cb639200da 42
+.github/workflows/preview.yaml
+  s_aaee645da1cb15::t_bb61cb639200da 173
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1,4,7,11-16,21,26-32
+apps/dashboard/src/app/platform/users/components/user-actions.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-209
+apps/server/load/seed.data.ts
+  s_aaee645da1cb15::t_bb61cb639200da 13,688,709-714
+apps/dashboard/src/app/(dashboard)/settings/team/constants.ts
+  s_aaee645da1cb15::t_bb61cb639200da 20-22
+apps/server/src/modules/orders/service.ts
+  s_aaee645da1cb15::t_bb61cb639200da 370,465,510-511,583-587
+apps/server/drizzle/schema.ts
+  s_aaee645da1cb15::t_bb61cb639200da 439,445-451,1656
+apps/dashboard/src/app/platform/users/components/user-state.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 1-9
+apps/dashboard/src/app/(dashboard)/orders/components/parcel-body.tsx
+  s_aaee645da1cb15::t_bb61cb639200da 10
+apps/server/src/modules/payments/model.ts
+  s_aaee645da1cb15::t_bb61cb639200da 9
+apps/server/src/modules/platform/constants.ts
+  s_aaee645da1cb15::t_bb61cb639200da 13-14
+apps/server/tests/payments.test.ts
+  s_aaee645da1cb15::t_bb61cb639200da 15-21,49,127,130-138,314-341,511,592,655-1017
+  s_aaee645da1cb15::t_95423333b91be7 1018-1019
+lint/tenant-db.grit
+  s_aaee645da1cb15::t_bb61cb639200da 18-19
+apps/server/tests/utils/stores.ts
+  s_aaee645da1cb15::t_bb61cb639200da 3,8,93,103,105-108,112-117
+apps/server/drizzle/20261225170606_payment_account_replaced/migration.sql
+  s_aaee645da1cb15::t_bb61cb639200da 1-70
+apps/server/src/modules/orders/helpers/queries.ts
+  s_aaee645da1cb15::t_bb61cb639200da 66,128,156,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "428fed785486c31fe45edb98f62dc191fc816dd5",
+  "prompts": {},
+  "sessions": {
+    "s_aaee645da1cb15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a903c26b-0f8a-4bc0-a54b-e258eab365af",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
