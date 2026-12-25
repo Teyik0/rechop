@@ -8,6 +8,7 @@ import { ChatPanel, ChatProvider } from "../../components/chat";
 import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
 import { LocalesContext } from "../../lib/locales";
+import { isPlatformAdmin } from "../../lib/platform";
 import { priceGroups, PriceListsContext } from "../../lib/prices";
 import { StoresContext } from "../../lib/stores";
 
@@ -29,7 +30,9 @@ export const route = defineRoute("/(dashboard)")
       ({ id }) => id === session?.session.activeOrganizationId,
     );
     if (organizations?.length === 0) {
-      throw redirect("/welcome");
+      throw redirect(
+        session && isPlatformAdmin(session.user) ? "/platform" : "/welcome",
+      );
     }
     if (!(session && organizations)) {
       throw redirect("/signin");

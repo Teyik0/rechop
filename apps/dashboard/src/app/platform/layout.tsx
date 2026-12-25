@@ -1,25 +1,32 @@
 import { defineRoute } from "@teyik0/furin";
 
 import { authClient } from "../../lib/api";
+import { HasDashboardContext, isPlatformAdmin } from "../../lib/platform";
 
 export const route = defineRoute("/platform")
   .config({ mode: "ssr" })
   .loader(async ({ headers, redirect }) => {
-    const { data: session } = await authClient.getSession({
-      query: { disableCookieCache: true },
-      fetchOptions: { headers: { cookie: headers.cookie ?? "" } },
-    });
+    const fetchOptions = { headers: { cookie: headers.cookie ?? "" } };
+    const [{ data: session }, { data: organizations }] = await Promise.all([
+      authClient.getSession({
+        query: { disableCookieCache: true },
+        fetchOptions,
+      }),
+      authClient.organization.list({ fetchOptions }),
+    ]);
     if (!session) {
       throw redirect("/signin");
     }
-    if (!session.user.role?.split(",").includes("admin")) {
+    if (!isPlatformAdmin(session.user)) {
       throw redirect("/");
     }
     if (!session.user.twoFactorEnabled) {
-      throw redirect("/account?tab=security");
+      throw redirect("/two-factor/setup");
     }
-    return {};
+    return { hasDashboard: organizations?.length !== 0 };
   })
-  .layout(({ children }) => (
-    <div className="@container/main flex min-h-svh flex-col">{children}</div>
+  .layout(({ children, hasDashboard }) => (
+    <HasDashboardContext value={hasDashboard}>
+      <div className="@container/main flex min-h-svh flex-col">{children}</div>
+    </HasDashboardContext>
   ));
