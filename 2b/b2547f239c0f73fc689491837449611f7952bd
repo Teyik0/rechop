@@ -1,0 +1,37 @@
+apps/server/src/modules/payments/helpers/account.ts
+  s_de8e6827aad264::t_13fae68baf6172 64-68,70,98-106,151,158-159,166
+  s_de8e6827aad264::t_b0b546619b3aa3 71,163,165,167-171
+apps/server/src/modules/payments/service.ts
+  s_de8e6827aad264::t_13fae68baf6172 25
+  s_de8e6827aad264::t_b0b546619b3aa3 28,45,67
+apps/server/src/modules/payments/helpers/events.ts
+  s_de8e6827aad264::t_b0b546619b3aa3 27,29-31,33-36,40
+  s_de8e6827aad264::t_13fae68baf6172 28,32
+AGENTS.md
+  s_de8e6827aad264::t_15eff60670b3f5 34
+apps/server/src/modules/orders/helpers/holds.ts
+  s_de8e6827aad264::t_b0b546619b3aa3 133,150-151
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_de8e6827aad264::t_15eff60670b3f5 45
+apps/server/src/modules/payments/errors.ts
+  s_de8e6827aad264::t_15eff60670b3f5 57
+apps/server/tests/payments.test.ts
+  s_de8e6827aad264::t_15eff60670b3f5 1022,1026-1029,1032,1036-1037,1045
+  s_de8e6827aad264::t_13fae68baf6172 978-1021,1025,1033-1035
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2bb2547f239c0f73fc689491837449611f7952bd",
+  "prompts": {},
+  "sessions": {
+    "s_de8e6827aad264": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e165972c-ac71-43d3-9641-3f0f8eaa4852",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
