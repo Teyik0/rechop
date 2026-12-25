@@ -46,6 +46,11 @@ interface Prefilled {
   storeId: string;
 }
 
+const FAILURE: Partial<Record<string, () => string>> = {
+  WITHDRAWAL_LIMIT_REACHED: m.withdrawal_limited,
+  WITHDRAWAL_ORDER_NOT_FOUND: m.withdrawal_unknown,
+};
+
 const title =
   "text-[clamp(36px,5vw,56px)] leading-none font-light tracking-[-0.03em]";
 
@@ -99,9 +104,7 @@ function WithdrawalForm({
         .stores({ storeId })
         .withdrawals.post(typed, { query: { locale } });
       if (error) {
-        setFailure(
-          error.status === 429 ? m.withdrawal_limited() : m.withdrawal_failed(),
-        );
+        setFailure((FAILURE[error.value.code] ?? m.withdrawal_failed)());
         return;
       }
       onSent({ ...typed, ...data });

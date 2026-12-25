@@ -249,10 +249,6 @@ export const facets = t.ObjectClosed({
     description:
       "Orders with a withdrawal to refund, whatever the status, the shipping and the period asked for.",
   }),
-  unmatchedWithdrawals: t.Integer({
-    description:
-      "Withdrawals to handle that match no paid order, whatever is asked for: list_unmatched_withdrawals.",
-  }),
 });
 export type facets = UnwrapSchema<typeof facets>;
 

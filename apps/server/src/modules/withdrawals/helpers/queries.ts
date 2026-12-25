@@ -1,15 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import {
-  and,
-  eq,
-  gt,
-  inArray,
-  isNotNull,
-  isNull,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, notExists, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
@@ -18,6 +8,7 @@ import {
   userTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
+import type { languageCode } from "../../locales/model";
 import { everPaid, keptAmount } from "../../orders/helpers/sales";
 import { receiptMissing } from "../../orders/helpers/unsent";
 import { SHOP_TIME_ZONE } from "../../orders/model";
@@ -54,21 +45,9 @@ export const toRefund = and(
     new QueryBuilder()
       .select({ id: withdrawalTable.orderId })
       .from(withdrawalTable)
-      .where(
-        and(
-          isNotNull(withdrawalTable.orderId),
-          isNull(withdrawalTable.handledAt),
-        ),
-      ),
+      .where(isNull(withdrawalTable.handledAt)),
   ),
 );
-
-export const unmatchedCount = sql<number>`(${new QueryBuilder()
-  .select({ count: sql`count(*)::int` })
-  .from(withdrawalTable)
-  .where(
-    and(isNull(withdrawalTable.orderId), isNull(withdrawalTable.handledAt)),
-  )})`;
 
 const paidOrderOf = (
   tx: Tx,
@@ -76,10 +55,7 @@ const paidOrderOf = (
     email,
     orderNumber,
     storeId,
-  }: Pick<
-    typeof withdrawalTable.$inferInsert,
-    "email" | "orderNumber" | "storeId"
-  >,
+  }: { email: string; orderNumber: number; storeId: string },
 ) =>
   tx
     .select({ id: orderTable.id })
@@ -115,32 +91,23 @@ const cleaned = (text: string) =>
 export async function recordWithdrawal(
   tx: Tx,
   {
-    storeId,
     locale,
     orderNumber,
+    storeId,
     ...typed
-  }: WithdrawalModel.declareBody &
-    Pick<typeof withdrawalTable.$inferInsert, "locale" | "storeId">,
+  }: WithdrawalModel.declareBody & { locale: languageCode; storeId: string },
 ) {
   const { email } = typed;
+  const [order] = await paidOrderOf(tx, { email, orderNumber, storeId });
+  if (!order) {
+    return;
+  }
   const name = typed.name.replace(UNSHOWN, " ").trim();
   const items = cleaned(typed.items ?? "") || null;
-  const id = Bun.randomUUIDv5(
-    JSON.stringify([orderNumber, email, name, items]),
-    storeId,
-  );
+  const id = Bun.randomUUIDv5(JSON.stringify([email, name, items]), order.id);
   await tx
     .insert(withdrawalTable)
-    .values({
-      id,
-      storeId,
-      orderId: sql`(${paidOrderOf(tx, { email, orderNumber, storeId })})`,
-      orderNumber,
-      name,
-      email,
-      items,
-      locale,
-    })
+    .values({ id, orderId: order.id, name, email, items, locale })
     .onConflictDoNothing();
   const [recorded] = await tx
     .select({
@@ -150,5 +117,5 @@ export async function recordWithdrawal(
     })
     .from(withdrawalTable)
     .where(eq(withdrawalTable.id, id));
-  return recorded as NonNullable<typeof recorded>;
+  return recorded;
 }

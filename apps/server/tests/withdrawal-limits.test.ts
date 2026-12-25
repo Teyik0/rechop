@@ -10,26 +10,39 @@ const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
 const { withdrawalRouter } = await import("@rechop/server/modules/withdrawals");
 const { sweepOrders } = await import("@rechop/server/modules/orders/sweep");
-const { LOCALE, randomLowerString, waitFor } = await import("./utils/helper");
+const { createTestOrder, createTestUser, LOCALE, randomLowerString, waitFor } =
+  await import("./utils/helper");
 
 const anyIp = () =>
   `203.0.113.${Math.floor(Math.random() * 254) + 1}-${randomLowerString(6)}`;
 const anyEmail = () => `${randomLowerString(14)}@example.com`;
 
-const declareFrom = async (ip: string, email: string, orderNumber: number) =>
+const paidOrder = async () => {
+  const order = await createTestOrder(
+    testDb,
+    await createTestUser(testDb),
+    "PAID",
+  );
+  return { email: order.buyerEmail, orderNumber: order.number };
+};
+
+const declareFrom = async (
+  ip: string,
+  typed: { email: string; items?: string; orderNumber: number },
+) =>
   await treaty(withdrawalRouter, {
     headers: { [SHOPPER_IP_HEADER]: ip, [PROXY_SECRET_HEADER]: PROXY_SECRET },
   })
     .stores({ storeId: spiceWorldStoreId })
     .withdrawals.post(
-      { name: "Camille Durand", email, orderNumber },
+      { name: "Camille Durand", ...typed },
       { query: { locale: LOCALE } },
     );
 
 const flood = async (ipOf: (index: number) => string) => {
   const answers = await Promise.all(
     Array.from({ length: 12 }, (_, index) =>
-      declareFrom(ipOf(index), anyEmail(), index + 1),
+      declareFrom(ipOf(index), { email: anyEmail(), orderNumber: index + 1 }),
     ),
   );
   return answers.flatMap(({ error }) =>
@@ -39,10 +52,11 @@ const flood = async (ipOf: (index: number) => string) => {
 
 describe.concurrent("Withdrawal limits", () => {
   test("one email gets 5 receipts a day, whoever asks, and every withdrawal is recorded", async () => {
-    const email = anyEmail();
+    const typed = await paidOrder();
+    const { email } = typed;
     const answers = await Promise.all(
       Array.from({ length: 7 }, (_, index) =>
-        declareFrom(anyIp(), email, index + 1),
+        declareFrom(anyIp(), { ...typed, items: `${index + 1} pots` }),
       ),
     );
     expect(answers.map(({ status }) => status)).toEqual(
@@ -62,16 +76,21 @@ describe.concurrent("Withdrawal limits", () => {
       ).toHaveLength(5),
     );
     await sweepOrders();
-    expect(sentEmails.filter(({ to }) => to.includes(email))).toHaveLength(5);
+    expect(
+      sentEmails.filter(
+        ({ key, to }) =>
+          key?.includes("/withdrawal-received/") && to.includes(email),
+      ),
+    ).toHaveLength(5);
   });
 
-  test("one address of the network sends 10 withdrawals an hour", async () => {
+  test("one address of the network makes 10 tries an hour, refused ones included", async () => {
     const ip = anyIp();
     expect(await flood(() => ip)).toEqual([
       "WITHDRAWAL_LIMIT_REACHED",
       "WITHDRAWAL_LIMIT_REACHED",
     ]);
-    expect((await declareFrom(anyIp(), anyEmail(), 1)).status).toBe(201);
+    expect((await declareFrom(anyIp(), await paidOrder())).status).toBe(201);
   });
 
   test("the addresses of one IPv6 network count as one, those of another do not", async () => {
@@ -79,9 +98,8 @@ describe.concurrent("Withdrawal limits", () => {
     const site = `2001:db8:${group()}`;
     const network = `${site}:1`;
     expect(await flood((index) => `${network}::${index + 1}`)).toHaveLength(2);
-    expect(
-      (await declareFrom(`${network}:a:b:c:d`, anyEmail(), 1)).status,
-    ).toBe(429);
-    expect((await declareFrom(`${site}::1`, anyEmail(), 1)).status).toBe(201);
+    const typed = await paidOrder();
+    expect((await declareFrom(`${network}:a:b:c:d`, typed)).status).toBe(429);
+    expect((await declareFrom(`${site}::1`, typed)).status).toBe(201);
   });
 });

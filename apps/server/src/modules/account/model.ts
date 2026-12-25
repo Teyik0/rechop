@@ -92,19 +92,17 @@ export const exported = t.ObjectClosed({
           disputed: t.Boolean(),
           lostAmount: t.Integer(),
           buyer: t.ObjectClosed({ name: t.String(), email: t.String() }),
+          withdrawals: t.ArrayUnbounded(
+            t.ObjectClosed({
+              name: t.String(),
+              email: t.String(),
+              items: t.Nullable(t.String()),
+              receivedAt: t.Date(),
+              handledAt: t.Nullable(t.Date()),
+            }),
+          ),
         }),
       ),
-    }),
-  ),
-  withdrawals: t.ArrayUnbounded(
-    t.ObjectClosed({
-      storeName: t.String(),
-      orderNumber: t.Integer(),
-      name: t.String(),
-      email: t.String(),
-      items: t.Nullable(t.String()),
-      receivedAt: t.Date(),
-      handledAt: t.Nullable(t.Date()),
     }),
   ),
 });

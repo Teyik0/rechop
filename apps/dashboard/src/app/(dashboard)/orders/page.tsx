@@ -1,6 +1,5 @@
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
-import type { withdrawalResult } from "@rechop/server/modules/withdrawals/model";
 import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
@@ -68,7 +67,6 @@ import {
   ShippingState,
 } from "./components/order-status";
 import { ParcelsList } from "./components/parcels-list";
-import { UNMATCHED, UnmatchedWithdrawals } from "./components/withdrawals";
 import {
   ALL_LOCATIONS,
   DATE_SORTS,
@@ -120,24 +118,18 @@ export const route = defineRoute("/(dashboard)/orders/")
         }
       }
       const list = (async () => {
-        const [orders, facets, locations, names, unmatched] = await Promise.all(
-          [
-            api.orders.get.live({
-              query: pageQuery(listOf(query)),
-              headers: { cookie },
-            }),
-            api.orders.facets.get.live({
-              query: facetsOf(query),
-              headers: { cookie },
-            }),
-            api.locations.get.live({ headers: { cookie } }),
-            filterNames(query, cookie, locale),
-            api.withdrawals.get.live({ query: UNMATCHED, headers: { cookie } }),
-          ],
-        );
-        if (unmatched.error) {
-          throw unmatched.error;
-        }
+        const [orders, facets, locations, names] = await Promise.all([
+          api.orders.get.live({
+            query: pageQuery(listOf(query)),
+            headers: { cookie },
+          }),
+          api.orders.facets.get.live({
+            query: facetsOf(query),
+            headers: { cookie },
+          }),
+          api.locations.get.live({ headers: { cookie } }),
+          filterNames(query, cookie, locale),
+        ]);
         if (orders.error) {
           throw orders.error;
         }
@@ -153,7 +145,6 @@ export const route = defineRoute("/(dashboard)/orders/")
           names,
           orders: orders.data,
           shown: query,
-          unmatched: unmatched.data,
         };
       })();
       return defer({ list });
@@ -263,7 +254,6 @@ function Orders({
     facets: OrderModel.facets;
     names: FilterNames;
     shown: OrdersQuery;
-    unmatched: withdrawalResult[];
   }>;
   query: OrdersQuery;
 }) {
@@ -293,12 +283,10 @@ function OrdersView({
   shown,
   stale,
   state,
-  unmatched,
 }: OrdersState & {
   names: FilterNames;
   shown: OrdersQuery;
   stale: boolean;
-  unmatched: withdrawalResult[];
 }) {
   const { data: facets = loaded } = useQuery(
     api.orders.facets.get.live({ query: facetsOf(shown) }),
@@ -319,12 +307,7 @@ function OrdersView({
   return (
     <div className="flex flex-col gap-4">
       <StepTabs facets={facets} state={state} />
-      {shown.shipping ? null : (
-        <>
-          <Stats items={statsOf(facets)} />
-          <UnmatchedWithdrawals loaded={unmatched} />
-        </>
-      )}
+      {shown.shipping ? null : <Stats items={statsOf(facets)} />}
       <OrdersToolbar
         facets={facets}
         names={names}

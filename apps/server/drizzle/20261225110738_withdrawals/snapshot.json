@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "327c9cf4-e856-472b-b3f0-6e07c4d429ac",
+  "id": "9ad9986b-6ba6-4328-adfb-8ed2240abaa6",
   "prevIds": [
     "5f7e15aa-bce0-465c-99dd-ea33c72c2752"
   ],
@@ -52,59 +52,18 @@
         "index",
         "public",
         "Withdrawal",
-        "Withdrawal_storeId_idx"
+        "Withdrawal_unhandled_idx"
       ],
       "writes": [
-        "s|idx|public.Withdrawal_storeId_idx",
-        "n|idx|public.Withdrawal_storeId_idx",
-        "e|idx|public.Withdrawal_storeId_idx",
-        "n|rel|public.Withdrawal_storeId_idx"
+        "s|idx|public.Withdrawal_unhandled_idx",
+        "n|idx|public.Withdrawal_unhandled_idx",
+        "e|idx|public.Withdrawal_unhandled_idx",
+        "n|rel|public.Withdrawal_unhandled_idx"
       ],
       "reads": [
         "n|tbl|public.Withdrawal",
         "n|sch|public",
-        "n|col|public.Withdrawal.storeId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "Withdrawal",
-        "Withdrawal_email_idx"
-      ],
-      "writes": [
-        "s|idx|public.Withdrawal_email_idx",
-        "n|idx|public.Withdrawal_email_idx",
-        "e|idx|public.Withdrawal_email_idx",
-        "n|rel|public.Withdrawal_email_idx"
-      ],
-      "reads": [
-        "n|tbl|public.Withdrawal",
-        "n|sch|public",
-        "n|col|public.Withdrawal.email"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "Withdrawal",
-        "Withdrawal_organizationId_receivedAt_idx"
-      ],
-      "writes": [
-        "s|idx|public.Withdrawal_organizationId_receivedAt_idx",
-        "n|idx|public.Withdrawal_organizationId_receivedAt_idx",
-        "e|idx|public.Withdrawal_organizationId_receivedAt_idx",
-        "n|rel|public.Withdrawal_organizationId_receivedAt_idx"
-      ],
-      "reads": [
-        "n|tbl|public.Withdrawal",
-        "n|sch|public",
-        "n|col|public.Withdrawal.organizationId",
-        "n|col|public.Withdrawal.receivedAt"
+        "n|col|public.Withdrawal.organizationId"
       ]
     },
     {
@@ -125,31 +84,6 @@
         "n|tbl|public.Withdrawal",
         "n|sch|public",
         "n|col|public.Withdrawal.receivedAt"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "Withdrawal"
-      ],
-      "writes": [
-        "s|fk|public.Withdrawal.Withdrawal_storeId_fkey",
-        "n|fk|public.Withdrawal.Withdrawal_storeId_fkey",
-        "e|fk|public.Withdrawal.Withdrawal_storeId_fkey",
-        "n|con|public.Withdrawal.Withdrawal_storeId_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.Withdrawal",
-        "n|sch|public",
-        "n|tbl|public.Store",
-        "n|sch|public",
-        "n|col|public.Withdrawal.storeId",
-        "n|col|public.Withdrawal.organizationId",
-        "n|col|public.Store.id",
-        "n|col|public.Store.organizationId",
-        "e|uniqueness|public.Store.id.organizationId"
       ]
     },
     {
@@ -243,40 +177,8 @@
       "row": {
         "schema": "public",
         "table": "Withdrawal",
-        "name": "storeId",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "Withdrawal",
         "name": "orderId",
         "type": "uuid",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "Withdrawal",
-        "name": "orderNumber",
-        "type": "integer",
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
@@ -427,55 +329,7 @@
       "row": {
         "schema": "public",
         "table": "Withdrawal",
-        "name": "Withdrawal_storeId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "storeId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "Withdrawal",
-        "name": "Withdrawal_email_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "email",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "Withdrawal",
-        "name": "Withdrawal_organizationId_receivedAt_idx",
+        "name": "Withdrawal_unhandled_idx",
         "nameExplicit": true,
         "columns": [
           {
@@ -484,17 +338,10 @@
             "asc": true,
             "nullsFirst": false,
             "opclass": null
-          },
-          {
-            "value": "receivedAt",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
           }
         ],
         "isUnique": false,
-        "where": null,
+        "where": "\"handledAt\" is null",
         "with": "",
         "method": "btree",
         "concurrently": false,
@@ -523,28 +370,6 @@
         "method": "btree",
         "concurrently": false,
         "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "Withdrawal",
-        "name": "Withdrawal_storeId_fkey",
-        "nameExplicit": true,
-        "columns": [
-          "storeId",
-          "organizationId"
-        ],
-        "schemaTo": "public",
-        "tableTo": "Store",
-        "columnsTo": [
-          "id",
-          "organizationId"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "RESTRICT",
-        "entityType": "fks"
       }
     },
     {

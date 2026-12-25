@@ -13,7 +13,6 @@ export const LIMITS = {
   "chat:platform": { max: 1000, period: "24 hours" },
   "withdrawal:ip": { max: 10, period: "1 hour" },
   "withdrawal:email": { max: 5, period: "24 hours" },
-  "withdrawal:store": { max: 1000, period: "24 hours" },
   "image-url:organization": { max: 1000, period: "1 hour" },
 } as const;
 

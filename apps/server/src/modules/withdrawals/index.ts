@@ -7,7 +7,7 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX, uuidGuard } from "../shared";
+import { uuidGuard } from "../shared";
 import { storePlugin } from "../stores/plugin";
 import * as WithdrawalModel from "./model";
 import { withdrawalService } from "./service";
@@ -31,7 +31,7 @@ export const withdrawalRouter = new Elysia({
       response: { 201: WithdrawalModel.declared },
       detail: {
         description:
-          "Public, no sign-in: a customer withdraws from a purchase. The answer is the same whether the order exists or not, and a receipt goes to the email. Sending the same withdrawal again records nothing more and answers with its first date. Too many emails never refuse a withdrawal, they only hold its receipt; too many withdrawals from one network address do (429).",
+          "Public, no sign-in: a customer withdraws from a purchase. It is recorded on the paid order of the store with this number and this email, whatever its age, and a receipt goes to the email; with no such order, nothing is recorded (422). Sending the same withdrawal again records nothing more and answers with its first date. Too many emails only hold the receipt; too many tries from one network address are refused (429).",
       },
     },
     async ({ body, query, request, server, set, shop }) => {
@@ -50,23 +50,6 @@ export const withdrawalRouter = new Elysia({
       });
     },
   )
-  .get(
-    "/withdrawals",
-    {
-      member: true,
-      query: WithdrawalModel.unmatchedQuery,
-      response: {
-        200: t.Array(WithdrawalModel.withdrawalResult, { maxItems: TAKE_MAX }),
-      },
-      mcp: {
-        name: "list_unmatched_withdrawals",
-        description:
-          'List the withdrawals that match no paid order, oldest first: the customer mistyped the order number or the email, or never ordered. Find the order with list_orders { q: "<number, email or name>" }, then mark the withdrawal as handled with update_withdrawal once it is dealt with. The withdrawals that match an order are on that order: list_orders { withdrawal: "OPEN" }.',
-      },
-    },
-    async ({ organizationId, query }) =>
-      await withdrawalService.unmatched({ ...query, organizationId }),
-  )
   .patch(
     "/withdrawals/:id",
     {
@@ -83,7 +66,6 @@ export const withdrawalRouter = new Elysia({
     async ({ body, invalidate, organizationId, params }) => {
       invalidate("/orders");
       invalidate("/orders/facets");
-      invalidate("/withdrawals");
       return await withdrawalService.update({
         ...body,
         ...params,

@@ -46,7 +46,7 @@ import { missingToSell } from "../seller/helpers/queries";
 import type { uuidGuard } from "../shared";
 import { countryRefusal, shippedPricing } from "../stores/helpers/shipping";
 import { mayReceive } from "../withdrawals/helpers/limit";
-import { toRefund, unmatchedCount } from "../withdrawals/helpers/queries";
+import { toRefund } from "../withdrawals/helpers/queries";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
@@ -741,7 +741,7 @@ export const orderService = {
       const receipts = await withTenant(organizationId, dueReceipts, SNAPSHOT);
       for (const receipt of receipts) {
         // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-        if (await mayReceive(receipt)) {
+        if (await mayReceive(receipt.email)) {
           await notifyWithdrawn(organizationId, receipt.id);
         }
       }
@@ -1116,7 +1116,6 @@ export const orderService = {
               toShip: counted(paidAnd("PREPARED")),
               inTransit: counted(paidAnd("SHIPPED")),
               withdrawals: counted(toRefund),
-              unmatchedWithdrawals: unmatchedCount,
             })
             .from(orderTable)
             .leftJoin(progress, eq(progress.orderId, orderTable.id))

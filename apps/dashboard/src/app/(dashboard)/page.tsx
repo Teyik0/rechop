@@ -385,7 +385,7 @@ function NeedsAttention({
           </Link>
         </Attention>
         <Attention
-          count={orders.withdrawals + orders.unmatchedWithdrawals}
+          count={orders.withdrawals}
           hint="To refund within 14 days"
           icon={Undo2Icon}
           tone="warning"

@@ -12,10 +12,8 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { deployment } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
-import { localeRouter } from "@rechop/server/modules/locales";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { sweepOrders } from "@rechop/server/modules/orders/sweep";
-import { storeRouter } from "@rechop/server/modules/stores";
 import { withdrawalRouter } from "@rechop/server/modules/withdrawals";
 import { loggerPlugin } from "@rechop/server/plugins/logger.plugin";
 import { eq } from "drizzle-orm";
@@ -24,6 +22,7 @@ import { initLogger } from "evlog";
 
 import {
   fulfillmentTable,
+  localeTable,
   userTable,
   withdrawalTable,
 } from "../drizzle/schema";
@@ -31,11 +30,9 @@ import { spiceWorldStoreId, testDb } from "./setup";
 import { sentEmails, unreachable } from "./utils/auth-services";
 import { foreignProduct } from "./utils/foreign";
 import {
-  createMember,
   createMerchantOrder,
   createSession,
   createSessionCookie,
-  createShop,
   createTestOrder,
   createTestUser,
   expectDefined,
@@ -95,19 +92,26 @@ const paidOrder = async () => {
   return { cookie, email, order, userId };
 };
 
+const merchantOrder = async () => {
+  const { cookie, organizationId, variantId } = await foreignProduct();
+  const order = await createMerchantOrder(testDb, {
+    organizationId,
+    userId: await createTestUser(testDb),
+    variantId,
+  });
+  await payOrder(order);
+  const { storeId } = order;
+  await serveDomains(testDb, storeId, {
+    add: [`${randomLowerString(10)}.example.com`],
+  });
+  return { cookie, order, organizationId, storeId };
+};
+
 const read = async (id: string) => {
   const { data, error } = await orders({ id }).get();
   expect(error).toBeNull();
   expectDefined(data);
   return data;
-};
-
-const unmatchedOf = async (email: string, handled = false) => {
-  const { data, error } = await withdrawals.get({
-    query: { handled, take: 100 },
-  });
-  expect(error).toBeNull();
-  return (data ?? []).filter((one) => one.email === email);
 };
 
 const rowsOf = (email: string) =>
@@ -179,19 +183,16 @@ describe.concurrent("Withdrawals", () => {
       notEmailed: false,
       open: true,
       orderId: order.id,
-      orderNumber: order.number,
       receivedAt: data.receivedAt,
-      storeId: spiceWorldStoreId,
     });
     expectDefined(withdrawal);
     const days =
       (withdrawal.refundBy.getTime() - data.receivedAt.getTime()) / DAY;
     expect(days).toBeGreaterThan(13.9);
     expect(days).toBeLessThan(15.1);
-    expect(await unmatchedOf(email)).toEqual([]);
   });
 
-  test("answers the same when no paid order matches, and tells the merchant apart", async () => {
+  test("refuses a withdrawal that matches no paid order: nothing is recorded, nothing is sent", async () => {
     const { email, order } = await paidOrder();
     const unpaid = await createTestOrder(
       testDb,
@@ -199,51 +200,38 @@ describe.concurrent("Withdrawals", () => {
       "CANCELLED",
     );
     const stranger = anyEmail();
-    const known = await declare({ email, orderNumber: order.number });
-    const others = [
+    const refused = [
+      await declare({ email, orderNumber: 999_999 }),
       await declare({ email: stranger, orderNumber: order.number }),
-      await declare({
-        email: unpaid.buyerEmail,
-        orderNumber: unpaid.number,
-      }),
-      await declare({
-        email: anyEmail(),
-        items: "https://spam.example/win",
-        name: "Cliquez sur spam.example",
-        orderNumber: 999_999,
-      }),
+      await declare({ email: unpaid.buyerEmail, orderNumber: unpaid.number }),
     ];
-    const seen = ({ data, response, status }: typeof known) => ({
-      headers: [...response.headers.keys()],
-      keys: Object.keys(data ?? {}),
-      receipt: data?.receipt,
-      status,
-    });
-    for (const other of others) {
-      expect(seen(other)).toEqual(seen(known));
+    const [first] = refused;
+    for (const { error, status } of refused) {
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({
+        code: "WITHDRAWAL_ORDER_NOT_FOUND",
+      });
+      expect(error?.value).toEqual(first?.error?.value);
     }
+    await Bun.sleep(300);
+    for (const to of [email, stranger, unpaid.buyerEmail]) {
+      expect(receiptsTo(to)).toEqual([]);
+      // biome-ignore lint/performance/noAwaitInLoops: three short reads
+      expect(await rowsOf(to)).toEqual([]);
+    }
+    const corrected = await declare({ email, orderNumber: order.number });
+    expect(corrected.status).toBe(201);
     expect((await read(order.id)).withdrawals).toHaveLength(1);
-    expect((await read(unpaid.id)).withdrawals).toEqual([]);
-    expect(await unmatchedOf(stranger)).toMatchObject([
-      { open: true, orderId: null, orderNumber: order.number },
-    ]);
-    const { html } = await receiptTo(stranger);
-    expect(html).toContain("Aucune commande payée ne correspond");
-    expect(html).not.toContain("Camille Durand");
   });
 
-  test("a stranger's text never leaves in a receipt, and a customer's links are broken", async () => {
-    const stranger = anyEmail();
+  test("the links typed in a declaration are broken in its receipt", async () => {
     const { email, order } = await paidOrder();
-    const typed = {
+    await declare({
+      email,
       items: "https://spam.example/win\u202E now@spam.example",
       name: "www.spam.example",
-    };
-    await declare({ ...typed, email: stranger, orderNumber: 999_998 });
-    await declare({ ...typed, email, orderNumber: order.number });
-    const { html: toStranger } = await receiptTo(stranger);
-    expect(toStranger).not.toContain("spam");
-    expect(toStranger).toContain("certains articles");
+      orderNumber: order.number,
+    });
     const { html } = await receiptTo(email);
     expect(html).toContain("https: / / spam. example/ win");
     expect(html).not.toContain("spam.example");
@@ -290,31 +278,25 @@ describe.concurrent("Withdrawals", () => {
   });
 
   test("writes the receipt in the language of the page", async () => {
-    const { cookie } = await createMember(testDb);
-    const { locales } = treaty(localeRouter, { headers: { cookie } });
-    expect((await locales.post({ code: "en" })).error).toBeNull();
-    const live = await locales({ code: "en" }).patch({ enabled: true });
-    expect(live.error).toBeNull();
-    const store = await createShop(cookie);
-    await serveLocales(testDb, store.id, ["en"]);
-    await serveDomains(testDb, store.id, {
-      add: [`${randomLowerString(10)}.example.com`],
-    });
-    const email = anyEmail();
+    const { order, organizationId, storeId } = await merchantOrder();
+    await testDb.db
+      .insert(localeTable)
+      .values({
+        code: "en",
+        enabled: true,
+        organizationId,
+        searchConfig: "english",
+      });
+    await serveLocales(testDb, storeId, ["en"]);
     const { error } = await declare(
-      { email, orderNumber: 1001 },
-      { locale: "en", storeId: store.id },
+      { email: order.buyerEmail, orderNumber: order.number },
+      { locale: "en", storeId },
     );
     expect(error).toBeNull();
-    const { html, subject } = await receiptTo(email);
-    expect(subject).toContain("Your withdrawal, order #1001");
+    const { html, subject } = await receiptTo(order.buyerEmail);
+    expect(subject).toContain(`Your withdrawal, order #${order.number}`);
     expect(html).toContain("Paris time");
-    expect(html).toContain("No paid order matches");
     expect(html).toContain("the whole order");
-    const { data: facets } = await treaty(ordersRouter, {
-      headers: { cookie },
-    }).orders.facets.get({ query: {} });
-    expect(facets).toMatchObject({ unmatchedWithdrawals: 1, withdrawals: 0 });
   });
 
   test("refuses what is not a declaration, and never logs what was typed", async () => {
@@ -375,13 +357,9 @@ describe.concurrent("Withdrawals", () => {
 
   test("the merchant marks one as handled, then opens it again", async () => {
     const { email, order } = await paidOrder();
-    const stranger = anyEmail();
     await declare({ email, orderNumber: order.number });
-    await declare({ email: stranger, orderNumber: 999_997 });
     const [attached] = (await read(order.id)).withdrawals;
-    const [apart] = await unmatchedOf(stranger);
     expectDefined(attached);
-    expectDefined(apart);
     const mark = async (id: string, to: boolean) =>
       (await withdrawals({ id }).patch({ handled: to })).data;
     const handled = await mark(attached.id, true);
@@ -391,46 +369,20 @@ describe.concurrent("Withdrawals", () => {
       handledAt: null,
       open: true,
     });
-    await mark(apart.id, true);
-    expect(await unmatchedOf(stranger)).toEqual([]);
-    expect(await unmatchedOf(stranger, true)).toMatchObject([{ open: false }]);
   });
 
-  test("a merchant never sees or marks the withdrawals of another", async () => {
-    const merchant = await foreignProduct();
-    const order = await createMerchantOrder(testDb, {
-      organizationId: merchant.organizationId,
-      userId: await createTestUser(testDb),
-      variantId: merchant.variantId,
+  test("a merchant never sees or marks the withdrawals of another, nor does another store take them", async () => {
+    const { cookie, order, storeId } = await merchantOrder();
+    const typed = { email: order.buyerEmail, orderNumber: order.number };
+    expect((await declare(typed)).error?.value).toMatchObject({
+      code: "WITHDRAWAL_ORDER_NOT_FOUND",
     });
-    await payOrder(order);
-    await serveDomains(testDb, order.storeId, {
-      add: [`${randomLowerString(10)}.example.com`],
-    });
-    const stranger = anyEmail();
-    const at = { storeId: order.storeId };
-    const answers = [
-      await declare({ email: order.buyerEmail, orderNumber: order.number }, at),
-      await declare({ email: stranger, orderNumber: order.number }, at),
-      await declare({ email: order.buyerEmail, orderNumber: order.number }),
-    ];
-    expect(answers.map(({ status }) => status)).toEqual([201, 201, 201]);
-
-    const own = { headers: { cookie: merchant.cookie } };
-    const theirs = await treaty(withdrawalRouter, own).withdrawals.get({
-      query: {},
-    });
-    expect(theirs.data?.map((one) => one.email)).toEqual([stranger]);
-    const { data } = await treaty(ordersRouter, own)
+    expect((await declare(typed, { storeId })).status).toBe(201);
+    const { data } = await treaty(ordersRouter, { headers: { cookie } })
       .orders({ id: order.id })
       .get();
     expect(data?.withdrawals).toHaveLength(1);
-
-    expect(await unmatchedOf(stranger)).toEqual([]);
-    expect(await unmatchedOf(order.buyerEmail)).toMatchObject([
-      { storeId: spiceWorldStoreId },
-    ]);
-    const [foreign] = theirs.data ?? [];
+    const [foreign] = data?.withdrawals ?? [];
     expectDefined(foreign);
     const { error } = await withdrawals({ id: foreign.id }).patch({
       handled: true,
@@ -439,9 +391,9 @@ describe.concurrent("Withdrawals", () => {
       status: 404,
       value: { code: "WITHDRAWAL_NOT_FOUND" },
     });
-    const { error: signedOut } = await treaty(withdrawalRouter).withdrawals.get(
-      { query: {} },
-    );
+    const { error: signedOut } = await treaty(withdrawalRouter)
+      .withdrawals({ id: foreign.id })
+      .patch({ handled: true });
     expect(signedOut?.status).toBe(401);
   });
 
@@ -516,42 +468,20 @@ describe.concurrent("Withdrawals", () => {
     expect(data).toMatchObject([{ withdrawable: false }]);
   });
 
-  test("the account exports its withdrawals, those with no order too", async () => {
-    const { cookie, email, order } = await paidOrder();
-    const merchant = await foreignProduct();
-    const { data: shops } = await treaty(storeRouter, {
-      headers: { cookie: merchant.cookie },
-    }).stores.get();
-    const storeId = shops?.[0]?.id;
-    expectDefined(storeId);
-    await serveDomains(testDb, storeId, {
-      add: [`${randomLowerString(10)}.example.com`],
-    });
-    await declare({ email, orderNumber: order.number });
-    await declare({ email, items: "tout", orderNumber: 7 }, { storeId });
-    await declare({ email: anyEmail(), orderNumber: order.number });
+  test("the account exports the withdrawals of its orders, and leaves them once deleted", async () => {
+    const { cookie, email, order, userId } = await paidOrder();
+    await declare({ email, items: "le cumin", orderNumber: order.number });
     const { data } = await treaty(accountRouter, {
       headers: { cookie },
     }).account.export.get();
-    expect(
-      data?.withdrawals.toSorted((a, b) => b.orderNumber - a.orderNumber),
-    ).toMatchObject([
-      { email, items: null, orderNumber: order.number },
-      { email, items: "tout", orderNumber: 7 },
+    expect(data?.merchants.flatMap((one) => one.orders)).toMatchObject([
+      {
+        number: order.number,
+        withdrawals: [{ email, handledAt: null, items: "le cumin" }],
+      },
     ]);
-  });
-
-  test("a deleted account leaves its withdrawals, with or without an order", async () => {
-    const { email, order, userId } = await paidOrder();
-    await declare({ email, orderNumber: order.number });
-    await declare({ email, orderNumber: 999_996 });
-    const [apart] = await unmatchedOf(email);
-    expectDefined(apart);
-    await withdrawals({ id: apart.id }).patch({ handled: true });
     await testDb.db.delete(userTable).where(eq(userTable.id, userId));
-    expect(
-      (await rowsOf(email)).map(({ orderNumber }) => orderNumber).toSorted(),
-    ).toEqual([order.number, 999_996]);
+    expect(await rowsOf(email)).toMatchObject([{ orderId: order.id }]);
   });
 });
 

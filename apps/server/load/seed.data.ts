@@ -1074,7 +1074,6 @@ const readStoreId = async (tx: Tx) => {
 const WITHDRAWN_EVERY = 40;
 
 function withdrawalsOf(
-  storeId: string,
   placed: {
     items: (typeof orderItemTable.$inferInsert)[];
     order: typeof orderTable.$inferInsert & { createdAt: Date };
@@ -1082,7 +1081,7 @@ function withdrawalsOf(
 ): (typeof withdrawalTable.$inferInsert)[] {
   const received = (order: { createdAt: Date }) =>
     new Date(Math.min(order.createdAt.getTime() + 5 * DAY, NOW - DAY / 4));
-  const sent = placed
+  return placed
     .filter(({ order }) => order.paidAt)
     .filter((_, index) => index % WITHDRAWN_EVERY === 0)
     .map(({ items, order }, index) => {
@@ -1090,9 +1089,7 @@ function withdrawalsOf(
       const late = NOW - receivedAt.getTime() > 20 * DAY;
       return {
         id: nextId(),
-        storeId,
         orderId: order.id,
-        orderNumber: order.number,
         name: order.buyerName,
         email: order.buyerEmail,
         items: index % 3 === 0 ? (items[0]?.productName ?? null) : null,
@@ -1102,20 +1099,6 @@ function withdrawalsOf(
         handledAt: late ? new Date(receivedAt.getTime() + 6 * DAY) : null,
       };
     });
-  const [last] = sent.slice(-1);
-  return last
-    ? [
-        ...sent,
-        {
-          ...last,
-          id: nextId(),
-          orderId: null,
-          orderNumber: last.orderNumber + placed.length,
-          items: null,
-          handledAt: null,
-        },
-      ]
-    : [];
 }
 
 async function seedOrders(
@@ -1271,7 +1254,7 @@ async function seedOrders(
       .insert(orderItemInventoryTable)
       .values(chunk.flatMap(({ stock }) => stock));
   });
-  await insertAll(withdrawalsOf(storeId, numbered), (chunk) =>
+  await insertAll(withdrawalsOf(numbered), (chunk) =>
     tx.insert(withdrawalTable).values(chunk),
   );
   if (numbered.length) {

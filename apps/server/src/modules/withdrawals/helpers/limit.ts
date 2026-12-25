@@ -23,15 +23,5 @@ export async function limitSender(ip: string | null | undefined) {
   return over ? new WithdrawalLimitReached() : undefined;
 }
 
-export async function mayReceive({
-  email,
-  storeId,
-}: {
-  email: string;
-  storeId: string;
-}) {
-  const over =
-    (await overLimit("withdrawal:email", digest(email))) ??
-    (await overLimit("withdrawal:store", storeId));
-  return !over;
-}
+export const mayReceive = async (email: string) =>
+  !(await overLimit("withdrawal:email", digest(email)));

@@ -1,7 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
@@ -126,8 +126,13 @@ export async function notifyWithdrawn(
       organizationId,
       async (tx) => {
         const [withdrawal] = await tx
-          .select()
+          .select({
+            ...getTableColumns(withdrawalTable),
+            orderNumber: orderTable.number,
+            storeId: orderTable.storeId,
+          })
           .from(withdrawalTable)
+          .innerJoin(orderTable, eq(orderTable.id, withdrawalTable.orderId))
           .where(and(own, unsent));
         const from = withdrawal && (await senderOf(tx, withdrawal.storeId));
         return from && { from, withdrawal };

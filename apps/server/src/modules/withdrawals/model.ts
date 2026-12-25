@@ -2,7 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { BUYER_DATA } from "../mcp/constants";
 import { MAX_ORDER_NUMBER } from "../orders/constants";
-import { skip, t, take, uuid } from "../shared";
+import { t, uuid } from "../shared";
 import {
   MAX_WITHDRAWAL_ITEMS,
   MAX_WITHDRAWAL_NAME,
@@ -18,7 +18,8 @@ export const declareBody = t.ObjectClosed({
   email: t.String({
     format: "email",
     maxLength: 254,
-    description: "Where the receipt is sent.",
+    description:
+      "The one of the order, or of the account that placed it. The receipt is sent there.",
   }),
   items: t.Optional(
     t.String({
@@ -32,12 +33,11 @@ export type declareBody = UnwrapSchema<typeof declareBody>;
 
 export const declared = t.ObjectClosed({
   receivedAt: t.Date({
-    description:
-      "When the withdrawal was received. The answer never says whether an order matches: the receipt, sent to the email, does.",
+    description: "When the withdrawal was received.",
   }),
   receipt: t.UnionEnum(["SENDING", "SENT_BEFORE", "HELD"], {
     description:
-      "SENDING: the receipt leaves now. SENT_BEFORE: this same withdrawal was already received, on that date, and its receipt sent. HELD: recorded, but too many receipts went to this email or left this store today, so none leaves now.",
+      "SENDING: the receipt leaves now. SENT_BEFORE: this same withdrawal was already received, on that date, and its receipt sent. HELD: recorded, but too many receipts went to this email today, so none leaves now.",
   }),
 });
 
@@ -46,12 +46,7 @@ export type declared = UnwrapSchema<typeof declared>;
 export const withdrawalResult = t.ObjectClosed(
   {
     id: uuid,
-    storeId: uuid,
-    orderId: t.Nullable(uuid, {
-      description:
-        "The paid order whose number and email are those declared; null when none matches: the customer mistyped one, or never ordered.",
-    }),
-    orderNumber: t.Integer({ description: "The number the customer typed." }),
+    orderId: uuid,
     name: t.String(),
     email: t.String(),
     items: t.Nullable(
@@ -74,7 +69,7 @@ export const withdrawalResult = t.ObjectClosed(
     }),
     notEmailed: t.Boolean({
       description:
-        "true when the receipt of the withdrawal is not sent yet, a minute after it was received. With an order, send it with send_order_emails; without one, write to the customer.",
+        "true when the receipt of the withdrawal is not sent yet, a minute after it was received: send it with send_order_emails.",
     }),
   },
   {
@@ -84,15 +79,6 @@ export const withdrawalResult = t.ObjectClosed(
   },
 );
 export type withdrawalResult = UnwrapSchema<typeof withdrawalResult>;
-
-export const unmatchedQuery = t.ObjectClosed({
-  skip,
-  take: take(25),
-  handled: t.Optional(
-    t.Boolean({ description: "true for the handled ones; to handle if not." }),
-  ),
-});
-export type unmatchedQuery = UnwrapSchema<typeof unmatchedQuery>;
 
 export const updateBody = t.ObjectClosed({ handled: t.Boolean() });
 export type updateBody = UnwrapSchema<typeof updateBody>;

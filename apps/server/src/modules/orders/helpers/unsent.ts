@@ -50,7 +50,6 @@ const unsentReceipts = (tx: Tx, unsent: SQL | undefined) =>
     .select({
       id: withdrawalTable.id,
       email: withdrawalTable.email,
-      storeId: withdrawalTable.storeId,
     })
     .from(withdrawalTable)
     .where(unsent)

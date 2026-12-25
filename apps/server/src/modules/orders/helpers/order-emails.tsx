@@ -140,10 +140,9 @@ export async function sendWithdrawn(
     items,
     locale,
     name,
-    orderId,
     orderNumber,
     receivedAt,
-  }: typeof withdrawalTable.$inferSelect,
+  }: typeof withdrawalTable.$inferSelect & { orderNumber: number },
   from: Sender,
 ) {
   const brand = brandOf({ locale }, from);
@@ -153,10 +152,10 @@ export async function sendWithdrawn(
       <WithdrawalReceived
         brand={brand}
         email={email}
+        items={items}
+        name={name}
         order={orderNumber}
         receivedAt={receivedAt}
-        someItems={items !== null}
-        typed={orderId ? { items, name } : null}
       />
     ),
   });
