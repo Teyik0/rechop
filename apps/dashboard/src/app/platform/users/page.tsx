@@ -3,7 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 
 import { useQueryState } from "../../../components/filters";
-import { RowsSkeleton } from "../../../components/skeletons";
+import { TableSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
 import { PlatformPage } from "../components/platform-page";
 import { UsersTable } from "./components/users-table";
@@ -28,7 +28,7 @@ export const route = defineRoute("/platform/users/")
   .page(({ query, users }) => (
     <PlatformPage section="Users">
       <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-      <Await fallback={<RowsSkeleton />} resolve={users}>
+      <Await fallback={<TableSkeleton />} resolve={users}>
         {(all) => <Users query={query} users={all} />}
       </Await>
     </PlatformPage>

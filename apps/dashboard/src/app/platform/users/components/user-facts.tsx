@@ -41,14 +41,14 @@ export function UserHeader({
   );
 }
 
-const lastSeen = ({
-  lastLoginMethod,
-  user: { lastSeenAt },
-}: PlatformModel.userSheet) => {
-  if (lastSeenAt) {
-    return formatAgo(lastSeenAt);
+const neverSignedIn = ({ emailVerified, lastSeenAt }: PlatformModel.user) =>
+  !(emailVerified || lastSeenAt);
+
+const lastSeen = (user: PlatformModel.user) => {
+  if (user.lastSeenAt) {
+    return formatAgo(user.lastSeenAt);
   }
-  return lastLoginMethod ? "Signed out" : "Never";
+  return neverSignedIn(user) ? "Never" : "No open session";
 };
 
 export function SignIn({ sheet }: { sheet: PlatformModel.userSheet }) {
@@ -61,11 +61,11 @@ export function SignIn({ sheet }: { sheet: PlatformModel.userSheet }) {
         </Fact>
         <Fact term="Two-factor">{user.twoFactorEnabled ? "On" : "Off"}</Fact>
         <Fact term="Last method">
-          {lastLoginMethod
+          {lastLoginMethod && !neverSignedIn(user)
             ? (LOGIN_METHODS[lastLoginMethod] ?? lastLoginMethod)
             : "None yet"}
         </Fact>
-        <Fact term="Last seen">{lastSeen(sheet)}</Fact>
+        <Fact term="Last seen">{lastSeen(user)}</Fact>
         <Fact term="Joined">
           {formatDate(user.createdAt)}
           {fromDashboard ? " from the dashboard" : ""}
@@ -102,9 +102,7 @@ export function Organizations({
         </ul>
       ) : (
         <p className="text-muted-foreground px-4 py-3.5 text-sm">
-          {admin
-            ? "Rechop team, no organization needed."
-            : "Signed up, never opened a store."}
+          {admin ? "Rechop team, no organization needed." : "No organization."}
         </p>
       )}
     </Panel>

@@ -10,9 +10,11 @@ const QUIET = "bg-secondary text-secondary-foreground";
 const withoutStore = ({ admin, organizations }: PlatformModel.user) =>
   !admin && organizations.length === 0;
 const withoutTwoFactor = ({
+  admin,
   organizations,
   twoFactorEnabled,
-}: PlatformModel.user) => organizations.length > 0 && !twoFactorEnabled;
+}: PlatformModel.user) =>
+  (admin || organizations.length > 0) && !twoFactorEnabled;
 
 export const USER_STATES: State[] = [
   {
@@ -27,7 +29,7 @@ export const USER_STATES: State[] = [
     matches: ({ emailVerified }) => !emailVerified,
   },
   {
-    label: "No Store Yet",
+    label: "No Store",
     className: "bg-primary/15 text-foreground",
     matches: withoutStore,
   },

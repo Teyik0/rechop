@@ -224,18 +224,12 @@ describe.concurrent("where an account signed up", () => {
   test("creates no account from an emailed code or link", async () => {
     const email = newEmail();
     const browser = browserOn(dashboard);
-    await Promise.all([
-      browser.post("/sign-in/magic-link", { email, callbackURL: "/" }),
-      browser.post("/email-otp/send-verification-otp", {
-        email,
-        type: "sign-in",
-      }),
-    ]);
-    const refused = await browser.post("/sign-in/email-otp", {
+    await browser.post("/email-otp/send-verification-otp", {
       email,
-      otp: "000000",
+      type: "sign-in",
     });
-    expect(refused.status).toBe(400);
+    expect(lastEmailTo(email)).toBeUndefined();
+    await browser.post("/sign-in/magic-link", { email, callbackURL: "/" });
     const link = lastEmailTo(email)?.html.match(MAGIC_LINK)?.groups?.link;
     expectDefined(link);
     const opened = await browser.send(link.replaceAll("&amp;", "&"));
