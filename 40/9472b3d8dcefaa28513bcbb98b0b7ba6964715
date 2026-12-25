@@ -1,0 +1,96 @@
+apps/dashboard/src/app/platform/components/merchants-toolbar.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 10,12,67-68,70,72-73
+apps/server/tests/platform-users.test.ts
+  s_fc6c88ad3ac7f7::t_0da9db338a88ff 25,81,198,200-203,239-242
+  s_fc6c88ad3ac7f7::t_117bc544333fe3 194-195,199,207
+  s_fc6c88ad3ac7f7::t_61e13af5727aa7 1-24,26-80,82-193,196-197,204-206,208-238,243-382
+apps/dashboard/src/app/platform/users/components/user-facts.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 1-112
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_fc6c88ad3ac7f7::t_9de967bf66d492 26
+apps/server/drizzle/20261225111514_user_from_dashboard/migration.sql
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 1
+apps/dashboard/src/app/platform/users/components/users-table.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 1-120
+apps/dashboard/src/app/(dashboard)/settings/team/components/members-card.tsx
+  s_fc6c88ad3ac7f7::t_9de967bf66d492 31
+apps/server/src/modules/platform/service.ts
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 7,9,35,37,50-59
+apps/dashboard/src/app/(dashboard)/orders/components/parcel-body.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 10
+apps/dashboard/src/app/platform/[id]/page.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 29
+apps/dashboard/src/app/platform/components/merchant-facts.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 3,8,10,63-67,70-76,78
+  s_fc6c88ad3ac7f7::t_9de967bf66d492 14-20
+apps/server/drizzle/schema.ts
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 1605
+apps/server/src/plugins/auth.plugin.tsx
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 119-121,341-357,487-493,735-737,739
+apps/dashboard/src/app/platform/page.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 38
+apps/server/src/modules/platform/helpers/users.ts
+  s_fc6c88ad3ac7f7::t_117bc544333fe3 3,18
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 1-2,4-17,19-64
+apps/dashboard/src/app/platform/layout.tsx
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 3,32
+apps/server/tests/platform.test.ts
+  s_fc6c88ad3ac7f7::t_61e13af5727aa7 126-127,132-133,135
+apps/server/src/modules/platform/model.ts
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 3,57-61,68-98
+  s_fc6c88ad3ac7f7::t_1aba91362942de 99
+apps/server/tests/utils/auth-services.ts
+  s_fc6c88ad3ac7f7::t_61e13af5727aa7 24-41,86-88
+  s_fc6c88ad3ac7f7::t_27d2127f7c1627 42-73,91
+  s_fc6c88ad3ac7f7::t_a941235c562827 89
+apps/server/src/modules/platform/errors.ts
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 9-12
+apps/dashboard/src/app/(dashboard)/settings/team/constants.ts
+  s_fc6c88ad3ac7f7::t_52f6336f3cac79 20-22
+apps/server/drizzle/20261225111514_user_from_dashboard/snapshot.json
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 1-47
+apps/server/src/modules/platform/index.ts
+  s_fc6c88ad3ac7f7::t_536f84d5abd109 36-54
+apps/dashboard/src/app/platform/components/filter-button.tsx
+  s_fc6c88ad3ac7f7::t_20df57bb67d6b3 1-27
+apps/dashboard/src/app/platform/components/platform-page.tsx
+  s_fc6c88ad3ac7f7::t_28a120ce2a6c22 10-14,17-18,21-22,29-44,48,55-67
+apps/dashboard/src/app/platform/users/[id]/page.tsx
+  s_fc6c88ad3ac7f7::t_5ced235628e3e4 1-33
+apps/dashboard/src/app/platform/users/components/user-state.tsx
+  s_fc6c88ad3ac7f7::t_7d6d640b1c5f4c 1-9
+apps/dashboard/src/app/platform/users/constants.ts
+  s_fc6c88ad3ac7f7::t_260639e43e60f8 1-61
+apps/dashboard/src/app/platform/users/page.tsx
+  s_fc6c88ad3ac7f7::t_8611774845b417 1-55
+apps/dashboard/src/lib/search.ts
+  s_fc6c88ad3ac7f7::t_a63896b2aa12e7 1-2
+AGENTS.md
+  s_68676ce3ecee00::t_df91a1506bdb47 42-43
+apps/dashboard/src/app/platform/users/components/users-toolbar.tsx
+  s_68676ce3ecee00::t_afbd43aaa28fd3 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "409472b3d8dcefaa28513bcbb98b0b7ba6964715",
+  "prompts": {},
+  "sessions": {
+    "s_68676ce3ecee00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db00e708-94f1-4381-a0fb-f7d30b460bae",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_fc6c88ad3ac7f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "624e512f-fc05-4137-ab4d-7887983f9939",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
