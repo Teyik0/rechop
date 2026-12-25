@@ -10,6 +10,7 @@ import { useState, useTransition } from "react";
 import { AuthHeading } from "../../../components/auth-heading";
 import { Logo } from "../../../components/logo";
 import { authClient } from "../../../lib/api";
+import { isPlatformAdmin } from "../../../lib/platform";
 import { navigateTo } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(login)/select-organization/")
@@ -19,9 +20,13 @@ export const route = defineRoute("/(login)/select-organization/")
   })
   .requestLoader(async ({ headers, query }) => {
     const fetchOptions = { headers: { cookie: headers.get("cookie") ?? "" } };
-    const { data: organizations } = await authClient.organization.list({
-      fetchOptions,
-    });
+    const [{ data: session }, { data: organizations }] = await Promise.all([
+      authClient.getSession({
+        query: { disableCookieCache: true },
+        fetchOptions,
+      }),
+      authClient.organization.list({ fetchOptions }),
+    ]);
     return {
       view: {
         oauth: Boolean(query.client_id),
@@ -29,6 +34,7 @@ export const route = defineRoute("/(login)/select-organization/")
           id,
           name,
         })),
+        platform: session ? isPlatformAdmin(session.user) : false,
       },
     };
   })
@@ -37,21 +43,33 @@ export const route = defineRoute("/(login)/select-organization/")
     <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
       {(state) =>
         state.organizations.length ? (
-          <SelectOrganization {...state} />
+          <SelectOrganization
+            oauth={state.oauth}
+            organizations={state.organizations}
+          />
         ) : (
-          <NoOrganization />
+          <NoOrganization platform={state.platform} />
         )
       }
     </Await>
   ));
 
-function NoOrganization() {
+function NoOrganization({ platform }: { platform: boolean }) {
   return (
     <>
-      <AuthHeading title="No access">
+      <AuthHeading title={platform ? "No organization" : "No access"}>
         This account is not a member of any organization.
       </AuthHeading>
-      <Button nativeButton={false} render={<Link to="/welcome" />}>
+      {platform ? (
+        <Button nativeButton={false} render={<Link to="/platform" />}>
+          Open Platform
+        </Button>
+      ) : null}
+      <Button
+        nativeButton={false}
+        render={<Link to="/welcome" />}
+        variant={platform ? "outline" : "default"}
+      >
         Open Your Store
       </Button>
       <Button
