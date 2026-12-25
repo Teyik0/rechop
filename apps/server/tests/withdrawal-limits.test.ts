@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PROXY_SECRET_HEADER, SHOPPER_IP_HEADER } from "@rechop/server/client";
+import { and, eq, isNotNull } from "drizzle-orm";
 
+import { withdrawalTable } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import { sentEmails } from "./utils/auth-services";
 
@@ -98,6 +100,33 @@ describe.concurrent("Withdrawal limits", () => {
       ...Array.from({ length: 3 }, () => "HELD" as const),
       ...Array.from({ length: 5 }, () => "SENDING" as const),
     ]);
+  });
+
+  test("withdrawals dated at the same millisecond never pass the limit of their email", async () => {
+    const typed = await paidOrder();
+    const { email } = typed;
+    const names = Array.from({ length: 6 }, (_, index) => `Camille ${index}`);
+    const declareAll = async () => {
+      const answers = await Promise.all(
+        names.map((name) => declareFrom(anyIp(), { ...typed, name })),
+      );
+      return answers.map(({ data }) => data?.receipt);
+    };
+    await declareAll();
+    const ofEmail = eq(withdrawalTable.email, email);
+    await waitFor(async () =>
+      expect(
+        await testDb.db.$count(
+          withdrawalTable,
+          and(ofEmail, isNotNull(withdrawalTable.receiptEmailAt)),
+        ),
+      ).toBe(5),
+    );
+    await testDb.db
+      .update(withdrawalTable)
+      .set({ receivedAt: new Date(), receiptEmailAt: null })
+      .where(ofEmail);
+    expect(await declareAll()).toEqual(names.map(() => "HELD"));
   });
 
   test("one address of the network makes 10 tries an hour, refused ones included", async () => {

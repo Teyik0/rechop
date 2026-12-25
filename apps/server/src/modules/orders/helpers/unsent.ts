@@ -8,6 +8,7 @@ import {
   exists,
   isNotNull,
   isNull,
+  lte,
   ne,
   not,
   or,
@@ -67,7 +68,8 @@ export const receiptHeld = sql<boolean>`(${new QueryBuilder()
     and(
       eq(earlier.email, withdrawalTable.email),
       sql`${earlier.receivedAt} > ${withdrawalTable.receivedAt} - interval '24 hours'`,
-      sql`(${earlier.receivedAt}, ${earlier.id}) < (${withdrawalTable.receivedAt}, ${withdrawalTable.id})`,
+      lte(earlier.receivedAt, withdrawalTable.receivedAt),
+      ne(earlier.id, withdrawalTable.id),
     ),
   )}) >= ${MAX_RECEIPTS_A_DAY}`;
 
