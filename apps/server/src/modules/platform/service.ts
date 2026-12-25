@@ -1,11 +1,22 @@
+import { PLATFORM } from "@rechop/emails/src/_components/brand";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { env } from "@rechop/server/lib/env";
 import { usedOf } from "@rechop/server/lib/rate-limit";
 import { isLiveKey } from "@rechop/server/lib/stripe-key";
+import { log } from "evlog";
 
+import { sendInvitation } from "../organizations/helpers/invitation-email";
+import { pendingInvitations } from "../organizations/helpers/invitations";
 import { teamMembers } from "../organizations/helpers/members";
 import { MerchantNotFound, UserNotFound } from "./errors";
 import { merchantStores, readMerchants } from "./helpers/merchants";
+import { tellOwners } from "./helpers/team-notice";
+import {
+  cancelInvitation,
+  changeRole,
+  invite,
+  removeMember,
+} from "./helpers/teams";
 import { tellTwoFactorReset } from "./helpers/two-factor-notice";
 import {
   block,
@@ -13,7 +24,13 @@ import {
   signOutEverywhere,
   unblock,
 } from "./helpers/user-access";
-import { onlyOwnerOf, readUsers } from "./helpers/users";
+import {
+  invitationsTo,
+  joinableBy,
+  ownedBy,
+  readUsers,
+  rechopEmails,
+} from "./helpers/users";
 import type * as PlatformModel from "./model";
 
 export const platformService = {
@@ -29,11 +46,15 @@ export const platformService = {
     if (!found) {
       return new MerchantNotFound();
     }
-    const [stores, members, assistant] = await Promise.all([
-      withTenant(id, merchantStores, SNAPSHOT),
-      teamMembers(id),
-      usedOf("chat:organization", id),
-    ]);
+    const [stores, members, admins, invitations, assistant] = await Promise.all(
+      [
+        withTenant(id, merchantStores, SNAPSHOT),
+        teamMembers(id),
+        rechopEmails(),
+        pendingInvitations(id),
+        usedOf("chat:organization", id),
+      ],
+    );
     const mode = isLiveKey(env.STRIPE_SECRET_KEY) ? "" : "test/";
     return {
       merchant: found.merchant,
@@ -46,8 +67,13 @@ export const platformService = {
           email,
           role,
           twoFactorEnabled: member.twoFactorEnabled,
+          admin: admins.has(email),
         }),
       ),
+      invitations: invitations.map((invitation) => ({
+        ...invitation,
+        admin: admins.has(invitation.email),
+      })),
       assistant,
       stripeUrl:
         found.stripeAccountId &&
@@ -61,13 +87,16 @@ export const platformService = {
   },
 
   async user(id: string) {
-    const [[found], organizations] = await Promise.all([
-      readUsers(id),
-      onlyOwnerOf(id),
+    const [found] = await readUsers(id);
+    if (!found) {
+      return new UserNotFound();
+    }
+    const [owned, invitations, joinable] = await Promise.all([
+      ownedBy(id),
+      invitationsTo(found.user.email),
+      joinableBy(found.user),
     ]);
-    return found
-      ? { ...found, onlyOwnerOf: organizations }
-      : new UserNotFound();
+    return { ...found, ...owned, invitations, joinable };
   },
 
   async signOut(action: Parameters<typeof signOutEverywhere>[0]) {
@@ -90,5 +119,42 @@ export const platformService = {
   async unblock(action: Parameters<typeof unblock>[0]) {
     const user = await unblock(action);
     return user instanceof Error ? user : { id: user.id };
+  },
+
+  async invite(action: Parameters<typeof invite>[0]) {
+    const invitation = await invite(action);
+    if (invitation instanceof Error) {
+      return invitation;
+    }
+    const [failure, ownersEmailed] = await Promise.all([
+      sendInvitation({ ...invitation, inviter: PLATFORM }),
+      tellOwners("invited", invitation),
+    ]);
+    if (failure) {
+      log.error({
+        action: "invitation_not_sent",
+        invitationId: invitation.id,
+        error: failure.message,
+      });
+    }
+    return { id: invitation.id, emailed: !failure, ownersEmailed };
+  },
+
+  async cancelInvitation(action: Parameters<typeof cancelInvitation>[0]) {
+    return await cancelInvitation(action);
+  },
+
+  async changeRole(action: Parameters<typeof changeRole>[0]) {
+    const member = await changeRole(action);
+    return member instanceof Error
+      ? member
+      : { ownersEmailed: await tellOwners("role", member) };
+  },
+
+  async removeMember(action: Parameters<typeof removeMember>[0]) {
+    const member = await removeMember(action);
+    return member instanceof Error
+      ? member
+      : { ownersEmailed: await tellOwners("removed", member) };
   },
 };

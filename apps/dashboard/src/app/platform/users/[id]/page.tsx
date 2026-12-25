@@ -4,7 +4,8 @@ import { t } from "elysia";
 import { api } from "../../../../lib/api";
 import { PlatformPage } from "../../components/platform-page";
 import { UserActions } from "../components/user-actions";
-import { Organizations, SignIn, UserHeader } from "../components/user-facts";
+import { SignIn, UserHeader } from "../components/user-facts";
+import { Organizations } from "../components/user-organizations";
 
 export const route = defineRoute("/platform/users/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
@@ -28,7 +29,7 @@ export const route = defineRoute("/platform/users/$id/")
       <UserHeader blockReason={sheet.blockReason} user={sheet.user} />
       <div className="grid items-start gap-5 @3xl/main:grid-cols-2">
         <SignIn sheet={sheet} />
-        <Organizations user={sheet.user} />
+        <Organizations sheet={sheet} />
       </div>
       <UserActions sheet={sheet} />
     </PlatformPage>

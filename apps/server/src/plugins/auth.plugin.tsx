@@ -13,7 +13,6 @@ import ChangeEmailVerification, {
 import DeleteAccount, {
   deleteAccountSubject,
 } from "@rechop/emails/src/delete-account";
-import Invitation from "@rechop/emails/src/invitation";
 import MagicLink, { magicLinkSubject } from "@rechop/emails/src/magic-link";
 import OneTimeCode, {
   oneTimeCodeSubject,
@@ -89,9 +88,9 @@ import {
   SIGN_UPS_PER_WINDOW,
   WITHOUT_TWO_FACTOR,
 } from "../modules/organizations/constants";
+import { sendInvitation } from "../modules/organizations/helpers/invitation-email";
 import {
   dropExpiredInvitation,
-  invitationLink,
   opensInvitation,
 } from "../modules/organizations/helpers/invitations";
 import {
@@ -120,7 +119,6 @@ const publicLink = async (url: string, request?: Request) => {
 const dashboardOrigin = new URL(env.DASHBOARD_URL).origin;
 const calledFromDashboard = async (request?: Request) =>
   (await publicOrigin(request)) === dashboardOrigin;
-const platform = sender(PLATFORM);
 
 export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>
@@ -178,10 +176,14 @@ const checkTeamCall = (
 };
 
 const checkAcceptance = async (
-  { email }: Pick<UserRow, "email">,
+  user: Pick<UserRow, "email" | "role">,
   { invitationId, proof }: TeamBody,
 ) => {
-  if (!(await opensInvitation(String(invitationId), email, String(proof)))) {
+  if (
+    !(await opensInvitation(String(invitationId), user.email, String(proof), {
+      byOwnerOnly: hasAdminRole(user),
+    }))
+  ) {
     throw new APIError("BAD_REQUEST", {
       code: "INVITATION_NOT_FOUND",
       message: "Open the link of the invitation email to join.",
@@ -621,20 +623,12 @@ export const auth = betterAuth({
           inviter,
           organization: { name },
         }) => {
-          const { error } = await resend.emails.send({
-            from: platform,
-            to: [email],
-            subject: `${inviter.name} vous invite à rejoindre ${name} sur Rechop`,
-            react: (
-              <Invitation
-                email={email}
-                expiresInDays={INVITATION_DAYS}
-                inviter={inviter.name}
-                link={invitationLink(id, email)}
-                organization={name}
-                owner={role === "owner"}
-              />
-            ),
+          const error = await sendInvitation({
+            email,
+            id,
+            inviter: inviter.name,
+            organization: name,
+            role,
           });
           if (error) {
             throw new APIError("FAILED_DEPENDENCY", {

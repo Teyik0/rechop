@@ -1,4 +1,5 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
+import { PLATFORM } from "@rechop/emails/src/_components/brand";
 import { catchConstraints, db, storeHandleFree } from "@rechop/server/lib/db";
 import { setTenant } from "@rechop/server/lib/db/tenant";
 import { API_KEY_PREFIX, auth } from "@rechop/server/plugins/auth.plugin";
@@ -27,7 +28,7 @@ import {
 } from "./errors";
 import type { Member, MemberRole } from "./helpers/api-keys";
 import { creatorId, grantedScopes, scopesOf } from "./helpers/api-keys";
-import { provesInvitation } from "./helpers/invitations";
+import { pendingInvitations, provesInvitation } from "./helpers/invitations";
 import { teamMembers } from "./helpers/members";
 import {
   addFirstLocale,
@@ -119,21 +120,6 @@ export const organizationService = {
   },
 
   async team({ organizationId, role, userId }: Member) {
-    const pendingInvitations = db
-      .select({
-        id: invitationTable.id,
-        email: invitationTable.email,
-        role: invitationTable.role,
-        expiresAt: invitationTable.expiresAt,
-      })
-      .from(invitationTable)
-      .where(
-        and(
-          eq(invitationTable.organizationId, organizationId),
-          eq(invitationTable.status, "pending"),
-        ),
-      )
-      .orderBy(desc(invitationTable.createdAt), desc(invitationTable.id));
     const keys = db
       .select({
         id: apikeyTable.id,
@@ -152,7 +138,7 @@ export const organizationService = {
       .orderBy(desc(apikeyTable.createdAt), desc(apikeyTable.id));
     const [people, pending, rows] = await Promise.all([
       teamMembers(organizationId),
-      role === "owner" ? pendingInvitations : [],
+      role === "owner" ? pendingInvitations(organizationId) : [],
       keys,
     ]);
     return {
@@ -177,6 +163,7 @@ export const organizationService = {
         role: invitationTable.role,
         organization: organizationTable.name,
         inviter: userTable.name,
+        fromPlatform: invitationTable.fromPlatform,
         expiresAt: invitationTable.expiresAt,
       })
       .from(invitationTable)
@@ -191,9 +178,16 @@ export const organizationService = {
     if (!(found && provesInvitation(id, found.email, proof))) {
       return new InvitationNotFound();
     }
-    const { email } = found;
-    const accounts = await db.$count(userTable, eq(userTable.email, email));
-    return { ...found, hasAccount: accounts > 0 };
+    const { fromPlatform, inviter, ...sent } = found;
+    const accounts = await db.$count(
+      userTable,
+      eq(userTable.email, sent.email),
+    );
+    return {
+      ...sent,
+      inviter: fromPlatform ? PLATFORM : inviter,
+      hasAccount: accounts > 0,
+    };
   },
 
   async createApiKey(

@@ -9,7 +9,9 @@ import { Panel } from "../../../../components/panel";
 import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatList } from "../../../../lib/format";
-import { ActionDialog } from "./action-dialog";
+import { ActionDialog } from "../../components/action-dialog";
+
+const EXAMPLE = "Lost phone, called back on the number we had";
 
 export function UserActions({ sheet }: { sheet: PlatformModel.userSheet }) {
   const { user } = sheet;
@@ -105,6 +107,7 @@ function ResetTwoFactor({ user }: Target) {
       <ActionDialog
         action="Reset 2FA"
         asksReason
+        destructive
         disabled={!user.twoFactorEnabled}
         onConfirm={async (body) => {
           const { data, error } = await api.platform
@@ -121,6 +124,7 @@ function ResetTwoFactor({ user }: Target) {
             );
           }
         }}
+        reasonExample={EXAMPLE}
         title={`Reset the 2FA of ${nameOf(user)}?`}
       >
         <span className="text-foreground font-medium">
@@ -149,6 +153,7 @@ function Block({
       <ActionDialog
         action="Block"
         asksReason
+        destructive
         onConfirm={async (body) => {
           const { error } = await api.platform
             .users({ id: user.id })
@@ -158,6 +163,7 @@ function Block({
           }
           toast.success(`${nameOf(user)} is blocked.`);
         }}
+        reasonExample={EXAMPLE}
         title={`Block ${nameOf(user)}?`}
       >
         {onlyOwnerOf.length ? (
@@ -177,7 +183,7 @@ function Block({
 }
 
 function Unblock({ user }: Target) {
-  const { refresh } = useRouter();
+  const { invalidatePrefetch, refresh } = useRouter();
   const [pending, startTransition] = useTransition();
   return (
     <Row
@@ -196,6 +202,7 @@ function Unblock({ user }: Target) {
               return;
             }
             toast.success(`${nameOf(user)} is unblocked.`);
+            invalidatePrefetch("/platform", "layout");
             await refresh();
           })
         }
