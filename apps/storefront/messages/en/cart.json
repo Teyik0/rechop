@@ -141,5 +141,5 @@
   "cart_error_country_not_shipped": "This shop does not ship to this country.",
   "cart_error_order_amount_too_small": "A card payment is at least 1.00. Add an item.",
   "cart_pickup_offered": "Or collect it for free: {places}. You choose at the next step.",
-  "cart_error_pickup_not_offered": "This place no longer offers pickup. Choose another one, or delivery."
+  "cart_error_pickup_not_offered": "This place no longer offers pickup."
 }

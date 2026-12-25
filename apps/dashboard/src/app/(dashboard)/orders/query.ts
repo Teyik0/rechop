@@ -53,8 +53,7 @@ export const listOf = (query: OrdersQuery) => {
       sortBy: "createdAt" as const,
       sortDir: shipping === "SHIPPED" ? ("desc" as const) : ("asc" as const),
     }),
-    delivery:
-      shipping === "PREPARED" ? (query.delivery ?? "HOME") : query.delivery,
+    delivery: shipping === "PREPARED" ? (query.delivery ?? "HOME") : undefined,
     locationId: locationOf(query),
     shipping: shipping && [shipping],
     status: shipping ? status : shownStatuses({ q, status }),

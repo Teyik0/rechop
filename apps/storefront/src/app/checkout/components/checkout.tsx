@@ -24,7 +24,6 @@ const NOT_CART = [
   "PAYMENTS_NOT_READY",
   "STORE_NOT_READY",
   "CHECKOUT_IN_PROGRESS",
-  "PICKUP_NOT_OFFERED",
 ];
 
 export function Checkout({
@@ -120,6 +119,10 @@ export function Checkout({
       );
     if (refused) {
       const code = codeOf(refused.value);
+      if (code === "PICKUP_NOT_OFFERED" && sent.delivery?.method === "PICKUP") {
+        collectAt(sent.delivery.locationId);
+        return code;
+      }
       if (code !== "ADDRESS_UNCONFIRMED") {
         setFailure({
           error: cartError(code),

@@ -62,6 +62,7 @@ export type CartLine = Omit<
 
 export interface ShippedPricing extends StorePricing {
   country?: StoreModel.country;
+  delivery?: "HOME";
   pickupLocationId?: string;
   rate: StoreModel.shippingRate | null;
 }

@@ -65,7 +65,7 @@ type Priced<Query> = Query extends CartQuery ? Omit<Query, "locale"> : never;
 export const destinationOf = (to: Priced<CartQuery>): Destination =>
   to.delivery === "PICKUP"
     ? { near: to.near, pickupLocationId: to.locationId }
-    : { country: to.country, near: to.near };
+    : { country: to.country, delivery: to.delivery, near: to.near };
 
 export interface Shopper {
   organizationId: string;
@@ -319,7 +319,7 @@ async function readDelivery(
     ...place,
     available: inStock(items, atLocation(read, stock, place.id)),
   }));
-  const shipsNowhere = !(pricing.rate || pricing.country);
+  const shipsNowhere = !(pricing.rate || pricing.country || pricing.delivery);
   const usual = shipsNowhere
     ? (pickups.find(({ available }) => available) ?? pickups[0])
     : undefined;
