@@ -27,7 +27,7 @@ interface Action {
   userId: string;
 }
 
-const lockManagedUser = async (tx: Tx, userId: string) => {
+export const lockManagedUser = async (tx: Tx, userId: string) => {
   await tx
     .select({ id: userTable.id })
     .from(userTable)
