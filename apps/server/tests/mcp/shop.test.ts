@@ -8,6 +8,7 @@ import { cartRouter } from "@rechop/server/modules/carts";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { ordersRouter } from "@rechop/server/modules/orders";
+import { platformRouter } from "@rechop/server/modules/platform";
 import { productsRouter } from "@rechop/server/modules/products";
 import { sellerRouter } from "@rechop/server/modules/seller";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -30,6 +31,7 @@ import {
   createSessionCookie,
   createTestVariant,
   delivery,
+  enableTwoFactor,
   expectDefined,
   LOCALE,
   mockStripe,
@@ -104,6 +106,12 @@ const registerClient = async (extra: string[] = []) => {
   return clientId;
 };
 
+let caller = 0;
+const newCallerAddress = () => {
+  caller += 1;
+  return `198.22.0.${caller}`;
+};
+
 const authorize = async (
   cookie: string,
   clientId: string,
@@ -127,7 +135,9 @@ const authorize = async (
     authorizeUrl.searchParams.set(key, value);
   }
   const redirect = await auth.handler(
-    new Request(authorizeUrl.href, { headers: { cookie } }),
+    new Request(authorizeUrl.href, {
+      headers: { cookie, "cf-connecting-ip": newCallerAddress() },
+    }),
   );
   const pageUrl = new URL(
     String(redirect.headers.get("location")),
@@ -140,7 +150,11 @@ const consent = (cookie: string, oauthQuery: string, resource: string) =>
   auth.handler(
     new Request(`${authIssuer(resource)}/oauth2/consent`, {
       method: "POST",
-      headers: { cookie, "content-type": "application/json" },
+      headers: {
+        cookie,
+        "content-type": "application/json",
+        "cf-connecting-ip": newCallerAddress(),
+      },
       body: JSON.stringify({ accept: true, oauth_query: oauthQuery }),
     }),
   );
@@ -159,6 +173,7 @@ const exchange = async (
       method: "POST",
       headers: {
         "content-type": "application/x-www-form-urlencoded",
+        "cf-connecting-ip": newCallerAddress(),
         ...headers,
       },
       body: new URLSearchParams({
@@ -210,6 +225,21 @@ const dpopProof = async (
     new TextEncoder().encode(signingInput),
   );
   return `${signingInput}.${base64url(signature)}`;
+};
+
+const connectAgent = async (
+  cookie: string,
+  scope: string,
+  resource: string,
+) => {
+  const clientId = await registerClient();
+  const { oauthQuery, verifier } = await authorize(cookie, clientId, {
+    scope,
+    resource,
+  });
+  const consented = await consent(cookie, oauthQuery, resource);
+  const { url } = (await consented.json()) as { url: string };
+  return await exchange(clientId, url, verifier, resource);
 };
 
 const connectCustomer = async (
@@ -768,21 +798,11 @@ describe.concurrent("shop MCP", () => {
       body: { organizationId },
       headers: { cookie: colleague.cookie },
     });
-    const connect = async (
-      scope: string,
-      resource: string,
-      cookie = colleague.cookie,
-    ) => {
-      const clientId = await registerClient();
-      const { oauthQuery, verifier } = await authorize(cookie, clientId, {
-        scope,
-        resource,
-      });
-      const consented = await consent(cookie, oauthQuery, resource);
-      const { url } = (await consented.json()) as { url: string };
-      return await exchange(clientId, url, verifier, resource);
-    };
-    const agent = await connect("mcp:read offline_access", mcpResourceUrl);
+    const agent = await connectAgent(
+      colleague.cookie,
+      "mcp:read offline_access",
+      mcpResourceUrl,
+    );
     const clientId = await registerClient();
     const { oauthQuery, verifier } = await authorize(
       colleague.cookie,
@@ -792,7 +812,11 @@ describe.concurrent("shop MCP", () => {
     const { url: unused } = (await (
       await consent(colleague.cookie, oauthQuery, mcpResourceUrl)
     ).json()) as { url: string };
-    await connect("shop:read offline_access", shopMcpResourceUrl);
+    await connectAgent(
+      colleague.cookie,
+      "shop:read offline_access",
+      shopMcpResourceUrl,
+    );
     const shopClientId = await registerClient();
     const shopCode = await authorize(colleague.cookie, shopClientId, {
       scope: "shop:read",
@@ -850,6 +874,80 @@ describe.concurrent("shop MCP", () => {
         shopMcpResourceUrl,
       ),
     ).toBeDefined();
+  });
+
+  test("an account signed out, reset or blocked by Rechop loses every agent, for good", async () => {
+    const admin = await createSession(testDb, "customer", {
+      role: "admin",
+      twoFactor: true,
+    });
+    const { platform } = treaty(platformRouter, {
+      headers: { cookie: admin.cookie },
+    });
+    const reason = { reason: "Stolen laptop" };
+    const cut = async (
+      act: (id: string) => PromiseLike<{ error: unknown }>,
+      restore: (id: string) => PromiseLike<unknown>,
+    ) => {
+      const { cookie, userId } = await createSession(testDb, "member");
+      const agents = await Promise.all(
+        (
+          [
+            ["mcp:read offline_access", mcpResourceUrl],
+            ["shop:read offline_access", shopMcpResourceUrl],
+          ] as const
+        ).map(async ([scope, resource]) => ({
+          resource,
+          token: await connectAgent(cookie, scope, resource),
+        })),
+      );
+      const answers = () =>
+        Promise.all(
+          agents.map(
+            async ({ resource, token }) =>
+              (await rpc(resource, token, "tools/list")).status,
+          ),
+        );
+      const pending = await registerClient();
+      const { oauthQuery, verifier } = await authorize(cookie, pending, {
+        scope: "shop:read",
+        resource: shopMcpResourceUrl,
+      });
+      const { url } = (await (
+        await consent(cookie, oauthQuery, shopMcpResourceUrl)
+      ).json()) as { url: string };
+      expect(await answers()).toEqual([200, 200]);
+
+      expect((await act(userId)).error).toBeNull();
+
+      expect(await answers()).toEqual([403, 403]);
+      expect(
+        await exchange(pending, url, verifier, shopMcpResourceUrl),
+      ).toBeUndefined();
+      await restore(userId);
+      expect(await answers()).toEqual([403, 403]);
+      expect(
+        await testDb.db.$count(
+          oauthRefreshTokenTable,
+          eq(oauthRefreshTokenTable.userId, userId),
+        ),
+      ).toBe(0);
+    };
+
+    await Promise.all([
+      cut(
+        (id) => platform.users({ id }).sessions.delete(),
+        () => Promise.resolve(),
+      ),
+      cut(
+        (id) => platform.users({ id })["two-factor"].delete(reason),
+        (id) => enableTwoFactor(testDb, id),
+      ),
+      cut(
+        (id) => platform.users({ id }).block.put(reason),
+        (id) => platform.users({ id }).block.delete(),
+      ),
+    ]);
   });
 
   test("asks a read-only agent to step up before changing the cart", async () => {

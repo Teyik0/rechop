@@ -43,11 +43,21 @@ const signInStillExists = (path: string, userId: string) => {
   return 1;
 };
 
+const isBlocked = (userId: string) =>
+  db.$count(
+    userTable,
+    and(eq(userTable.id, userId), eq(userTable.banned, true)),
+  );
+
 export const dropOutdatedSession = async (
   { id, userId }: { id: string; userId: string },
   path = "",
 ) => {
-  if (await signInStillExists(path, userId)) {
+  const [exists, blocked] = await Promise.all([
+    signInStillExists(path, userId),
+    isBlocked(userId),
+  ]);
+  if (exists && !blocked) {
     return false;
   }
   await db.delete(sessionTable).where(eq(sessionTable.id, id));

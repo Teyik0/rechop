@@ -42,6 +42,7 @@ The Rechop team's view of every merchant. A route opens to it only with the `pla
 - Its sales follow the same definition as `revenue`, so a merchant and Rechop read the same amounts.
 - `/platform/users` lists the members of a team, the Rechop team and the accounts that signed up from the dashboard, never a buyer: every other account answers 404, by id too. `readUsers` alone decides it, and reads only the account tables, which belong to no merchant, so it needs no SQL function.
 - `user.fromDashboard` says where an account signed up. The hook that creates it sets it once, true only when the front that sent the request is the dashboard (`calledFromDashboard`): an unknown origin counts as a buyer. Accounts older than the column keep false, never guessed.
+- What Rechop does to an account (`helpers/user-access.ts`) takes its row FOR UPDATE, then reads it through `readUsers`: a buyer answers 404, an account of the Rechop team is refused (`PLATFORM_ADMIN_PROTECTED`), oneself included, and each action is logged with its author and its reason. All but unblocking go through `closeEveryAccess`: the sessions, the consents and tokens of its agents, and the devices trusted to skip two-factor. The API keys stay: `isVerifiedMember` refuses them while their author is blocked or without two-factor. A session being opened meanwhile waits for that row, then `dropOutdatedSession` deletes it.
 
 ## Operations in a PATCH body
 

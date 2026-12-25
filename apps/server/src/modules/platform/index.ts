@@ -52,4 +52,58 @@ export const platformRouter = new Elysia({
       response: { 200: PlatformModel.userSheet },
     },
     async ({ params }) => await platformService.user(params.id),
+  )
+  .delete(
+    "/users/:id/sessions",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.idParams,
+      response: { 200: PlatformModel.changedUser },
+    },
+    async ({ params, user }) =>
+      await platformService.signOut({ userId: params.id, adminId: user.id }),
+  )
+  .delete(
+    "/users/:id/two-factor",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.idParams,
+      body: PlatformModel.reasonBody,
+      response: { 200: PlatformModel.twoFactorReset },
+    },
+    async ({ body, params, user }) =>
+      await platformService.resetTwoFactor({
+        ...body,
+        userId: params.id,
+        adminId: user.id,
+      }),
+  )
+  .put(
+    "/users/:id/block",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.idParams,
+      body: PlatformModel.reasonBody,
+      response: { 200: PlatformModel.changedUser },
+    },
+    async ({ body, params, user }) =>
+      await platformService.block({
+        ...body,
+        userId: params.id,
+        adminId: user.id,
+      }),
+  )
+  .delete(
+    "/users/:id/block",
+    {
+      platform: true,
+      detail: { hide: true },
+      params: PlatformModel.idParams,
+      response: { 200: PlatformModel.changedUser },
+    },
+    async ({ params, user }) =>
+      await platformService.unblock({ userId: params.id, adminId: user.id }),
   );

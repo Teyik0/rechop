@@ -245,7 +245,9 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
   }
 };
 
-const platformAdmin = admin();
+const platformAdmin = admin({
+  bannedUserMessage: "This account is blocked. Contact Rechop to unblock it.",
+});
 const CLOSED_ADMIN_PATHS = Object.values(platformAdmin.endpoints).map(
   ({ path }) => path,
 );
@@ -688,6 +690,8 @@ export const auth = betterAuth({
         en: locales.en,
         fr: {
           ...locales.fr,
+          BANNED_USER:
+            "Ce compte est bloqué. Contactez Rechop pour le débloquer.",
           INVALID_BACKUP_CODE: "Code de secours invalide.",
           INVALID_CODE: "Code invalide.",
           INVALID_OTP: "Code invalide.",
