@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "7285be5c-edfd-45a9-9f3a-f147b417eb05",
+  "prevIds": [
+    "b6073d1f-1d42-4fab-8d67-04c6c57c91b2",
+    "f55e831e-5c09-41bc-8617-1701977c3cdf"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invitation",
+        "fromPlatform"
+      ],
+      "writes": [
+        "s|col|public.invitation.fromPlatform",
+        "n|col|public.invitation.fromPlatform",
+        "e|col|public.invitation.fromPlatform"
+      ],
+      "reads": [
+        "n|tbl|public.invitation",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invitation",
+        "name": "fromPlatform",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

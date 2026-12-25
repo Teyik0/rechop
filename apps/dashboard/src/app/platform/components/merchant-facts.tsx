@@ -1,14 +1,9 @@
 import type * as PlatformModel from "@rechop/server/modules/platform/model";
 import { Badge } from "@rechop/ui/components/badge";
-import { Link } from "@teyik0/furin/link";
-import { ShieldCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ACCOUNT_STATUS } from "../../(dashboard)/settings/constants";
-import { roleLabel } from "../../(dashboard)/settings/team/constants";
 import { Panel } from "../../../components/panel";
-import { ROW_LINK } from "../../../components/row-link";
-import { UserAvatar } from "../../../components/user-avatar";
 import { formatAgo, formatCount, formatDate } from "../../../lib/format";
 
 export function Fact({
@@ -54,45 +49,6 @@ export function Payments({
     </Panel>
   );
 }
-
-export const Team = ({
-  members,
-}: Pick<PlatformModel.merchantSheet, "members">) => (
-  <Panel title="Team">
-    <ul className="divide-y">
-      {members.map(({ email, id, name, role, twoFactorEnabled, userId }) => (
-        <li
-          className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative flex items-center gap-3 px-4 py-2.5"
-          key={id}
-        >
-          <UserAvatar user={{ id, name, email, image: null }} />
-          <div className="grid min-w-0 flex-1 text-sm">
-            <Link
-              className={`truncate font-medium ${ROW_LINK}`}
-              params={{ id: userId }}
-              to="/platform/users/:id"
-            >
-              {name}
-            </Link>
-            <span className="text-muted-foreground truncate text-xs">
-              {roleLabel(role)} · {email}
-            </span>
-          </div>
-          {twoFactorEnabled ? (
-            <span className="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs">
-              <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
-              2FA on
-            </span>
-          ) : (
-            <span className="text-warning shrink-0 text-xs font-medium">
-              2FA off
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
-  </Panel>
-);
 
 export const AssistantToday = ({
   max,

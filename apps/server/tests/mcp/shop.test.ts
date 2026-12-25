@@ -969,6 +969,51 @@ describe.concurrent("shop MCP", () => {
     ]);
   });
 
+  test("a member removed by Rechop loses the agents of that organization only", async () => {
+    const [admin, owner, { cookie, userId }] = await Promise.all([
+      createSession(testDb, "customer", { role: "admin", twoFactor: true }),
+      createSession(testDb, "member", { organization: "own" }),
+      createSession(testDb, "customer", { twoFactor: true }),
+    ]);
+    const organizationId = String(owner.organizationId);
+    await auth.api.addMember({
+      body: { userId, organizationId, role: "member" },
+    });
+    await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: { cookie },
+    });
+    const agents = await Promise.all(
+      (
+        [
+          ["mcp:read offline_access", mcpResourceUrl],
+          ["shop:read offline_access", shopMcpResourceUrl],
+        ] as const
+      ).map(async ([scope, resource]) => ({
+        resource,
+        token: await connectAgent(cookie, scope, resource),
+      })),
+    );
+    const answers = () =>
+      Promise.all(
+        agents.map(
+          async ({ resource, token }) =>
+            (await rpc(resource, token, "tools/list")).status,
+        ),
+      );
+    expect(await answers()).toEqual([200, 200]);
+
+    const { error } = await treaty(platformRouter, {
+      headers: { cookie: admin.cookie },
+    })
+      .platform.merchants({ id: organizationId })
+      .members({ userId })
+      .delete({ reason: "Asked by the owner" });
+
+    expect(error).toBeNull();
+    expect(await answers()).toEqual([403, 200]);
+  });
+
   test("asks a read-only agent to step up before changing the cart", async () => {
     const { token } = await connectCustomer("shop:read");
     const variant = await createTestVariant(testDb);

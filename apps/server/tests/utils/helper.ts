@@ -25,6 +25,7 @@ import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 import type {
   apikeyTable,
   discountTable,
+  organizationTable,
   sessionTable,
   verificationTable,
 } from "../../drizzle/schema";
@@ -2114,6 +2115,7 @@ type Lockable =
   | typeof inventoryTable
   | typeof locationTable
   | typeof orderTable
+  | typeof organizationTable
   | typeof paymentAccountTable
   | typeof sessionTable
   | typeof stockPoolTable

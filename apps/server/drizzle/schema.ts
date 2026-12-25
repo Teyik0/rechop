@@ -2252,6 +2252,7 @@ export const invitationTable = pgTable(
     inviterId: text()
       .notNull()
       .references(() => userTable.id, { onDelete: "cascade" }),
+    fromPlatform: boolean().default(false).notNull(),
   },
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),
