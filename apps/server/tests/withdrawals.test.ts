@@ -14,7 +14,11 @@ import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { initLogger } from "evlog";
 
-import { userTable, withdrawalTable } from "../drizzle/schema";
+import {
+  fulfillmentTable,
+  userTable,
+  withdrawalTable,
+} from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import { sentEmails, unreachable } from "./utils/auth-services";
 import { foreignProduct } from "./utils/foreign";
@@ -437,6 +441,64 @@ describe.concurrent("Withdrawals", () => {
     expect(error).toBeNull();
     expect(data?.[0]).toMatchObject({ withdrawnAt: sent?.receivedAt });
     expect(data?.[0]).not.toHaveProperty("withdrawals");
+  });
+
+  test("an order can be withdrawn from until 14 days after its last parcel is delivered", async () => {
+    const { cookie, order } = await paidOrder();
+    const { orders: placed } = await shopperAt(
+      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
+    const withdrawable = async () => {
+      const { data, error } = await placed.get({ query: {} });
+      expect(error).toBeNull();
+      return data?.[0]?.withdrawable;
+    };
+    const { id } = order;
+    const [parcel] = (await read(id)).fulfillments;
+    expectDefined(parcel);
+    const { patch } = orders({ id }).fulfillments({ fulfillmentId: parcel.id });
+    expect(await withdrawable()).toBe(true);
+    await patch({ status: "PREPARED" });
+    await patch({ status: "SHIPPED", trackingNumber: "6A123" });
+    expect(await withdrawable()).toBe(true);
+    const { data: delivered } = await patch({ status: "DELIVERED" });
+    expect(delivered?.shipping).toBe("DELIVERED");
+    const deliveredDaysAgo = (days: number) =>
+      testDb.db
+        .update(fulfillmentTable)
+        .set({ deliveredAt: new Date(Date.now() - days * DAY) })
+        .where(eq(fulfillmentTable.id, parcel.id));
+    await deliveredDaysAgo(14);
+    expect(await withdrawable()).toBe(true);
+    await deliveredDaysAgo(17);
+    expect(await withdrawable()).toBe(false);
+    const other = Bun.randomUUIDv7();
+    await testDb.db.insert(fulfillmentTable).values({
+      id: other,
+      locationId: parcel.location.id,
+      orderId: id,
+      status: "CANCELLED",
+    });
+    expect(await withdrawable()).toBe(false);
+    const ofOther = eq(fulfillmentTable.id, other);
+    await testDb.db
+      .update(fulfillmentTable)
+      .set({ status: "SHIPPED" })
+      .where(ofOther);
+    expect(await withdrawable()).toBe(true);
+    await testDb.db.delete(fulfillmentTable).where(ofOther);
+  });
+
+  test("an order refunded can no longer be withdrawn from", async () => {
+    const { cookie, userId } = await createSession(testDb, "customer");
+    await createTestOrder(testDb, userId, "REFUNDED");
+    const { orders: placed } = await shopperAt(
+      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      spiceWorldStoreId,
+    );
+    const { data } = await placed.get({ query: {} });
+    expect(data).toMatchObject([{ withdrawable: false }]);
   });
 
   test("the account exports its withdrawals, those with no order too", async () => {

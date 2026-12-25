@@ -1,9 +1,10 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
+import { TAKE_MAX } from "@rechop/server/modules/shared";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 
-import { api } from "../../lib/api";
+import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import { m } from "../../paraglide/messages";
 import { Withdrawal } from "./components/withdrawal";
@@ -31,11 +32,25 @@ export const route = defineRoute("/withdrawal/")
         session: { status: session.error.status },
       });
     }
+    const orders = session.data
+      ? await api.stores({ storeId: store.data.id }).orders.get({
+          query: { take: TAKE_MAX },
+          headers: { cookie: headers.cookie ?? "", ...shopHeaders(site) },
+        })
+      : undefined;
+    if (orders?.error) {
+      log.warn("The orders to withdraw from could not be listed", {
+        orders: { status: orders.error.status },
+      });
+    }
     return {
       customer: {
         email: session.data?.user.email ?? "",
         name: session.data?.user.name ?? "",
       },
+      orders: (orders?.data ?? [])
+        .filter(({ withdrawable }) => withdrawable)
+        .map(({ createdAt, number }) => ({ createdAt, number })),
       storeId: store.data.id,
     };
   })
@@ -45,12 +60,13 @@ export const route = defineRoute("/withdrawal/")
       { name: "description", content: m.withdrawal_meta_description() },
     ],
   }))
-  .page(({ customer, query: { order }, storeId }) => (
+  .page(({ customer, orders, query: { order }, storeId }) => (
     <div className="px-gutter mx-auto max-w-3xl pt-40" data-header="ink">
       <Withdrawal
         customer={customer}
         key={order}
         order={order}
+        orders={orders}
         storeId={storeId}
       />
       <p className="text-mute mt-10 text-[13px]">

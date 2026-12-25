@@ -531,6 +531,10 @@ export const shopperOrder = t.ObjectClosed({
   withdrawnAt: t.Nullable(t.Date(), {
     description: "When the customer first withdrew from this order.",
   }),
+  withdrawable: t.Boolean({
+    description:
+      "true while the customer can withdraw: the order is paid, and a parcel is not delivered yet or the last one was at most 14 days ago, until Monday when the last day falls on a weekend.",
+  }),
   fulfillments: t.ArrayUnbounded(t.ObjectClosed(parcel), {
     description: PARCELS,
   }),

@@ -1,5 +1,5 @@
 import { db } from "@rechop/server/lib/db";
-import { lte, sql } from "drizzle-orm";
+import { and, eq, gt, lte, sql } from "drizzle-orm";
 
 import { rateLimitTable } from "../../drizzle/schema";
 
@@ -39,4 +39,18 @@ export async function overLimit(limit: keyof typeof LIMITS, id = "", uses = 1) {
       resetAt: rateLimitTable.resetAt,
     });
   return window && window.count > max ? { max, ...window } : undefined;
+}
+
+export async function usedOf(limit: keyof typeof LIMITS, id = "") {
+  const { max } = LIMITS[limit];
+  const [window] = await db
+    .select({ count: rateLimitTable.count })
+    .from(rateLimitTable)
+    .where(
+      and(
+        eq(rateLimitTable.key, `${limit}:${id}`),
+        gt(rateLimitTable.resetAt, sql`now()`),
+      ),
+    );
+  return { used: Math.min(window?.count ?? 0, max), max };
 }

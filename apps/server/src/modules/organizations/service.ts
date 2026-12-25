@@ -3,13 +3,12 @@ import { catchConstraints, db, storeHandleFree } from "@rechop/server/lib/db";
 import { setTenant } from "@rechop/server/lib/db/tenant";
 import { API_KEY_PREFIX, auth } from "@rechop/server/plugins/auth.plugin";
 import { generateRandomString } from "better-auth/crypto";
-import { and, asc, desc, eq, gt, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
   apikeyTable,
   invitationTable,
-  memberTable,
   organizationTable,
   userTable,
 } from "../../../drizzle/schema";
@@ -29,6 +28,7 @@ import {
 import type { Member, MemberRole } from "./helpers/api-keys";
 import { creatorId, grantedScopes, scopesOf } from "./helpers/api-keys";
 import { provesInvitation } from "./helpers/invitations";
+import { teamMembers } from "./helpers/members";
 import {
   addFirstLocale,
   addOrganization,
@@ -119,25 +119,6 @@ export const organizationService = {
   },
 
   async team({ organizationId, role, userId }: Member) {
-    const members = db
-      .select({
-        id: memberTable.id,
-        userId: userTable.id,
-        name: userTable.name,
-        email: userTable.email,
-        image: userTable.image,
-        role: memberTable.role,
-        twoFactorEnabled: userTable.twoFactorEnabled,
-        lastActiveAt: memberTable.lastActiveAt,
-      })
-      .from(memberTable)
-      .innerJoin(userTable, eq(userTable.id, memberTable.userId))
-      .where(eq(memberTable.organizationId, organizationId))
-      .orderBy(
-        asc(memberTable.role),
-        asc(memberTable.createdAt),
-        asc(memberTable.id),
-      );
     const pendingInvitations = db
       .select({
         id: invitationTable.id,
@@ -170,16 +151,13 @@ export const organizationService = {
       .where(eq(apikeyTable.referenceId, organizationId))
       .orderBy(desc(apikeyTable.createdAt), desc(apikeyTable.id));
     const [people, pending, rows] = await Promise.all([
-      members,
+      teamMembers(organizationId),
       role === "owner" ? pendingInvitations : [],
       keys,
     ]);
     return {
       me: { id: userId, role },
-      members: people.map((member) => ({
-        ...member,
-        twoFactorEnabled: member.twoFactorEnabled === true,
-      })),
+      members: people,
       invitations: pending,
       apiKeys: rows.map(
         ({ permissions, creatorId: id, creatorName, ...key }) => ({

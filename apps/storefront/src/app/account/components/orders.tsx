@@ -297,12 +297,12 @@ function OrderDetail({ order }: { order: shopperOrder }) {
 }
 
 function Withdraw({ order }: { order: shopperOrder }) {
-  return order.status === "PAID" || order.withdrawnAt ? (
+  return order.withdrawable || order.withdrawnAt ? (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
       {order.withdrawnAt ? (
         <p>{m.withdrawal_sent_on({ date: formatDate(order.withdrawnAt) })}</p>
       ) : null}
-      {order.status === "PAID" ? (
+      {order.withdrawable ? (
         <Link
           className={ghost}
           search={{ order: String(order.number) }}

@@ -1,3 +1,4 @@
+import type { shopperOrder } from "@rechop/server/modules/orders/model";
 import type { declared } from "@rechop/server/modules/withdrawals/model";
 import { declareBody } from "@rechop/server/modules/withdrawals/model";
 import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
@@ -8,11 +9,13 @@ import { useId, useMemo, useState } from "react";
 
 import { FormField, SubmitButton, useAppForm } from "../../../components/form";
 import { api } from "../../../lib/api";
-import { formatMoment } from "../../../lib/format";
+import { formatDate, formatMoment } from "../../../lib/format";
 import { field as input, ghost } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
+
+const OTHER = "other";
 
 const { email, items, name } = declareBody.properties;
 
@@ -36,18 +39,17 @@ interface Sent extends declared {
   orderNumber: number;
 }
 
+interface Prefilled {
+  customer: { email: string; name: string };
+  order?: string;
+  orders: Pick<shopperOrder, "createdAt" | "number">[];
+  storeId: string;
+}
+
 const title =
   "text-[clamp(36px,5vw,56px)] leading-none font-light tracking-[-0.03em]";
 
-export function Withdrawal({
-  customer,
-  order,
-  storeId,
-}: {
-  customer: { email: string; name: string };
-  order?: string;
-  storeId: string;
-}) {
+export function Withdrawal(prefilled: Prefilled) {
   const [sent, setSent] = useState<Sent>();
   return sent ? (
     <Done onAgain={() => setSent(undefined)} sent={sent} />
@@ -55,12 +57,7 @@ export function Withdrawal({
     <>
       <h1 className={title}>{m.withdrawal_title()}</h1>
       <p className="mt-8 max-w-[560px]">{m.withdrawal_intro()}</p>
-      <WithdrawalForm
-        customer={customer}
-        onSent={setSent}
-        order={order}
-        storeId={storeId}
-      />
+      <WithdrawalForm {...prefilled} onSent={setSent} />
     </>
   );
 }
@@ -69,17 +66,19 @@ function WithdrawalForm({
   customer,
   onSent,
   order,
+  orders,
   storeId,
-}: {
-  customer: { email: string; name: string };
-  onSent: (sent: Sent) => void;
-  order?: string;
-  storeId: string;
-}) {
+}: Prefilled & { onSent: (sent: Sent) => void }) {
+  const [typing, setTyping] = useState(
+    orders.length === 0 ||
+      (order !== undefined &&
+        orders.every(({ number }) => String(number) !== order)),
+  );
   const [failure, setFailure] = useState<string>();
   const locale = useLocale();
   const uiLocale = getLocale();
   const schema = useMemo(() => formSchema(uiLocale), [uiLocale]);
+  const orderId = useId();
   const itemsId = useId();
   const form = useAppForm({
     defaultValues: {
@@ -120,13 +119,56 @@ function WithdrawalForm({
         )}
       </form.AppField>
       <form.AppField name="orderNumber">
-        {(field) => (
-          <field.TextField
-            hint={m.withdrawal_order_hint()}
-            inputMode="numeric"
-            label={m.withdrawal_order()}
-          />
-        )}
+        {(field) => {
+          const { isTouched, isValid } = field.state.meta;
+          const invalid = !typing && isTouched && !isValid;
+          return (
+            <>
+              {orders.length ? (
+                <FormField
+                  errors={[{ message: m.withdrawal_pick_error() }]}
+                  htmlFor={orderId}
+                  invalid={invalid}
+                  label={m.withdrawal_pick()}
+                >
+                  <select
+                    aria-describedby={invalid ? `${orderId}-notes` : undefined}
+                    aria-invalid={invalid}
+                    className={`${input} aria-invalid:border-ember focus-visible:border-ink w-full outline-none`}
+                    id={orderId}
+                    name={typing ? undefined : field.name}
+                    onBlur={field.handleBlur}
+                    onChange={({ target: { value } }) => {
+                      setTyping(value === OTHER);
+                      field.handleChange(value === OTHER ? "" : value);
+                    }}
+                    value={typing ? OTHER : field.state.value}
+                  >
+                    <option disabled value="">
+                      {m.withdrawal_pick_empty()}
+                    </option>
+                    {orders.map(({ createdAt, number }) => (
+                      <option key={number} value={String(number)}>
+                        {m.withdrawal_pick_option({
+                          date: formatDate(createdAt),
+                          number,
+                        })}
+                      </option>
+                    ))}
+                    <option value={OTHER}>{m.withdrawal_pick_other()}</option>
+                  </select>
+                </FormField>
+              ) : null}
+              {typing ? (
+                <field.TextField
+                  hint={m.withdrawal_order_hint()}
+                  inputMode="numeric"
+                  label={m.withdrawal_order()}
+                />
+              ) : null}
+            </>
+          );
+        }}
       </form.AppField>
       <form.AppField name="email">
         {(field) => (

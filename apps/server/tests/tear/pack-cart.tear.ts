@@ -89,7 +89,7 @@ type App = Awaited<ReturnType<typeof openPacks>>;
 
 const placedOf = (
   app: App,
-  order: Omit<OrderModel.shopperOrder, "withdrawnAt">,
+  order: Omit<OrderModel.shopperOrder, "withdrawable" | "withdrawnAt">,
 ): Placed => ({
   id: order.id,
   storeId: order.storeId,

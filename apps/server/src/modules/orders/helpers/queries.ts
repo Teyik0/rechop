@@ -15,6 +15,7 @@ import { defaultLocale } from "../../locales/helpers/queries";
 import { coverOf } from "../../products/helpers/covers";
 import { likePattern } from "../../shared";
 import { COUNTRIES } from "../../stores/constants";
+import { isWithdrawable } from "../../withdrawals/helpers/deadline";
 import { shownWithdrawal, toRefund } from "../../withdrawals/helpers/queries";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
@@ -133,6 +134,7 @@ export const forShopper = ({
 }: OrderModel.orderResult): OrderModel.shopperOrder => ({
   ...order,
   withdrawnAt: withdrawal?.receivedAt ?? null,
+  withdrawable: isWithdrawable({ fulfillments, status: order.status }),
   fulfillments: fulfillments.map(
     ({ location, notEmailed: unsent, ...parcel }) => parcel,
   ),
