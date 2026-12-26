@@ -353,14 +353,16 @@ async function readDelivery(
 
 async function readScheme(
   tx: Tx,
-  { country, rate }: ShippedPricing,
+  { country, id, rate }: ShippedPricing,
   pickup: CartModel.cart["pickup"],
 ) {
   const seller = await currentSeller(tx);
   if (!seller) {
     return {};
   }
-  const scheme = taxSchemeOf(
+  const scheme = await taxSchemeOf(
+    tx,
+    id,
     seller,
     pickup
       ? { ...pickup.address, pickupId: pickup.id }

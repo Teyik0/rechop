@@ -130,5 +130,6 @@
   "cart_blocked_pickup_closed": "Le lieu de retrait est fermé pour les sept jours à venir.",
   "cart_checkout_secure": "Paiement sécurisé par Stripe.",
   "cart_perishable": "Produits périssables, sans droit de rétractation : {names}.",
+  "cart_error_shipping_vat": "Cette boutique ne peut pas encore livrer. Choisissez le retrait s’il est proposé, ou écrivez-lui.",
   "cart_error_pickup_vat": "Cette boutique ne peut pas encore vendre dans ce lieu de retrait. Choisissez-en un autre ou la livraison."
 }

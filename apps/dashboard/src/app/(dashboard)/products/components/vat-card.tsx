@@ -80,6 +80,12 @@ export function VatCard({
             that share with your accountant.
           </p>
         ) : null}
+        {value === null && contents?.collections.length ? (
+          <p className="text-muted-foreground text-xs">
+            A product of {formatList(contents.collections)} without a price
+            alone takes an average share too.
+          </p>
+        ) : null}
         {value === null && contents?.stocks.length ? (
           <p className="text-muted-foreground text-xs">
             Counts for nothing in the split, unless it costs more to choose:{" "}

@@ -448,6 +448,50 @@ describe.concurrent("VAT of an order", () => {
     expect(cart?.blockedBy).toContain("VAT");
   });
 
+  test("a store that sells the stock of a location overseas ships nothing, and still sells what is collected in France", async () => {
+    const shop = await openPickup();
+    const mill = await sell(2000, 1000);
+    const items = [{ variantId: mill.id, quantity: 1 }];
+    const address = {
+      line1: "1 rue de Paris",
+      postalCode: "97400",
+      city: "Saint-Denis",
+      country: "FR" as const,
+    };
+    const { error: moved } = await edit(shop.far.id, { address });
+    expect(moved).toBeNull();
+    const overseas = deliveryTo({ country: "FR", postalCode: "97400" });
+    const refused = [
+      await shop.customer.order({ items, delivery }),
+      await shop.customer.order({ items, delivery: overseas }),
+    ];
+    for (const { error } of refused) {
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "SHIPPING_VAT_NOT_COMPUTED" },
+      });
+    }
+    const { data: cart } = await shop.customer.cart.get({ query });
+    expect(cart).toMatchObject({ taxScheme: null, taxes: [] });
+    expect(cart?.blockedBy).toContain("VAT");
+    expect(await shop.collect(items)).toMatchObject({
+      taxScheme: "DOMESTIC",
+      taxAmount: 167,
+    });
+    const { error: back } = await edit(shop.far.id, {
+      address: { ...address, postalCode: "69002", city: "Lyon" },
+    });
+    expect(back).toBeNull();
+    const { data: shipped } = await shop.customer.order({
+      items,
+      delivery: overseas,
+    });
+    expect(shipped?.order).toMatchObject({
+      taxScheme: "EXPORT",
+      taxAmount: 0,
+    });
+  });
+
   test("a dish that spoils, collected at the time chosen, keeps its rate, its time and its mark", async () => {
     const shop = await openPickup();
     const dish = await sell(1000, 1100);

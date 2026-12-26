@@ -279,7 +279,7 @@ export function SellerCard({
                       description={
                         field.state.value === "EXEMPT"
                           ? "A small business charges no VAT until its sales pass a yearly limit, unless it asked to. Your invoices then say “TVA non applicable”. Not sure? Ask your accountant or your tax office."
-                          : "Your prices stay the ones customers pay: Rechop takes the French VAT out of them at checkout, at the rate of each product, and you declare it. Every product is at 20 % until you change it. Orders already placed do not change."
+                          : "Your prices stay the ones customers pay: Rechop takes the French VAT out of them at checkout, at the rate of each product, and you declare it. Every product is at 20 % until you change it. A store with a location outside mainland France cannot ship. Orders already placed do not change."
                       }
                       items={VAT_CHOICES}
                       label={label("Do you charge VAT?", "vat")}

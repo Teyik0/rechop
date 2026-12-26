@@ -1,7 +1,10 @@
+import type { Tx } from "@rechop/server/lib/db";
+
 import type * as LegalModel from "../../legal/model";
+import { sellingAddresses } from "../../locations/helpers/queries";
 import type { taxRate } from "../../products/model";
 import { FRENCH_VAT, VAT_AREA } from "../constants";
-import { PickupVatNotComputed } from "../errors";
+import { PickupVatNotComputed, ShippingVatNotComputed } from "../errors";
 import type * as OrderModel from "../model";
 import { allocate } from "./bundles";
 
@@ -21,7 +24,7 @@ interface Collected {
 
 export type Place = Shipped | Collected;
 
-const inVatArea = ({ country, postalCode = "" }: Place) => {
+const inVatArea = ({ country, postalCode = "" }: Omit<Place, "pickupId">) => {
   const code =
     country === "GB"
       ? postalCode.trim().toUpperCase()
@@ -29,27 +32,29 @@ const inVatArea = ({ country, postalCode = "" }: Place) => {
   return VAT_AREA.get(country)?.test(code) ?? false;
 };
 
-export function taxSchemeOf(
-  seller: VatPayer,
-  place: Shipped,
-): OrderModel.taxScheme;
-export function taxSchemeOf(
-  seller: VatPayer,
-  place: Shipped | Collected,
-): OrderModel.taxScheme | PickupVatNotComputed;
-export function taxSchemeOf(
+const paysFrenchVat = (place: Omit<Place, "pickupId">) =>
+  FRENCH_VAT.includes(place.country) && inVatArea(place);
+
+export async function taxSchemeOf(
+  tx: Pick<Tx, "select">,
+  storeId: string,
   { vatExempt }: VatPayer,
-  place: Shipped | Collected,
-) {
+  place: Place,
+): Promise<
+  OrderModel.taxScheme | PickupVatNotComputed | ShippingVatNotComputed
+> {
   if (vatExempt) {
     return "FRANCHISE";
   }
-  if (place.pickupId === undefined) {
-    return inVatArea(place) ? "DOMESTIC" : "EXPORT";
+  if (place.pickupId !== undefined) {
+    return paysFrenchVat(place)
+      ? "DOMESTIC"
+      : new PickupVatNotComputed(place.pickupId);
   }
-  return FRENCH_VAT.includes(place.country) && inVatArea(place)
-    ? "DOMESTIC"
-    : new PickupVatNotComputed(place.pickupId);
+  if (!(await sellingAddresses(tx, storeId)).every(paysFrenchVat)) {
+    return new ShippingVatNotComputed();
+  }
+  return inVatArea(place) ? "DOMESTIC" : "EXPORT";
 }
 
 interface Taxed {

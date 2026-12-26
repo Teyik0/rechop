@@ -143,5 +143,6 @@
   "cart_blocked_pickup_closed": "The pickup location is closed for the next seven days.",
   "cart_checkout_secure": "Secure payment by Stripe.",
   "cart_perishable": "Perishable, with no right of withdrawal: {names}.",
+  "cart_error_shipping_vat": "This shop cannot deliver yet. Choose pickup if it is offered, or write to it.",
   "cart_error_pickup_vat": "This shop cannot sell at this pickup place yet. Choose another one, or delivery."
 }

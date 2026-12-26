@@ -445,6 +445,20 @@ describe.concurrent("Payment account", () => {
         where: { id: charged.data.order.id },
       }),
     ).toMatchObject(withVat);
+
+    await testDb.db.insert(sellerTable).values({
+      ...business,
+      id: Bun.randomUUIDv7(),
+      organizationId,
+      version: 3,
+      vatExempt: false,
+      vatNumber: `FR44${business.siren}`,
+      address: { ...business.address, postalCode: "97400" },
+    });
+    expect((await order()).error).toMatchObject({
+      status: 409,
+      value: { code: "STORE_NOT_READY", missing: ["SELLER"] },
+    });
   });
 
   test.serial(

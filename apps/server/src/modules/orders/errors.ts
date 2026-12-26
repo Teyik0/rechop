@@ -59,6 +59,14 @@ export class PickupVatNotComputed extends unresolved(
   }
 }
 
+export class ShippingVatNotComputed extends HTTPError.id(
+  "SHIPPING_VAT_NOT_COMPUTED",
+  "Conflict",
+) {
+  override readonly detail =
+    "Rechop computes the VAT of goods that leave mainland France or Monaco only: this store, whose merchant charges VAT, sells the stock of a location elsewhere, so it cannot ship until that location is taken out of it.";
+}
+
 export class PickupNotMovable extends HTTPError.id(
   "PICKUP_NOT_MOVABLE",
   "Conflict",

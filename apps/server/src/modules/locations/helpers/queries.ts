@@ -10,6 +10,7 @@ import {
   organizationTable,
   stockPoolLocationTable,
   stockPoolTable,
+  storeTable,
 } from "../../../../drizzle/schema";
 import { LocationUnknown } from "../errors";
 
@@ -124,6 +125,25 @@ export const poolLocations = async (
       asc(stockPoolLocationTable.locationId),
     );
   return rows.map(({ id }) => id);
+};
+
+export const sellingAddresses = async (
+  tx: Pick<Tx, "select">,
+  storeId: string,
+) => {
+  const rows = await tx
+    .select({ address: locationTable.address })
+    .from(storeTable)
+    .innerJoin(
+      stockPoolLocationTable,
+      eq(stockPoolLocationTable.stockPoolId, storeTable.stockPoolId),
+    )
+    .innerJoin(
+      locationTable,
+      eq(locationTable.id, stockPoolLocationTable.locationId),
+    )
+    .where(eq(storeTable.id, storeId));
+  return rows.flatMap(({ address }) => address ?? []);
 };
 
 export async function lockSelling(

@@ -202,6 +202,7 @@ const ERRORS: Record<string, () => string> = {
   PICKUP_VAT_NOT_COMPUTED: m.cart_error_pickup_vat,
   PRICE_CHANGED: m.cart_error_price_changed,
   QUANTITY_TOO_LARGE: m.cart_error_quantity_too_large,
+  SHIPPING_VAT_NOT_COMPUTED: m.cart_error_shipping_vat,
   STORE_NOT_READY: m.cart_error_store_not_ready,
   STRIPE_UNAVAILABLE: m.cart_error_stripe_unavailable,
   TERMS_CHANGED: m.checkout_terms_changed,

@@ -226,6 +226,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
 }
 
 export interface PackContents {
+  collections: string[];
   rates: ProductModel.taxRate[];
   stocks: string[];
   unpriced: string[];
@@ -244,6 +245,9 @@ export function contentsOf(
     ...new Set(shown.map(({ option }) => option.name)),
   ];
   return {
+    collections: namesOf(
+      held.filter(({ option }) => option.kind === "collection"),
+    ),
     rates: held.flatMap(({ option }) => option.taxRate ?? []),
     stocks: namesOf(held.filter(({ option }) => option.kind === "stock")),
     unpriced: namesOf(

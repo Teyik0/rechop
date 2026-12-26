@@ -111,8 +111,13 @@ export async function lockDelivery(
   );
   if (to.method === "HOME") {
     const { rate } = pricing;
-    return rate
-      ? {
+    if (!rate) {
+      return new CountryNotShipped(to.address.country);
+    }
+    const scheme = await taxSchemeOf(tx, storeId, seller, to.address);
+    return scheme instanceof Error
+      ? scheme
+      : {
           pricing,
           pool,
           first: pool[0],
@@ -121,16 +126,15 @@ export async function lockDelivery(
             delivery: to.method,
             shippingAddress: to.address,
             maxDays: rate.maxDays,
-            taxScheme: taxSchemeOf(seller, to.address),
+            taxScheme: scheme,
           },
-        }
-      : new CountryNotShipped(to.address.country);
+        };
   }
   const pickup = await pickupAt(tx, pricing.stockPoolId, to, now);
   if (pickup instanceof Error) {
     return pickup;
   }
-  const taxScheme = taxSchemeOf(seller, collectedAt(pickup));
+  const taxScheme = await taxSchemeOf(tx, storeId, seller, collectedAt(pickup));
   return taxScheme instanceof Error
     ? taxScheme
     : {

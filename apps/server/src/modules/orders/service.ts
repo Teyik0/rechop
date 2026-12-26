@@ -233,7 +233,7 @@ export const orderService = {
         if (ready instanceof Error) {
           return ready;
         }
-        const taxed = taxSchemeOf(ready.seller, place);
+        const taxed = await taxSchemeOf(tx, storeId, ready.seller, place);
         if (taxed instanceof Error) {
           return taxed;
         }
