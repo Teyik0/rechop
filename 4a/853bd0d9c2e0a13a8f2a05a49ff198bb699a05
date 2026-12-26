@@ -1,0 +1,23 @@
+apps/server/tests/orders/guest-checkout.test.ts
+  s_c63bb269131e5d::t_02a907b373b7e5 489
+apps/server/src/modules/orders/service.ts
+  s_c63bb269131e5d::t_02a907b373b7e5 592,597,602,606,612
+apps/server/src/modules/carts/index.ts
+  s_c63bb269131e5d::t_02a907b373b7e5 169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a853bd0d9c2e0a13a8f2a05a49ff198bb699a05",
+  "prompts": {},
+  "sessions": {
+    "s_c63bb269131e5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d8dea1b0-b006-4df9-a284-97453e314b34",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
