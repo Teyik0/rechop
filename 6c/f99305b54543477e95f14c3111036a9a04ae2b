@@ -1,0 +1,66 @@
+apps/server/src/lib/hosts/return-url.ts
+  s_c63bb269131e5d::t_cb604629314a97 8
+  s_c63bb269131e5d::t_91f140a29e3ba4 33
+apps/server/src/modules/carts/service.ts
+  s_c63bb269131e5d::t_cb604629314a97 10-11,73-75,114
+  s_c63bb269131e5d::t_03d3bd26a7bd27 93,105-106,110-111,113,116
+  s_c63bb269131e5d::t_0ce06fcbdff77d 115
+apps/storefront/src/app/checkout/components/pickup-form.tsx
+  s_c63bb269131e5d::t_cb604629314a97 7,22,32,56,59-60,64-65,70-71
+  s_c63bb269131e5d::t_5e0c3f0e306e80 66-69
+apps/server/src/modules/discounts/helpers/attempts.ts
+  s_c63bb269131e5d::t_cb604629314a97 2,11-32,35-37
+apps/storefront/src/lib/cart.ts
+  s_c63bb269131e5d::t_cb604629314a97 35,37,88-89
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_c63bb269131e5d::t_5e0c3f0e306e80 136-139
+  s_c63bb269131e5d::t_03d3bd26a7bd27 16
+  s_c63bb269131e5d::t_78ef9ecdbcd61e 81,95,168-177
+  s_c63bb269131e5d::t_fcd14c7ece74f8 178
+apps/server/tests/orders/guest-checkout.test.ts
+  s_c63bb269131e5d::t_78ef9ecdbcd61e 183,398
+  s_c63bb269131e5d::t_91f140a29e3ba4 299-301
+  s_c63bb269131e5d::t_71b09808d5a321 298
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_c63bb269131e5d::t_cb604629314a97 713
+apps/server/src/lib/rate-limit.ts
+  s_c63bb269131e5d::t_cb604629314a97 20,41-44,47-61,64-70
+apps/server/src/modules/orders/model.ts
+  s_c63bb269131e5d::t_cb604629314a97 244-248
+apps/storefront/src/app/checkout/components/checkout.tsx
+  s_c63bb269131e5d::t_cb604629314a97 105,256
+  s_c63bb269131e5d::t_5e0c3f0e306e80 76-78,236,254
+apps/storefront/src/app/cart/page.tsx
+  s_c63bb269131e5d::t_cb604629314a97 124
+apps/server/src/modules/discounts/helpers/redeem.ts
+  s_c63bb269131e5d::t_cb604629314a97 223-237
+apps/server/tests/orders/guest-limits.test.ts
+  s_c63bb269131e5d::t_78ef9ecdbcd61e 38,46,175,177,180,182-183,185,187-188,191-193,195-203
+apps/server/src/modules/orders/service.ts
+  s_c63bb269131e5d::t_cb604629314a97 672,688
+apps/storefront/src/app/checkout/success/page.tsx
+  s_c63bb269131e5d::t_cb604629314a97 23,50,52,54,69,72-73,75,120-125
+  s_c63bb269131e5d::t_8c63958bebec3f 126
+apps/server/src/modules/orders/stripe.ts
+  s_c63bb269131e5d::t_cb604629314a97 47
+apps/server/tests/orders/sweep.test.ts
+  s_c63bb269131e5d::t_78ef9ecdbcd61e 499,506,534-545
+AGENTS.md
+  s_c63bb269131e5d::t_b80578988a8557 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6cf99305b54543477e95f14c3111036a9a04ae2b",
+  "prompts": {},
+  "sessions": {
+    "s_c63bb269131e5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d8dea1b0-b006-4df9-a284-97453e314b34",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
