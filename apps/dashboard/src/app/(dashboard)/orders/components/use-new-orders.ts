@@ -17,15 +17,18 @@ const hasNew = (before: OrderModel.facets, now: OrderModel.facets) =>
   now.toPrepare > before.toPrepare || lastOf(now) > lastOf(before);
 
 const readCounts = async (locationId: string | undefined) => {
-  try {
-    const { data } = await api.orders.facets.get({
-      query: { locationId },
-      fetch: { signal: AbortSignal.timeout(ANSWER_MS) },
-    });
-    return data;
-  } catch {
-    return null;
-  }
+  const { data } = await api.orders.facets.get({
+    query: { locationId },
+    fetch: { signal: AbortSignal.timeout(ANSWER_MS) },
+  });
+  return data;
+};
+
+const failedAfter = async (ms: number) => {
+  await new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+  return false;
 };
 
 export function useNewOrders({
@@ -66,7 +69,19 @@ export function useNewOrders({
       }
       seen = counts;
       if (outdated) {
-        outdated = !(await reloadShown());
+        outdated = !(await Promise.race([
+          reloadShown(),
+          failedAfter(ANSWER_MS),
+        ]));
+      }
+      return !outdated;
+    };
+    const isUpToDate = async () => {
+      try {
+        const counts = await readCounts(locationId);
+        return stopped || (counts !== null && (await compare(counts)));
+      } catch {
+        return false;
       }
     };
 
@@ -75,14 +90,11 @@ export function useNewOrders({
         return;
       }
       polling = true;
-      const counts = await readCounts(locationId);
-      if (!stopped) {
-        setLive(counts !== null);
-        if (counts) {
-          await compare(counts);
-        }
-      }
+      const upToDate = await isUpToDate();
       polling = false;
+      if (!stopped) {
+        setLive(upToDate);
+      }
     };
 
     if (!seen) {

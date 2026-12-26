@@ -1184,6 +1184,9 @@ export const orderService = {
       and(paidStatus, reachedIn(progress, [shipping]));
     const by = (method: OrderModel.DeliveryMethod) =>
       eq(orderTable.delivery, method);
+    const arrivedAt = locationId
+      ? sql`greatest(${orderTable.paidAt}, ${progress.givenAt})`
+      : orderTable.paidAt;
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
@@ -1233,7 +1236,7 @@ export const orderService = {
                   orderTable.paidAt,
                 ),
               lastToPrepare:
-                sql<Date | null>`max(greatest(${orderTable.paidAt}, ${progress.givenAt})) filter (where ${paidAnd("PENDING")})`.mapWith(
+                sql<Date | null>`max(${arrivedAt}) filter (where ${paidAnd("PENDING")})`.mapWith(
                   orderTable.paidAt,
                 ),
               lateToPrepare: counted(paidAnd("PENDING"), sql`${dueAt} < now()`),
@@ -1487,20 +1490,26 @@ export const orderService = {
       return restocked instanceof Error
         ? restocked
         : {
-            alerts: await unsentAlerts(tx, id),
-            order: (await find({ id }, tx)) ?? new OrderNotFound(),
+            account: await orderAccount(tx, id),
             restocked,
           };
     });
     if (moved instanceof Error) {
       return moved;
     }
-    await purge(organizationId, moved.restocked);
-    for (const parcel of moved.alerts) {
-      // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
-      await alertPlace(organizationId, parcel);
+    const { account, restocked } = moved;
+    await purge(organizationId, restocked);
+    if (account) {
+      await this.confirm(
+        {
+          organizationId,
+          paymentAccountId: account.id,
+          stripeAccountId: account.stripeAccountId,
+        },
+        id,
+      );
     }
-    return moved.order;
+    return await this.getById({ id, organizationId });
   },
 
   async syncPayment(

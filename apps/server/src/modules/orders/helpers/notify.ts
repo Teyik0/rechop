@@ -164,7 +164,6 @@ async function readAlert(
   const [found] = await tx
     .select({
       email: locationTable.alertEmail,
-      moved: sql<boolean>`${fulfillmentTable.createdAt} > ${orderTable.paidAt}`,
       name: locationTable.name,
       store: storeTable.name,
     })
@@ -176,7 +175,7 @@ async function readAlert(
   if (!found?.email) {
     return;
   }
-  const { email, moved, name, store } = found;
+  const { email, name, store } = found;
   const order = await find({ id }, tx);
   const [main] = await tx
     .select({ code: localeTable.code })
@@ -185,7 +184,6 @@ async function readAlert(
   return (
     order && {
       language: languageOf(main?.code),
-      moved,
       order,
       place: { email, name },
       store,

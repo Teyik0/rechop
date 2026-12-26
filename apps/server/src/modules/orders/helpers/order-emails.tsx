@@ -230,7 +230,6 @@ export async function sendReady(
 
 export interface Alert {
   language: Language;
-  moved: boolean;
   order: OrderModel.orderResult;
   place: { email: string; name: string };
   store: string;
@@ -255,11 +254,19 @@ const withContents =
   };
 
 export async function sendNewOrder(
-  { language, moved, order, place, store }: Alert,
+  { language, order, place, store }: Alert,
   fulfillmentId: string,
 ) {
-  const { customer, delivery, fulfillments, id, items, number, pickupAt } =
-    order;
+  const {
+    customer,
+    delivery,
+    fulfillments,
+    id,
+    items,
+    number,
+    paidAt,
+    pickupAt,
+  } = order;
   const parcel = fulfillments.find((one) => one.id === fulfillmentId);
   if (!parcel) {
     return false;
@@ -270,7 +277,9 @@ export async function sendNewOrder(
     buyer: customer.name,
     items: parcel.items.map(withContents(items)),
     link: new URL(`/orders/${id}`, env.DASHBOARD_URL).href,
-    moved,
+    moved: fulfillments.some(
+      ({ createdAt }) => paidAt !== null && createdAt > paidAt,
+    ),
     order: number,
     partial: fulfillments.length > 1,
     pickup:

@@ -365,7 +365,7 @@ export const facets = t.ObjectClosed({
   lastToPrepare: t.Nullable(
     t.Date({
       description:
-        "When the latest order of toPrepare arrived: paid, or moved to this location. A later one than before means a new order.",
+        "When the latest order of toPrepare arrived: paid or, with locationId, moved there since. A later one than before means a new order.",
     }),
   ),
   lateToPrepare: t.Integer({

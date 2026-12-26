@@ -337,6 +337,84 @@ describe("A parcel moved to another location", () => {
   });
 
   test.serial(
+    "reads the refunds first, and rings for no one over every location",
+    async () => {
+      const { far, order, nearParcel, pepper, store } = await splitOrder();
+      const email = await alerting(far);
+      await send(pepper, far, 2);
+      const query = { storeId: store.id };
+      const before = await orders.facets.get({ query });
+      expectDefined(order.stripePaymentIntentId);
+      stripe.refunds.set(order.stripePaymentIntentId, [
+        { amount: order.totalAmount, status: "succeeded" },
+      ]);
+      const unheard = await orders({ id: order.id })
+        .fulfillments({ fulfillmentId: nearParcel.id })
+        .move.post({ locationId: far.id });
+      expect(unheard.data?.status).toBe("REFUNDED");
+      expect(sentTo(email)).toEqual([]);
+
+      const other = await splitOrder();
+      await send(other.pepper, other.far, 2);
+      const whole = { storeId: other.store.id };
+      const [counted] = [await orders.facets.get({ query: whole })];
+      await moved(other.order, other.nearParcel.id, {
+        locationId: other.far.id,
+      });
+      const after = await orders.facets.get({ query: whole });
+      expect(after.data?.lastToPrepare).toEqual(
+        counted?.data?.lastToPrepare ?? null,
+      );
+      expect(before.data?.lastToPrepare).toEqual(order.paidAt);
+    },
+  );
+
+  test.serial(
+    "says its list replaces the earlier one when items leave while the first email does",
+    async () => {
+      const shop = await openShop();
+      const [pepper, cumin] = [
+        await shop.stockAt({ far: 2, near: 2 }),
+        await shop.stockAt({ far: 2, near: 2 }),
+      ];
+      const email = await alerting(shop.near);
+      const unpaid = await shop.place(
+        [
+          { variantId: pepper.id, quantity: 1 },
+          { variantId: cumin.id, quantity: 1 },
+        ],
+        false,
+      );
+      const mail = Promise.withResolvers<void>();
+      slow.set(email, mail.promise);
+      const event = sessionEvent("checkout.session.completed", unpaid);
+      const paid = async (): Promise<Awaited<ReturnType<typeof read>>> => {
+        const order = await read(unpaid);
+        return order.status === "PAID" ? order : await paid();
+      };
+      const order = await paid();
+      const parcel = parcelAt(order, shop.near);
+      const [line] = parcel.items;
+      expectDefined(line);
+      const move = moved(order, parcel.id, {
+        locationId: shop.far.id,
+        items: [line.orderItemId],
+      });
+      await Bun.sleep(300);
+      mail.resolve();
+      slow.delete(email);
+      await Promise.all([event, move]);
+      const sent = sentTo(email);
+      expect(sent.length).toBeGreaterThan(0);
+      const left = `${deployment}/order-new/${parcelAt(await move, shop.near).id}`;
+      for (const { html, key } of sent) {
+        expect(html.includes("remplace")).toBe(key === left);
+      }
+      expect(sent.at(-1)?.key).toBe(left);
+    },
+  );
+
+  test.serial(
     "flags the parcel when the new location could not be told, until sent again",
     async () => {
       const { far, nearParcel, order, pepper } = await splitOrder();
