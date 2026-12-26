@@ -59,11 +59,14 @@ import type { TOptional } from "typebox";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { label as capitalized, typedName } from "../../../../lib/format";
+import {
+  label as capitalized,
+  languageName,
+  typedName,
+} from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
   hasEdits,
-  languageName,
   LanguageSwitch,
   nameEdits,
   translationsOf,
@@ -71,7 +74,7 @@ import {
   useShownLanguage,
 } from "../../../../lib/locales";
 import { useObjectUrl } from "./product-images";
-import { RATE_ITEMS, rateOf } from "./vat-rates";
+import { rateItems, rateOf } from "./vat-rates";
 
 type Category = CategoryModel.categoryResult;
 type Listed = CategoryModel.listedCategory;
@@ -472,7 +475,7 @@ function CategoryForm({
           {(field) => (
             <field.SelectField
               description="What its new products start with. Each keeps its own rate, and the products already here do not change."
-              items={RATE_ITEMS}
+              items={rateItems()}
               label="Default VAT Rate"
               onChange={(key) =>
                 field.handleChange(rateOf(key) ?? DEFAULT_TAX_RATE)
@@ -700,9 +703,9 @@ function DeleteCategory({
   const { inDefault } = useLocales();
   return (
     <ConfirmDelete
+      action="Delete Category"
       className="sm:mr-auto"
       description="Its attributes and values are deleted with it. This cannot be undone."
-      kind="Category"
       name={inDefault(category.name)}
       onConfirm={async () => {
         const { error } = await api.categories({ id: category.id }).delete();

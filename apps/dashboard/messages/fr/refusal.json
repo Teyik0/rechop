@@ -1,0 +1,11 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "refusal_unknown": "Une erreur est survenue. Réessayez.",
+  "refusal_version_conflict": "Quelqu’un a modifié cette page entre-temps. Rechargez-la, puis réessayez.",
+  "refusal_unavailable": "Le service est occupé. Réessayez dans un instant.",
+  "refusal_already_merchant": "Ce compte appartient déjà à une équipe : une seule par compte.",
+  "refusal_app_not_found": "Cette application n’a plus accès. Rechargez la page.",
+  "refusal_session_not_found": "Cette session est déjà fermée. Rechargez la page.",
+  "refusal_store_handle_taken": "Une autre boutique utilise déjà cet identifiant.",
+  "refusal_store_handle_reserved": "Cet identifiant est réservé."
+}

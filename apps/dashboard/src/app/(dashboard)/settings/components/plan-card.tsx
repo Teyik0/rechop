@@ -48,9 +48,11 @@ const worthFrom = (
   ) * 10_000;
 
 const WORTH = {
-  PRO: `Costs less than Free from about ${formatWholePrice(worthFrom("PRO", "FREE"), "EUR")} of sales a month.`,
-  MAX: `Costs less than Pro from about ${formatWholePrice(worthFrom("MAX", "PRO"), "EUR")} of sales a month.`,
-} satisfies Record<SubscriptionModel.paidPlan, string>;
+  PRO: () =>
+    `Costs less than Free from about ${formatWholePrice(worthFrom("PRO", "FREE"), "EUR")} of sales a month.`,
+  MAX: () =>
+    `Costs less than Pro from about ${formatWholePrice(worthFrom("MAX", "PRO"), "EUR")} of sales a month.`,
+} satisfies Record<SubscriptionModel.paidPlan, () => string>;
 
 async function openStripe(body: SubscriptionModel.linkBody) {
   const { data, error } = await api.subscription.link.post(body);
@@ -109,7 +111,7 @@ function PaidPlans({ canPay }: { canPay: boolean }) {
               <p key={line}>{line}.</p>
             ))}
             <p className="text-muted-foreground text-xs text-pretty">
-              {WORTH[plan]}
+              {WORTH[plan]()}
             </p>
           </div>
           {canPay ? (

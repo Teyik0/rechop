@@ -4,24 +4,25 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { SettingsCard } from "../../../../components/settings-card";
+import { m } from "../../../../paraglide/messages";
 
 export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
   const [copied, setCopied] = useState<string>();
   const clients = [
     [
-      "Claude Code or Codex",
-      "Paste this prompt, it sets itself up",
+      m.account_connect_any(),
+      m.account_connect_any_hint(),
       setupPrompt(mcpUrl),
     ],
-    ["Claude", "Customize → Connectors → Add custom connector", mcpUrl],
+    ["Claude", m.account_connect_claude_hint(), mcpUrl],
     [
       "Claude Code",
-      "Then run /mcp to sign in",
+      m.account_connect_claude_code_hint(),
       `claude mcp add --transport http rechop ${mcpUrl}`,
     ],
     [
       "Codex",
-      "Signs you in after adding",
+      m.account_connect_codex_hint(),
       `codex mcp add rechop --url ${mcpUrl} && codex mcp login rechop`,
     ],
   ] as const;
@@ -33,17 +34,17 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
       await navigator.clipboard.writeText(text);
       setCopied(text);
     } catch {
-      toast.error("Couldn’t copy. Select the text to copy it.");
+      toast.error(m.account_connect_copy_failed());
     }
   };
 
   return (
     <SettingsCard
       className="@3xl/main:col-span-2"
-      description="Manage the store from your AI app. You sign in and approve access once; revoke it below in MCP Apps."
+      description={m.account_connect_hint()}
       footer={
         <>
-          <span>One-click install</span>
+          <span>{m.account_connect_one_click()}</span>
           <span className="flex gap-2">
             <a
               className={buttonVariants({
@@ -53,7 +54,7 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
               })}
               href={cursor}
             >
-              Add to Cursor
+              {m.account_connect_cursor()}
             </a>
             <a
               className={buttonVariants({
@@ -63,12 +64,12 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
               })}
               href={vscode}
             >
-              Add to VS Code
+              {m.account_connect_vscode()}
             </a>
           </span>
         </>
       }
-      title="Connect an AI App"
+      title={m.account_connect()}
     >
       <ul className="divide-y border-t">
         {clients.map(([client, hint, text]) => (
@@ -89,7 +90,11 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
                 {text}
               </code>
               <Button
-                aria-label={copied === text ? "Copied" : `Copy for ${client}`}
+                aria-label={
+                  copied === text
+                    ? m.account_connect_copied()
+                    : m.account_connect_copy({ client })
+                }
                 onClick={() => copy(text)}
                 size="icon-sm"
                 variant="ghost"
@@ -102,7 +107,9 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
       </ul>
       <p aria-live="polite" className="sr-only">
         {copied
-          ? `Copied for ${clients.find(([, , text]) => text === copied)?.[0]}.`
+          ? m.account_connect_copied_for({
+              client: clients.find(([, , text]) => text === copied)?.[0] ?? "",
+            })
           : null}
       </p>
     </SettingsCard>

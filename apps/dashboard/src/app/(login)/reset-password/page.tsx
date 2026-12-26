@@ -1,12 +1,17 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { ResetPasswordForm } from "@rechop/ui/components/reset-password-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
+import type { ReactNode } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
+import { localized } from "../../../lib/links";
 import { invitationIn } from "../../../lib/sign-in";
+import { m } from "../../../paraglide/messages";
+import { getLocale } from "../../../paraglide/runtime";
 
 export const route = defineRoute("/(login)/reset-password/")
   .config({
@@ -16,12 +21,12 @@ export const route = defineRoute("/(login)/reset-password/")
       token: t.Optional(t.String()),
     }),
   })
-  .head(() => ({ meta: [{ title: "Reset Password — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.auth_reset_title()} — Rechop` }] }))
   .page(({ query: { returnTo, token } }) => {
     const invitation = invitationIn(returnTo);
     const goBack = invitation ? (
-      <a className={backLink} href={invitation}>
-        Back to the Invitation
+      <a className={backLink} href={localized(invitation)}>
+        {m.auth_back_to_invitation()}
       </a>
     ) : (
       <BackToSignIn />
@@ -29,8 +34,8 @@ export const route = defineRoute("/(login)/reset-password/")
     if (token) {
       return (
         <>
-          <AuthHeading title="Choose a new password">
-            Use at least 8 characters.
+          <AuthHeading title={m.auth_reset_heading()}>
+            {m.auth_reset_intro()}
           </AuthHeading>
           <ResetPasswordForm
             action={async ({ newPassword }) => {
@@ -38,10 +43,9 @@ export const route = defineRoute("/(login)/reset-password/")
                 newPassword,
                 token,
               });
-              return error
-                ? "This reset link is invalid or has expired. Request a new one."
-                : undefined;
+              return error ? m.auth_reset_expired() : undefined;
             }}
+            locale={getLocale()}
           />
           {goBack}
         </>
@@ -50,9 +54,17 @@ export const route = defineRoute("/(login)/reset-password/")
 
     return (
       <>
-        <AuthHeading title="This link is invalid">
-          The reset link is incomplete or has expired.{" "}
-          <RequestNewLink invitation={invitation} />.
+        <AuthHeading title={m.auth_reset_invalid_heading()}>
+          <ParaglideMessage
+            markup={{
+              link: ({ children }) => (
+                <RequestNewLink invitation={invitation}>
+                  {children}
+                </RequestNewLink>
+              ),
+            }}
+            message={m.auth_reset_invalid}
+          />
         </AuthHeading>
         {goBack}
       </>
@@ -63,12 +75,18 @@ function BackToSignIn() {
   const agentLink = useAgentLink();
   return (
     <Link className={backLink} to={agentLink("/signin")}>
-      Back to Sign In
+      {m.auth_back_to_sign_in()}
     </Link>
   );
 }
 
-function RequestNewLink({ invitation }: { invitation: string | null }) {
+function RequestNewLink({
+  children,
+  invitation,
+}: {
+  children: ReactNode;
+  invitation: string | null;
+}) {
   const agentLink = useAgentLink();
   return invitation ? (
     <Link
@@ -76,11 +94,11 @@ function RequestNewLink({ invitation }: { invitation: string | null }) {
       search={{ returnTo: invitation }}
       to="/forgot-password"
     >
-      Request a new one
+      {children}
     </Link>
   ) : (
     <Link className={newLink} to={agentLink("/forgot-password")}>
-      Request a new one
+      {children}
     </Link>
   );
 }

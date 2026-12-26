@@ -50,8 +50,8 @@ import { toastProblem } from "../../../../../components/toaster";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
 import type { PhotoOf } from "../../../../../lib/chat-photos";
-import { formatCount } from "../../../../../lib/format";
-import { languageName, useLocales } from "../../../../../lib/locales";
+import { formatCount, languageName } from "../../../../../lib/format";
+import { useLocales } from "../../../../../lib/locales";
 import { priceGroups } from "../../../../../lib/prices";
 import { photosOf, readyToSend } from "./gallery-draft";
 import { SoldLocationsField } from "./sold-locations-field";
@@ -572,8 +572,11 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
         {(isDefault) =>
           store && isDefault ? null : (
             <UnsavedBar
-              creating={!store}
-              noun="Store"
+              creating={
+                store
+                  ? undefined
+                  : { action: "Create Store", title: "New store" }
+              }
               onDiscard={isDefault ? undefined : () => form.reset()}
             />
           )

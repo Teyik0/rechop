@@ -13,14 +13,15 @@ const RATE_NAMES = {
   210: "Food sold in Corsica",
 } satisfies Record<ProductModel.taxRate, string>;
 
-export const RATE_ITEMS = TAX_RATES.toReversed().map((rate) => ({
-  label: `${formatRate(rate)} · ${RATE_NAMES[rate]}`,
-  rate,
-  value: String(rate),
-}));
+export const rateItems = () =>
+  TAX_RATES.toReversed().map((rate) => ({
+    label: `${formatRate(rate)} · ${RATE_NAMES[rate]}`,
+    rate,
+    value: String(rate),
+  }));
 
 export const rateOf = (key: string) =>
-  RATE_ITEMS.find(({ value }) => value === key)?.rate;
+  TAX_RATES.find((rate) => String(rate) === key);
 
 const rateFormTool = <Rate extends TSchema>(
   noun: "pack" | "product",

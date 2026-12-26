@@ -1,47 +1,44 @@
 import { Button } from "@rechop/ui/components/button";
 import { Spinner } from "@rechop/ui/components/spinner";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { Link } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { continueToAgent } from "../lib/agent-request";
+import { m } from "../paraglide/messages";
 import { AuthHeading } from "./auth-heading";
 
 export function AgentWaiting({ title }: { title: string }) {
   return (
     <>
-      <AuthHeading title={title}>
-        Go back to your assistant and say “continue”: it will connect in one
-        step.
-      </AuthHeading>
+      <AuthHeading title={title}>{m.auth_agent_waiting()}</AuthHeading>
       <Button nativeButton={false} render={<Link to="/" />} variant="outline">
-        Open the Dashboard
+        {m.auth_agent_open_dashboard()}
       </Button>
     </>
   );
 }
 
 export function ContinueToAgent({ waiting }: { waiting: string }) {
-  const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const resume = async () => {
       try {
-        setFailed(!(await continueToAgent(navigate)));
+        setFailed(!(await continueToAgent()));
       } catch {
         setFailed(true);
       }
     };
     resume();
-  }, [navigate]);
+  }, []);
 
   return failed ? (
     <AgentWaiting title={waiting} />
   ) : (
-    <AuthHeading title="Connecting your assistant…">
+    <AuthHeading title={m.auth_agent_connecting()}>
       <span className="inline-flex items-center gap-2">
         <Spinner />
-        One moment.
+        {m.auth_agent_moment()}
       </span>
     </AuthHeading>
   );

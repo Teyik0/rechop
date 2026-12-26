@@ -14,8 +14,8 @@ import { productView } from "../components/product-view";
 
 export const route = defineRoute("/(dashboard)/products/$slug/")
   .config({ mode: "ssr", params: t.Object({ slug: t.String() }) })
-  .loader(async ({ headers: { cookie }, locale: defaultLocale, params }) => {
-    const locale = await defaultLocale;
+  .loader(async ({ headers: { cookie }, catalogLocale, params }) => {
+    const locale = await catalogLocale;
     const lists = (async () => {
       try {
         const results = await Promise.all([
@@ -32,7 +32,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       }
     })();
     const product = await api.products
-      .slug(params)
+      .slug({ slug: params.slug })
       .get({ query: { locale }, headers: { cookie } });
     if (product.error) {
       if (product.error.status === 404) {

@@ -4,6 +4,8 @@ import { Shop } from "@rechop/ui/iso/shop";
 import { Blocks } from "@rechop/ui/iso/solids";
 import { Warehouse } from "@rechop/ui/iso/warehouse";
 
+import { m } from "../../../paraglide/messages";
+
 const WAREHOUSE = { x: 0, y: 0, z: 0 };
 const LEFT = { x: 0, y: 0, z: 7.5 };
 const RIGHT = { x: 7.5, y: 0, z: 0 };
@@ -60,7 +62,7 @@ export function StoreBlock({ className }: { className: string }) {
         <Shop assortment="mugs" name="Paris" />
       </g>
       <g transform={translate(FRONT)}>
-        <Shop assortment="jars" name="Your store" />
+        <Shop assortment="jars" name={m.auth_drawing_store()} />
       </g>
     </svg>
   );

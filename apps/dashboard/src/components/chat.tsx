@@ -1,4 +1,7 @@
+import { RESUMES_PER_MESSAGE } from "@rechop/server/modules/mcp/constants";
 import * as McpModel from "@rechop/server/modules/mcp/model";
+import { PLANS } from "@rechop/server/modules/subscriptions/constants";
+import * as SubscriptionModel from "@rechop/server/modules/subscriptions/model";
 import { Button } from "@rechop/ui/components/button";
 import type { AnyFormApi } from "@rechop/ui/components/form";
 import { useSelector } from "@rechop/ui/components/form";
@@ -43,6 +46,7 @@ import type { ChatPhoto, PhotoOf } from "../lib/chat-photos";
 import { imagePart, photoFinder, photosOf } from "../lib/chat-photos";
 import { chatStorage, keepChatStored } from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
+import { m } from "../paraglide/messages";
 import { ChatChart, markdownComponents } from "./chat-chart";
 import { Composer } from "./chat-composer";
 import { droppedOn, PhotoStrip, usePhotos } from "./chat-photos";
@@ -77,28 +81,56 @@ interface Starter {
 export const useAsk = () => use(ChatContext).ask;
 
 const RESTARTS = new Map([
-  [413, "This conversation is too long for the assistant. Start a new one."],
-  [
-    409,
-    "This conversation holds customer data, which the assistant no longer reads. Start a new one.",
-  ],
-  [422, "The assistant refuses a photo of this conversation. Start a new one."],
+  [413, m.chat_too_long],
+  [409, m.chat_holds_buyers],
+  [422, m.chat_photo_refused],
 ]);
-const limitReached = t.Object({ detail: t.String(), resetAt: t.String() });
+const limitReached = t.Object({
+  plan: SubscriptionModel.plan,
+  reached: McpModel.chatLimit,
+  resetAt: t.String(),
+});
+const MORE_MESSAGES = {
+  FREE: () =>
+    m.chat_limit_more_free({
+      max: PLANS.MAX.messages,
+      pro: PLANS.PRO.messages,
+    }),
+  PRO: () => m.chat_limit_more_pro({ max: PLANS.MAX.messages }),
+  MAX: () => "",
+} satisfies Record<SubscriptionModel.plan, () => string>;
+
+const REACHED = {
+  MESSAGES: (messages) => m.chat_limit_team({ count: messages }),
+  APPROVALS: (messages) =>
+    m.chat_limit_approvals({ count: messages * RESUMES_PER_MESSAGE }),
+  PLATFORM: () => m.chat_limit_everyone(),
+} satisfies Record<McpModel.chatLimit, (messages: number) => string>;
+
+const limitText = ({
+  plan,
+  reached,
+  resetAt,
+}: UnwrapSchema<typeof limitReached>) =>
+  [
+    REACHED[reached](PLANS[plan].messages),
+    reached !== "PLATFORM" && MORE_MESSAGES[plan](),
+    m.chat_limit_until({ date: formatDateTime(resetAt) }),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 const refusalOf = async (response: Response) => {
   const restart = RESTARTS.get(response.status);
   if (restart) {
-    return restart;
+    return restart();
   }
   if (response.status !== 429) {
     return null;
   }
   try {
     const problem: unknown = await response.clone().json();
-    return Value.Check(limitReached, problem)
-      ? `${problem.detail} You can write again on ${formatDateTime(problem.resetAt)}.`
-      : null;
+    return Value.Check(limitReached, problem) ? limitText(problem) : null;
   } catch {
     return null;
   }
@@ -135,9 +167,9 @@ const normalizeLegacyChartInput = (input: unknown) => {
 };
 
 const SUGGESTIONS = [
-  "Which products are low on stock?",
-  "How much did we sell this week?",
-  "How many orders are left to ship?",
+  m.chat_ask_low_stock,
+  m.chat_ask_sales,
+  m.chat_ask_to_ship,
 ];
 
 export function ChatProvider({
@@ -299,7 +331,7 @@ export function useChatForm<Schema extends TObject>(
 export function AiFilled({ when }: { when: boolean }) {
   return when ? (
     <SparklesIcon
-      aria-label="Filled by the assistant"
+      aria-label={m.chat_filled()}
       className="text-primary motion-safe:animate-in motion-safe:fade-in-0 ml-1.5 size-3.5 shrink-0"
       role="img"
     />
@@ -313,7 +345,7 @@ export function ChatTrigger() {
       <TooltipTrigger
         render={
           <Button
-            aria-label="Toggle assistant"
+            aria-label={m.chat_toggle()}
             aria-pressed={open}
             className="ml-auto"
             onClick={() => setOpen((value) => !value)}
@@ -324,7 +356,7 @@ export function ChatTrigger() {
       >
         <MessageCircleIcon />
       </TooltipTrigger>
-      <TooltipContent>Assistant (⌘J / Ctrl+J)</TooltipContent>
+      <TooltipContent>{m.chat_shortcut()}</TooltipContent>
     </Tooltip>
   );
 }
@@ -340,11 +372,7 @@ function ChatStarters({
 }) {
   return (
     <div className="flex flex-col gap-2 pt-8">
-      <p className="text-muted-foreground mb-1">
-        Ask about sales, products or stock, or attach photos to create products
-        from them. The assistant never reads your customers or their orders:
-        attach no photo that shows one, such as an address label.
-      </p>
+      <p className="text-muted-foreground mb-1">{m.chat_intro()}</p>
       {starters.map(({ label, prompt }) => (
         <Button
           className="h-auto justify-start py-2 text-left whitespace-normal"
@@ -356,14 +384,14 @@ function ChatStarters({
           {label}
         </Button>
       ))}
-      {SUGGESTIONS.map((suggestion) => (
+      {SUGGESTIONS.map((suggestion) => suggestion()).map((question) => (
         <Button
           className="h-auto justify-start py-2 text-left whitespace-normal"
-          key={suggestion}
-          onClick={() => onAsk(suggestion)}
+          key={question}
+          onClick={() => onAsk(question)}
           variant="outline"
         >
-          {suggestion}
+          {question}
         </Button>
       ))}
     </div>
@@ -416,7 +444,9 @@ export function ChatPanel({ userId }: { userId: string }) {
       approval.resolveInterrupt(approved);
     }
   };
-  const restarts = [...RESTARTS.values()].includes(error?.message ?? "");
+  const restarts = [...RESTARTS.values()].some(
+    (restart) => restart() === error?.message,
+  );
   const retry = () => {
     if (restarts) {
       clear();
@@ -455,7 +485,7 @@ export function ChatPanel({ userId }: { userId: string }) {
   const busy = isLoading || isHydrating;
   const held =
     approvals.length > 0 && !resuming && (asked || heldBy === pending)
-      ? "Approve or reject the changes above first."
+      ? m.chat_decide_first()
       : undefined;
   const send = (written: string) => {
     const content = written.trim();
@@ -482,14 +512,14 @@ export function ChatPanel({ userId }: { userId: string }) {
 
   const panel = (
     <section
-      aria-label="Conversation"
+      aria-label={m.chat_conversation()}
       className="flex min-h-0 flex-1 flex-col"
       ref={droppedOn(attach)}
     >
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-4">
-        <h2 className="text-sm font-medium">Assistant</h2>
+        <h2 className="text-sm font-medium">{m.chat_title()}</h2>
         <Button
-          aria-label="New conversation"
+          aria-label={m.chat_new()}
           className="ml-auto"
           disabled={messages.length === 0 || isLoading}
           onClick={clear}
@@ -499,7 +529,7 @@ export function ChatPanel({ userId }: { userId: string }) {
           <SquarePenIcon />
         </Button>
         <Button
-          aria-label="Close assistant"
+          aria-label={m.chat_close()}
           onClick={() => setOpen(false)}
           size="icon-sm"
           variant="ghost"
@@ -609,7 +639,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                   />
                 ))}
               </span>
-              Thinking…
+              {m.chat_thinking()}
             </p>
           ) : null}
           {error ? (
@@ -621,7 +651,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                 onClick={retry}
                 type="button"
               >
-                {restarts ? "New conversation" : "Retry"}
+                {restarts ? m.chat_new() : m.chat_retry()}
               </button>
             </p>
           ) : null}
@@ -635,7 +665,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                   onClick={retryInterrupts}
                   type="button"
                 >
-                  Retry
+                  {m.chat_retry()}
                 </button>
               ) : null}
             </p>
@@ -668,7 +698,7 @@ export function ChatPanel({ userId }: { userId: string }) {
   return overlaid ? (
     <Sheet onOpenChange={setOpen} open>
       <SheetContent
-        aria-label="Assistant"
+        aria-label={m.chat_title()}
         className="bg-background gap-0 data-[side=right]:w-full"
         showCloseButton={false}
       >
@@ -677,7 +707,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     </Sheet>
   ) : (
     <aside
-      aria-label="Assistant"
+      aria-label={m.chat_title()}
       className="bg-background sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-96 shrink-0 flex-col rounded-xl shadow-sm xl:flex"
     >
       {panel}
@@ -710,7 +740,7 @@ function ToolApprovals({
   }
   return (
     <section
-      aria-label="Changes waiting for approval"
+      aria-label={m.chat_approvals()}
       className="divide-y rounded-lg border text-xs"
     >
       <header className="flex items-center gap-2 px-3 py-2">
@@ -719,9 +749,7 @@ function ToolApprovals({
           className="text-warning size-3.5 shrink-0"
         />
         <span className="mr-auto font-medium">
-          {approvals.length === 1
-            ? "1 change to approve"
-            : `${approvals.length} changes to approve`}
+          {m.chat_approvals_count({ count: approvals.length })}
         </span>
         {pending.length > 1 ? (
           <>
@@ -731,14 +759,14 @@ function ToolApprovals({
               size="xs"
               variant="outline"
             >
-              Reject All
+              {m.chat_reject_all()}
             </Button>
             <Button
               disabled={resuming}
               onClick={() => resolveAll(true)}
               size="xs"
             >
-              Approve All
+              {m.chat_approve_all()}
             </Button>
           </>
         ) : null}
@@ -807,21 +835,21 @@ function ApprovalRow({
         {approval.status === "pending" ? (
           <>
             <Button
-              aria-label="Reject"
+              aria-label={m.chat_reject()}
               disabled={resuming}
               onClick={() => resolve(false)}
               size="icon-xs"
-              title="Reject"
+              title={m.chat_reject()}
               variant="ghost"
             >
               <XIcon />
             </Button>
             <Button
-              aria-label="Approve"
+              aria-label={m.chat_approve()}
               disabled={resuming}
               onClick={() => resolve(true)}
               size="icon-xs"
-              title="Approve"
+              title={m.chat_approve()}
               variant="secondary"
             >
               <CheckIcon />
@@ -834,20 +862,20 @@ function ApprovalRow({
           >
             {approval.status === "staged" || approval.status === "error" ? (
               <>
-                {approval.status === "error" && "Not applied"}
+                {approval.status === "error" && m.chat_not_applied()}
                 {approval.status === "staged" &&
-                  (approved ? "Approved" : "Rejected")}
+                  (approved ? m.chat_approved() : m.chat_rejected())}
                 <Button
                   disabled={resuming}
                   onClick={() => decide(approval)}
                   size="xs"
                   variant="ghost"
                 >
-                  Undo
+                  {m.chat_undo()}
                 </Button>
               </>
             ) : (
-              "Applying…"
+              m.chat_applying()
             )}
           </span>
         )}
@@ -897,7 +925,9 @@ function ToolCall({
       />
       {name}
       {rejected ? (
-        <span className="text-muted-foreground/70">· rejected</span>
+        <span className="text-muted-foreground/70">
+          {m.chat_call_rejected()}
+        </span>
       ) : null}
       {filled.length > 0 ? (
         <span className="text-muted-foreground/70">· {filled.join(", ")}</span>

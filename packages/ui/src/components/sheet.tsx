@@ -1,5 +1,6 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { Button } from "@rechop/ui/components/button";
+import { useLabels } from "@rechop/ui/lib/labels";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type * as React from "react";
@@ -45,6 +46,7 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
 }) {
+  const labels = useLabels();
   return (
     <SheetPortal>
       {overlay ? <SheetOverlay /> : null}
@@ -70,7 +72,7 @@ function SheetContent({
             }
           >
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{labels.close}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>

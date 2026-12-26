@@ -7,10 +7,11 @@ import { AuthHeading } from "../../../../components/auth-heading";
 import { AgentWaiting } from "../../../../components/continue-to-agent";
 import { agentRequest, continueToAgent } from "../../../../lib/agent-request";
 import { landingPath } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 
 export const route = defineRoute("/(login)/signin/continue/")
   .config({ mode: "ssg" })
-  .head(() => ({ meta: [{ title: "Signing In — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.auth_continue_title()} — Rechop` }] }))
   .page(() => <Continue />);
 
 function Continue() {
@@ -22,7 +23,7 @@ function Continue() {
     const check = async () => {
       try {
         if (agentRequest()) {
-          setAgentWaits(!(await continueToAgent(navigate)));
+          setAgentWaits(!(await continueToAgent()));
           return;
         }
         const landing = await landingPath();
@@ -32,30 +33,30 @@ function Continue() {
         }
         await navigate({ to: landing.path, replace: true });
       } catch {
-        setDenied("We couldn’t check your account. Sign in again.");
+        setDenied(m.auth_check_failed_sign_in());
       }
     };
     check();
   }, [navigate]);
 
   if (agentWaits) {
-    return <AgentWaiting title="You’re signed in" />;
+    return <AgentWaiting title={m.auth_signed_in()} />;
   }
   return denied ? (
     <>
-      <AuthHeading title="No access">{denied}</AuthHeading>
+      <AuthHeading title={m.auth_no_access()}>{denied}</AuthHeading>
       <Link
         className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
         to="/signin"
       >
-        Back to Sign In
+        {m.auth_back_to_sign_in()}
       </Link>
     </>
   ) : (
-    <AuthHeading title="Signing you in…">
+    <AuthHeading title={m.auth_continue_heading()}>
       <span className="inline-flex items-center gap-2">
         <Spinner />
-        Checking your account.
+        {m.auth_continue_checking()}
       </span>
     </AuthHeading>
   );

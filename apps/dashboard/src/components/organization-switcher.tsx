@@ -17,6 +17,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "../lib/api";
+import { m } from "../paraglide/messages";
 import { Logo } from "./logo";
 
 export type Organization = NonNullable<
@@ -30,7 +31,7 @@ function OrganizationName({ organization }: { organization: Organization }) {
       <span className="grid flex-1 text-left leading-tight">
         <span className="truncate font-semibold">{organization.name}</span>
         <span className="text-muted-foreground truncate text-xs">
-          Back Office
+          {m.common_back_office()}
         </span>
       </span>
     </>
@@ -53,7 +54,7 @@ export function OrganizationSwitcher({
         organizationId,
       });
       if (error) {
-        toast.error(error.message ?? "Couldn’t switch organization.");
+        toast.error(error.message ?? m.common_switch_failed());
         return;
       }
       await refresh();
@@ -72,7 +73,9 @@ export function OrganizationSwitcher({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-56">
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Organizations</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                  {m.common_organizations()}
+                </DropdownMenuLabel>
                 {organizations.map(({ id, name }) => (
                   <DropdownMenuItem
                     key={id}

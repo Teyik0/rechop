@@ -270,7 +270,7 @@ export function ApiKeysCard({
                 <span className="flex flex-wrap items-center gap-1.5">
                   {apiKey.scopes.map((scope) => (
                     <Badge key={scope} variant="secondary">
-                      {scopeLabels[scope] ?? scope}
+                      {scopeLabels[scope]?.() ?? scope}
                     </Badge>
                   ))}
                   <span

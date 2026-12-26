@@ -1,7 +1,4 @@
-import {
-  COUNTRIES,
-  MAX_DELIVERY_DAYS,
-} from "@rechop/server/modules/stores/constants";
+import { MAX_DELIVERY_DAYS } from "@rechop/server/modules/stores/constants";
 import * as StoreModel from "@rechop/server/modules/stores/model";
 import { Button } from "@rechop/ui/components/button";
 import {
@@ -53,6 +50,7 @@ import { ConfirmDelete } from "../../../../../components/confirm-delete";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
 import {
+  countriesByName,
   countryName,
   currencySign,
   formatList,
@@ -66,10 +64,6 @@ interface Group {
   countries: StoreModel.country[];
   maxDays: number;
 }
-
-const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
-  countryName(a).localeCompare(countryName(b)),
-);
 
 const editsOf = (
   { shipping }: Store,
@@ -139,7 +133,7 @@ function Countries({
   );
   return (
     <Combobox
-      items={BY_NAME}
+      items={countriesByName()}
       itemToStringLabel={countryName}
       multiple
       onValueChange={onChange}
@@ -358,9 +352,9 @@ function RateForm({
       <DialogFooter>
         {group ? (
           <ConfirmDelete
+            action="Delete Rate"
             className="sm:mr-auto"
             description={`${store.name} stops shipping to ${formatList(group.countries.map(countryName))}. Orders already placed are kept.`}
-            kind="Rate"
             name="this rate"
             onConfirm={async () => {
               if (await save(store, { delete: group.countries })) {

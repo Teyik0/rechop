@@ -4,6 +4,9 @@ import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
 import { SignUpForm } from "@rechop/ui/components/sign-up-form";
 
 import { authClient } from "../../../../../lib/api";
+import { pageUrl } from "../../../../../lib/links";
+import { m } from "../../../../../paraglide/messages";
+import { getLocale } from "../../../../../paraglide/runtime";
 import { OtherMethods, SignIn } from "../../../signin/components/sign-in";
 import { join } from "./join";
 
@@ -19,7 +22,7 @@ export function JoinSignedOut({
   return invitation.hasAccount ? (
     <>
       <SignIn defaultEmail={invitation.email} invitation={path} />
-      <FieldSeparator>Or</FieldSeparator>
+      <FieldSeparator>{m.auth_or()}</FieldSeparator>
       <OtherMethods invitation={path} />
     </>
   ) : (
@@ -28,15 +31,14 @@ export function JoinSignedOut({
         action={async () => {
           const { error } = await authClient.signIn.social({
             provider: "google",
-            callbackURL: `${window.location.origin}${path}`,
-            errorCallbackURL: `${window.location.origin}${path}`,
+            callbackURL: pageUrl(path),
+            errorCallbackURL: pageUrl(path),
           });
-          return error
-            ? error.message || "Google sign-in failed. Try again."
-            : undefined;
+          return error ? error.message || m.auth_google_failed() : undefined;
         }}
+        locale={getLocale()}
       />
-      <FieldSeparator>Or</FieldSeparator>
+      <FieldSeparator>{m.auth_or()}</FieldSeparator>
       <SignUpForm
         action={async ({ email, name, password }) => {
           const { error } = await authClient.signUp.email(
@@ -44,16 +46,17 @@ export function JoinSignedOut({
             { body: { invitationId: invitation.id, proof } },
           );
           if (error) {
-            return error.message ?? "Couldn’t create the account. Try again.";
+            return error.message ?? m.auth_signup_failed();
           }
           const signedIn = await authClient.signIn.email({ email, password });
           if (signedIn.error) {
-            return signedIn.error.message ?? "Sign in failed. Try again.";
+            return signedIn.error.message ?? m.auth_signin_failed();
           }
           return await join(invitation.id, proof);
         }}
         fixedEmail={invitation.email}
-        submitLabel="Create Account and Join"
+        locale={getLocale()}
+        submitLabel={m.auth_invitation_create()}
       />
     </>
   );

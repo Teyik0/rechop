@@ -31,6 +31,12 @@ pre-commit:
         - "apps/storefront/messages/**/*.json"
         - "apps/storefront/project.inlang/settings.json"
 
+    - name: dashboard translations
+      run: bun run --cwd apps/dashboard i18n:check
+      glob:
+        - "apps/dashboard/messages/**/*.json"
+        - "apps/dashboard/project.inlang/settings.json"
+
     - name: typescript check (monorepo)
       run: bun check
       glob: "*.{ts,tsx}"

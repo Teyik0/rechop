@@ -7,10 +7,14 @@ import { AppSidebar } from "../../components/app-sidebar";
 import { ChatPanel, ChatProvider } from "../../components/chat";
 import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
+import { pageOf } from "../../lib/links";
 import { LocalesContext } from "../../lib/locales";
+import { panelOpen } from "../../lib/panel-state";
 import { isPlatformAdmin } from "../../lib/platform";
 import { priceGroups, PriceListsContext } from "../../lib/prices";
 import { StoresContext } from "../../lib/stores";
+import { uiLanguages } from "../../lib/ui-languages";
+import { m } from "../../paraglide/messages";
 
 export const route = defineRoute("/(dashboard)")
   .config({ mode: "ssr" })
@@ -41,7 +45,7 @@ export const route = defineRoute("/(dashboard)")
       throw redirect("/select-organization");
     }
     const locked = !session.user.twoFactorEnabled;
-    if (locked && path !== "/account") {
+    if (locked && pageOf(path) !== "/account") {
       throw redirect("/account?tab=security");
     }
     if (!locked && locales.error) {
@@ -66,7 +70,8 @@ export const route = defineRoute("/(dashboard)")
         name,
         currency,
       })),
-      locale: locked ? "en" : defaultLocaleOf(languages),
+      uiLanguages,
+      catalogLocale: locked ? "en" : defaultLocaleOf(languages),
     };
   })
   .layout(
@@ -79,22 +84,26 @@ export const route = defineRoute("/(dashboard)")
       stores,
       sidebarOpen,
       chatOpen,
+      uiLanguages: languages,
       user,
     }) => (
       <LocalesContext value={locales}>
         <PriceListsContext value={priceLists}>
           <StoresContext value={stores}>
             <TooltipProvider>
-              <SidebarProvider defaultOpen={sidebarOpen}>
-                <ChatProvider defaultOpen={chatOpen}>
+              <SidebarProvider
+                defaultOpen={panelOpen("sidebar_state", sidebarOpen)}
+              >
+                <ChatProvider defaultOpen={panelOpen("chat_state", chatOpen)}>
                   <a
                     className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
                     href="#content"
                   >
-                    Skip to Content
+                    {m.common_skip()}
                   </a>
 
                   <AppSidebar
+                    languages={languages}
                     organization={organization}
                     organizations={organizations}
                     user={user}

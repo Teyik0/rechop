@@ -1,3 +1,4 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { FieldError, FieldSeparator } from "@rechop/ui/components/field";
 import { Await, defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
@@ -6,6 +7,7 @@ import { t } from "elysia";
 import { AuthHeading } from "../../../components/auth-heading";
 import { useAgentLink } from "../../../lib/agent-request";
 import { signInFailure } from "../../../lib/sign-in";
+import { m } from "../../../paraglide/messages";
 import { OtherMethods, SignIn } from "./components/sign-in";
 
 export const route = defineRoute("/(login)/signin/")
@@ -18,11 +20,11 @@ export const route = defineRoute("/(login)/signin/")
     lastEmail: cookies.get("lastEmail"),
     lastMethod: cookies.get("better-auth.last_used_login_method"),
   }))
-  .head(() => ({ meta: [{ title: "Sign In — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.auth_signin_title()} — Rechop` }] }))
   .page(({ failure, lastEmail, lastMethod }) => (
     <>
-      <AuthHeading title="Welcome back">
-        Sign in to manage products, orders and customers.
+      <AuthHeading title={m.auth_signin_heading()}>
+        {m.auth_signin_intro()}
       </AuthHeading>
       <Await fallback={null} resolve={failure}>
         {(code) =>
@@ -36,7 +38,7 @@ export const route = defineRoute("/(login)/signin/")
           <SignIn defaultEmail={typeof email === "string" ? email : ""} />
         )}
       </Await>
-      <FieldSeparator>Or</FieldSeparator>
+      <FieldSeparator>{m.auth_or()}</FieldSeparator>
       <Await fallback={<OtherMethods />} resolve={lastMethod}>
         {(method) => (
           <OtherMethods
@@ -52,13 +54,19 @@ function OpenYourStore() {
   const agentLink = useAgentLink();
   return (
     <p className="text-muted-foreground text-sm">
-      New to Rechop?{" "}
-      <Link
-        className="hover:text-foreground underline underline-offset-4"
-        to={agentLink("/signup")}
-      >
-        Open your store
-      </Link>
+      <ParaglideMessage
+        markup={{
+          link: ({ children }) => (
+            <Link
+              className="hover:text-foreground underline underline-offset-4"
+              to={agentLink("/signup")}
+            >
+              {children}
+            </Link>
+          ),
+        }}
+        message={m.auth_signin_new}
+      />
     </p>
   );
 }

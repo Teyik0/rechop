@@ -15,8 +15,11 @@ import { PlusIcon } from "lucide-react";
 import { ShipsNowhere } from "../../../../../components/pickup";
 import { ROW_LINK } from "../../../../../components/row-link";
 import { api } from "../../../../../lib/api";
-import { formatCount, formatList } from "../../../../../lib/format";
-import { languageName } from "../../../../../lib/locales";
+import {
+  formatCount,
+  formatList,
+  languageName,
+} from "../../../../../lib/format";
 
 function Shipping({ store }: { store: StoreModel.storeListItem }) {
   const { shipping } = store;

@@ -12,6 +12,7 @@ import { useOptimistic, useTransition } from "react";
 
 import { Page } from "../../../components/page";
 import { api, authClient } from "../../../lib/api";
+import { m } from "../../../paraglide/messages";
 import { AccountRail } from "./components/account-rail";
 import { AppsCard } from "./components/apps-card";
 import { ConnectCard } from "./components/connect-card";
@@ -95,7 +96,7 @@ export const route = defineRoute("/(dashboard)/account/")
       me: session.data.user,
     });
   })
-  .head(() => ({ meta: [{ title: "Account — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_account()} — Rechop` }] }))
   .page(({ currentSession, lists, mcpUrl, me, query }) => {
     const navigate = useNavigate();
     const [isPending, startTransition] = useTransition();
@@ -117,7 +118,7 @@ export const route = defineRoute("/(dashboard)/account/")
     const twoFactorEnabled = Boolean(me.twoFactorEnabled);
 
     return (
-      <Page title="Account">
+      <Page title={m.common_nav_account()}>
         <Await fallback={<AccountSkeleton />} resolve={lists}>
           {({ accounts, apps, passkeys, sessions }) => {
             const hasPassword = accounts.some(
@@ -128,24 +129,28 @@ export const route = defineRoute("/(dashboard)/account/")
                 <AccountRail
                   checks={[
                     {
-                      label: "Email verified",
+                      label: m.account_check_email(),
                       done: me.emailVerified,
-                      detail: me.emailVerified ? "Yes" : "Pending",
+                      detail: me.emailVerified
+                        ? m.account_yes()
+                        : m.account_pending(),
                     },
                     {
-                      label: "Two-factor on",
+                      label: m.account_check_two_factor(),
                       done: twoFactorEnabled,
-                      detail: twoFactorEnabled ? "App" : "Required",
+                      detail: twoFactorEnabled
+                        ? m.account_app()
+                        : m.account_required(),
                     },
                     {
-                      label: "Passkey added",
+                      label: m.account_check_passkey(),
                       done: passkeys.length > 0,
                       detail: String(passkeys.length),
                     },
                     {
-                      label: "Password set",
+                      label: m.account_check_password(),
                       done: hasPassword,
-                      detail: hasPassword ? "Yes" : "No",
+                      detail: hasPassword ? m.account_yes() : m.account_no(),
                     },
                   ]}
                   me={me}
@@ -157,13 +162,11 @@ export const route = defineRoute("/(dashboard)/account/")
                       className="border-warning/30 bg-warning/5 rounded-xl border p-3.5 text-sm"
                       role="status"
                     >
-                      Two-factor authentication protects your store: every
-                      member sets it up before entering the back office. Set it
-                      up below.
+                      {m.account_two_factor_notice()}
                     </p>
                   )}
                   <ToggleGroup
-                    aria-label="Account sections"
+                    aria-label={m.account_sections()}
                     className="bg-muted p-0.5"
                     onValueChange={([value]) => {
                       const next = TABS.find(([key]) => key === value)?.[0];
@@ -181,7 +184,7 @@ export const route = defineRoute("/(dashboard)/account/")
                         value={key}
                       >
                         <Icon />
-                        {label}
+                        {label()}
                         {key === "sessions" ? (
                           <span className="text-muted-foreground text-xs tabular-nums">
                             {sessions.length}
@@ -257,9 +260,9 @@ function AccountSkeleton() {
 }
 
 const TABS = [
-  ["profile", "Profile", UserIcon],
-  ["security", "Security", LockIcon],
-  ["sessions", "Sessions", MonitorIcon],
+  ["profile", m.account_tab_profile, UserIcon],
+  ["security", m.account_tab_security, LockIcon],
+  ["sessions", m.account_tab_sessions, MonitorIcon],
 ] as const;
 
 type Tab = (typeof TABS)[number][0];

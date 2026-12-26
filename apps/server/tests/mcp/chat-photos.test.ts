@@ -253,6 +253,7 @@ describe("chat photos", () => {
           value: {
             code: "CHAT_LIMIT_REACHED",
             detail: expect.stringContaining("200 approvals"),
+            reached: "APPROVALS",
           },
         },
       });

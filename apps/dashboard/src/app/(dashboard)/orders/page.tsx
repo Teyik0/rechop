@@ -107,9 +107,9 @@ export const route = defineRoute("/(dashboard)/orders/")
   .config({ mode: "ssr", query: ordersQuery })
   .loader(
     async ({
+      catalogLocale,
       cookie: cookies,
       headers: { cookie },
-      locale,
       query,
       redirect,
     }) => {
@@ -137,7 +137,7 @@ export const route = defineRoute("/(dashboard)/orders/")
             headers: { cookie },
           }),
           api.locations.get.live({ headers: { cookie } }),
-          filterNames(query, cookie, locale),
+          filterNames(query, cookie, catalogLocale),
         ]);
         if (orders.error) {
           throw orders.error;
@@ -169,7 +169,7 @@ export const route = defineRoute("/(dashboard)/orders/")
 async function filterNames(
   { customerId, discountId, inventoryId }: OrdersQuery,
   cookie: string | undefined,
-  locale: Promise<languageCode>,
+  catalogLocale: Promise<languageCode>,
 ): Promise<FilterNames> {
   const [customer, stock, discount] = await Promise.all([
     customerId
@@ -194,7 +194,7 @@ async function filterNames(
   return {
     customer: customer?.data ? customerName(customer.data) : undefined,
     stock: stock?.data?.name,
-    discount: discount?.data?.name[await locale],
+    discount: discount?.data?.name[await catalogLocale],
   };
 }
 

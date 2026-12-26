@@ -1,6 +1,8 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { defineRoute } from "@teyik0/furin";
 
 import { Logo } from "../../components/logo";
+import { m } from "../../paraglide/messages";
 import { StoreBlock } from "./components/store-block";
 
 export const route = defineRoute("/(login)")
@@ -18,8 +20,14 @@ export const route = defineRoute("/(login)")
         </p>
         <StoreBlock className="mx-auto min-h-0 w-full max-w-200 flex-1 overflow-visible" />
         <p className="text-[clamp(1.75rem,2.6vw,3rem)] leading-[1.02] font-extrabold tracking-[-0.035em]">
-          One store today.{" "}
-          <span className="text-[#c8603a]">Five tomorrow.</span>
+          <ParaglideMessage
+            markup={{
+              em: ({ children: text }) => (
+                <span className="text-[#c8603a]">{text}</span>
+              ),
+            }}
+            message={m.auth_tagline}
+          />
         </p>
       </aside>
       <div className="flex items-center justify-center px-6 py-12">

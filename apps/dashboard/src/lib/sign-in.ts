@@ -1,26 +1,25 @@
 import type { Router } from "@teyik0/furin/link";
 
+import { m } from "../paraglide/messages";
 import { agentRequest, continueToAgent } from "./agent-request";
 import { landingPath } from "./api";
-import { navigateTo } from "./navigate-to";
+import { pageUrl, withoutLocale } from "./links";
 
 export const INVITATION_PATH = "/invitation/";
 const API_DOCS_SIGN_IN = "/api/openapi/login?";
 
 const SIGN_IN_FAILURES = new Map([
-  ["BANNED_USER", "This account is blocked. Contact Rechop to unblock it."],
-  [
-    "INVALID_TOKEN",
-    "This sign-in link is invalid or has expired. Request a new one.",
-  ],
+  ["BANNED_USER", m.auth_blocked],
+  ["INVALID_TOKEN", m.auth_link_invalid],
 ]);
 
 export const signInFailure = (code: string) =>
-  SIGN_IN_FAILURES.get(code) ??
-  "Couldn’t sign you in. Try again, or use another method.";
+  (SIGN_IN_FAILURES.get(code) ?? m.auth_sign_in_refused)();
 
-export const invitationIn = (returnTo?: string | null) =>
-  returnTo?.startsWith(INVITATION_PATH) ? returnTo : null;
+export const invitationIn = (returnTo?: string | null) => {
+  const page = withoutLocale(returnTo ?? "");
+  return page.startsWith(INVITATION_PATH) ? page : null;
+};
 
 const askedPage = () =>
   new URLSearchParams(window.location.search).get("returnTo");
@@ -46,17 +45,16 @@ export const finishSignIn = async (
     return;
   }
   if (returnTo) {
-    window.location.assign(returnTo);
+    const invitation = invitationIn(returnTo);
+    window.location.assign(invitation ? pageUrl(invitation) : returnTo);
     return;
   }
   if ("url" in data && typeof data.url === "string") {
-    await navigateTo(navigate, data.url);
+    window.location.assign(data.url);
     return;
   }
   if (agentRequest()) {
-    return (await continueToAgent(navigate))
-      ? undefined
-      : "You’re signed in. Go back to your assistant and say “continue”.";
+    return (await continueToAgent()) ? undefined : m.auth_agent_say_continue();
   }
   const landing = await landingPath();
   if ("error" in landing) {

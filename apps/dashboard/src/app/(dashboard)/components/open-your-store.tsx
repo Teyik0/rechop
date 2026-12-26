@@ -18,8 +18,7 @@ import { useState } from "react";
 
 import { Panel } from "../../../components/panel";
 import { ROW_LINK } from "../../../components/row-link";
-import { formatList } from "../../../lib/format";
-import { languageName } from "../../../lib/locales";
+import { formatList, languageName } from "../../../lib/format";
 import { ROW } from "../constants";
 
 export interface storeLaunch extends StoreModel.launch {

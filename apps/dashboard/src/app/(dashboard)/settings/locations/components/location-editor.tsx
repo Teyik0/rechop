@@ -1,5 +1,4 @@
 import type * as LocationModel from "@rechop/server/modules/locations/model";
-import { COUNTRIES } from "@rechop/server/modules/stores/constants";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import {
   Card,
@@ -45,7 +44,7 @@ import { ConfirmDelete } from "../../../../../components/confirm-delete";
 import { Page } from "../../../../../components/page";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
-import { countryName } from "../../../../../lib/format";
+import { countriesByName, countryName } from "../../../../../lib/format";
 import {
   filledFrom,
   locationFormTool,
@@ -67,9 +66,6 @@ import { SoldByField } from "./sold-by-field";
 import { SpecialDatesField } from "./special-dates-field";
 import { WeekField } from "./week-field";
 
-const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
-  countryName(a).localeCompare(countryName(b)),
-);
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
 
 const DELETE_NOTE =
@@ -305,7 +301,7 @@ export function LocationEditor({
                     <Picker<StoreModel.country>
                       empty="No country found."
                       id="address.country"
-                      items={BY_NAME}
+                      items={countriesByName()}
                       label="Country"
                       nameOf={countryName}
                       onChange={field.handleChange}
@@ -584,8 +580,8 @@ export function LocationEditor({
             </CardHeader>
             <CardContent>
               <ConfirmDelete
+                action="Delete Location"
                 description={DELETE_NOTE}
-                kind="Location"
                 name={saved.name}
                 onConfirm={async () => {
                   const { error } = await place.delete();
@@ -606,8 +602,6 @@ export function LocationEditor({
           {(unchanged) =>
             unchanged ? null : (
               <UnsavedBar
-                creating={false}
-                noun="Location"
                 onDiscard={() => {
                   form.reset();
                   setDiscards((count) => count + 1);

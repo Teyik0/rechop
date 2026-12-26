@@ -13,7 +13,7 @@ export const route = defineRoute("/platform/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params }) => {
     const { data: sheet, error } = await api.platform
-      .merchants(params)
+      .merchants({ id: params.id })
       .get({ headers: { cookie } });
     if (error) {
       if (error.status === 404) {

@@ -1,0 +1,126 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_skip": "Aller au contenu",
+  "common_save": "Enregistrer",
+  "common_cancel": "Annuler",
+  "common_back": "Retour",
+  "common_discard": "Abandonner",
+  "common_delete": "Supprimer",
+  "common_delete_title": "Supprimer {name} ?",
+  "common_unsaved": "Modifications non enregistrées",
+  "common_nav_home": "Accueil",
+  "common_nav_orders": "Commandes",
+  "common_nav_products": "Produits",
+  "common_nav_stocks": "Stocks",
+  "common_nav_customers": "Clients",
+  "common_nav_discounts": "Remises",
+  "common_nav_organization": "Organisation",
+  "common_nav_stores": "Boutiques",
+  "common_nav_team": "Équipe",
+  "common_nav_legal": "Juridique",
+  "common_nav_locations": "Lieux de stock",
+  "common_nav_shipping": "Livraison",
+  "common_nav_domains": "Domaines",
+  "common_nav_account": "Compte",
+  "common_nav_settings": "Paramètres",
+  "common_nav_platform": "Plateforme",
+  "common_light_mode": "Mode clair",
+  "common_dark_mode": "Mode sombre",
+  "common_interface_language": "Langue de l’interface",
+  "common_sign_out": "Se déconnecter",
+  "common_back_office": "Back-office",
+  "common_organizations": "Organisations",
+  "common_switch_failed": "Impossible de changer d’organisation.",
+  "common_filter": "Filtrer",
+  "common_filtered": "Filtré",
+  "common_sort": "Trier",
+  "common_ascending": "Croissant",
+  "common_descending": "Décroissant",
+  "common_sorted_ascending": "Tri croissant",
+  "common_sorted_descending": "Tri décroissant",
+  "common_filter_remove": "Retirer {filter}",
+  "common_filters_clear": "Tout effacer",
+  "common_location": "Lieu : {name}",
+  "common_locations_all": "Tous les lieux",
+  "common_location_deleted": "Lieu supprimé",
+  "common_showing": "Affichage : {loaded}",
+  "common_showing_of": "Affichage : {loaded} sur {total}",
+  "common_showing_first": "Affichage : les {loaded} premiers résultats. Cherchez ou filtrez pour voir les autres.",
+  "common_load_more_failed": "Échec du chargement. Réessayer",
+  "common_plan_free": "gratuite",
+  "common_plan_pro": "Pro",
+  "common_plan_max": "Max",
+  "common_plans": "Voir les offres",
+  "common_plan_kept": "Ce que vous avez déjà reste en vente.",
+  "common_plan_stores_used": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{used} sur {limit} boutique avec l’offre {plan}.",
+        "countPlural=other": "{used} sur {limit} boutiques avec l’offre {plan}."
+      }
+    }
+  ],
+  "common_plan_stores_full": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "L’offre {plan} comprend {limit} boutique",
+        "countPlural=other": "L’offre {plan} comprend {limit} boutiques"
+      }
+    }
+  ],
+  "common_plan_stores_more": "L’offre Max en comprend jusqu’à {limit}, toutes sur le même stock.",
+  "common_plan_products_used": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{used} sur {limit} produit avec l’offre {plan}.",
+        "countPlural=other": "{used} sur {limit} produits avec l’offre {plan}."
+      }
+    }
+  ],
+  "common_plan_products_full": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "L’offre {plan} comprend {limit} produit",
+        "countPlural=other": "L’offre {plan} comprend {limit} produits"
+      }
+    }
+  ],
+  "common_plan_products_more": "Pro et Max n’ont pas de limite. Les coffrets, les brouillons et les produits archivés comptent aussi : en supprimer un libère une place.",
+  "common_pickup_only": "Retrait uniquement",
+  "common_ships_nowhere": "Aucune livraison",
+  "common_copy": "Copier {value}",
+  "common_copied": "Copié.",
+  "common_copy_failed": "Copie impossible.",
+  "common_store_name": "Nom de la boutique",
+  "common_store_name_missing": "Saisissez un nom de boutique.",
+  "common_handle": "Identifiant",
+  "common_handle_hint": "Le nom unique de votre boutique dans Rechop et son API. Il ne pourra plus changer.",
+  "common_handle_checking": "Vérification…",
+  "common_handle_rule": "Utilisez des minuscules, des chiffres et des tirets entre deux caractères, 63 caractères maximum.",
+  "common_language": "Langue",
+  "common_language_failing": "{language}, à corriger",
+  "common_language_offline": "{language}, hors ligne",
+  "common_guest": "Invité",
+  "common_deleted_account": "Compte supprimé",
+  "common_not_tracked": "Non suivi",
+  "common_stocks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} stock",
+        "countPlural=other": "{shown} stocks"
+      }
+    }
+  ],
+  "common_stock_needed": "une variante demande {quantity}",
+  "common_stock_alert": "alerte à {quantity}"
+}
