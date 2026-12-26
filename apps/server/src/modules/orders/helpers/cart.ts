@@ -702,5 +702,6 @@ export const quoteChanged = (
       line.variantId !== quote.lines[i]?.variantId ||
       line.unitPrice !== quote.lines[i]?.unitPrice ||
       line.currency !== quote.lines[i]?.currency ||
+      line.perishable !== quote.lines[i]?.perishable ||
       line.discountAmount !== quote.lines[i]?.discountAmount,
   );

@@ -72,8 +72,9 @@ const needsFile = (schema: unknown): boolean => {
   return (
     node?.["~kind"] === "File" ||
     (node?.items !== undefined && needsFile(node.items)) ||
-    node?.anyOf?.every(needsFile) ||
-    (node?.required ?? []).some((name) => needsFile(node?.properties?.[name]))
+    (Array.isArray(node?.anyOf) && node.anyOf.every(needsFile)) ||
+    (Array.isArray(node?.required) &&
+      node.required.some((name) => needsFile(node.properties?.[name])))
   );
 };
 

@@ -19,6 +19,12 @@ const instantOf = (timeZone: string, date: string, time: string) =>
 
 const quarterFrom = (at: number) => Math.ceil(at / STEP_MS) * STEP_MS;
 
+const saidTwice = (timeZone: string, at: number) =>
+  Temporal.Instant.fromEpochMilliseconds(at)
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDateTime()
+    .toZonedDateTime(timeZone).epochMilliseconds !== at;
+
 function openings(place: Place, from: number, aheadDays: number) {
   const { timeZone } = place.hours;
   const { date } = localNow(timeZone, new Date(from));
@@ -57,9 +63,11 @@ function* quarters(
   const resumed = long ? 0 : Math.min(time, RESUMED_MS);
   for (const { closes, opens } of open) {
     const again = opens > start ? opens + resumed : opens;
-    const ready = Math.max(done, quarterFrom(again) < closes ? again : opens);
+    const ready = Math.max(done, opens, Math.min(again, closes - STEP_MS));
     for (let at = quarterFrom(ready); at < closes; at += STEP_MS) {
-      yield new Date(at);
+      if (!saidTwice(place.hours.timeZone, at)) {
+        yield new Date(at);
+      }
     }
   }
 }

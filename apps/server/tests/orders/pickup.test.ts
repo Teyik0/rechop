@@ -363,6 +363,7 @@ describe.concurrent("Pickup at a location", () => {
     expect(told).toHaveLength(1);
     expect(told[0]?.subject).toContain("est prête");
     expect(told[0]?.html).toContain("Sonnez à la porte bleue");
+    expect(told[0]?.html).toContain("Retrait prévu");
     expect(told[0]?.html).toContain("10:00");
 
     const shipped = await advance(order, parcel.id, SHIPPED);

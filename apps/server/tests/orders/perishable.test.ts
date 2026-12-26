@@ -84,7 +84,20 @@ describe.concurrent("Perishable products", () => {
     });
     expect(error).toBeNull();
     expect((await readProduct(dish.productId)).perishable).toBe(false);
-    expect((await readProduct(soup.productId)).perishable).toBe(true);
+    const spoils = await readProduct(soup.productId);
+    expect(spoils.perishable).toBe(true);
+    const { version: current } = await readProduct(dish.productId);
+    const { data: again } = await products.bulk.patch({
+      products: [
+        { id: dish.productId, version: current, perishable: true },
+        { id: soup.productId, version: spoils.version, perishable: true },
+      ],
+    });
+    expect(again?.products).toEqual([
+      { id: dish.productId, version: current + 1 },
+      { id: soup.productId, version: spoils.version },
+    ]);
+    expect((await readProduct(soup.productId)).version).toBe(spoils.version);
   });
 
   test("an order of dishes only offers no withdrawal, and one received is still recorded", async () => {

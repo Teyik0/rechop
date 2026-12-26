@@ -30,7 +30,7 @@ const TEXTS = {
     subject: (order: number) => `Votre commande #${order} est prête`,
     ready: (order: number) =>
       `Bonne nouvelle ! Votre commande #${order} vous attend. Donnez ce numéro sur place : elle est déjà payée.`,
-    chosen: (time: string) => `Vous avez choisi de venir ${time}.`,
+    due: (time: string) => `Retrait prévu ${time}.`,
     place: "Où la retirer",
     hours: "Horaires",
     contents: "Votre commande",
@@ -39,7 +39,7 @@ const TEXTS = {
     subject: (order: number) => `Your order #${order} is ready`,
     ready: (order: number) =>
       `Good news! Your order #${order} is waiting for you. Give this number when you arrive: it is already paid.`,
-    chosen: (time: string) => `You chose to come on ${time}.`,
+    due: (time: string) => `Pickup planned on ${time}.`,
     place: "Where to collect it",
     hours: "Opening hours",
     contents: "Your order",
@@ -68,7 +68,7 @@ function OrderReady({
       <Text className={paragraph}>{texts.ready(order)}</Text>
       {pickup ? (
         <Text className={paragraph}>
-          {texts.chosen(pickupTime(pickup, language))}
+          {texts.due(pickupTime(pickup, language))}
         </Text>
       ) : null}
       <Text className={title}>{texts.place}</Text>

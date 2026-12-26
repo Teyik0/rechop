@@ -167,8 +167,8 @@ describe("The times when an order can be collected", () => {
         hours: { timeZone, week: { ...hours.week, sat: NIGHT, sun: EARLY } },
         pickup: ready(240),
       });
-      expect(await timesAt("2027-10-30T23:00:00+02:00")).toMatchObject({
-        first: "2027-10-31T01:00:00.000Z",
+      expect(await timesAt("2027-10-31T00:00:00+02:00")).toMatchObject({
+        first: "2027-10-31T02:00:00.000Z",
       });
       expect(await timesAt("2027-03-27T22:00:00+01:00")).toMatchObject({
         first: "2027-03-28T01:00:00.000Z",
@@ -197,6 +197,48 @@ describe("The times when an order can be collected", () => {
   );
 
   test.serial(
+    "never come earlier for a longer delay, even in a short opening",
+    async () => {
+      const { near, timesAt } = await openAt({
+        hours: {
+          timeZone,
+          week: {
+            ...hours.week,
+            tue: [{ opens: "10:00", closes: "13:00" }],
+            wed: [{ opens: "10:00", closes: "11:00" }],
+          },
+        },
+        pickup: ready(20),
+      });
+      const tuesday = "2027-06-15T12:50:00+02:00";
+      const after = async (minutes: number) => {
+        const { error } = await edit(near.id, { pickup: ready(minutes) });
+        expect(error).toBeNull();
+        return (await timesAt(tuesday)).first;
+      };
+      expect(await after(15)).toBe("2027-06-16T08:15:00.000Z");
+      expect(await after(30)).toBe("2027-06-16T08:30:00.000Z");
+      expect(await after(60)).toBe("2027-06-16T08:45:00.000Z");
+      expect(await after(120)).toBe("2027-06-16T08:45:00.000Z");
+    },
+  );
+
+  test.serial(
+    "never offer the same hour twice on the night the clock goes back",
+    async () => {
+      const { timesAt } = await openAt({
+        hours: { timeZone, week: { ...hours.week, sat: NIGHT, sun: EARLY } },
+        pickup: ready(20),
+      });
+      const { times } = await timesAt("2027-10-31T00:30:00+02:00");
+      const said = times.map((at) => localNow(timeZone, at).time);
+      expect(said).toHaveLength(12);
+      expect(new Set(said).size).toBe(12);
+      expect(said).toContain("02:30");
+    },
+  );
+
+  test.serial(
     "wait for the week after when the only opening is too short to prepare",
     async () => {
       const { week } = hours;
@@ -216,7 +258,7 @@ describe("The times when an order can be collected", () => {
       });
       expect(await timesAt("2027-06-16T12:00:00+02:00")).toMatchObject({
         blockedBy: null,
-        first: "2027-06-26T07:00:00.000Z",
+        first: "2027-06-26T08:45:00.000Z",
         last: "2027-06-26T08:45:00.000Z",
       });
     },

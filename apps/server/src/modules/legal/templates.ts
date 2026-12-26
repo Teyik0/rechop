@@ -119,7 +119,7 @@ Le client reçoit alors un email de confirmation, avec ces conditions et le form
 
 Les pays livrés et le délai de livraison maximal, compté en jours à partir de la commande, sont indiqués avant le paiement. L’email de confirmation rappelle ce délai.
 
-Quand le client choisit le retrait sur place, le lieu et ses horaires sont indiqués avant le paiement, et il choisit l’heure à partir de laquelle il vient chercher sa commande. S’il paie trop tard pour cette heure, ou si le lieu ferme entre-temps, la première heure possible la remplace : l’e-mail de confirmation l’indique. Le vendeur lui écrit dès que la commande est prête.
+Quand le client choisit le retrait sur place, le lieu et ses horaires sont indiqués avant le paiement, et il choisit l’heure à partir de laquelle il vient chercher sa commande. S’il paie trop tard pour cette heure, ou si le lieu ferme entre-temps, la première heure possible la remplace : l’e-mail de confirmation l’indique. Si le lieu n’a plus aucune heure à proposer, le vendeur convient d’une autre avec lui. Le vendeur lui écrit dès que la commande est prête.
 
 Si le délai de livraison ou de retrait est dépassé, le client peut demander par écrit au vendeur de lui remettre les produits dans un délai supplémentaire raisonnable. Si le vendeur ne le fait toujours pas, le client peut mettre fin au contrat par écrit. Il est alors remboursé de la totalité des sommes versées, au plus tard dans les quatorze jours (articles L. 216-6 et L. 216-7 du code de la consommation).
 
@@ -211,7 +211,7 @@ The customer then receives a confirmation email, with these terms and the withdr
 
 The countries the shop ships to and the maximum delivery time, counted in days from the order, are shown before payment. The confirmation email repeats this time.
 
-When the customer chooses pickup, the location and its opening hours are shown before payment, and they choose the time from which they collect their order. If they pay too late for that time, or the location closes in the meantime, the first one possible replaces it: the confirmation email says so. The seller writes to them as soon as the order is ready.
+When the customer chooses pickup, the location and its opening hours are shown before payment, and they choose the time from which they collect their order. If they pay too late for that time, or the location closes in the meantime, the first one possible replaces it: the confirmation email says so. If the location has no other time to offer, the seller agrees on one with them. The seller writes to them as soon as the order is ready.
 
 If the delivery or pickup time is exceeded, the customer can ask the seller in writing to hand over the products within a reasonable additional period. If the seller still does not, the customer can end the contract in writing. They are then refunded everything they paid, within fourteen days at the latest (articles L. 216-6 and L. 216-7 of the French Consumer Code).
 

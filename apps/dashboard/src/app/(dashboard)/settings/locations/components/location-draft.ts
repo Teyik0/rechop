@@ -340,6 +340,7 @@ const byDate = (a: PeriodDraft, b: PeriodDraft) =>
   a.startsOn.localeCompare(b.startsOn);
 
 const HOURS_FIELDS = new Set(["timeZone", "week", "exceptions"]);
+const DELAY_FIELDS = new Set(["readyTime", "readyUnit"]);
 
 export function rebased(
   saved: LocationDraft,
@@ -347,9 +348,13 @@ export function rebased(
   current: LocationDraft,
 ): LocationDraft {
   const reopened = current.shown && !saved.shown;
+  const delayed =
+    current.readyTime !== sent.readyTime ||
+    current.readyUnit !== sent.readyUnit;
   const later = Object.entries(current).filter(
     ([field, value]) =>
       (reopened && HOURS_FIELDS.has(field)) ||
+      (delayed && DELAY_FIELDS.has(field)) ||
       !Value.Equal(value, sent[field as keyof LocationDraft]),
   );
   const next: LocationDraft = {

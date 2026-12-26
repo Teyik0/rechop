@@ -44,7 +44,13 @@ import { editedTranslations } from "./translations";
 export async function readBulk(tx: Tx, ids: string[]) {
   const products = await tx.query.product.findMany({
     where: { id: { in: ids } },
-    columns: { id: true, status: true, version: true, kind: true },
+    columns: {
+      id: true,
+      status: true,
+      version: true,
+      kind: true,
+      perishable: true,
+    },
     with: {
       translations: {
         columns: { locale: true, name: true, slug: true, description: true },
@@ -90,6 +96,20 @@ export async function readBulk(tx: Tx, ids: string[]) {
 }
 
 type Current = Awaited<ReturnType<typeof readBulk>>;
+
+const isIdle = (
+  {
+    collections,
+    perishable,
+    status,
+    translations,
+    variants,
+  }: ProductModel.bulkPatchBody["products"][number],
+  found: Found,
+) =>
+  !(collections || translations || variants) &&
+  (status === undefined || status === found.status) &&
+  (perishable === undefined || perishable === found.perishable);
 
 interface Problem {
   detail?: string;
@@ -395,6 +415,7 @@ export async function reviewBulk(
       Object.values(found.translations)[0]
     )?.name;
   let pagesMayMove = false;
+  const idle = new Set<string>();
 
   for (const product of products) {
     const found = current.get(product.id);
@@ -422,6 +443,9 @@ export async function reviewBulk(
     );
     if (!checked.texts || linked.length) {
       continue;
+    }
+    if (isIdle(product, found)) {
+      idle.add(product.id);
     }
     if (Object.keys(checked.texts).length) {
       translations.push({
@@ -456,5 +480,5 @@ export async function reviewBulk(
 
   return problems.length
     ? new BulkProductsRejected(problems)
-    : { translations, memberships, renames, pagesMayMove };
+    : { translations, memberships, renames, pagesMayMove, idle };
 }

@@ -979,7 +979,12 @@ export const productService = {
                 : undefined,
               version: sql`${productTable.version} + 1`,
             })
-            .where(inArray(productTable.id, ids));
+            .where(
+              inArray(
+                productTable.id,
+                ids.filter((id) => !reviewed.idle.has(id)),
+              ),
+            );
           freed = await writeProductTranslations(
             tx,
             reviewed.translations,
@@ -997,7 +1002,7 @@ export const productService = {
             count: products.length,
             products: products.map(({ id, version }) => ({
               id,
-              version: version + 1,
+              version: reviewed.idle.has(id) ? version : version + 1,
             })),
           };
         }),
