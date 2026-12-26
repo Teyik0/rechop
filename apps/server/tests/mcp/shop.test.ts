@@ -115,7 +115,11 @@ const newCallerAddress = () => {
 const authorize = async (
   cookie: string,
   clientId: string,
-  { scope, resource }: { scope: string; resource: string },
+  {
+    scope,
+    resource,
+    ...prompt
+  }: { prompt?: string; scope: string; resource: string },
 ) => {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)).buffer);
   const challenge = base64url(
@@ -131,6 +135,7 @@ const authorize = async (
     state: "state",
     code_challenge: challenge,
     code_challenge_method: "S256",
+    ...prompt,
   })) {
     authorizeUrl.searchParams.set(key, value);
   }
@@ -741,6 +746,53 @@ describe.concurrent("shop MCP", () => {
     );
     expect(consents).toEqual([{ referenceId: organizationId }]);
     expect(tools.status).toBe(200);
+  });
+
+  test("switches organization on the consent page without restarting the request", async () => {
+    const [member, other] = await Promise.all([
+      createSession(testDb),
+      createSession(testDb, "member", { organization: "own" }),
+    ]);
+    const organizationId = String(other.organizationId);
+    await auth.api.addMember({
+      body: { userId: member.userId, organizationId, role: "member" },
+    });
+    const clientId = await registerClient();
+    const { oauthQuery, verifier } = await authorize(member.cookie, clientId, {
+      prompt: "consent",
+      scope: "mcp:read offline_access",
+      resource: mcpResourceUrl,
+    });
+
+    const switched = await auth.handler(
+      new Request(`${authIssuer(mcpResourceUrl)}/organization/set-active`, {
+        method: "POST",
+        headers: {
+          cookie: member.cookie,
+          "content-type": "application/json",
+          "cf-connecting-ip": newCallerAddress(),
+          origin: new URL(mcpResourceUrl).origin,
+        },
+        body: JSON.stringify({ organizationId, oauth_query: oauthQuery }),
+      }),
+    );
+    expect(switched.status).toBe(200);
+    const organization = (await switched.json()) as object;
+    expect(organization).toMatchObject({ id: organizationId });
+    expect(organization).not.toHaveProperty("redirect");
+
+    const cookie = switched.headers
+      .getSetCookie()
+      .map((one) => one.split(";")[0])
+      .join("; ");
+    const consented = await consent(cookie, oauthQuery, mcpResourceUrl);
+    const { url } = (await consented.json()) as { url: string };
+    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
+    const [, payload] = token.split(".");
+    expectDefined(payload);
+    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
+      expect.objectContaining({ org: organizationId }),
+    );
   });
 
   test("serves the shop to a grant that also holds admin scopes", async () => {

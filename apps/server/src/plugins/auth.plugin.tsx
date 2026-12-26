@@ -306,6 +306,9 @@ export const auth = betterAuth({
         await (ctx.path === "/organization/accept-invitation"
           ? checkAcceptance(session.user, { ...ctx.body })
           : checkTeamCall(session.user, ctx.path, { ...ctx.body }));
+        if (ctx.path === "/organization/set-active" && ctx.body) {
+          ctx.body.oauth_query = undefined;
+        }
         return;
       }
       if (ctx.path === "/delete-user") {
