@@ -98,6 +98,21 @@ const adminRouter = new Elysia({
     async ({ params, organizationId }) =>
       await storeService.get({ ...params, organizationId }),
   )
+  .get(
+    "/:storeId/launch",
+    {
+      member: true,
+      params: StoreModel.storeParams,
+      response: { 200: StoreModel.launch },
+      mcp: {
+        name: "get_launch_status",
+        description:
+          "What is left before a store can sell, step by step, in this order: PRODUCT, PRICE, DELIVERY, SELLER, TEXTS, PAYMENTS, SITE. Read it after signing in and after each step. Do the steps whose who is agent with the tools (create_product and update_product; update_store or update_location, once the user told you the delivery time; update_store then verify_store_site, once the user added the TXT record at their DNS host); for the ones whose who is person, give the user the url, tell them what to do there, and wait. missingTexts says which text is missing in which language. ready is true once every step is done: a customer can then pay on the store's site, in every language it serves. A step left refuses every checkout, except TEXTS, which refuses only the languages of missingTexts, and SITE, which still lets a checkout without an account through from pages on http://localhost, so you can try the site you build before it is online.",
+      },
+    },
+    async ({ params, organizationId }) =>
+      await storeService.launch({ ...params, organizationId }),
+  )
   .patch(
     "/:storeId",
     {

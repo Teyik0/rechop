@@ -1,6 +1,5 @@
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
-import { paysFrenchVat } from "@rechop/server/modules/orders/vat-area";
 import { Button } from "@rechop/ui/components/button";
 import { Skeleton } from "@rechop/ui/components/skeleton";
 import { Table, TableBody, TableCell } from "@rechop/ui/components/table";
@@ -33,7 +32,7 @@ import {
 } from "../../lib/format";
 import { EuSales } from "./components/eu-sales";
 import type { setupState } from "./components/open-your-store";
-import { OpenYourStore, setupDone } from "./components/open-your-store";
+import { OpenYourStore } from "./components/open-your-store";
 import type { revenueByPeriod } from "./components/revenue";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
 import {
@@ -132,70 +131,26 @@ export const route = defineRoute("/(dashboard)/")
     })();
 
     const setup = (async (): Promise<setupState> => {
-      const [stores, locations, products, payments, seller, texts] =
-        await Promise.all([
-          api.stores.get({ headers: { cookie } }),
-          api.locations.get({ headers: { cookie } }),
-          api.products.count.get({ query: {}, headers: { cookie } }),
-          api["payment-account"].get({ headers: { cookie } }),
-          api.seller.get({ headers: { cookie } }),
-          api["legal-texts"].get({ headers: { cookie } }),
-        ]);
-      if (stores.error) {
-        throw stores.error;
+      const { data: stores, error } = await api.stores.get({
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
       }
-      if (locations.error) {
-        throw locations.error;
-      }
-      const exempt = seller.data?.vatExempt ?? true;
-      const uncomputed = new Set(
-        locations.data.flatMap(({ address, id }) =>
-          exempt || !address || paysFrenchVat(address) ? [] : [id],
-        ),
+      const launches = await Promise.all(
+        stores.map(async ({ id, name }) => {
+          const { data, error: failed } = await api
+            .stores({ storeId: id })
+            .launch.get({ headers: { cookie } });
+          if (failed) {
+            throw failed;
+          }
+          return { ...data, id, name };
+        }),
       );
-      const collected = new Set(
-        locations.data.flatMap(({ id, pickup }) =>
-          pickup && !uncomputed.has(id) ? [id] : [],
-        ),
-      );
-      if (products.error) {
-        throw products.error;
-      }
-      if (texts.error) {
-        throw texts.error;
-      }
-      const hasProduct = products.data > 0;
-      const cheapest = hasProduct
-        ? await Promise.all(
-            stores.data.map(({ id, locales }) =>
-              api.products.get({
-                query: {
-                  locale: locales[0]?.code ?? "en",
-                  storeId: id,
-                  sortBy: "priceMin",
-                  take: 1,
-                },
-                headers: { cookie },
-              }),
-            ),
-          )
-        : [];
       return {
-        hasProduct,
-        identified:
-          exempt || !seller.data
-            ? Boolean(seller.data)
-            : paysFrenchVat({ ...seller.data.address, country: "FR" }),
-        paid: payments.data?.status === "ACTIVE",
-        priced: cheapest.some(
-          ({ data }) => typeof data?.[0]?.priceMin === "number",
-        ),
-        missingTexts: texts.data.missing,
-        delivers: stores.data.some(
-          ({ locations: sold, shipping }) =>
-            (shipping.length > 0 && !sold.some((id) => uncomputed.has(id))) ||
-            sold.some((id) => collected.has(id)),
-        ),
+        several: stores.length > 1,
+        unready: launches.filter(({ ready }) => !ready),
       };
     })();
 
@@ -227,7 +182,7 @@ export const route = defineRoute("/(dashboard)/")
         <Greeting name={user.name} orders={orders} />
 
         <Await errorElement={null} fallback={null} resolve={setup}>
-          {(state) => (setupDone(state) ? null : <OpenYourStore {...state} />)}
+          {(state) => <OpenYourStore {...state} />}
         </Await>
         <Await errorElement={null} fallback={null} resolve={euSales}>
           {(sales) => <EuSales {...sales} />}

@@ -48,6 +48,7 @@ import {
   uploadGallery,
   writeGallery,
 } from "./helpers/gallery";
+import { readLaunch } from "./helpers/launch";
 import { liveCodes, planLocales, writeLocales } from "./helpers/locales";
 import {
   dropPriceList,
@@ -99,6 +100,18 @@ export const storeService = {
       SNAPSHOT,
     );
     return store ?? new StoreNotFound();
+  },
+
+  async launch({
+    organizationId,
+    storeId,
+  }: StoreModel.storeParams & { organizationId: string }) {
+    const launch = await withTenant(
+      organizationId,
+      (tx) => readLaunch(tx, storeId),
+      SNAPSHOT,
+    );
+    return launch ?? new StoreNotFound();
   },
 
   async post({

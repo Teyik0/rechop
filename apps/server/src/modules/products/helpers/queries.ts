@@ -207,12 +207,12 @@ export async function pricedStore(
   return store instanceof Error ? new ListingStoreNotFound(storeId) : store;
 }
 
-export async function onShelf(
+const shelfRows = (
   tx: Pick<Tx, "select">,
   store: StoreShelf,
-  productIds: string[],
-) {
-  return await tx
+  productIds?: string[],
+) =>
+  tx
     .select({
       id: priceListListingTable.productId,
       kind: productTable.kind,
@@ -226,12 +226,20 @@ export async function onShelf(
     .where(
       and(
         eq(priceListListingTable.priceListId, store.priceListId),
-        inArray(priceListListingTable.productId, productIds),
+        productIds && inArray(priceListListingTable.productId, productIds),
         eq(productTable.status, "PUBLISHED"),
         carries(store, priceListListingTable.productId),
       ),
     );
-}
+
+export const onShelf = async (
+  tx: Pick<Tx, "select">,
+  store: StoreShelf,
+  productIds: string[],
+) => await shelfRows(tx, store, productIds);
+
+export const sellsAny = async (tx: Pick<Tx, "select">, store: StoreShelf) =>
+  (await shelfRows(tx, store).limit(1)).length > 0;
 
 export function joinStore<T extends PgSelect>(
   select: T,
