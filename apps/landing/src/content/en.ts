@@ -174,17 +174,9 @@ export const en: Content = {
     note: "Prices exclude tax. Stripe also takes its own fee on each payment.",
     site: {
       title: "What about your storefront?",
-      agent: {
-        title: "Built with your AI agent",
-        text: "It starts from our template, connected to your catalog, and fits it to your brand.",
-        link: "See the template",
-      },
-      install: {
-        title: "Set up by us",
-        text: "The site, the catalog and payments, ready to sell. From €490, paid once.",
-        link: "Tell us about your project",
-        subject: "My store project",
-      },
+      text: "We set it up for you: the site, the catalog and payments, ready to sell. From €490, paid once.",
+      link: "Tell us about your project",
+      subject: "My store project",
     },
   },
   final: {

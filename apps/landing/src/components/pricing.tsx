@@ -1,21 +1,9 @@
 import type { Content } from "../content/model";
-import { CONTACT_EMAIL, TEMPLATE_URL } from "../lib/site";
+import { CONTACT_EMAIL } from "../lib/site";
 import { buttonStyles } from "./buttons";
 
 export function Pricing({ pricing }: { pricing: Content["pricing"] }) {
   const { note, plans, site } = pricing;
-  const offers = [
-    {
-      ...site.agent,
-      href: TEMPLATE_URL,
-      style: `${buttonStyles.quiet} border-ink border-2`,
-    },
-    {
-      ...site.install,
-      href: `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(site.install.subject)}`,
-      style: buttonStyles.dark,
-    },
-  ];
   return (
     <>
       <ul className="mt-14 grid gap-x-12 gap-y-12 md:grid-cols-3">
@@ -42,24 +30,15 @@ export function Pricing({ pricing }: { pricing: Content["pricing"] }) {
       <h3 className="mt-20 text-[clamp(2rem,4vw,3.25rem)] leading-none font-extrabold tracking-[-0.045em] text-balance">
         {site.title}
       </h3>
-      <ul className="mt-10 grid gap-x-16 md:grid-cols-2">
-        {offers.map(({ href, link, style, text, title }) => (
-          <li
-            className="border-ink/15 flex flex-col items-start border-t py-7"
-            key={title}
-          >
-            <h4 className="text-2xl leading-tight font-extrabold tracking-[-0.03em]">
-              {title}
-            </h4>
-            <p className="mt-3 mb-6 max-w-[40ch] text-xl leading-snug font-medium">
-              {text}
-            </p>
-            <a className={`${style} mt-auto`} href={href}>
-              {link}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <p className="mt-6 mb-8 max-w-[42ch] text-xl leading-snug font-medium">
+        {site.text}
+      </p>
+      <a
+        className={buttonStyles.dark}
+        href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(site.subject)}`}
+      >
+        {site.link}
+      </a>
     </>
   );
 }

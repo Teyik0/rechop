@@ -67,11 +67,7 @@ export interface Content {
   pricing: {
     note: string;
     plans: readonly Plan[];
-    site: {
-      agent: Feature & { link: string };
-      install: Feature & { link: string; subject: string };
-      title: string;
-    };
+    site: Feature & { link: string; subject: string };
     title: Title;
   };
   product: {
