@@ -250,9 +250,24 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
 };
 
 const OAUTH_PATHS = "/oauth2/";
-const hasExpired = (oauthQuery: unknown) =>
-  Number(new URLSearchParams(String(oauthQuery)).get("exp")) * 1000 <
-  Date.now();
+const SIGN_IN_PATHS = "/sign-in/";
+const SIGN_IN_PROMPTS = new Set(["create", "login"]);
+
+const hasExpired = (query: URLSearchParams) =>
+  Number(query.get("exp")) * 1000 < Date.now();
+
+const asksToSignIn = (query: URLSearchParams) =>
+  query.has("max_age") ||
+  (query.get("prompt") ?? "")
+    .split(" ")
+    .some((one) => SIGN_IN_PROMPTS.has(one));
+
+const signedIn = async (ctx: Parameters<typeof getSessionFromCtx>[0]) => {
+  const known = ctx.context.session;
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+  ctx.context.session = known;
+  return session !== null;
+};
 
 const dropAgentRequest = async (
   ctx: Parameters<typeof getSessionFromCtx>[0] & {
@@ -260,12 +275,13 @@ const dropAgentRequest = async (
     path: string;
   },
 ) => {
-  if (
-    ctx.body?.oauth_query &&
-    !ctx.path.startsWith(OAUTH_PATHS) &&
-    (hasExpired(ctx.body.oauth_query) ||
-      (await getSessionFromCtx(ctx, { disableCookieCache: true })))
-  ) {
+  if (!ctx.body?.oauth_query || ctx.path.startsWith(OAUTH_PATHS)) {
+    return;
+  }
+  const query = new URLSearchParams(String(ctx.body.oauth_query));
+  const signsInAgain =
+    ctx.path.startsWith(SIGN_IN_PATHS) && asksToSignIn(query);
+  if (hasExpired(query) || (!signsInAgain && (await signedIn(ctx)))) {
     ctx.body.oauth_query = undefined;
   }
 };

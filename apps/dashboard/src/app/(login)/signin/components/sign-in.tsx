@@ -89,6 +89,15 @@ export function OtherMethods({
   );
 }
 
+const callbackOf = (invitation: string | undefined, request: string) => {
+  if (invitation) {
+    return `${window.location.origin}${invitation}`;
+  }
+  return request
+    ? `${window.location.origin}/signin/continue${request}`
+    : undefined;
+};
+
 const FORGOT_PASSWORD =
   "text-muted-foreground hover:text-foreground ml-auto text-sm underline-offset-4 hover:underline";
 
@@ -109,9 +118,7 @@ export function SignIn({
           email,
           password,
           rememberMe,
-          callbackURL:
-            (invitation || request) &&
-            `${window.location.origin}${invitation ?? `/signin/continue${request}`}`,
+          callbackURL: callbackOf(invitation, request),
         });
         if (error) {
           return error.message ?? "Sign in failed. Try again.";

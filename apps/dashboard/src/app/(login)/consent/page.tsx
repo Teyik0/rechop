@@ -21,7 +21,7 @@ import {
 import { useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
-import { useAgentLink } from "../../../lib/agent-request";
+import { agentRequestIn } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { backToSignIn, scopeLabels } from "./constants";
 
@@ -34,70 +34,78 @@ export const route = defineRoute("/(login)/consent/")
       scope: t.Optional(t.String()),
     }),
   })
-  .requestLoader(async ({ headers, query }): Promise<{ view: ConsentView }> => {
-    const fetchOptions = { headers: { cookie: headers.get("cookie") ?? "" } };
-    const { data: session, error } = await authClient.getSession({
-      query: { disableCookieCache: true },
-      fetchOptions,
-    });
-    if (error || !session) {
+  .requestLoader(
+    async ({ headers, query, request }): Promise<{ view: ConsentView }> => {
+      const agent = agentRequestIn(new URL(request.url).search);
+      const signIn = { ...backToSignIn, to: `${backToSignIn.to}${agent}` };
+      const fetchOptions = { headers: { cookie: headers.get("cookie") ?? "" } };
+      const { data: session, error } = await authClient.getSession({
+        query: { disableCookieCache: true },
+        fetchOptions,
+      });
+      if (error || !session) {
+        return {
+          view: {
+            kind: "denied",
+            link: signIn,
+            message: "We couldn’t check your account. Sign in and try again.",
+            title: "Session expired",
+          },
+        };
+      }
+      const { data: organizations } = await authClient.organization.list({
+        fetchOptions,
+      });
+      if (!organizations?.length) {
+        return {
+          view: {
+            kind: "denied",
+            link: signIn,
+            message:
+              "Only members of an organization can connect an MCP app to its back office.",
+            title: "No access",
+          },
+        };
+      }
+      if (!session.user.twoFactorEnabled) {
+        return {
+          view: {
+            kind: "denied",
+            link: {
+              label: "Turn On Two-Factor",
+              to: `/two-factor/setup${agent}`,
+            },
+            message:
+              "Turn on two-factor authentication to connect an app to your back office. It takes a minute with an authenticator app.",
+            title: "Protect your account first",
+          },
+        };
+      }
+      const clientId = query.client_id;
+      const { data, error: unknownClient } = clientId
+        ? await authClient.oauth2.publicClient({
+            query: { client_id: clientId },
+            fetchOptions,
+          })
+        : { data: null };
       return {
         view: {
-          kind: "denied",
-          link: backToSignIn,
-          message: "We couldn’t check your account. Sign in and try again.",
-          title: "Session expired",
+          clientHost: clientId && hostOf(clientId),
+          clientName: data?.client_name ?? "MCP client",
+          kind: "consent",
+          organizationId:
+            organizations.find(
+              ({ id }) => id === session.session.activeOrganizationId,
+            )?.id ?? organizations[0]?.id,
+          organizations: organizations.map(({ id, name }) => ({ id, name })),
+          redirectHost: query.redirect_uri && hostOf(query.redirect_uri),
+          scopes: (query.scope ?? "").split(" ").filter(Boolean),
+          verified:
+            !unknownClient && (clientId?.startsWith("https://") ?? false),
         },
       };
-    }
-    const { data: organizations } = await authClient.organization.list({
-      fetchOptions,
-    });
-    if (!organizations?.length) {
-      return {
-        view: {
-          kind: "denied",
-          link: backToSignIn,
-          message:
-            "Only members of an organization can connect an MCP app to its back office.",
-          title: "No access",
-        },
-      };
-    }
-    if (!session.user.twoFactorEnabled) {
-      return {
-        view: {
-          kind: "denied",
-          link: { label: "Turn On Two-Factor", to: "/two-factor/setup" },
-          message:
-            "Turn on two-factor authentication to connect an app to your back office. It takes a minute with an authenticator app.",
-          title: "Protect your account first",
-        },
-      };
-    }
-    const clientId = query.client_id;
-    const { data, error: unknownClient } = clientId
-      ? await authClient.oauth2.publicClient({
-          query: { client_id: clientId },
-          fetchOptions,
-        })
-      : { data: null };
-    return {
-      view: {
-        clientHost: clientId && hostOf(clientId),
-        clientName: data?.client_name ?? "MCP client",
-        kind: "consent",
-        organizationId:
-          organizations.find(
-            ({ id }) => id === session.session.activeOrganizationId,
-          )?.id ?? organizations[0]?.id,
-        organizations: organizations.map(({ id, name }) => ({ id, name })),
-        redirectHost: query.redirect_uri && hostOf(query.redirect_uri),
-        scopes: (query.scope ?? "").split(" ").filter(Boolean),
-        verified: !unknownClient && (clientId?.startsWith("https://") ?? false),
-      },
-    };
-  })
+    },
+  )
   .head(() => ({ meta: [{ title: "Authorize MCP Client — Rechop" }] }))
   .page(({ view }) => (
     <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
@@ -133,14 +141,13 @@ interface Denial {
 type ConsentView = ConsentDetails | Denial;
 
 function Denied({ link, message, title }: Denial) {
-  const agentLink = useAgentLink();
-  const toSignIn = link.to === backToSignIn.to;
+  const toSignIn = link.label === backToSignIn.label;
   return (
     <>
       <AuthHeading title={title}>{message}</AuthHeading>
       <Button
         nativeButton={false}
-        render={<Link to={agentLink(link.to)} />}
+        render={<Link to={link.to} />}
         variant={toSignIn ? "outline" : "default"}
       >
         {toSignIn ? (

@@ -17,6 +17,7 @@ import { legalRouter } from "@rechop/server/modules/legal";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { ordersRouter } from "@rechop/server/modules/orders";
+import { organizationRouter } from "@rechop/server/modules/organizations";
 import { platformRouter } from "@rechop/server/modules/platform";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -44,6 +45,7 @@ import {
   expectDefined,
   LOCALE,
   mockStripe,
+  randomLowerString,
 } from "../utils/helper";
 import { serveDomains, SHOP_HOSTS } from "../utils/stores";
 
@@ -1144,23 +1146,6 @@ describe.concurrent("an agent's request in the sign-in pages", () => {
     expect(new URL(url, mcpResourceUrl).pathname).toBe(OAUTH_PAGES.consent);
   });
 
-  test("keeps the agent's request through Google, to the page that names the store", async () => {
-    const { oauthQuery } = await authorize("", await registerClient(), {
-      scope: "mcp:read",
-      resource: mcpResourceUrl,
-    });
-    const welcome = `${new URL(mcpResourceUrl).origin}/welcome?${oauthQuery}`;
-    const browser = browserOn(undefined);
-    const { landed } = await comeBackFromGoogle(browser, {
-      callbackURL: welcome,
-      email: `${crypto.randomUUID()}@example.com`,
-      oauthQuery,
-    });
-
-    expect(landed).toBe(welcome);
-    expect(browser.cookie()).toContain("session_token");
-  });
-
   test("leaves a signed-in browser where it is when it confirms its password", async () => {
     const { cookie, email } = await createSession(testDb, "member", {
       twoFactor: false,
@@ -1177,6 +1162,99 @@ describe.concurrent("an agent's request in the sign-in pages", () => {
       redirect: false,
       user: { email },
     });
+  });
+
+  test("asks a signed-in browser to sign in again, then brings it to consent", async () => {
+    const { cookie, email } = await createSession(testDb, "member", {
+      twoFactor: false,
+    });
+    const { oauthQuery, pageUrl } = await authorize(
+      cookie,
+      await registerClient(),
+      { prompt: "login", scope: "mcp:read", resource: mcpResourceUrl },
+    );
+    expect(pageUrl.pathname).toBe(OAUTH_PAGES.signin);
+
+    const signedIn = await signIn(email, oauthQuery, cookie);
+    expect(signedIn.status).toBe(200);
+    const { url } = (await signedIn.json()) as { url: string };
+    expect(new URL(url, mcpResourceUrl).pathname).toBe(OAUTH_PAGES.consent);
+  });
+
+  test("takes a merchant without a store to consent once it is open, never past it", async () => {
+    const { cookie, userId } = await createSession(testDb, "customer");
+    const clientId = await registerClient();
+    const { oauthQuery, pageUrl, verifier } = await authorize(
+      cookie,
+      clientId,
+      { scope: "mcp:read", resource: mcpResourceUrl },
+    );
+    expect(pageUrl.pathname).toBe(OAUTH_PAGES.selectOrganization);
+
+    const { data: opened, error } = await treaty(organizationRouter, {
+      headers: { cookie },
+    }).organization.post({
+      name: "Fromagerie Camille",
+      handle: `fromagerie-${randomLowerString(10)}`,
+      currency: "EUR",
+      locale: LOCALE,
+    });
+    expect(error).toBeNull();
+    expectDefined(opened);
+    const switched = await auth.handler(
+      new Request(`${authIssuer(mcpResourceUrl)}/organization/set-active`, {
+        method: "POST",
+        headers: {
+          cookie,
+          "content-type": "application/json",
+          "cf-connecting-ip": newCallerAddress(),
+          origin: new URL(mcpResourceUrl).origin,
+        },
+        body: JSON.stringify({
+          organizationId: opened.organizationId,
+          oauth_query: oauthQuery,
+        }),
+      }),
+    );
+    expect(switched.status).toBe(200);
+    expect((await switched.json()) as object).not.toHaveProperty("url");
+    const active = switched.headers
+      .getSetCookie()
+      .map((one) => one.split(";")[0])
+      .join("; ");
+
+    const resumed = await auth.handler(
+      new Request(`${authIssuer(mcpResourceUrl)}/oauth2/continue`, {
+        method: "POST",
+        headers: { cookie: active, "content-type": "application/json" },
+        body: JSON.stringify({ postLogin: true, oauth_query: oauthQuery }),
+      }),
+    );
+    const { url: consentPage } = (await resumed.json()) as { url: string };
+    const consentUrl = new URL(consentPage, mcpResourceUrl);
+    expect(consentUrl.pathname).toBe(OAUTH_PAGES.consent);
+    expect(consentUrl.searchParams.has("code")).toBe(false);
+
+    const unprotected = await consent(
+      active,
+      consentUrl.search.slice(1),
+      mcpResourceUrl,
+    );
+    expect(unprotected.status).toBe(403);
+
+    await enableTwoFactor(testDb, userId);
+    const consented = await consent(
+      active,
+      consentUrl.search.slice(1),
+      mcpResourceUrl,
+    );
+    const { url } = (await consented.json()) as { url: string };
+    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
+    const [, payload] = token.split(".");
+    expectDefined(payload);
+    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
+      expect.objectContaining({ org: opened.organizationId }),
+    );
   });
 });
 
@@ -1224,4 +1302,23 @@ describe("an agent's request that expired", () => {
       expect(pageUrl.pathname).toBe(OAUTH_PAGES.consent);
     },
   );
+
+  test.serial("lets a merchant come back from Google, without it", async () => {
+    const { oauthQuery } = await authorize("", await registerClient(), {
+      scope: "mcp:read",
+      resource: mcpResourceUrl,
+    });
+    setSystemTime(new Date(Date.now() + 11 * 60_000));
+    const welcome = `${new URL(mcpResourceUrl).origin}/welcome?${oauthQuery}`;
+    const browser = browserOn(undefined);
+
+    const { landed } = await comeBackFromGoogle(browser, {
+      callbackURL: welcome,
+      email: `${crypto.randomUUID()}@example.com`,
+      oauthQuery,
+    });
+
+    expect(landed).toBe(welcome);
+    expect(browser.cookie()).toContain("session_token");
+  });
 });
