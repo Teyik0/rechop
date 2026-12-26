@@ -2,7 +2,8 @@ import {
   MAX_EXCEPTION_LABEL,
   MAX_LOCATION_NAME,
   MAX_PICKUP_INSTRUCTIONS,
-  MAX_READY_HOURS,
+  MAX_READY_MINUTES,
+  MIN_READY_MINUTES,
   WEEKDAYS,
 } from "@rechop/server/modules/locations/constants";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
@@ -35,6 +36,9 @@ export interface PeriodDraft {
   startsOn: string;
 }
 
+const UNIT_MINUTES = { MINUTES: 1, HOURS: 60 };
+export type ReadyUnit = keyof typeof UNIT_MINUTES;
+
 export interface LocationDraft {
   address: {
     city: string;
@@ -47,7 +51,8 @@ export interface LocationDraft {
   exceptions: PeriodDraft[];
   instructions: string;
   name: string;
-  readyHours: string;
+  readyTime: string;
+  readyUnit: ReadyUnit;
   shown: boolean;
   stores: string[];
   timeZone: string;
@@ -64,8 +69,16 @@ export const DAY_NAMES: Record<Weekday, string> = {
   sun: "Sunday",
 };
 
-const USUAL_READY_HOURS = 24;
-const WHOLE_HOURS = /^\d+$/u;
+const USUAL_READY_MINUTES = 60;
+const WHOLE = /^\d+$/u;
+const MAX_READY_DAYS = MAX_READY_MINUTES / 1440;
+
+export const readyFields = (
+  minutes: number,
+): Pick<LocationDraft, "readyTime" | "readyUnit"> =>
+  minutes % 60
+    ? { readyTime: String(minutes), readyUnit: "MINUTES" }
+    : { readyTime: String(minutes / 60), readyUnit: "HOURS" };
 
 const NINE_TO_SIX = [{ opens: "09:00", closes: "18:00" }];
 const USUAL_WEEK: Week = {
@@ -121,7 +134,7 @@ export function draftOf(location: LocationModel.locationResult): LocationDraft {
       country: address?.country ?? "FR",
     },
     collects: pickup !== null,
-    readyHours: String(pickup?.readyHours ?? USUAL_READY_HOURS),
+    ...readyFields(pickup?.readyMinutes ?? USUAL_READY_MINUTES),
     instructions: pickup?.instructions ?? "",
     shown: hours !== null,
     stores,
@@ -155,15 +168,16 @@ export function addressOf({
 export const pickupOf = ({
   collects,
   instructions,
-  readyHours,
+  readyTime,
+  readyUnit,
   shown,
 }: Pick<
   LocationDraft,
-  "collects" | "instructions" | "readyHours" | "shown"
+  "collects" | "instructions" | "readyTime" | "readyUnit" | "shown"
 >): LocationModel.pickup | null =>
   collects && shown
     ? {
-        readyHours: Number(readyHours),
+        readyMinutes: Number(readyTime) * UNIT_MINUTES[readyUnit],
         instructions: instructions.trim() || null,
       }
     : null;
@@ -243,17 +257,17 @@ const pickupProblems = (draft: LocationDraft) => {
   if (!pickup) {
     return {};
   }
-  const { instructions, readyHours } = pickup;
+  const { instructions, readyMinutes } = pickup;
   return {
     ...(addressOf(draft)
       ? {}
       : { "address.line1": "Customers who collect need the address." }),
-    readyHours:
-      WHOLE_HOURS.test(draft.readyHours.trim()) &&
-      readyHours >= 1 &&
-      readyHours <= MAX_READY_HOURS
+    readyTime:
+      WHOLE.test(draft.readyTime.trim()) &&
+      readyMinutes >= MIN_READY_MINUTES &&
+      readyMinutes <= MAX_READY_MINUTES
         ? undefined
-        : `Enter a number of hours, from 1 to ${MAX_READY_HOURS}.`,
+        : `Enter a whole number, from ${MIN_READY_MINUTES} minutes to ${MAX_READY_DAYS} days.`,
     instructions:
       (instructions?.length ?? 0) <= MAX_PICKUP_INSTRUCTIONS
         ? undefined

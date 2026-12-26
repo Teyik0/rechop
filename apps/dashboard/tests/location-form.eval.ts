@@ -12,6 +12,7 @@ import { Elysia, t } from "elysia";
 import { testDb } from "../../server/tests/setup";
 import { asker, trials } from "../../server/tests/utils/chat";
 import { createMember, createShop } from "../../server/tests/utils/helper";
+import { setPlan } from "../../server/tests/utils/stores";
 import {
   filledFrom,
   locationFormTool,
@@ -25,6 +26,7 @@ const writes = routeTools(api, "admin")
   .filter(({ scope }) => scope === "mcp:write")
   .map((tool) => tool.name);
 const member = await createMember(testDb);
+await setPlan(testDb, member.organizationId, "MAX");
 const france = await createShop(member.cookie);
 const belgium = await createShop(member.cookie);
 const stores = [france, belgium];
@@ -199,11 +201,23 @@ const cases: {
     },
     expected: {
       collects: true,
-      readyHours: "48",
+      readyTime: "48",
+      readyUnit: "HOURS",
       instructions: expect.stringMatching(/interphone|intercom/iu),
       shown: true,
       week: { ...CLOSED, mon: SPLIT },
     },
+  },
+  {
+    id: "a kitchen ready in minutes",
+    prompt: "In the location form open now: ",
+    request: "une commande à emporter est prête en 20 minutes",
+    initial: {
+      collects: true,
+      shown: true,
+      week: { ...CLOSED, mon: SPLIT },
+    },
+    expected: { collects: true, readyTime: "20", readyUnit: "MINUTES" },
   },
   {
     id: "no more order pickup",

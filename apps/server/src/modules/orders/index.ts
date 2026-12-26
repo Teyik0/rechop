@@ -60,7 +60,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "list_orders",
         description:
-          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }; orders ready for their customer to collect: { delivery: "PICKUP", shipping: ["PREPARED"] }.',
+          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }; what to prepare first, by the time customers come (pickupAt): { shipping: ["PENDING"], sortBy: "due", sortDir: "asc" }; orders ready for their customer to collect: { delivery: "PICKUP", shipping: ["PREPARED"] }.',
       },
     },
     async ({ query, organizationId }) =>

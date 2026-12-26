@@ -140,6 +140,26 @@ export class PickupNotOffered extends unresolved("PICKUP_NOT_OFFERED") {
   }
 }
 
+export class PickupTimeGone extends HTTPError.id(
+  "PICKUP_TIME_GONE",
+  "Conflict",
+) {
+  readonly times: Date[];
+
+  constructor(times: Date[]) {
+    super(
+      times.length
+        ? "This order can no longer be ready at this time: ask the customer to choose one of times"
+        : "This location is closed for the days to come: no order can be collected there for now",
+    );
+    this.times = times;
+  }
+
+  override extension() {
+    return { times: this.times };
+  }
+}
+
 export class HoursMissing extends HTTPError.id("HOURS_MISSING", "Conflict") {
   override readonly detail =
     "An exception replaces the weekly hours, and this location has none: send hours in the same call";

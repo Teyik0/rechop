@@ -91,6 +91,18 @@ const time = new Intl.DateTimeFormat("en-GB", {
 export const formatDateTime = (date: Date | string) =>
   `${day.format(new Date(date))}, ${time.format(new Date(date))}`;
 
+const pickup = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+    timeZone,
+    weekday: "short",
+  });
+export const formatPickup = (at: Date | string, timeZone: string) =>
+  pickup(timeZone).format(new Date(at));
+
 const shopInput = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "short",
   timeStyle: "short",

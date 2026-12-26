@@ -1,7 +1,7 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
 
-import { formatShopDay } from "../../../../lib/format";
+import { formatPickup, formatShopDay } from "../../../../lib/format";
 import { COLLECTED, SHIPPING, STATUS } from "../constants";
 
 const ORDER_BADGE = {
@@ -163,8 +163,12 @@ export function ParcelState({
 export function ShippingState({
   delivery,
   fulfillments,
+  pickupAt,
   shipping,
-}: Pick<OrderModel.orderResult, "delivery" | "fulfillments" | "shipping">) {
+}: Pick<
+  OrderModel.orderResult,
+  "delivery" | "fulfillments" | "pickupAt" | "shipping"
+>) {
   if (!shipping) {
     return <span className="text-muted-foreground">—</span>;
   }
@@ -176,9 +180,11 @@ export function ShippingState({
           {fulfillments.length} parcels
         </span>
       ) : null}
-      {delivery.method === "PICKUP" && shipping === "PENDING" ? (
-        <span className="text-muted-foreground text-xs whitespace-nowrap">
-          Pickup
+      {delivery.method === "PICKUP" &&
+      pickupAt &&
+      (shipping === "PENDING" || shipping === "PREPARED") ? (
+        <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
+          Pickup {formatPickup(pickupAt, delivery.timeZone)}
         </span>
       ) : null}
     </span>

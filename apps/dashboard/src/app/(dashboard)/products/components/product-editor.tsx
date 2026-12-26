@@ -23,6 +23,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@rechop/ui/components/card";
+import { Checkbox } from "@rechop/ui/components/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from "@rechop/ui/components/field";
 import {
   SelectField,
   submitOnce,
@@ -229,6 +236,7 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   translations,
   status: product?.status ?? "DRAFT",
   categoryId: product?.categoryId ?? "",
+  perishable: product?.perishable ?? false,
   images: draftsOf(product?.images ?? []),
   stock: product
     ? stockDraftOf(product)
@@ -830,11 +838,13 @@ export function ProductEditor({
     [form, attributesOf, locale],
   );
   const recap = useCallback(
-    () =>
-      formRecap(
+    () => ({
+      perishable: form.getFieldValue("perishable"),
+      ...formRecap(
         form.getFieldValue("stock"),
         attributesOf(form.getFieldValue("categoryId")),
       ),
+    }),
     [form, attributesOf],
   );
   const aiFilled = useChatForm(form, {
@@ -1013,6 +1023,16 @@ export function ProductEditor({
             />
           )}
         </form.AppField>
+
+        <form.Field name="perishable">
+          {(field) => (
+            <PerishableCard
+              filled={aiFilled.has("perishable")}
+              onChange={field.handleChange}
+              value={field.state.value}
+            />
+          )}
+        </form.Field>
 
         <form.Field name="collectionIds">
           {(field) => (
@@ -1273,6 +1293,44 @@ export function CollectionsCard({
 }
 
 type Status = Product["status"];
+
+export function PerishableCard({
+  filled,
+  onChange,
+  value,
+}: {
+  filled: boolean;
+  onChange: (perishable: boolean) => void;
+  value: boolean;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center">
+          Withdrawal
+          <AiFilled when={filled} />
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Field orientation="horizontal">
+          <Checkbox
+            checked={value}
+            id="perishable"
+            name="perishable"
+            onCheckedChange={onChange}
+          />
+          <FieldContent>
+            <FieldLabel htmlFor="perishable">Perishable</FieldLabel>
+            <FieldDescription>
+              For what spoils quickly, such as a cooked dish. Customers cannot
+              withdraw from it: the cart and the confirmation email say so.
+            </FieldDescription>
+          </FieldContent>
+        </Field>
+      </CardContent>
+    </Card>
+  );
+}
 
 export function StatusCard({
   filled,

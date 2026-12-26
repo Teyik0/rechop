@@ -179,7 +179,10 @@ function OrderParcels({
     return null;
   }
   const waiting = step === "PREPARED" && order.delivery.method === "PICKUP";
-  const late = step !== "SHIPPED" && !waiting && isOverdue(order.paidAt);
+  const missed =
+    order.pickupAt && new Date(order.pickupAt).getTime() < Date.now();
+  const late =
+    step !== "SHIPPED" && !waiting && (missed ?? isOverdue(order.paidAt));
 
   return (
     <li

@@ -19,7 +19,7 @@ import { payWebhook, seenOrder } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { delivery } = await import("../utils/helper");
+const { delivery, LOCALE } = await import("../utils/helper");
 
 type Act =
   | { op: "collect"; at: string; buyer: number }
@@ -94,10 +94,19 @@ const shopHost = host<App, Act, Reply, Snap>({
     if (a.op === "collect" || a.op === "ship") {
       const buyer = app.buyers[a.buyer];
       assert(buyer, "buyer-known", `${a.buyer}`);
+      const { data: cart } = await buyer.cart.get({
+        query: { locale: LOCALE },
+      });
+      const at = cart?.pickupLocations
+        .find(({ id }) => id === app.far)
+        ?.times.at(-1);
+      assert(at, "a-place-open-offers-times", app.far);
       const { data, error, status } = await buyer.order({
         items: [{ variantId: app.item.variantId, quantity: 1 }],
         delivery:
-          a.op === "ship" ? delivery : { method: "PICKUP", locationId: a.at },
+          a.op === "ship"
+            ? delivery
+            : { method: "PICKUP", locationId: a.at, at },
       });
       const placed = data && "order" in data ? data.order.id : null;
       return { ...a, status, code: codeOf(error), placed };

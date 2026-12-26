@@ -7,6 +7,8 @@ import { brandedSubject } from "./_components/brand";
 import type { Hours } from "./_components/hours";
 import { OpeningHours } from "./_components/hours";
 import { Layout, paragraph, title } from "./_components/layout";
+import type { PickupTime } from "./_components/pickup-time";
+import { pickupTime } from "./_components/pickup-time";
 
 interface OrderReadyProps {
   brand: Brand;
@@ -19,6 +21,7 @@ interface OrderReadyProps {
     variantName: string | null;
   }[];
   order: number;
+  pickup: PickupTime | null;
   place: PostalAddress;
 }
 
@@ -27,6 +30,7 @@ const TEXTS = {
     subject: (order: number) => `Votre commande #${order} est prête`,
     ready: (order: number) =>
       `Bonne nouvelle ! Votre commande #${order} vous attend. Donnez ce numéro sur place : elle est déjà payée.`,
+    chosen: (time: string) => `Vous avez choisi de venir ${time}.`,
     place: "Où la retirer",
     hours: "Horaires",
     contents: "Votre commande",
@@ -35,6 +39,7 @@ const TEXTS = {
     subject: (order: number) => `Your order #${order} is ready`,
     ready: (order: number) =>
       `Good news! Your order #${order} is waiting for you. Give this number when you arrive: it is already paid.`,
+    chosen: (time: string) => `You chose to come on ${time}.`,
     place: "Where to collect it",
     hours: "Opening hours",
     contents: "Your order",
@@ -53,6 +58,7 @@ function OrderReady({
   instructions,
   items,
   order,
+  pickup,
   place,
 }: OrderReadyProps) {
   const { language } = brand;
@@ -60,6 +66,11 @@ function OrderReady({
   return (
     <Layout brand={brand} preview={readySubject({ brand, order })}>
       <Text className={paragraph}>{texts.ready(order)}</Text>
+      {pickup ? (
+        <Text className={paragraph}>
+          {texts.chosen(pickupTime(pickup, language))}
+        </Text>
+      ) : null}
       <Text className={title}>{texts.place}</Text>
       <Address address={place} language={language} />
       {instructions ? (
@@ -118,6 +129,7 @@ OrderReady.PreviewProps = {
     },
   ],
   order: 1001,
+  pickup: { at: new Date("2027-01-05T17:30:00Z"), timeZone: "Europe/Paris" },
   place: {
     city: "Lyon",
     country: "FR",

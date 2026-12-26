@@ -114,6 +114,42 @@ const calendarDay = perLocale(
 
 export const formatDay = (date: string) => calendarDay().format(new Date(date));
 
+const formatterAt = (options: Intl.DateTimeFormatOptions) => {
+  const zones = perLocale(() => new Map<string, Intl.DateTimeFormat>());
+  return (at: Date | string, timeZone: string) => {
+    const made = zones();
+    let formatter = made.get(timeZone);
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat(getLocale(), {
+        ...options,
+        timeZone,
+      });
+      made.set(timeZone, formatter);
+    }
+    return formatter.format(new Date(at));
+  };
+};
+
+const PICKUP_DAY = { day: "numeric", month: "long", weekday: "long" } as const;
+const PICKUP_TIME = { hour: "2-digit", minute: "2-digit" } as const;
+export const formatPickup = formatterAt({ ...PICKUP_DAY, ...PICKUP_TIME });
+export const formatPickupDay = formatterAt(PICKUP_DAY);
+export const formatPickupTime = formatterAt(PICKUP_TIME);
+
+const DELAYS = [
+  { minutes: 1440, unit: "day", unitDisplay: "long" },
+  { minutes: 60, unit: "hour", unitDisplay: "short" },
+  { minutes: 1, unit: "minute", unitDisplay: "short" },
+] as const;
+
+export const formatDelay = (delay: number) => {
+  const { minutes, ...unit } =
+    DELAYS.find((one) => delay % one.minutes === 0) ?? DELAYS[2];
+  return new Intl.NumberFormat(getLocale(), { ...unit, style: "unit" }).format(
+    delay / minutes,
+  );
+};
+
 const fullDay = perLocale(
   (locale) =>
     new Intl.DateTimeFormat(locale, {

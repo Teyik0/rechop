@@ -17,6 +17,7 @@ export function hasProductChanges({
     iOps?: ProductModel.imageOperations;
     vOps?: ProductModel.variantOperations;
     collections?: References;
+    perishable?: boolean;
   };
   currentProduct: ProductModel.productResult;
 }): boolean {
@@ -26,6 +27,8 @@ export function hasProductChanges({
       newData.requestedStatus !== currentProduct.status) ||
     (newData.categoryId !== undefined &&
       newData.categoryId !== currentProduct.categoryId) ||
+    (newData.perishable !== undefined &&
+      newData.perishable !== currentProduct.perishable) ||
     hasCollectionChanges(currentProduct.collectionIds, newData.collections) ||
     (currentProduct.kind === "SINGLE" &&
       hasStockChanges(newData.stockOps, currentProduct.inventories));

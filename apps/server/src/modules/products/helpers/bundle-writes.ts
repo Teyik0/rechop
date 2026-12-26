@@ -247,6 +247,7 @@ export async function postBundle(
     variants,
     images = [],
     collectionIds,
+    perishable,
   }: ProductModel.bundlePostBody,
 ) {
   const vOps = { create: variants };
@@ -352,6 +353,7 @@ export async function postBundle(
           id,
           kind: "BUNDLE",
           categoryId: null,
+          perishable,
           status: requestedStatus,
         });
         freed = await writeProductTranslations(
@@ -420,6 +422,7 @@ async function reviewBundlePatch(
     images: iOps,
     variants,
     collections,
+    perishable,
   }: BundlePatch,
 ) {
   if (categoryId !== undefined) {
@@ -492,7 +495,14 @@ async function reviewBundlePatch(
   }
   if (
     !hasProductChanges({
-      newData: { translations, requestedStatus, iOps, vOps, collections },
+      newData: {
+        translations,
+        requestedStatus,
+        iOps,
+        vOps,
+        collections,
+        perishable,
+      },
       currentProduct: current,
     })
   ) {
@@ -636,7 +646,7 @@ export async function patchBundle(
 ) {
   const { id } = current;
   const { translations, status: requestedStatus, images: iOps } = body;
-  const { collections, expectedVersion } = body;
+  const { collections, expectedVersion, perishable } = body;
   const reviewed = await reviewBundlePatch(
     organizationId,
     current,
@@ -674,7 +684,11 @@ export async function patchBundle(
         }
         const [updated] = await tx
           .update(productTable)
-          .set({ status: requestedStatus, version: expectedVersion + 1 })
+          .set({
+            perishable,
+            status: requestedStatus,
+            version: expectedVersion + 1,
+          })
           .where(
             and(
               eq(productTable.id, id),

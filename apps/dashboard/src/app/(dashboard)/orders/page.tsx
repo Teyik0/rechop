@@ -70,6 +70,7 @@ import { ParcelsList } from "./components/parcels-list";
 import {
   ALL_LOCATIONS,
   DATE_SORTS,
+  DUE_SORTS,
   LOCATION_COOKIE,
   NUMBER_SIGN,
   PAGE_SIZE,
@@ -706,7 +707,9 @@ function OrdersTable({
                   </ColumnHeader>
                 )}
               </TableHead>
-              <TableHead className="hidden sm:table-cell">Shipping</TableHead>
+              <TableHead className="hidden sm:table-cell">
+                <ColumnHeader {...sorting} sorts={DUE_SORTS} title="Shipping" />
+              </TableHead>
               <TableHead className="pr-4 text-right">
                 <ColumnHeader
                   align="end"

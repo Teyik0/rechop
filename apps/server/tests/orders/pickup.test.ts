@@ -29,6 +29,7 @@ import {
   openShop,
   orders,
   parcelAt,
+  pickupAt,
   postPack,
   readLocation,
   SHIPPED,
@@ -58,15 +59,12 @@ afterAll(async () => {
   await expectNoDrift(testDb);
 });
 
-const collectAt = ({ id }: { id: string }) => ({
-  method: "PICKUP" as const,
-  locationId: id,
-});
-
 const collectedAt = ({ id }: { id: string }) => ({
   delivery: "PICKUP" as const,
   locationId: id,
 });
+
+const ALWAYS_CLOSED = { tue: [], wed: [], thu: [], fri: [], sat: [] };
 
 describe.concurrent("Pickup at a location", () => {
   test("needs an address and hours, and is told to the shoppers of the stores that sell from it", async () => {
@@ -99,7 +97,8 @@ describe.concurrent("Pickup at a location", () => {
         address: place,
         hours,
         exceptions: [],
-        ...pickup,
+        instructions: pickup.instructions,
+        times: expect.any(Array),
         available: true,
       },
     ]);
@@ -147,7 +146,7 @@ describe.concurrent("Pickup at a location", () => {
     });
 
     const refused = await shop.customer.checkout.post(
-      { delivery: collectAt(shop.near) },
+      { delivery: await pickupAt(shop.customer, shop.near) },
       { query },
     );
     expect(refused.error).toMatchObject({
@@ -177,7 +176,7 @@ describe.concurrent("Pickup at a location", () => {
         blockedBy: expect.stringContaining("cannot collect"),
       });
       const { error } = await shop.customer.checkout.post(
-        { delivery: collectAt({ id }) },
+        { delivery: await pickupAt(shop.customer, { id }) },
         { query },
       );
       expect(error).toMatchObject({
@@ -187,51 +186,75 @@ describe.concurrent("Pickup at a location", () => {
     }
   });
 
-  test("an order collected promises hours, not days, and a longer preparation than the one shown is refused", async () => {
+  test("an order collected promises the time chosen, not days, and a time no longer possible is refused with those left", async () => {
     const shop = await openPickup();
     const pepper = await shop.stockAt({ near: 2 }, 900);
     await shop.customer.cart.patch(
       { items: { add: [{ variantId: pepper.id, quantity: 1 }] } },
       { query },
     );
-    const ready = async (readyHours: number) => {
-      const { error } = await edit(shop.near.id, {
-        pickup: { ...pickup, readyHours },
-      });
-      expect(error).toBeNull();
-    };
-    const collect = (readyHours: number) =>
+    const chosen = await pickupAt(shop.customer, shop.near);
+    const collect = (at: Date) =>
       shop.customer.checkout.post(
         {
-          delivery: collectAt(shop.near),
-          expected: { total: 900, currency: "EUR", readyHours },
+          delivery: { ...chosen, at },
+          expected: { total: 900, currency: "EUR" },
         },
         { query },
       );
-    const longer = { status: 409, value: { code: "PRICE_CHANGED" } };
-    await ready(48);
-    expect((await collect(24)).error).toMatchObject(longer);
-    stripe.beforeCreate.set(pepper.productName, () => ready(72));
-    expect((await collect(48)).error).toMatchObject(longer);
+    const gone = {
+      status: 409,
+      value: {
+        code: "PICKUP_TIME_GONE",
+        times: expect.arrayContaining([chosen.at]),
+      },
+    };
+    const minute = 60_000;
+    for (const off of [
+      new Date(),
+      new Date(chosen.at.getTime() + minute),
+      new Date(chosen.at.getTime() + 15 * minute),
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: one cart
+      expect((await collect(off)).error).toMatchObject(gone);
+    }
+    const close = async () => {
+      const { error } = await edit(shop.near.id, {
+        hours: { ...hours, week: { ...hours.week, ...ALWAYS_CLOSED } },
+      });
+      expect(error).toBeNull();
+    };
+    stripe.beforeCreate.set(pepper.productName, close);
+    expect((await collect(chosen.at)).error).toMatchObject({
+      status: 409,
+      value: { code: "PICKUP_TIME_GONE", times: [] },
+    });
     stripe.beforeCreate.delete(pepper.productName);
-    expect((await collect(72)).data?.order).toMatchObject({
+    expect(await levelsOf(pepper.inventoryId)).toMatchObject({
+      [shop.near.id]: { onHand: 2, reserved: 0 },
+    });
+    await edit(shop.near.id, { hours });
+
+    const { data } = await collect(chosen.at);
+    expect(data?.order).toMatchObject({
       termsId: expect.any(String),
       maxDays: null,
-      delivery: { method: "PICKUP", readyHours: 72 },
+      pickupAt: chosen.at,
+      delivery: { method: "PICKUP", timeZone: hours.timeZone },
     });
     const page = JSON.stringify(
       stripe.create.mock.calls.findLast((call) =>
         JSON.stringify(call).includes(pepper.productName),
       ),
     );
-    expect(page).toContain("prête à retirer sous 72 h.");
+    expect(page).toContain("18:45");
     expect(page).not.toContain("Livraison sous");
   });
 
   test("a delivery is one method with what it needs: anything else is refused, naming the field", async () => {
     const shop = await openPickup();
     const { address } = delivery;
-    const locationId = shop.near.id;
+    const { at, locationId } = await pickupAt(shop.customer, shop.near);
     const checkout = async (sent: object) => {
       const { error } = await shop.customer.checkout.post(
         { delivery: sent as typeof delivery },
@@ -244,8 +267,10 @@ describe.concurrent("Pickup at a location", () => {
       await Promise.all(
         [
           { method: "PICKUP" },
-          { method: "PICKUP", locationId: "near" },
-          { method: "PICKUP", locationId, address },
+          { method: "PICKUP", locationId: "near", at },
+          { method: "PICKUP", locationId },
+          { method: "PICKUP", locationId, at: "19 h 30" },
+          { method: "PICKUP", locationId, at, address },
           { method: "HOME", locationId, address },
           { method: "HOME", address: { ...address, postalCode: "750" } },
           { method: "MAIL", address },
@@ -254,6 +279,8 @@ describe.concurrent("Pickup at a location", () => {
     ).toEqual([
       [422, "/delivery/locationId"],
       [422, "/delivery/locationId"],
+      [422, "/delivery/at"],
+      [422, "/delivery/at"],
       [422, "/delivery/address"],
       [422, "/delivery/locationId"],
       [422, "/delivery/address"],
@@ -305,8 +332,10 @@ describe.concurrent("Pickup at a location", () => {
         locationId: shop.far.id,
         name: shop.far.name,
         address: place,
-        ...pickup,
+        instructions: pickup.instructions,
+        timeZone: hours.timeZone,
       },
+      pickupAt: expect.any(Date),
       fulfillments: [{ location: { id: shop.far.id }, status: "PENDING" }],
     });
     expect(await levelsOf(pepper.inventoryId)).toMatchObject({
@@ -316,7 +345,7 @@ describe.concurrent("Pickup at a location", () => {
     const parcel = parcelAt(order, shop.far);
     const [confirmed] = emailsOf("order-confirmed", order.id);
     expect(confirmed?.html).toContain("8 rue Mercière");
-    expect(confirmed?.html).toContain("24");
+    expect(confirmed?.html).toContain("18:45");
     expect(confirmed?.html).toContain("Gratuit");
     expect(confirmed?.html).not.toContain("Offerte");
 
@@ -503,7 +532,7 @@ describe.concurrent("Pickup at a location", () => {
       blockedBy: "This store does not ship anywhere yet.",
     });
     const { data } = await shop.customer.checkout.post(
-      { delivery: collectAt(shop.near) },
+      { delivery: await pickupAt(shop.customer, shop.near) },
       { query },
     );
     expect(data?.order.totalAmount).toBe(900);
@@ -574,7 +603,7 @@ describe.concurrent("Pickup under concurrency", () => {
     ).shopAt(originOf(`${shop.store.handle}.example.com`), shop.store.id);
     const body = {
       items: [{ variantId: pepper.id, quantity: 1 }],
-      delivery: collectAt(shop.near),
+      delivery: await pickupAt(shop.customer, shop.near),
     };
     const results = await Promise.all([
       shop.customer.order(body),
@@ -597,6 +626,7 @@ describe.concurrent("Pickup under concurrency", () => {
       { items: { add: [{ variantId: pepper.id, quantity: 1 }] } },
       { query },
     );
+    const chosen = await pickupAt(shop.customer, shop.near);
     const { data, error } = await runBlocked(
       testDb,
       (tx) =>
@@ -604,11 +634,7 @@ describe.concurrent("Pickup under concurrency", () => {
           .update(locationTable)
           .set({ pickup: null })
           .where(eq(locationTable.id, shop.near.id)),
-      () =>
-        shop.customer.checkout.post(
-          { delivery: collectAt(shop.near) },
-          { query },
-        ),
+      () => shop.customer.checkout.post({ delivery: chosen }, { query }),
       () => Promise.resolve(),
     );
     expect(data).toBeNull();
@@ -630,6 +656,7 @@ describe.concurrent("Pickup under concurrency", () => {
     );
     const name = `${shop.near.name} bis`;
     const here = eq(locationTable.id, shop.near.id);
+    const chosen = await pickupAt(shop.customer, shop.near);
     const { data, error } = await runBlocked(
       testDb,
       (tx) =>
@@ -638,11 +665,7 @@ describe.concurrent("Pickup under concurrency", () => {
           .from(locationTable)
           .where(here)
           .for("no key update"),
-      () =>
-        shop.customer.checkout.post(
-          { delivery: collectAt(shop.near) },
-          { query },
-        ),
+      () => shop.customer.checkout.post({ delivery: chosen }, { query }),
       (tx) => tx.update(locationTable).set({ name }).where(here),
     );
     expect(error).toBeNull();
@@ -682,7 +705,7 @@ describe.concurrent("Pickup under concurrency", () => {
       totalAmount: 900,
     });
     const { data: placed, error } = await shop.customer.checkout.post(
-      { delivery: collectAt(shop.near) },
+      { delivery: await pickupAt(shop.customer, shop.near) },
       { query },
     );
     expect(error).toBeNull();

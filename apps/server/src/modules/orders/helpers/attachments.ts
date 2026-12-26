@@ -35,7 +35,7 @@ const FILES = {
 };
 
 export async function contractFiles(
-  { createdAt, number }: OrderModel.orderResult,
+  { createdAt, items, number }: OrderModel.orderResult,
   language: Language,
   { seller, terms, withdrawal }: Contract,
 ) {
@@ -50,6 +50,7 @@ export async function contractFiles(
   };
   const form =
     seller &&
+    items.some(({ perishable }) => !perishable) &&
     (await renderPdf({
       ...dated,
       ...withdrawalForm(language, seller),

@@ -57,6 +57,7 @@
   "catalog_stock_in": "In stock",
   "catalog_stock_low": "Low stock",
   "catalog_reassurance_returns": "Returns",
+  "catalog_reassurance_returns_perishable": "None, it spoils quickly",
   "catalog_reassurance_returns_detail": "14 days",
   "catalog_reassurance_packed": "Packed",
   "catalog_reassurance_packed_detail": "in Paris",

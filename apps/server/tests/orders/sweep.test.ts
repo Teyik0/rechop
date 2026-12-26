@@ -500,6 +500,8 @@ describe("Order sweep", () => {
         orderNumber: order.number,
         status: "PENDING",
         deliveryMethod: "HOME",
+        pickupAt: null,
+        timeZone: null,
       });
       stripe.unreadable.add(session);
       expect((await back(shop.store.id, session)).data).toEqual({
@@ -507,6 +509,8 @@ describe("Order sweep", () => {
         orderNumber: order.number,
         status: "PENDING",
         deliveryMethod: "HOME",
+        pickupAt: null,
+        timeZone: null,
       });
       stripe.unreadable.delete(session);
       stripe.statuses.set(session, "complete");
@@ -536,12 +540,16 @@ describe("Order sweep", () => {
           orderNumber: order.number,
           status: "PAID",
           deliveryMethod: "HOME",
+          pickupAt: null,
+          timeZone: null,
         },
         {
           orderId: order.id,
           orderNumber: order.number,
           status: "PAID",
           deliveryMethod: "HOME",
+          pickupAt: null,
+          timeZone: null,
         },
       ]);
       await payOrder(order);

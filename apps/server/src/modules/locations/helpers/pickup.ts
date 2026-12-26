@@ -6,64 +6,126 @@ import {
   locationTable,
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
+import type * as OrderModel from "../../orders/model";
 import { storePricing } from "../../price-lists/helpers/queries";
 import { TOLD_AHEAD_DAYS } from "../constants";
-import { PickupNotOffered } from "../errors";
+import { PickupNotOffered, PickupTimeGone } from "../errors";
 import type * as LocationModel from "../model";
 import { addDays, localNow, weekLines, withIsoDays } from "../opening-hours";
 import { exceptionsOf, readExceptions, readPublished } from "./opening";
+import { keptPickup, pickupTimes } from "./pickup-times";
 
-export const pickupPlaces = (published: LocationModel.publicLocation[]) =>
-  published.flatMap(({ address, pickup, ...place }) =>
-    address && pickup ? [{ ...place, address, ...pickup }] : [],
-  );
+const pickupPlaces = (published: LocationModel.publicLocation[], now: Date) =>
+  published.flatMap(({ address, pickup, ...place }) => {
+    if (!(address && pickup)) {
+      return [];
+    }
+    const { instructions, readyMinutes } = pickup;
+    return [
+      {
+        ...place,
+        address,
+        instructions,
+        times: pickupTimes({ ...place, readyMinutes }, now),
+      },
+    ];
+  });
 
 export const readPickups = async (tx: Pick<Tx, "select">, storeId: string) =>
-  pickupPlaces(await readPublished(tx, storeId));
+  pickupPlaces(await readPublished(tx, storeId), new Date());
+
+async function readPlace(
+  tx: Pick<Tx, "select">,
+  locationId: string,
+  stockPoolId?: string,
+) {
+  const [place] = await tx
+    .select({
+      id: locationTable.id,
+      name: locationTable.name,
+      address: locationTable.address,
+      hours: locationTable.hours,
+      pickup: locationTable.pickup,
+    })
+    .from(locationTable)
+    .where(
+      and(
+        eq(locationTable.id, locationId),
+        stockPoolId
+          ? inArray(
+              locationTable.id,
+              tx
+                .select({ id: stockPoolLocationTable.locationId })
+                .from(stockPoolLocationTable)
+                .where(eq(stockPoolLocationTable.stockPoolId, stockPoolId)),
+            )
+          : undefined,
+      ),
+    );
+  if (!(place?.address && place.hours && place.pickup)) {
+    return;
+  }
+  const { address, hours, id, name, pickup } = place;
+  return {
+    address,
+    exceptions: exceptionsOf({ hours, id }, await readExceptions(tx, [id])),
+    hours,
+    name,
+    ...pickup,
+  };
+}
+
+export interface Collection {
+  at: Date;
+  locationId: string;
+}
 
 export async function pickupAt(
   tx: Pick<Tx, "select">,
   stockPoolId: string,
-  locationId: string,
+  { at, locationId }: Collection,
+  now: Date,
 ) {
-  const [place] = await tx
-    .select({
-      name: locationTable.name,
-      address: locationTable.address,
-      pickup: locationTable.pickup,
-    })
-    .from(locationTable)
-    .innerJoin(
-      stockPoolLocationTable,
-      eq(stockPoolLocationTable.locationId, locationTable.id),
-    )
-    .where(
-      and(
-        eq(locationTable.id, locationId),
-        eq(stockPoolLocationTable.stockPoolId, stockPoolId),
-      ),
-    );
-  return place?.address && place.pickup
-    ? {
-        locationId,
-        name: place.name,
-        address: place.address,
-        ...place.pickup,
-      }
-    : new PickupNotOffered(locationId);
+  const place = await readPlace(tx, locationId, stockPoolId);
+  if (!place) {
+    return new PickupNotOffered(locationId);
+  }
+  const times = pickupTimes(place, now);
+  if (!times.some((time) => time.getTime() === at.getTime())) {
+    return new PickupTimeGone(times);
+  }
+  const { address, hours, instructions, name, readyMinutes } = place;
+  return {
+    locationId,
+    name,
+    address,
+    instructions,
+    readyMinutes,
+    timeZone: hours.timeZone,
+  };
 }
 
 export async function pickupRefusal(
   tx: Pick<Tx, "select">,
   storeId: string,
-  locationId: string,
+  to: Collection,
+  now: Date,
 ) {
   const pricing = await storePricing(tx, storeId);
   if (pricing instanceof Error) {
     return pricing;
   }
-  const place = await pickupAt(tx, pricing.stockPoolId, locationId);
+  const place = await pickupAt(tx, pricing.stockPoolId, to, now);
   return place instanceof Error ? place : undefined;
+}
+
+export async function pickupKept(
+  tx: Pick<Tx, "select">,
+  { locationId, readyMinutes }: OrderModel.orderPickup,
+  at: Date,
+) {
+  const place = await readPlace(tx, locationId);
+  return place ? keptPickup(place, { at, readyMinutes }, new Date()) : at;
 }
 
 export async function leftAt(

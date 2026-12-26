@@ -80,6 +80,7 @@ export const PERIOD_KEYS = OrderModel.OrderPeriod.anyOf.map(
 
 export const SORTS = {
   createdAt: "Date",
+  due: "Due",
   totalAmount: "Total",
 } satisfies Record<NonNullable<OrderModel.getQuery["sortBy"]>, string>;
 
@@ -88,6 +89,11 @@ type OrderSort = SortOption<NonNullable<OrderModel.getQuery["sortBy"]>>;
 export const DATE_SORTS: OrderSort[] = [
   ["createdAt", "desc", "Newest First"],
   ["createdAt", "asc", "Oldest First"],
+];
+
+export const DUE_SORTS: OrderSort[] = [
+  ["due", "asc", "Most Urgent First"],
+  ["due", "desc", "Least Urgent First"],
 ];
 
 export const TOTAL_SORTS: OrderSort[] = [

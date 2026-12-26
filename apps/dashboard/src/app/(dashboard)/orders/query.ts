@@ -51,7 +51,8 @@ export const listOf = (query: OrdersQuery) => {
   return {
     ...query,
     ...(stepOf(query) && {
-      sortBy: "createdAt" as const,
+      sortBy:
+        shipping === "SHIPPED" ? ("createdAt" as const) : ("due" as const),
       sortDir: shipping === "SHIPPED" ? ("desc" as const) : ("asc" as const),
     }),
     delivery: shipping === "PREPARED" ? (query.delivery ?? "HOME") : undefined,

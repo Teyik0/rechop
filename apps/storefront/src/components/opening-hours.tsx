@@ -7,7 +7,7 @@ import {
 import { useMinute } from "@rechop/ui/hooks/use-minute";
 import { Fragment } from "react";
 
-import { countryName } from "../lib/format";
+import { countryName, formatDelay } from "../lib/format";
 import {
   formatDays,
   formatPeriod,
@@ -135,7 +135,11 @@ function PlaceHours({ location }: { location: Location }) {
           <PlaceStatus place={location} />
         </div>
         {pickup ? (
-          <p>{m.common_pickup_offered({ hours: pickup.readyHours })}</p>
+          <p>
+            {m.common_pickup_offered({
+              delay: formatDelay(pickup.readyMinutes),
+            })}
+          </p>
         ) : null}
       </div>
       <Week place={location} />

@@ -433,6 +433,7 @@ export const productService = {
       collectionIds,
       inventories = [],
       locationId: namedLocation,
+      perishable,
     } = body;
     const id = Bun.randomUUIDv7();
     const texts = createdTranslations(translations);
@@ -527,6 +528,7 @@ export const productService = {
           await tx.insert(productTable).values({
             id,
             categoryId,
+            perishable,
             status: requestedStatus,
           });
           freed = await writeProductTranslations(
@@ -583,6 +585,7 @@ export const productService = {
     images: iOps,
     variants,
     collections,
+    perishable,
     expectedVersion,
   }: ProductModel.patchBody &
     uuidGuard &
@@ -611,6 +614,7 @@ export const productService = {
         images: iOps,
         variants,
         collections,
+        perishable,
         expectedVersion,
       });
     }
@@ -673,6 +677,7 @@ export const productService = {
           iOps,
           vOps,
           collections,
+          perishable,
         },
         currentProduct: current,
       })
@@ -792,6 +797,7 @@ export const productService = {
             .update(productTable)
             .set({
               categoryId,
+              perishable,
               status: requestedStatus,
               version: expectedVersion + 1,
             })
@@ -954,6 +960,11 @@ export const productService = {
           if (reviewed instanceof Error) {
             return reviewed;
           }
+          const spoils = products.flatMap(({ id, perishable }) =>
+            perishable === undefined
+              ? []
+              : [sql`when ${id}::uuid then ${perishable}::boolean`],
+          );
           const statuses = products.flatMap(({ id, status: next }) =>
             next ? [sql`when ${id}::uuid then ${next}::"ProductStatus"`] : [],
           );
@@ -962,6 +973,9 @@ export const productService = {
             .set({
               status: statuses.length
                 ? sql`case ${productTable.id} ${sql.join(statuses, sql` `)} else ${productTable.status} end`
+                : undefined,
+              perishable: spoils.length
+                ? sql`case ${productTable.id} ${sql.join(spoils, sql` `)} else ${productTable.perishable} end`
                 : undefined,
               version: sql`${productTable.version} + 1`,
             })

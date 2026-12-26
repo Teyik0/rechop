@@ -1,0 +1,145 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d4d9b12e-b524-4fdb-b38a-293ee1752282",
+  "prevIds": [
+    "176b9c25-4d65-4c5d-9161-7d8306714cba"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItem",
+        "perishable"
+      ],
+      "writes": [
+        "s|col|public.OrderItem.perishable",
+        "n|col|public.OrderItem.perishable",
+        "e|col|public.OrderItem.perishable"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "pickupAt"
+      ],
+      "writes": [
+        "s|col|public.Order.pickupAt",
+        "n|col|public.Order.pickupAt",
+        "e|col|public.Order.pickupAt"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "perishable"
+      ],
+      "writes": [
+        "s|col|public.Product.perishable",
+        "n|col|public.Product.perishable",
+        "e|col|public.Product.perishable"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_pickupAt_check",
+        "n|ck|public.Order.Order_pickupAt_check",
+        "e|ck|public.Order.Order_pickupAt_check",
+        "n|con|public.Order.Order_pickupAt_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.delivery",
+        "n|col|public.Order.pickupAt"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItem",
+        "name": "perishable",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "pickupAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Product",
+        "name": "perishable",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_pickupAt_check",
+        "value": "(\"delivery\" = 'PICKUP') = (\"pickupAt\" is not null)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

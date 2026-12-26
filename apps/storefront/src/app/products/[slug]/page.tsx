@@ -352,7 +352,7 @@ function ProductView({
             </p>
           ) : null}
           {variant ? <StockLine state={variant.stockState} /> : null}
-          <Reassurance shipping={shipping} />
+          <Reassurance perishable={product.perishable} shipping={shipping} />
         </div>
       </section>
 

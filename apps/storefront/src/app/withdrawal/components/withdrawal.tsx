@@ -39,6 +39,7 @@ type Picked = NonNullable<declareBody["items"]>;
 interface Line {
   id: string;
   name: string;
+  perishable: boolean;
   quantity: number;
 }
 
@@ -57,6 +58,11 @@ interface Prefilled {
   })[];
   storeId: string;
 }
+
+const labelOf = (line: Line) =>
+  line.perishable
+    ? m.withdrawal_items_perishable({ item: line.name })
+    : line.name;
 
 const linesOf = (orders: Prefilled["orders"], orderNumber: string) =>
   orders.find(({ number }) => String(number) === orderNumber)?.items ?? [];
@@ -320,7 +326,7 @@ function ItemsPicker({
           </option>
           {left.map((line) => (
             <option key={line.id} value={line.id}>
-              {line.name}
+              {labelOf(line)}
             </option>
           ))}
         </select>
@@ -332,7 +338,9 @@ function ItemsPicker({
               className="border-line flex items-center gap-4 border-t py-3 last:border-b"
               key={line.id}
             >
-              <span className="min-w-0 flex-1 wrap-anywhere">{line.name}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                {labelOf(line)}
+              </span>
               <select
                 aria-label={m.withdrawal_items_quantity({ item: line.name })}
                 className={`${input} focus-visible:border-ink outline-none`}

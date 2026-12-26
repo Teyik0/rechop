@@ -10,7 +10,8 @@ import {
   MAX_LOCATION_NAME,
   MAX_LOCATIONS,
   MAX_PICKUP_INSTRUCTIONS,
-  MAX_READY_HOURS,
+  MAX_READY_MINUTES,
+  MIN_READY_MINUTES,
 } from "./constants";
 
 const name = t.String({ minLength: 1, maxLength: MAX_LOCATION_NAME });
@@ -143,12 +144,12 @@ const exceptions = t.Array(exception, {
 
 export const pickup = t.ObjectClosed(
   {
-    readyHours: t.Integer({
-      minimum: 1,
-      maximum: MAX_READY_HOURS,
-      error: "Enter a number of hours, from 1 to 720.",
+    readyMinutes: t.Integer({
+      minimum: MIN_READY_MINUTES,
+      maximum: MAX_READY_MINUTES,
+      error: "Enter a delay from 5 minutes to 30 days.",
       description:
-        "Within how many hours an order is ready there, told to the customer before they pay.",
+        "How long an order takes to be ready there, in minutes (20, or 2880 for 48 hours). The times customers choose from follow it and the opening hours: under a day, it is counted from the opening, and an order that cannot be ready before closing is ready the next time the location opens, up to two hours after.",
     }),
     instructions: t.Nullable(
       t.String({
