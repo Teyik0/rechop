@@ -66,6 +66,7 @@ apps/server/tests/subscriptions.test.ts
 .github/neon/masking-rules.json
   s_c46fb2b6c5adfa::t_bbebd1f0565ae7 117
   s_c46fb2b6c5adfa::t_b952cc88fdebee 109-116,118
+  s_c46fb2b6c5adfa::t_e1520a59b3d527 108
 apps/server/load/README.md
   s_c46fb2b6c5adfa::t_c23f00f0e7fdfd 31
 apps/server/src/modules/orders/helpers/payee.ts
@@ -137,6 +138,8 @@ apps/server/src/modules/subscriptions/helpers/subscription.ts
   s_c46fb2b6c5adfa::t_bbebd1f0565ae7 22
   s_c46fb2b6c5adfa::t_b14b4780ec02ab 17
   s_c46fb2b6c5adfa::t_7f48e08e7289a2 1-16,18-21,23-81
+infra/pack.sh
+  s_c46fb2b6c5adfa::t_e1520a59b3d527 18
 ---
 {
   "schema_version": "authorship/3.0.0",
