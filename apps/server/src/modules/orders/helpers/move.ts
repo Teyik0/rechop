@@ -19,6 +19,7 @@ import {
   FulfillmentNotFound,
   FulfillmentNotMovable,
   LocationLacksStock,
+  MoveVatNotComputed,
   NotInFulfillment,
   OrderNotFound,
   OrderNotPaid,
@@ -27,6 +28,7 @@ import {
 import type * as OrderModel from "../model";
 import { levelDeltas } from "./parcels";
 import { find } from "./queries";
+import { leavesTaxed } from "./taxes";
 
 const stockOf = (tx: Pick<Tx, "select">, fulfillmentId: string) =>
   tx
@@ -90,6 +92,21 @@ async function missingAt(
   });
 }
 
+async function lockTarget(
+  tx: Tx,
+  { taxScheme }: Pick<OrderModel.orderResult, "taxScheme">,
+  from: string,
+  locationId: string,
+) {
+  const locations = await lockLocations(tx, [from, locationId]);
+  if (!locations.has(locationId)) {
+    return new LocationUnknown("locationId", [locationId]);
+  }
+  return taxScheme === "FRANCHISE" || (await leavesTaxed(tx, locationId))
+    ? undefined
+    : new MoveVatNotComputed();
+}
+
 export async function moveParcel(
   tx: Tx,
   { id, fulfillmentId }: OrderModel.fulfillmentParams,
@@ -135,9 +152,9 @@ export async function moveParcel(
         ),
       )
     : held;
-  const locations = await lockLocations(tx, [from, locationId]);
-  if (!locations.has(locationId)) {
-    return new LocationUnknown("locationId", [locationId]);
+  const refused = await lockTarget(tx, order, from, locationId);
+  if (refused) {
+    return refused;
   }
   const needed = new Map<string, number>();
   for (const { inventoryId, quantity } of moving) {

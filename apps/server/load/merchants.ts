@@ -306,6 +306,7 @@ async function addSales(
         unitPrice,
         quantity,
         totalPrice: subtotalAmount,
+        taxRate: 0 as const,
       },
       order: {
         id,
@@ -327,6 +328,7 @@ async function addSales(
         stripePaymentIntentId: `pi_seed_${id}`,
         subtotalAmount,
         shippingAmount: SHIPPING,
+        taxScheme: "FRANCHISE" as const,
         totalAmount,
         applicationFeeAmount: applicationFeeOf(totalAmount, plan),
       },

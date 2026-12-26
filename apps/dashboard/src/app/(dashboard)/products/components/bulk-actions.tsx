@@ -1,3 +1,4 @@
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,21 +15,25 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rechop/ui/components/dropdown-menu";
-import { ChevronDownIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { useAsk } from "../../../../components/chat";
 import { toastProblem } from "../../../../components/toaster";
 import { ON_DARK } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
-import { label } from "../../../../lib/format";
+import { formatRate, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
 import { STATUSES } from "./products-query";
+import { askRates, RATE_ITEMS } from "./vat-rates";
 
 type Change = { label: string } & (
   | { status: NonNullable<ProductsQuery["status"]> }
+  | { taxRate: ProductModel.taxRate }
   | { perishable: boolean }
   | { carried: boolean }
 );
@@ -60,15 +65,21 @@ export function BulkActions({
   onDone,
   store,
 }: {
-  products: {
-    carried: boolean | null;
-    id: string;
-    priceMin: number | null;
-    version: number;
-  }[];
+  products: Pick<
+    ProductModel.productListItem,
+    | "carried"
+    | "description"
+    | "id"
+    | "kind"
+    | "name"
+    | "priceMin"
+    | "taxRate"
+    | "version"
+  >[];
   onDone: () => void;
   store?: { id: string; name: string; version: number };
 }) {
+  const ask = useAsk();
   const [change, setChange] = useState<Change | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -174,6 +185,35 @@ export function BulkActions({
                 {label(status)}
               </DropdownMenuItem>
             ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button className={ON_DARK} size="sm" variant="ghost" />}
+        >
+          Set VAT
+          <ChevronDownIcon data-icon="inline-end" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-max max-w-80">
+          <DropdownMenuGroup>
+            {RATE_ITEMS.map(({ label: text, rate: taxRate }) => (
+              <DropdownMenuItem
+                key={taxRate}
+                onClick={() =>
+                  setChange({ label: `VAT → ${formatRate(taxRate)}`, taxRate })
+                }
+              >
+                {text}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => ask(askRates(products))}>
+              <SparklesIcon />
+              Ask AI for the right rates
+            </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

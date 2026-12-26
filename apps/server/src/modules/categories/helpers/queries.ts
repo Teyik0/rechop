@@ -1,5 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
+import { eq } from "drizzle-orm";
 
+import { categoryTable } from "../../../../drizzle/schema";
 import {
   nameTexts,
   textByLocale,
@@ -62,6 +64,20 @@ export const localize = ({
     }),
   ),
 });
+
+export const shopCategory = ({
+  defaultTaxRate: _,
+  ...category
+}: CategoryModel.listedCategory): CategoryModel.publicCategoryResult =>
+  category;
+
+export async function categoryTaxRate(tx: Pick<Tx, "select">, id: string) {
+  const [category] = await tx
+    .select({ defaultTaxRate: categoryTable.defaultTaxRate })
+    .from(categoryTable)
+    .where(eq(categoryTable.id, id));
+  return category?.defaultTaxRate;
+}
 
 export async function readCategory(tx: Pick<Tx, "query">, id: string) {
   const [category] = await findCategories([id], tx);

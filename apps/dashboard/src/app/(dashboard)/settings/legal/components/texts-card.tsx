@@ -60,7 +60,7 @@ export function TextsCard({
                 </Link>
                 <span className="text-muted-foreground text-xs">
                   {published
-                    ? `Version ${published.version}, published ${formatDate(published.createdAt)}${outdated ? ", before your current legal identity: publish it again if it names the old one" : ""}`
+                    ? `Version ${published.version}, published ${formatDate(published.createdAt)}${outdated ? ", before your current legal identity: publish it again if it names the old one, or says otherwise about VAT" : ""}`
                     : "Start from a draft filled in with your business"}
                 </span>
               </div>

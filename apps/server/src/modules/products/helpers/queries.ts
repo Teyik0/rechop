@@ -37,6 +37,7 @@ import { storePricing } from "../../price-lists/helpers/queries";
 import type { StorePricing } from "../../price-lists/model";
 import { priceMapOf } from "../../price-lists/model";
 import { carries } from "../../stores/helpers/assortment";
+import { DEFAULT_TAX_RATE } from "../constants";
 import {
   AssortmentWithoutStore,
   ListingStoreNotFound,
@@ -72,7 +73,7 @@ export const componentCover = {
 } as const;
 
 export const componentProduct = {
-  columns: { id: true, status: true },
+  columns: { id: true, status: true, taxRate: true },
   with: { translations: componentTexts, images: componentCover },
 } as const;
 
@@ -492,7 +493,12 @@ const load = (
                         orderBy: { position: "asc" },
                         with: {
                           product: {
-                            columns: { id: true, status: true, kind: true },
+                            columns: {
+                              id: true,
+                              status: true,
+                              kind: true,
+                              taxRate: true,
+                            },
                             with: {
                               translations: componentTexts,
                               images: componentCover,
@@ -635,6 +641,7 @@ export async function find(
   return {
     ...shared,
     kind: "SINGLE",
+    taxRate: shared.taxRate ?? DEFAULT_TAX_RATE,
     categoryId: category.id,
     category: {
       id: category.id,

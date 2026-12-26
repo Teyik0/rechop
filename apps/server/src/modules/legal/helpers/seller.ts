@@ -5,6 +5,7 @@ import { desc, eq } from "drizzle-orm";
 
 import { orderTable, sellerTable } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+import { FRENCH_VAT_AREA } from "../../orders/constants";
 import { DEMO_SIREN, MISSING_TO_SELL } from "../constants";
 import { StoreNotReady } from "../errors";
 import type * as LegalModel from "../model";
@@ -55,12 +56,14 @@ export async function readyToSell(tx: Tx, locale: languageCode) {
   const terms = await currentText(tx, "TERMS", locale);
   const privacy = await currentText(tx, "PRIVACY", locale);
   const invented = isInvented(seller?.siren);
-  if (seller?.vatExempt && !invented && terms && privacy) {
+  const uncomputed =
+    seller !== undefined &&
+    !(seller.vatExempt || FRENCH_VAT_AREA.test(seller.address.postalCode));
+  if (seller && !invented && !uncomputed && terms && privacy) {
     return { seller, termsId: terms.id };
   }
   const missing: Record<(typeof MISSING_TO_SELL)[number], boolean> = {
-    SELLER: !seller || invented,
-    VAT: seller?.vatExempt === false,
+    SELLER: !seller || invented || uncomputed,
     TERMS: !terms,
     PRIVACY: !privacy,
   };

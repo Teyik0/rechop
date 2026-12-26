@@ -176,7 +176,11 @@ describe.concurrent("GET /products/components", () => {
       },
     ]);
     expect(data?.collections).toEqual([
-      { collectionId: collection.id, name: { fr: `boxes ${tag}` } },
+      {
+        collectionId: collection.id,
+        name: { fr: `boxes ${tag}` },
+        highestTaxRate: null,
+      },
     ]);
   });
 
@@ -240,7 +244,11 @@ describe.concurrent("GET /products/components", () => {
       expect.objectContaining({ inventoryId: stock.id, available: 5 }),
     ]);
     expect(data?.collections).toEqual([
-      { collectionId: collection.id, name: { fr: `sleeves ${tag}` } },
+      {
+        collectionId: collection.id,
+        name: { fr: `sleeves ${tag}` },
+        highestTaxRate: null,
+      },
     ]);
   });
 

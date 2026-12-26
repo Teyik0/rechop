@@ -33,9 +33,12 @@ import {
   MAX_LOCATION_NAME,
 } from "../src/modules/locations/constants";
 import type * as LocationModel from "../src/modules/locations/model";
+import { TAX_SCHEMES } from "../src/modules/orders/constants";
 import type { deliveryAddress, orderPickup } from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
+import { DEFAULT_TAX_RATE, TAX_RATES } from "../src/modules/products/constants";
+import type { taxRate } from "../src/modules/products/model";
 import type { COUNTRIES } from "../src/modules/stores/constants";
 import {
   ASSORTMENTS,
@@ -162,6 +165,7 @@ export const productStatus = pgEnum("ProductStatus", [
   "ARCHIVED",
 ]);
 export const deliveryMethod = pgEnum("DeliveryMethod", ["HOME", "PICKUP"]);
+export const taxScheme = pgEnum("TaxScheme", TAX_SCHEMES);
 
 export const fulfillmentStatus = pgEnum("FulfillmentStatus", [
   "PENDING",
@@ -347,6 +351,10 @@ export const categoryTable = pgTable(
     organizationId: tenant(),
     imageId: uuid().notNull(),
     position: integer().notNull(),
+    defaultTaxRate: integer()
+      .$type<taxRate>()
+      .notNull()
+      .default(DEFAULT_TAX_RATE),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -368,6 +376,10 @@ export const categoryTable = pgTable(
       table.id,
     ),
     check("Category_position_check", sql`${table.position} >= 0`),
+    check(
+      "Category_defaultTaxRate_check",
+      sql`${table.defaultTaxRate} in (${sql.raw(TAX_RATES.join(", "))})`,
+    ),
     tenantRows(table),
   ],
 );
@@ -635,6 +647,7 @@ export const orderTable = pgTable(
     pickupAt: timestamp({ precision: 3, withTimezone: true }),
     shippingAmount: integer().default(0).notNull(),
     subtotalAmount: integer().notNull(),
+    taxScheme: taxScheme().notNull(),
     taxAmount: integer().default(0).notNull(),
     totalAmount: integer().notNull(),
     expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
@@ -765,6 +778,10 @@ export const orderTable = pgTable(
         sql`${table.status} = 'PAID' and ${table.confirmedEmailAt} is null`,
       ),
     uniqueIndex("Order_storeId_number_key").on(table.storeId, table.number),
+    check(
+      "Order_tax_check",
+      sql`${table.taxAmount} between 0 and ${table.totalAmount} and (${table.taxScheme} = 'DOMESTIC' or ${table.taxAmount} = 0)`,
+    ),
     check("Order_number_check", sql`${table.number} > 0`),
     uniqueIndex("Order_stripePaymentIntentId_key").using(
       "btree",
@@ -826,6 +843,7 @@ export const orderItemTable = pgTable(
     quantity: integer().notNull(),
     totalPrice: bigint({ mode: "number" }).notNull(),
     discountAmount: integer().default(0).notNull(),
+    taxRate: integer().$type<taxRate | 0>(),
     parentId: uuid(),
     configKey: text().notNull().default(""),
     allocatedAmount: integer(),
@@ -842,6 +860,10 @@ export const orderItemTable = pgTable(
     check(
       "OrderItem_parent_check",
       sql`(${table.parentId} is null) = (${table.allocatedAmount} is null) and ${table.allocatedAmount} >= 0`,
+    ),
+    check(
+      "OrderItem_taxRate_check",
+      sql`${table.taxRate} in (0, ${sql.raw(TAX_RATES.join(", "))})`,
     ),
     uniqueIndex("OrderItem_id_orderId_key").on(table.id, table.orderId),
     uniqueIndex("OrderItem_id_organizationId_key").on(
@@ -921,6 +943,7 @@ export const productTable = pgTable(
     status: productStatus().default("DRAFT").notNull(),
     kind: productKind().default("SINGLE").notNull(),
     categoryId: uuid(),
+    taxRate: integer().$type<taxRate>().default(DEFAULT_TAX_RATE),
     perishable: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -929,6 +952,10 @@ export const productTable = pgTable(
     check(
       "Product_kind_category_check",
       sql`(${table.kind} = 'BUNDLE') = (${table.categoryId} is null)`,
+    ),
+    check(
+      "Product_taxRate_check",
+      sql`case when ${table.taxRate} is null then ${table.kind} = 'BUNDLE' else ${table.taxRate} in (${sql.raw(TAX_RATES.join(", "))}) end`,
     ),
     organizationReference(table, "Product"),
     uniqueIndex("Product_id_kind_key").on(table.id, table.kind),

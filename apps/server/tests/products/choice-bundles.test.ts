@@ -925,6 +925,7 @@ describe.concurrent("Packs with choices", () => {
           productId: extra.productId,
           productName: expect.any(Object),
           productSlug: expect.any(Object),
+          taxRate: 2000,
           productStatus: "PUBLISHED",
           productImage: expect.stringContaining("-thumb.webp"),
           label: null,

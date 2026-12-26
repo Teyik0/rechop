@@ -13,7 +13,7 @@ export const LEGAL_FORMS = [
 
 export const DEMO_SIREN = "000000000";
 
-export const MISSING_TO_SELL = ["SELLER", "VAT", "TERMS", "PRIVACY"] as const;
+export const MISSING_TO_SELL = ["SELLER", "TERMS", "PRIVACY"] as const;
 
 export const LEGAL_TEXT_KINDS = ["TERMS", "PRIVACY"] as const;
 

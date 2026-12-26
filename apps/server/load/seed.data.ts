@@ -135,6 +135,7 @@ import {
   priceListListingDrift,
   reservedDrift,
   surchargeDrift,
+  taxDrift,
   usageDrift,
 } from "../tests/utils/drift";
 import { dropMerchants, seedMerchants } from "./merchants";
@@ -539,6 +540,7 @@ async function seedCategories(tx: Tx) {
     id: nextId(),
     imageId: nextId(),
     position: i,
+    defaultTaxRate: 550 as const,
     entry,
     image: {
       position: 0,
@@ -655,6 +657,7 @@ function seedProducts(
       ...product,
       id: nextId(),
       status: productStatus(i),
+      taxRate: 550 as const,
       createdAt: new Date(NOW - ((i + 1) / NUM_SINGLES) * HISTORY_DAYS * DAY),
     }));
   return step(
@@ -1146,6 +1149,7 @@ const readStoreId = async (tx: Tx) => {
 };
 
 const WITHDRAWN_EVERY = 40;
+const TAX_SCHEME = "FRANCHISE";
 
 function withdrawalsOf(
   placed: {
@@ -1316,6 +1320,7 @@ async function seedOrders(
     } = orderRows(cart.lines, plans, read.linksOf, {
       orderId: id,
       newId: nextId,
+      taxScheme: TAX_SCHEME,
     });
     const { fulfillments, stock } = splitParcels(
       id,
@@ -1352,6 +1357,7 @@ async function seedOrders(
           : { shippingAddress }),
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
+        taxScheme: TAX_SCHEME,
         totalAmount: total,
         refundedAmount:
           order.status === "REFUNDED"
@@ -2646,6 +2652,7 @@ async function main() {
       reserved: await step("reserved drift", reservedDrift({ db: tx })),
       bundleStock: await step("pack stock drift", bundleStockDrift({ db: tx })),
       allocation: await step("allocation drift", allocationDrift({ db: tx })),
+      tax: await step("VAT drift", taxDrift({ db: tx })),
       cartKey: await step("cart key drift", cartKeyDrift({ db: tx })),
       orderNumber: await step(
         "order number drift",

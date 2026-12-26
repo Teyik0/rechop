@@ -28,6 +28,7 @@ export const publicItem = ({
   stockCount: _count,
   stockDimension: _dimension,
   version: _version,
+  taxRate: _taxRate,
   lowestStock: _lowest,
   carried: _carried,
   stockState,
@@ -47,6 +48,7 @@ const publicSingle = (
     stockCount: _count,
     stockDimension: _dimension,
     version: _version,
+    taxRate: _taxRate,
     inventories: _inventories,
     ...product
   }: ProductModel.singleResult,
@@ -95,10 +97,11 @@ export const shopPick = <
     label: Parameters<typeof resolveText>[0] | null;
     productName: Parameters<typeof resolveText>[0];
     productSlug: Parameters<typeof resolveText>[0];
+    taxRate: ProductModel.taxRate;
     prices: PriceListModel.priceMap;
   },
 >(
-  { prices, ...pick }: T,
+  { prices, taxRate: _, ...pick }: T,
   locale: languageCode,
   storeId: string,
 ) => ({
@@ -115,6 +118,7 @@ const publicBundle = (
     stockCount: _count,
     stockDimension: _dimension,
     version: _version,
+    taxRate: _taxRate,
     translations,
     variants,
     ...product
@@ -162,6 +166,7 @@ const publicBundle = (
               const {
                 collectionName,
                 cheapestPrice: _cheapest,
+                highestTaxRate: _highest,
                 variants: picks,
                 ...collection
               } = held;

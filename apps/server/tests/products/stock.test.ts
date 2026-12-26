@@ -181,6 +181,7 @@ const orderOf = async (
       stripeSessionId: `cs_test_${crypto.randomUUID()}`,
       subtotalAmount: priceOf(variant),
       shippingAmount: 0,
+      taxScheme: "FRANCHISE",
       totalAmount: priceOf(variant),
       shippingAddress: delivery.address,
     });
@@ -193,6 +194,7 @@ const orderOf = async (
       unitPrice: priceOf(variant),
       quantity: 1,
       totalPrice: priceOf(variant),
+      taxRate: 0,
     });
     const fulfillmentId = Bun.randomUUIDv7();
     await tx.insert(fulfillmentTable).values({

@@ -2,6 +2,7 @@ import type * as CategoryModel from "@rechop/server/modules/categories/model";
 import type * as CollectionModel from "@rechop/server/modules/collections/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { localeEntries, localized } from "@rechop/server/modules/locales/model";
+import { DEFAULT_TAX_RATE } from "@rechop/server/modules/products/constants";
 import * as ProductModel from "@rechop/server/modules/products/model";
 import {
   AlertDialog,
@@ -61,7 +62,7 @@ import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
-import { AiFilled, useChatForm } from "../../../../components/chat";
+import { AiFilled, useAsk, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { problemLines, toastProblem } from "../../../../components/toaster";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
@@ -130,6 +131,8 @@ import {
   unsentStocks,
 } from "./stock";
 import { StockLocationField } from "./stock-location";
+import { VatCard } from "./vat-card";
+import { askRate, productRateTool } from "./vat-rates";
 
 export const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
@@ -168,9 +171,11 @@ const editorBody = t.Object({
   ...t.Omit(ProductModel.patchBody, [
     "categoryId",
     "images",
+    "taxRate",
     "variants",
     "inventories",
   ]).properties,
+  taxRate: t.Optional(ProductModel.taxRate),
   translations: localized(ProductModel.productTranslation),
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
@@ -236,6 +241,7 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   translations,
   status: product?.status ?? "DRAFT",
   categoryId: product?.categoryId ?? "",
+  taxRate: product?.taxRate,
   perishable: product?.perishable ?? false,
   images: draftsOf(product?.images ?? []),
   stock: product
@@ -294,15 +300,21 @@ function patchOf(
 export const problemMessage = (problem: Parameters<typeof problemLines>[0]) =>
   problemLines(problem).join("\n");
 
-function postOf({
-  images,
-  stock,
-  translations,
-  ...fields
-}: ReturnType<typeof fieldsOf>): ProductModel.singlePostBody {
+function postOf(
+  {
+    images,
+    stock,
+    taxRate,
+    translations,
+    ...fields
+  }: ReturnType<typeof fieldsOf>,
+  startingRate: ProductModel.taxRate | undefined,
+): ProductModel.singlePostBody {
+  const rate = taxRate ?? startingRate;
   return postBodyOf(
     {
       ...fields,
+      ...(rate && { taxRate: rate }),
       translations: localeEntries(translations).map(([locale, text]) => ({
         locale,
         ...text,
@@ -663,10 +675,12 @@ export function ProductEditor({
   initialCategories,
   initialCollections,
   product,
+  vatExempt,
 }: {
-  initialCategories: CategoryModel.publicCategoryResult[];
+  initialCategories: CategoryModel.listedCategory[];
   initialCollections: CollectionModel.collectionResult[];
   product?: Product;
+  vatExempt: boolean | undefined;
 }) {
   const navigate = useNavigate();
   const { draftOf, locale, withText } = useLocales();
@@ -684,6 +698,8 @@ export function ProductEditor({
   const confirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
+  const startingRate = (categoryId: string) =>
+    categories.find(({ id }) => id === categoryId)?.defaultTaxRate;
   const packOf = (id: string) => packsOf(saved, locale).get(id);
   const refused = (
     problem: Parameters<typeof problemMessage>[0],
@@ -719,7 +735,10 @@ export function ProductEditor({
                 { ...changed, ...at },
                 { headers: { "x-version": saved.version } },
               )
-          : await api.products.post({ ...postOf(value), ...at });
+          : await api.products.post({
+              ...postOf(value, startingRate(value.categoryId)),
+              ...at,
+            });
 
       if (error) {
         refused(error.value, value.status);
@@ -847,6 +866,8 @@ export function ProductEditor({
     }),
     [form, attributesOf],
   );
+  const ask = useAsk();
+  const rateFilled = useChatForm(form, productRateTool);
   const aiFilled = useChatForm(form, {
     ...productFormTool,
     toForm,
@@ -1024,6 +1045,46 @@ export function ProductEditor({
           )}
         </form.AppField>
 
+        <form.AppField name="taxRate">
+          {(field) => (
+            <form.Subscribe
+              selector={({ values: { categoryId, translations } }) => ({
+                categoryId,
+                text: translations[locale],
+              })}
+            >
+              {({ categoryId, text }) => {
+                const category = categories.find(({ id }) => id === categoryId);
+                return (
+                  <VatCard
+                    category={category}
+                    filled={
+                      aiFilled.has("taxRate") || rateFilled.has("taxRate")
+                    }
+                    onAsk={() =>
+                      ask(
+                        askRate(
+                          "product",
+                          text,
+                          category && `Category: ${category.name}`,
+                        ),
+                      )
+                    }
+                    onChange={(rate) => field.handleChange(rate ?? undefined)}
+                    unnamed={!text?.name.trim()}
+                    value={
+                      field.state.value ??
+                      startingRate(categoryId) ??
+                      DEFAULT_TAX_RATE
+                    }
+                    vatExempt={vatExempt}
+                  />
+                );
+              }}
+            </form.Subscribe>
+          )}
+        </form.AppField>
+
         <form.Field name="perishable">
           {(field) => (
             <PerishableCard
@@ -1196,7 +1257,7 @@ function CategoryCard({
   savedId,
   value,
 }: Omit<ComponentProps<typeof CategoryActions>, "category"> & {
-  categories: CategoryModel.publicCategoryResult[];
+  categories: CategoryModel.listedCategory[];
   filled: boolean;
   hint: string;
   value: string;

@@ -26,14 +26,14 @@ export const categoryRouter = new Elysia({
       member: true,
       query: CategoryModel.getQuery,
       response: {
-        200: t.Array(CategoryModel.publicCategoryResult, {
+        200: t.Array(CategoryModel.listedCategory, {
           maxItems: TAKE_MAX,
         }),
       },
       mcp: {
         name: "list_categories",
         description:
-          "List categories in the order customers see them, with their version, attributes and values in one language. Filter by name.",
+          "List categories in the order customers see them, with their version, default VAT rate, attributes and values in one language. Filter by name.",
       },
     },
     async ({ query, organizationId }) =>
@@ -51,7 +51,7 @@ export const categoryRouter = new Elysia({
       mcp: {
         name: "create_category",
         description:
-          'Create a category with its image and its attributes, in one atomic call. It comes last in the list: update_category moves it. url is the public https address of the image, required: the server downloads it. attributes tell the variants of its products apart: [{ translations, values: [{ translations }] }], each text list one item per language. e.g. { translations: [{ locale: "fr", name: "poivres" }], url: "https://example.com/poivres.jpg", attributes: [{ translations: [{ locale: "fr", name: "poids" }], values: [{ translations: [{ locale: "fr", name: "50 g" }] }] }] }.',
+          'Create a category with its image and its attributes, in one atomic call. It comes last in the list: update_category moves it. defaultTaxRate is the French VAT rate its new products take, in hundredths of a percent, 2000 (20 %) when left out: 550 for spices or groceries, 1000 for dishes to take away. url is the public https address of the image, required: the server downloads it. attributes tell the variants of its products apart: [{ translations, values: [{ translations }] }], each text list one item per language. e.g. { translations: [{ locale: "fr", name: "poivres" }], url: "https://example.com/poivres.jpg", attributes: [{ translations: [{ locale: "fr", name: "poids" }], values: [{ translations: [{ locale: "fr", name: "50 g" }] }] }] }.',
       },
     },
     async ({ body, organizationId }) =>
@@ -75,7 +75,7 @@ export const categoryRouter = new Elysia({
       mcp: {
         name: "get_category",
         description:
-          "Return one category with its version, attributes and values in every language. Use an id from list_categories.",
+          "Return one category with its version, default VAT rate, attributes and values in every language. Use an id from list_categories.",
       },
     },
     async ({ params, organizationId }) =>
@@ -112,7 +112,7 @@ export const categoryRouter = new Elysia({
       mcp: {
         name: "update_category",
         description:
-          'Rename a category, move it (position, from 0 for the first place of the list customers see; the others keep their order), replace its image (url, a public https address the server downloads) and create, rename or delete its attributes and their values, in one atomic call: this is the only way to edit attributes and values. Pass x-version from get_category or list_categories; a stale version is rejected. Every operation list is optional and an empty one changes nothing. attributes: { create: [{ translations, values: [{ translations }] }] with its first values, update: [{ id, translations }], delete: [id] }. values, for attributes that already exist: { create: [{ attributeId, translations }], update: [{ id, translations }], delete: [id] }. A new name takes translations: [{ locale, name }]; a name edit takes translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. e.g. { x_version: 3, values: { create: [{ attributeId, translations: [{ locale: "fr", name: "fumé" }] }], update: [{ id, translations: { update: [{ locale: "en", name: "smoked" }] } }] } }. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.',
+          'Rename a category, move it (position, from 0 for the first place of the list customers see; the others keep their order), change the VAT rate its new products take (defaultTaxRate; the products it already holds keep theirs, update_products changes them), replace its image (url, a public https address the server downloads) and create, rename or delete its attributes and their values, in one atomic call: this is the only way to edit attributes and values. Pass x-version from get_category or list_categories; a stale version is rejected. Every operation list is optional and an empty one changes nothing. attributes: { create: [{ translations, values: [{ translations }] }] with its first values, update: [{ id, translations }], delete: [id] }. values, for attributes that already exist: { create: [{ attributeId, translations }], update: [{ id, translations }], delete: [id] }. A new name takes translations: [{ locale, name }]; a name edit takes translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. e.g. { x_version: 3, values: { create: [{ attributeId, translations: [{ locale: "fr", name: "fumé" }] }], update: [{ id, translations: { update: [{ locale: "en", name: "smoked" }] } }] } }. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.',
       },
     },
     async ({ body, headers, params, organizationId }) =>

@@ -104,18 +104,16 @@ export async function pickupAt(
   };
 }
 
-export async function pickupRefusal(
+export async function storePickup(
   tx: Pick<Tx, "select">,
   storeId: string,
   to: Collection,
   now: Date,
 ) {
   const pricing = await storePricing(tx, storeId);
-  if (pricing instanceof Error) {
-    return pricing;
-  }
-  const place = await pickupAt(tx, pricing.stockPoolId, to, now);
-  return place instanceof Error ? place : undefined;
+  return pricing instanceof Error
+    ? pricing
+    : await pickupAt(tx, pricing.stockPoolId, to, now);
 }
 
 export async function pickupKept(

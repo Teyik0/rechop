@@ -84,7 +84,9 @@ export function Checkout({
   const nearest = inStock.find(({ times }) => times.length)?.id;
 
   const price = (
-    to: { country: country } | { delivery: "PICKUP"; locationId: string },
+    to:
+      | { country: country; delivery: "HOME" }
+      | { delivery: "PICKUP"; locationId: string },
   ) => {
     latest.current += 1;
     const read = latest.current;
@@ -127,7 +129,7 @@ export function Checkout({
   const shipTo = (chosen: country) => {
     setShipped(chosen);
     setCollecting(false);
-    price({ country: chosen });
+    price({ country: chosen, delivery: "HOME" });
   };
   const collectAt = (locationId: string) => {
     setPlace(locationId);

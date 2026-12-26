@@ -96,6 +96,19 @@ export const ordersRouter = new Elysia({
     async ({ query, organizationId }) =>
       await orderService.revenue({ ...query, organizationId }),
   )
+  .get(
+    "/eu-sales",
+    {
+      member: true,
+      response: { 200: OrderModel.euSales },
+      mcp: {
+        name: "eu_sales",
+        description:
+          "What the merchant sold and shipped to consumers in other EU countries, without VAT, this calendar year and the one before, against the EU-wide limit of 10,000 € above which the VAT of each customer's country is due. Paid orders in euros through Rechop only, refunds taken off: sales on other channels and in other currencies count for the limit too, so ask the user about them.",
+      },
+    },
+    async ({ organizationId }) => await orderService.euSales(organizationId),
+  )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
     "/:id",
@@ -220,7 +233,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "move_fulfillment",
         description:
-          'Have another location prepare one parcel of a paid order, or some of its items, when its own cannot (item missing, location closed). An order the customer collects never moves (PICKUP_NOT_MOVABLE). Only a PENDING or PREPARED parcel moves: its stock is freed there, back on the shelf if it was PREPARED, and reserved at the new location, where the items join the parcel already PENDING for this order or make a new one, always to prepare, and the new location is emailed when it has an alertEmail. Refused with LOCATION_LACKS_STOCK, which lists what is missing, when the new location has too little free stock. Every parcel whose content changed gets a new id, the one left behind too: read them in the order returned. Example: { id, fulfillmentId, locationId: "<list_locations id>", items: ["<orderItemId>"] }; leave items out to move the whole parcel.',
+          'Have another location prepare one parcel of a paid order, or some of its items, when its own cannot (item missing, location closed). An order the customer collects never moves (PICKUP_NOT_MOVABLE). Only a PENDING or PREPARED parcel moves: its stock is freed there, back on the shelf if it was PREPARED, and reserved at the new location, where the items join the parcel already PENDING for this order or make a new one, always to prepare, and the new location is emailed when it has an alertEmail. Refused with LOCATION_LACKS_STOCK, which lists what is missing, when the new location has too little free stock, and with MOVE_VAT_NOT_COMPUTED when the order carries VAT and that location is outside mainland France and Monaco. Every parcel whose content changed gets a new id, the one left behind too: read them in the order returned. Example: { id, fulfillmentId, locationId: "<list_locations id>", items: ["<orderItemId>"] }; leave items out to move the whole parcel.',
       },
     },
     async ({ params, body, organizationId, invalidate }) => {

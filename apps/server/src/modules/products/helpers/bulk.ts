@@ -1,9 +1,12 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import {
   collectionTable,
   localeTable,
+  productStatus as statusEnum,
+  productTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
@@ -27,6 +30,7 @@ import {
   ProductNameTaken,
   ProductNotFound,
   ProductVariantNotFound,
+  TaxRateRequired,
   VariantKindMismatch,
 } from "../errors";
 import type * as ProductModel from "../model";
@@ -50,6 +54,7 @@ export async function readBulk(tx: Tx, ids: string[]) {
       version: true,
       kind: true,
       perishable: true,
+      taxRate: true,
     },
     with: {
       translations: {
@@ -102,6 +107,7 @@ const isIdle = (
     collections,
     perishable,
     status,
+    taxRate,
     variants,
   }: ProductModel.bulkPatchBody["products"][number],
   found: Found,
@@ -115,7 +121,33 @@ const isIdle = (
       text.description === found.translations[locale]?.description,
   ) &&
   (status === undefined || status === found.status) &&
-  (perishable === undefined || perishable === found.perishable);
+  (perishable === undefined || perishable === found.perishable) &&
+  (taxRate === undefined || taxRate === found.taxRate);
+
+const valuesOf = (
+  products: ProductModel.bulkPatchBody["products"],
+  field: "perishable" | "status" | "taxRate",
+  type: SQL,
+) => {
+  const values = products.flatMap(({ id, [field]: value }) =>
+    value === undefined ? [] : [sql`when ${id}::uuid then ${value}::${type}`],
+  );
+  return values.length
+    ? sql`case ${productTable.id} ${sql.join(values, sql` `)} else ${productTable[field]} end`
+    : undefined;
+};
+
+export const bulkValues = (
+  products: ProductModel.bulkPatchBody["products"],
+) => ({
+  perishable: valuesOf(products, "perishable", sql`boolean`),
+  status: valuesOf(
+    products,
+    "status",
+    sql`${sql.identifier(statusEnum.enumName)}`,
+  ),
+  taxRate: valuesOf(products, "taxRate", sql`int`),
+});
 
 interface Problem {
   detail?: string;
@@ -240,6 +272,9 @@ function changeProblems(
       (error) => ({ error }),
     ),
     ...(invalid ? [{ error: invalid }] : []),
+    ...(product.taxRate === null && found.kind === "SINGLE"
+      ? [{ error: new TaxRateRequired(product.id) }]
+      : []),
     ...(missing.length
       ? [{ error: new ProductCollectionNotFound(missing) }]
       : []),

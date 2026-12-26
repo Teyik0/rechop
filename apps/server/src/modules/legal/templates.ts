@@ -105,7 +105,7 @@ Le vendeur répond par email à ${seller.email} et par téléphone au ${seller.p
 
 ## 2. Les produits et les prix
 
-Les caractéristiques essentielles de chaque produit sont décrites sur sa page. Le prix appliqué est celui affiché au moment de la commande, dans la monnaie de la boutique. ${seller.vatExempt ? "TVA non applicable, article 293 B du code général des impôts." : "Il comprend toutes les taxes."}
+Les caractéristiques essentielles de chaque produit sont décrites sur sa page. Le prix appliqué est celui affiché au moment de la commande, dans la monnaie de la boutique. ${seller.vatExempt ? "TVA non applicable, article 293 B du code général des impôts." : "Il comprend la TVA. Une livraison hors du territoire de TVA de l’Union européenne est vendue sans TVA, au même prix : des taxes et des droits de douane peuvent être dus à l’arrivée."}
 
 Les frais de livraison s’ajoutent au prix des produits. Ils sont indiqués avant le paiement. Le retrait sur place, quand la boutique le propose, est gratuit.
 
@@ -197,7 +197,7 @@ The seller answers by email at ${seller.email} and by phone at ${seller.phone}.
 
 ## 2. Products and prices
 
-The main characteristics of each product are described on its page. The price that applies is the one shown when the order is placed, in the currency of the shop. ${seller.vatExempt ? "VAT not applicable, article 293 B of the French tax code." : "It includes all taxes."}
+The main characteristics of each product are described on its page. The price that applies is the one shown when the order is placed, in the currency of the shop. ${seller.vatExempt ? "VAT not applicable, article 293 B of the French tax code." : "It includes VAT. A delivery outside the VAT area of the European Union is sold without VAT, at the same price: taxes and customs duties may be due on arrival."}
 
 Shipping costs are added to the price of the products. They are shown before payment. Pickup, where the shop offers it, is free.
 

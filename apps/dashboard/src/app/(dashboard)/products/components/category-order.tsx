@@ -19,7 +19,7 @@ import { api } from "../../../../lib/api";
 import { announcing } from "./announcements";
 
 export type ListedCategory = Pick<
-  CategoryModel.publicCategoryResult,
+  CategoryModel.listedCategory,
   "id" | "name" | "version"
 >;
 
