@@ -636,7 +636,8 @@ wait
       await stopHalfWay();
       await $`systemctl stop rechop-tunnel`;
       await rm(`${UNITS}/rechop-tunnel.service`);
-      const { code, output } = await setup();
+      await rm(TOKEN);
+      const { code, output } = await setup(VALID);
       expect(output).toContain("✓ server ready");
       expect(code).toBe(0);
       expect((await $`systemctl is-active rechop-tunnel`.text()).trim()).toBe(
@@ -645,6 +646,7 @@ wait
       expect(
         await $`systemctl list-units --no-legend ${`${SPARE}*`}`.text(),
       ).toBe("");
+      expect(await Bun.file(TOKEN).text()).toBe(VALID);
     },
     SLOW,
   );
