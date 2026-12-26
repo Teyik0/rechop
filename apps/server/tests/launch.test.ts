@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { categoryRouter } from "@rechop/server/modules/categories";
+import { legalRouter } from "@rechop/server/modules/legal";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { locationRouter } from "@rechop/server/modules/locations";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
@@ -443,10 +444,13 @@ describe.concurrent("Launch status", () => {
 
   test("DELIVERY left: a location overseas for a business that charges VAT", async () => {
     const store = await readyStore();
-    await store.sell(2, {
-      vatExempt: false,
-      vatNumber: `FR44${business.siren}`,
-    });
+    const { error } = await treaty(legalRouter, {
+      headers: { cookie: store.cookie },
+    }).seller.put(
+      { ...business, vatExempt: false, vatNumber: `FR44${business.siren}` },
+      { headers: { "x-version": 1 } },
+    );
+    expect(error).toBeNull();
     await store.editStore({
       shipping: { create: [{ country: "FR", amount: 500, maxDays: 3 }] },
     });

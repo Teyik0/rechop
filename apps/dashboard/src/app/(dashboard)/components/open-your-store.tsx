@@ -1,3 +1,4 @@
+import { LAUNCH_PLAN } from "@rechop/server/modules/stores/constants";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
@@ -37,7 +38,7 @@ function StepLink({ store, what }: { store: storeLaunch; what: Step }) {
   switch (what) {
     case "PRODUCT":
       return (
-        <Link className={ROW_LINK} to="/products/new">
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.PRODUCT.screen}>
           Add a product
         </Link>
       );
@@ -46,38 +47,38 @@ function StepLink({ store, what }: { store: storeLaunch; what: Step }) {
         <Link
           className={ROW_LINK}
           search={{ storeId: store.id }}
-          to="/products"
+          to={LAUNCH_PLAN.PRICE.screen}
         >
           Price it in this store
         </Link>
       );
     case "DELIVERY":
       return (
-        <Link className={ROW_LINK} to="/settings/shipping">
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.DELIVERY.screen}>
           Ship or offer pickup
         </Link>
       );
     case "SELLER":
       return (
-        <Link className={ROW_LINK} to="/settings/legal">
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.SELLER.screen}>
           Say who sells
         </Link>
       );
     case "TEXTS":
       return (
-        <Link className={ROW_LINK} to="/settings/legal">
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.TEXTS.screen}>
           Publish your terms and privacy policy
         </Link>
       );
     case "PAYMENTS":
       return (
-        <Link className={ROW_LINK} to="/settings">
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.PAYMENTS.screen}>
           Turn on payments
         </Link>
       );
     case "SITE":
       return (
-        <Link className={ROW_LINK} to="/settings/domains">
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.SITE.screen}>
           Connect your site
         </Link>
       );
@@ -93,7 +94,16 @@ const hintOf = (what: Step, { missingTexts }: storeLaunch): ReactNode => {
     case "PRICE":
       return "A product sells here once it has a price in this store.";
     case "DELIVERY":
-      return "One flat rate and one delivery time per country, or order pickup at one of its locations, open in the next 7 days.";
+      return (
+        <>
+          One flat rate and one delivery time per country, or order pickup at
+          one of its{" "}
+          <Link className="relative z-10 underline" to="/settings/locations">
+            locations
+          </Link>
+          , open in the next 7 days.
+        </>
+      );
     case "SELLER":
       return "Checkout is refused until your stores can show who sells, a business Rechop can sell for.";
     case "TEXTS":

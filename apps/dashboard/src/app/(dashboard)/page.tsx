@@ -31,7 +31,7 @@ import {
   stockAlert,
 } from "../../lib/format";
 import { EuSales } from "./components/eu-sales";
-import type { setupState } from "./components/open-your-store";
+import type { setupState, storeLaunch } from "./components/open-your-store";
 import { OpenYourStore } from "./components/open-your-store";
 import type { revenueByPeriod } from "./components/revenue";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
@@ -142,15 +142,14 @@ export const route = defineRoute("/(dashboard)/")
           const { data, error: failed } = await api
             .stores({ storeId: id })
             .launch.get({ headers: { cookie } });
-          if (failed) {
-            throw failed;
-          }
-          return { ...data, id, name };
+          return failed ? null : { ...data, id, name };
         }),
       );
       return {
         several: stores.length > 1,
-        unready: launches.filter(({ ready }) => !ready),
+        unready: launches.filter(
+          (launch): launch is storeLaunch => launch !== null && !launch.ready,
+        ),
       };
     })();
 

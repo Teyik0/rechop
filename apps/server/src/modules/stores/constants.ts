@@ -337,10 +337,7 @@ export const LAUNCH_STEPS = [
 
 export const LAUNCH_DOERS = ["agent", "person"] as const;
 
-export const LAUNCH_PLAN: Record<
-  (typeof LAUNCH_STEPS)[number],
-  { who: (typeof LAUNCH_DOERS)[number]; screen: string }
-> = {
+export const LAUNCH_PLAN = {
   PRODUCT: { who: "agent", screen: "/products/new" },
   PRICE: { who: "agent", screen: "/products" },
   DELIVERY: { who: "agent", screen: "/settings/shipping" },
@@ -348,4 +345,7 @@ export const LAUNCH_PLAN: Record<
   TEXTS: { who: "person", screen: "/settings/legal" },
   PAYMENTS: { who: "person", screen: "/settings" },
   SITE: { who: "agent", screen: "/settings/domains" },
-};
+} as const satisfies Record<
+  (typeof LAUNCH_STEPS)[number],
+  { who: (typeof LAUNCH_DOERS)[number]; screen: string }
+>;
