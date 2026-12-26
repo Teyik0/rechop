@@ -8,6 +8,7 @@ import { Film } from "../components/film";
 import { Logo } from "../components/logo";
 import { Network } from "../components/network";
 import { Packs } from "../components/packs";
+import { Pricing } from "../components/pricing";
 import { Product } from "../components/product";
 import { Rush } from "../components/rush";
 import { SiteHeader } from "../components/site-header";
@@ -15,7 +16,7 @@ import { StockModes } from "../components/stock-modes";
 import { StoreRules } from "../components/store-rules";
 import { Title } from "../components/title";
 import { CONTENT } from "../content";
-import { LANGUAGES, SIGN_IN_URL, SITE_URL } from "../lib/site";
+import { CONTACT_EMAIL, LANGUAGES, SIGN_IN_URL, SITE_URL } from "../lib/site";
 
 export const route = defineRoute("/")
   .config({ mode: "ssg" })
@@ -43,7 +44,7 @@ export const route = defineRoute("/")
     const content = CONTENT[locale];
     const { assistant, extras, film, final, footer, hero, nav, packs } =
       content;
-    const { product, rush, stock, stores } = content;
+    const { pricing, product, rush, stock, stores } = content;
     return (
       <>
         <SiteHeader locale={locale} nav={nav} />
@@ -186,6 +187,16 @@ export const route = defineRoute("/")
             </div>
           </section>
 
+          <section
+            className="gable under-gable bg-cream px-gutter"
+            id="pricing"
+          >
+            <div className="mx-auto max-w-300">
+              <Title text={pricing.title} />
+              <Pricing pricing={pricing} />
+            </div>
+          </section>
+
           <section className="gable bg-saffron">
             <div className="px-gutter mx-auto flex max-w-300 flex-col items-center text-center">
               <Title
@@ -206,6 +217,12 @@ export const route = defineRoute("/")
         <footer className="bg-night px-gutter text-paper flex flex-wrap items-center justify-between gap-6 py-10">
           <Logo />
           <p className="text-soft mr-auto">{footer.tagline}</p>
+          <a
+            className="hover:text-saffron py-2 font-semibold"
+            href={`mailto:${CONTACT_EMAIL}`}
+          >
+            {footer.contact}
+          </a>
           <a
             className="hover:text-saffron py-2 font-semibold"
             href={SIGN_IN_URL}

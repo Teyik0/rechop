@@ -13,6 +13,7 @@ export const en: Content = {
     product: "Products",
     stock: "Stock",
     stores: "Stores",
+    pricing: "Pricing",
     signIn: "Sign in",
     signUp: "Open my store",
   },
@@ -148,11 +149,50 @@ export const en: Content = {
       { title: "AI apps", text: "Connect Claude to your back office." },
     ],
   },
+  pricing: {
+    title: ["Simple prices,", "no commitment."],
+    plans: [
+      {
+        name: "Free",
+        price: "€0",
+        period: "per month",
+        features: ["2% per sale", "1 store", "100 products"],
+      },
+      {
+        name: "Pro",
+        price: "€19",
+        period: "per month",
+        features: ["0.5% per sale", "1 store", "Unlimited products"],
+      },
+      {
+        name: "Max",
+        price: "€39",
+        period: "per month",
+        features: ["0% per sale", "Up to 50 stores", "Unlimited products"],
+      },
+    ],
+    note: "Prices exclude tax. Stripe also takes its own fee on each payment.",
+    site: {
+      title: "What about your storefront?",
+      agent: {
+        title: "Built with your AI agent",
+        text: "It starts from our template, connected to your catalog, and fits it to your brand.",
+        link: "See the template",
+      },
+      install: {
+        title: "Set up by us",
+        text: "The site, the catalog and payments, ready to sell. From €490, paid once.",
+        link: "Tell us about your project",
+        subject: "My store project",
+      },
+    },
+  },
   final: {
     title: ["Your whole commerce,", "on one platform."],
     text: "An account, a store name, and you can create your first product.",
   },
   footer: {
+    contact: "Email us",
     tagline: "The back office of all your stores.",
     language: "Language",
   },
