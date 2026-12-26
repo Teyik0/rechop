@@ -1,0 +1,23 @@
+apps/server/src/modules/locations/errors.ts
+  s_8d25aa50405702::t_599be8d63fcb9e 143-148
+apps/server/src/modules/locations/helpers/pickup.ts
+  s_8d25aa50405702::t_fd34c52f99028e 12,94-96
+packages/sdk/src/contract.gen.ts
+  s_8d25aa50405702::t_40e8bd273fb5f1 30,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "164afc91b11eebf29f5113559539fa9e81d21f56",
+  "prompts": {},
+  "sessions": {
+    "s_8d25aa50405702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2b4e701-48b5-4556-a375-d8c184abcb85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
