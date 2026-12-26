@@ -7,6 +7,7 @@ export const FIRST_ORDER_NUMBER = 1001;
 export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
 export const STALE_BATCH = 20;
 export const RESEND_HOURS = 23;
+export const SHIP_WITHIN_DAYS = 2;
 export const MONEY_EVENTS_DAYS = 30;
 export const CARD_MINIMUM = 100;
 export const MAX_QUANTITY = 10_000;

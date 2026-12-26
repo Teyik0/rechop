@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "d4d9b12e-b524-4fdb-b38a-293ee1752282",
+  "id": "b79334d7-67eb-4c40-b7df-89a471e76d97",
   "prevIds": [
     "176b9c25-4d65-4c5d-9161-7d8306714cba"
   ],
@@ -80,6 +80,28 @@
         "n|col|public.Order.delivery",
         "n|col|public.Order.pickupAt"
       ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Location"
+      ],
+      "writes": [
+        "s|ck|public.Location.Location_pickup_check"
+      ],
+      "reads": [
+        "n|tbl|public.Location",
+        "n|sch|public",
+        "n|col|public.Location.pickup",
+        "n|col|public.Location.address",
+        "n|col|public.Location.hours",
+        "e|col|public.Location.pickup",
+        "e|col|public.Location.address",
+        "e|col|public.Location.hours"
+      ],
+      "sqlHash": "dac7a8312c2ed2eb"
     }
   ],
   "deltas": [
@@ -139,6 +161,13 @@
         "name": "Order_pickupAt_check",
         "value": "(\"delivery\" = 'PICKUP') = (\"pickupAt\" is not null)",
         "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"Location\",\"Location_pickup_check\"]",
+      "set": {
+        "value": "\"pickup\" is null or (\"address\" is not null and \"hours\" is not null and \"pickup\" ? 'readyMinutes')"
       }
     }
   ]

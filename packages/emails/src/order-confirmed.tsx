@@ -55,7 +55,7 @@ const TEXTS = {
     thanks: (order: number) =>
       `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order} et nous la préparons. Vous recevrez un e-mail à l'expédition de chaque colis.`,
     thanksPickup: (order: number) =>
-      `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order}. Nous vous écrirons dès qu’elle sera prête.`,
+      `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order}. Nous vous écrirons dès qu’elle sera prête : attendez cet e-mail avant de venir la chercher.`,
     pickupAt: "À retirer",
     pickup: "Lieu de retrait",
     pickupPrice: "Retrait",
@@ -94,7 +94,7 @@ const TEXTS = {
     thanks: (order: number) =>
       `Thank you for your order! We have received your payment for order #${order} and are preparing it. You will get an email as each parcel ships.`,
     thanksPickup: (order: number) =>
-      `Thank you for your order! We have received your payment for order #${order}. We will write to you as soon as it is ready.`,
+      `Thank you for your order! We have received your payment for order #${order}. We will write to you as soon as it is ready: wait for that email before you come to collect it.`,
     pickupAt: "To collect",
     pickup: "Pickup location",
     pickupPrice: "Pickup",

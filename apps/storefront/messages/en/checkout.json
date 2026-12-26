@@ -75,7 +75,7 @@
   "checkout_pickup_hours": "See opening hours",
   "checkout_pickup_time_gone": "This time is no longer possible. Please pick another one.",
   "checkout_pickup_time_empty": "Pick a time",
-  "checkout_pickup_note": "Come at the time you chose: we will email you as soon as your order is ready. If you pay too late for that time, the confirmation email gives the next one.",
+  "checkout_pickup_note": "We will email you as soon as your order is ready: wait for that email before you come. If you pay too late for that time, the confirmation email gives the next one.",
   "checkout_collect_title": "Thank you, we are preparing your order.",
   "checkout_collect_detail": "A confirmation email is on its way. A second one will tell you when your order is ready to collect.",
   "checkout_email_label": "Email address",

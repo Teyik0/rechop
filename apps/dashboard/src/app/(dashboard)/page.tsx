@@ -45,7 +45,7 @@ import {
   VIEW_ALL,
 } from "./constants";
 import { OrderRow } from "./orders/components/order-row";
-import { isOverdue, OrderBadges } from "./orders/components/order-status";
+import { OrderBadges } from "./orders/components/order-status";
 import { ALL_LOCATIONS } from "./orders/constants";
 
 export const route = defineRoute("/(dashboard)/")
@@ -371,14 +371,18 @@ function NeedsAttention({
   stocks: InventoryModel.facets;
 }) {
   const oldest = orders.oldestToPrepare;
+  const inTime = oldest ? `Oldest ${formatAgo(oldest)}` : "All caught up";
+  const waiting = orders.lateToPrepare
+    ? `${formatCount(orders.lateToPrepare)} late`
+    : inTime;
   return (
     <Panel title="Needs Attention">
       <ul className="divide-y">
         <Attention
           count={orders.toPrepare}
-          hint={oldest ? `Oldest ${formatAgo(oldest)}` : "All caught up"}
+          hint={waiting}
           icon={ClockIcon}
-          tone={isOverdue(oldest) ? "warning" : "neutral"}
+          tone={orders.lateToPrepare ? "warning" : "neutral"}
         >
           <Link
             className={ROW_LINK}

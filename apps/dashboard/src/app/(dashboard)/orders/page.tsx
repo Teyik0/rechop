@@ -60,12 +60,7 @@ import {
   formatCount,
 } from "../../../lib/format";
 import { OrderRow } from "./components/order-row";
-import {
-  countOf,
-  isOverdue,
-  OrderBadges,
-  ShippingState,
-} from "./components/order-status";
+import { countOf, OrderBadges, ShippingState } from "./components/order-status";
 import { ParcelsList } from "./components/parcels-list";
 import {
   ALL_LOCATIONS,
@@ -218,8 +213,9 @@ function statsOf(
     {
       label: "To Prepare",
       value: formatCount(facets.toPrepare),
-      hint: oldest ? `oldest ${formatAgo(oldest)}` : undefined,
-      tone: isOverdue(oldest) ? "warning" : undefined,
+      ...(facets.lateToPrepare
+        ? { hint: `${formatCount(facets.lateToPrepare)} late`, tone: "warning" }
+        : { hint: oldest ? `oldest ${formatAgo(oldest)}` : undefined }),
     },
     {
       label: "To Ship",

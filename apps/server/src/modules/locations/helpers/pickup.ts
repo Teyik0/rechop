@@ -62,16 +62,14 @@ async function readPlace(
           : undefined,
       ),
     );
-  if (!(place?.address && place.hours && place.pickup)) {
+  if (!place?.hours) {
     return;
   }
-  const { address, hours, id, name, pickup } = place;
+  const { hours, id } = place;
   return {
-    address,
+    ...place,
     exceptions: exceptionsOf({ hours, id }, await readExceptions(tx, [id])),
     hours,
-    name,
-    ...pickup,
   };
 }
 
@@ -87,14 +85,15 @@ export async function pickupAt(
   now: Date,
 ) {
   const place = await readPlace(tx, locationId, stockPoolId);
-  if (!place) {
+  if (!(place?.address && place.pickup)) {
     return new PickupNotOffered(locationId);
   }
-  const times = pickupTimes(place, now);
+  const { address, hours, name, pickup } = place;
+  const { instructions, readyMinutes } = pickup;
+  const times = pickupTimes({ ...place, readyMinutes }, now);
   if (!times.some((time) => time.getTime() === at.getTime())) {
     return new PickupTimeGone(times);
   }
-  const { address, hours, instructions, name, readyMinutes } = place;
   return {
     locationId,
     name,
@@ -125,7 +124,13 @@ export async function pickupKept(
   at: Date,
 ) {
   const place = await readPlace(tx, locationId);
-  return place ? keptPickup(place, { at, readyMinutes }, new Date()) : at;
+  return place
+    ? keptPickup(
+        { ...place, readyMinutes: place.pickup?.readyMinutes ?? readyMinutes },
+        { at, readyMinutes },
+        new Date(),
+      )
+    : at;
 }
 
 export async function leftAt(

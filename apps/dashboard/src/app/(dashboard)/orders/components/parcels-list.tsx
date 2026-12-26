@@ -19,7 +19,7 @@ import type { Step } from "../constants";
 import { NOTHING_AT, PAGE_SIZE } from "../constants";
 import type { OrdersQuery } from "../query";
 import { facetsOf, listOf, pageQuery } from "../query";
-import { AlertBadges, isOverdue, ParcelState } from "./order-status";
+import { AlertBadges, isLate, ParcelState } from "./order-status";
 import { ParcelBody } from "./parcel-body";
 import { DeliveredTo } from "./shipping-address";
 import { useOrder } from "./use-order";
@@ -179,10 +179,7 @@ function OrderParcels({
     return null;
   }
   const waiting = step === "PREPARED" && order.delivery.method === "PICKUP";
-  const missed =
-    order.pickupAt && new Date(order.pickupAt).getTime() < Date.now();
-  const late =
-    step !== "SHIPPED" && !waiting && (missed ?? isOverdue(order.paidAt));
+  const late = step !== "SHIPPED" && !waiting && isLate(order);
 
   return (
     <li

@@ -75,7 +75,7 @@
   "checkout_pickup_hours": "Voir les horaires",
   "checkout_pickup_time_gone": "Cette heure n’est plus possible. Choisissez-en une autre.",
   "checkout_pickup_time_empty": "Choisir",
-  "checkout_pickup_note": "Venez à l’heure choisie : nous vous écrivons dès que votre commande est prête. Si vous payez trop tard pour cette heure, l’e-mail de confirmation donne la suivante.",
+  "checkout_pickup_note": "Nous vous écrivons dès que votre commande est prête : attendez cet e-mail avant de venir. Si vous payez trop tard pour cette heure, l’e-mail de confirmation donne la suivante.",
   "checkout_collect_title": "Merci, nous préparons votre commande.",
   "checkout_collect_detail": "Vous recevez un e-mail de confirmation. Un second vous prévient dès que votre commande est prête à retirer.",
   "checkout_email_label": "Adresse e-mail",

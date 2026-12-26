@@ -60,7 +60,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "list_orders",
         description:
-          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }; what to prepare first, by the time customers come (pickupAt): { shipping: ["PENDING"], sortBy: "due", sortDir: "asc" }; orders ready for their customer to collect: { delivery: "PICKUP", shipping: ["PREPARED"] }.',
+          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }; what to prepare first, by the time customers come (pickupAt) or two days after the payment of an order to ship: { shipping: ["PENDING"], sortBy: "due", sortDir: "asc" }; orders ready for their customer to collect: { delivery: "PICKUP", shipping: ["PREPARED"] }.',
       },
     },
     async ({ query, organizationId }) =>
@@ -75,7 +75,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "order_facets",
         description:
-          "Count orders by status and shipping (their least advanced parcel) over an optional period, for one store, one location or all of them. With locationId, each step counts the orders with a parcel there at that step, so an order with two parcels there can count twice. toPrepare, toShip, toPickUp, inTransit and oldestToPrepare are the current backlog of paid orders and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
+          "Count orders by status and shipping (their least advanced parcel) over an optional period, for one store, one location or all of them. With locationId, each step counts the orders with a parcel there at that step, so an order with two parcels there can count twice. toPrepare, toShip, toPickUp, inTransit, oldestToPrepare and lateToPrepare are the current backlog of paid orders and ignore the period. Use for aggregates, not a single order. Revenue comes per currency, never converted.",
       },
     },
     async ({ query, organizationId }) =>

@@ -12,7 +12,9 @@ import {
   addDays,
   localNow,
 } from "@rechop/server/modules/locations/opening-hours";
+import { eq } from "drizzle-orm";
 
+import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { sentEmails } from "../utils/auth-services";
 import {
@@ -135,6 +137,8 @@ describe("The times when an order can be collected", () => {
       const shut = await timesAt("2027-08-03T12:00:00+02:00");
       expect(shut.times).toEqual([]);
       expect(shut.blockedBy).toEqual(expect.any(String));
+      const closing = await timesAt("2027-07-31T18:50:00+02:00");
+      expect(closing.times).toEqual([]);
       expect(await timesAt("2027-08-18T12:00:00+02:00")).toMatchObject({
         blockedBy: null,
         first: "2027-08-21T08:30:00.000Z",
@@ -287,10 +291,14 @@ const wall = (date: string, time: string) =>
     .toInstant()
     .toString();
 
-const orderFor = async (time: string, edits: Edit = {}) => {
+const orderFor = async (
+  time: string,
+  edits: Edit = {},
+  { day = openDay, ordered = "12:00" } = {},
+) => {
   const shop = await openAt({ pickup: ready(20), ...edits });
-  setSystemTime(new Date(wall(openDay, "12:00")));
-  const at = new Date(wall(openDay, time));
+  setSystemTime(new Date(wall(openDay, ordered)));
+  const at = new Date(wall(day, time));
   const { data, error } = await shop.customer.order({
     items: [{ variantId: shop.pepper.id, quantity: 1 }],
     delivery: { method: "PICKUP", locationId: shop.near.id, at },
@@ -394,7 +402,45 @@ describe("The time of an order once it is paid", () => {
   );
 
   test.serial(
-    "lists the most urgent first, an order to ship by its payment",
+    "stays the one chosen when a delay of a day becomes shorter",
+    async () => {
+      const day = addDays(openDay, 1);
+      const { near, paidAt } = await orderFor(
+        "10:00",
+        { pickup: ready(1440) },
+        { day, ordered: "09:00" },
+      );
+      setSystemTime();
+      const { error } = await edit(near.id, { pickup: ready(120) });
+      expect(error).toBeNull();
+      const { pickupAt } = await paidAt(wall(openDay, "09:05"));
+      expect(pickupAt).toBe(iso(day, "10:00"));
+    },
+  );
+
+  test.serial(
+    "moves when it is past or closed, also once the location stopped its pickup",
+    async () => {
+      const late = await orderFor("12:30");
+      setSystemTime();
+      const stopped = await edit(late.near.id, { pickup: null });
+      expect(stopped.error).toBeNull();
+      const { pickupAt } = await late.paidAt(wall(openDay, "13:30"));
+      expect(pickupAt).toBe(iso(openDay, "14:00"));
+      const shut = await orderFor("18:45");
+      setSystemTime();
+      const { error } = await edit(shut.near.id, {
+        pickup: null,
+        ...closedOn(openDay, openDay),
+      });
+      expect(error).toBeNull();
+      const next = await shut.paidAt(wall(openDay, "12:05"));
+      expect(next.pickupAt).toBe(iso(addDays(openDay, 1), "10:30"));
+    },
+  );
+
+  test.serial(
+    "lists the most urgent first, an order to ship due two days after its payment",
     async () => {
       const {
         customer,
@@ -420,14 +466,30 @@ describe("The time of an order once it is paid", () => {
       const lateId = await collect("18:45");
       const shipped = await ship([{ variantId: pepper.id, quantity: 1 }]);
       const soonId = await collect("14:00");
+      const paid = (at: Date) =>
+        testDb.db
+          .update(orderTable)
+          .set({ paidAt: at })
+          .where(eq(orderTable.id, shipped.id));
+      const late = async () => {
+        const { data } = await orders.facets.get({
+          query: { storeId: store.id },
+        });
+        return data?.lateToPrepare;
+      };
+      const twoDaysBefore = addDays(openDay, -2);
+      await paid(new Date(wall(twoDaysBefore, "16:00")));
       const listed = async (sortDir: "asc" | "desc") => {
         const { data } = await orders.get({
           query: { storeId: store.id, sortBy: "due", sortDir },
         });
         return data?.map(({ id }) => id);
       };
-      expect(await listed("asc")).toEqual([shipped.id, soonId, lateId]);
-      expect(await listed("desc")).toEqual([lateId, soonId, shipped.id]);
+      expect(await listed("asc")).toEqual([soonId, shipped.id, lateId]);
+      expect(await listed("desc")).toEqual([lateId, shipped.id, soonId]);
+      expect(await late()).toBe(0);
+      await paid(new Date(wall(addDays(today, -3), "12:00")));
+      expect(await late()).toBe(1);
     },
   );
 });

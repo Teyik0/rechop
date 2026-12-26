@@ -1064,7 +1064,7 @@ export const locationTable = pgTable(
     ),
     check(
       "Location_pickup_check",
-      sql`${table.pickup} is null or (${table.address} is not null and ${table.hours} is not null)`,
+      sql`${table.pickup} is null or (${table.address} is not null and ${table.hours} is not null and ${table.pickup} ? 'readyMinutes')`,
     ),
     tenantRows(table),
   ],

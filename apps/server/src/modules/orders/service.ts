@@ -116,6 +116,7 @@ import {
   writePaymentState,
 } from "./helpers/payment-state";
 import {
+  dueAt,
   find,
   findMany,
   forShopper,
@@ -1207,6 +1208,7 @@ export const orderService = {
                 sql<Date | null>`min(${orderTable.paidAt}) filter (where ${paidAnd("PENDING")})`.mapWith(
                   orderTable.paidAt,
                 ),
+              lateToPrepare: counted(paidAnd("PENDING"), sql`${dueAt} < now()`),
               toShip: counted(paidAnd("PREPARED"), by("HOME")),
               toPickUp: counted(paidAnd("PREPARED"), by("PICKUP")),
               prepared: {

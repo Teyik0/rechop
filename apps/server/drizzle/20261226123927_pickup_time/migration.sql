@@ -5,6 +5,7 @@ ALTER TABLE "Product" ADD COLUMN "perishable" boolean DEFAULT false NOT NULL;-->
 UPDATE "Location"
   SET "pickup" = "pickup" - 'readyHours' || jsonb_build_object('readyMinutes', ("pickup"->>'readyHours')::int * 60)
   WHERE "pickup" ? 'readyHours';--> statement-breakpoint
+ALTER TABLE "Location" DROP CONSTRAINT "Location_pickup_check", ADD CONSTRAINT "Location_pickup_check" CHECK ("pickup" is null or ("address" is not null and "hours" is not null and "pickup" ? 'readyMinutes'));--> statement-breakpoint
 -- An order placed before customers chose a time was promised within a number of hours.
 UPDATE "Order"
   SET "pickupAt" = "Order"."createdAt" + make_interval(hours => ("Order"."pickup"->>'readyHours')::int),

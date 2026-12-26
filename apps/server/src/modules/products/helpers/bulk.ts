@@ -102,12 +102,18 @@ const isIdle = (
     collections,
     perishable,
     status,
-    translations,
     variants,
   }: ProductModel.bulkPatchBody["products"][number],
   found: Found,
+  texts: TranslationChange["texts"],
 ) =>
-  !(collections || translations || variants) &&
+  !(referenced(collections).length || variants?.update?.length) &&
+  localeEntries(texts).every(
+    ([locale, text]) =>
+      text &&
+      text.name === found.translations[locale]?.name &&
+      text.description === found.translations[locale]?.description,
+  ) &&
   (status === undefined || status === found.status) &&
   (perishable === undefined || perishable === found.perishable);
 
@@ -444,7 +450,7 @@ export async function reviewBulk(
     if (!checked.texts || linked.length) {
       continue;
     }
-    if (isIdle(product, found)) {
+    if (isIdle(product, found, checked.texts)) {
       idle.add(product.id);
     }
     if (Object.keys(checked.texts).length) {

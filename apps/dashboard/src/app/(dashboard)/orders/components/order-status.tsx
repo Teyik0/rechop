@@ -1,3 +1,4 @@
+import { SHIP_WITHIN_DAYS } from "@rechop/server/modules/orders/constants";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
 
@@ -134,15 +135,20 @@ export function OrderBadges({ order }: { order: Order }) {
   );
 }
 
-const STUCK_AFTER = 2 * 86_400_000;
+const SHIP_WITHIN = SHIP_WITHIN_DAYS * 86_400_000;
 
 export const countOf = (
   facets: OrderModel.facets,
   statuses: OrderModel.OrderStatus[],
 ) => statuses.reduce((sum, status) => sum + facets.status[status], 0);
 
-export const isOverdue = (date: Date | string | null) =>
-  date !== null && Date.now() - new Date(date).getTime() > STUCK_AFTER;
+export const isLate = ({
+  paidAt,
+  pickupAt,
+}: Pick<OrderModel.orderResult, "paidAt" | "pickupAt">) =>
+  pickupAt
+    ? new Date(pickupAt).getTime() < Date.now()
+    : paidAt !== null && Date.now() - new Date(paidAt).getTime() > SHIP_WITHIN;
 
 export function ParcelState({
   method,

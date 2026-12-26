@@ -5,8 +5,8 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 1440 * MINUTE_MS;
 const STEP_MS = 15 * MINUTE_MS;
 const RESUMED_MS = 120 * MINUTE_MS;
-const OFFERED = { opensWithin: 7, searched: 14 };
-const KEPT = { opensWithin: 90, searched: 90 };
+const OFFERED = { closedDays: 7, searched: 14 };
+const KEPT = { closedDays: 90, searched: 90 };
 
 export type Collected = Place & { readyMinutes: number };
 
@@ -48,20 +48,25 @@ function openings(place: Place, from: number, aheadDays: number) {
 function* quarters(
   place: Collected,
   now: Date,
-  { opensWithin, searched }: { opensWithin: number; searched: number },
+  { closedDays, searched }: { closedDays: number; searched: number },
 ) {
   const time = place.readyMinutes * MINUTE_MS;
   const long = time >= DAY_MS;
   const from = now.getTime() + (long ? time : 0);
   const open = openings(place, from, searched);
   const [first] = open;
-  if (!first || first.opens - from > opensWithin * DAY_MS) {
+  if (!first) {
     return;
   }
   const start = Math.max(from, first.opens);
   const done = long ? from : start + time;
   const resumed = long ? 0 : Math.min(time, RESUMED_MS);
+  let closedSince = from;
   for (const { closes, opens } of open) {
+    if (opens - closedSince > closedDays * DAY_MS) {
+      return;
+    }
+    closedSince = closes;
     const again = opens > start ? opens + resumed : opens;
     const ready = Math.max(done, opens, Math.min(again, closes - STEP_MS));
     for (let at = quarterFrom(ready); at < closes; at += STEP_MS) {
@@ -75,11 +80,10 @@ function* quarters(
 export function pickupTimes(place: Collected, now: Date) {
   const { timeZone } = place.hours;
   const times: Date[] = [];
-  let first: string | undefined;
+  let midnight: number | undefined;
   for (const at of quarters(place, now, OFFERED)) {
-    const { date } = localNow(timeZone, at);
-    first ??= date;
-    if (date !== first) {
+    midnight ??= instantOf(timeZone, localNow(timeZone, at).date, "24:00");
+    if (at.getTime() >= midnight) {
       break;
     }
     times.push(at);
@@ -93,17 +97,15 @@ export function keptPickup(
   now: Date,
 ) {
   const at = chosen.at.getTime();
-  const promised = {
-    ...place,
-    readyMinutes: Math.min(place.readyMinutes, chosen.readyMinutes),
-  };
   const since = new Date(now.getTime() - STEP_MS);
-  for (const time of quarters(promised, since, KEPT)) {
-    if (time.getTime() >= at) {
+  for (const readyMinutes of [chosen.readyMinutes, place.readyMinutes]) {
+    for (const time of quarters({ ...place, readyMinutes }, since, KEPT)) {
       if (time.getTime() === at) {
         return chosen.at;
       }
-      break;
+      if (time.getTime() > at) {
+        break;
+      }
     }
   }
   for (const time of quarters(place, now, KEPT)) {

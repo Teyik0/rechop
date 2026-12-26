@@ -90,7 +90,17 @@ describe.concurrent("Perishable products", () => {
     const { data: again } = await products.bulk.patch({
       products: [
         { id: dish.productId, version: current, perishable: true },
-        { id: soup.productId, version: spoils.version, perishable: true },
+        {
+          id: soup.productId,
+          version: spoils.version,
+          perishable: true,
+          collections: {},
+          translations: {
+            update: [
+              { locale: LOCALE, name: spoils.translations[LOCALE]?.name ?? "" },
+            ],
+          },
+        },
       ],
     });
     expect(again?.products).toEqual([

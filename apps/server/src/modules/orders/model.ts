@@ -14,6 +14,7 @@ import {
   MAX_CHOICE_QUANTITY,
   MAX_CHOICES,
   MAX_QUANTITY,
+  SHIP_WITHIN_DAYS,
 } from "./constants";
 
 export const OrderStatus = t.Union(
@@ -311,7 +312,7 @@ export const getQuery = t.ObjectClosed({
       [t.Literal("createdAt"), t.Literal("totalAmount"), t.Literal("due")],
       {
         description:
-          "due: when the order is expected, its pickup time (pickupAt), or when it was paid for an order to ship. Ascending, the most urgent first.",
+          "due: when the order is expected, its pickup time (pickupAt), or two days after it was paid for an order to ship. Ascending, the most urgent first.",
       },
     ),
   ),
@@ -361,6 +362,9 @@ export const facets = t.ObjectClosed({
   paidOrders: t.Integer(),
   toPrepare: t.Integer(),
   oldestToPrepare: t.Nullable(t.Date()),
+  lateToPrepare: t.Integer({
+    description: `The orders of toPrepare whose pickup time is past, or paid more than ${SHIP_WITHIN_DAYS} days ago when they ship.`,
+  }),
   toShip: t.Integer(),
   toPickUp: t.Integer({
     description: "Paid orders ready and waiting for their customer.",

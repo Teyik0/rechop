@@ -149,7 +149,7 @@ export const pickup = t.ObjectClosed(
       maximum: MAX_READY_MINUTES,
       error: "Enter a delay from 5 minutes to 30 days.",
       description:
-        "How long an order takes to be ready there, in minutes (20, or 2880 for 48 hours). The times customers choose from follow it and the opening hours: under a day, it is counted from the opening, and an order that cannot be ready before closing is ready the next time the location opens, up to two hours after.",
+        "How long an order takes to be ready there, in minutes (20, or 2880 for 48 hours). The times customers choose from follow it and the opening hours: under a day, it is counted from the opening, and an order that cannot be ready before closing is ready the next time the location opens, up to two hours after. Later openings of the same day start as long after they open too, so what is collected then is prepared then.",
     }),
     instructions: t.Nullable(
       t.String({
