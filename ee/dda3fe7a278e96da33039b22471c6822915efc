@@ -1,0 +1,27 @@
+README.md
+  s_2506fc84b12bae::t_2196175523e1fe 13
+apps/landing/src/components/pricing.tsx
+  s_2506fc84b12bae::t_68f47e793af368 2,33-41
+apps/landing/src/content/en.ts
+  s_2506fc84b12bae::t_c380487ac79458 177-179
+apps/landing/src/content/fr.ts
+  s_2506fc84b12bae::t_f7a29336a62e26 188-190
+apps/landing/src/content/model.ts
+  s_2506fc84b12bae::t_55f1f00bf80d81 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eedda3fe7a278e96da33039b22471c6822915efc",
+  "prompts": {},
+  "sessions": {
+    "s_2506fc84b12bae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "018587e5-e3ab-4af6-b3ec-d385fdae2c62",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
