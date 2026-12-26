@@ -55,7 +55,7 @@ export function useNewOrders({
 
   useEffect(() => {
     let seen = startFrom();
-    let outdated = false;
+    let outdated = !seen;
     let polling = false;
     let stopped = false;
 

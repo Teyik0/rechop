@@ -124,16 +124,9 @@ export function OrderView({ initial }: { initial: Order }) {
       }
       setOrder(data);
       if (data.status === order.status) {
-        toast.success(
-          `${formatList([
-            ...(unsentEmails(order).length
-              ? [customerName(data.customer)]
-              : []),
-            ...unalertedPlaces(order),
-          ])} emailed.`,
-        );
+        toast.success("Emails up to date.");
       } else {
-        toast.info("This order was refunded meanwhile: no email sent.");
+        toast.info("This order was refunded meanwhile.");
       }
     });
 
