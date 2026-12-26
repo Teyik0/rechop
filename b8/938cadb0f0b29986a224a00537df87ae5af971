@@ -1,0 +1,19 @@
+apps/dashboard/src/lib/agent-request.ts
+  s_deebce1834248b::t_0b27ab8ab9b8ee 28-36,38-39,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b8938cadb0f0b29986a224a00537df87ae5af971",
+  "prompts": {},
+  "sessions": {
+    "s_deebce1834248b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6425a796-523a-4e66-9108-0f5bb6ed2009",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
