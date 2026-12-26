@@ -25,7 +25,7 @@ between_deploys() {
     if ! pgrep --uid rechop-deploy >/dev/null 2>&1 && flock --nonblock 9; then return; fi
     sleep 1
   done
-  echo "✗ a deploy has run for 15 minutes" >&2
+  echo "✗ the user rechop-deploy has been busy for 15 minutes" >&2
   exit 1
 }
 between_deploys
@@ -129,12 +129,16 @@ done
 install -m 644 systemd/rechop-previews.service systemd/rechop-gateway.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --quiet rechop-previews rechop-gateway
-# A restart closes the public API for a moment: only for a change.
-running=/etc/rechop/gateways.sha256
-gateways=$(cat /usr/local/bin/bun gateway.ts previews.ts systemd/rechop-{gateway,previews}.service | sha256sum)
-if [ "$(cat "$running" 2>/dev/null || true)" != "$gateways" ]; then
+# A restart closes the public API for a moment: only for a change, or when this script did not start what runs, since
+# an older one may have.
+gateways() {
+  systemctl show --property=InvocationID --value rechop-previews rechop-gateway
+  cat /usr/local/bin/bun gateway.ts previews.ts systemd/rechop-{gateway,previews}.service | sha256sum
+}
+started=/etc/rechop/gateways.started
+if [ "$(cat "$started" 2>/dev/null || true)" != "$(gateways)" ]; then
   systemctl restart rechop-previews rechop-gateway
-  echo "$gateways" >"$running"
+  gateways >"$started"
 fi
 systemctl start rechop-previews rechop-gateway
 

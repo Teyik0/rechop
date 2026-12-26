@@ -620,6 +620,17 @@ wait
   );
 
   test(
+    "replaces a gateway that another version of the setup started",
+    async () => {
+      await $`systemctl restart rechop-gateway`;
+      const before = await processOf("rechop-gateway");
+      expect(await setup()).toMatchObject({ code: 0 });
+      expect(await processOf("rechop-gateway")).not.toBe(before);
+    },
+    SLOW,
+  );
+
+  test(
     "installs the tunnel that a run stopped half way did not",
     async () => {
       await stopHalfWay();
