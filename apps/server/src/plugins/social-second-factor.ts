@@ -42,7 +42,7 @@ export const socialSecondFactor = ({
             page.search = back.searchParams.has("sig")
               ? back.search
               : new URLSearchParams({
-                  returnTo: `${back.pathname}${back.search}`,
+                  returnTo: `${back.pathname}${back.search}${back.hash}`,
                 }).toString();
             return Promise.reject(ctx.redirect(page.href));
           }),

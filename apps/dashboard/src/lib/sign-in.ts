@@ -3,6 +3,7 @@ import type { Router } from "@teyik0/furin/link";
 import { landingPath } from "./api";
 
 export const INVITATION_PATH = "/invitation/";
+const API_DOCS_SIGN_IN = "/api/openapi/login?";
 
 const SIGN_IN_FAILURES = new Map([
   ["BANNED_USER", "This account is blocked. Contact Rechop to unblock it."],
@@ -28,24 +29,31 @@ export const navigateTo = async (navigate: Router["navigate"], url: string) => {
 export const invitationIn = (returnTo?: string | null) =>
   returnTo?.startsWith(INVITATION_PATH) ? returnTo : null;
 
-export const invitationToReturnTo = () =>
-  invitationIn(new URLSearchParams(window.location.search).get("returnTo"));
+const askedPage = () =>
+  new URLSearchParams(window.location.search).get("returnTo");
+
+export const invitationToReturnTo = () => invitationIn(askedPage());
+
+const pageToReturnTo = () => {
+  const page = askedPage();
+  return page?.startsWith(API_DOCS_SIGN_IN) ? page : invitationIn(page);
+};
 
 export const finishSignIn = async (
   navigate: Router["navigate"],
   data: object,
-  invitation = invitationToReturnTo(),
+  returnTo = pageToReturnTo(),
 ) => {
   if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
     await navigate(
-      invitation
-        ? `/two-factor?${new URLSearchParams({ returnTo: invitation })}`
+      returnTo
+        ? `/two-factor?${new URLSearchParams({ returnTo })}`
         : `/two-factor${window.location.search}`,
     );
     return;
   }
-  if (invitation) {
-    window.location.assign(invitation);
+  if (returnTo) {
+    window.location.assign(returnTo);
     return;
   }
   if ("url" in data && typeof data.url === "string") {

@@ -15,7 +15,8 @@ fi
 # One deploy or setup at a time. Behind /etc/rechop, which root alone opens: flock needs no right to write,
 # so a preview that could read the file could hold it.
 install -d -m 700 /etc/rechop
-exec 9>/etc/rechop/deploy.lock
+exec 8>/etc/rechop/setup.lock 9>/etc/rechop/deploy.lock
+flock --nonblock 8 || { echo "✗ another setup is running" >&2; exit 1; }
 # Takes the lock once no deploy is open. One that waits for the lock counts too: it came through the tunnel, whose
 # restart would cut it.
 between_deploys() {
@@ -153,23 +154,15 @@ if [ -n "${TUNNEL_TOKEN:-}" ]; then
   candidate=$token.next
   (umask 077 && printf %s "$TUNNEL_TOKEN" >"$candidate")
 fi
-spare=/run/systemd/system/rechop-tunnel-spare.service
-# Left by a run that stopped half way: started already, it would accept any token.
-if systemctl is-active --quiet rechop-tunnel-spare; then
-  if ! systemctl is-active --quiet rechop-tunnel; then
-    rm -f "$token.next"
-    echo "✗ rechop-tunnel is down and rechop-tunnel-spare carries the traffic: see journalctl --unit=rechop-tunnel" >&2
-    exit 1
-  fi
-  between_deploys
-  systemctl stop rechop-tunnel-spare
-fi
+# A name of its own: one left by a run that stopped half way keeps the traffic until the end, and would accept any token.
+spare=rechop-tunnel-spare-$$
+unit=/run/systemd/system/$spare.service
 if [ -f "$candidate" ]; then
-  sed "s|$token|$candidate|; s/^Restart=.*/Restart=no/" systemd/rechop-tunnel.service >"$spare"
+  sed "s|$token|$candidate|; s/^Restart=.*/Restart=no/" systemd/rechop-tunnel.service >"$unit"
   systemctl daemon-reload
-  if ! systemctl start rechop-tunnel-spare; then
-    journalctl --unit=rechop-tunnel-spare --lines=10 --no-pager --output=cat >&2
-    rm -f "$token.next" "$spare"
+  if ! systemctl start "$spare"; then
+    journalctl --unit="$spare" --lines=10 --no-pager --output=cat >&2
+    rm -f "$token.next" "$unit"
     echo "✗ the new tunnel does not connect, the one in service was left as it is" >&2
     exit 1
   fi
@@ -180,13 +173,13 @@ systemctl daemon-reload
 systemctl enable --quiet rechop-tunnel
 between_deploys
 if ! systemctl restart rechop-tunnel; then
-  echo "✗ rechop-tunnel does not connect: until the next reboot, rechop-tunnel-spare carries the traffic" >&2
+  echo "✗ rechop-tunnel does not connect: until the next reboot, $spare carries the traffic" >&2
   exit 1
 fi
-if [ -f "$spare" ]; then
+if [ -f "$unit" ]; then
   between_deploys
-  systemctl stop rechop-tunnel-spare
-  rm "$spare"
+  systemctl stop 'rechop-tunnel-spare-*'
+  rm /run/systemd/system/rechop-tunnel-spare-*.service
   systemctl daemon-reload
 fi
 if ! systemctl is-active --quiet rechop-tunnel; then

@@ -526,7 +526,8 @@ describe("setup, run again on a server in service", () => {
   const TOKEN = "/etc/rechop/tunnel.token";
   const CONNECTOR = "/usr/local/bin/rechop-test-connector";
   const VALID = "a token the test connector accepts";
-  const tunnels = ["rechop-tunnel", "rechop-tunnel-spare"];
+  const SPARE = "rechop-tunnel-spare-";
+  const tunnels = ["rechop-tunnel", `${SPARE}*`];
   const setup = async (token = "") => {
     const { exitCode, stderr, stdout } = await $`${import.meta.dir}/setup.sh`
       .env({ ...Bun.env, TUNNEL_TOKEN: token })
@@ -540,6 +541,11 @@ describe("setup, run again on a server in service", () => {
   const processOf = (unit: string) =>
     $`systemctl show --property=MainPID --value ${unit}`.text();
   const standIn = (unit: string) => `${UNITS}/${unit}.service.d`;
+  const stopHalfWay = async () => {
+    await $`cp ${UNITS}/rechop-tunnel.service /run/systemd/system/${SPARE}1.service`;
+    await $`systemctl daemon-reload`;
+    await $`systemctl start ${SPARE}1`;
+  };
 
   beforeAll(async () => {
     await Bun.write(
@@ -554,7 +560,7 @@ wait
     );
     await chmod(CONNECTOR, 0o755);
     await Promise.all(
-      tunnels.map((unit) =>
+      ["rechop-tunnel", SPARE].map((unit) =>
         Bun.write(
           `${standIn(unit)}/connector.conf`,
           `[Service]\nNotifyAccess=all\nExecStart=\nExecStart=${CONNECTOR} %d/token\n`,
@@ -606,10 +612,28 @@ wait
       expect(await processOf("rechop-tunnel")).not.toBe(before);
       expect(await processOf("rechop-gateway")).toBe(gateway);
       expect(
-        (await $`systemctl is-active rechop-tunnel-spare`.quiet().nothrow())
-          .exitCode,
-      ).not.toBe(0);
+        await $`systemctl list-units --no-legend ${`${SPARE}*`}`.text(),
+      ).toBe("");
       expect((await preview("api", "/openapi/public")).status).toBe(200);
+    },
+    SLOW,
+  );
+
+  test(
+    "installs the tunnel that a run stopped half way did not",
+    async () => {
+      await stopHalfWay();
+      await $`systemctl stop rechop-tunnel`;
+      await rm(`${UNITS}/rechop-tunnel.service`);
+      const { code, output } = await setup();
+      expect(output).toContain("✓ server ready");
+      expect(code).toBe(0);
+      expect((await $`systemctl is-active rechop-tunnel`.text()).trim()).toBe(
+        "active",
+      );
+      expect(
+        await $`systemctl list-units --no-legend ${`${SPARE}*`}`.text(),
+      ).toBe("");
     },
     SLOW,
   );
@@ -617,11 +641,8 @@ wait
   test(
     "leaves the tunnel in service as it is when cloudflared refuses the new token, even after a run stopped half way",
     async () => {
-      const spare = "/run/systemd/system/rechop-tunnel-spare.service";
-      await $`cp ${UNITS}/rechop-tunnel.service ${spare}`;
-      await $`systemctl daemon-reload`;
-      await $`systemctl start rechop-tunnel-spare`;
-      await rm(standIn("rechop-tunnel-spare"), { recursive: true });
+      await stopHalfWay();
+      await rm(standIn(SPARE), { recursive: true });
       const before = await processOf("rechop-tunnel");
       const { code, output } = await setup("<token>");
       expect(output).toContain("token is not valid");

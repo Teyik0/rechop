@@ -49,13 +49,17 @@ export const openApiLogin = new Elysia({ normalize: false })
       if (user) {
         return redirect(`${OPENAPI_URL}#access_token=cookie&state=${state}`);
       }
+      const callbackURL = `${OPENAPI_URL}/login?state=${state}`;
       if (!env.GOOGLE_CLIENT_ID) {
-        return redirect(new URL(OAUTH_PAGES.signin, env.DASHBOARD_URL).href);
+        const signIn = new URL(OAUTH_PAGES.signin, env.DASHBOARD_URL);
+        const { pathname, search } = new URL(callbackURL);
+        signIn.searchParams.set("returnTo", `${pathname}${search}`);
+        return redirect(signIn.href);
       }
       const { headers: authHeaders, response } = await auth.api.signInSocial({
         body: {
           provider: "google",
-          callbackURL: `${OPENAPI_URL}/login?state=${state}`,
+          callbackURL,
           errorCallbackURL: OPENAPI_URL,
         },
         headers,

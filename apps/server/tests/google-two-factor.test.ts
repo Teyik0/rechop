@@ -84,7 +84,7 @@ describe.concurrent("Google sign-in to an account with two-factor", () => {
       ).toBe(0);
 
       const refused = await browser.post("/two-factor/verify-totp", {
-        code: "000000",
+        code: "not a code",
       });
       expect(refused.status).toBe(401);
       expect(await sessionOf(browser, origin)).toBeNull();
