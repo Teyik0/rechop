@@ -1,11 +1,11 @@
 import type { Tx } from "@rechop/server/lib/db";
 
 import type * as LegalModel from "../../legal/model";
-import { sellingAddresses } from "../../locations/helpers/queries";
+import { addressOf, sellingAddresses } from "../../locations/helpers/queries";
 import type { taxRate } from "../../products/model";
-import { FRENCH_VAT, VAT_AREA } from "../constants";
 import { PickupVatNotComputed, ShippingVatNotComputed } from "../errors";
 import type * as OrderModel from "../model";
+import { inVatArea, paysFrenchVat } from "../vat-area";
 import { allocate } from "./bundles";
 
 type VatPayer = Pick<LegalModel.publicSeller, "vatExempt">;
@@ -23,17 +23,6 @@ interface Collected {
 }
 
 export type Place = Shipped | Collected;
-
-const inVatArea = ({ country, postalCode = "" }: Omit<Place, "pickupId">) => {
-  const code =
-    country === "GB"
-      ? postalCode.trim().toUpperCase()
-      : postalCode.replaceAll(/\D/gu, "");
-  return VAT_AREA.get(country)?.test(code) ?? false;
-};
-
-const paysFrenchVat = (place: Omit<Place, "pickupId">) =>
-  FRENCH_VAT.includes(place.country) && inVatArea(place);
 
 export async function taxSchemeOf(
   tx: Pick<Tx, "select">,
@@ -55,6 +44,11 @@ export async function taxSchemeOf(
     return new ShippingVatNotComputed();
   }
   return inVatArea(place) ? "DOMESTIC" : "EXPORT";
+}
+
+export async function leavesTaxed(tx: Pick<Tx, "select">, locationId: string) {
+  const address = await addressOf(tx, locationId);
+  return !address || paysFrenchVat(address);
 }
 
 interface Taxed {

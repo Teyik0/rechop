@@ -300,15 +300,20 @@ function patchOf(
 export const problemMessage = (problem: Parameters<typeof problemLines>[0]) =>
   problemLines(problem).join("\n");
 
-function postOf({
-  images,
-  stock,
-  translations,
-  ...fields
-}: ReturnType<typeof fieldsOf>): ProductModel.singlePostBody {
+function postOf(
+  {
+    images,
+    stock,
+    taxRate,
+    translations,
+    ...fields
+  }: ReturnType<typeof fieldsOf>,
+  startingRate: ProductModel.taxRate,
+): ProductModel.singlePostBody {
   return postBodyOf(
     {
       ...fields,
+      taxRate: taxRate ?? startingRate,
       translations: localeEntries(translations).map(([locale, text]) => ({
         locale,
         ...text,
@@ -692,6 +697,9 @@ export function ProductEditor({
   const confirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
+  const startingRate = (categoryId: string) =>
+    categories.find(({ id }) => id === categoryId)?.defaultTaxRate ??
+    DEFAULT_TAX_RATE;
   const packOf = (id: string) => packsOf(saved, locale).get(id);
   const refused = (
     problem: Parameters<typeof problemMessage>[0],
@@ -727,7 +735,10 @@ export function ProductEditor({
                 { ...changed, ...at },
                 { headers: { "x-version": saved.version } },
               )
-          : await api.products.post({ ...postOf(value), ...at });
+          : await api.products.post({
+              ...postOf(value, startingRate(value.categoryId)),
+              ...at,
+            });
 
       if (error) {
         refused(error.value, value.status);
@@ -1061,11 +1072,7 @@ export function ProductEditor({
                     }
                     onChange={(rate) => field.handleChange(rate ?? undefined)}
                     unnamed={!text?.name.trim()}
-                    value={
-                      field.state.value ??
-                      category?.defaultTaxRate ??
-                      DEFAULT_TAX_RATE
-                    }
+                    value={field.state.value ?? startingRate(categoryId)}
                     vatExempt={vatExempt}
                   />
                 );

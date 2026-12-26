@@ -1,5 +1,6 @@
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { paysFrenchVat } from "@rechop/server/modules/orders/vat-area";
 import { Button } from "@rechop/ui/components/button";
 import { Skeleton } from "@rechop/ui/components/skeleton";
 import { Table, TableBody, TableCell } from "@rechop/ui/components/table";
@@ -146,8 +147,16 @@ export const route = defineRoute("/(dashboard)/")
       if (locations.error) {
         throw locations.error;
       }
+      const exempt = seller.data?.vatExempt ?? true;
+      const uncomputed = new Set(
+        locations.data.flatMap(({ address, id }) =>
+          exempt || !address || paysFrenchVat(address) ? [] : [id],
+        ),
+      );
       const collected = new Set(
-        locations.data.flatMap(({ id, pickup }) => (pickup ? [id] : [])),
+        locations.data.flatMap(({ id, pickup }) =>
+          pickup && !uncomputed.has(id) ? [id] : [],
+        ),
       );
       if (products.error) {
         throw products.error;
@@ -173,7 +182,10 @@ export const route = defineRoute("/(dashboard)/")
         : [];
       return {
         hasProduct,
-        identified: Boolean(seller.data),
+        identified:
+          exempt || !seller.data
+            ? Boolean(seller.data)
+            : paysFrenchVat({ ...seller.data.address, country: "FR" }),
         paid: payments.data?.status === "ACTIVE",
         priced: cheapest.some(
           ({ data }) => typeof data?.[0]?.priceMin === "number",
@@ -181,7 +193,8 @@ export const route = defineRoute("/(dashboard)/")
         missingTexts: texts.data.missing,
         delivers: stores.data.some(
           ({ locations: sold, shipping }) =>
-            shipping.length > 0 || sold.some((id) => collected.has(id)),
+            (shipping.length > 0 && !sold.some((id) => uncomputed.has(id))) ||
+            sold.some((id) => collected.has(id)),
         ),
       };
     })();

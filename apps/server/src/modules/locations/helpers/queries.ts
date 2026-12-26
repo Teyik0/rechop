@@ -127,6 +127,14 @@ export const poolLocations = async (
   return rows.map(({ id }) => id);
 };
 
+export const addressOf = async (tx: Pick<Tx, "select">, id: string) => {
+  const [location] = await tx
+    .select({ address: locationTable.address })
+    .from(locationTable)
+    .where(eq(locationTable.id, id));
+  return location?.address;
+};
+
 export const sellingAddresses = async (
   tx: Pick<Tx, "select">,
   storeId: string,

@@ -333,7 +333,10 @@ async function readDelivery(
     ...place,
     available: inStock(items, atLocation(read, stock, place.id)),
   }));
-  const shipsNowhere = !(pricing.rate || pricing.country || pricing.delivery);
+  const settled = pickupLocationId || pricing.delivery || !pickups.length;
+  const shipsNowhere =
+    !(pricing.rate || pricing.country || pricing.delivery) ||
+    (!settled && (await readScheme(tx, pricing, null)).untaxed !== undefined);
   const usual = shipsNowhere
     ? (pickups.find(({ available, times }) => available && times.length) ??
       pickups[0])

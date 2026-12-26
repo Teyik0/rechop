@@ -32,11 +32,14 @@ import {
 } from "../utils/helper";
 import {
   edit,
+  newLocation,
   openPickup,
   openShop,
   orders,
+  parcelAt,
   pickupAt,
   products,
+  send,
   stores,
 } from "../utils/parcels";
 
@@ -471,9 +474,20 @@ describe.concurrent("VAT of an order", () => {
         value: { code: "SHIPPING_VAT_NOT_COMPUTED" },
       });
     }
-    const { data: cart } = await shop.customer.cart.get({ query });
-    expect(cart).toMatchObject({ taxScheme: null, taxes: [] });
-    expect(cart?.blockedBy).toContain("VAT");
+    const { data: added } = await shop.customer.cart.patch(
+      { items: { add: items } },
+      { query },
+    );
+    expect(added).toMatchObject({
+      blockedBy: null,
+      pickup: { id: shop.near.id },
+      taxScheme: "DOMESTIC",
+    });
+    const { data: home } = await shop.customer.cart.get({
+      query: { ...query, delivery: "HOME" },
+    });
+    expect(home).toMatchObject({ pickup: null, taxScheme: null, taxes: [] });
+    expect(home?.blockedBy).toContain("VAT");
     expect(await shop.collect(items)).toMatchObject({
       taxScheme: "DOMESTIC",
       taxAmount: 167,
@@ -490,6 +504,44 @@ describe.concurrent("VAT of an order", () => {
       taxScheme: "EXPORT",
       taxAmount: 0,
     });
+  });
+
+  test("a parcel that carries VAT never leaves from overseas, even once the order is paid", async () => {
+    const [shop, away] = await Promise.all([
+      openShop(),
+      newLocation("Ailleurs"),
+    ]);
+    const { error: moved } = await edit(away.id, {
+      address: {
+        line1: "1 rue de Paris",
+        postalCode: "97400",
+        city: "Saint-Denis",
+        country: "FR",
+      },
+    });
+    expect(moved).toBeNull();
+    const pepper = await shop.stockAt({ near: 2 });
+    await send(pepper, away, 2);
+    const order = await shop.place([{ variantId: pepper.id, quantity: 1 }]);
+    expect(order.taxScheme).toBe("DOMESTIC");
+    const move = () =>
+      orders({ id: order.id })
+        .fulfillments({ fulfillmentId: parcelAt(order, shop.near).id })
+        .move.post({ locationId: away.id });
+    expect((await move()).error).toMatchObject({
+      status: 409,
+      value: { code: "MOVE_VAT_NOT_COMPUTED" },
+    });
+    const { error: back } = await edit(away.id, {
+      address: {
+        line1: "1 rue de Paris",
+        postalCode: "69002",
+        city: "Lyon",
+        country: "FR",
+      },
+    });
+    expect(back).toBeNull();
+    expect((await move()).error).toBeNull();
   });
 
   test("a dish that spoils, collected at the time chosen, keeps its rate, its time and its mark", async () => {
