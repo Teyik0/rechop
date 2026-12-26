@@ -48,6 +48,8 @@ These protect the buyer and the merchant. Change how they look, never what they 
 
 Steps marked **Person** need the merchant: give them the link and wait. Never do them in their place, even if they ask: they sign for the business.
 
+From step 2 on, `get_launch_status` with the store id says what is left before the store can sell: each step names `who` does it. Do the ones whose `who` is `agent`; for `who: "person"`, give the merchant its `url` and wait until they say it is done, then read it again.
+
 ### 1. Start the site on the demo catalog
 
 ```sh
@@ -73,7 +75,7 @@ Then call `list_stores` and write the id of their store in `.env.local`:
 printf "VITE_RECHOP_STORE_ID=<store id>\n" > .env.local
 ```
 
-`.env.local` overrides `.env`; add `VITE_RECHOP_API_URL` there only to reach another Rechop API than `https://api.rechop.app`. Restart `bun run dev`: the header now shows the name of their store, and its products once they exist.
+`.env.local` overrides `.env`; add `VITE_RECHOP_API_URL` there only to reach another Rechop API than `https://api.rechop.app`. Restart `bun run dev`: the header now shows the name of their store, and its products once they exist. Call `get_launch_status` with that store id: it lists the steps below that are still left.
 
 ### 3. Fill the store
 
@@ -83,6 +85,8 @@ Read the server's instructions and `get_subscription` first (a free plan has lim
 - delivery: `update_store` with `shipping` (country, rate, longest delivery time: ask the merchant, it binds them), and/or pickup at a location (`update_location` with an address, opening hours and `pickup`);
 - packs, discounts and other languages if the merchant wants them.
 
+Call `get_launch_status` again: what is left now needs the merchant.
+
 ### 4. What only the merchant signs (**Person**)
 
 In the dashboard, `https://dashboard.rechop.app/settings`:
@@ -91,7 +95,7 @@ In the dashboard, `https://dashboard.rechop.app/settings`:
 - **Settings › Legal › Terms and Privacy**: read the drafts, adapt them, publish them, in each language the store serves.
 - **Settings › Stripe Account**: open the Stripe account the payments go to.
 
-You may read them (`get_seller`, `list_legal_texts`, `get_payment_account`) and tell what is missing; a checkout refused with `STORE_NOT_READY` lists it in `missing`. Never write the identity or the legal texts yourself.
+You may read them (`get_seller`, `list_legal_texts`, `get_payment_account`) and tell what is missing; a checkout refused with `STORE_NOT_READY` lists it in `missing`. Never write the identity or the legal texts yourself. Once the merchant says they are done, call `get_launch_status`: give them the `url` of any step still left.
 
 ### 5. Test it locally
 
@@ -114,9 +118,13 @@ Then prove the domain, which lets the site take orders (otherwise the checkout a
 2. **Person**: add that TXT record at the domain's DNS host.
 3. `verify_store_site`; a DNS change can take up to an hour to show.
 
+Then call `get_launch_status`.
+
 A `workers.dev` address can be proven only by its owner's DNS, which Cloudflare holds: use the merchant's own domain to sell.
 
 ### 7. First real order
+
+Call `get_launch_status` first: it must answer `ready: true`. Otherwise do what is left, or give the merchant its `url`.
 
 Order on the live site with a real card, check the confirmation email (and its PDFs), declare a withdrawal, then refund the order on Stripe. The store sells.
 
