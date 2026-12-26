@@ -13,6 +13,8 @@ import {
   checkoutItems,
   distinctChoices,
   replaces,
+  taxes,
+  taxScheme,
 } from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid, UUID_PATTERN } from "../shared";
@@ -226,6 +228,11 @@ export const cart = t.ObjectClosed({
     description:
       "The one of pickupLocations the cart is priced and its stock checked for, with no shipping; null when it ships. Set without being asked for when the store ships nowhere.",
   }),
+  taxScheme: t.Nullable(taxScheme, {
+    description:
+      "DOMESTIC: the total includes the French VAT of taxes. FRANCHISE: the merchant is VAT exempt, so show no VAT nor « TTC ». EXPORT: no French VAT, taxes may be due on arrival. A cart knows the country only: the address given at checkout decides, for example for a French overseas department, and never changes the total. Null while the merchant has not said who sells, or for a pickup whose VAT Rechop does not compute.",
+  }),
+  taxes,
   totalAmount: t.Integer(),
   blockedBy: t.Nullable(t.String()),
 });

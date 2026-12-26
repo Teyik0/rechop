@@ -47,6 +47,18 @@ export class PickupNotShipped extends HTTPError.id(
     "The customer collects this order: once PREPARED, it becomes DELIVERED when they pick it up, with no tracking number";
 }
 
+export class PickupVatNotComputed extends unresolved(
+  "PICKUP_VAT_NOT_COMPUTED",
+) {
+  constructor(locationId: string) {
+    super(
+      "delivery.locationId",
+      "Rechop computes the VAT of mainland France and Monaco only: this store, whose merchant charges VAT, cannot sell an order collected elsewhere.",
+      { ids: [locationId] },
+    );
+  }
+}
+
 export class PickupNotMovable extends HTTPError.id(
   "PICKUP_NOT_MOVABLE",
   "Conflict",

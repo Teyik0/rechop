@@ -126,5 +126,6 @@
   "cart_pickup_offered": "Ou retrait gratuit : {places}. Vous choisissez à l’étape suivante.",
   "cart_error_pickup_not_offered": "Ce lieu ne propose plus le retrait.",
   "cart_error_checkout_limit_reached": "Trop de commandes ont été lancées depuis votre réseau. Réessayez dans une heure, ou connectez-vous.",
-  "cart_error_order_not_replaceable": "Votre commande précédente est déjà payée : vous recevez sa confirmation par e-mail. Pour en passer une autre, payez à nouveau."
+  "cart_error_order_not_replaceable": "Votre commande précédente est déjà payée : vous recevez sa confirmation par e-mail. Pour en passer une autre, payez à nouveau.",
+  "cart_error_pickup_vat": "Cette boutique ne peut pas encore vendre dans ce lieu de retrait. Choisissez-en un autre ou la livraison."
 }

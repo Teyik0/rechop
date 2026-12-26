@@ -179,6 +179,16 @@ function StoreRates({
           ))}
         </ul>
       ) : null}
+      {store.shipping.some(({ country }) => country === "GB") ? (
+        <p
+          className="text-warning border-t px-4 py-3 text-sm text-pretty"
+          role="status"
+        >
+          United Kingdom: for a parcel worth £135 or less, British VAT is due
+          from your first sale, and you must register there to pay it. Rechop
+          does not compute it. Ask your accountant, or take this country off.
+        </p>
+      ) : null}
       <div className="flex items-center gap-4 border-t px-4 py-3">
         <p className="grid min-w-0 flex-1 gap-0.5 text-sm">
           <span className="font-medium">Reply address</span>

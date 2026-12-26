@@ -49,6 +49,7 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { FIRST_ORDER_NUMBER } from "../../src/modules/orders/constants";
+import { taxesOf, taxTotal } from "../../src/modules/orders/helpers/taxes";
 import type { ChoiceFill } from "../../src/modules/products/helpers/fill";
 import { fillChoices } from "../../src/modules/products/helpers/fill";
 import type { TestDatabase } from "./db-manager";
@@ -658,6 +659,53 @@ export const allocationDrift = async ({ db }: Reader) => {
   return rows.map(({ id }) => id);
 };
 
+export const taxDrift = async ({ db }: Reader) => {
+  const orders = await db
+    .select({
+      id: orderTable.id,
+      shippingAmount: orderTable.shippingAmount,
+      taxAmount: orderTable.taxAmount,
+      taxScheme: orderTable.taxScheme,
+      totalAmount: orderTable.totalAmount,
+    })
+    .from(orderTable);
+  const items = await db
+    .select({
+      id: orderItemTable.id,
+      orderId: orderItemTable.orderId,
+      parentId: orderItemTable.parentId,
+      allocatedAmount: orderItemTable.allocatedAmount,
+      discountAmount: orderItemTable.discountAmount,
+      taxRate: orderItemTable.taxRate,
+      totalPrice: orderItemTable.totalPrice,
+    })
+    .from(orderItemTable);
+  const byOrder = Map.groupBy(items, ({ orderId }) => orderId);
+  return orders.flatMap(
+    ({ id, shippingAmount, taxAmount, taxScheme, totalAmount }) => {
+      const rows = byOrder.get(id) ?? [];
+      const taxes = taxesOf(rows, shippingAmount);
+      const contents = Map.groupBy(rows, ({ parentId }) => parentId);
+      const countedOnce = rows.every((row) =>
+        row.parentId === null
+          ? (contents.get(row.id) ?? []).every(
+              (child) => (child.taxRate === null) !== (row.taxRate === null),
+            ) &&
+            (row.taxRate !== null || contents.has(row.id)) &&
+            (row.taxRate === 0) === (taxScheme !== "DOMESTIC")
+          : row.taxRate !== 0,
+      );
+      const covered =
+        taxScheme !== "DOMESTIC" ||
+        taxes.reduce((sum, tax) => sum + tax.netAmount + tax.taxAmount, 0) ===
+          totalAmount;
+      return countedOnce && covered && taxTotal(taxes) === taxAmount
+        ? []
+        : [id];
+    },
+  );
+};
+
 export const orderNumberDrift = async ({ db }: Reader) => {
   const placed = db
     .select({
@@ -900,6 +948,7 @@ export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   bundleStock: await bundleStockDrift(reader),
   allocation: await allocationDrift(reader),
   orderNumber: await orderNumberDrift(reader),
+  tax: await taxDrift(reader),
   guestSheet: await guestSheetDrift(reader),
   cartKey: await cartKeyDrift(reader),
   storeStock: await storeStockDrift(reader),

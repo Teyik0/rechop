@@ -104,6 +104,7 @@ export const readCart = (
       label: variantLabel(locale),
       price: priceTable.amount,
       productId: productTable.id,
+      taxRate: productTable.taxRate,
       productName: productTranslationTable.name,
       productStatus: productTable.status,
       carried: sql<boolean>`${carries(store, productTable.id)}`,
@@ -449,6 +450,7 @@ function lineOf(
     quantity,
     totalPrice: unitPrice * quantity,
     discountAmount: 0,
+    taxRate: variant.taxRate,
     ready: share.stock
       ? { inventoryId: share.stock.inventoryId, quantity: share.take }
       : null,

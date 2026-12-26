@@ -24,5 +24,7 @@
   "common_hours_opens_on": "Closed, opens {date} at {time}",
   "common_pickup": "Pickup",
   "common_pickup_free": "Free",
-  "common_pickup_offered": "Free order pickup, ready within {hours} h"
+  "common_pickup_offered": "Free order pickup, ready within {hours} h",
+  "common_vat_included": "incl. {rate} VAT",
+  "common_vat_export": "Without French VAT. Taxes may be due on arrival."
 }

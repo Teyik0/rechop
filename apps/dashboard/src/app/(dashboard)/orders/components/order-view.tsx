@@ -33,6 +33,7 @@ import {
   formatDateTime,
   formatList,
   formatPrice,
+  formatRate,
 } from "../../../../lib/format";
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
 import { AcceptedTerms } from "./accepted-terms";
@@ -456,6 +457,14 @@ function Progress({ order }: { order: Order }) {
   );
 }
 
+function Rate({ taxRate }: { taxRate: number | null }) {
+  return taxRate ? (
+    <span className="text-muted-foreground block text-xs">
+      VAT {formatRate(taxRate)}
+    </span>
+  ) : null;
+}
+
 function PackContents({
   currency,
   item,
@@ -509,11 +518,34 @@ function PackContents({
               title="Share of the pack line’s total: refunds and VAT per item read it"
             >
               {formatPrice(child.allocatedAmount, currency)}
+              <Rate taxRate={child.taxRate} />
             </td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+const NO_VAT = {
+  EXPORT:
+    "No VAT: delivered outside the VAT area of the EU. Keep the proof that it left.",
+  FRANCHISE: "No VAT: article 293 B of the French tax code.",
+};
+
+function Vat({ order: { currency, taxes, taxScheme } }: { order: Order }) {
+  return taxScheme === "DOMESTIC" ? (
+    taxes.map(({ netAmount, taxAmount, taxRate }) => (
+      <div className="contents" key={taxRate}>
+        <dt className="text-muted-foreground">
+          Including {formatRate(taxRate)} VAT, on{" "}
+          {formatPrice(netAmount, currency)}
+        </dt>
+        <dd className="text-right">{formatPrice(taxAmount, currency)}</dd>
+      </div>
+    ))
+  ) : (
+    <dd className="text-muted-foreground col-span-2">{NO_VAT[taxScheme]}</dd>
   );
 }
 
@@ -535,7 +567,6 @@ function Items({ order }: { order: Order }) {
       order.delivery.method === "PICKUP" ? "Pickup" : "Shipping",
       formatPrice(order.shippingAmount, order.currency),
     ],
-    ["Tax", formatPrice(order.taxAmount, order.currency)],
   ] as const;
   const returned = (
     [
@@ -615,6 +646,7 @@ function Items({ order }: { order: Order }) {
                   {item.quantity} ×{" "}
                   {formatPrice(item.unitPrice, order.currency)}
                 </span>
+                <Rate taxRate={item.taxRate} />
                 {item.discountAmount ? (
                   <span className="text-success text-xs">
                     −{formatPrice(item.discountAmount, order.currency)}
@@ -641,6 +673,7 @@ function Items({ order }: { order: Order }) {
         <dd className="mt-1.5 border-t border-dashed pt-2.5 text-right text-base font-semibold">
           {formatPrice(order.totalAmount, order.currency)}
         </dd>
+        <Vat order={order} />
         {returned.map(([name, amount]) => (
           <div className="contents" key={name}>
             <dt className="text-muted-foreground">{name}</dt>

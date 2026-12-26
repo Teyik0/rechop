@@ -6,6 +6,7 @@ import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
+import { TaxLines } from "../../../components/tax-lines";
 import { api } from "../../../lib/api";
 import { formatDate, formatPrice } from "../../../lib/format";
 import { contentsOf } from "../../../lib/order-line";
@@ -301,6 +302,11 @@ function OrderDetail({ order }: { order: shopperOrder }) {
             <dd className="border-line text-ink mt-1 border-t pt-2.5 text-[17px]">
               {formatPrice(order.totalAmount, order.currency)}
             </dd>
+            <TaxLines
+              currency={order.currency}
+              taxes={order.taxes}
+              taxScheme={order.taxScheme}
+            />
             {order.refundedAmount ? (
               <>
                 <dt>{m.account_order_refunded()}</dt>

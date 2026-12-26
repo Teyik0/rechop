@@ -24,7 +24,7 @@ import {
   toolDefinition,
   toServerSentEventsResponse,
 } from "@tanstack/ai";
-import type { ModelMessage, UIMessage } from "@tanstack/ai";
+import type { JSONSchema, ModelMessage, UIMessage } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
 import { and, eq, getTableColumns, lt } from "drizzle-orm";
@@ -47,7 +47,7 @@ import {
 import * as McpModel from "./model";
 import { createMcpServer } from "./server";
 import type { Audience } from "./tools";
-import { isScopeSatisfied, routeTools } from "./tools";
+import { isScopeSatisfied, portable, routeTools } from "./tools";
 
 const ping = new TextEncoder().encode(": ping\n\n");
 
@@ -423,7 +423,13 @@ export const aiRouter = (api: AnyElysia) => {
               parentRunId: run.parentRunId,
               resume: run.resume,
               state: run.state,
-              tools: mergeAgentTools(options.tools, run.tools),
+              tools: mergeAgentTools(
+                options.tools,
+                run.tools.map((tool) => ({
+                  ...tool,
+                  parameters: portable(tool.parameters) as JSONSchema,
+                })),
+              ),
             }),
           ),
         );

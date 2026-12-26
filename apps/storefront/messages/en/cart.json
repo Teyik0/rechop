@@ -139,5 +139,6 @@
   "cart_pickup_offered": "Or collect it for free: {places}. You choose at the next step.",
   "cart_error_pickup_not_offered": "This place no longer offers pickup.",
   "cart_error_checkout_limit_reached": "Too many orders were started from your network. Try again in an hour, or sign in.",
-  "cart_error_order_not_replaceable": "Your previous order is already paid: its confirmation is on its way by email. To place another one, pay again."
+  "cart_error_order_not_replaceable": "Your previous order is already paid: its confirmation is on its way by email. To place another one, pay again.",
+  "cart_error_pickup_vat": "This shop cannot sell at this pickup place yet. Choose another one, or delivery."
 }

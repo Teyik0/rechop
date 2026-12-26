@@ -392,7 +392,7 @@ describe.concurrent("Payment account", () => {
     expect(await stockOf(testDb, variantId)).toBe(1);
   });
 
-  test("a store refuses checkout until its merchant says who sells and publishes its terms, and while it charges VAT", async () => {
+  test("a store refuses checkout until its merchant says who sells and publishes its terms, charging VAT or not", async () => {
     const { cookie, organizationId } = await merchant();
     const { shop, origin, variantId } = await merchantProduct(cookie);
     const { seller } = treaty(legalRouter, { headers: { cookie } });
@@ -417,14 +417,34 @@ describe.concurrent("Payment account", () => {
       { ...business, vatExempt: false, vatNumber: `FR44${business.siren}` },
       { headers: { "x-version": 0 } },
     );
-    expect((await order()).error).toMatchObject({
-      status: 409,
-      value: { code: "STORE_NOT_READY", missing: ["VAT"] },
+    const charged = await order();
+    expect(charged.error).toBeNull();
+    expectDefined(charged.data);
+    const { totalAmount } = charged.data.order;
+    const netAmount = Math.round(totalAmount / 1.2);
+    const withVat = {
+      taxScheme: "DOMESTIC" as const,
+      taxAmount: totalAmount - netAmount,
+    };
+    expect(charged.data.order).toMatchObject({
+      ...withVat,
+      taxes: [{ taxRate: 2000, netAmount, taxAmount: withVat.taxAmount }],
     });
-    expect(await stockOf(testDb, variantId)).toBe(1);
 
     await seller.put(business, { headers: { "x-version": 1 } });
-    expect((await order()).error).toBeNull();
+    const exempt = await order();
+    expect(exempt.error).toBeNull();
+    expect(exempt.data?.order).toMatchObject({
+      taxScheme: "FRANCHISE",
+      taxAmount: 0,
+      taxes: [],
+      totalAmount,
+    });
+    expect(
+      await testDb.db.query.order.findFirst({
+        where: { id: charged.data.order.id },
+      }),
+    ).toMatchObject(withVat);
   });
 
   test.serial(

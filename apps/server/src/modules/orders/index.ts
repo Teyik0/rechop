@@ -96,6 +96,19 @@ export const ordersRouter = new Elysia({
     async ({ query, organizationId }) =>
       await orderService.revenue({ ...query, organizationId }),
   )
+  .get(
+    "/eu-sales",
+    {
+      member: true,
+      response: { 200: OrderModel.euSales },
+      mcp: {
+        name: "eu_sales",
+        description:
+          "What the merchant sold and shipped to consumers in other EU countries, without VAT, this calendar year and the one before, against the EU-wide limit of 10,000 € above which the VAT of each customer's country is due. Paid orders in euros through Rechop only, refunds taken off: sales on other channels and in other currencies count for the limit too, so ask the user about them.",
+      },
+    },
+    async ({ organizationId }) => await orderService.euSales(organizationId),
+  )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
     "/:id",

@@ -11,11 +11,11 @@ interface OrderConfirmedProps {
     discount: number;
     shipping: number;
     subtotal: number;
-    tax: number;
     total: number;
   };
   brand: Brand;
   currency: string;
+  exported: boolean;
   items: {
     id: string;
     productName: string;
@@ -40,8 +40,10 @@ interface OrderConfirmedProps {
     registry: string;
     siren: string;
     vatExempt: boolean;
+    vatNumber: string | null;
   } | null;
   shippingAddress: PostalAddress | null;
+  taxes: { taxAmount: number; taxRate: number }[];
   withdrawal: { href: string; signedIn: boolean } | null;
   withTerms: boolean;
 }
@@ -61,13 +63,16 @@ const TEXTS = {
     discount: "Remise",
     shipping: "Livraison",
     free: "Offerte",
-    tax: "Taxes",
+    tax: (rate: string) => `Dont TVA ${rate}`,
+    exported:
+      "Livraison hors du territoire de TVA de l’Union européenne : la TVA française n’est pas facturée. Des taxes peuvent être dues à l’arrivée.",
     total: "Total",
     address: "Adresse de livraison",
     delay: (days: number) =>
       `Livraison sous ${days} ${days === 1 ? "jour" : "jours"} au plus à compter de votre commande.`,
     seller: "Vendeur",
     vatExempt: "TVA non applicable, article 293 B du CGI",
+    vatNumber: (number: string) => `N° de TVA ${number}`,
     mediator: "Médiateur de la consommation :",
     terms:
       "Vous trouverez en pièces jointes les conditions générales de vente que vous avez acceptées et le formulaire de rétractation.",
@@ -93,13 +98,16 @@ const TEXTS = {
     discount: "Discount",
     shipping: "Shipping",
     free: "Free",
-    tax: "Taxes",
+    tax: (rate: string) => `Including ${rate} VAT`,
+    exported:
+      "Delivered outside the VAT area of the European Union: no French VAT is charged. Taxes may be due on arrival.",
     total: "Total",
     address: "Shipping address",
     delay: (days: number) =>
       `Delivered within ${days} ${days === 1 ? "day" : "days"} of your order at most.`,
     seller: "Seller",
     vatExempt: "VAT not applicable, article 293 B of the French tax code",
+    vatNumber: (number: string) => `VAT number ${number}`,
     mediator: "Consumer mediator:",
     terms:
       "The terms of sale you accepted and the withdrawal form are attached to this email.",
@@ -168,12 +176,14 @@ function OrderConfirmed({
   amounts,
   brand,
   currency,
+  exported,
   items,
   maxDays,
   order,
   pickup,
   seller,
   shippingAddress,
+  taxes,
   withdrawal,
   withTerms,
 }: OrderConfirmedProps) {
@@ -181,6 +191,10 @@ function OrderConfirmed({
   const money = new Intl.NumberFormat(brand.language, {
     currency,
     style: "currency",
+  });
+  const percent = new Intl.NumberFormat(brand.language, {
+    maximumFractionDigits: 1,
+    style: "percent",
   });
   const price = (cents: number) => money.format(cents / 100);
   const shippingPrice =
@@ -209,13 +223,20 @@ function OrderConfirmed({
         label={pickup ? texts.pickupPrice : texts.shipping}
         value={pickup ? texts.pickupFree : shippingPrice}
       />
-      {amounts.tax > 0 && <Line label={texts.tax} value={price(amounts.tax)} />}
       <Row>
         <Column className={`w-3/4 ${title}`}>{texts.total}</Column>
         <Column className={`text-right ${title}`}>
           {price(amounts.total)}
         </Column>
       </Row>
+      {taxes.map(({ taxAmount, taxRate }) => (
+        <Line
+          key={taxRate}
+          label={texts.tax(percent.format(taxRate / 10_000))}
+          value={price(taxAmount)}
+        />
+      ))}
+      {exported ? <Text className={paragraph}>{texts.exported}</Text> : null}
       {pickup ? (
         <>
           <Hr className={divider} />
@@ -246,6 +267,10 @@ function OrderConfirmed({
               city: `${seller.address.postalCode} ${seller.address.city}, France`,
               contact: `${seller.email} · ${seller.phone}`,
               vat: seller.vatExempt ? texts.vatExempt : undefined,
+              vatNumber:
+                seller.vatNumber === null
+                  ? undefined
+                  : texts.vatNumber(seller.vatNumber),
               mediator: `${texts.mediator} ${seller.mediator.name}, ${seller.mediator.url}`,
             }}
           />
@@ -269,10 +294,10 @@ OrderConfirmed.PreviewProps = {
     discount: 300,
     shipping: 500,
     subtotal: 2600,
-    tax: 0,
     total: 2800,
   },
   currency: "EUR",
+  exported: false,
   items: [
     {
       id: "1",
@@ -308,7 +333,9 @@ OrderConfirmed.PreviewProps = {
     registry: "RCS (démonstration)",
     siren: "000000000",
     vatExempt: true,
+    vatNumber: null,
   },
+  taxes: [],
   withdrawal: {
     href: "https://spice-world.example/fr/withdrawal?order=1001",
     signedIn: true,

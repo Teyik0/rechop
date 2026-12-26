@@ -16,11 +16,11 @@ import type { Call } from "../../server/tests/utils/chat";
 import { asker, expectCalls, trials } from "../../server/tests/utils/chat";
 import {
   createMember,
-  createShop,
   createTestCategory,
   createTestStock,
   expectDefined,
   LOCALE,
+  merchantStoreId,
 } from "../../server/tests/utils/helper";
 import {
   filledDraft,
@@ -43,8 +43,8 @@ const getInventory = routeTools(api, "admin").find(
   ({ name }) => name === "get_inventory",
 );
 expectDefined(getInventory);
-const member = await createMember(testDb);
-const shop = await createShop(member.cookie);
+const member = await createMember(testDb, "shop");
+const storeId = await testDb.db.transaction(merchantStoreId);
 const spices = await createTestCategory({
   testDb,
   name: "ground spices",
@@ -109,7 +109,7 @@ const filledForm = (calls: Call[]) => {
       [
         values.split(" · ").toSorted().join(" "),
         {
-          price: prices.find(({ storeId }) => storeId === shop.id)?.amount,
+          price: prices.find((price) => price.storeId === storeId)?.amount,
           stock: stock.map(({ name, quantityPerUnit }) => ({
             ...stocks.get(name ?? ""),
             quantityPerUnit,
@@ -132,6 +132,7 @@ interface Case {
   maxCalls?: number;
   name: string;
   request: string;
+  taxRate?: number;
   values: string[];
 }
 
@@ -266,6 +267,17 @@ const cases: Case[] = [
       expect(variants["50g"]).toEqual({ price: 500, stock: [] });
     },
   },
+  {
+    id: "VAT rate",
+    name: "ground sumac",
+    request:
+      "one 50g variant at 3 € sold without counting stock, with a VAT of 5.5 %",
+    taxRate: 550,
+    values: ["50g"],
+    check: ({ variants }) => {
+      expect(variants["50g"]).toEqual({ price: 300, stock: [] });
+    },
+  },
 ];
 
 describe.concurrent(
@@ -273,7 +285,15 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ check, expected = [], maxCalls = 5, name, request, values }) => {
+      async ({
+        check,
+        expected = [],
+        maxCalls = 5,
+        name,
+        request,
+        taxRate,
+        values,
+      }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
             ask(
@@ -299,8 +319,13 @@ describe.concurrent(
             calls.find((call) => call.name === productFormTool.name)?.args,
           ).toMatchObject({
             categoryId: spices.id,
-            name,
-            description: expect.stringMatching(NON_BLANK),
+            translations: [
+              expect.objectContaining({
+                locale: LOCALE,
+                description: expect.stringMatching(NON_BLANK),
+              }),
+            ],
+            ...(taxRate && { taxRate }),
           });
           const form = filledForm(calls);
           expect(form.values).toEqual(values);

@@ -2,8 +2,9 @@ import { expect } from "bun:test";
 
 import { env } from "@rechop/server/lib/env";
 import { chatAgent } from "@rechop/server/modules/mcp";
-import type { ModelMessage } from "@tanstack/ai";
-import { chat } from "@tanstack/ai";
+import { portable } from "@rechop/server/modules/mcp/tools";
+import type { JSONSchema, ModelMessage } from "@tanstack/ai";
+import { chat, convertSchemaToJsonSchema } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import type { AnyElysia } from "elysia";
 
@@ -52,7 +53,15 @@ export const asker = (
     });
     const { text } = await chat({
       ...agent,
-      tools: [...agent.tools, ...clientTools],
+      tools: [
+        ...agent.tools,
+        ...clientTools.map((tool) => ({
+          ...tool,
+          inputSchema: portable(
+            convertSchemaToJsonSchema(tool.inputSchema),
+          ) as JSONSchema,
+        })),
+      ],
       stream: false,
       messages: [...history, { role: "user", content: question }],
       middleware: [

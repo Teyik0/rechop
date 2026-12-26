@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { useActionState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
+import { TaxLines } from "../../../components/tax-lines";
 import { api } from "../../../lib/api";
 import {
   CART_CHANGE,
@@ -223,11 +224,19 @@ export function Totals({ cart }: { cart: Cart }) {
       </dt>
       <dd className="text-right">{shippingText(cart)}</dd>
       <dt className="text-label text-pebble mt-3 self-end uppercase">
-        {m.cart_total_incl_tax()}
+        {cart.taxScheme === "DOMESTIC"
+          ? m.cart_total_incl_tax()
+          : m.cart_total()}
       </dt>
       <dd className="text-[40px]/none mt-3 text-right font-light tracking-[-0.03em]">
         {formatPrice(cart.totalAmount, cart.currency)}
       </dd>
+      <TaxLines
+        className="text-pebble text-[13px]"
+        currency={cart.currency}
+        taxes={cart.taxes}
+        taxScheme={cart.taxScheme}
+      />
     </dl>
   );
 }

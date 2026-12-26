@@ -19,6 +19,7 @@ import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
 import { shippingAt, shownShipping, withParcels } from "./shipping";
+import { taxesOf } from "./taxes";
 import { confirmationMissing, parcelMissing } from "./unsent";
 
 export const now = sql`CURRENT_TIMESTAMP`;
@@ -174,6 +175,10 @@ const toOrder = ({
     delivery: pickup
       ? { method: "PICKUP" as const, ...pickup }
       : { method: "HOME" as const, address: shippingAddress },
+    taxes: taxesOf(
+      items.flatMap(({ children, ...item }) => [item, ...children]),
+      order.shippingAmount,
+    ),
     fulfillments: fulfillments.map((parcel) => ({
       ...parcel,
       items: contents(parcel.id),

@@ -53,7 +53,10 @@ export const route = defineRoute("/products/$slug/")
       );
     }
     if (product.kind === "BUNDLE") {
-      const parts = await partsOf(store.id, product, locale);
+      const [parts, vatIncluded] = await Promise.all([
+        partsOf(store.id, product, locale),
+        chargesVat(store.id, locale),
+      ]);
       return {
         kind: "BUNDLE" as const,
         parts,
@@ -62,16 +65,20 @@ export const route = defineRoute("/products/$slug/")
         shipping: shippingOf(store),
         storeId: store.id,
         storeName: store.name,
+        vatIncluded,
       };
     }
-    const related = await shop.products.get({
-      query: {
-        locale,
-        categories: [product.category.id],
-        kind: "SINGLE",
-        take: 5,
-      },
-    });
+    const [related, vatIncluded] = await Promise.all([
+      shop.products.get({
+        query: {
+          locale,
+          categories: [product.category.id],
+          kind: "SINGLE",
+          take: 5,
+        },
+      }),
+      chargesVat(store.id, locale),
+    ]);
     if (related.error) {
       throw related.error;
     }
@@ -83,6 +90,7 @@ export const route = defineRoute("/products/$slug/")
       shipping: shippingOf(store),
       storeId: store.id,
       storeName: store.name,
+      vatIncluded,
     };
   })
   .head(({ product, storeName }) => ({
@@ -129,6 +137,7 @@ export const route = defineRoute("/products/$slug/")
         parts={data.parts}
         shipping={data.shipping}
         storeId={data.storeId}
+        vatIncluded={data.vatIncluded}
       />
     ) : (
       <>
@@ -138,6 +147,7 @@ export const route = defineRoute("/products/$slug/")
           product={data.product}
           shipping={data.shipping}
           storeId={data.storeId}
+          vatIncluded={data.vatIncluded}
         />
         {data.related.length ? (
           <section aria-labelledby="related-title" className="px-gutter pt-24">
@@ -192,6 +202,16 @@ async function partsOf(storeId: string, pack: Pack, locale: languageCode) {
   return data;
 }
 
+async function chargesVat(storeId: string, locale: languageCode) {
+  const { data, error } = await api
+    .stores({ storeId })
+    .legal.get({ query: { locale } });
+  if (error) {
+    throw error;
+  }
+  return data.seller?.vatExempt === false;
+}
+
 type Variant = publicSingleResult["variants"][number];
 
 const has =
@@ -204,11 +224,13 @@ function ProductView({
   product,
   shipping,
   storeId,
+  vatIncluded,
 }: {
   locale: languageCode;
   product: publicSingleResult;
   shipping: ShippingOffer;
   storeId: string;
+  vatIncluded: boolean;
 }) {
   const [variant, setVariant] = useState(
     () =>
@@ -271,9 +293,11 @@ function ProductView({
               <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
                 {formatPrice(variant.price, variant.currency)}
               </b>
-              <span className="text-label uppercase opacity-80">
-                {m.catalog_tax_included()}
-              </span>
+              {vatIncluded ? (
+                <span className="text-label uppercase opacity-80">
+                  {m.catalog_tax_included()}
+                </span>
+              ) : null}
             </p>
           ) : null}
           <p className="text-mute max-w-[52ch]">{product.description}</p>

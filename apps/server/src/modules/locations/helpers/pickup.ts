@@ -53,17 +53,15 @@ export async function pickupAt(
     : new PickupNotOffered(locationId);
 }
 
-export async function pickupRefusal(
+export async function storePickup(
   tx: Pick<Tx, "select">,
   storeId: string,
   locationId: string,
 ) {
   const pricing = await storePricing(tx, storeId);
-  if (pricing instanceof Error) {
-    return pricing;
-  }
-  const place = await pickupAt(tx, pricing.stockPoolId, locationId);
-  return place instanceof Error ? place : undefined;
+  return pricing instanceof Error
+    ? pricing
+    : await pickupAt(tx, pricing.stockPoolId, locationId);
 }
 
 export async function leftAt(

@@ -30,6 +30,7 @@ import {
   formatStock,
   stockAlert,
 } from "../../lib/format";
+import { EuSales } from "./components/eu-sales";
 import type { setupState } from "./components/open-your-store";
 import { OpenYourStore, setupDone } from "./components/open-your-store";
 import type { revenueByPeriod } from "./components/revenue";
@@ -119,6 +120,15 @@ export const route = defineRoute("/(dashboard)/")
       }
       return data;
     })();
+    const euSales = (async () => {
+      const { data, error } = await api.orders["eu-sales"].get({
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
 
     const setup = (async (): Promise<setupState> => {
       const [stores, locations, products, payments, seller, texts] =
@@ -178,6 +188,7 @@ export const route = defineRoute("/(dashboard)/")
 
     return defer({
       setup,
+      euSales,
       orders,
       stocks,
       customers,
@@ -189,6 +200,7 @@ export const route = defineRoute("/(dashboard)/")
   .head(() => ({ meta: [{ title: "Dashboard — Rechop" }] }))
   .page(
     ({
+      euSales,
       lowStock,
       orders,
       recentOrders,
@@ -203,6 +215,9 @@ export const route = defineRoute("/(dashboard)/")
 
         <Await errorElement={null} fallback={null} resolve={setup}>
           {(state) => (setupDone(state) ? null : <OpenYourStore {...state} />)}
+        </Await>
+        <Await errorElement={null} fallback={null} resolve={euSales}>
+          {(sales) => <EuSales {...sales} />}
         </Await>
 
         <Await
