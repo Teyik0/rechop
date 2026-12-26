@@ -10,13 +10,9 @@ import { buyerOf, customerOf, sheetFor } from "../customers/helpers/sheet";
 import { forgiveAttempt, limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
-import { ShippingAddressRequired } from "../orders/errors";
+import { OrderNotReplaceable, ShippingAddressRequired } from "../orders/errors";
 import { lastDelivery } from "../orders/helpers/delivery";
-import {
-  checkoutStart,
-  replaceable,
-  replacementRefusal,
-} from "../orders/helpers/holds";
+import { checkoutStart, guestOf, replaceable } from "../orders/helpers/holds";
 import type * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
 import { storePricing } from "../price-lists/helpers/queries";
@@ -93,6 +89,7 @@ export const cartService = {
             )
           ).map(({ id }) => id),
         );
+        const { guestId } = await guestOf(tx, { replaces, storeId });
         return await priceItems(
           tx,
           items
@@ -102,7 +99,7 @@ export const cartService = {
           pricing,
           {
             code: discountCode,
-            holder: { customerId: null, replaces, storeId },
+            holder: { customerId: null, guestId, storeId },
           },
         );
       },
@@ -359,15 +356,28 @@ export const cartService = {
     if (!delivery) {
       return new ShippingAddressRequired();
     }
-    const start = await withTenant(
+    const held = await withTenant(
       organizationId,
-      async (tx) =>
-        (await replacementRefusal(tx, { replaces, storeId })) ??
-        (await checkoutStart(tx, { customerId: null, replaces, storeId })),
+      async (tx) => {
+        const { guestId = Bun.randomUUIDv7(), spent } = await guestOf(tx, {
+          replaces,
+          storeId,
+        });
+        return spent
+          ? new OrderNotReplaceable()
+          : {
+              guestId,
+              start: await checkoutStart(tx, {
+                customerId: null,
+                guestId,
+                storeId,
+              }),
+            };
+      },
       SNAPSHOT,
     );
-    if (start instanceof Error) {
-      return start;
+    if (held instanceof Error) {
+      return held;
     }
     return await orderService.createCheckout({
       ...order,
@@ -380,10 +390,9 @@ export const cartService = {
         email: email.toLowerCase(),
         name: name.trim(),
       },
-      replaces,
       userId: null,
       placedBy: null,
-      start,
+      ...held,
     });
   },
 };

@@ -163,7 +163,7 @@ export const orderService = {
     organizationId,
     storeId,
     buyer: { customerId, name: buyerName, email: buyerEmail },
-    replaces,
+    guestId,
     userId,
     ip,
     locale,
@@ -181,7 +181,7 @@ export const orderService = {
     delivery: OrderModel.deliveryChoice;
     discountCode?: string;
     buyer: { customerId: string | null; email: string; name: string };
-    replaces?: string;
+    guestId?: string;
     ip?: string | null;
     items: OrderModel.cartItem[];
     locale: languageCode;
@@ -200,7 +200,7 @@ export const orderService = {
     if (pages instanceof Error) {
       return pages;
     }
-    const holder = { customerId, replaces, storeId };
+    const holder = { customerId, guestId, storeId };
     const account = await withTenant(
       organizationId,
       async (tx) => {
@@ -420,11 +420,8 @@ export const orderService = {
               )
               .orderBy(asc(productVariantTable.id))
               .for("share");
-            const offers = await unlessOverlapped(
-              tx,
-              holder,
-              { ...start, cancelling: replaced.orderIds },
-              () => readCode(tx, pricing, replaced.releasing, true),
+            const offers = await unlessOverlapped(tx, holder, start, () =>
+              readCode(tx, pricing, replaced.releasing, true),
             );
             if (offers instanceof Error) {
               return offers;
@@ -475,7 +472,7 @@ export const orderService = {
               storeId,
               number: await nextOrderNumber(tx, storeId),
               customerId,
-              guest: customerId === null,
+              guestId,
               buyerName,
               buyerEmail,
               locale,
@@ -1098,7 +1095,9 @@ export const orderService = {
                 delivery,
                 status: ["PAID", "REFUNDED"],
               }),
-              guest === undefined ? undefined : eq(orderTable.guest, guest),
+              guest === undefined
+                ? undefined
+                : sql`(${orderTable.guestId} is not null) = ${guest}`,
             ),
           )
           .orderBy(desc(orderTable.createdAt), desc(orderTable.id))

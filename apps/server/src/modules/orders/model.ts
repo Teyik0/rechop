@@ -164,7 +164,7 @@ export const replaces = t.String({
   format: "uuid",
   pattern: UUID_PATTERN,
   description:
-    "order.id of the customer's earlier order, never paid, which this one replaces: its stock and its discount code count as free. An order already cancelled or expired is ignored.",
+    "order.id of the customer's earlier order, never paid, which this one replaces: its stock and its discount code count as free. Once that order was itself replaced, the one that replaced it is: sending the same id again after a lost answer is safe. An unknown id is ignored.",
 });
 
 export const guest = t.ObjectClosed(

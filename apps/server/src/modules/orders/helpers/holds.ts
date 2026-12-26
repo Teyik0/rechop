@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -10,7 +10,7 @@ import {
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
 import { hasAccount } from "../../customers/helpers/sheet";
-import { BuyerGone, CheckoutInProgress, OrderNotReplaceable } from "../errors";
+import { BuyerGone, CheckoutInProgress } from "../errors";
 import { moveUses } from "./discounts";
 import { lastOrderNumber } from "./number";
 import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
@@ -19,38 +19,49 @@ import { now } from "./queries";
 
 export interface Holder {
   customerId: string | null;
-  replaces?: string;
+  guestId?: string;
   storeId: string;
 }
 
-const placedBy = ({ customerId, replaces, storeId }: Holder) => {
-  const guestOrder = replaces ? eq(orderTable.id, replaces) : sql`false`;
+const placedBy = ({ customerId, guestId, storeId }: Holder) => {
+  const byGuest = guestId ? eq(orderTable.guestId, guestId) : sql`false`;
   return and(
     eq(orderTable.storeId, storeId),
-    customerId ? eq(orderTable.customerId, customerId) : guestOrder,
+    customerId ? eq(orderTable.customerId, customerId) : byGuest,
   );
 };
 
 export const replaceable = (holder: Holder) =>
-  sql`${and(
-    placedBy(holder),
-    holder.customerId ? undefined : isNull(orderTable.customerId),
-    eq(orderTable.status, "PENDING"),
-  )}`;
+  sql`${and(placedBy(holder), eq(orderTable.status, "PENDING"))}`;
 
-export async function replacementRefusal(
+export async function guestOf(
   tx: Tx,
-  { replaces, storeId }: Pick<Holder, "replaces" | "storeId">,
+  { replaces, storeId }: { replaces?: string; storeId: string },
 ) {
-  const [order] = replaces
+  const [named] = replaces
     ? await tx
-        .select({ customerId: orderTable.customerId })
+        .select({
+          customerId: orderTable.customerId,
+          guestId: orderTable.guestId,
+        })
         .from(orderTable)
         .where(
           and(eq(orderTable.id, replaces), eq(orderTable.storeId, storeId)),
         )
     : [];
-  return order?.customerId ? new OrderNotReplaceable() : undefined;
+  const guestId = named?.guestId ?? undefined;
+  const [paid] = guestId
+    ? await tx
+        .select({ id: orderTable.id })
+        .from(orderTable)
+        .where(
+          and(
+            placedBy({ customerId: null, guestId, storeId }),
+            inArray(orderTable.status, ["PAID", "REFUNDED"]),
+          ),
+        )
+    : [];
+  return { guestId, spent: Boolean(named?.customerId ?? paid) };
 }
 
 export interface CheckoutStart {
@@ -83,15 +94,6 @@ export const overlapping = (
     ),
   )}`;
 
-interface Placement extends CheckoutStart {
-  cancelling: string[];
-}
-
-const stillHeld = (
-  { customerId }: Holder,
-  { cancelling, standing }: Placement,
-) => customerId === null && standing.some((id) => !cancelling.includes(id));
-
 export const heldOrders = (tx: Tx, where: SQL) =>
   tx
     .select({
@@ -112,12 +114,9 @@ export const heldOrders = (tx: Tx, where: SQL) =>
 export async function unlessOverlapped<T>(
   tx: Tx,
   holder: Holder,
-  start: Placement,
+  start: CheckoutStart,
   locking: () => Promise<T>,
 ) {
-  if (stillHeld(holder, start)) {
-    return new CheckoutInProgress();
-  }
   const result = await locking();
   if (holder.customerId && !(await hasAccount(tx, holder.customerId))) {
     return new BuyerGone();

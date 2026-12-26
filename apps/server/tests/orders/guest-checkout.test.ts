@@ -86,7 +86,7 @@ const unverified = async (email: string) => {
 
 const ordersOf = (email: string) =>
   testDb.db
-    .select({ status: orderTable.status })
+    .select({ id: orderTable.id, status: orderTable.status })
     .from(orderTable)
     .where(eq(orderTable.buyerEmail, email));
 
@@ -429,10 +429,16 @@ describe.concurrent("Guest checkout", () => {
         buyerEmail: "",
       });
       expect(await orderRow(second.id)).toMatchObject({ status: "PENDING" });
-      const third = await guest.order({ items, replaces: second.id });
-      const stale = await guest.ask({ items, replaces: first.id });
-      expect(stale.error?.value).toMatchObject({ code: "INSUFFICIENT_STOCK" });
+      const third = await guest.order({ items, replaces: first.id });
+      expect(await orderRow(second.id)).toMatchObject({ status: "CANCELLED" });
       expect(await orderRow(third.id)).toMatchObject({ status: "PENDING" });
+
+      await payOrder(third);
+      const late = await guest.ask({ items, replaces: first.id });
+      expect(late.error).toMatchObject({
+        status: 409,
+        value: { code: "ORDER_NOT_REPLACEABLE" },
+      });
       await expectNoDrift(testDb);
     });
 
@@ -530,6 +536,25 @@ describe.concurrent("Guest checkout", () => {
       });
       expect(await ordersOf(email)).toMatchObject([{ status: "PENDING" }]);
       expect((await orderRow(first.id)).status).toBe("CANCELLED");
+
+      const again = await guest.order({ email, items, replaces: first.id });
+      const placed = await ordersOf(email);
+      expect(placed.map(({ status }) => status)).toEqual(["PENDING"]);
+      expect(placed).toMatchObject([{ id: again.id }]);
+      await expectNoDrift(testDb);
+    });
+
+    test("does not hold back the next one once its event cancelled it", async () => {
+      const variant = await createTestVariant(testDb);
+      const items = oneOf(variant);
+      const guest = guestAt();
+      const first = await guest.order({ items });
+      stripe.beforeExpire.set(await sessionOf(testDb, first.id), () =>
+        expireOrder(first),
+      );
+      const second = await guest.order({ items, replaces: first.id });
+      expect((await orderRow(first.id)).status).toBe("CANCELLED");
+      expect((await orderRow(second.id)).status).toBe("PENDING");
       await expectNoDrift(testDb);
     });
   });

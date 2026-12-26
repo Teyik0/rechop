@@ -137,7 +137,10 @@ export class CheckoutInProgress extends HTTPError.id(
   "CHECKOUT_IN_PROGRESS",
   "Conflict",
 ) {
-  static readonly constraints = ["23505:Order_storeId_customerId_pending_key"];
+  static readonly constraints = [
+    "23505:Order_storeId_customerId_pending_key",
+    "23505:Order_guestId_key",
+  ];
   override readonly detail =
     "Another checkout of this customer in this store is open or being paid: pay it, or start again once it closes";
 }
@@ -184,7 +187,7 @@ export class OrderNotReplaceable extends HTTPError.id(
   "Conflict",
 ) {
   override readonly detail =
-    "The order sent in replaces is paid, or belongs to an account: nothing was ordered nor cancelled. Forget its id, and ask the customer before ordering again.";
+    "The order sent in replaces, or the one that replaced it since, is paid or belongs to an account: nothing was ordered nor cancelled. Forget its id, and ask the customer before ordering again.";
 }
 
 export class BuyerGone extends HTTPError.id("BUYER_GONE", "Conflict") {

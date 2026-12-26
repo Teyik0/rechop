@@ -1170,7 +1170,6 @@ function buyerOf(
   if (guest && !order.paidAt) {
     return {
       customerId: null,
-      guest,
       buyerName: "",
       buyerEmail: "",
       shippingAddress: null,
@@ -1190,7 +1189,6 @@ function buyerOf(
   });
   return {
     customerId: sheet.id,
-    guest,
     buyerName: customer.name,
     buyerEmail: email,
     shippingAddress: customer.address,
@@ -1270,11 +1268,12 @@ async function seedOrders(
     const customer = buyers[
       oldEnough + Math.floor(random() * (buyers.length - oldEnough))
     ] as (typeof customers)[number];
+    const guest = n % GUEST_EVERY === 1;
     const { shippingAddress, ...buyer } = buyerOf(
       sheets,
       customer,
       order,
-      n % GUEST_EVERY === 1,
+      guest,
     );
     const id = nextId();
     const total = cart.subtotalAmount + cart.shippingAmount;
@@ -1302,6 +1301,7 @@ async function seedOrders(
         ...order,
         id,
         ...buyer,
+        guestId: guest ? id : null,
         withdrawalUrl: WITHDRAWAL_PAGE,
         locale: LOCALE,
         currency: PRICING.currency,

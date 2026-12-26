@@ -617,7 +617,7 @@ export const orderTable = pgTable(
     placedBy: text(),
     maxDays: integer(),
     withdrawalUrl: text(),
-    guest: boolean().default(false).notNull(),
+    guestId: uuid(),
   },
   (table) => [
     foreignKey({
@@ -629,7 +629,7 @@ export const orderTable = pgTable(
       .onDelete("restrict"),
     check(
       "Order_customer_check",
-      sql`${table.customerId} is not null or (${table.guest} and ${table.status} in ('PENDING', 'CANCELLED'))`,
+      sql`${table.customerId} is not null or (${table.guestId} is not null and ${table.status} in ('PENDING', 'CANCELLED'))`,
     ),
     foreignKey({
       columns: [table.storeId, table.organizationId],
@@ -690,6 +690,9 @@ export const orderTable = pgTable(
     uniqueIndex("Order_storeId_customerId_pending_key")
       .on(table.storeId, table.customerId)
       .where(sql`${table.status} = 'PENDING'`),
+    uniqueIndex("Order_guestId_key")
+      .on(table.guestId)
+      .where(sql`${table.status} <> 'CANCELLED'`),
     index("Order_discountCodeId_idx").on(table.discountCodeId),
     uniqueIndex("Order_id_organizationId_key").on(
       table.id,

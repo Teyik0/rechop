@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "4d9db71e-0541-4df6-bf1d-a5dd66ab7667",
+  "id": "24074d26-e255-4f23-ae86-502827f2478e",
   "prevIds": [
     "707ffd63-ada7-44ee-aa8f-1204311c978d",
     "a7e09987-0ee7-462f-b317-51b0f8fdf989"
@@ -50,12 +50,12 @@
         "column",
         "public",
         "Order",
-        "guest"
+        "guestId"
       ],
       "writes": [
-        "s|col|public.Order.guest",
-        "n|col|public.Order.guest",
-        "e|col|public.Order.guest"
+        "s|col|public.Order.guestId",
+        "n|col|public.Order.guestId",
+        "e|col|public.Order.guestId"
       ],
       "reads": [
         "n|tbl|public.Order",
@@ -102,6 +102,26 @@
       ]
     },
     {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_guestId_key"
+      ],
+      "writes": [
+        "s|idx|public.Order_guestId_key",
+        "n|idx|public.Order_guestId_key",
+        "e|idx|public.Order_guestId_key",
+        "n|rel|public.Order_guestId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.guestId"
+      ]
+    },
+    {
       "statementType": "add_check",
       "statementTarget": [
         "table",
@@ -138,7 +158,7 @@
         "n|tbl|public.Order",
         "n|sch|public",
         "n|col|public.Order.customerId",
-        "n|col|public.Order.guest",
+        "n|col|public.Order.guestId",
         "n|col|public.Order.status"
       ]
     }
@@ -181,12 +201,12 @@
       "row": {
         "schema": "public",
         "table": "Order",
-        "name": "guest",
-        "type": "boolean",
+        "name": "guestId",
+        "type": "uuid",
         "typeSchema": null,
-        "notNull": true,
+        "notNull": false,
         "dimensions": 0,
-        "default": "false",
+        "default": null,
         "generated": null,
         "identity": null,
         "entityType": "columns"
@@ -227,6 +247,30 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "Order",
+        "name": "Order_guestId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "guestId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"status\" <> 'CANCELLED'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "Customer",
         "name": "Customer_guest_check",
         "value": "\"userId\" is null or \"email\" is null",
@@ -239,7 +283,7 @@
         "schema": "public",
         "table": "Order",
         "name": "Order_customer_check",
-        "value": "\"customerId\" is not null or (\"guest\" and \"status\" in ('PENDING', 'CANCELLED'))",
+        "value": "\"customerId\" is not null or (\"guestId\" is not null and \"status\" in ('PENDING', 'CANCELLED'))",
         "entityType": "checks"
       }
     },
