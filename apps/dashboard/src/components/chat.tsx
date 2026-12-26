@@ -52,6 +52,7 @@ import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
 import { formatDateTime } from "../lib/format";
+import { m } from "../paraglide/messages";
 import { ChatChart, markdownComponents } from "./chat-chart";
 
 const ChatContext = createContext<{
@@ -82,18 +83,15 @@ interface Starter {
 export const useAsk = () => use(ChatContext).ask;
 
 const RESTARTS = new Map([
-  [413, "This conversation is too long for the assistant. Start a new one."],
-  [
-    409,
-    "This conversation holds customer data, which the assistant no longer reads. Start a new one.",
-  ],
+  [413, m.chat_too_long],
+  [409, m.chat_holds_buyers],
 ]);
-const limitReached = t.Object({ detail: t.String(), resetAt: t.String() });
+const limitReached = t.Object({ resetAt: t.String() });
 
 const refusalOf = async (response: Response) => {
   const restart = RESTARTS.get(response.status);
   if (restart) {
-    return restart;
+    return restart();
   }
   if (response.status !== 429) {
     return null;
@@ -101,7 +99,7 @@ const refusalOf = async (response: Response) => {
   try {
     const problem: unknown = await response.clone().json();
     return Value.Check(limitReached, problem)
-      ? `${problem.detail} You can write again on ${formatDateTime(problem.resetAt)}.`
+      ? m.chat_limit({ date: formatDateTime(problem.resetAt) })
       : null;
   } catch {
     return null;
@@ -141,9 +139,9 @@ const normalizeLegacyChartInput = (input: unknown) => {
 };
 
 const SUGGESTIONS = [
-  "Which products are low on stock?",
-  "How much did we sell this week?",
-  "How many orders are left to ship?",
+  m.chat_ask_low_stock,
+  m.chat_ask_sales,
+  m.chat_ask_to_ship,
 ];
 
 export function ChatProvider({
@@ -298,7 +296,7 @@ export function useChatForm<Schema extends TObject>(
 export function AiFilled({ when }: { when: boolean }) {
   return when ? (
     <SparklesIcon
-      aria-label="Filled by the assistant"
+      aria-label={m.chat_filled()}
       className="text-primary motion-safe:animate-in motion-safe:fade-in-0 ml-1.5 size-3.5 shrink-0"
       role="img"
     />
@@ -312,7 +310,7 @@ export function ChatTrigger() {
       <TooltipTrigger
         render={
           <Button
-            aria-label="Toggle assistant"
+            aria-label={m.chat_toggle()}
             aria-pressed={open}
             className="ml-auto"
             onClick={() => setOpen((value) => !value)}
@@ -323,7 +321,7 @@ export function ChatTrigger() {
       >
         <MessageCircleIcon />
       </TooltipTrigger>
-      <TooltipContent>Assistant (⌘J / Ctrl+J)</TooltipContent>
+      <TooltipContent>{m.chat_shortcut()}</TooltipContent>
     </Tooltip>
   );
 }
@@ -339,10 +337,7 @@ function ChatStarters({
 }) {
   return (
     <div className="flex flex-col gap-2 pt-8">
-      <p className="text-muted-foreground mb-1">
-        Ask about sales, products or stock. The assistant never reads your
-        customers or their orders.
-      </p>
+      <p className="text-muted-foreground mb-1">{m.chat_intro()}</p>
       {starters.map(({ label, prompt }) => (
         <Button
           className="h-auto justify-start py-2 text-left whitespace-normal"
@@ -354,14 +349,14 @@ function ChatStarters({
           {label}
         </Button>
       ))}
-      {SUGGESTIONS.map((suggestion) => (
+      {SUGGESTIONS.map((suggestion) => suggestion()).map((question) => (
         <Button
           className="h-auto justify-start py-2 text-left whitespace-normal"
-          key={suggestion}
-          onClick={() => onAsk(suggestion)}
+          key={question}
+          onClick={() => onAsk(question)}
           variant="outline"
         >
-          {suggestion}
+          {question}
         </Button>
       ))}
     </div>
@@ -405,7 +400,9 @@ export function ChatPanel({ userId }: { userId: string }) {
       approval.resolveInterrupt(approved);
     }
   };
-  const restarts = [...RESTARTS.values()].includes(error?.message ?? "");
+  const restarts = [...RESTARTS.values()].some(
+    (restart) => restart() === error?.message,
+  );
   const retry = () => {
     if (restarts) {
       clear();
@@ -440,9 +437,9 @@ export function ChatPanel({ userId }: { userId: string }) {
   const panel = (
     <>
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-4">
-        <h2 className="text-sm font-medium">Assistant</h2>
+        <h2 className="text-sm font-medium">{m.chat_title()}</h2>
         <Button
-          aria-label="New conversation"
+          aria-label={m.chat_new()}
           className="ml-auto"
           disabled={messages.length === 0 || isLoading}
           onClick={clear}
@@ -452,7 +449,7 @@ export function ChatPanel({ userId }: { userId: string }) {
           <SquarePenIcon />
         </Button>
         <Button
-          aria-label="Close assistant"
+          aria-label={m.chat_close()}
           onClick={() => setOpen(false)}
           size="icon-sm"
           variant="ghost"
@@ -558,7 +555,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                   />
                 ))}
               </span>
-              Thinking…
+              {m.chat_thinking()}
             </p>
           ) : null}
           {error ? (
@@ -570,7 +567,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                 onClick={retry}
                 type="button"
               >
-                {restarts ? "New conversation" : "Retry"}
+                {restarts ? m.chat_new() : m.chat_retry()}
               </button>
             </p>
           ) : null}
@@ -584,7 +581,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                   onClick={retryInterrupts}
                   type="button"
                 >
-                  Retry
+                  {m.chat_retry()}
                 </button>
               ) : null}
             </p>
@@ -605,7 +602,7 @@ export function ChatPanel({ userId }: { userId: string }) {
       >
         <InputGroup>
           <InputGroupTextarea
-            aria-label="Message"
+            aria-label={m.chat_message()}
             className="max-h-40"
             name="message"
             onChange={(event) => setDraft(event.target.value)}
@@ -622,17 +619,17 @@ export function ChatPanel({ userId }: { userId: string }) {
                 event.currentTarget.form?.requestSubmit();
               }
             }}
-            placeholder="Ask the assistant…"
+            placeholder={m.chat_placeholder()}
             ref={composer}
             value={draft}
           />
           <InputGroupAddon align="block-end">
             <span className="text-muted-foreground text-xs">
-              Stored on this device only
+              {m.chat_stored()}
             </span>
             {isLoading ? (
               <InputGroupButton
-                aria-label="Stop"
+                aria-label={m.chat_stop()}
                 className="ml-auto"
                 onClick={stop}
                 size="icon-xs"
@@ -642,7 +639,7 @@ export function ChatPanel({ userId }: { userId: string }) {
               </InputGroupButton>
             ) : (
               <InputGroupButton
-                aria-label="Send"
+                aria-label={m.chat_send()}
                 className="ml-auto"
                 size="icon-xs"
                 type="submit"
@@ -660,7 +657,7 @@ export function ChatPanel({ userId }: { userId: string }) {
   return overlaid ? (
     <Sheet onOpenChange={setOpen} open>
       <SheetContent
-        aria-label="Assistant"
+        aria-label={m.chat_title()}
         className="bg-background gap-0 data-[side=right]:w-full"
         showCloseButton={false}
       >
@@ -669,7 +666,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     </Sheet>
   ) : (
     <aside
-      aria-label="Assistant"
+      aria-label={m.chat_title()}
       className="bg-background sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-96 shrink-0 flex-col rounded-xl shadow-sm xl:flex"
     >
       {panel}
@@ -702,7 +699,7 @@ function ToolApprovals({
   }
   return (
     <section
-      aria-label="Changes waiting for approval"
+      aria-label={m.chat_approvals()}
       className="divide-y rounded-lg border text-xs"
     >
       <header className="flex items-center gap-2 px-3 py-2">
@@ -711,9 +708,7 @@ function ToolApprovals({
           className="text-warning size-3.5 shrink-0"
         />
         <span className="mr-auto font-medium">
-          {approvals.length === 1
-            ? "1 change to approve"
-            : `${approvals.length} changes to approve`}
+          {m.chat_approvals_count({ count: approvals.length })}
         </span>
         {pending.length > 1 ? (
           <>
@@ -723,14 +718,14 @@ function ToolApprovals({
               size="xs"
               variant="outline"
             >
-              Reject All
+              {m.chat_reject_all()}
             </Button>
             <Button
               disabled={resuming}
               onClick={() => resolveAll(true)}
               size="xs"
             >
-              Approve All
+              {m.chat_approve_all()}
             </Button>
           </>
         ) : null}
@@ -799,21 +794,21 @@ function ApprovalRow({
         {approval.status === "pending" ? (
           <>
             <Button
-              aria-label="Reject"
+              aria-label={m.chat_reject()}
               disabled={resuming}
               onClick={() => resolve(false)}
               size="icon-xs"
-              title="Reject"
+              title={m.chat_reject()}
               variant="ghost"
             >
               <XIcon />
             </Button>
             <Button
-              aria-label="Approve"
+              aria-label={m.chat_approve()}
               disabled={resuming}
               onClick={() => resolve(true)}
               size="icon-xs"
-              title="Approve"
+              title={m.chat_approve()}
               variant="secondary"
             >
               <CheckIcon />
@@ -826,20 +821,20 @@ function ApprovalRow({
           >
             {approval.status === "staged" || approval.status === "error" ? (
               <>
-                {approval.status === "error" && "Not applied"}
+                {approval.status === "error" && m.chat_not_applied()}
                 {approval.status === "staged" &&
-                  (approved ? "Approved" : "Rejected")}
+                  (approved ? m.chat_approved() : m.chat_rejected())}
                 <Button
                   disabled={resuming}
                   onClick={() => decide(approval)}
                   size="xs"
                   variant="ghost"
                 >
-                  Undo
+                  {m.chat_undo()}
                 </Button>
               </>
             ) : (
-              "Applying…"
+              m.chat_applying()
             )}
           </span>
         )}
@@ -889,7 +884,9 @@ function ToolCall({
       />
       {name}
       {rejected ? (
-        <span className="text-muted-foreground/70">· rejected</span>
+        <span className="text-muted-foreground/70">
+          {m.chat_call_rejected()}
+        </span>
       ) : null}
       {filled.length > 0 ? (
         <span className="text-muted-foreground/70">· {filled.join(", ")}</span>

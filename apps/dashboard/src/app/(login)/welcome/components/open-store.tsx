@@ -22,13 +22,10 @@ import {
   useAgentLink,
 } from "../../../../lib/agent-request";
 import { api, authClient } from "../../../../lib/api";
-import { languageName } from "../../../../lib/locales";
+import { languageName } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 const currencies = CURRENCIES.map((code) => ({ label: code, value: code }));
-const languages = LANGUAGE_CODES.map((code) => ({
-  label: languageName(code),
-  value: code,
-})).toSorted((a, b) => a.label.localeCompare(b.label));
 
 export function OpenStore({
   askPassword,
@@ -41,6 +38,10 @@ export function OpenStore({
 }) {
   const { navigate } = useRouter();
   const agentLink = useAgentLink();
+  const languages = LANGUAGE_CODES.map((code) => ({
+    label: languageName(code),
+    value: code,
+  })).toSorted((a, b) => a.label.localeCompare(b.label));
   const [confirm, setConfirm] = useState(askPassword);
   const [opened, setOpened] = useState(false);
   const enter = async () => {
@@ -48,7 +49,7 @@ export function OpenStore({
       await navigate({ to: "/", replace: true });
       return;
     }
-    setOpened(!(await continueToAgent(navigate)));
+    setOpened(!(await continueToAgent()));
   };
   const [{ error }, onSubmit] = useActionResult(
     async ({
@@ -67,7 +68,7 @@ export function OpenStore({
           password,
         });
         if (failure) {
-          return failure.message ?? "This password is wrong. Try again.";
+          return failure.message ?? m.auth_welcome_password_wrong();
         }
         if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
           await navigate(`/two-factor${agentRequest()}`);
@@ -81,7 +82,7 @@ export function OpenStore({
           refused.value.code === "SIGN_IN_CONFIRMATION_REQUIRED"
         ) {
           setConfirm(true);
-          return "Enter your password to confirm it’s you.";
+          return m.auth_welcome_confirm();
         }
         return problemLines(refused.value).join(" ");
       }
@@ -89,7 +90,7 @@ export function OpenStore({
         organizationId: data.organizationId,
       });
       if (switchFailure) {
-        return switchFailure.message ?? "Couldn’t open your store. Reload.";
+        return switchFailure.message ?? m.auth_welcome_open_failed();
       }
       await enter();
     },
@@ -107,12 +108,12 @@ export function OpenStore({
   });
 
   if (opened) {
-    return <AgentWaiting title="Your store is open" />;
+    return <AgentWaiting title={m.auth_welcome_opened()} />;
   }
   return (
     <>
-      <AuthHeading title="Name your store">
-        You can change the name, prices and languages later. The handle stays.
+      <AuthHeading title={m.auth_welcome_heading()}>
+        {m.auth_welcome_intro()}
       </AuthHeading>
       <form {...submitOnce(form)} noValidate>
         <FieldGroup>
@@ -120,18 +121,24 @@ export function OpenStore({
             aiFilled={new Set()}
             fields={{ name: "name", handle: "handle" }}
             form={form}
-            placeholder="Épices du Monde"
+            placeholder={m.auth_open_name_example()}
             withHandle
           />
           <div className="grid grid-cols-2 gap-4">
             <form.AppField name="currency">
               {(field) => (
-                <field.SelectField items={currencies} label="Currency" />
+                <field.SelectField
+                  items={currencies}
+                  label={m.auth_welcome_currency()}
+                />
               )}
             </form.AppField>
             <form.AppField name="locale">
               {(field) => (
-                <field.SelectField items={languages} label="Language" />
+                <field.SelectField
+                  items={languages}
+                  label={m.auth_welcome_language()}
+                />
               )}
             </form.AppField>
           </div>
@@ -140,20 +147,20 @@ export function OpenStore({
               name="password"
               validators={{
                 onSubmit: ({ value }) =>
-                  value ? undefined : { message: "Enter your password." },
+                  value ? undefined : { message: m.auth_password_missing() },
               }}
             >
               {(field) => (
                 <field.TextField
                   autoComplete="current-password"
-                  description={`Confirm it’s you, ${email}, before your store opens.`}
-                  label="Password"
+                  description={m.auth_welcome_password_hint({ email })}
+                  label={m.auth_password()}
                   labelEnd={
                     <Link
                       className="text-muted-foreground hover:text-foreground ml-auto text-sm underline-offset-4 hover:underline"
                       to={agentLink("/forgot-password")}
                     >
-                      Forgot your password?
+                      {m.auth_forgot_link()}
                     </Link>
                   }
                   type="password"
@@ -162,7 +169,7 @@ export function OpenStore({
             </form.AppField>
           ) : null}
           {error ? <FieldError>{error}</FieldError> : null}
-          <SubmitButton>Open My Store</SubmitButton>
+          <SubmitButton>{m.auth_welcome_submit()}</SubmitButton>
         </FieldGroup>
       </form>
     </>

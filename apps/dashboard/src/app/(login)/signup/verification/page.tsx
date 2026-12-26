@@ -9,6 +9,8 @@ import { useState, useTransition } from "react";
 import { AuthHeading } from "../../../../components/auth-heading";
 import { agentRequest, useAgentLink } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
+import { pageUrl } from "../../../../lib/links";
+import { m } from "../../../../paraglide/messages";
 import { WELCOME_PATH } from "../constants";
 
 export const route = defineRoute("/(login)/signup/verification/")
@@ -16,7 +18,7 @@ export const route = defineRoute("/(login)/signup/verification/")
     mode: "ssg",
     query: t.Object({ email: t.Optional(t.String()) }),
   })
-  .head(() => ({ meta: [{ title: "Check Your Inbox — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.auth_verify_title()} — Rechop` }] }))
   .page(() => <Verification />);
 
 function Verification() {
@@ -28,9 +30,8 @@ function Verification() {
 
   return (
     <>
-      <AuthHeading title="Check your inbox">
-        We sent a confirmation link to your email address. Open it on this
-        device to name your store.
+      <AuthHeading title={m.auth_verify_heading()}>
+        {m.auth_verify_intro()}
       </AuthHeading>
       <Button
         disabled={pending}
@@ -38,15 +39,15 @@ function Verification() {
           startTransition(async () => {
             const { error } = await authClient.sendVerificationEmail({
               email: email(),
-              callbackURL: `${window.location.origin}${WELCOME_PATH}${agentRequest()}`,
+              callbackURL: pageUrl(`${WELCOME_PATH}${agentRequest()}`),
             });
             setNotice(
               error
                 ? {
                     error: true,
-                    text: error.message ?? "Sending failed. Try again.",
+                    text: error.message ?? m.auth_sending_failed(),
                   }
-                : { error: false, text: "We sent a new link." },
+                : { error: false, text: m.auth_verify_sent() },
             );
           })
         }
@@ -57,7 +58,7 @@ function Verification() {
         ) : (
           <MailIcon data-icon="inline-start" />
         )}
-        Send the Link Again
+        {m.auth_verify_resend()}
       </Button>
       {notice ? (
         <p
@@ -76,7 +77,7 @@ function Verification() {
         className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
         to={agentLink("/signin")}
       >
-        Back to Sign In
+        {m.auth_back_to_sign_in()}
       </Link>
     </>
   );

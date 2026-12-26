@@ -3,6 +3,7 @@ import { Badge } from "@rechop/ui/components/badge";
 import { useQuery } from "@teyik0/furin/client";
 
 import { api } from "../lib/api";
+import { m } from "../paraglide/messages";
 
 type Sells = Pick<StoreModel.storeListItem, "locations">;
 
@@ -13,8 +14,8 @@ export function useCollects({ locations: sold }: Sells) {
 
 export function ShipsNowhere({ store }: { store: Sells }) {
   return useCollects(store) ? (
-    <Badge variant="secondary">Pickup only</Badge>
+    <Badge variant="secondary">{m.common_pickup_only()}</Badge>
   ) : (
-    <Badge variant="destructive">Ships nowhere</Badge>
+    <Badge variant="destructive">{m.common_ships_nowhere()}</Badge>
   );
 }

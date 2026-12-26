@@ -10,8 +10,7 @@ import { useState, useTransition } from "react";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatDate } from "../../../../lib/format";
-import { languageName } from "../../../../lib/locales";
+import { formatDate, languageName } from "../../../../lib/format";
 import { LegalPreview } from "../../settings/legal/components/legal-preview";
 
 export function AcceptedTerms({

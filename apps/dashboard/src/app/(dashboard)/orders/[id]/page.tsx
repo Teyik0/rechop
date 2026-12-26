@@ -10,7 +10,7 @@ export const route = defineRoute("/(dashboard)/orders/$id/")
   .config({ mode: "ssr", params: t.Object({ id: uuid }) })
   .loader(async ({ headers: { cookie }, params }) => {
     const [{ data, error }, locations] = await Promise.all([
-      api.orders(params).get({ headers: { cookie } }),
+      api.orders({ id: params.id }).get({ headers: { cookie } }),
       api.locations.get.live({ headers: { cookie } }),
     ]);
     if (error) {

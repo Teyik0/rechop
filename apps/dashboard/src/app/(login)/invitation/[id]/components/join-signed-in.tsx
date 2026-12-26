@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../../../components/auth-heading";
 import { authClient } from "../../../../../lib/api";
+import { m } from "../../../../../paraglide/messages";
 import { join } from "./join";
 
 export function JoinWithAccount({
@@ -28,10 +29,10 @@ export function JoinWithAccount({
         }
       >
         {pending ? <Spinner data-icon="inline-start" /> : null}
-        Join {invitation.organization}
+        {m.auth_invitation_join({ organization: invitation.organization })}
       </Button>
       <p className="text-muted-foreground text-sm">
-        Signed in as {invitation.email}.
+        {m.auth_invitation_signed_in_as({ email: invitation.email })}
       </p>
       {error ? <FieldError>{error}</FieldError> : null}
     </div>
@@ -49,9 +50,11 @@ export function SwitchAccount({
   const [pending, startTransition] = useTransition();
   return (
     <>
-      <AuthHeading title={`This invitation is for ${invitation.email}`}>
-        You are signed in as {signedInAs}. Sign out to join{" "}
-        {invitation.organization} with the invited address.
+      <AuthHeading title={m.auth_invitation_other({ email: invitation.email })}>
+        {m.auth_invitation_other_detail({
+          current: signedInAs,
+          organization: invitation.organization,
+        })}
       </AuthHeading>
       <Button
         disabled={pending}
@@ -59,7 +62,7 @@ export function SwitchAccount({
           startTransition(async () => {
             const { error: failure } = await authClient.signOut();
             if (failure) {
-              setError(failure.message ?? "Couldn’t sign out. Try again.");
+              setError(failure.message ?? m.auth_invitation_sign_out_failed());
               return;
             }
             window.location.reload();
@@ -67,7 +70,7 @@ export function SwitchAccount({
         }
         variant="outline"
       >
-        Sign Out and Continue
+        {m.auth_invitation_sign_out()}
       </Button>
       {error ? <FieldError>{error}</FieldError> : null}
     </>

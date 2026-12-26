@@ -1,8 +1,6 @@
-import type { Router } from "@teyik0/furin/link";
 import { useSyncExternalStore } from "react";
 
 import { authClient } from "./api";
-import { navigateTo } from "./navigate-to";
 
 const SIGNED_NAMES = "ba_param";
 
@@ -34,12 +32,12 @@ const continued = async () => {
   }
 };
 
-export const continueToAgent = async (navigate: Router["navigate"]) => {
+export const continueToAgent = async () => {
   const url = await continued();
   if (!url) {
     return false;
   }
-  await navigateTo(navigate, url);
+  window.location.assign(url);
   return true;
 };
 

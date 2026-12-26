@@ -9,7 +9,7 @@ import { SparklesIcon } from "lucide-react";
 import { AiFilled } from "../../../../components/chat";
 import { formatList, formatRate } from "../../../../lib/format";
 import type { PackContents } from "./pack-draft";
-import { RATE_ITEMS } from "./vat-rates";
+import { rateItems } from "./vat-rates";
 
 type Rate = ProductModel.taxRate | null;
 
@@ -23,10 +23,11 @@ const BY_CONTENT_HINT =
   "The price is split over the items by what each costs alone, each at its own rate. For a menu with wine, or a set of products you also sell apart.";
 
 const keyOf = (rate: Rate) => (rate === null ? "BY_CONTENT" : String(rate));
-const PACK_ITEMS = [
-  ...RATE_ITEMS,
-  { label: "By content · Menu with wine", rate: null, value: keyOf(null) },
-];
+const BY_CONTENT = {
+  label: "By content · Menu with wine",
+  rate: null,
+  value: keyOf(null),
+};
 
 export function VatCard({
   category,
@@ -47,7 +48,7 @@ export function VatCard({
   value: Rate;
   vatExempt: boolean | undefined;
 }) {
-  const items = contents ? PACK_ITEMS : RATE_ITEMS;
+  const items = contents ? [...rateItems(), BY_CONTENT] : rateItems();
   const highest = Math.max(...(contents?.rates ?? []));
   return (
     <Card>

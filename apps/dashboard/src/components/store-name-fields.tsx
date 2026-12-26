@@ -3,6 +3,7 @@ import { withFieldGroup } from "@rechop/ui/components/form";
 
 import { api } from "../lib/api";
 import { handleFormat, handleOf } from "../lib/handle";
+import { m } from "../paraglide/messages";
 import { AiFilled } from "./chat";
 
 const HANDLE_CHECK_MS = 400;
@@ -10,10 +11,10 @@ const HANDLE_CHECK_MS = 400;
 async function handleProblem(handle: string) {
   const { error } = await api.organization.handles({ handle }).get();
   if (error?.status === 409) {
-    return { message: "Another store already uses this handle." };
+    return { message: m.refusal_store_handle_taken() };
   }
   return error?.status === 422
-    ? { message: "This handle is reserved." }
+    ? { message: m.refusal_store_handle_reserved() }
     : undefined;
 }
 
@@ -31,7 +32,9 @@ export const StoreNameFields = withFieldGroup({
           name="name"
           validators={{
             onSubmit: ({ value }) =>
-              value.trim() ? undefined : { message: "Enter a store name." },
+              value.trim()
+                ? undefined
+                : { message: m.common_store_name_missing() },
           }}
         >
           {(field) => (
@@ -39,7 +42,7 @@ export const StoreNameFields = withFieldGroup({
               autoComplete="organization"
               label={
                 <>
-                  Store name
+                  {m.common_store_name()}
                   <AiFilled when={aiFilled.has("name")} />
                 </>
               }
@@ -70,12 +73,12 @@ export const StoreNameFields = withFieldGroup({
                 autoCapitalize="none"
                 description={
                   field.state.meta.isValidating
-                    ? "Checking…"
-                    : "Your store’s unique name in Rechop and its API. It can’t be changed later."
+                    ? m.common_handle_checking()
+                    : m.common_handle_hint()
                 }
                 label={
                   <>
-                    Handle
+                    {m.common_handle()}
                     <AiFilled when={aiFilled.has("handle")} />
                   </>
                 }

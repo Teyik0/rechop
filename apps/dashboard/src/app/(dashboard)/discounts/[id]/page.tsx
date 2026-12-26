@@ -7,10 +7,10 @@ import { DiscountEditor } from "../components/discount-editor";
 
 export const route = defineRoute("/(dashboard)/discounts/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
-  .loader(async ({ headers: { cookie }, locale, params }) => {
+  .loader(async ({ catalogLocale, headers: { cookie }, params }) => {
     const [{ data, error }, shown] = await Promise.all([
-      api.discounts(params).get({ headers: { cookie } }),
-      locale,
+      api.discounts({ id: params.id }).get({ headers: { cookie } }),
+      catalogLocale,
     ]);
     if (error) {
       if (error.status === 404 || error.status === 422) {

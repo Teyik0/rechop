@@ -1,0 +1,13 @@
+language js
+
+or {
+  JsxAttribute(name=$name, initializer=$value) where {
+    $name <: or { `title`, `label`, `aria-label`, `placeholder`, `description`, `alt`, `action`, `heading` },
+    $value <: r"=\{?\"(?:[^\"]*[A-Za-z]{2,}[^\"]*)\"\}?",
+    register_diagnostic(span=$value, message="Translate this text: add it to apps/dashboard/messages and call m.<key>()")
+  },
+  `toast.$kind($text)` where {
+    $text <: r"[\"`].*",
+    register_diagnostic(span=$text, message="Translate this text: add it to apps/dashboard/messages and call m.<key>()")
+  }
+}

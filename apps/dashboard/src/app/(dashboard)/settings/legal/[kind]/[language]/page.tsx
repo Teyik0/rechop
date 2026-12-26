@@ -10,12 +10,12 @@ import { api } from "../../../../../../lib/api";
 import { TextEditor } from "../../components/text-editor";
 import { LEGAL_TEXTS } from "../../constants";
 
-export const route = defineRoute("/(dashboard)/settings/legal/$kind/$locale/")
+export const route = defineRoute("/(dashboard)/settings/legal/$kind/$language/")
   .config({
     mode: "ssr",
-    params: t.Object({ kind: t.String(), locale: localeCode }),
+    params: t.Object({ kind: t.String(), language: localeCode }),
   })
-  .loader(async ({ headers: { cookie }, params: { kind: path, locale } }) => {
+  .loader(async ({ headers: { cookie }, params: { kind: path, language } }) => {
     const headers = { cookie };
     const edited = LEGAL_TEXTS.find((text) => text.path === path);
     if (!edited) {
@@ -37,7 +37,7 @@ export const route = defineRoute("/(dashboard)/settings/legal/$kind/$locale/")
       throw team.error;
     }
     const current = list.data.texts.find(
-      (text) => text.kind === kind && text.locale === locale,
+      (text) => text.kind === kind && text.locale === language,
     );
     const published =
       current &&
@@ -47,16 +47,16 @@ export const route = defineRoute("/(dashboard)/settings/legal/$kind/$locale/")
     }
     return {
       canManage: team.data.me.role === "owner",
-      draft: seller.data && legalTemplate(kind, locale, seller.data),
+      draft: seller.data && legalTemplate(kind, language, seller.data),
       kind,
-      locale,
+      language,
       published: published?.data ?? null,
       title,
     };
   })
   .head(({ title }) => ({ meta: [{ title: `${title} — Rechop` }] }))
   .page(
-    ({ canManage, draft, kind, locale, organization, published, title }) => (
+    ({ canManage, draft, kind, language, organization, published, title }) => (
       <Page
         parents={[
           { label: "Settings", to: "/settings" },
@@ -82,9 +82,9 @@ export const route = defineRoute("/(dashboard)/settings/legal/$kind/$locale/")
             <TextEditor
               canManage={canManage}
               draft={draft}
-              key={`${organization.id}:${kind}:${locale}:${published?.version ?? 0}`}
+              key={`${organization.id}:${kind}:${language}:${published?.version ?? 0}`}
               kind={kind}
-              locale={locale}
+              locale={language}
               published={published}
               title={title}
             />

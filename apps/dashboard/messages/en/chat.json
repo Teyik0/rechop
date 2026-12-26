@@ -1,0 +1,44 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "chat_title": "Assistant",
+  "chat_toggle": "Toggle assistant",
+  "chat_shortcut": "Assistant (⌘J / Ctrl+J)",
+  "chat_close": "Close assistant",
+  "chat_new": "New conversation",
+  "chat_filled": "Filled by the assistant",
+  "chat_intro": "Ask about sales, products or stock. The assistant never reads your customers or their orders.",
+  "chat_ask_low_stock": "Which products are low on stock?",
+  "chat_ask_sales": "How much did we sell this week?",
+  "chat_ask_to_ship": "How many orders are left to ship?",
+  "chat_thinking": "Thinking…",
+  "chat_retry": "Retry",
+  "chat_message": "Message",
+  "chat_placeholder": "Ask the assistant…",
+  "chat_stored": "Stored on this device only",
+  "chat_stop": "Stop",
+  "chat_send": "Send",
+  "chat_approvals": "Changes waiting for approval",
+  "chat_approvals_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} change to approve",
+        "countPlural=other": "{count} changes to approve"
+      }
+    }
+  ],
+  "chat_approve": "Approve",
+  "chat_approve_all": "Approve All",
+  "chat_approved": "Approved",
+  "chat_reject": "Reject",
+  "chat_reject_all": "Reject All",
+  "chat_rejected": "Rejected",
+  "chat_not_applied": "Not applied",
+  "chat_undo": "Undo",
+  "chat_applying": "Applying…",
+  "chat_call_rejected": "· rejected",
+  "chat_too_long": "This conversation is too long for the assistant. Start a new one.",
+  "chat_holds_buyers": "This conversation holds customer data, which the assistant no longer reads. Start a new one.",
+  "chat_limit": "The assistant messages are used up for now. You can write again on {date}. What your plan includes is on Settings > Organization."
+}

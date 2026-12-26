@@ -9,6 +9,7 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 export type Passkey = NonNullable<
   Awaited<ReturnType<typeof authClient.passkey.listUserPasskeys>>["data"]
@@ -25,13 +26,13 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
           onClick={() =>
             startTransition(async () => {
               const { error } = await authClient.passkey.addPasskey({
-                name: device(navigator.userAgent),
+                name: device(navigator.userAgent, m.account_passkey()),
               });
               if (error) {
-                toast.error(error.message ?? "Couldn’t add the passkey.");
+                toast.error(error.message ?? m.account_passkey_add_failed());
                 return;
               }
-              toast.success("Passkey added.");
+              toast.success(m.account_passkey_added());
               await refresh();
             })
           }
@@ -39,16 +40,16 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
           variant="outline"
         >
           <PlusIcon data-icon="inline-start" />
-          Add Passkey
+          {m.account_passkey_add()}
         </Button>
       }
       className="@3xl/main:col-span-2"
-      description="Face ID, Touch ID, Windows Hello or a security key. No password, no code."
-      title="Passkeys"
+      description={m.account_passkeys_hint()}
+      title={m.account_passkeys()}
     >
       {passkeys.length === 0 ? (
         <p className="text-muted-foreground border-t px-4 py-3 text-sm">
-          No passkey yet.
+          {m.account_passkeys_none()}
         </p>
       ) : (
         <ul className="divide-y border-t">
@@ -59,31 +60,34 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
               </span>
               <div className="grid min-w-0 flex-1 text-sm">
                 <span className="truncate font-medium">
-                  {passkey.name || "Passkey"}
+                  {passkey.name || m.account_passkey()}
                 </span>
                 <span
                   className="text-muted-foreground text-xs"
                   suppressHydrationWarning
                 >
-                  {passkey.backedUp ? "Synced" : "This device only"} · Added{" "}
-                  {formatDate(passkey.createdAt)}
+                  {(passkey.backedUp
+                    ? m.account_passkey_synced
+                    : m.account_passkey_local)({
+                    date: formatDate(passkey.createdAt),
+                  })}
                 </span>
               </div>
               <ConfirmDelete
-                description="You won’t be able to sign in with it anymore."
-                kind="passkey"
-                name={passkey.name || "this passkey"}
+                action={m.account_passkey_delete()}
+                description={m.account_passkey_delete_hint()}
+                name={passkey.name || m.account_passkey_this()}
                 onConfirm={async () => {
                   const { error } = await authClient.passkey.deletePasskey({
                     id: passkey.id,
                   });
                   if (error) {
                     toast.error(
-                      error.message ?? "Couldn’t delete the passkey.",
+                      error.message ?? m.account_passkey_delete_failed(),
                     );
                     return;
                   }
-                  toast.success("Passkey deleted.");
+                  toast.success(m.account_passkey_deleted());
                   await refresh();
                 }}
                 size="sm"

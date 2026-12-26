@@ -13,15 +13,17 @@ import { Button } from "@rechop/ui/components/button";
 import type { ComponentProps } from "react";
 import { useTransition } from "react";
 
+import { m } from "../paraglide/messages";
+
 export function ConfirmDelete({
+  action,
   description,
-  kind,
   name,
   onConfirm,
   ...button
 }: Omit<ComponentProps<typeof Button>, "onClick"> & {
+  action: string;
   description: string;
-  kind: string;
   name: string;
   onConfirm: () => Promise<void>;
 }) {
@@ -31,21 +33,23 @@ export function ConfirmDelete({
       <AlertDialogTrigger
         render={<Button type="button" variant="destructive" {...button} />}
       >
-        Delete
+        {m.common_delete()}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
+          <AlertDialogTitle>{m.common_delete_title({ name })}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>
+            {m.common_cancel()}
+          </AlertDialogCancel>
           <AlertDialogAction
             disabled={pending}
             onClick={() => startTransition(onConfirm)}
             variant="destructive"
           >
-            Delete {kind}
+            {action}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

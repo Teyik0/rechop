@@ -11,8 +11,8 @@ import { AuthHeading } from "../../../components/auth-heading";
 import { Logo } from "../../../components/logo";
 import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
-import { navigateTo } from "../../../lib/navigate-to";
 import { isPlatformAdmin } from "../../../lib/platform";
+import { m } from "../../../paraglide/messages";
 
 export const route = defineRoute("/(login)/select-organization/")
   .config({
@@ -39,7 +39,9 @@ export const route = defineRoute("/(login)/select-organization/")
       },
     };
   })
-  .head(() => ({ meta: [{ title: "Choose an Organization — Rechop" }] }))
+  .head(() => ({
+    meta: [{ title: `${m.auth_organization_title()} — Rechop` }],
+  }))
   .page(({ view }) => (
     <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
       {(state) =>
@@ -74,22 +76,24 @@ function NoOrganization({
 
   if (opening) {
     return (
-      <AuthHeading title="Name your store">
+      <AuthHeading title={m.auth_welcome_heading()}>
         <span className="inline-flex items-center gap-2">
           <Spinner />
-          Your assistant connects once your store is open.
+          {m.auth_organization_naming()}
         </span>
       </AuthHeading>
     );
   }
   return (
     <>
-      <AuthHeading title={platform ? "No organization" : "No access"}>
-        This account is not a member of any organization.
+      <AuthHeading
+        title={platform ? m.auth_organization_none() : m.auth_no_access()}
+      >
+        {m.auth_organization_none_detail()}
       </AuthHeading>
       {platform ? (
         <Button nativeButton={false} render={<Link to="/platform" />}>
-          Open Platform
+          {m.auth_organization_platform()}
         </Button>
       ) : null}
       <Button
@@ -97,7 +101,7 @@ function NoOrganization({
         render={<Link to={agentLink("/welcome")} />}
         variant={platform ? "outline" : "default"}
       >
-        Open Your Store
+        {m.auth_organization_store()}
       </Button>
       <Button
         nativeButton={false}
@@ -105,7 +109,7 @@ function NoOrganization({
         variant="outline"
       >
         <Undo2Icon data-icon="inline-start" />
-        Back to Sign In
+        {m.auth_back_to_sign_in()}
       </Button>
     </>
   );
@@ -131,7 +135,7 @@ function SelectOrganization({
         organizationId,
       });
       if (switchFailure) {
-        setError(switchFailure.message ?? "Couldn’t select the organization.");
+        setError(switchFailure.message ?? m.auth_organization_failed());
         return;
       }
       if (!oauth) {
@@ -142,19 +146,17 @@ function SelectOrganization({
         postLogin: true,
       });
       if (failure) {
-        setError(failure.message ?? "Authorization failed. Try again.");
+        setError(failure.message ?? m.auth_authorize_failed());
         return;
       }
-      await navigateTo(router.navigate, data.url);
+      window.location.assign(data.url);
     });
   };
 
   return (
     <div className="flex flex-col gap-6">
-      <AuthHeading title="Choose an Organization">
-        {oauth
-          ? "Pick the back office this app will connect to."
-          : "Pick the back office to open."}
+      <AuthHeading title={m.auth_organization_heading()}>
+        {oauth ? m.auth_organization_app() : m.auth_organization_open()}
       </AuthHeading>
 
       <ul className="flex flex-col gap-2">
@@ -170,7 +172,7 @@ function SelectOrganization({
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate font-semibold">{name}</span>
                 <span className="text-muted-foreground truncate text-xs">
-                  Back Office
+                  {m.common_back_office()}
                 </span>
               </span>
               {isPending && chosen === id ? (

@@ -1159,8 +1159,11 @@ export function ProductEditor({
         {(isDefault) =>
           saved && isDefault ? null : (
             <UnsavedBar
-              creating={!saved}
-              noun="Product"
+              creating={
+                saved
+                  ? undefined
+                  : { action: "Create Product", title: "New product" }
+              }
               onDiscard={
                 isDefault
                   ? undefined
@@ -1465,8 +1468,8 @@ export function DeleteProductCard({
       </CardHeader>
       <CardContent>
         <ConfirmDelete
+          action={`Delete ${noun}`}
           description={description}
-          kind={noun}
           name={product.name}
           onConfirm={async () => {
             const { error } = await api.products({ id: product.id }).delete();

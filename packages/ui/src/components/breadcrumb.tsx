@@ -1,13 +1,15 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
+import { useLabels } from "@rechop/ui/lib/labels";
 import { cn } from "cn";
 import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 import * as React from "react";
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
+  const labels = useLabels();
   return (
     <nav
-      aria-label="breadcrumb"
+      aria-label={labels.breadcrumb}
       className={cn(className)}
       data-slot="breadcrumb"
       {...props}

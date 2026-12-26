@@ -33,7 +33,7 @@ export const route = defineRoute("/(dashboard)/customers/$id/")
       }
     })();
     const { data: customer, error } = await api
-      .customers(params)
+      .customers({ id: params.id })
       .get({ headers: { cookie } });
     if (error) {
       if (error.status === 404 || error.status === 422) {

@@ -23,7 +23,8 @@ import { useState, useTransition } from "react";
 import { AuthHeading } from "../../../components/auth-heading";
 import { agentRequestIn } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
-import { backToSignIn, scopeLabels } from "./constants";
+import { m } from "../../../paraglide/messages";
+import { scopeLabels } from "./constants";
 
 export const route = defineRoute("/(login)/consent/")
   .config({
@@ -37,7 +38,6 @@ export const route = defineRoute("/(login)/consent/")
   .requestLoader(
     async ({ headers, query, request }): Promise<{ view: ConsentView }> => {
       const agent = agentRequestIn(new URL(request.url).search);
-      const signIn = { ...backToSignIn, to: `${backToSignIn.to}${agent}` };
       const fetchOptions = { headers: { cookie: headers.get("cookie") ?? "" } };
       const { data: session, error } = await authClient.getSession({
         query: { disableCookieCache: true },
@@ -47,9 +47,8 @@ export const route = defineRoute("/(login)/consent/")
         return {
           view: {
             kind: "denied",
-            link: signIn,
-            message: "We couldn’t check your account. Sign in and try again.",
-            title: "Session expired",
+            reason: "expired",
+            to: `/signin${agent}`,
           },
         };
       }
@@ -60,10 +59,8 @@ export const route = defineRoute("/(login)/consent/")
         return {
           view: {
             kind: "denied",
-            link: signIn,
-            message:
-              "Only members of an organization can connect an MCP app to its back office.",
-            title: "No access",
+            reason: "no-member",
+            to: `/signin${agent}`,
           },
         };
       }
@@ -71,13 +68,8 @@ export const route = defineRoute("/(login)/consent/")
         return {
           view: {
             kind: "denied",
-            link: {
-              label: "Turn On Two-Factor",
-              to: `/two-factor/setup${agent}`,
-            },
-            message:
-              "Turn on two-factor authentication to connect an app to your back office. It takes a minute with an authenticator app.",
-            title: "Protect your account first",
+            reason: "no-two-factor",
+            to: `/two-factor/setup${agent}`,
           },
         };
       }
@@ -91,7 +83,7 @@ export const route = defineRoute("/(login)/consent/")
       return {
         view: {
           clientHost: clientId && hostOf(clientId),
-          clientName: data?.client_name ?? "MCP client",
+          clientName: data?.client_name ?? null,
           kind: "consent",
           organizationId:
             organizations.find(
@@ -106,7 +98,7 @@ export const route = defineRoute("/(login)/consent/")
       };
     },
   )
-  .head(() => ({ meta: [{ title: "Authorize MCP Client — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.auth_consent_title()} — Rechop` }] }))
   .page(({ view }) => (
     <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
       {(state) =>
@@ -115,14 +107,14 @@ export const route = defineRoute("/(login)/consent/")
     </Await>
   ));
 
-const scopeLabel = (scope: string) => scopeLabels[scope] ?? scope;
+const scopeLabel = (scope: string) => scopeLabels[scope]?.() ?? scope;
 
 const hostOf = (value: string) =>
   URL.canParse(value) ? new URL(value).host || value : value;
 
 interface ConsentDetails {
   clientHost?: string;
-  clientName: string;
+  clientName: string | null;
   kind: "consent";
   organizationId?: string;
   organizations: { id: string; name: string }[];
@@ -131,23 +123,38 @@ interface ConsentDetails {
   verified: boolean;
 }
 
+const DENIALS = {
+  expired: {
+    detail: m.auth_consent_expired_detail,
+    title: m.auth_consent_expired,
+  },
+  "no-member": {
+    detail: m.auth_consent_no_member_detail,
+    title: m.auth_no_access,
+  },
+  "no-two-factor": {
+    detail: m.auth_consent_protect_detail,
+    title: m.auth_consent_protect,
+  },
+};
+
 interface Denial {
   kind: "denied";
-  link: { label: string; to: string };
-  message: string;
-  title: string;
+  reason: keyof typeof DENIALS;
+  to: string;
 }
 
 type ConsentView = ConsentDetails | Denial;
 
-function Denied({ link, message, title }: Denial) {
-  const toSignIn = link.label === backToSignIn.label;
+function Denied({ reason, to }: Denial) {
+  const { detail, title } = DENIALS[reason];
+  const toSignIn = reason !== "no-two-factor";
   return (
     <>
-      <AuthHeading title={title}>{message}</AuthHeading>
+      <AuthHeading title={title()}>{detail()}</AuthHeading>
       <Button
         nativeButton={false}
-        render={<Link to={link.to} />}
+        render={<Link to={to} />}
         variant={toSignIn ? "outline" : "default"}
       >
         {toSignIn ? (
@@ -155,7 +162,7 @@ function Denied({ link, message, title }: Denial) {
         ) : (
           <ShieldCheckIcon data-icon="inline-start" />
         )}
-        {link.label}
+        {toSignIn ? m.auth_back_to_sign_in() : m.auth_consent_two_factor()}
       </Button>
     </>
   );
@@ -183,15 +190,13 @@ function Consent({
             organizationId: organization,
           });
         if (switchFailure) {
-          setError(
-            switchFailure.message ?? "Couldn’t select the organization.",
-          );
+          setError(switchFailure.message ?? m.auth_organization_failed());
           return;
         }
       }
       const { error: failure } = await authClient.oauth2.consent({ accept });
       if (failure) {
-        setError(failure.message ?? "Authorization failed. Try again.");
+        setError(failure.message ?? m.auth_authorize_failed());
       }
     });
   };
@@ -200,17 +205,17 @@ function Consent({
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <p className="text-muted-foreground font-mono text-[0.65rem] tracking-[0.28em] uppercase">
-          MCP access request
+          {m.auth_consent_eyebrow()}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight text-balance">
-          Authorize This App
+          {m.auth_consent_heading()}
         </h1>
         <p className="text-muted-foreground text-sm text-pretty">
-          An app wants to connect to the back office of{" "}
           {organizations.length > 1
-            ? "one of your organizations"
-            : (organizations[0]?.name ?? "your organization")}
-          .
+            ? m.auth_consent_intro_many()
+            : m.auth_consent_intro({
+                organization: organizations[0]?.name ?? "",
+              })}
         </p>
       </header>
 
@@ -220,7 +225,9 @@ function Consent({
             <BotIcon aria-hidden="true" className="size-5" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{clientName}</p>
+            <p className="truncate text-sm font-semibold">
+              {clientName ?? m.auth_consent_default_client()}
+            </p>
             <p
               className="text-muted-foreground truncate font-mono text-[0.65rem]"
               translate="no"
@@ -231,19 +238,21 @@ function Consent({
           {verified ? (
             <Badge
               className="ml-auto shrink-0"
-              title={`Rechop loaded this app’s details from ${clientHost}.`}
+              title={m.auth_consent_verified_detail({
+                host: clientHost ?? "",
+              })}
               variant="secondary"
             >
               <BadgeCheckIcon data-icon="inline-start" />
-              Verified domain
+              {m.auth_consent_verified()}
             </Badge>
           ) : (
             <Badge
               className="ml-auto shrink-0"
-              title="This name is supplied by the app, not verified by Rechop."
+              title={m.auth_consent_unverified_detail()}
               variant="outline"
             >
-              Unverified
+              {m.auth_consent_unverified()}
             </Badge>
           )}
         </div>
@@ -251,7 +260,7 @@ function Consent({
         <Separator className="my-4" />
 
         <p className="text-muted-foreground text-[0.65rem] font-medium tracking-wide uppercase">
-          Can access
+          {m.auth_consent_scopes()}
         </p>
         <ul className="mt-2 flex flex-col gap-2">
           {scopes.map((scope) => (
@@ -276,10 +285,10 @@ function Consent({
           <>
             <Separator className="my-4" />
             <p className="text-muted-foreground text-[0.65rem] font-medium tracking-wide uppercase">
-              Organization
+              {m.auth_consent_organization()}
             </p>
             <ToggleGroup
-              aria-label="Organization"
+              aria-label={m.auth_consent_organization()}
               className="mt-2 w-full flex-wrap"
               onValueChange={([next]) => (next ? setOrganization(next) : null)}
               spacing={1}
@@ -299,7 +308,9 @@ function Consent({
           <>
             <Separator className="my-4" />
             <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="text-muted-foreground">Redirects to</span>
+              <span className="text-muted-foreground">
+                {m.auth_consent_redirect()}
+              </span>
               <span className="truncate font-mono" translate="no">
                 {redirectHost}
               </span>
@@ -314,8 +325,7 @@ function Consent({
           className="mt-0.5 size-4 shrink-0 text-amber-600"
         />
         <p className="text-xs text-pretty text-amber-900 dark:text-amber-200">
-          Only authorize if you started this connection. You can revoke access
-          later in Account → Sessions.
+          {m.auth_consent_notice()}
         </p>
       </div>
 
@@ -335,10 +345,10 @@ function Consent({
           {isPending ? (
             <>
               <Spinner className="size-4" />
-              Authorizing…
+              {m.auth_consent_pending()}
             </>
           ) : (
-            "Authorize Access"
+            m.auth_consent_submit()
           )}
         </Button>
         <Button
@@ -348,7 +358,7 @@ function Consent({
           size="lg"
           variant="outline"
         >
-          Deny
+          {m.auth_consent_deny()}
         </Button>
       </div>
     </div>

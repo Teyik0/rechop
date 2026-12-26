@@ -148,7 +148,7 @@ jobs:
       - name: Check production from the Internet
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
-            "https://dashboard.$DOMAIN/signin" "https://spice-world.$DOMAIN/fr" "https://$DOMAIN/fr"
+            "https://dashboard.$DOMAIN/en/signin" "https://spice-world.$DOMAIN/fr" "https://$DOMAIN/fr"
 
       # Its gateway is installed by infra/setup.sh, not by a deploy: one older than the public API answers "Not Found"
       # in plain text, which this release cannot fix. The API itself never does, so any other answer is a failure.

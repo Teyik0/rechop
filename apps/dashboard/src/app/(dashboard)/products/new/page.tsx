@@ -14,10 +14,10 @@ export const route = defineRoute("/(dashboard)/products/new/")
     mode: "ssr",
     query: t.Object({ kind: t.Optional(productKind) }),
   })
-  .loader(({ headers: { cookie }, locale: defaultLocale, query }) => {
+  .loader(({ headers: { cookie }, catalogLocale, query }) => {
     const pack = query.kind === "BUNDLE";
     const options = (async () => {
-      const locale = await defaultLocale;
+      const locale = await catalogLocale;
       const [categories, collections, subscription, seller] = await Promise.all(
         [
           api.categories.get({

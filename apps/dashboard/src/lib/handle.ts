@@ -1,9 +1,8 @@
 import { STORE_HANDLE } from "@rechop/server/modules/stores/constants";
 
-const MAX_HANDLE = 63;
+import { m } from "../paraglide/messages";
 
-const HANDLE_RULE =
-  "Use lowercase letters, digits and inner hyphens, up to 63 characters.";
+const MAX_HANDLE = 63;
 
 export const handleOf = (name: string) =>
   name
@@ -15,4 +14,4 @@ export const handleOf = (name: string) =>
     .replace(/^-+|-+$/gu, "");
 
 export const handleFormat = (handle: string) =>
-  STORE_HANDLE.test(handle) ? undefined : { message: HANDLE_RULE };
+  STORE_HANDLE.test(handle) ? undefined : { message: m.common_handle_rule() };

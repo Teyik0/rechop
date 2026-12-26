@@ -1,0 +1,11 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "refusal_unknown": "Something went wrong. Try again.",
+  "refusal_version_conflict": "Someone changed this in the meantime. Reload the page and try again.",
+  "refusal_unavailable": "The service is busy. Try again in a moment.",
+  "refusal_already_merchant": "This account already belongs to a team: one per account.",
+  "refusal_app_not_found": "This app no longer has access. Reload the page.",
+  "refusal_session_not_found": "This session is already signed out. Reload the page.",
+  "refusal_store_handle_taken": "Another store already uses this handle.",
+  "refusal_store_handle_reserved": "This handle is reserved."
+}

@@ -49,29 +49,37 @@ import {
 } from "lucide-react";
 
 import { authClient } from "../lib/api";
+import { pageOf } from "../lib/links";
 import { isPlatformAdmin } from "../lib/platform";
+import { m } from "../paraglide/messages";
+import type { Locale } from "../paraglide/runtime";
 import { chatStorage } from "./chat";
+import { LanguageMenu } from "./language-menu";
 import type { Organization } from "./organization-switcher";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { useTheme } from "./theme";
 
 const NAV = [
-  { title: "Dashboard", to: "/", icon: ChartSplineIcon },
-  { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
-  { title: "Products", to: "/products", icon: BoxesIcon },
-  { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
-  { title: "Customers", to: "/customers", icon: UsersIcon },
-  { title: "Discounts", to: "/discounts", icon: TicketPercentIcon },
+  { title: m.common_nav_home, to: "/", icon: ChartSplineIcon },
+  { title: m.common_nav_orders, to: "/orders", icon: ReceiptTextIcon },
+  { title: m.common_nav_products, to: "/products", icon: BoxesIcon },
+  { title: m.common_nav_stocks, to: "/stocks", icon: WarehouseIcon },
+  { title: m.common_nav_customers, to: "/customers", icon: UsersIcon },
+  { title: m.common_nav_discounts, to: "/discounts", icon: TicketPercentIcon },
 ] as const;
 
 const SETTINGS_NAV = [
-  { title: "Organization", to: "/settings", icon: BuildingIcon },
-  { title: "Stores", to: "/settings/stores", icon: StoreIcon },
-  { title: "Team", to: "/settings/team", icon: UserCogIcon },
-  { title: "Legal", to: "/settings/legal", icon: ScaleIcon },
-  { title: "Locations", to: "/settings/locations", icon: MapPinIcon },
-  { title: "Shipping", to: "/settings/shipping", icon: TruckIcon },
-  { title: "Domains", to: "/settings/domains", icon: GlobeIcon },
+  { title: m.common_nav_organization, to: "/settings", icon: BuildingIcon },
+  { title: m.common_nav_stores, to: "/settings/stores", icon: StoreIcon },
+  { title: m.common_nav_team, to: "/settings/team", icon: UserCogIcon },
+  { title: m.common_nav_legal, to: "/settings/legal", icon: ScaleIcon },
+  {
+    title: m.common_nav_locations,
+    to: "/settings/locations",
+    icon: MapPinIcon,
+  },
+  { title: m.common_nav_shipping, to: "/settings/shipping", icon: TruckIcon },
+  { title: m.common_nav_domains, to: "/settings/domains", icon: GlobeIcon },
 ] as const;
 
 const ROOTS: string[] = ["/", "/settings"];
@@ -112,15 +120,17 @@ function NavItem({
 }
 
 export function AppSidebar({
+  languages,
   organization,
   organizations,
   user,
 }: {
+  languages: readonly Locale[];
   organization: Organization;
   organizations: Organization[];
   user: (typeof authClient.$Infer.Session)["user"];
 }) {
-  const [path = "/"] = useRouter().currentHref.split("?");
+  const path = pageOf(useRouter().currentHref);
   const locked = !user.twoFactorEnabled;
   const inSettings = path === "/settings" || path.startsWith("/settings/");
   const navigate = useNavigate();
@@ -149,16 +159,18 @@ export function AppSidebar({
                 icon={ArrowLeftIcon}
                 keepsMenuOpen
                 locked={locked}
-                title="Back"
+                title={m.common_back()}
                 to="/"
               />
             ) : null}
             {(inSettings ? SETTINGS_NAV : NAV).map((item) => (
               <NavItem
-                {...item}
                 active={isWithin(path, item.to)}
+                icon={item.icon}
                 key={item.to}
                 locked={locked}
+                title={item.title()}
+                to={item.to}
               />
             ))}
           </SidebarMenu>
@@ -188,6 +200,7 @@ export function AppSidebar({
                 className="min-w-56"
                 side={isMobile ? "top" : "right"}
               >
+                <LanguageMenu languages={languages} />
                 <DropdownMenuGroup>
                   <DropdownMenuItem
                     render={
@@ -198,19 +211,19 @@ export function AppSidebar({
                     }
                   >
                     <CircleUserIcon />
-                    Account
+                    {m.common_nav_account()}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={locked}
                     render={locked ? undefined : <Link to="/settings" />}
                   >
                     <SettingsIcon />
-                    Settings
+                    {m.common_nav_settings()}
                   </DropdownMenuItem>
                   {!locked && isPlatformAdmin(user) ? (
                     <DropdownMenuItem render={<Link to="/platform" />}>
                       <ShieldIcon />
-                      Platform
+                      {m.common_nav_platform()}
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem
@@ -219,7 +232,9 @@ export function AppSidebar({
                     }
                   >
                     {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-                    {theme === "dark" ? "Light Mode" : "Dark Mode"}
+                    {theme === "dark"
+                      ? m.common_light_mode()
+                      : m.common_dark_mode()}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={async () => {
@@ -229,7 +244,7 @@ export function AppSidebar({
                     }}
                   >
                     <LogOutIcon />
-                    Log Out
+                    {m.common_sign_out()}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>

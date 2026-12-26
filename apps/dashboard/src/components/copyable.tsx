@@ -3,6 +3,8 @@ import { CopyIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
+import { m } from "../paraglide/messages";
+
 export function Copyable({
   children,
   value,
@@ -14,14 +16,14 @@ export function Copyable({
     <div className="flex min-w-0 items-center gap-1">
       {children}
       <Button
-        aria-label={`Copy ${value}`}
+        aria-label={m.common_copy({ value })}
         className="shrink-0"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value);
-            toast.success("Copied to clipboard.");
+            toast.success(m.common_copied());
           } catch {
-            toast.error("Couldn’t copy to the clipboard.");
+            toast.error(m.common_copy_failed());
           }
         }}
         size="icon-xs"

@@ -17,6 +17,8 @@ import {
   twoFactorClient,
 } from "better-auth/client/plugins";
 
+import { m } from "../paraglide/messages";
+import { getLocale } from "../paraglide/runtime";
 import { env } from "./env";
 import { isPlatformAdmin } from "./platform";
 
@@ -27,6 +29,10 @@ export const api = createIsomorphicFn()
     ),
   )
   .client(() => treaty<App>(`${window.location.origin}/api`).use(furinSync))();
+
+const onRequest = ({ headers }: { headers: Headers }) => {
+  headers.set("accept-language", getLocale());
+};
 
 const plugins = [
   adminClient(),
@@ -48,17 +54,18 @@ export const authClient = createIsomorphicFn()
       fetchOptions: {
         customFetchImpl: apiFetch(env.API_SOCKETS),
         headers: { [PROXY_SECRET_HEADER]: env.PROXY_SECRET },
+        onRequest,
       },
     }),
   )
-  .client(() => createAuthClient({ plugins }))();
+  .client(() => createAuthClient({ plugins, fetchOptions: { onRequest } }))();
 
 export const landingPath = async () => {
   const { data, error } = await authClient.getSession({
     query: { disableCookieCache: true },
   });
   if (error || !data) {
-    return { error: "We couldn’t check your account. Try again." };
+    return { error: m.auth_check_failed() };
   }
   if (data.session.activeOrganizationId) {
     return { path: "/" };

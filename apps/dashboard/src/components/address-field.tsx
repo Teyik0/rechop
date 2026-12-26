@@ -5,6 +5,7 @@ import { Input } from "@rechop/ui/components/input";
 import type { ComponentProps, ReactNode } from "react";
 
 import { api } from "../lib/api";
+import { getLocale } from "../paraglide/runtime";
 
 export function AddressField({
   country,
@@ -41,7 +42,7 @@ export function AddressField({
         read={async (placeId, session) => {
           const { data } = await api.addresses.read.post({
             placeId,
-            language: navigator.language,
+            language: getLocale(),
             session,
           });
           return data;
@@ -51,7 +52,7 @@ export function AddressField({
           const { data } = await api.addresses.suggestions.post({
             input: typed,
             country,
-            language: navigator.language,
+            language: getLocale(),
             session,
           });
           return data ?? [];

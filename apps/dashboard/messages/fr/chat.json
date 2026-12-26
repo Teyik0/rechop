@@ -1,0 +1,44 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "chat_title": "Assistant",
+  "chat_toggle": "Afficher ou masquer l’assistant",
+  "chat_shortcut": "Assistant (⌘J / Ctrl+J)",
+  "chat_close": "Fermer l’assistant",
+  "chat_new": "Nouvelle conversation",
+  "chat_filled": "Rempli par l’assistant",
+  "chat_intro": "Posez vos questions sur les ventes, les produits ou les stocks. L’assistant ne lit jamais vos clients ni leurs commandes.",
+  "chat_ask_low_stock": "Quels produits sont presque en rupture ?",
+  "chat_ask_sales": "Combien avons-nous vendu cette semaine ?",
+  "chat_ask_to_ship": "Combien de commandes reste-t-il à expédier ?",
+  "chat_thinking": "Réflexion…",
+  "chat_retry": "Réessayer",
+  "chat_message": "Message",
+  "chat_placeholder": "Demandez à l’assistant…",
+  "chat_stored": "Conservé sur cet appareil uniquement",
+  "chat_stop": "Arrêter",
+  "chat_send": "Envoyer",
+  "chat_approvals": "Modifications à approuver",
+  "chat_approvals_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} modification à approuver",
+        "countPlural=other": "{count} modifications à approuver"
+      }
+    }
+  ],
+  "chat_approve": "Approuver",
+  "chat_approve_all": "Tout approuver",
+  "chat_approved": "Approuvée",
+  "chat_reject": "Refuser",
+  "chat_reject_all": "Tout refuser",
+  "chat_rejected": "Refusée",
+  "chat_not_applied": "Non appliquée",
+  "chat_undo": "Annuler",
+  "chat_applying": "Application…",
+  "chat_call_rejected": "· refusé",
+  "chat_too_long": "Cette conversation est trop longue pour l’assistant. Commencez-en une nouvelle.",
+  "chat_holds_buyers": "Cette conversation contient des données de clients, que l’assistant ne lit plus. Commencez-en une nouvelle.",
+  "chat_limit": "Les messages de l’assistant sont épuisés pour l’instant. Vous pourrez de nouveau écrire le {date}. Ce que votre offre comprend est dans Paramètres > Organisation."
+}

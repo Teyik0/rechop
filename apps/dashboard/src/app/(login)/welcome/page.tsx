@@ -8,6 +8,7 @@ import { defineRoute } from "@teyik0/furin";
 
 import { agentRequestIn } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
+import { m } from "../../../paraglide/messages";
 import { OpenStore } from "./components/open-store";
 import { COUNTRY_CURRENCIES } from "./constants";
 
@@ -36,7 +37,7 @@ export const route = defineRoute("/(login)/welcome/")
       .map((part) => (part.split(";")[0] ?? "").trim().split("-"));
     const country =
       headers["cf-ipcountry"] ?? tags.find(([, region]) => region)?.[1] ?? "";
-    const locale =
+    const catalogLocale =
       tags
         .map(([language]) => language?.toLowerCase())
         .find((language): language is languageCode =>
@@ -52,14 +53,14 @@ export const route = defineRoute("/(login)/welcome/")
         ),
       currency: COUNTRY_CURRENCIES[country.toUpperCase()] ?? "EUR",
       email: session.user.email,
-      locale,
+      catalogLocale,
     };
   })
-  .head(() => ({ meta: [{ title: "Name Your Store — Rechop" }] }))
-  .page(({ askPassword, currency, email, locale }) => (
+  .head(() => ({ meta: [{ title: `${m.auth_welcome_title()} — Rechop` }] }))
+  .page(({ askPassword, catalogLocale, currency, email }) => (
     <OpenStore
       askPassword={askPassword}
-      defaults={{ currency, locale }}
+      defaults={{ currency, locale: catalogLocale }}
       email={email}
     />
   ));

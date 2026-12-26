@@ -6,6 +6,37 @@
       "includes": ["src/app/**/page.tsx", "src/app/**/layout.tsx"],
       "plugins": ["../../lint/route-definition-first.grit"],
     },
+    {
+      "includes": [
+        "src/components/**/*.tsx",
+        "src/app/(login)/**/*.tsx",
+        "src/app/(dashboard)/layout.tsx",
+        "src/app/(dashboard)/account/**/*.tsx",
+      ],
+      "plugins": ["../../lint/translated-ui.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noJsxLiterals": {
+              "level": "error",
+              "options": {
+                "allowedStrings": [
+                  "Rechop",
+                  "Google",
+                  "0",
+                  "·",
+                  "—",
+                  "/",
+                  "…",
+                  "(",
+                  ")",
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
   ],
   "linter": {
     "rules": {

@@ -4,36 +4,54 @@ import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 import type { amounts } from "@rechop/server/modules/price-lists/model";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { SKIP_MAX } from "@rechop/server/modules/shared";
+import { COUNTRIES } from "@rechop/server/modules/stores/constants";
 
-type Currency = amounts[number]["currency"];
-const cached = (options: Intl.NumberFormatOptions) => {
-  const formats = new Map<Currency, Intl.NumberFormat>();
-  return (cents: number, currency: Currency) => {
-    let format = formats.get(currency);
-    if (!format) {
-      format = new Intl.NumberFormat("fr-FR", {
-        ...options,
-        currency,
-        currencyDisplay: "narrowSymbol",
-        style: "currency",
-      });
-      formats.set(currency, format);
-    }
-    return format.format(cents / 100);
+import { m } from "../paraglide/messages";
+import type { Locale } from "../paraglide/runtime";
+import { getLocale } from "../paraglide/runtime";
+
+const TAGS = { en: "en-GB", fr: "fr-FR" } satisfies Record<Locale, string>;
+
+const once = <Key, Value>(create: (key: Key) => Value) => {
+  const made = new Map<Key, Value>();
+  return (key: Key) => {
+    const value = made.get(key) ?? create(key);
+    made.set(key, value);
+    return value;
   };
 };
-export const formatPrice = cached({});
-export const formatPriceShort = cached({
+const perLocale = <Value>(create: (tag: string) => Value) => {
+  const of = once((locale: Locale) => create(TAGS[locale]));
+  return () => of(getLocale());
+};
+
+type Currency = amounts[number]["currency"];
+const money = (options: Intl.NumberFormatOptions) =>
+  perLocale((tag) =>
+    once(
+      (currency: Currency) =>
+        new Intl.NumberFormat(tag, {
+          ...options,
+          currency,
+          currencyDisplay: "narrowSymbol",
+          style: "currency",
+        }),
+    ),
+  );
+const priceIn = (options: Intl.NumberFormatOptions) => {
+  const formats = money(options);
+  return (cents: number, currency: Currency) =>
+    formats()(currency).format(cents / 100);
+};
+export const formatPrice = priceIn({});
+export const formatPriceShort = priceIn({
   maximumFractionDigits: 1,
   notation: "compact",
 });
-export const formatWholePrice = cached({ maximumFractionDigits: 0 });
+export const formatWholePrice = priceIn({ maximumFractionDigits: 0 });
+const signs = money({});
 export const currencySign = (currency: Currency) =>
-  new Intl.NumberFormat("fr-FR", {
-    currency,
-    currencyDisplay: "narrowSymbol",
-    style: "currency",
-  })
+  signs()(currency)
     .formatToParts(0)
     .find(({ type }) => type === "currency")?.value ?? currency;
 export const formatAmounts = (totals: amounts) =>
@@ -48,11 +66,11 @@ export const formatAverages = (
       orders ? [{ ...total, amount: Math.round(total.amount / orders) }] : [],
     ),
   );
-const share = new Intl.NumberFormat("fr-FR", {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
-export const formatRate = (taxRate: number) => share.format(taxRate / 10_000);
+const share = perLocale(
+  (tag) =>
+    new Intl.NumberFormat(tag, { maximumFractionDigits: 1, style: "percent" }),
+);
+export const formatRate = (taxRate: number) => share().format(taxRate / 10_000);
 export const customerName = ({
   email,
   id,
@@ -63,17 +81,31 @@ export const customerName = ({
   name: string | null;
 }) => {
   const isGuest = id === null || (name === null && email !== null);
-  return name || (isGuest ? "Guest" : email) || "Deleted account";
+  return (
+    name || (isGuest ? m.common_guest() : email) || m.common_deleted_account()
+  );
 };
 
-export const formatPercent = (ratio: number) => share.format(ratio);
-const list = new Intl.ListFormat("en");
-export const formatList = (items: string[]) => list.format(items);
+export const formatPercent = (ratio: number) => share().format(ratio);
+const list = perLocale((tag) => new Intl.ListFormat(tag));
+export const formatList = (items: string[]) => list().format(items);
 
-const regions = new Intl.DisplayNames(["en"], { type: "region" });
+const regions = perLocale(
+  (tag) => new Intl.DisplayNames([tag], { type: "region" }),
+);
 const COUNTRY_CODE = /^[A-Z]{2}$/u;
 export const countryName = (code: string) =>
-  (COUNTRY_CODE.test(code) ? regions.of(code) : undefined) ?? code;
+  (COUNTRY_CODE.test(code) ? regions().of(code) : undefined) ?? code;
+export const countriesByName = perLocale((tag) =>
+  COUNTRIES.toSorted((a, b) =>
+    countryName(a).localeCompare(countryName(b), tag),
+  ),
+);
+
+const languages = perLocale(
+  (tag) => new Intl.DisplayNames([tag], { type: "language" }),
+);
+export const languageName = (code: string) => languages().of(code) ?? code;
 
 export const typedName = (text: string) =>
   text.toLowerCase().replaceAll("’", "'");
@@ -81,28 +113,29 @@ export const typedName = (text: string) =>
 export const label = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase();
 
-const day = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeZone: SHOP_TIME_ZONE,
-});
-const time = new Intl.DateTimeFormat("en-GB", {
-  timeStyle: "short",
-  timeZone: SHOP_TIME_ZONE,
-});
-export const formatDateTime = (date: Date | string) =>
-  `${day.format(new Date(date))}, ${time.format(new Date(date))}`;
+const dateIn = (options: Intl.DateTimeFormatOptions) => {
+  const formats = perLocale((tag) =>
+    once(
+      (timeZone: string) =>
+        new Intl.DateTimeFormat(tag, { ...options, timeZone }),
+    ),
+  );
+  return (date: Date | string, timeZone: string) =>
+    formats()(timeZone).format(new Date(date));
+};
+const mediumDate = dateIn({ dateStyle: "medium" });
+const shortDate = dateIn({ day: "numeric", month: "short" });
+const weekday = dateIn({ day: "numeric", month: "short", weekday: "short" });
+const time = dateIn({ timeStyle: "short" });
 
-const pickupDay = (timeZone: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone,
-    weekday: "short",
-  });
-const pickupTime = (timeZone: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone });
+export const formatDateTime = (date: Date | string) =>
+  `${mediumDate(date, SHOP_TIME_ZONE)}, ${time(date, SHOP_TIME_ZONE)}`;
 export const formatPickup = (at: Date | string, timeZone: string) =>
-  `${pickupDay(timeZone).format(new Date(at))}, ${pickupTime(timeZone).format(new Date(at))}`;
+  `${weekday(at, timeZone)}, ${time(at, timeZone)}`;
+export const formatDate = (date: Date | string) => mediumDate(date, "UTC");
+export const formatDay = (date: Date | string) => shortDate(date, "UTC");
+export const formatShopDay = (date: Date | string) =>
+  shortDate(date, SHOP_TIME_ZONE);
 
 const shopInput = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "short",
@@ -118,10 +151,10 @@ export const fromShopInput = (local: string) => {
   return new Date(wall - offsetAt(wall - offsetAt(wall)));
 };
 
-const relative = new Intl.RelativeTimeFormat("en", {
-  numeric: "auto",
-  style: "short",
-});
+const relative = perLocale(
+  (tag) =>
+    new Intl.RelativeTimeFormat(tag, { numeric: "auto", style: "short" }),
+);
 const UNITS = [
   ["year", 31_536_000],
   ["month", 2_592_000],
@@ -135,55 +168,43 @@ export const formatAgo = (date: Date | string) => {
     "minute",
     60,
   ];
-  return relative.format(Math.round(seconds / size), unit);
+  return relative().format(Math.round(seconds / size), unit);
 };
 
-const mediumDate = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
-export const formatDate = (value: Date | string) =>
-  mediumDate.format(new Date(value));
-const shortDate = new Intl.DateTimeFormat("en-US", {
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
-export const formatDay = (value: Date | string) =>
-  shortDate.format(new Date(value));
-
-const shopDay = new Intl.DateTimeFormat("en-US", {
-  day: "numeric",
-  month: "short",
-  timeZone: SHOP_TIME_ZONE,
-});
-export const formatShopDay = (value: Date | string) =>
-  shopDay.format(new Date(value));
-
-const count = new Intl.NumberFormat("en-US");
-const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const count = perLocale((tag) => new Intl.NumberFormat(tag));
+const change = perLocale(
+  (tag) =>
+    new Intl.NumberFormat(tag, {
+      maximumFractionDigits: 0,
+      signDisplay: "exceptZero",
+      style: "percent",
+    }),
+);
 export const changeOf = (current: number, previous: number) => {
   if (!previous) {
     return {};
   }
+  const hint = change().format((current - previous) / previous);
   if (current === previous) {
-    return { hint: "0 %" };
+    return { hint };
   }
-  const change = `${percent.format((Math.abs(current - previous) / previous) * 100)} %`;
-  return current < previous
-    ? { hint: `−${change}`, tone: "destructive" as const }
-    : { hint: `+${change}`, tone: "success" as const };
+  return {
+    hint,
+    tone: current < previous ? ("destructive" as const) : ("success" as const),
+  };
 };
 export type Counted = number | ProductModel.counted;
 export const formatCount = (n: Counted) =>
   typeof n === "number"
-    ? count.format(n)
-    : `${count.format(n.count)}${n.more ? "+" : ""}`;
+    ? count().format(n)
+    : `${count().format(n.count)}${n.more ? "+" : ""}`;
 
 export const formatUsed = (used: number) =>
   formatCount({ count: used, more: used >= SKIP_MAX });
 
-const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
+const amount = perLocale(
+  (tag) => new Intl.NumberFormat(tag, { maximumFractionDigits: 3 }),
+);
 type Dimension = keyof typeof STOCK_UNITS;
 
 export const unitsOf = (dimension: Dimension) =>
@@ -194,8 +215,8 @@ export const formatStock = (quantity: number, dimension: Dimension) => {
   const [unit, ratio] = units.findLast(([, r]) => quantity >= r) ??
     units[0] ?? ["", 1];
   return dimension === "COUNT" || quantity === 0
-    ? count.format(quantity)
-    : `${amount.format(quantity / ratio)} ${unit}`;
+    ? count().format(quantity)
+    : `${amount().format(quantity / ratio)} ${unit}`;
 };
 
 export const stockAlert = ({
@@ -212,12 +233,14 @@ export const stockAlert = ({
   if (blocked) {
     return {
       blocked,
-      note: `a variant needs ${formatStock(needed, dimension)}`,
+      note: m.common_stock_needed({ quantity: formatStock(needed, dimension) }),
     };
   }
   return {
     blocked,
-    note: lowStockAt ? `alert at ${formatStock(lowStockAt, dimension)}` : "",
+    note: lowStockAt
+      ? m.common_stock_alert({ quantity: formatStock(lowStockAt, dimension) })
+      : "",
   };
 };
 
@@ -230,7 +253,7 @@ export const formatTotalStock = (
     return formatStock(total, dimension);
   }
   if (!stocks) {
-    return "Not tracked";
+    return m.common_not_tracked();
   }
-  return `${count.format(stocks)} ${stocks === 1 ? "stock" : "stocks"}`;
+  return m.common_stocks({ count: stocks, shown: formatCount(stocks) });
 };
