@@ -13,6 +13,7 @@ import { withFieldGroup } from "@rechop/ui/components/form";
 import type { ReactNode } from "react";
 
 import { AiFilled } from "../../../../components/chat";
+import { typedName } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import { useLocales } from "../../../../lib/locales";
 
@@ -79,7 +80,7 @@ export const DetailsCard = withFieldGroup({
                         onText(
                           language.code,
                           "name",
-                          event.target.value.toLowerCase(),
+                          typedName(event.target.value),
                         )
                       }
                       placeholder={placeholder(language.code, "name")}

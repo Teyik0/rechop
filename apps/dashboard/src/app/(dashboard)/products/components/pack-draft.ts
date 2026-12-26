@@ -3,7 +3,7 @@ import type { languageCode } from "@rechop/server/modules/locales/model";
 import { resolveText } from "@rechop/server/modules/locales/resolve";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { variantSku } from "@rechop/server/modules/products/model";
-import { nameLowerPatternWithNumber } from "@rechop/server/modules/shared";
+import { catalogName } from "@rechop/server/modules/shared";
 import { standardSchema } from "@rechop/ui/lib/schema";
 
 import { formatList } from "../../../../lib/format";
@@ -349,7 +349,7 @@ export const createdVariants = (
 
 export type FieldErrors = Record<string, { message: string }>;
 
-const variantName = standardSchema(nameLowerPatternWithNumber)["~standard"];
+const variantName = standardSchema(catalogName)["~standard"];
 const skuRule = standardSchema(variantSku)["~standard"];
 
 const firstIssue = (

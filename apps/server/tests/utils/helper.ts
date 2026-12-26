@@ -941,6 +941,7 @@ export const createTestCategory = async ({
     await tx.insert(categoryTable).values({
       id: categoryId,
       imageId,
+      position: 0,
       createdAt: date,
       updatedAt: date,
     });
@@ -2110,6 +2111,7 @@ export const openPayments = async (
 
 type Lockable =
   | typeof apikeyTable
+  | typeof categoryTable
   | typeof discountTable
   | typeof inventoryTable
   | typeof locationTable

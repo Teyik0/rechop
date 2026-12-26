@@ -58,9 +58,9 @@ export const nameTaken = (
   textTaken(
     tx,
     productTranslationTable,
-    productTranslationTable.name,
+    productTranslationTable.slug,
     localeEntries(translations).map(
-      ([code, { name }]) => [code, name] as const,
+      ([code, { name }]) => [code, slugOf(name)] as const,
     ),
   );
 

@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "707ffd63-ada7-44ee-aa8f-1204311c978d",
+  "prevIds": [
+    "1904b593-07d6-4ca7-8581-045d516239a0"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ProductTranslation",
+        "searchVector"
+      ],
+      "writes": [
+        "s|col|public.ProductTranslation.searchVector",
+        "n|col|public.ProductTranslation.searchVector",
+        "e|col|public.ProductTranslation.searchVector"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public"
+      ],
+      "sqlHash": "4d53d2fa098be1e7"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductTranslation",
+        "ProductTranslation_locale_search_idx"
+      ],
+      "writes": [
+        "s|idx|public.ProductTranslation_locale_search_idx",
+        "n|idx|public.ProductTranslation_locale_search_idx",
+        "e|idx|public.ProductTranslation_locale_search_idx",
+        "n|rel|public.ProductTranslation_locale_search_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public",
+        "n|col|public.ProductTranslation.locale",
+        "n|col|public.ProductTranslation.searchVector"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"ProductTranslation\",\"searchVector\"]",
+      "set": {
+        "generated": {
+          "as": "to_tsvector(\"ProductTranslation\".\"c_searchConfig\", translate(\"ProductTranslation\".\"name\", '-.', '  '))",
+          "type": "stored"
+        }
+      }
+    }
+  ]
+}

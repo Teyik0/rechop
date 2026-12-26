@@ -267,7 +267,8 @@ describe.concurrent("category POST", () => {
   test.each([
     ["an uppercase letter", "Hello"],
     ["a symbol", "hello world!"],
-    ["a digit", "hello 5"],
+    ["a curly apostrophe", "crème d’épices"],
+    ["a word that starts with a mark", "épices 'maison"],
     ["an uppercase letter of another script", "Специи"],
     ["only combining marks", "\u034F\u034F\u034F"],
   ])("should reject a name with %s", async (_, name) => {
@@ -283,6 +284,7 @@ describe.concurrent("category POST", () => {
     ["специи", "размер", "100 грамм"],
     ["香辛料", "内容量", "100 グラム"],
     ["توابل", "حجم", "١٠٠ غرام"],
+    ["plats de l'inde", "taille no. 2", "1l"],
   ])(
     "should accept %s, its attribute and value in any script",
     async (name, attributeName, value) => {

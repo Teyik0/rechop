@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { api } from "@rechop/server/api";
 import { chatAgent } from "@rechop/server/modules/mcp";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
+import { NAME_ERROR } from "@rechop/server/modules/shared";
 import type { User } from "@rechop/server/plugins/auth.plugin";
 import { convertSchemaToJsonSchema } from "@tanstack/ai";
 
@@ -162,10 +163,9 @@ describe.concurrent("tool schemas", () => {
     expect(name).not.toHaveProperty("pattern");
     expect(name).toMatchObject({
       type: "string",
-      minLength: 3,
+      minLength: 2,
       maxLength: 100,
-      description:
-        "Use 3 to 100 lowercase letters, with single spaces between words.",
+      description: NAME_ERROR,
     });
   });
 });

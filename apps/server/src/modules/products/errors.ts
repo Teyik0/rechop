@@ -51,7 +51,8 @@ export class ProductNameTaken extends HTTPError.id(
     "23505:ProductTranslation_organizationId_locale_name_key",
     "23505:ProductTranslation_organizationId_locale_slug_key",
   ];
-  override readonly detail = "A product with this name already exists";
+  override readonly detail =
+    "Another product already has this name, or one that gives the same web address: spaces, apostrophes, dots and hyphens all count as one hyphen in it";
 }
 
 export class VariantSkuTaken extends HTTPError.id(

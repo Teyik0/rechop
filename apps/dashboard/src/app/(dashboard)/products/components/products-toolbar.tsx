@@ -16,6 +16,7 @@ import {
 } from "@rechop/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
 import { ChevronDownIcon, PlusIcon, StoreIcon } from "lucide-react";
+import { useState } from "react";
 
 import {
   ActiveFilters,
@@ -24,6 +25,8 @@ import {
   Shortcut,
 } from "../../../../components/filters";
 import { formatCount, label } from "../../../../lib/format";
+import type { ListedCategory } from "./category-order";
+import { CategoryOrderDialog } from "./category-order";
 import type { ProductsQuery } from "./products-query";
 import { useProductsQuery } from "./products-query";
 
@@ -77,13 +80,14 @@ export function ProductsToolbar({
   store,
   stores,
 }: {
-  categories: { id: string; name: string }[];
+  categories: ListedCategory[];
   facets: ProductModel.facets | undefined;
   stalled: boolean;
   store?: { id: string; name: string };
   stores: { id: string; name: string }[];
 }) {
   const [query, update] = useProductsQuery();
+  const [ordering, setOrdering] = useState(false);
   const assorted = store && query.assortment;
   const alerts = [
     ["low", "low on stock", "text-warning"],
@@ -141,7 +145,7 @@ export function ProductsToolbar({
             <DropdownMenuTrigger
               render={
                 <Button
-                  aria-label="More ways to create"
+                  aria-label="More product actions"
                   className="border-primary-foreground/25 rounded-l-none border-l"
                   size="icon"
                 />
@@ -159,8 +163,24 @@ export function ProductsToolbar({
                   Several variants sold together
                 </span>
               </DropdownMenuItem>
+              {categories.length > 1 ? (
+                <DropdownMenuItem
+                  className="grid gap-0.5"
+                  onClick={() => setOrdering(true)}
+                >
+                  <span className="font-medium">Reorder Categories</span>
+                  <span className="text-muted-foreground text-xs">
+                    The order customers see them in
+                  </span>
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
+          <CategoryOrderDialog
+            categories={categories}
+            onClose={() => setOrdering(false)}
+            open={ordering}
+          />
         </div>
       </div>
 

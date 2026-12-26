@@ -49,6 +49,7 @@ import {
   formatPercent,
   formatPrice,
   label,
+  typedName,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import type { PriceList } from "../../../../lib/prices";
@@ -857,11 +858,7 @@ function VariantFields({
           name={fieldOf(`name.${shown}`)}
           onChange={(e) =>
             onChange({
-              names: withText(
-                variant.names,
-                shown,
-                e.target.value.toLowerCase(),
-              ),
+              names: withText(variant.names, shown, typedName(e.target.value)),
             })
           }
           placeholder={

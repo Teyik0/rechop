@@ -533,6 +533,7 @@ async function seedCategories(tx: Tx) {
   const categories = CATALOG.map((entry, i) => ({
     id: nextId(),
     imageId: nextId(),
+    position: i,
     entry,
     image: {
       position: 0,

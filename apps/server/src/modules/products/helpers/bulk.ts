@@ -283,7 +283,7 @@ async function nameClashes(tx: Tx, changes: TranslationChange[]) {
       return [
         {
           productId: row.productId,
-          detail: `Product ${twin.productId} in this batch also gets the ${row.locale} name "${row.name}". Give each product its own name.`,
+          detail: `Product ${twin.productId} in this batch gets the same web address as the ${row.locale} name "${row.name}". Give each product its own name.`,
         },
       ];
     }
@@ -299,7 +299,7 @@ async function nameClashes(tx: Tx, changes: TranslationChange[]) {
       ? [
           {
             productId: row.productId,
-            detail: `The ${row.locale} name "${row.name}" is already used by product ${owner.productId}. Choose another name.`,
+            detail: `The ${row.locale} name "${row.name}" gives the web address of product ${owner.productId}. Choose another name.`,
           },
         ]
       : [];

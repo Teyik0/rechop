@@ -50,7 +50,7 @@ import { toast } from "sonner";
 
 import { problemLines } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, label } from "../../../../lib/format";
+import { formatCount, label, typedName } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import { formatPrices, usePriceLists } from "../../../../lib/prices";
 import { packView } from "./pack-draft";
@@ -365,7 +365,7 @@ function QuickEditForm({
                     autoComplete="off"
                     label="Name"
                     onChange={(e) =>
-                      field.handleChange(e.target.value.toLowerCase())
+                      field.handleChange(typedName(e.target.value))
                     }
                     spellCheck={false}
                   />

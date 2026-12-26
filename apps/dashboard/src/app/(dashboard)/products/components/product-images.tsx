@@ -1,5 +1,3 @@
-import type { DragEndEvent, DragOverEvent, DragStartEvent } from "@dnd-kit/dom";
-import { Accessibility } from "@dnd-kit/dom";
 import { arrayMove } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
@@ -29,6 +27,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { hasEdits } from "../../../../lib/locales";
+import { announcing } from "./announcements";
 
 export interface ImageDraft {
   file?: File;
@@ -119,24 +118,7 @@ export function useObjectUrl(file?: File) {
   return file ? url : undefined;
 }
 
-const announcements = Accessibility.configure({
-  announcements: {
-    dragstart: ({ operation: { source } }: DragStartEvent) =>
-      isSortable(source) ? `Picked up image ${source.index + 1}.` : undefined,
-    dragover: ({ operation: { source } }: DragOverEvent) =>
-      isSortable(source)
-        ? `Image moved to position ${source.index + 1}.`
-        : undefined,
-    dragend: ({ canceled, operation: { source } }: DragEndEvent) => {
-      if (!isSortable(source)) {
-        return;
-      }
-      return canceled
-        ? `Reorder cancelled: image back to position ${source.initialIndex + 1}.`
-        : `Image dropped at position ${source.index + 1}${source.index ? "" : ", the cover"}.`;
-    },
-  },
-});
+const announcements = announcing("Image", ", the cover");
 
 export const imagesProblem = (
   images: ImageDraft[],

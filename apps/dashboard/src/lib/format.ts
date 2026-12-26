@@ -67,6 +67,9 @@ const COUNTRY_CODE = /^[A-Z]{2}$/u;
 export const countryName = (code: string) =>
   (COUNTRY_CODE.test(code) ? regions.of(code) : undefined) ?? code;
 
+export const typedName = (text: string) =>
+  text.toLowerCase().replaceAll("’", "'");
+
 export const label = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase();
 

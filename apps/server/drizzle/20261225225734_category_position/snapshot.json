@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1904b593-07d6-4ca7-8581-045d516239a0",
+  "prevIds": [
+    "996bbf13-4e04-4729-aafa-618e6c443560"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Category",
+        "position"
+      ],
+      "writes": [
+        "s|col|public.Category.position",
+        "n|col|public.Category.position",
+        "e|col|public.Category.position"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Category"
+      ],
+      "writes": [
+        "s|ck|public.Category.Category_position_check",
+        "n|ck|public.Category.Category_position_check",
+        "e|ck|public.Category.Category_position_check",
+        "n|con|public.Category.Category_position_check"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
+        "n|sch|public",
+        "n|col|public.Category.position"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Category",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Category",
+        "name": "Category_position_check",
+        "value": "\"position\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -28,13 +28,15 @@ import {
   surcharges,
 } from "../price-lists/model";
 import {
+  catalogName,
   imageFile,
   imageLink,
   imageResult,
   inSequence,
   MAX_ATTRIBUTES,
   MAX_FILTER_VALUES,
-  nameLowerPatternWithNumber,
+  NAME_ERROR,
+  nameRule,
   oneSource,
   oneSourceMessage,
   repeated,
@@ -43,7 +45,6 @@ import {
   t,
   take,
   uuid,
-  WORD,
 } from "../shared";
 
 export const MAX_IMAGES_PER_PRODUCT = 50;
@@ -57,11 +58,8 @@ export const INLINE_PICKS = 12;
 const MAX_DESCRIPTION = 5000;
 
 const productName = t.String({
-  pattern: `^(?!new$)${WORD}(?: ${WORD})*$`,
-  minLength: 3,
-  maxLength: 100,
-  error:
-    "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
+  ...nameRule("(?!new['.-]*$)"),
+  error: `${NAME_ERROR} A product cannot be named new.`,
 });
 
 const productDescription = t.String({
@@ -552,7 +550,7 @@ const bundleContents = t.Refine(
 const bundleVariantFields = {
   prices,
   sku: t.Optional(variantSku),
-  names: textTranslations(nameLowerPatternWithNumber),
+  names: textTranslations(catalogName),
   slots: t.Array(t.ObjectClosed(slotFields), {
     minItems: 1,
     maxItems: MAX_BUNDLE_SLOTS,
@@ -569,7 +567,7 @@ export type bundleVariantCreate = UnwrapSchema<typeof bundleVariantCreate>;
 const bundleVariantEdit = t.Edit({
   prices: t.Optional(priceEdits),
   sku: t.Optional(variantSku),
-  names: t.Optional(textEdits(nameLowerPatternWithNumber)),
+  names: t.Optional(textEdits(catalogName)),
   slots: t.Optional(bundleContents),
   images: t.Optional(variantImageEdits),
 });
@@ -731,7 +729,7 @@ const bulkVariants = t.IdOperations(
     update: t.OptionalArray(
       t.ObjectClosed({
         id: uuid,
-        names: textEdits(nameLowerPatternWithNumber),
+        names: textEdits(catalogName),
       }),
       MAX_OPERATIONS,
     ),

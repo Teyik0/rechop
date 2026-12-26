@@ -185,7 +185,7 @@ describe.concurrent("Packs", () => {
     const [badName, badPrice] = await Promise.all([
       api.products.post({
         kind: "BUNDLE",
-        translations: translated("pack 42"),
+        translations: translated("Pack 42"),
         status: "DRAFT",
         images: [{ position: 0, file: file(cumin) }],
         variants: [duo(item, item)],
@@ -207,7 +207,7 @@ describe.concurrent("Packs", () => {
       type: "validation",
       property: "/translations/0/name",
       detail:
-        "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
+        "Use 2 to 100 lowercase letters, digits, hyphens, dots and straight apostrophes ('), with single spaces between words. Each word starts with a letter or a digit. A product cannot be named new.",
     });
     expect(badPrice.error?.status).toBe(422);
     expect(badPrice.error?.value).toMatchObject({
