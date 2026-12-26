@@ -4,7 +4,7 @@ import { langFromPath, parse } from "yuku-parser";
 
 const root = `${import.meta.dir}/..`;
 const sourceFiles = ["*.ts", "*.tsx"];
-const generatedFile = "sst-env.d.ts";
+const generatedFiles = ["sst-env.d.ts", "routeTree.gen.ts", "rechop.d.ts"];
 const toolDirective = /^\s*(?:biome-ignore|@ts-expect-error|\/ <reference)/u;
 const diffHunk = /^@@ .* \+(?<start>\d+)(?:,(?<count>\d+))? @@/u;
 
@@ -51,7 +51,7 @@ async function addedLinesByFile(base: string) {
       }),
   );
   return [...addedLinesInDiff(diff), ...created].filter(
-    ([path]) => !path.endsWith(generatedFile),
+    ([path]) => !generatedFiles.some((generated) => path.endsWith(generated)),
   );
 }
 

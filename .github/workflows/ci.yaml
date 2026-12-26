@@ -27,6 +27,7 @@ jobs:
             node_modules
             apps/*/node_modules
             packages/*/node_modules
+            examples/*/node_modules
             ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
@@ -71,6 +72,7 @@ jobs:
             node_modules
             apps/*/node_modules
             packages/*/node_modules
+            examples/*/node_modules
             ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
@@ -129,6 +131,7 @@ jobs:
             node_modules
             apps/*/node_modules
             packages/*/node_modules
+            examples/*/node_modules
             ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
@@ -187,6 +190,7 @@ jobs:
             node_modules
             apps/*/node_modules
             packages/*/node_modules
+            examples/*/node_modules
             ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
           restore-keys: |
@@ -200,6 +204,116 @@ jobs:
         env:
           API_URL: http://localhost:3001
         run: bun run build
+
+  # The template as an agent copies it: outside the repo, with its own install, against this branch's server.
+  template:
+    name: Storefront template
+    runs-on: ubuntu-latest
+    environment: Preview # the test Stripe key and Spice World's permanent test account
+    env:
+      BETTER_AUTH_SECRET: a-secret-used-by-no-real-account
+      BETTER_AUTH_URL: http://localhost:3000
+      DASHBOARD_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      GOOGLE_CLIENT_ID: dummy
+      GOOGLE_CLIENT_SECRET: dummy
+      RESEND_API_KEY: re_dummy
+      STRIPE_CONNECT_WEBHOOK_SECRET: whsec_dummy
+      UPLOADTHING_TOKEN: dummy
+      SHOP: ${{ github.workspace }}/../shop
+    steps:
+      - name: Start Postgres
+        run: >-
+          docker run --detach --name postgres --network host --env POSTGRES_PASSWORD=postgres
+          postgres:18-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            examples/*/node_modules
+            ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - run: bun install --frozen-lockfile
+
+      - name: Prepare the database
+        working-directory: apps/server
+        env:
+          ACCOUNT: ${{ vars.STRIPE_PREVIEW_ACCOUNT }}
+        run: |
+          test -n "$ACCOUNT" || { echo "::error::STRIPE_PREVIEW_ACCOUNT is missing in the Preview environment"; exit 1; }
+          timeout 60 sh -c 'until docker exec postgres pg_isready -h localhost -U postgres; do sleep 1; done'
+          bun run db:migrate
+          bun load/seed.data.ts 100 --offline
+          docker exec -i postgres psql -U postgres --set=ON_ERROR_STOP=1 --set=account="$ACCOUNT" <<'SQL'
+          update "PaymentAccount" set "stripeAccountId" = :'account'
+          where "organizationId" = (select "organizationId" from "Store" where "handle" = 'spice-world') and "replacedAt" is null;
+          SQL
+
+      - name: Start the API
+        working-directory: apps/server
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          nohup bun run --bun src/index.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          timeout 60 sh -c 'until curl -sf http://localhost:3001/openapi/public > /dev/null; do sleep 1; done'
+
+      - name: Copy the template out of the repo
+        run: |
+          mkdir "$SHOP"
+          git archive HEAD:examples/storefront | tar -x -C "$SHOP"
+          store=$(docker exec postgres psql -U postgres -Atc "select id from \"Store\" where handle = 'spice-world'")
+          printf 'VITE_RECHOP_STORE_ID=%s\nVITE_RECHOP_API_URL=http://localhost:3001\n' "$store" > "$SHOP/.env.local"
+
+      - name: Install it alone
+        working-directory: ${{ env.SHOP }}
+        run: bun install
+
+      - name: Check its API types match this branch's server
+        working-directory: ${{ env.SHOP }}
+        run: |
+          bunx openapi-typescript http://localhost:3001/openapi/public --output "$RUNNER_TEMP/rechop.d.ts"
+          diff -u src/lib/rechop.d.ts "$RUNNER_TEMP/rechop.d.ts" ||
+            { echo "::error::Run bun run types:api in examples/storefront: the public API changed"; exit 1; }
+
+      - name: Type check and build it
+        working-directory: ${{ env.SHOP }}
+        run: |
+          bun run check
+          bun run build
+
+      - name: Buy from it up to Stripe
+        run: |
+          (cd "$SHOP" && nohup bunx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/shop.log" 2>&1 &)
+          timeout 60 sh -c 'until curl -sf http://localhost:4173/fr > /dev/null; do sleep 1; done'
+          bunx playwright-core install --with-deps --only-shell chromium
+          bun scripts/storefront-purchase.ts
+          docker exec postgres psql -U postgres -Atc "select number, status, \"stripeSessionId\" is not null from \"Order\" where \"buyerEmail\" = 'delivered@resend.dev'" | tee "$RUNNER_TEMP/orders"
+          grep -q '|PENDING|t$' "$RUNNER_TEMP/orders"
+
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          tail -n 100 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/shop.log" || true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: purchase-failed
+          path: purchase-failed.png
+          if-no-files-found: ignore
 
   # A GitHub runner is a real machine with systemd: the server is set up and deployed to as in production.
   server:

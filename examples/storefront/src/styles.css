@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #faf9f7;
+  --color-card: #ffffff;
+  --color-ink: #1c1a17;
+  --color-mute: #6b665f;
+  --color-line: #e4e0da;
+  --color-brand: #2f5d46;
+  --color-brand-ink: #ffffff;
+  --color-danger: #b3261e;
+  --color-ok: #2f5d46;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: ui-serif, Georgia, "Times New Roman", serif;
+  --radius-box: 0.5rem;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+@utility button {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  font-weight: 600;
+  color: var(--color-brand-ink);
+  cursor: pointer;
+  background: var(--color-brand);
+  border-radius: var(--radius-box);
+}
+
+@utility button-ghost {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-box);
+}
+
+@utility field {
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-box);
+
+  &[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+}
+
+@utility link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

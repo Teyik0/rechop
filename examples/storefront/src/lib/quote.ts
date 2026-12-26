@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useCart } from "./cart";
+import type { Country, Problem, Quote } from "./rechop";
+import { rechop, STORE_ID } from "./rechop";
+import { useShop } from "./shop";
+
+export type Delivery =
+  | { country?: Country; delivery?: "HOME" }
+  | { delivery: "PICKUP"; locationId: string };
+
+export const useQuote = (delivery: Delivery = {}) => {
+  const cart = useCart();
+  const { locale } = useShop();
+  const [quote, setQuote] = useState<Quote>();
+  const [problem, setProblem] = useState<Problem>();
+  const [pending, setPending] = useState(true);
+  const latest = useRef(0);
+  const asked = JSON.stringify(delivery);
+
+  const price = useCallback(async () => {
+    latest.current += 1;
+    const call = latest.current;
+    if (!cart.items.length) {
+      setQuote(undefined);
+      setProblem(undefined);
+      setPending(false);
+      return;
+    }
+    setPending(true);
+    const { data, error } = await rechop.POST("/stores/{storeId}/cart/quote", {
+      params: {
+        path: { storeId: STORE_ID },
+        query: { locale, ...(JSON.parse(asked) as Delivery) },
+      },
+      body: cart,
+    });
+    if (call !== latest.current) {
+      return;
+    }
+    setPending(false);
+    setProblem(error);
+    setQuote(data);
+    return data;
+  }, [asked, cart, locale]);
+
+  useEffect(() => {
+    price();
+  }, [price]);
+
+  return { cart, pending, price, problem, quote };
+};

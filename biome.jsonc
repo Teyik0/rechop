@@ -8,12 +8,21 @@
     "./lint/request-schemas.grit",
     "./lint/project-type-builder.grit",
   ],
+  "files": {
+    "includes": [
+      "!**/routeTree.gen.ts",
+      "!examples/storefront/src/lib/rechop.d.ts",
+    ],
+  },
   "formatter": {
     "enabled": false,
   },
   "json": {
     "formatter": {
       "enabled": false,
+    },
+    "parser": {
+      "allowTrailingCommas": true,
     },
   },
   "javascript": {
@@ -56,6 +65,14 @@
     },
   },
   "overrides": [
+    {
+      "includes": ["examples/**"],
+      "linter": {
+        "rules": {
+          "performance": { "noJsxPropsBind": "off" },
+        },
+      },
+    },
     {
       "includes": ["**/*.tear.ts"],
       "linter": {
