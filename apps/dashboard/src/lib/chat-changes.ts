@@ -26,6 +26,7 @@ export interface Shown {
 export interface Change {
   after?: Shown;
   before?: Shown;
+  cleared?: true;
   path: string[];
   removed?: true;
 }
@@ -42,6 +43,7 @@ export interface Known {
 
 interface Scope {
   currency?: Currency;
+  currencyNow?: Currency;
   dimension?: Dimension;
   known: Known;
   now?: Fields;
@@ -344,12 +346,17 @@ const textOf = (key: string, value: unknown, scope: Scope): string => {
   return itemText(key, value, scope);
 };
 
-const shownAs = (key: string, value: unknown, scope: Scope): Shown => {
+const shownAs = (
+  key: string,
+  value: unknown,
+  scope: Scope,
+  online = false,
+): Shown => {
   const text = words(value);
   if (PHOTO_REF.test(text)) {
     return { photo: scope.known.photo(text), text: text.replace(":", " ") };
   }
-  if (key === "url" && text) {
+  if (key === "url" && text && online) {
     return { photo: text, text: "" };
   }
   if (key === "imageId" && text) {
@@ -376,12 +383,24 @@ const same = (a?: Shown, b?: Shown) =>
 
 const leaf = (key: string, value: unknown, scope: Scope): Change[] => {
   const before = scope.now
-    ? shownAs(key, nowOf(key, scope.now), scope)
+    ? shownAs(
+        key,
+        nowOf(key, scope.now),
+        { ...scope, currency: scope.currencyNow ?? scope.currency },
+        true,
+      )
     : undefined;
   const after = shownAs(key, value, scope);
   return same(before, after)
     ? []
-    : [{ after, before, path: [...scope.path, labelOf(key)] }];
+    : [
+        {
+          after,
+          before,
+          cleared: before && value === null ? true : undefined,
+          path: [...scope.path, labelOf(key)],
+        },
+      ];
 };
 
 const textNow = (locale: string, field: string, now?: Fields) => {

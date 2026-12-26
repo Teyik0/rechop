@@ -158,7 +158,7 @@ export function Composer({
       </InputGroup>
       <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
         {mode === "auto"
-          ? "Applies changes without asking, except deletions and discounts. "
+          ? "Applies changes, but asks before deletions, discounts and other sensitive ones. "
           : ""}
         {stored
           ? "Stored on this device only."

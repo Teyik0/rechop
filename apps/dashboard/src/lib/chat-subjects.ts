@@ -1,3 +1,4 @@
+import { omittedRule } from "@rechop/server/modules/discounts/model";
 import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
 import { PHOTO_REF } from "@rechop/server/modules/mcp/constants";
 
@@ -9,10 +10,11 @@ import {
   isCurrency,
   isDimension,
   isFields,
+  labelOf,
   nameOfItem,
   parsedDeep,
 } from "./chat-changes";
-import { formatCount, formatStock } from "./format";
+import { formatCount, formatDate, formatStock } from "./format";
 import type { useLocales } from "./locales";
 import { languageName } from "./locales";
 import type { PriceList } from "./prices";
@@ -47,7 +49,9 @@ const words = (value: unknown) => (typeof value === "string" ? value : "");
 const texts = (value: unknown) => (isFields(value) ? value : {});
 
 const photoAt = (photos: string[], url: string) =>
-  PHOTO_REF.test(url) ? photos[Number(url.slice("photo:".length)) - 1] : url;
+  PHOTO_REF.test(url)
+    ? photos[Number(url.slice("photo:".length)) - 1]
+    : undefined;
 
 const inLocale = (locale: string) => (value: unknown) => {
   const given = texts(value);
@@ -255,6 +259,16 @@ const discount = async (args: Fields, { locale }: Shop): Promise<Subject> => {
   };
 };
 
+const discountRule = async (args: Fields, shop: Shop): Promise<Subject> => ({
+  ...(await discount(args, shop)),
+  args: {
+    percent: null,
+    targets: [],
+    ...omittedRule,
+    ...without(args, "id"),
+  },
+});
+
 const addedCodes = async (args: Fields, shop: Shop): Promise<Subject> => ({
   ...(await discount(args, shop)),
   now: undefined,
@@ -264,6 +278,18 @@ const store = async (args: Fields): Promise<Subject> => {
   const { data } = await api.stores({ storeId: words(args.storeId) }).get();
   return {
     args: without(args, "storeId"),
+    changes:
+      isFields(args.prices) && Object.keys(args.prices).length === 0
+        ? [
+            {
+              after: {
+                text: "Its own, all empty: it sells nothing until its products are priced",
+              },
+              cleared: true,
+              path: ["Prices"],
+            },
+          ]
+        : [],
     now: data ? { ...data } : undefined,
     title: data?.name,
   };
@@ -273,9 +299,18 @@ const location = async (args: Fields): Promise<Subject> => {
   const { data } = await api
     .locations({ locationId: words(args.locationId) })
     .get();
+  const now = data ? withIsoDays({ ...data }) : undefined;
   return {
     args: without(args, "locationId"),
-    now: data ? withIsoDays({ ...data }) : undefined,
+    changes:
+      args.hours === null
+        ? (now?.exceptions ?? []).map(({ label, startsOn }) => ({
+            before: { text: label || formatDate(startsOn) },
+            path: [labelOf("exceptions")],
+            removed: true as const,
+          }))
+        : [],
+    now,
     title: data?.name,
   };
 };
@@ -324,7 +359,7 @@ const READERS: Record<string, (args: Fields, shop: Shop) => Promise<Subject>> =
     transfer_stock: transfer,
     update_category: category,
     update_collection: collection,
-    update_discount: discount,
+    update_discount: discountRule,
     update_inventory: inventory,
     update_language: language,
     update_location: location,
@@ -429,12 +464,13 @@ const shownFor = async (
   for (const [key, name] of found.flat()) {
     names.set(key, name);
   }
-  const sold = now?.currency ?? args.currency;
+  const sold = args.currency ?? now?.currency;
   return {
     changes: [
       ...changes,
       ...fieldsChanges(args, {
         currency: isCurrency(sold) ? sold : undefined,
+        currencyNow: isCurrency(now?.currency) ? now.currency : undefined,
         dimension: isDimension(now?.dimension) ? now.dimension : undefined,
         known: {
           currencyOf: (storeId) =>

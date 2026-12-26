@@ -89,6 +89,7 @@ const editsOf = (schema: Node, path: string[] = []): Edit[] => [
 const REPLACED_WITHOUT_LOSS =
   /^(?:products|hours\.week\.\w+|exceptions\.update\.\[\]\.ranges)$/u;
 const IN_A_CREATION = /(?:^|\.)create(?:\.|$)/u;
+const REPLACED_PHOTO = /(?:^|\.)url$/u;
 const OPERATION = /(?:^|\.)(?:create|update|add|release)$/u;
 const REMOVAL = /(?:^|\.)(?:delete|remove)$/u;
 
@@ -143,6 +144,7 @@ const mustAsk = ({ path, schema }: Edit) =>
   REMOVAL.test(path) ||
   (!IN_A_CREATION.test(path) &&
     (schema.type === "null" ||
+      REPLACED_PHOTO.test(path) ||
       (schema.type === "array" &&
         !OPERATION.test(path) &&
         !REPLACED_WITHOUT_LOSS.test(path))));
@@ -202,7 +204,10 @@ describe.concurrent("what auto-approve never does alone", () => {
         "update_product variants.update.[].prices.delete",
         "update_product variants.update.[].slots",
         "update_products products.[].collections.remove",
+        "update_category url",
+        "update_product images.update.[].url",
         "update_store gallery.delete",
+        "update_store gallery.update.[].url",
         "update_store locations",
       ]),
     );
@@ -250,6 +255,18 @@ describe.concurrent("what auto-approve never does alone", () => {
     expect(asksAnyway("update_product", second)).toBe(true);
     expect(asksAnyway("update_product", { variants: "null" })).toBe(true);
     expect(asksAnyway("update_product", JSON.stringify(first))).toBe(true);
+  });
+
+  test("an address that receives the orders or the replies of customers asks", () => {
+    for (const [name, field] of [
+      ["update_location", "alertEmail"],
+      ["update_store", "contactEmail"],
+    ] as const) {
+      expect(
+        nodes(chatTools.find((tool) => tool.name === name)?.schema)[0],
+      ).toMatchObject({ properties: { [field]: expect.anything() } });
+      expect(asksAnyway(name, { [field]: "shop@example.com" })).toBe(true);
+    }
   });
 
   test("a change of what a store sells or at which prices asks", () => {

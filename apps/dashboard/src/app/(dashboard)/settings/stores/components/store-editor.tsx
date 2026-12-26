@@ -30,18 +30,11 @@ import {
   focusFirstError,
   submitOnce,
   useAppForm,
-  useSelector,
 } from "@rechop/ui/components/form";
 import { useQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { PlusIcon } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useTransition,
-} from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../../components/chat";
@@ -267,17 +260,6 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
     toast.success("Store saved.");
     await refresh();
   };
-
-  const untouched = useSelector(
-    form.store,
-    ({ isDefaultValue }) => isDefaultValue,
-  );
-  useEffect(() => {
-    if (untouched && saved && loaded && loaded.version > saved.version) {
-      setSaved(loaded);
-      form.reset(fieldsOf(loaded, liveCodes.split(",") as languageCode[]));
-    }
-  }, [form, liveCodes, loaded, saved, untouched]);
 
   const toForm = useCallback(
     (fields: Partial<StoreForm>, photoOf: PhotoOf) => ({

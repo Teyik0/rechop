@@ -1,3 +1,4 @@
+import { asksAnyway } from "@rechop/server/modules/mcp/approvals";
 import { Button } from "@rechop/ui/components/button";
 import { Skeleton } from "@rechop/ui/components/skeleton";
 import type { useChat } from "@tanstack/ai-react";
@@ -31,16 +32,19 @@ const useSections = (approval: Approval, photos: string[]) => {
   const { locale } = useLocales();
   const priceLists = usePriceLists();
   const stores = useStores();
-  const [sections, setSections] = useState<Section[]>();
-  const read = useEffectEvent(
-    async () =>
-      await readChanges(approval.toolName, approval.originalArgs, {
+  const [sections, setSections] = useState<Section[] | "unreadable">();
+  const read = useEffectEvent(async () => {
+    try {
+      return await readChanges(approval.toolName, approval.originalArgs, {
         locale,
         photos,
         priceLists,
         stores,
-      }),
-  );
+      });
+    } catch {
+      return "unreadable";
+    }
+  });
   useEffect(() => {
     let current = true;
     const show = async () => {
@@ -108,8 +112,17 @@ function ChangeRow({ change }: { change: Change }) {
   );
 }
 
-function Changes({ changes }: { changes: Change[] }) {
-  const [all, setAll] = useState(false);
+const loses = ({ cleared, removed }: Change) => Boolean(cleared || removed);
+
+function Changes({
+  changes: read,
+  risky,
+}: {
+  changes: Change[];
+  risky: boolean;
+}) {
+  const [all, setAll] = useState(risky);
+  const changes = read.toSorted((a, b) => Number(loses(b)) - Number(loses(a)));
   const shown = all ? changes : changes.slice(0, SHOWN_AT_FIRST);
   return (
     <>
@@ -152,9 +165,11 @@ function Subject({ photo, title }: Pick<Section, "photo" | "title">) {
 
 function Sections({
   erases,
+  risky,
   sections,
 }: {
   erases: boolean;
+  risky: boolean;
   sections: Section[] | undefined;
 }) {
   if (!sections) {
@@ -162,16 +177,23 @@ function Sections({
   }
   return (
     <div className="flex max-h-96 flex-col gap-3 overflow-y-auto">
-      {sections.map(({ changes, photo, title }, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the list is read once and never reordered
-        <div className="flex flex-col gap-1.5" key={index}>
-          {title || photo ? <Subject photo={photo} title={title} /> : null}
-          {changes.length > 0 ? <Changes changes={changes} /> : null}
-          {changes.length === 0 && !erases ? (
-            <p className="text-muted-foreground">Already as asked.</p>
-          ) : null}
-        </div>
-      ))}
+      {sections
+        .toSorted(
+          (a, b) =>
+            Number(b.changes.some(loses)) - Number(a.changes.some(loses)),
+        )
+        .map(({ changes, photo, title }, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the list is read once and never reordered
+          <div className="flex flex-col gap-1.5" key={index}>
+            {title || photo ? <Subject photo={photo} title={title} /> : null}
+            {changes.length > 0 ? (
+              <Changes changes={changes} risky={risky} />
+            ) : null}
+            {changes.length === 0 && !erases ? (
+              <p className="text-muted-foreground">Already as asked.</p>
+            ) : null}
+          </div>
+        ))}
     </div>
   );
 }
@@ -254,6 +276,8 @@ function ApprovalRow({
   resuming: boolean;
 }) {
   const erases = ERASES.test(approval.toolName);
+  const sections = useSections(approval, photos);
+  const unreadable = sections === "unreadable";
   return (
     <div className="flex flex-col gap-2 px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
@@ -273,8 +297,18 @@ function ApprovalRow({
           resuming={resuming}
         />
       </div>
-      <Sections erases={erases} sections={useSections(approval, photos)} />
-      <details className="text-muted-foreground">
+      {unreadable ? (
+        <p className="text-destructive">
+          This change could not be read: check its details before you approve.
+        </p>
+      ) : (
+        <Sections
+          erases={erases}
+          risky={asksAnyway(approval.toolName, approval.originalArgs)}
+          sections={sections}
+        />
+      )}
+      <details className="text-muted-foreground" open={unreadable || undefined}>
         <summary className="hover:text-foreground w-fit cursor-pointer">
           Details
         </summary>

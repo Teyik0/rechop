@@ -8,6 +8,8 @@ const LISTS_REPLACED_WHOLE = new Set([
   "stock",
 ]);
 const EMPTYING_A_STORE = ["assortment", "currency", "prices"];
+const RECEIVES_MAIL = ["alertEmail", "contactEmail"];
+const REPLACED_PHOTO = "url";
 const JSON_TEXT = /^\s*(?:[[{]|null\s*$)/u;
 
 export const parsedAsFormField = (value: unknown): unknown => {
@@ -35,12 +37,13 @@ const erases = (value: unknown, updating: boolean): boolean =>
   fieldsOf(value).some(
     ([key, child]) =>
       (REMOVALS.has(key) && namesSomething(child)) ||
-      (updating && LISTS_REPLACED_WHOLE.has(key)) ||
+      (updating && (LISTS_REPLACED_WHOLE.has(key) || key === REPLACED_PHOTO)) ||
       erases(child, updating && key !== "create"),
   );
 
 export const asksAnyway = (toolName: string, args: unknown) =>
   RISKY.test(toolName) ||
+  fieldsOf(args).some(([key]) => RECEIVES_MAIL.includes(key)) ||
   (toolName === "update_store" &&
     fieldsOf(args).some(([key]) => EMPTYING_A_STORE.includes(key))) ||
   erases(args, toolName.startsWith("update_"));

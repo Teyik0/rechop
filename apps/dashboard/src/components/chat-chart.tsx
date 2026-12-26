@@ -148,7 +148,21 @@ export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
   );
 }
 
+const PHOTO_HOST = /\.ufs\.sh$/u;
+
 export const markdownComponents = {
+  img: ({ alt = "", src }: ComponentProps<"img">) =>
+    PHOTO_HOST.test(URL.parse(src ?? "")?.hostname ?? "") ? (
+      <img
+        alt={alt}
+        className="my-1 max-h-48 rounded-lg border"
+        height={192}
+        src={src}
+        width={192}
+      />
+    ) : (
+      alt
+    ),
   table: (props: ComponentProps<"table">) => (
     <div className="my-1 overflow-x-auto rounded-lg border">
       <table className="w-full text-xs tabular-nums" {...props} />
