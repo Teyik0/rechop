@@ -1,0 +1,56 @@
+apps/dashboard/src/app/(dashboard)/settings/legal/components/texts-card.tsx
+  s_1436c42a645c13::t_5b0f30f447e14a 63
+apps/server/tests/orders/taxes.test.ts
+  s_1436c42a645c13::t_17381c1b0f4a98 265-280,282-322,501-506,520-521,523-527,538
+  s_1436c42a645c13::t_95fbbc45bac37a 281
+apps/server/src/modules/orders/constants.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 115,128,151-152
+apps/server/src/modules/products/helpers/bundle-view.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 178-182,204
+apps/server/tests/products/tax-rate.test.ts
+  s_1436c42a645c13::t_17381c1b0f4a98 4,26,155-216
+  s_1436c42a645c13::t_95fbbc45bac37a 217
+  s_1436c42a645c13::t_f023fe92b90c5a 218-219
+apps/server/src/modules/orders/service.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 52,1342-1347,1364
+apps/server/src/modules/legal/templates.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 108,200
+apps/server/tests/seller.test.ts
+  s_1436c42a645c13::t_5d81d99aabd3c6 154-162,173-185
+apps/server/src/modules/legal/model.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 4,188,230,239,254-255
+  s_1436c42a645c13::t_6811de7cb15bb5 256
+apps/server/src/modules/products/helpers/public.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 169
+apps/server/src/modules/products/helpers/components.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 8,125-128,169,171
+apps/server/src/modules/products/model.ts
+  s_1436c42a645c13::t_5b0f30f447e14a 181-185,1037,1121
+apps/dashboard/src/app/(dashboard)/products/components/vat-card.tsx
+  s_1436c42a645c13::t_5d81d99aabd3c6 8-9,37,47,75-87
+  s_1436c42a645c13::t_1f7279450e2eb6 88
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_1436c42a645c13::t_5d81d99aabd3c6 60,633
+apps/server/tests/products/components.test.ts
+  s_1436c42a645c13::t_5d81d99aabd3c6 179-183,247-251
+apps/dashboard/src/app/(dashboard)/products/components/pack-draft.ts
+  s_1436c42a645c13::t_5d81d99aabd3c6 71,199,212,224-256
+AGENTS.md
+  s_1436c42a645c13::t_a0b6d300df826e 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b7793c00f7360db11995e732e7305149c8bea402",
+  "prompts": {},
+  "sessions": {
+    "s_1436c42a645c13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b5313f4-8688-4463-aba4-9fa7d4e548d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
