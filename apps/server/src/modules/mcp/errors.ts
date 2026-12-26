@@ -1,5 +1,7 @@
 import { HTTPError } from "elysia";
 
+import type * as SubscriptionModel from "../subscriptions/model";
+
 export class ChatTooLong extends HTTPError.id(
   "CHAT_TOO_LONG",
   "Payload Too Large",
@@ -21,13 +23,19 @@ export class ChatLimitReached extends HTTPError.id(
   "Too Many Requests",
 ) {
   readonly resetAt: Date;
+  readonly plan: SubscriptionModel.plan | null;
 
-  constructor(detail: string, resetAt: Date) {
+  constructor(
+    detail: string,
+    resetAt: Date,
+    plan: SubscriptionModel.plan | null,
+  ) {
     super(detail);
     this.resetAt = resetAt;
+    this.plan = plan;
   }
 
   override extension() {
-    return { resetAt: this.resetAt.toISOString() };
+    return { plan: this.plan, resetAt: this.resetAt.toISOString() };
   }
 }

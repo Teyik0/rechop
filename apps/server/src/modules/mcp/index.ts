@@ -162,6 +162,7 @@ const limitChat = async (organizationId: string) => {
     return new ChatLimitReached(
       `Your team has sent its ${team.max} assistant messages for today.${MORE_MESSAGES[plan]}`,
       team.resetAt,
+      plan,
     );
   }
   const everyone = await overLimit("chat:platform");
@@ -170,6 +171,7 @@ const limitChat = async (organizationId: string) => {
     new ChatLimitReached(
       "The assistant has reached its daily limit for all merchants.",
       everyone.resetAt,
+      null,
     )
   );
 };

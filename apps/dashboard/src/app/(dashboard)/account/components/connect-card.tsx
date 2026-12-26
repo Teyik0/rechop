@@ -12,7 +12,7 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
     [
       m.account_connect_any(),
       m.account_connect_any_hint(),
-      m.account_connect_prompt({ url: mcpUrl }),
+      setupPrompt(mcpUrl),
     ],
     ["Claude", m.account_connect_claude_hint(), mcpUrl],
     [
@@ -114,4 +114,17 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
       </p>
     </SettingsCard>
   );
+}
+
+function setupPrompt(mcpUrl: string) {
+  return `Connect yourself to my Rechop store through its MCP server: ${mcpUrl}
+
+1. Add it as a remote HTTP MCP server named "rechop", with the command for the tool you run in:
+   - Claude Code: claude mcp add --transport http rechop ${mcpUrl}
+   - Codex: codex mcp add rechop --url ${mcpUrl}
+   - Any other MCP client: add that URL to its MCP configuration.
+2. Sign in with OAuth (no API key needed, I approve access in my browser):
+   - Codex: run codex mcp login rechop and wait until I have approved it.
+   - Claude Code: tell me to run /mcp, pick "rechop" and choose Authenticate (restart Claude Code first if it is not listed).
+3. Once connected, list the Rechop tools you can use and wait for my instructions.`;
 }

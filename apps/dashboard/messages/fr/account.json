@@ -138,7 +138,6 @@
   "account_connect_copied": "Copié",
   "account_connect_copied_for": "Copié pour {client}.",
   "account_connect_copy_failed": "Copie impossible. Sélectionnez le texte pour le copier.",
-  "account_connect_prompt": "Connecte-toi à ma boutique Rechop via son serveur MCP : {url}\n\n1. Ajoute-le comme serveur MCP HTTP distant nommé « rechop », avec la commande de l’outil dans lequel tu tournes :\n   - Claude Code : claude mcp add --transport http rechop {url}\n   - Codex : codex mcp add rechop --url {url}\n   - Autre client MCP : ajoute cette URL à sa configuration MCP.\n2. Connecte-toi en OAuth (pas de clé d’API, j’autorise l’accès dans mon navigateur) :\n   - Codex : lance codex mcp login rechop et attends que j’aie validé.\n   - Claude Code : dis-moi de lancer /mcp, de choisir « rechop » puis Authenticate (redémarre d’abord Claude Code s’il n’apparaît pas).\n3. Une fois connecté, liste les outils Rechop disponibles et attends mes instructions.",
   "account_apps": "Applications MCP",
   "account_apps_hint": "Les applications qui accèdent à vos données Rechop par MCP. Retirez l’accès à celles que vous ne reconnaissez pas.",
   "account_apps_none": "Aucune application MCP n’a accès.",
@@ -156,5 +155,6 @@
   "account_scope_mcp_write": "Modification",
   "account_scope_offline_access": "Hors connexion",
   "account_scope_openid": "Identification",
-  "account_scope_profile": "Profil"
+  "account_scope_profile": "Profil",
+  "account_passkey_known": "Cet appareil a déjà une clé d’accès de ce compte."
 }

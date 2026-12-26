@@ -40,5 +40,9 @@
   "chat_call_rejected": "· refusé",
   "chat_too_long": "Cette conversation est trop longue pour l’assistant. Commencez-en une nouvelle.",
   "chat_holds_buyers": "Cette conversation contient des données de clients, que l’assistant ne lit plus. Commencez-en une nouvelle.",
-  "chat_limit": "Les messages de l’assistant sont épuisés pour l’instant. Vous pourrez de nouveau écrire le {date}. Ce que votre offre comprend est dans Paramètres > Organisation."
+  "chat_limit_team": "Votre équipe a envoyé ses {count} messages à l’assistant pour aujourd’hui.",
+  "chat_limit_everyone": "L’assistant a atteint sa limite du jour pour tous les marchands.",
+  "chat_limit_more_free": "Pro en donne {pro} par jour et Max {max} : un propriétaire change d’offre dans Paramètres > Organisation.",
+  "chat_limit_more_pro": "Max en donne {max} par jour : un propriétaire change d’offre dans Paramètres > Organisation.",
+  "chat_limit_until": "Vous pourrez de nouveau écrire le {date}."
 }

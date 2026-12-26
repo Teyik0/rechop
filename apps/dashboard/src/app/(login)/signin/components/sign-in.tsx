@@ -10,6 +10,7 @@ import { useState, useTransition } from "react";
 import { useAgentLink, useAgentRequest } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
 import { pageUrl } from "../../../../lib/links";
+import { passkeyFailure } from "../../../../lib/passkey-failure";
 import { finishSignIn } from "../../../../lib/sign-in";
 import { m } from "../../../../paraglide/messages";
 import { getLocale } from "../../../../paraglide/runtime";
@@ -60,7 +61,7 @@ export function OtherMethods({
           startTransition(async () => {
             const { data, error: failure } = await authClient.signIn.passkey();
             if (failure) {
-              setError(failure.message ?? m.auth_passkey_failed());
+              setError(passkeyFailure(failure, m.auth_passkey_failed()));
               return;
             }
             setError(await finishSignIn(router.navigate, data, invitation));

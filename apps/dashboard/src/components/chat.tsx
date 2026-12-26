@@ -1,4 +1,6 @@
 import * as McpModel from "@rechop/server/modules/mcp/model";
+import { PLANS } from "@rechop/server/modules/subscriptions/constants";
+import * as SubscriptionModel from "@rechop/server/modules/subscriptions/model";
 import { Button } from "@rechop/ui/components/button";
 import type { AnyFormApi } from "@rechop/ui/components/form";
 import { useSelector } from "@rechop/ui/components/form";
@@ -86,7 +88,30 @@ const RESTARTS = new Map([
   [413, m.chat_too_long],
   [409, m.chat_holds_buyers],
 ]);
-const limitReached = t.Object({ resetAt: t.String() });
+const limitReached = t.Object({
+  plan: t.Union([SubscriptionModel.plan, t.Null()]),
+  resetAt: t.String(),
+});
+const MORE_MESSAGES = {
+  FREE: () =>
+    m.chat_limit_more_free({
+      max: PLANS.MAX.messages,
+      pro: PLANS.PRO.messages,
+    }),
+  PRO: () => m.chat_limit_more_pro({ max: PLANS.MAX.messages }),
+  MAX: () => "",
+} satisfies Record<SubscriptionModel.plan, () => string>;
+
+const limitText = ({ plan, resetAt }: UnwrapSchema<typeof limitReached>) =>
+  [
+    plan
+      ? m.chat_limit_team({ count: PLANS[plan].messages })
+      : m.chat_limit_everyone(),
+    plan && MORE_MESSAGES[plan](),
+    m.chat_limit_until({ date: formatDateTime(resetAt) }),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 const refusalOf = async (response: Response) => {
   const restart = RESTARTS.get(response.status);
@@ -98,9 +123,7 @@ const refusalOf = async (response: Response) => {
   }
   try {
     const problem: unknown = await response.clone().json();
-    return Value.Check(limitReached, problem)
-      ? m.chat_limit({ date: formatDateTime(problem.resetAt) })
-      : null;
+    return Value.Check(limitReached, problem) ? limitText(problem) : null;
   } catch {
     return null;
   }

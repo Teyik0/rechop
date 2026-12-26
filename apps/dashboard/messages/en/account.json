@@ -138,7 +138,6 @@
   "account_connect_copied": "Copied",
   "account_connect_copied_for": "Copied for {client}.",
   "account_connect_copy_failed": "Couldn’t copy. Select the text to copy it.",
-  "account_connect_prompt": "Connect yourself to my Rechop store through its MCP server: {url}\n\n1. Add it as a remote HTTP MCP server named \"rechop\", with the command for the tool you run in:\n   - Claude Code: claude mcp add --transport http rechop {url}\n   - Codex: codex mcp add rechop --url {url}\n   - Any other MCP client: add that URL to its MCP configuration.\n2. Sign in with OAuth (no API key needed, I approve access in my browser):\n   - Codex: run codex mcp login rechop and wait until I have approved it.\n   - Claude Code: tell me to run /mcp, pick \"rechop\" and choose Authenticate (restart Claude Code first if it is not listed).\n3. Once connected, list the Rechop tools you can use and wait for my instructions.",
   "account_apps": "MCP Apps",
   "account_apps_hint": "Apps that can access your Rechop data through MCP. Revoke any you don’t recognize.",
   "account_apps_none": "No MCP app has access.",
@@ -156,5 +155,6 @@
   "account_scope_mcp_write": "Write data",
   "account_scope_offline_access": "Offline",
   "account_scope_openid": "Sign in",
-  "account_scope_profile": "Profile"
+  "account_scope_profile": "Profile",
+  "account_passkey_known": "This device already holds a passkey of this account."
 }

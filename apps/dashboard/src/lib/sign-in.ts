@@ -3,7 +3,7 @@ import type { Router } from "@teyik0/furin/link";
 import { m } from "../paraglide/messages";
 import { agentRequest, continueToAgent } from "./agent-request";
 import { landingPath } from "./api";
-import { pageUrl } from "./links";
+import { pageUrl, withoutLocale } from "./links";
 
 export const INVITATION_PATH = "/invitation/";
 const API_DOCS_SIGN_IN = "/api/openapi/login?";
@@ -16,8 +16,10 @@ const SIGN_IN_FAILURES = new Map([
 export const signInFailure = (code: string) =>
   (SIGN_IN_FAILURES.get(code) ?? m.auth_sign_in_refused)();
 
-export const invitationIn = (returnTo?: string | null) =>
-  returnTo?.startsWith(INVITATION_PATH) ? returnTo : null;
+export const invitationIn = (returnTo?: string | null) => {
+  const page = withoutLocale(returnTo ?? "");
+  return page.startsWith(INVITATION_PATH) ? page : null;
+};
 
 const askedPage = () =>
   new URLSearchParams(window.location.search).get("returnTo");
@@ -43,9 +45,8 @@ export const finishSignIn = async (
     return;
   }
   if (returnTo) {
-    window.location.assign(
-      invitationIn(returnTo) ? pageUrl(returnTo) : returnTo,
-    );
+    const invitation = invitationIn(returnTo);
+    window.location.assign(invitation ? pageUrl(invitation) : returnTo);
     return;
   }
   if ("url" in data && typeof data.url === "string") {

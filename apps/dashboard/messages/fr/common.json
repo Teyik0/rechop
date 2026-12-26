@@ -45,9 +45,9 @@
   "common_location_deleted": "Lieu supprimé",
   "common_showing": "Affichage : {loaded}",
   "common_showing_of": "Affichage : {loaded} sur {total}",
-  "common_showing_first": "Affichage : les {loaded} premiers. Cherchez ou filtrez pour voir les autres.",
+  "common_showing_first": "Affichage : les {loaded} premiers résultats. Cherchez ou filtrez pour voir les autres.",
   "common_load_more_failed": "Échec du chargement. Réessayer",
-  "common_plan_free": "Gratuit",
+  "common_plan_free": "gratuite",
   "common_plan_pro": "Pro",
   "common_plan_max": "Max",
   "common_plans": "Voir les offres",
@@ -57,8 +57,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{used} boutique sur {limit} avec l’offre {plan}.",
-        "countPlural=other": "{used} boutiques sur {limit} avec l’offre {plan}."
+        "countPlural=one": "{used} sur {limit} boutique avec l’offre {plan}.",
+        "countPlural=other": "{used} sur {limit} boutiques avec l’offre {plan}."
       }
     }
   ],
@@ -78,8 +78,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{used} produit sur {limit} avec l’offre {plan}.",
-        "countPlural=other": "{used} produits sur {limit} avec l’offre {plan}."
+        "countPlural=one": "{used} sur {limit} produit avec l’offre {plan}.",
+        "countPlural=other": "{used} sur {limit} produits avec l’offre {plan}."
       }
     }
   ],

@@ -40,5 +40,9 @@
   "chat_call_rejected": "· rejected",
   "chat_too_long": "This conversation is too long for the assistant. Start a new one.",
   "chat_holds_buyers": "This conversation holds customer data, which the assistant no longer reads. Start a new one.",
-  "chat_limit": "The assistant messages are used up for now. You can write again on {date}. What your plan includes is on Settings > Organization."
+  "chat_limit_team": "Your team has sent its {count} assistant messages for today.",
+  "chat_limit_everyone": "The assistant has reached its daily limit for all merchants.",
+  "chat_limit_more_free": "Pro gives {pro} a day and Max {max}: an owner changes the plan on Settings > Organization.",
+  "chat_limit_more_pro": "Max gives {max} a day: an owner changes the plan on Settings > Organization.",
+  "chat_limit_until": "You can write again on {date}."
 }

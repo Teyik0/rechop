@@ -64,9 +64,9 @@ const fill = (key: string, count: number) =>
     .insert(rateLimitTable)
     .values({ key, count, resetAt: sql`now() + interval '24 hours'` });
 
-const limitReached = (detail: string) => ({
+const limitReached = (detail: string, plan: "FREE" | "PRO" | "MAX" | null) => ({
   status: 429,
-  error: { value: { code: "CHAT_LIMIT_REACHED", detail } },
+  error: { value: { code: "CHAT_LIMIT_REACHED", detail, plan } },
 });
 const TEAM_LIMITS = {
   FREE: "Your team has sent its 20 assistant messages for today. Pro gives 100 a day and Max 300: an owner changes the plan on Settings > Organization.",
@@ -125,7 +125,7 @@ describe("chat limits", () => {
       expect(outcomes.filter(({ status }) => status === 200)).toHaveLength(20);
       const refused = outcomes.filter(({ status }) => status !== 200);
       expect(refused).toMatchObject(
-        Array.from({ length: 5 }, () => limitReached(TEAM_LIMITS.FREE)),
+        Array.from({ length: 5 }, () => limitReached(TEAM_LIMITS.FREE, "FREE")),
       );
       expect(modelCalls()).toHaveLength(20);
       expect(await usedOf(PLATFORM)).toBe(20);
@@ -141,7 +141,9 @@ describe("chat limits", () => {
       await fill(key, 20);
       await say(cookie);
       await say(cookie);
-      expect(await say(cookie)).toMatchObject(limitReached(TEAM_LIMITS.FREE));
+      expect(await say(cookie)).toMatchObject(
+        limitReached(TEAM_LIMITS.FREE, "FREE"),
+      );
 
       await setPlan(testDb, organizationId, "PRO");
       expect(await say(cookie)).toMatchObject({ status: 200 });
@@ -150,7 +152,9 @@ describe("chat limits", () => {
         .update(rateLimitTable)
         .set({ count: 100 })
         .where(eq(rateLimitTable.key, key));
-      expect(await say(cookie)).toMatchObject(limitReached(TEAM_LIMITS.PRO));
+      expect(await say(cookie)).toMatchObject(
+        limitReached(TEAM_LIMITS.PRO, "PRO"),
+      );
 
       await setPlan(testDb, organizationId, "MAX");
       await testDb.db
@@ -158,7 +162,9 @@ describe("chat limits", () => {
         .set({ count: 299 })
         .where(eq(rateLimitTable.key, key));
       expect(await say(cookie)).toMatchObject({ status: 200 });
-      expect(await say(cookie)).toMatchObject(limitReached(TEAM_LIMITS.MAX));
+      expect(await say(cookie)).toMatchObject(
+        limitReached(TEAM_LIMITS.MAX, "MAX"),
+      );
     },
   );
 
@@ -178,7 +184,7 @@ describe("chat limits", () => {
 
       expect(outcomes.filter(({ status }) => status === 200)).toHaveLength(5);
       expect(outcomes.filter(({ status }) => status !== 200)).toMatchObject(
-        Array.from({ length: 5 }, () => limitReached(PLATFORM_LIMIT)),
+        Array.from({ length: 5 }, () => limitReached(PLATFORM_LIMIT, null)),
       );
       expect(modelCalls()).toHaveLength(5);
     },

@@ -10,7 +10,7 @@ import { m } from "../paraglide/messages";
 import type { Locale } from "../paraglide/runtime";
 import { getLocale } from "../paraglide/runtime";
 
-const TAGS = { en: "en-GB", fr: "fr-FR" } satisfies Record<Locale, string>;
+const TAGS = { en: "en-US", fr: "fr-FR" } satisfies Record<Locale, string>;
 
 const once = <Key, Value>(create: (key: Key) => Value) => {
   const made = new Map<Key, Value>();
@@ -126,7 +126,7 @@ const dateIn = (options: Intl.DateTimeFormatOptions) => {
 const mediumDate = dateIn({ dateStyle: "medium" });
 const shortDate = dateIn({ day: "numeric", month: "short" });
 const weekday = dateIn({ day: "numeric", month: "short", weekday: "short" });
-const time = dateIn({ timeStyle: "short" });
+const time = dateIn({ hourCycle: "h23", timeStyle: "short" });
 
 export const formatDateTime = (date: Date | string) =>
   `${mediumDate(date, SHOP_TIME_ZONE)}, ${time(date, SHOP_TIME_ZONE)}`;
@@ -168,7 +168,10 @@ export const formatAgo = (date: Date | string) => {
     "minute",
     60,
   ];
-  return relative().format(Math.round(seconds / size), unit);
+  const elapsed = Math.round(seconds / size);
+  return elapsed
+    ? relative().format(elapsed, unit)
+    : relative().format(0, "second");
 };
 
 const count = perLocale((tag) => new Intl.NumberFormat(tag));

@@ -18,7 +18,7 @@ import {
 } from "better-auth/client/plugins";
 
 import { m } from "../paraglide/messages";
-import { getLocale } from "../paraglide/runtime";
+import { baseLocale, getLocale } from "../paraglide/runtime";
 import { env } from "./env";
 import { isPlatformAdmin } from "./platform";
 
@@ -31,7 +31,9 @@ export const api = createIsomorphicFn()
   .client(() => treaty<App>(`${window.location.origin}/api`).use(furinSync))();
 
 const onRequest = ({ headers }: { headers: Headers }) => {
-  headers.set("accept-language", getLocale());
+  if (getLocale() !== baseLocale) {
+    headers.set("accept-language", getLocale());
+  }
 };
 
 const plugins = [

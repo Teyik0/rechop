@@ -9,6 +9,7 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
+import { passkeyFailure } from "../../../../lib/passkey-failure";
 import { m } from "../../../../paraglide/messages";
 
 export type Passkey = NonNullable<
@@ -29,7 +30,9 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
                 name: device(navigator.userAgent, m.account_passkey()),
               });
               if (error) {
-                toast.error(error.message ?? m.account_passkey_add_failed());
+                toast.error(
+                  passkeyFailure(error, m.account_passkey_add_failed()),
+                );
                 return;
               }
               toast.success(m.account_passkey_added());
