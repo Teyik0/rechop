@@ -6,7 +6,7 @@
   "chat_close": "Close assistant",
   "chat_new": "New conversation",
   "chat_filled": "Filled by the assistant",
-  "chat_intro": "Ask about sales, products or stock. The assistant never reads your customers or their orders.",
+  "chat_intro": "Ask about sales, products or stock, or attach photos to create products from them. The assistant never reads your customers or their orders: attach no photo that shows one, such as an address label.",
   "chat_ask_low_stock": "Which products are low on stock?",
   "chat_ask_sales": "How much did we sell this week?",
   "chat_ask_to_ship": "How many orders are left to ship?",
@@ -44,5 +44,18 @@
   "chat_limit_everyone": "The assistant has reached its daily limit for all merchants.",
   "chat_limit_more_free": "Pro gives {pro} a day and Max {max}: an owner changes the plan on Settings > Organization.",
   "chat_limit_more_pro": "Max gives {max} a day: an owner changes the plan on Settings > Organization.",
-  "chat_limit_until": "You can write again on {date}."
+  "chat_limit_until": "You can write again on {date}.",
+  "chat_conversation": "Conversation",
+  "chat_not_stored": "Not saved: this device refuses it",
+  "chat_decide_first": "Approve or reject the changes above first.",
+  "chat_photo": "Photo {number}",
+  "chat_photo_remove": "Remove photo {number}",
+  "chat_photo_refused": "The assistant refuses a photo of this conversation. Start a new one.",
+  "chat_photos": "Photos",
+  "chat_photos_attach": "Attach photos",
+  "chat_photos_only": "The assistant reads photos only.",
+  "chat_photos_message_full": "A message takes up to {max} photos.",
+  "chat_photos_conversation_full": "A conversation holds up to {max} photos. Start a new one to add others.",
+  "chat_photos_unread": "{names} could not be read. Use a JPEG, PNG or WebP photo.",
+  "chat_limit_approvals": "The assistant has carried out {count} approvals and filled forms for your team today, its limit."
 }

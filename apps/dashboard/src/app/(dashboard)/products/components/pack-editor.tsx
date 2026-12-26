@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import { AiFilled, useAsk, useChatForm } from "../../../../components/chat";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
+import type { PhotoOf } from "../../../../lib/chat-photos";
+import { withAttached } from "../../../../lib/chat-photos";
 import {
   formatAgo,
   formatCount,
@@ -452,7 +454,21 @@ export function PackEditor({
   };
 
   const toForm = useCallback(
-    async ({ translations, variants, ...rest }: Partial<PackForm>) => {
+    async (
+      { addPhotos, translations, variants, ...others }: Partial<PackForm>,
+      photoOf: PhotoOf,
+    ) => {
+      const rest = {
+        ...others,
+        ...(addPhotos && {
+          images: withAttached(
+            form.getFieldValue("images"),
+            addPhotos,
+            photoOf,
+            ProductModel.MAX_IMAGES_PER_PRODUCT,
+          ),
+        }),
+      };
       const texts = { ...form.getFieldValue("translations") };
       for (const { locale: code, name, description } of translations ?? []) {
         texts[code] = { name, description };
@@ -484,6 +500,7 @@ export function PackEditor({
   const recap = useCallback(
     () => ({
       perishable: form.getFieldValue("perishable"),
+      images: form.getFieldValue("images").length,
       ...packRecap(form.getFieldValue("variants")),
     }),
     [form],
@@ -568,6 +585,7 @@ export function PackEditor({
                     description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
                     disabled={busy}
                     error={messagesOf({ images: field.state.meta }).images}
+                    filled={aiFilled.has("images")}
                     onChange={field.handleChange}
                     value={field.state.value}
                   />

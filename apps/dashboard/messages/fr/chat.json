@@ -6,7 +6,7 @@
   "chat_close": "Fermer l’assistant",
   "chat_new": "Nouvelle conversation",
   "chat_filled": "Rempli par l’assistant",
-  "chat_intro": "Posez vos questions sur les ventes, les produits ou les stocks. L’assistant ne lit jamais vos clients ni leurs commandes.",
+  "chat_intro": "Posez vos questions sur les ventes, les produits ou les stocks, ou joignez des photos pour en créer des produits. L’assistant ne lit jamais vos clients ni leurs commandes : ne joignez aucune photo qui en montre, comme une étiquette d’adresse.",
   "chat_ask_low_stock": "Quels produits sont presque en rupture ?",
   "chat_ask_sales": "Combien avons-nous vendu cette semaine ?",
   "chat_ask_to_ship": "Combien de commandes reste-t-il à expédier ?",
@@ -44,5 +44,18 @@
   "chat_limit_everyone": "L’assistant a atteint sa limite du jour pour tous les marchands.",
   "chat_limit_more_free": "Pro en donne {pro} par jour et Max {max} : un propriétaire change d’offre dans Paramètres > Organisation.",
   "chat_limit_more_pro": "Max en donne {max} par jour : un propriétaire change d’offre dans Paramètres > Organisation.",
-  "chat_limit_until": "Vous pourrez de nouveau écrire le {date}."
+  "chat_limit_until": "Vous pourrez de nouveau écrire le {date}.",
+  "chat_conversation": "Conversation",
+  "chat_not_stored": "Non conservé : cet appareil le refuse",
+  "chat_decide_first": "Approuvez ou refusez d’abord les modifications ci-dessus.",
+  "chat_photo": "Photo {number}",
+  "chat_photo_remove": "Retirer la photo {number}",
+  "chat_photo_refused": "L’assistant refuse une photo de cette conversation. Commencez-en une nouvelle.",
+  "chat_photos": "Photos",
+  "chat_photos_attach": "Joindre des photos",
+  "chat_photos_only": "L’assistant ne lit que des photos.",
+  "chat_photos_message_full": "Un message contient {max} photos au plus.",
+  "chat_photos_conversation_full": "Une conversation contient {max} photos au plus. Commencez-en une nouvelle pour en ajouter d’autres.",
+  "chat_photos_unread": "Lecture impossible : {names}. Utilisez une photo JPEG, PNG ou WebP.",
+  "chat_limit_approvals": "L’assistant a traité {count} approbations et formulaires remplis pour votre équipe aujourd’hui, sa limite."
 }

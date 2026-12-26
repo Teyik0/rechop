@@ -5,10 +5,10 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { readFormNull } from "../form-body";
 import { localeQuery } from "../locales/model";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuid, uuidGuard, versionHeaders } from "../shared";
-import { readNullFormRate } from "./helpers/form-body";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
@@ -88,7 +88,7 @@ export const productsRouter = new Elysia({
     {
       member: true,
       body: ProductModel.postBody,
-      transform: readNullFormRate,
+      transform: readFormNull("taxRate"),
       response: {
         201: ProductModel.productResult,
       },
@@ -190,7 +190,7 @@ export const productsRouter = new Elysia({
     {
       member: true,
       body: ProductModel.patchBody,
-      transform: readNullFormRate,
+      transform: readFormNull("taxRate"),
       headers: versionHeaders,
       response: {
         200: ProductModel.productResult,
@@ -199,7 +199,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_product",
         description:
-          "Update a product's fields (its VAT rate, taxRate, included), translations, variants, inventories and collections in one atomic call. A variant's prices take { create: [{ storeId, amount }], update: [{ storeId, amount }], delete: [storeId] }, amounts in the smallest unit of the store's currency (cents), store ids from list_stores; a store sells only the variants it prices, and stores that share their prices (sharesPricesWith) change together. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. A new image is { url, position, ref? }: the server downloads the public https address, and position 0 is the cover; images.update can replace one (url) or move it (position), and the final positions must be 0 to n-1. images of a variant takes { create: [{ ref } or { imageId }, with position], update: [{ imageId, position }], delete: [imageId] }: it shows images of the product on that variant, so a photo of one variant is added to images with a ref, then linked by that ref in the same call. An image a variant shows leaves the product only if the same call takes it off that variant. A published product keeps at least one image. A single product's variant without a price in a store is sold there only inside packs. A pack variant's slots are sent whole, in display order: [{ id of a slot it keeps, quantity, options: [{ variantId } | { inventoryId } | { collectionId }] }], as get_product returns them; a slot left out is removed, one without id is added. Several options, or a collection, let the customer choose; each then takes surcharges: [{ storeId, amount }], added to the pack's price in that store: one amount for every store that sells the pack (0 where it is included), or none at all when the option costs nothing more. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
+          "Update a product's fields (its VAT rate, taxRate, included), translations, variants, inventories and collections in one atomic call. A variant's prices take { create: [{ storeId, amount }], update: [{ storeId, amount }], delete: [storeId] }, amounts in the smallest unit of the store's currency (cents), store ids from list_stores; a store sells only the variants it prices, and stores that share their prices (sharesPricesWith) change together. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. A new image is { url, position, ref? }: the server downloads the public https address, and position 0 is the cover; images.update can replace one (url) or move it (position), and the final positions must be 0 to n-1. images of a variant takes { create: [{ ref } or { imageId }, with position], update: [{ imageId, position }], delete: [imageId] }: it shows images of the product on that variant, so a photo of one variant is added to images with a ref, then linked by that ref in the same call. An image a variant shows leaves the product only if the same call takes it off that variant. A published product keeps at least one image. A single product's variant without a price in a store is sold there only inside packs. A pack variant's slots are sent whole, in display order: [{ id of a slot it keeps, quantity, options: [{ variantId } | { inventoryId } | { collectionId }] }], as get_product returns them; a slot left out is removed, one without id is added. Several options, or a collection, let the customer choose; each then takes surcharges: [{ storeId, amount }], added to the pack's price in that store: one amount for every store that sells the pack (0 where it is included), or none at all when the option costs nothing more. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix. Publishing a product and pricing it in a store does the PRODUCT and PRICE steps of get_launch_status.",
       },
     },
     async ({ params, body, headers, invalidate, organizationId }) => {

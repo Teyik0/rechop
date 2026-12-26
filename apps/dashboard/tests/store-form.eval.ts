@@ -61,6 +61,7 @@ const ask = async (
   question: string,
   open: Partial<StoreFields> = {},
   store?: SavedStore,
+  photos: File[] = [],
 ) => {
   let form: StoreFields = {
     name: "",
@@ -90,12 +91,23 @@ const ask = async (
         lists,
         live: [LOCALE],
         locations: [depot.id, lyon.id, bordeaux.id],
+        photoOf: (ref) => {
+          const file = photos[Number(ref.slice("photo:".length)) - 1];
+          if (!file) {
+            throw new Error(`There is no ${ref}.`);
+          }
+          return { key: ref, file };
+        },
         store,
       }),
     };
     return { filled: Object.keys(fields), form: shownStore(form) };
   });
-  const { approvals, calls } = await asker(api, member, [tool])(question);
+  const { approvals, calls } = await asker(api, member, [tool])(
+    question,
+    [],
+    photos,
+  );
   expect(approvals).toEqual([]);
   return { calls, form };
 };
@@ -325,6 +337,7 @@ describe.concurrent(
   },
 );
 
+const NON_BLANK = /\S/u;
 const hung = (): StoreFields["gallery"] =>
   ["a", "b", "c"].map((id) => ({
     id,
@@ -375,7 +388,7 @@ const hangings = [
 ];
 
 describe.concurrent(
-  `Gallery of a saved store: ${hangings.length + 2} cases × ${trials} trials`,
+  `Gallery of a saved store: ${hangings.length + 3} cases × ${trials} trials`,
   () => {
     test.each(hangings)(
       "$id",
@@ -438,6 +451,46 @@ describe.concurrent(
           },
           { key: "a" },
           { key: "b" },
+        ]);
+      }
+    }, 180_000);
+
+    test("hangs an attached photo, with a caption of what it shows", async () => {
+      const attached = Bun.file(
+        `${import.meta.dir}/../../server/tests/public/curcuma.jpg`,
+      ) as unknown as File;
+      const runs = await Promise.all(
+        Array.from({ length: trials }, () =>
+          ask(
+            "Ajoute cette photo à la galerie, avec une légende en français et en anglais.",
+            {
+              name: euros.name,
+              handle: euros.handle,
+              prices: null,
+              gallery: hung(),
+            },
+            euros,
+            [attached],
+          ),
+        ),
+      );
+      for (const { calls, form } of runs) {
+        expectCalls(calls, {
+          expected: [storeFormTool.name],
+          forbid: writes,
+          maxCalls: 5,
+        });
+        expect(form.gallery).toMatchObject([
+          { key: "a" },
+          { key: "b" },
+          { key: "c" },
+          {
+            key: "photo:1",
+            caption: {
+              fr: expect.stringMatching(NON_BLANK),
+              en: expect.stringMatching(NON_BLANK),
+            },
+          },
         ]);
       }
     }, 180_000);

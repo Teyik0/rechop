@@ -64,9 +64,13 @@ const fill = (key: string, count: number) =>
     .insert(rateLimitTable)
     .values({ key, count, resetAt: sql`now() + interval '24 hours'` });
 
-const limitReached = (detail: string, plan: "FREE" | "PRO" | "MAX" | null) => ({
+const limitReached = (
+  detail: string,
+  plan: "FREE" | "PRO" | "MAX",
+  reached = "MESSAGES",
+) => ({
   status: 429,
-  error: { value: { code: "CHAT_LIMIT_REACHED", detail, plan } },
+  error: { value: { code: "CHAT_LIMIT_REACHED", detail, plan, reached } },
 });
 const TEAM_LIMITS = {
   FREE: "Your team has sent its 20 assistant messages for today. Pro gives 100 a day and Max 300: an owner changes the plan on Settings > Organization.",
@@ -184,7 +188,9 @@ describe("chat limits", () => {
 
       expect(outcomes.filter(({ status }) => status === 200)).toHaveLength(5);
       expect(outcomes.filter(({ status }) => status !== 200)).toMatchObject(
-        Array.from({ length: 5 }, () => limitReached(PLATFORM_LIMIT, null)),
+        Array.from({ length: 5 }, () =>
+          limitReached(PLATFORM_LIMIT, "FREE", "PLATFORM"),
+        ),
       );
       expect(modelCalls()).toHaveLength(5);
     },

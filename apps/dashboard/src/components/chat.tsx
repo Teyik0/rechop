@@ -1,15 +1,10 @@
+import { RESUMES_PER_MESSAGE } from "@rechop/server/modules/mcp/constants";
 import * as McpModel from "@rechop/server/modules/mcp/model";
 import { PLANS } from "@rechop/server/modules/subscriptions/constants";
 import * as SubscriptionModel from "@rechop/server/modules/subscriptions/model";
 import { Button } from "@rechop/ui/components/button";
 import type { AnyFormApi } from "@rechop/ui/components/form";
 import { useSelector } from "@rechop/ui/components/form";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "@rechop/ui/components/input-group";
 import { Sheet, SheetContent } from "@rechop/ui/components/sheet";
 import {
   Tooltip,
@@ -19,11 +14,7 @@ import {
 import { useIsMobile } from "@rechop/ui/hooks/use-mobile";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { cn } from "@rechop/ui/lib/utils";
-import {
-  fetchServerSentEvents,
-  localStoragePersistence,
-  useChat,
-} from "@tanstack/ai-react";
+import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { toolDefinition } from "@tanstack/ai/client";
 import type { AnyClientTool } from "@tanstack/ai/client";
 import { Markdown } from "@tanstack/markdown/react";
@@ -31,17 +22,15 @@ import { useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 import type { UnwrapSchema } from "elysia";
 import {
-  ArrowUpIcon,
   CheckIcon,
   ChevronRightIcon,
   MessageCircleIcon,
   ShieldAlertIcon,
   SparklesIcon,
-  SquareIcon,
   SquarePenIcon,
   XIcon,
 } from "lucide-react";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import {
   createContext,
   use,
@@ -53,9 +42,14 @@ import {
 import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
+import type { ChatPhoto, PhotoOf } from "../lib/chat-photos";
+import { imagePart, photoFinder, photosOf } from "../lib/chat-photos";
+import { chatStorage, keepChatStored } from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
 import { m } from "../paraglide/messages";
 import { ChatChart, markdownComponents } from "./chat-chart";
+import { Composer } from "./chat-composer";
+import { droppedOn, PhotoStrip, usePhotos } from "./chat-photos";
 
 const ChatContext = createContext<{
   open: boolean;
@@ -66,6 +60,7 @@ const ChatContext = createContext<{
   setStarters: Dispatch<SetStateAction<Starter[]>>;
   asked: string | null;
   ask: (prompt: string | null) => void;
+  photos: RefObject<ChatPhoto[]>;
 }>({
   open: false,
   setOpen: () => undefined,
@@ -75,6 +70,7 @@ const ChatContext = createContext<{
   setStarters: () => undefined,
   asked: null,
   ask: () => undefined,
+  photos: { current: [] },
 });
 
 interface Starter {
@@ -87,9 +83,11 @@ export const useAsk = () => use(ChatContext).ask;
 const RESTARTS = new Map([
   [413, m.chat_too_long],
   [409, m.chat_holds_buyers],
+  [422, m.chat_photo_refused],
 ]);
 const limitReached = t.Object({
-  plan: t.Union([SubscriptionModel.plan, t.Null()]),
+  plan: SubscriptionModel.plan,
+  reached: McpModel.chatLimit,
   resetAt: t.String(),
 });
 const MORE_MESSAGES = {
@@ -102,12 +100,21 @@ const MORE_MESSAGES = {
   MAX: () => "",
 } satisfies Record<SubscriptionModel.plan, () => string>;
 
-const limitText = ({ plan, resetAt }: UnwrapSchema<typeof limitReached>) =>
+const REACHED = {
+  MESSAGES: (messages) => m.chat_limit_team({ count: messages }),
+  APPROVALS: (messages) =>
+    m.chat_limit_approvals({ count: messages * RESUMES_PER_MESSAGE }),
+  PLATFORM: () => m.chat_limit_everyone(),
+} satisfies Record<McpModel.chatLimit, (messages: number) => string>;
+
+const limitText = ({
+  plan,
+  reached,
+  resetAt,
+}: UnwrapSchema<typeof limitReached>) =>
   [
-    plan
-      ? m.chat_limit_team({ count: PLANS[plan].messages })
-      : m.chat_limit_everyone(),
-    plan && MORE_MESSAGES[plan](),
+    REACHED[reached](PLANS[plan].messages),
+    reached !== "PLATFORM" && MORE_MESSAGES[plan](),
     m.chat_limit_until({ date: formatDateTime(resetAt) }),
   ]
     .filter(Boolean)
@@ -152,8 +159,6 @@ type Approval = Extract<
 
 const DOCKED_FROM = 1280;
 
-export const chatStorage = localStoragePersistence({ keyPrefix: "chat:" });
-
 const normalizeLegacyChartInput = (input: unknown) => {
   if (typeof input !== "object" || input === null || !("unit" in input)) {
     return input;
@@ -178,6 +183,7 @@ export function ChatProvider({
   const [tools, setTools] = useState<AnyClientTool[]>([]);
   const [starters, setStarters] = useState<Starter[]>([]);
   const [asked, setAsked] = useState<string | null>(null);
+  const photos = useRef<ChatPhoto[]>([]);
   const chat = useMemo(
     () => ({
       open,
@@ -193,6 +199,7 @@ export function ChatProvider({
           setOpen(true);
         }
       },
+      photos,
     }),
     [open, tools, starters, asked],
   );
@@ -240,13 +247,14 @@ export function useChatForm<Schema extends TObject>(
     schema: Schema;
     toForm?: (
       fields: Partial<UnwrapSchema<Schema>>,
+      photoOf: PhotoOf,
     ) => Record<string, unknown> | Promise<Record<string, unknown>>;
     recap?: () => unknown;
     clears?: Record<string, string[]>;
     enabled?: boolean;
   },
 ) {
-  const { setTools, setStarters } = use(ChatContext);
+  const { photos, setTools, setStarters } = use(ChatContext);
   const [filled, setFilled] = useState<Record<string, unknown>>({});
   const kept = useSelector(
     form.store,
@@ -268,7 +276,10 @@ export function useChatForm<Schema extends TObject>(
         t.Partial(schema, { additionalProperties: false }),
       ),
     }).client(async (fields) => {
-      const mapped = await toForm(fields as Partial<UnwrapSchema<Schema>>);
+      const mapped = await toForm(
+        fields as Partial<UnwrapSchema<Schema>>,
+        photoFinder(photos.current),
+      );
       const cleared = Object.entries(mapped)
         .filter(
           ([field, value]) => !Value.Equal(form.getFieldValue(field), value),
@@ -301,6 +312,7 @@ export function useChatForm<Schema extends TObject>(
     recap,
     clears,
     enabled,
+    photos,
     setTools,
   ]);
 
@@ -387,7 +399,15 @@ function ChatStarters({
 }
 
 export function ChatPanel({ userId }: { userId: string }) {
-  const { open, setOpen, tools, starters, asked, ask } = use(ChatContext);
+  const {
+    open,
+    setOpen,
+    tools,
+    starters,
+    asked,
+    ask,
+    photos: attached,
+  } = use(ChatContext);
   const { refresh } = useRouter();
   const overlaid = useIsMobile(DOCKED_FROM);
   const {
@@ -402,6 +422,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     interruptErrors,
     retryInterrupts,
     resuming,
+    isHydrating,
   } = useChat({
     connection,
     threadId: userId,
@@ -436,13 +457,23 @@ export function ChatPanel({ userId }: { userId: string }) {
     }
   };
   const [draft, setDraft] = useState("");
-  const composer = useRef<HTMLTextAreaElement>(null);
+  const sent = useMemo(() => messages.map(photosOf), [messages]);
+  const sentPhotos = sent.flat().length;
+  const { attach, photos, problem, reading, ...drafted } =
+    usePhotos(sentPhotos);
   useEffect(() => {
-    if (open && asked && !isLoading) {
+    attached.current = sent.flat();
+  }, [attached, sent]);
+  useEffect(() => keepChatStored(userId), [userId]);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const pending = interrupts[0]?.id;
+  const [heldBy, setHeldBy] = useState<string>();
+  useEffect(() => {
+    if (open && asked && !isLoading && !isHydrating && !pending) {
       ask(null);
       sendMessage(asked);
     }
-  }, [open, asked, isLoading, ask, sendMessage]);
+  }, [open, asked, isLoading, isHydrating, pending, ask, sendMessage]);
   const last = messages.at(-1);
   const thinking =
     isLoading && (last?.role === "user" || last?.parts.at(-1)?.type !== "text");
@@ -451,14 +482,40 @@ export function ChatPanel({ userId }: { userId: string }) {
     return null;
   }
 
-  const send = (content: string) => {
-    if (content.trim() && !isLoading) {
-      sendMessage(content.trim());
+  const busy = isLoading || isHydrating;
+  const held =
+    approvals.length > 0 && !resuming && (asked || heldBy === pending)
+      ? m.chat_decide_first()
+      : undefined;
+  const send = (written: string) => {
+    const content = written.trim();
+    if (busy || reading || !(content || photos.length > 0)) {
+      return false;
     }
+    if (pending) {
+      setHeldBy(pending);
+      return false;
+    }
+    sendMessage(
+      photos.length > 0
+        ? {
+            content: [
+              ...(content ? [{ type: "text" as const, content }] : []),
+              ...photos.map(imagePart),
+            ],
+          }
+        : content,
+    );
+    drafted.clear();
+    return true;
   };
 
   const panel = (
-    <>
+    <section
+      aria-label={m.chat_conversation()}
+      className="flex min-h-0 flex-1 flex-col"
+      ref={droppedOn(attach)}
+    >
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-4">
         <h2 className="text-sm font-medium">{m.chat_title()}</h2>
         <Button
@@ -486,7 +543,7 @@ export function ChatPanel({ userId }: { userId: string }) {
         className="flex flex-1 [scrollbar-width:thin] [scrollbar-color:transparent_transparent] flex-col-reverse overflow-y-auto overscroll-contain focus-within:[scrollbar-color:var(--border)_transparent] hover:[scrollbar-color:var(--border)_transparent]"
       >
         <div className="flex flex-col gap-4 p-4 text-sm">
-          {messages.length === 0 && (
+          {messages.length === 0 && !isHydrating && (
             <ChatStarters
               onAsk={send}
               onStart={(prompt) => {
@@ -496,12 +553,16 @@ export function ChatPanel({ userId }: { userId: string }) {
               starters={starters}
             />
           )}
-          {messages.map((message) =>
+          {messages.map((message, position) =>
             message.role === "user" ? (
               <div
-                className="bg-muted max-w-[85%] self-end rounded-2xl rounded-br-sm px-3 py-2 whitespace-pre-wrap"
+                className="bg-muted flex max-w-[85%] flex-col gap-2 self-end rounded-2xl rounded-br-sm px-3 py-2 whitespace-pre-wrap"
                 key={message.id}
               >
+                <PhotoStrip
+                  from={sent.slice(0, position).flat().length}
+                  photos={sent[position] ?? []}
+                />
                 {message.parts.map((part) =>
                   part.type === "text" ? part.content : null,
                 )}
@@ -612,69 +673,26 @@ export function ChatPanel({ userId }: { userId: string }) {
         </div>
       </div>
 
-      <form
-        className="p-2 pt-0"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (isLoading) {
-            return;
+      <Composer
+        attach={attach}
+        draft={draft}
+        field={composer}
+        from={sentPhotos}
+        loading={isLoading}
+        onClose={() => setOpen(false)}
+        onDraft={setDraft}
+        onSend={() => {
+          if (send(draft)) {
+            setDraft("");
           }
-          send(draft);
-          setDraft("");
         }}
-      >
-        <InputGroup>
-          <InputGroupTextarea
-            aria-label={m.chat_message()}
-            className="max-h-40"
-            name="message"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                setOpen(false);
-              }
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }
-            }}
-            placeholder={m.chat_placeholder()}
-            ref={composer}
-            value={draft}
-          />
-          <InputGroupAddon align="block-end">
-            <span className="text-muted-foreground text-xs">
-              {m.chat_stored()}
-            </span>
-            {isLoading ? (
-              <InputGroupButton
-                aria-label={m.chat_stop()}
-                className="ml-auto"
-                onClick={stop}
-                size="icon-xs"
-                variant="secondary"
-              >
-                <SquareIcon />
-              </InputGroupButton>
-            ) : (
-              <InputGroupButton
-                aria-label={m.chat_send()}
-                className="ml-auto"
-                size="icon-xs"
-                type="submit"
-                variant="default"
-              >
-                <ArrowUpIcon />
-              </InputGroupButton>
-            )}
-          </InputGroupAddon>
-        </InputGroup>
-      </form>
-    </>
+        onStop={stop}
+        photos={photos}
+        problem={held ?? problem}
+        reading={reading}
+        remove={drafted.remove}
+      />
+    </section>
   );
 
   return overlaid ? (

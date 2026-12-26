@@ -142,6 +142,7 @@ describe.concurrent("chat", () => {
     const deleteProduct = chatAgent(new Elysia().use(productsRouter))({
       apiKey: "unused",
       organizationId: testDb.shopOrganizationId,
+      photos: [],
       threadId: "thread",
       user,
     }).tools.find(({ name }) => name === "delete_product");
@@ -161,6 +162,7 @@ describe.concurrent("chat", () => {
     const { tools } = chatAgent(new Elysia().use(productsRouter))({
       apiKey: "unused",
       organizationId,
+      photos: [],
       threadId: "thread",
       user,
     });

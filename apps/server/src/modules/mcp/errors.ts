@@ -1,6 +1,12 @@
 import { HTTPError } from "elysia";
 
 import type * as SubscriptionModel from "../subscriptions/model";
+import {
+  MAX_CHAT_PHOTOS,
+  MAX_MESSAGE_PHOTOS,
+  MAX_PHOTO_BYTES,
+} from "./constants";
+import type * as McpModel from "./model";
 
 export class ChatTooLong extends HTTPError.id(
   "CHAT_TOO_LONG",
@@ -8,6 +14,13 @@ export class ChatTooLong extends HTTPError.id(
 ) {
   override readonly detail =
     "This conversation is too long for the assistant. Start a new one.";
+}
+
+export class ChatPhotosRefused extends HTTPError.id(
+  "CHAT_PHOTOS_REFUSED",
+  "Unprocessable Content",
+) {
+  override readonly detail = `A message takes up to ${MAX_MESSAGE_PHOTOS} photos and a conversation ${MAX_CHAT_PHOTOS}, each a JPEG, PNG or WebP file of ${MAX_PHOTO_BYTES / 1_000_000} MB at most.`;
 }
 
 export class ChatHoldsBuyers extends HTTPError.id(
@@ -22,20 +35,29 @@ export class ChatLimitReached extends HTTPError.id(
   "CHAT_LIMIT_REACHED",
   "Too Many Requests",
 ) {
+  readonly reached: McpModel.chatLimit;
+  readonly plan: SubscriptionModel.plan;
   readonly resetAt: Date;
-  readonly plan: SubscriptionModel.plan | null;
 
   constructor(
     detail: string,
-    resetAt: Date,
-    plan: SubscriptionModel.plan | null,
+    limit: {
+      reached: McpModel.chatLimit;
+      plan: SubscriptionModel.plan;
+      resetAt: Date;
+    },
   ) {
     super(detail);
-    this.resetAt = resetAt;
-    this.plan = plan;
+    this.reached = limit.reached;
+    this.plan = limit.plan;
+    this.resetAt = limit.resetAt;
   }
 
   override extension() {
-    return { plan: this.plan, resetAt: this.resetAt.toISOString() };
+    return {
+      reached: this.reached,
+      plan: this.plan,
+      resetAt: this.resetAt.toISOString(),
+    };
   }
 }

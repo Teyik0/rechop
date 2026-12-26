@@ -27,7 +27,7 @@ export const legalRouter = new Elysia({
       mcp: {
         name: "get_seller",
         description:
-          "The business behind the merchant's stores, as their legal notice shows it: name, legal form, SIREN, address, contact, mediator, and whether it charges VAT. It is the same for every store of the merchant. 404 until an owner fills it in on Settings > Legal in the dashboard: until then every store refuses checkout (STORE_NOT_READY).",
+          "The business behind the merchant's stores, as their legal notice shows it: name, legal form, SIREN, address, contact, mediator, and whether it charges VAT. It is the same for every store of the merchant. 404 until an owner fills it in on Settings > Legal in the dashboard: until then every store refuses checkout (STORE_NOT_READY), the SELLER step of get_launch_status.",
       },
     },
     async ({ organizationId }) => await legalService.getSeller(organizationId),
@@ -75,7 +75,7 @@ export const legalRouter = new Elysia({
       mcp: {
         name: "list_legal_texts",
         description:
-          "The terms of sale (TERMS) and the privacy policy (PRIVACY) in force in each language, the same for every store of the merchant, without their text (get_legal_text), and the ones missing: a store refuses checkout in a language it serves while one is missing (STORE_NOT_READY). An owner writes and publishes them on Settings > Legal in the dashboard, from a draft Rechop fills in, which no lawyer has reviewed: no tool publishes them.",
+          "The terms of sale (TERMS) and the privacy policy (PRIVACY) in force in each language, the same for every store of the merchant, without their text (get_legal_text), and the ones missing: a store refuses checkout in a language it serves while one is missing (STORE_NOT_READY), the TEXTS step of get_launch_status. An owner writes and publishes them on Settings > Legal in the dashboard, from a draft Rechop fills in, which no lawyer has reviewed: no tool publishes them.",
       },
     },
     async ({ organizationId }) => await legalService.listTexts(organizationId),

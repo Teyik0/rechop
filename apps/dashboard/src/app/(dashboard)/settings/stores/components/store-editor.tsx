@@ -49,6 +49,7 @@ import { StoreNameFields } from "../../../../../components/store-name-fields";
 import { toastProblem } from "../../../../../components/toaster";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
+import type { PhotoOf } from "../../../../../lib/chat-photos";
 import { formatCount, languageName } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
 import { priceGroups } from "../../../../../lib/prices";
@@ -273,12 +274,13 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
   }, [form, liveCodes, loaded, saved, untouched]);
 
   const toForm = useCallback(
-    (fields: Partial<StoreForm>) => ({
+    (fields: Partial<StoreForm>, photoOf: PhotoOf) => ({
       ...filledStore(fields, form.state.values, {
         languages: codes.split(",") as languageCode[],
         lists,
         live: liveCodes.split(",") as languageCode[],
         locations: locations.map(({ id }) => id),
+        photoOf,
         store,
       }),
     }),

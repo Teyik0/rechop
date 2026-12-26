@@ -48,12 +48,12 @@ import {
   WarehouseIcon,
 } from "lucide-react";
 
-import { authClient } from "../lib/api";
+import type { authClient } from "../lib/api";
 import { pageOf } from "../lib/links";
 import { isPlatformAdmin } from "../lib/platform";
+import { signOut } from "../lib/sign-out";
 import { m } from "../paraglide/messages";
 import type { Locale } from "../paraglide/runtime";
-import { chatStorage } from "./chat";
 import { LanguageMenu } from "./language-menu";
 import type { Organization } from "./organization-switcher";
 import { OrganizationSwitcher } from "./organization-switcher";
@@ -238,8 +238,7 @@ export function AppSidebar({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={async () => {
-                      await authClient.signOut();
-                      chatStorage.removeItem(user.id);
+                      await signOut();
                       await navigate({ to: "/signin" });
                     }}
                   >
