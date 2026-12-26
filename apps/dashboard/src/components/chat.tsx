@@ -266,7 +266,8 @@ export function useChatForm<Schema extends TObject>(
         form.setFieldValue(field, value);
       }
       setFilled((previous) => ({ ...previous, ...changed }));
-      return { filled: Object.keys(changed), form: recap?.() };
+      const result = { filled: Object.keys(changed), form: recap?.() };
+      return JSON.parse(JSON.stringify(result));
     });
     setTools((tools) => [...tools, tool]);
     return () => setTools((tools) => tools.filter((other) => other !== tool));

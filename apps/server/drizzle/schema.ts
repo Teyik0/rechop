@@ -632,6 +632,7 @@ export const orderTable = pgTable(
     delivery: deliveryMethod().default("HOME").notNull(),
     shippingAddress: jsonb().$type<deliveryAddress>(),
     pickup: jsonb().$type<orderPickup>(),
+    pickupAt: timestamp({ precision: 3, withTimezone: true }),
     shippingAmount: integer().default(0).notNull(),
     subtotalAmount: integer().notNull(),
     taxAmount: integer().default(0).notNull(),
@@ -713,6 +714,10 @@ export const orderTable = pgTable(
     check(
       "Order_delivery_check",
       sql`(${table.delivery} = 'PICKUP') = (${table.pickup} is not null) and (${table.delivery} = 'HOME' or ${table.shippingAddress} is null)`,
+    ),
+    check(
+      "Order_pickupAt_check",
+      sql`(${table.delivery} = 'PICKUP') = (${table.pickupAt} is not null)`,
     ),
     check(
       "Order_applicationFee_check",
@@ -822,6 +827,7 @@ export const orderItemTable = pgTable(
     configKey: text().notNull().default(""),
     allocatedAmount: integer(),
     giftOf: uuid(),
+    perishable: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -912,6 +918,7 @@ export const productTable = pgTable(
     status: productStatus().default("DRAFT").notNull(),
     kind: productKind().default("SINGLE").notNull(),
     categoryId: uuid(),
+    perishable: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1057,7 +1064,7 @@ export const locationTable = pgTable(
     ),
     check(
       "Location_pickup_check",
-      sql`${table.pickup} is null or (${table.address} is not null and ${table.hours} is not null)`,
+      sql`${table.pickup} is null or (${table.address} is not null and ${table.hours} is not null and ${table.pickup} ? 'readyMinutes')`,
     ),
     tenantRows(table),
   ],

@@ -69,6 +69,7 @@ import {
   collectionChanges,
   CollectionsCard,
   DeleteProductCard,
+  PerishableCard,
   problemMessage,
   ReadinessCard,
   StatusCard,
@@ -239,6 +240,7 @@ type PackFields = ReturnType<typeof blankFields>;
 const blankFields = () => ({
   translations: {} as Translations,
   status: "DRAFT" as ProductModel.productStatus,
+  perishable: false,
   images: draftsOf([]),
   collectionIds: [] as string[],
   variants: [newVariant()],
@@ -256,6 +258,10 @@ const save = async (
           Object.entries({
             translations: translationEdits(textsOf(saved), value.translations),
             status: value.status === saved.status ? undefined : value.status,
+            perishable:
+              value.perishable === saved.perishable
+                ? undefined
+                : value.perishable,
             images: imageOperations(saved.images, value.images),
             collections: collectionChanges(
               saved.collectionIds,
@@ -278,6 +284,7 @@ const save = async (
           ...text,
         })),
         status: value.status,
+        perishable: value.perishable,
         images: imageOperations([], value.images).create,
         collectionIds: value.collectionIds,
         variants: createdVariants(value.variants, lists, value.images),
@@ -355,6 +362,7 @@ export function PackEditor({
       ? {
           ...fields,
           status: current.status,
+          perishable: current.perishable,
           images: draftsOf(current.images),
           collectionIds: current.collectionIds,
           variants: variantDraftsOf(current, locale),
@@ -463,7 +471,10 @@ export function PackEditor({
     [form, locale],
   );
   const recap = useCallback(
-    () => packRecap(form.getFieldValue("variants")),
+    () => ({
+      perishable: form.getFieldValue("perishable"),
+      ...packRecap(form.getFieldValue("variants")),
+    }),
     [form],
   );
   const aiFilled = useChatForm(form, { ...packFormTool, toForm, recap });
@@ -614,6 +625,16 @@ export function PackEditor({
                   </CardDescription>
                 </CardHeader>
               </Card>
+
+              <form.Field name="perishable">
+                {(field) => (
+                  <PerishableCard
+                    filled={aiFilled.has("perishable")}
+                    onChange={field.handleChange}
+                    value={field.state.value}
+                  />
+                )}
+              </form.Field>
 
               <form.Field name="collectionIds">
                 {(field) => (

@@ -184,6 +184,8 @@ describe.concurrent("Guest checkout", () => {
       orderNumber: order.number,
       status: "PAID",
       deliveryMethod: "HOME",
+      pickupAt: null,
+      timeZone: null,
     });
   });
 

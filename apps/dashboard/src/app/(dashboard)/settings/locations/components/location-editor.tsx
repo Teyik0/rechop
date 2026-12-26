@@ -17,7 +17,12 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@rechop/ui/components/combobox";
-import { Field, FieldGroup, FieldLabel } from "@rechop/ui/components/field";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@rechop/ui/components/field";
 import {
   focusFirstError,
   submitOnce,
@@ -47,7 +52,7 @@ import {
   locationRecap,
 } from "./location-chat-form";
 import type { LocationForm } from "./location-chat-form";
-import type { LocationDraft, StoreName } from "./location-draft";
+import type { LocationDraft, ReadyUnit, StoreName } from "./location-draft";
 import {
   draftOf,
   editsOf,
@@ -128,6 +133,11 @@ function hoursNote(shown: boolean, { hours }: LocationModel.locationResult) {
     "Off: no store shows this location to its customers."
   );
 }
+
+const READY_UNITS = [
+  { label: "Minutes", value: "MINUTES" },
+  { label: "Hours", value: "HOURS" },
+];
 
 function pickupNote(
   { collects, shown, stores }: LocationDraft,
@@ -425,7 +435,8 @@ export function LocationEditor({
                         </CardTitle>
                         <CardDescription>
                           Holidays or other hours, instead of the usual week.
-                          Online orders stay open while the location is closed.
+                          Orders to ship stay open while the location is closed,
+                          pickups wait for the next opening.
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
@@ -466,20 +477,38 @@ export function LocationEditor({
                     {values.shown && values.collects ? (
                       <CardContent>
                         <FieldGroup>
-                          <form.AppField name="readyHours">
-                            {(field) => (
-                              <field.TextField
-                                autoComplete="off"
-                                className="max-w-24 tabular-nums"
-                                description="Customers read it before they pay. They get an email when you mark the order as ready."
-                                inputMode="numeric"
-                                label={titled(
-                                  "Ready within (hours)",
-                                  "readyHours",
+                          <div className="grid gap-2">
+                            <div className="grid max-w-72 grid-cols-2 items-start gap-3">
+                              <form.AppField name="readyTime">
+                                {(field) => (
+                                  <field.TextField
+                                    autoComplete="off"
+                                    className="tabular-nums"
+                                    inputMode="numeric"
+                                    label={titled("Ready within", "readyTime")}
+                                  />
                                 )}
-                              />
-                            )}
-                          </form.AppField>
+                              </form.AppField>
+                              <form.AppField name="readyUnit">
+                                {(field) => (
+                                  <field.SelectField
+                                    items={READY_UNITS}
+                                    label="Unit"
+                                    onChange={(unit) =>
+                                      field.handleChange(unit as ReadyUnit)
+                                    }
+                                  />
+                                )}
+                              </form.AppField>
+                            </div>
+                            <FieldDescription>
+                              Customers pick a time from there, during your
+                              opening hours. Under a day, it counts from the
+                              opening when you are closed; what cannot be ready
+                              before closing is ready the next time you open, up
+                              to two hours after.
+                            </FieldDescription>
+                          </div>
                           <form.AppField name="instructions">
                             {(field) => (
                               <field.TextareaField

@@ -23,6 +23,7 @@
   "withdrawal_items_hint": "The whole order, or only the items you choose.",
   "withdrawal_items_add": "Add another item",
   "withdrawal_items_all": "Every item is chosen",
+  "withdrawal_items_perishable": "{item} (perishable, no right of withdrawal)",
   "withdrawal_items_quantity": "Quantity: {item}",
   "withdrawal_items_remove": "Remove",
   "withdrawal_items_remove_one": "Remove {item}",

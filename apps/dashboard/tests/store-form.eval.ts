@@ -16,6 +16,7 @@ import {
   createShop,
   LOCALE,
 } from "../../server/tests/utils/helper";
+import { setPlan } from "../../server/tests/utils/stores";
 import {
   filledStore,
   shownStore,
@@ -30,6 +31,7 @@ import { startingPrices } from "../src/app/(dashboard)/settings/stores/component
 
 const api = new Elysia().use(localeRouter).use(locationRouter).use(storeRouter);
 const member = await createMember(testDb);
+await setPlan(testDb, member.organizationId, "MAX");
 const euros = await createShop(member.cookie);
 const pounds = await createShop(member.cookie, { currency: "GBP" });
 const { locales, locations } = treaty(api, {

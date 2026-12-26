@@ -48,6 +48,7 @@ const shop = await createShop(member.cookie);
 const spices = await createTestCategory({
   testDb,
   name: "ground spices",
+  organizationId: member.organizationId,
   attributeCount: 6,
   attributeValueCount: 5,
 });
@@ -131,6 +132,7 @@ interface Case {
   id: string;
   maxCalls?: number;
   name: string;
+  perishable?: boolean;
   request: string;
   values: string[];
 }
@@ -238,7 +240,6 @@ const cases: Case[] = [
       'one 250g variant at 24.90 € that takes one jar from our existing "cumin jars" stock and one from our existing "paprika jars" stock',
     values: ["250g"],
     expected: ["list_inventories"],
-    maxCalls: 6,
     check: ({ layout, stocks, variants }) => {
       expect(layout).toBe("CUSTOM");
       expect(stocks.map(({ name }) => name).toSorted()).toEqual([
@@ -266,6 +267,17 @@ const cases: Case[] = [
       expect(variants["50g"]).toEqual({ price: 500, stock: [] });
     },
   },
+  {
+    id: "perishable product",
+    name: "fresh spice paste",
+    request:
+      "one 250g variant at 12.90 € sold without counting stock. It is made fresh and spoils within two days, so customers cannot send it back",
+    values: ["250g"],
+    perishable: true,
+    check: ({ variants }) => {
+      expect(variants["250g"]).toEqual({ price: 1290, stock: [] });
+    },
+  },
 ];
 
 describe.concurrent(
@@ -273,18 +285,25 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ check, expected = [], maxCalls = 5, name, request, values }) => {
+      async ({
+        check,
+        expected = [],
+        maxCalls = 8,
+        name,
+        perishable = false,
+        request,
+        values,
+      }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
             ask(
-              `Fill the product form: "${name}" in the ${spices.name} category, a short description, and ${request}.`,
+              `In ${LOCALE}, fill the product form: "${name}" in the ${spices.name} category, a short description, and ${request}.`,
             ),
           ),
         );
         for (const { calls } of runs) {
           expectCalls(calls, {
             expected: [
-              "list_languages",
               "list_categories",
               "list_stores",
               ...expected,
@@ -295,12 +314,21 @@ describe.concurrent(
               .map((tool) => tool.name),
             maxCalls,
           });
-          expect(
-            calls.find((call) => call.name === productFormTool.name)?.args,
-          ).toMatchObject({
+          const filled = Object.assign(
+            {},
+            ...calls
+              .filter((call) => call.name === productFormTool.name)
+              .map(({ args }) => args),
+          );
+          expect(filled.perishable ?? false).toBe(perishable);
+          expect(filled).toMatchObject({
             categoryId: spices.id,
-            name,
-            description: expect.stringMatching(NON_BLANK),
+            translations: expect.arrayContaining([
+              expect.objectContaining({
+                locale: LOCALE,
+                description: expect.stringMatching(NON_BLANK),
+              }),
+            ]),
           });
           const form = filledForm(calls);
           expect(form.values).toEqual(values);

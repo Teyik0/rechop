@@ -28,7 +28,9 @@ import type { ProductsQuery } from "./products-query";
 import { STATUSES } from "./products-query";
 
 type Change = { label: string } & (
-  { status: NonNullable<ProductsQuery["status"]> } | { carried: boolean }
+  | { status: NonNullable<ProductsQuery["status"]> }
+  | { perishable: boolean }
+  | { carried: boolean }
 );
 
 function announceAssortment(
@@ -102,11 +104,12 @@ export function BulkActions({
         }
         return;
       }
+      const { label: _label, ...fields } = change;
       const { data, error } = await api.products.bulk.patch({
         products: products.map(({ id, version }) => ({
           id,
           version,
-          status: change.status,
+          ...fields,
         })),
       });
       setChange(null);
@@ -171,6 +174,38 @@ export function BulkActions({
                 {label(status)}
               </DropdownMenuItem>
             ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button className={ON_DARK} size="sm" variant="ghost" />}
+        >
+          Perishable
+          <ChevronDownIcon data-icon="inline-end" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-max max-w-72">
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              onClick={() =>
+                setChange({
+                  label: "Perishable: customers cannot withdraw from it",
+                  perishable: true,
+                })
+              }
+            >
+              Mark as Perishable
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                setChange({
+                  label: "Not perishable: customers can withdraw from it",
+                  perishable: false,
+                })
+              }
+            >
+              Mark as Not Perishable
+            </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

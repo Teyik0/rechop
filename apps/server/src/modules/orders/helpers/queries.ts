@@ -15,7 +15,12 @@ import { coverOf } from "../../products/helpers/covers";
 import { likePattern } from "../../shared";
 import { isWithdrawable } from "../../withdrawals/helpers/deadline";
 import { shownWithdrawal, toRefund } from "../../withdrawals/helpers/queries";
-import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
+import {
+  MAX_ORDER_NUMBER,
+  ORDER_NUMBER,
+  PERIODS,
+  SHIP_WITHIN_DAYS,
+} from "../constants";
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
 import { shippingAt, shownShipping, withParcels } from "./shipping";
@@ -29,6 +34,12 @@ export const shopDay = (daysAgo: number) =>
   sql`(${shopToday} - ${daysAgo}::int)`;
 export const sinceShopDay = (daysAgo: number) =>
   sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
+export const dueAt = sql`coalesce(${orderTable.pickupAt}, ${orderTable.paidAt} + make_interval(days => ${SHIP_WITHIN_DAYS}::int), ${orderTable.createdAt})`;
+export const sortKeys = {
+  createdAt: orderTable.createdAt,
+  due: dueAt,
+  totalAmount: orderTable.totalAmount,
+} satisfies Record<NonNullable<OrderModel.getQuery["sortBy"]>, unknown>;
 export const paidStatus = eq(orderTable.status, "PAID");
 
 const lineExtras = {
@@ -107,6 +118,7 @@ const findOptions = {
             allocatedAmount: false as const,
             configKey: false as const,
             giftOf: false as const,
+            perishable: false as const,
           },
           extras: {
             ...lineExtras,
@@ -136,7 +148,11 @@ export const forShopper = ({
 }: OrderModel.orderResult): OrderModel.shopperOrder => ({
   ...order,
   withdrawnAt: withdrawal?.receivedAt ?? null,
-  withdrawable: isWithdrawable({ fulfillments, status: order.status }),
+  withdrawable: isWithdrawable({
+    fulfillments,
+    items: order.items,
+    status: order.status,
+  }),
   fulfillments: fulfillments.map(
     ({ location, notEmailed: unsent, ...parcel }) => parcel,
   ),

@@ -5,6 +5,8 @@ import { Address } from "./_components/address";
 import type { Brand } from "./_components/brand";
 import { brandedSubject } from "./_components/brand";
 import { divider, Layout, paragraph, title } from "./_components/layout";
+import type { PickupTime } from "./_components/pickup-time";
+import { pickupTime } from "./_components/pickup-time";
 
 interface OrderConfirmedProps {
   amounts: {
@@ -18,6 +20,7 @@ interface OrderConfirmedProps {
   currency: string;
   items: {
     id: string;
+    perishable: boolean;
     productName: string;
     quantity: number;
     totalPrice: number;
@@ -25,7 +28,7 @@ interface OrderConfirmedProps {
   }[];
   maxDays: number | null;
   order: number;
-  pickup: { place: PostalAddress; readyHours: number } | null;
+  pickup: (PickupTime & { place: PostalAddress }) | null;
   seller: {
     address: {
       city: string;
@@ -51,8 +54,9 @@ const TEXTS = {
     subject: (order: number) => `Commande #${order} confirmée`,
     thanks: (order: number) =>
       `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order} et nous la préparons. Vous recevrez un e-mail à l'expédition de chaque colis.`,
-    thanksPickup: (order: number, hours: number) =>
-      `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order}. Elle sera prête sous ${hours} h : attendez notre e-mail avant de venir la chercher.`,
+    thanksPickup: (order: number) =>
+      `Merci pour votre commande ! Nous avons bien reçu votre paiement pour la commande #${order}. Nous vous écrirons dès qu’elle sera prête : attendez cet e-mail avant de venir la chercher.`,
+    pickupAt: "À retirer",
     pickup: "Lieu de retrait",
     pickupPrice: "Retrait",
     pickupFree: "Gratuit",
@@ -72,6 +76,12 @@ const TEXTS = {
     terms:
       "Vous trouverez en pièces jointes les conditions générales de vente que vous avez acceptées et le formulaire de rétractation.",
     form: "Vous trouverez en pièce jointe le formulaire de rétractation.",
+    termsOnly:
+      "Vous trouverez en pièce jointe les conditions générales de vente que vous avez acceptées.",
+    noReturn:
+      "Votre commande ne contient que des produits périssables : elle ne donne pas droit à la rétractation (article L. 221-28, 4° du code de la consommation).",
+    noReturnOf: (names: string) =>
+      `Pas de droit de rétractation pour les produits périssables : ${names} (article L. 221-28, 4° du code de la consommation).`,
     online:
       "Vous pouvez aussi vous rétracter en ligne, par le lien affiché sur le site où vous avez commandé.",
     withdraw: "Vous changez d’avis ?",
@@ -83,8 +93,9 @@ const TEXTS = {
     subject: (order: number) => `Order #${order} confirmed`,
     thanks: (order: number) =>
       `Thank you for your order! We have received your payment for order #${order} and are preparing it. You will get an email as each parcel ships.`,
-    thanksPickup: (order: number, hours: number) =>
-      `Thank you for your order! We have received your payment for order #${order}. It will be ready within ${hours} h: wait for our email before you come to collect it.`,
+    thanksPickup: (order: number) =>
+      `Thank you for your order! We have received your payment for order #${order}. We will write to you as soon as it is ready: wait for that email before you come to collect it.`,
+    pickupAt: "To collect",
     pickup: "Pickup location",
     pickupPrice: "Pickup",
     pickupFree: "Free",
@@ -104,6 +115,11 @@ const TEXTS = {
     terms:
       "The terms of sale you accepted and the withdrawal form are attached to this email.",
     form: "The withdrawal form is attached to this email.",
+    termsOnly: "The terms of sale you accepted are attached to this email.",
+    noReturn:
+      "Your order holds only goods that spoil quickly: there is no right to withdraw from it (article L. 221-28, 4° of the French consumer code).",
+    noReturnOf: (names: string) =>
+      `There is no right to withdraw from goods that spoil quickly: ${names} (article L. 221-28, 4° of the French consumer code).`,
     online:
       "You can also withdraw online, with the link shown on the site where you ordered.",
     withdraw: "Changed your mind?",
@@ -164,6 +180,40 @@ function Withdraw({
   );
 }
 
+function Rights({
+  items,
+  language,
+  withdrawal,
+  withTerms,
+}: Pick<OrderConfirmedProps, "items" | "withdrawal" | "withTerms"> & {
+  language: OrderConfirmedProps["brand"]["language"];
+}) {
+  const texts = TEXTS[language];
+  const spoiling = items.filter(({ perishable }) => perishable);
+  if (spoiling.length === items.length) {
+    return (
+      <>
+        {withTerms ? (
+          <Text className={paragraph}>{texts.termsOnly}</Text>
+        ) : null}
+        <Text className={paragraph}>{texts.noReturn}</Text>
+      </>
+    );
+  }
+  const names = new Set(spoiling.map(({ productName }) => productName));
+  return (
+    <>
+      <Text className={paragraph}>{withTerms ? texts.terms : texts.form}</Text>
+      {names.size ? (
+        <Text className={paragraph}>
+          {texts.noReturnOf([...names].join(", "))}
+        </Text>
+      ) : null}
+      <Withdraw language={language} withdrawal={withdrawal} />
+    </>
+  );
+}
+
 function OrderConfirmed({
   amounts,
   brand,
@@ -188,10 +238,16 @@ function OrderConfirmed({
   return (
     <Layout brand={brand} preview={confirmedSubject({ brand, order })}>
       <Text className={paragraph}>
-        {pickup
-          ? texts.thanksPickup(order, pickup.readyHours)
-          : texts.thanks(order)}
+        {pickup ? texts.thanksPickup(order) : texts.thanks(order)}
       </Text>
+      {pickup ? (
+        <>
+          <Text className={title}>{texts.pickupAt}</Text>
+          <Text className={`${paragraph} font-bold`}>
+            {pickupTime(pickup, brand.language)}
+          </Text>
+        </>
+      ) : null}
       <Text className={title}>{texts.items}</Text>
       {items.map((item) => (
         <Line
@@ -249,10 +305,12 @@ function OrderConfirmed({
               mediator: `${texts.mediator} ${seller.mediator.name}, ${seller.mediator.url}`,
             }}
           />
-          <Text className={paragraph}>
-            {withTerms ? texts.terms : texts.form}
-          </Text>
-          <Withdraw language={brand.language} withdrawal={withdrawal} />
+          <Rights
+            items={items}
+            language={brand.language}
+            withdrawal={withdrawal}
+            withTerms={withTerms}
+          />
         </>
       ) : null}
     </Layout>
@@ -276,6 +334,7 @@ OrderConfirmed.PreviewProps = {
   items: [
     {
       id: "1",
+      perishable: false,
       productName: "Poivre de Kampot",
       quantity: 2,
       totalPrice: 1800,
@@ -283,6 +342,7 @@ OrderConfirmed.PreviewProps = {
     },
     {
       id: "2",
+      perishable: false,
       productName: "Cumin",
       quantity: 1,
       totalPrice: 800,

@@ -102,6 +102,8 @@ export const heldOrders = (tx: Tx, where: SQL) =>
       sessionId: orderTable.stripeSessionId,
       status: orderTable.status,
       delivery: orderTable.delivery,
+      pickup: orderTable.pickup,
+      pickupAt: orderTable.pickupAt,
       ...payeeColumns,
     })
     .from(orderTable)

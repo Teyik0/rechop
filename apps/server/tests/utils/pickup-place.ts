@@ -18,6 +18,6 @@ export const hours = {
   },
 };
 export const pickup = {
-  readyHours: 24,
+  readyMinutes: 60,
   instructions: "Sonnez à la porte bleue",
 };

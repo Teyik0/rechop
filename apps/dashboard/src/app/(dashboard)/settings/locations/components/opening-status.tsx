@@ -120,7 +120,10 @@ export function CustomerView({
         <OpeningStatus now={now} place={place} />
         {reason ? <span>{reason}</span> : null}
         {draft.collects ? (
-          <span>Free pickup, ready within {draft.readyHours} h</span>
+          <span>
+            Free pickup, ready within {draft.readyTime}{" "}
+            {draft.readyUnit === "HOURS" ? "h" : "min"}
+          </span>
         ) : null}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">

@@ -2,12 +2,18 @@ import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { StoreIcon } from "lucide-react";
 
-import { countryName, customerName } from "../../../../lib/format";
+import {
+  countryName,
+  customerName,
+  formatPickup,
+} from "../../../../lib/format";
 
 function PickupPlace({
+  at,
   name,
   pickup,
 }: {
+  at: Date | null;
   name: string;
   pickup: OrderModel.orderPickup;
 }) {
@@ -17,6 +23,14 @@ function PickupPlace({
         <StoreIcon data-icon="inline-start" />
         Pickup
       </Badge>
+      {at ? (
+        <time
+          className="font-medium tabular-nums"
+          dateTime={new Date(at).toISOString()}
+        >
+          {formatPickup(at, pickup.timeZone)}
+        </time>
+      ) : null}
       <span>{pickup.name}</span>
       <span className="text-muted-foreground">for {name}</span>
     </div>
@@ -24,12 +38,16 @@ function PickupPlace({
 }
 
 export function DeliveredTo({
-  order: { customer, delivery },
+  order: { customer, delivery, pickupAt },
 }: {
   order: OrderModel.orderResult;
 }) {
   return delivery.method === "PICKUP" ? (
-    <PickupPlace name={customerName(customer)} pickup={delivery} />
+    <PickupPlace
+      at={pickupAt}
+      name={customerName(customer)}
+      pickup={delivery}
+    />
   ) : (
     <ShippingAddress address={delivery.address} />
   );

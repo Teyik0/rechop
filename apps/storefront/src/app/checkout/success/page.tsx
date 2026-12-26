@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { api, shopHeaders } from "../../../lib/api";
 import { authClient } from "../../../lib/auth";
 import { closeGuestOrder } from "../../../lib/cart";
+import { formatPickup } from "../../../lib/format";
 import { ghost, solid, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
@@ -49,10 +50,12 @@ export const route = defineRoute("/checkout/success/")
       });
       return NOT_READ;
     }
-    const { deliveryMethod, orderId, orderNumber, status } = returned.data;
+    const { deliveryMethod, orderId, orderNumber, pickupAt, status, timeZone } =
+      returned.data;
     return {
       orderId,
       orderNumber,
+      pickup: pickupAt && timeZone ? { at: pickupAt, timeZone } : null,
       signedIn: Boolean(session.data),
       text:
         status === "PAID" && deliveryMethod === "PICKUP"
@@ -66,7 +69,7 @@ export const route = defineRoute("/checkout/success/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ orderId, orderNumber, signedIn, text }) => {
+  .page(({ orderId, orderNumber, pickup, signedIn, text }) => {
     const paid = text === "PAID" || text === "COLLECT";
     useEffect(() => {
       if (paid && orderId) {
@@ -91,6 +94,13 @@ export const route = defineRoute("/checkout/success/")
           {orderNumber ? (
             <p className="text-[17px] tabular-nums">
               {m.checkout_success_number({ number: orderNumber })}
+            </p>
+          ) : null}
+          {text === "COLLECT" && pickup ? (
+            <p className="text-[17px] font-medium tabular-nums">
+              {m.checkout_collect_at({
+                time: formatPickup(pickup.at, pickup.timeZone),
+              })}
             </p>
           ) : null}
           <p className="text-ink/80 max-w-[52ch]">{detail()}</p>
@@ -120,6 +130,7 @@ export const route = defineRoute("/checkout/success/")
 const NOT_READ = {
   orderId: null,
   orderNumber: null,
+  pickup: null,
   signedIn: true,
   text: "PENDING" as const,
 };

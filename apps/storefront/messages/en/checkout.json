@@ -71,9 +71,11 @@
   "checkout_pickup_out_of_stock": "Not all of the cart is available there.",
   "checkout_pickup_title": "Pickup",
   "checkout_pickup_places": "Pickup location",
-  "checkout_pickup_ready": "Ready within {hours} h",
+  "checkout_pickup_ready": "From {time}",
   "checkout_pickup_hours": "See opening hours",
-  "checkout_pickup_note": "We will email you as soon as your order is ready: wait for that email before you come.",
+  "checkout_pickup_time_gone": "This time is no longer possible. Please pick another one.",
+  "checkout_pickup_time_empty": "Pick a time",
+  "checkout_pickup_note": "We will email you as soon as your order is ready: wait for that email before you come. If you pay too late for that time, the confirmation email gives the next one.",
   "checkout_collect_title": "Thank you, we are preparing your order.",
   "checkout_collect_detail": "A confirmation email is on its way. A second one will tell you when your order is ready to collect.",
   "checkout_email_label": "Email address",
@@ -81,5 +83,8 @@
   "checkout_email_error": "Enter a valid email address.",
   "checkout_contact_name_error": "Enter your name.",
   "checkout_success_number": "Order no. {number}",
-  "checkout_success_account": "To track it online, {#signUp}create an account{/signUp} with the same email address: your order will be there."
+  "checkout_success_account": "To track it online, {#signUp}create an account{/signUp} with the same email address: your order will be there.",
+  "checkout_pickup_closed": "Closed for the next seven days.",
+  "checkout_pickup_time": "Pickup time, {day}",
+  "checkout_collect_at": "To collect on {time}"
 }

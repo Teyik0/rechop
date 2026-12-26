@@ -13,6 +13,7 @@ export const WEEKDAYS = [
   "sun",
 ] as const;
 
-export const MAX_READY_HOURS = 720;
+export const MIN_READY_MINUTES = 5;
+export const MAX_READY_MINUTES = 43_200;
 export const MAX_PICKUP_INSTRUCTIONS = 500;
 export const TOLD_AHEAD_DAYS = 14;

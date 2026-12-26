@@ -201,6 +201,21 @@ export const edit = async (
   });
 };
 
+type Shop = Awaited<ReturnType<typeof openShop>>;
+
+export const pickupAt = async (
+  customer: Pick<Shop["customer"], "cart">,
+  { id }: { id: string },
+) => {
+  const { data } = await customer.cart.get({ query: { locale: LOCALE } });
+  const place = data?.pickupLocations.find((one) => one.id === id);
+  return {
+    method: "PICKUP" as const,
+    locationId: id,
+    at: place?.times.at(-1) ?? new Date(),
+  };
+};
+
 export const openPickup = async (places: ("far" | "near")[] = ["near"]) => {
   const shop = await openShop();
   for (const which of places) {
@@ -218,7 +233,7 @@ export const openPickup = async (places: ("far" | "near")[] = ["near"]) => {
   ) => {
     const { data, error } = await shop.customer.order({
       items,
-      delivery: { method: "PICKUP", locationId: at.id },
+      delivery: await pickupAt(shop.customer, at),
     });
     expect(error).toBeNull();
     expectDefined(data);

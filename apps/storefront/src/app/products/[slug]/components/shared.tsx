@@ -16,11 +16,6 @@ const STOCK = {
   out: [m.catalog_sold_out, "before:bg-ember"],
 } as const;
 
-const REASSURANCE = [
-  [m.catalog_reassurance_returns, m.catalog_reassurance_returns_detail],
-  [m.catalog_reassurance_packed, m.catalog_reassurance_packed_detail],
-] as const;
-
 export function StockLine({ state }: { state: stockState }) {
   return (
     <p
@@ -31,15 +26,25 @@ export function StockLine({ state }: { state: stockState }) {
   );
 }
 
-export function Reassurance({ shipping }: { shipping: ShippingOffer }) {
+export function Reassurance({
+  perishable,
+  shipping,
+}: {
+  perishable: boolean;
+  shipping: ShippingOffer;
+}) {
+  const returns = perishable
+    ? m.catalog_reassurance_returns_perishable
+    : m.catalog_reassurance_returns_detail;
   return (
     <ul className="text-mute grid gap-1.5 text-[13px]">
       {[
         shippingPromise(shipping) ?? [],
-        REASSURANCE.map(([title, detail]) => ({
-          title: title(),
-          detail: detail(),
-        })),
+        { title: m.catalog_reassurance_returns(), detail: returns() },
+        {
+          title: m.catalog_reassurance_packed(),
+          detail: m.catalog_reassurance_packed_detail(),
+        },
       ]
         .flat()
         .map(({ title, detail }) => (

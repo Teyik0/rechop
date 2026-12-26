@@ -21,7 +21,7 @@ import { formatPrice } from "../../../lib/format";
 import { rememberCountry } from "../../../lib/shipping";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
-import { blocker, Totals } from "../../cart/components/summary";
+import { blocker, Perishable, Totals } from "../../cart/components/summary";
 import { AddressForm } from "./address-form";
 import type { Contact } from "./contact";
 import { PickupForm } from "./pickup-form";
@@ -80,7 +80,8 @@ export function Checkout({
   const priced = useRef({ collecting, place, shipped });
   const blocked = pending ? null : blocker(cart);
   const places = cart.pickupLocations;
-  const nearest = places.find(({ available }) => available)?.id;
+  const inStock = places.filter(({ available }) => available);
+  const nearest = inStock.find(({ times }) => times.length)?.id;
 
   const price = (
     to: { country: country } | { delivery: "PICKUP"; locationId: string },
@@ -136,7 +137,10 @@ export function Checkout({
 
   const refuse = (body: unknown, delivery: checkoutBody["delivery"]) => {
     const code = codeOf(body);
-    if (code === "PICKUP_NOT_OFFERED" && delivery?.method === "PICKUP") {
+    if (
+      delivery?.method === "PICKUP" &&
+      (code === "PICKUP_NOT_OFFERED" || code === "PICKUP_TIME_GONE")
+    ) {
       collectAt(delivery.locationId);
       return code;
     }
@@ -180,9 +184,7 @@ export function Checkout({
           expected: {
             total: cart.totalAmount,
             currency: cart.currency,
-            ...(cart.pickup
-              ? { readyHours: cart.pickup.readyHours }
-              : { maxDays: cart.shipping?.maxDays }),
+            ...(cart.pickup ? {} : { maxDays: cart.shipping?.maxDays }),
           },
         },
         { query: { locale } },
@@ -223,6 +225,7 @@ export function Checkout({
             disabled={leaving}
             onCollect={nearest ? () => collectAt(nearest) : undefined}
             onShip={() => shipTo(shipped)}
+            stocked={inStock.length > 0}
           />
         ) : null}
         {error ? (
@@ -254,8 +257,8 @@ export function Checkout({
             guest={contact}
             leaving={leaving}
             onContact={setContact}
-            onOrder={(locationId, typed) =>
-              order({ delivery: { method: "PICKUP", locationId } }, typed)
+            onOrder={(collection, typed) =>
+              order({ delivery: { method: "PICKUP", ...collection } }, typed)
             }
             onPick={collectAt}
             picked={place}
@@ -299,6 +302,7 @@ export function Checkout({
           ))}
         </ul>
         <Totals cart={cart} />
+        <Perishable lines={cart.lines} />
         <Link className={`${textLink} text-pebble`} to="/cart">
           {m.checkout_edit_cart()}
         </Link>
@@ -325,12 +329,17 @@ function Methods({
   disabled,
   onCollect,
   onShip,
+  stocked,
 }: {
   collecting: boolean;
   disabled: boolean;
   onCollect: (() => void) | undefined;
   onShip: () => void;
+  stocked: boolean;
 }) {
+  const refusal = stocked
+    ? m.checkout_pickup_closed
+    : m.checkout_pickup_out_of_stock;
   return (
     <fieldset className="max-w-[560px]" disabled={disabled}>
       <legend className="sr-only">{m.checkout_delivery_choice()}</legend>
@@ -343,11 +352,7 @@ function Methods({
         />
         <Method
           checked={collecting}
-          hint={
-            onCollect
-              ? m.checkout_pickup_hint()
-              : m.checkout_pickup_out_of_stock()
-          }
+          hint={(onCollect ? m.checkout_pickup_hint : refusal)()}
           label={m.common_pickup()}
           onChoose={onCollect}
         />

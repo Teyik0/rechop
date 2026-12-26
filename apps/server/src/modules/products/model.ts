@@ -591,7 +591,13 @@ export const variantOperations = t.CrudOperations(
 );
 export type variantOperations = UnwrapSchema<typeof variantOperations>;
 
+const perishable = t.Boolean({
+  description:
+    "true for what spoils quickly, such as a cooked dish or a fresh cheese: the law gives customers no right to withdraw from it, which the cart and the confirmation email then say. A pack has its own.",
+});
+
 const productCreate = {
+  perishable: t.Optional(perishable),
   translations: translationList(productTranslationCreate),
   status: productStatus,
   images: t.Optional(
@@ -707,6 +713,7 @@ export const patchBody = t.Refine(
       translations: t.Optional(productTranslationEdits),
       status: t.Optional(productStatus),
       categoryId: t.Optional(uuid),
+      perishable: t.Optional(perishable),
       locationId,
       inventories: t.Optional(inventoryOperations),
       images: t.Optional(imageOperations),
@@ -744,6 +751,7 @@ const bulkProduct = t.ObjectClosed(
     version: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
     translations: t.Optional(productTranslationEdits),
     status: t.Optional(productStatus),
+    perishable: t.Optional(perishable),
     collections: t.Optional(t.References("Collection")),
     variants: t.Optional(bulkVariants),
   },
@@ -784,6 +792,7 @@ const productColumns = {
   id: uuid,
   status: productStatus,
   kind: productKind,
+  perishable,
   stockState,
   stockDimension: t.Nullable(stockDimension),
   totalStock: t.Nullable(t.Integer({ minimum: 0 })),
