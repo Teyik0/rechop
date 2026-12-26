@@ -99,6 +99,7 @@ export const STOCK_CHANGES = {
 export const PREVIOUS_STEP = {
   HOME: { PREPARED: "PENDING", SHIPPED: "PREPARED", DELIVERED: "SHIPPED" },
   PICKUP: { PREPARED: "PENDING", SHIPPED: null, DELIVERED: "PREPARED" },
+  RELAY: { PREPARED: "PENDING", SHIPPED: "PREPARED", DELIVERED: "SHIPPED" },
 } as const satisfies Record<
   OrderModel.DeliveryMethod,
   Record<

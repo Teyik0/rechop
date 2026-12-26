@@ -142,12 +142,13 @@ jobs:
           update "Withdrawal" set "receiptEmailAt" = "receivedAt" where "receiptEmailAt" is null;
           SQL
 
-      # Copied from production, whose secret encrypts them: the preview creates its own signing keys, and a member
-      # signs in with an emailed code, then sets two-factor up again.
+      # Copied from production, whose secrets encrypt them: the preview creates its own signing keys, a member signs
+      # in with an emailed code, then sets two-factor up again, and an owner connects Boxtal again.
       - name: Drop what the preview cannot decrypt
         run: |
           psql "$PR_DATABASE_URL" --set=ON_ERROR_STOP=1 --single-transaction <<'SQL'
           delete from jwks;
+          delete from "CarrierAccount";
           delete from "twoFactor";
           update "user" set "twoFactorEnabled" = false where "twoFactorEnabled";
           SQL
@@ -200,6 +201,7 @@ jobs:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }} # never the production one
+          CARRIER_KEYS_SECRET: ${{ secrets.CARRIER_KEYS_SECRET }} # never the production one
           GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}

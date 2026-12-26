@@ -78,14 +78,15 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
 4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. Then, for each of the environments `Production` and `Preview`:
 
-   | Name                                                                  | Value                                                                                       |
-   | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-   | Secret `SERVER_SSH_KEY`                                               | `infra/deploy-production` or `infra/deploy-preview`; then delete the files from your disk   |
-   | Secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET`      | Printed by `sst deploy`                                                                     |
-   | `Production` only: secret `EDGE_PURGE_TOKEN`, variable `EDGE_ZONE_ID` | Printed by `sst deploy`; the token can only empty the zone's cache                          |
-   | `Preview` only: variable `STRIPE_PREVIEW_ACCOUNT`                     | A connected account of the test mode, once its onboarding made it active                    |
-   | Application secrets                                                   | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production    |
-   | Secret `BETTER_AUTH_SECRET`                                           | One value per environment: with production's, a preview could forge its sessions and tokens |
+   | Name                                                                  | Value                                                                                                                            |
+   | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+   | Secret `SERVER_SSH_KEY`                                               | `infra/deploy-production` or `infra/deploy-preview`; then delete the files from your disk                                        |
+   | Secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET`      | Printed by `sst deploy`                                                                                                          |
+   | `Production` only: secret `EDGE_PURGE_TOKEN`, variable `EDGE_ZONE_ID` | Printed by `sst deploy`; the token can only empty the zone's cache                                                               |
+   | `Preview` only: variable `STRIPE_PREVIEW_ACCOUNT`                     | A connected account of the test mode, once its onboarding made it active                                                         |
+   | Application secrets                                                   | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production                                         |
+   | Secret `BETTER_AUTH_SECRET`                                           | One value per environment: with production's, a preview could forge its sessions and tokens                                      |
+   | Secret `CARRIER_KEYS_SECRET`                                          | `openssl rand -hex 32`, one per environment: it seals the Boxtal keys of the merchants, who must all connect again if it changes |
 
    The `RESEND_API_KEY` of `Preview` can only send: one with full access also reads the emails production sent, and the links in them. A preview gets a copy of production's database: any new column that holds a token goes into `.github/neon/masking-rules.json`.
 

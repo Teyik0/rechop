@@ -97,6 +97,7 @@ import {
   locationOf,
   ordersQuery,
   pageQuery,
+  shippedTo,
   shownStatuses,
   stepOf,
   tabOf,
@@ -314,10 +315,7 @@ function OrdersView({
   });
   const step = stepOf(shown);
   useAwake(soundOn || step === "PENDING");
-  const tab = tabOf(shown);
-  const total = tab
-    ? countAt(facets, tab)
-    : countOf(facets, shownStatuses(shown) ?? STATUSES);
+  const total = totalOf(facets, shown);
   const filtered = Boolean(
     shown.q ||
     shown.status ||
@@ -390,12 +388,23 @@ function SoundButton({ soundOn }: { soundOn: boolean }) {
     </Button>
   );
 }
+const totalOf = (facets: OrderModel.facets, shown: OrdersQuery) => {
+  if (shown.shipping === "PREPARED") {
+    return shippedTo(shown).reduce(
+      (sum, method) => sum + facets.prepared[method],
+      0,
+    );
+  }
+  return shown.shipping
+    ? facets.shipping[shown.shipping]
+    : countOf(facets, shownStatuses(shown) ?? STATUSES);
+};
 
 const countAt = ({ prepared, shipping }: OrderModel.facets, tab: Tab) => {
   if (tab === "PICKUP") {
     return prepared.PICKUP;
   }
-  return tab === "PREPARED" ? prepared.HOME : shipping[tab];
+  return tab === "PREPARED" ? prepared.HOME + prepared.RELAY : shipping[tab];
 };
 
 function StepTabs({ facets, state: [current, update] }: OrdersState) {

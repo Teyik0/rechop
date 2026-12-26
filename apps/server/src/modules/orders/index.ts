@@ -60,7 +60,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "list_orders",
         description:
-          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }; what to prepare first, by the time customers come (pickupAt) or two days after the payment of an order to ship: { shipping: ["PENDING"], sortBy: "due", sortDir: "asc" }; orders ready for their customer to collect: { delivery: "PICKUP", shipping: ["PREPARED"] }.',
+          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Examples: { status: ["PAID"], period: "30d" }; what one location has to prepare, oldest first: { locationId, shipping: ["PENDING"], sortDir: "asc" }; what to prepare first, by the time customers come (pickupAt) or two days after the payment of an order to ship: { shipping: ["PENDING"], sortBy: "due", sortDir: "asc" }; orders ready for their customer to collect: { delivery: ["PICKUP"], shipping: ["PREPARED"] }.',
       },
     },
     async ({ query, organizationId }) =>
@@ -118,7 +118,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "get_order",
         description:
-          "Return one order by id, with its parcels (fulfillments): what each holds, where it leaves from, its status and tracking number. Use after list_orders.",
+          "Return one order by id, with its parcels (fulfillments): what each holds, where it leaves from, its status and tracking number, and its delivery: to an address (HOME), to a relay point with the person who collects it there (RELAY), or collected at a location (PICKUP). Use after list_orders.",
       },
     },
     async ({ params, organizationId }) =>

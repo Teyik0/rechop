@@ -582,8 +582,8 @@ describe.concurrent("Guest checkout", () => {
     });
     await payOrder(theirs);
     const [all, own] = await Promise.all([
-      shopper.orders.get({ query: { delivery: "HOME" } }),
-      shopper.orders.get({ query: { delivery: "HOME", guest: false } }),
+      shopper.orders.get({ query: { delivery: ["HOME"] } }),
+      shopper.orders.get({ query: { delivery: ["HOME"], guest: false } }),
     ]);
     expect(all.data).toMatchObject([{ id: theirs.id }]);
     expect(own.data).toEqual([]);

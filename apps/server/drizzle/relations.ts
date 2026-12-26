@@ -14,6 +14,7 @@ const tables = {
   paymentAccount: schema.paymentAccountTable,
   subscription: schema.subscriptionTable,
   seller: schema.sellerTable,
+  carrierAccount: schema.carrierAccountTable,
   legalText: schema.legalTextTable,
   customer: schema.customerTable,
   orderItem: schema.orderItemTable,

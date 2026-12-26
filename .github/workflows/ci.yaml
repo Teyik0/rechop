@@ -209,6 +209,7 @@ jobs:
       AXIOM_TOKEN: dummy
       BETTER_AUTH_SECRET: a-secret-used-by-no-real-account
       BETTER_AUTH_URL: https://dashboard.rechop.test
+      CARRIER_KEYS_SECRET: a-secret-that-seals-the-keys-of-no-merchant
       DASHBOARD_URL: https://dashboard.rechop.test
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
       GOOGLE_CLIENT_ID: dummy

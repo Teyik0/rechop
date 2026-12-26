@@ -11,6 +11,8 @@ export const LIMITS = {
   "address:user": { max: 200, period: "1 hour" },
   "address:platform": { max: 5000, period: "24 hours" },
   "address-check:platform": { max: 2000, period: "24 hours" },
+  "relay:search": { max: 60, period: "1 hour" },
+  "relay:checkout": { max: 60, period: "1 hour" },
   "checkout:guest": { max: 20, period: "1 hour" },
   "chat:organization": { max: PLANS.FREE.messages, period: "24 hours" },
   "chat:platform": { max: 1000, period: "24 hours" },

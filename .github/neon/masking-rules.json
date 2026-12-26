@@ -63,6 +63,11 @@
   },
   {
     "table_name": "Order",
+    "column_name": "relay",
+    "masking_function": "anon.ternary(relay IS NULL, relay, relay || '{\"recipient\": null}')"
+  },
+  {
+    "table_name": "Order",
     "column_name": "stripeSessionId",
     "masking_function": "anon.dummy_uuidv4()"
   },
@@ -124,6 +129,16 @@
   {
     "table_name": "Subscription",
     "column_name": "stripeSubscriptionId",
+    "masking_function": "anon.dummy_uuidv4()"
+  },
+  {
+    "table_name": "CarrierAccount",
+    "column_name": "accessKey",
+    "masking_function": "anon.dummy_uuidv4()"
+  },
+  {
+    "table_name": "CarrierAccount",
+    "column_name": "secretKey",
     "masking_function": "anon.dummy_uuidv4()"
   },
   {

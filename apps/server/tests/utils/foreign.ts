@@ -59,6 +59,7 @@ export const foreignProduct = async (
     cookie,
     organizationId,
     product: data,
+    shop,
     storeId: shop.id,
     variantId: variant.id,
   };

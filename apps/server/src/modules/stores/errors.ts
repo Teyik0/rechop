@@ -190,7 +190,7 @@ export class ShippingRateExists extends shippingConflict(
 export class ShippingCurrencyMismatch extends shippingConflict(
   "SHIPPING_CURRENCY_MISMATCH",
   (countries) =>
-    `The shipping rates of ${countries} are in the store's current currency: update or delete each of them in the same call.`,
+    `The shipping rates of ${countries} are in the store's current currency: update or delete each of them in the same call, with its relayAmount when it has one.`,
 ) {}
 
 export class CountryNotShipped extends unresolved("COUNTRY_NOT_SHIPPED") {

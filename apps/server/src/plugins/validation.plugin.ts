@@ -1,3 +1,4 @@
+import { SECRET_DATA } from "@rechop/server/modules/shared";
 import { Elysia, ValidationError } from "elysia";
 import { Errors } from "typebox/value";
 
@@ -9,10 +10,20 @@ export const validationErrorPlugin = new Elysia({
     return;
   }
   const details = detailsOf(error);
+  if (isSecret(error.schema as Node)) {
+    return problem(422, {
+      ...(details ?? error.payload),
+      found: undefined,
+      status: undefined,
+    });
+  }
   if (details) {
     return problem(422, details);
   }
 });
+
+const isSecret = (schema: Node) =>
+  Object.keys(SECRET_DATA).some((mark) => mark in schema);
 
 const detailsOf = (error: ValidationError) => {
   try {

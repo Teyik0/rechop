@@ -450,7 +450,7 @@ describe.concurrent("Pickup at a location", () => {
     const again = await shop.customer.order({ items });
     expect(again.data?.order.delivery).toEqual(delivery);
     const { data: collected } = await shop.customer.orders.get({
-      query: { delivery: "PICKUP" },
+      query: { delivery: ["PICKUP"] },
     });
     expect(collected?.map((order) => order.delivery.method)).toEqual([
       "PICKUP",
@@ -558,17 +558,17 @@ describe.concurrent("Pickup at a location", () => {
       toPrepare: 1,
       toShip: 1,
       toPickUp: 1,
-      prepared: { HOME: 1, PICKUP: 1 },
+      prepared: { HOME: 1, PICKUP: 1, RELAY: 0 },
       shipping: { PENDING: 1, PREPARED: 2 },
     });
     const { data: collected } = await orders.get({
-      query: { storeId: shop.store.id, delivery: "PICKUP" },
+      query: { storeId: shop.store.id, delivery: ["PICKUP"] },
     });
     expect(collected?.map(({ id }) => id)).toEqual([waiting.id, ready.id]);
     const { data: toCollect } = await orders.get({
       query: {
         storeId: shop.store.id,
-        delivery: "PICKUP",
+        delivery: ["PICKUP"],
         shipping: ["PREPARED"],
       },
     });

@@ -6,6 +6,8 @@ import { t } from "elysia";
 import type { Step, Tab } from "./constants";
 import { ALL_LOCATIONS, PAGE_SIZE, PAID_STATUSES, STEPS } from "./constants";
 
+const SHIPPED_TO: OrderModel.DeliveryMethod[] = ["HOME", "RELAY"];
+
 export const ordersQuery = t.Object(
   {
     ...t.Omit(OrderModel.getQuery, ["skip", "take", "storeId"]).properties,
@@ -25,15 +27,18 @@ export const stepOf = ({
 }: Pick<OrdersQuery, "shipping" | "status">): Step | undefined =>
   status ? undefined : STEPS.find((step) => step === shipping);
 
+export const pickupOnly = ({ delivery }: Pick<OrdersQuery, "delivery">) =>
+  delivery?.length ? delivery.every((method) => method === "PICKUP") : false;
+
 export const tabOf = ({
   delivery,
   shipping,
 }: Pick<OrdersQuery, "delivery" | "shipping">): Tab | undefined =>
-  shipping === "PREPARED" && delivery === "PICKUP" ? "PICKUP" : shipping;
+  shipping === "PREPARED" && pickupOnly({ delivery }) ? "PICKUP" : shipping;
 
 export const tabQuery = (tab: Tab | undefined) =>
   tab === "PICKUP"
-    ? ({ delivery: "PICKUP", shipping: "PREPARED" } as const)
+    ? { delivery: ["PICKUP" as const], shipping: "PREPARED" as const }
     : { delivery: undefined, shipping: tab };
 
 export const shownStatuses = ({
@@ -46,6 +51,9 @@ export const shownStatuses = ({
 export const locationOf = ({ locationId }: Pick<OrdersQuery, "locationId">) =>
   locationId === ALL_LOCATIONS ? undefined : locationId;
 
+export const shippedTo = ({ delivery }: Pick<OrdersQuery, "delivery">) =>
+  delivery ?? SHIPPED_TO;
+
 export const listOf = (query: OrdersQuery) => {
   const { shipping, status } = query;
   return {
@@ -55,7 +63,7 @@ export const listOf = (query: OrdersQuery) => {
         shipping === "SHIPPED" ? ("createdAt" as const) : ("due" as const),
       sortDir: shipping === "SHIPPED" ? ("desc" as const) : ("asc" as const),
     }),
-    delivery: shipping === "PREPARED" ? (query.delivery ?? "HOME") : undefined,
+    delivery: shipping === "PREPARED" ? shippedTo(query) : undefined,
     locationId: locationOf(query),
     shipping: shipping && [shipping],
     status: shipping ? status : shownStatuses(query),

@@ -11,6 +11,7 @@ import {
   productTranslationTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
+import { RELAY_COUNTRY } from "../../carriers/constants";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import { giftOf, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
@@ -73,10 +74,16 @@ export type CartQuery = CartModel.cartQuery & Pick<Destination, "near">;
 
 type Priced<Query> = Query extends CartQuery ? Omit<Query, "locale"> : never;
 
-export const destinationOf = (to: Priced<CartQuery>): Destination =>
-  to.delivery === "PICKUP"
-    ? { near: to.near, pickupLocationId: to.locationId }
-    : { country: to.country, delivery: to.delivery, near: to.near };
+export const destinationOf = (to: Priced<CartQuery>): Destination => {
+  switch (to.delivery) {
+    case "PICKUP":
+      return { near: to.near, pickupLocationId: to.locationId };
+    case "RELAY":
+      return { country: RELAY_COUNTRY, delivery: to.delivery };
+    default:
+      return { country: to.country, delivery: to.delivery, near: to.near };
+  }
+};
 
 export interface Shopper {
   organizationId: string;
@@ -339,8 +346,11 @@ async function readDelivery(
     ({ address }) => (seller?.vatExempt ?? true) || paysFrenchVat(address),
   );
   const settled = pickupLocationId || pricing.delivery || !offered.length;
-  const untaxed =
-    !settled && (await readScheme(tx, pricing, null)).untaxed !== undefined;
+  const relayed = pricing.relayAmount !== null;
+  const unshipped =
+    (relayed || !settled) &&
+    (await readScheme(tx, pricing, null)).untaxed !== undefined;
+  const untaxed = !settled && unshipped;
   const shipsNowhere =
     untaxed || !(pricing.rate || pricing.country || pricing.delivery);
   const usual = shipsNowhere
@@ -354,6 +364,7 @@ async function readDelivery(
     pickups: offered,
     pickup: chosen ?? null,
     shipping: untaxed ? null : pricing.rate,
+    shipped: relayed && !unshipped ? read : undefined,
     read: chosen ? atLocation(read, stock, chosen.id) : read,
     refused: chosen
       ? closedRefusal(chosen)
@@ -393,6 +404,17 @@ const cartTaxes = (
     shippingAmount,
   );
 
+const methodOf = (
+  asked: ShippedPricing["delivery"],
+  pickup: unknown,
+  relayed: unknown,
+) => {
+  if (pickup) {
+    return "PICKUP";
+  }
+  return asked === "RELAY" && relayed ? "RELAY" : "HOME";
+};
+
 export async function priceItems(
   tx: Tx,
   held: PricedItem[],
@@ -408,14 +430,8 @@ export async function priceItems(
     pricing,
     applied,
   );
-  const { pickup, pickups, read, refused, shipping } = await readDelivery(
-    tx,
-    items,
-    offers,
-    locale,
-    pricing,
-    applied,
-  );
+  const { pickup, pickups, read, refused, shipped, shipping } =
+    await readDelivery(tx, items, offers, locale, pricing, applied);
   const { plans } = read;
   const {
     lines,
@@ -459,6 +475,9 @@ export async function priceItems(
       ? (lineIssue.available ?? null)
       : null;
   };
+  const relayed = shipped
+    ? quoteLines(items, { ...shipped, delivery: "RELAY" }, offers).cart
+    : null;
   return {
     lines: shown.map((line) => ({
       id: itemOf.get(line.key)?.id ?? null,
@@ -488,6 +507,8 @@ export async function priceItems(
     discountAmount: totals.discountAmount,
     shipping,
     shippingAmount: totals.shippingAmount,
+    deliveryMethod: methodOf(pricing.delivery, pickup, relayed),
+    relay: relayed && { amount: relayed.shippingAmount },
     pickupLocations: pickups,
     pickup,
     taxScheme: scheme ?? null,

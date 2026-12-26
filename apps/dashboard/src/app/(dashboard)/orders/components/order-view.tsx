@@ -328,12 +328,15 @@ const STEP = {
   refunded: "border-destructive bg-destructive text-white",
 } as const;
 
+const SHIPPED_STEPS = [
+  { name: "Prepared", status: "PREPARED", date: "preparedAt" },
+  { name: "Shipped", status: "SHIPPED", date: "shippedAt" },
+  { name: "Delivered", status: "DELIVERED", date: "deliveredAt" },
+] as const;
+
 const PARCEL_STEPS = {
-  HOME: [
-    { name: "Prepared", status: "PREPARED", date: "preparedAt" },
-    { name: "Shipped", status: "SHIPPED", date: "shippedAt" },
-    { name: "Delivered", status: "DELIVERED", date: "deliveredAt" },
-  ],
+  HOME: SHIPPED_STEPS,
+  RELAY: SHIPPED_STEPS,
   PICKUP: [
     { name: "Ready", status: "PREPARED", date: "preparedAt" },
     { name: "Picked Up", status: "DELIVERED", date: "deliveredAt" },

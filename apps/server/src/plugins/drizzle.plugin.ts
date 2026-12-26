@@ -25,6 +25,7 @@ export const drizzleErrorPlugin = new Elysia({
         detail: "Database operation temporarily unavailable",
       });
     case "22021": // character_not_in_repertoire: Postgres rejects \0
+    case "22P05":
       return problem("Bad Request", {
         code: "INVALID_TEXT",
         detail: "Invalid text value",

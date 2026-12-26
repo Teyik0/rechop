@@ -12,6 +12,7 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { authIssuer, mcpResourceUrl } from "@rechop/server/lib/env";
 import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
+import { carrierRouter } from "@rechop/server/modules/carriers";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { legalRouter } from "@rechop/server/modules/legal";
 import { localeRouter } from "@rechop/server/modules/locales";
@@ -35,6 +36,7 @@ import {
   oauthResourceTable,
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, termsId, testDb } from "../setup";
+import { boxtalAccount, LOCKER, near } from "../utils/boxtal";
 import { browserOn, comeBackFromGoogle } from "../utils/browser";
 import {
   createSession,
@@ -56,7 +58,8 @@ const app = aiRouter(
     .use(storeRouter)
     .use(ordersRouter)
     .use(cartRouter)
-    .use(legalRouter),
+    .use(legalRouter)
+    .use(carrierRouter),
 );
 
 const stripe = await mockStripe();
@@ -281,6 +284,28 @@ const connectCustomer = async (
   };
 };
 
+const offerRelay = async () => {
+  const owner = { headers: { cookie: await createSessionCookie(testDb) } };
+  const { error } = await treaty(carrierRouter, owner)["carrier-account"].put(
+    boxtalAccount(),
+  );
+  expect(error).toBeNull();
+  const store = treaty(storeRouter, owner).stores({
+    storeId: spiceWorldStoreId,
+  });
+  const { data } = await store.get();
+  expectDefined(data);
+  const priced = await store.patch(
+    {
+      shipping: {
+        update: [{ country: "FR", amount: 500, maxDays: 5, relayAmount: 390 }],
+      },
+    },
+    { headers: { "x-version": data.version } },
+  );
+  expect(priced.error).toBeNull();
+};
+
 const rpc = (
   resource: string,
   token: string | null,
@@ -380,6 +405,7 @@ describe.concurrent("shop MCP", () => {
     });
     expect(result.tools.map(({ name }) => name).sort()).toEqual([
       "checkout_cart",
+      "find_relay_points",
       "get_cart",
       "get_legal",
       "get_product",
@@ -527,6 +553,36 @@ describe.concurrent("shop MCP", () => {
     expect(again).toMatchObject({
       isError: false,
       body: { order: { status: "PENDING", delivery } },
+    });
+
+    await offerRelay();
+    expect(await call("get_cart", {})).toMatchObject({
+      body: { relay: { amount: 390 } },
+    });
+    const found = await call("find_relay_points", { near });
+    const [point] = found.body;
+    expect(point).toMatchObject({ code: LOCKER, distance: 121 });
+    const relayed = await call("checkout_cart", {
+      ...accepted,
+      delivery: {
+        method: "RELAY",
+        point: { network: point.network, code: point.code, near },
+        recipient: {
+          firstName: "Aïcha",
+          lastName: "Benali",
+          phone: "0612345678",
+        },
+      },
+    });
+    expect(relayed).toMatchObject({
+      isError: false,
+      body: {
+        order: {
+          status: "PENDING",
+          delivery: { method: "RELAY", code: LOCKER },
+          shippingAmount: 390,
+        },
+      },
     });
   });
 

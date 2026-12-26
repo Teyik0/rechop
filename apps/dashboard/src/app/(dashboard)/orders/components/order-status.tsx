@@ -188,6 +188,7 @@ export function ShippingState({
   if (!shipping) {
     return <span className="text-muted-foreground">—</span>;
   }
+  const waiting = shipping === "PENDING" || shipping === "PREPARED";
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
       <ParcelState method={delivery.method} status={shipping} />
@@ -196,11 +197,14 @@ export function ShippingState({
           {fulfillments.length} parcels
         </span>
       ) : null}
-      {delivery.method === "PICKUP" &&
-      pickupAt &&
-      (shipping === "PENDING" || shipping === "PREPARED") ? (
+      {delivery.method === "PICKUP" && pickupAt && waiting ? (
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
           Pickup {formatPickup(pickupAt, delivery.timeZone)}
+        </span>
+      ) : null}
+      {delivery.method === "RELAY" && waiting ? (
+        <span className="text-muted-foreground text-xs whitespace-nowrap">
+          Relay Point
         </span>
       ) : null}
     </span>

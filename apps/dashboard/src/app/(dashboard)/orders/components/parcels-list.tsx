@@ -18,7 +18,7 @@ import { useStores } from "../../../../lib/stores";
 import type { Step } from "../constants";
 import { NOTHING_AT } from "../constants";
 import type { OrdersQuery } from "../query";
-import { listOf } from "../query";
+import { listOf, pickupOnly } from "../query";
 import { AlertBadges, isLate, ParcelState } from "./order-status";
 import { ParcelBody } from "./parcel-body";
 import { DeliveredTo } from "./shipping-address";
@@ -86,7 +86,7 @@ export function ParcelsList({
             <Empty className="border">
               <EmptyHeader>
                 <EmptyTitle>
-                  {NOTHING_AT[query.delivery === "PICKUP" ? "PICKUP" : step]}
+                  {NOTHING_AT[pickupOnly(query) ? "PICKUP" : step]}
                 </EmptyTitle>
                 <EmptyDescription>
                   {filtered

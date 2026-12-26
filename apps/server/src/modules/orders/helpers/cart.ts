@@ -11,6 +11,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import { RelayNotOffered } from "../../carriers/errors";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import type { Applied, Offer } from "../../discounts/helpers/engine";
 import { applyOffers, giftItems, isGift } from "../../discounts/helpers/engine";
@@ -63,9 +64,10 @@ export type CartLine = Omit<
 
 export interface ShippedPricing extends StorePricing {
   country?: StoreModel.country;
-  delivery?: "HOME";
+  delivery?: "HOME" | "RELAY";
   pickupLocationId?: string;
-  rate: StoreModel.shippingRate | null;
+  rate: StoreModel.homeRate | null;
+  relayAmount: number | null;
 }
 
 interface StockRow {
@@ -173,13 +175,17 @@ async function readPoolLines(
     currency: sold,
     stockPoolId: pool,
     country,
+    delivery,
     pickupLocationId,
     rate,
+    relayAmount,
   } = store;
   const sale = {
     currency: sold,
     country,
+    delivery,
     rate,
+    relayAmount,
     pickupLocationId,
   };
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
@@ -570,13 +576,27 @@ function codeProblem(cart: Applied, code: Offer) {
   }
 }
 
+function shippingOf({
+  delivery,
+  pickupLocationId,
+  rate,
+  relayAmount,
+}: ReadLines) {
+  if (pickupLocationId) {
+    return 0;
+  }
+  const home = rate?.amount ?? 0;
+  return delivery === "RELAY" ? (relayAmount ?? home) : home;
+}
+
 function priceLines(
   lines: CartLine[],
   gifts: Gifts,
   offers: Offers,
-  { pickupLocationId, rate }: ReadLines,
+  read: ReadLines,
 ) {
-  const shippingRate = pickupLocationId ? 0 : (rate?.amount ?? 0);
+  const { pickupLocationId } = read;
+  const shippingRate = shippingOf(read);
   const cart = applyOffers(lines, offers.list, gifts, shippingRate);
   const { code } = offers;
   const unused = Boolean(pickupLocationId) && code?.kind === "FREE_SHIPPING";
@@ -606,17 +626,31 @@ const amountTooSmall = ({ totalAmount }: Totals<CartLine>) =>
     ? new OrderAmountTooSmall()
     : undefined;
 
+type Shipped = Pick<
+  ShippedPricing,
+  "country" | "delivery" | "pickupLocationId" | "rate" | "relayAmount"
+>;
+
+export function shippingRefusal({
+  country,
+  delivery,
+  pickupLocationId,
+  rate,
+  relayAmount,
+}: Shipped) {
+  if (delivery === "RELAY") {
+    return relayAmount === null ? new RelayNotOffered() : undefined;
+  }
+  return rate || pickupLocationId ? undefined : new CountryNotShipped(country);
+}
+
 export const refusal = <Problem extends Error>(
   totals: Totals<CartLine>,
-  {
-    country,
-    pickupLocationId,
-    rate,
-  }: Pick<ShippedPricing, "country" | "pickupLocationId" | "rate">,
+  shipped: Shipped,
   problem?: Problem,
 ) =>
   problem ??
-  (rate || pickupLocationId ? undefined : new CountryNotShipped(country)) ??
+  shippingRefusal(shipped) ??
   amountTooLarge(totals) ??
   amountTooSmall(totals);
 

@@ -1,7 +1,11 @@
 import { addressValidation } from "@rechop/server/lib/address-validation";
 import type { Tx } from "@rechop/server/lib/db";
 import { overLimit } from "@rechop/server/lib/rate-limit";
+import type { HTTPError } from "elysia";
 
+import { RELAY_COUNTRY } from "../../carriers/constants";
+import type { RelayShop, Searcher } from "../../carriers/helpers/points";
+import { relayTo } from "../../carriers/helpers/points";
 import type { CustomerAt } from "../../customers/helpers/sheet";
 import { lastShippedTo } from "../../customers/helpers/sheet";
 import type { publicSeller } from "../../legal/model";
@@ -9,10 +13,12 @@ import { pickupAt, storePickup } from "../../locations/helpers/pickup";
 import { lockSelling } from "../../locations/helpers/queries";
 import { COUNTRIES } from "../../stores/constants";
 import { CountryNotShipped } from "../../stores/errors";
-import { countryRefusal, shippedPricing } from "../../stores/helpers/shipping";
+import type { Destination } from "../../stores/helpers/shipping";
+import { shippedPricing } from "../../stores/helpers/shipping";
 import { AddressNotFound, AddressUnconfirmed } from "../errors";
 import type * as OrderModel from "../model";
 import type { ShippedPricing } from "./cart";
+import { shippingRefusal } from "./cart";
 import type { Place } from "./taxes";
 import { taxSchemeOf } from "./taxes";
 
@@ -31,6 +37,8 @@ export async function lastDelivery(
   return address ? { method: "HOME", address } : undefined;
 }
 
+type Chosen = OrderModel.deliveryChoice;
+
 const collectedAt = ({
   address: { country, postalCode },
   locationId,
@@ -40,27 +48,50 @@ const collectedAt = ({
   pickupId: locationId,
 });
 
+type Home = Extract<Chosen, { method: "HOME" }>;
+
+type Checked =
+  | Exclude<Chosen, { method: "RELAY" }>
+  | { method: "RELAY"; relay: OrderModel.orderRelay };
+
+export const destinationOf = (to: Chosen | Checked): Destination => {
+  switch (to.method) {
+    case "HOME":
+      return { country: to.address.country };
+    case "PICKUP":
+      return { pickupLocationId: to.locationId };
+    default:
+      return { country: RELAY_COUNTRY, delivery: to.method };
+  }
+};
+
 export async function deliveryPlace(
   tx: Tx,
   storeId: string,
-  to: OrderModel.deliveryChoice,
+  to: Chosen,
   now: Date,
 ) {
-  if (to.method === "HOME") {
-    return (await countryRefusal(tx, storeId, to.address)) ?? to.address;
+  if (to.method === "PICKUP") {
+    const pickup = await storePickup(tx, storeId, to, now);
+    return pickup instanceof Error ? pickup : collectedAt(pickup);
   }
-  const pickup = await storePickup(tx, storeId, to, now);
-  return pickup instanceof Error ? pickup : collectedAt(pickup);
+  const pricing = await shippedPricing(tx, storeId, destinationOf(to));
+  if (pricing instanceof Error) {
+    return pricing;
+  }
+  return (
+    shippingRefusal(pricing) ??
+    (to.method === "HOME"
+      ? to.address
+      : { country: RELAY_COUNTRY, postalCode: to.point.near.postalCode })
+  );
 }
 
-export async function addressRefusal(
-  to: OrderModel.deliveryChoice,
-  confirmed = false,
-) {
-  if (to.method === "PICKUP" || (await overLimit("address-check:platform"))) {
+async function addressRefusal({ address }: Home, confirmed: boolean) {
+  if (await overLimit("address-check:platform")) {
     return;
   }
-  const verdict = await addressValidation.check(to.address);
+  const verdict = await addressValidation.check(address);
   if (verdict === "FIX") {
     return new AddressNotFound();
   }
@@ -69,21 +100,35 @@ export async function addressRefusal(
     : undefined;
 }
 
-export const destinationOf = (to: OrderModel.deliveryChoice) =>
-  to.method === "HOME"
-    ? { country: to.address.country }
-    : { pickupLocationId: to.locationId };
+export async function checkedDelivery(
+  shop: RelayShop & Searcher,
+  to: Chosen,
+  addressConfirmed = false,
+): Promise<Checked | HTTPError> {
+  switch (to.method) {
+    case "HOME":
+      return (await addressRefusal(to, addressConfirmed)) ?? to;
+    case "PICKUP":
+      return to;
+    default: {
+      const relay = await relayTo(shop, to.point, to.recipient);
+      return relay instanceof Error ? relay : { method: to.method, relay };
+    }
+  }
+}
 
 export async function promisedFor(
   tx: Pick<Tx, "select">,
-  { rate, stockPoolId }: Pick<ShippedPricing, "rate" | "stockPoolId">,
-  to: OrderModel.deliveryChoice,
+  {
+    country,
+    rate,
+    stockPoolId,
+  }: Pick<ShippedPricing, "country" | "rate" | "stockPoolId">,
+  to: Checked,
   now: Date,
 ) {
-  if (to.method === "HOME") {
-    return rate
-      ? { maxDays: rate.maxDays }
-      : new CountryNotShipped(to.address.country);
+  if (to.method !== "PICKUP") {
+    return rate ? { maxDays: rate.maxDays } : new CountryNotShipped(country);
   }
   const place = await pickupAt(tx, stockPoolId, to, now);
   return place instanceof Error
@@ -94,7 +139,7 @@ export async function promisedFor(
 export async function lockDelivery(
   tx: Tx,
   storeId: string,
-  to: OrderModel.deliveryChoice,
+  to: Checked,
   seller: Pick<publicSeller, "vatExempt">,
   also: string[],
   now: Date,
@@ -109,12 +154,13 @@ export async function lockDelivery(
     also,
     to.method === "PICKUP" ? "share" : "key share",
   );
-  if (to.method === "HOME") {
+  if (to.method !== "PICKUP") {
     const { rate } = pricing;
     if (!rate) {
-      return new CountryNotShipped(to.address.country);
+      return new CountryNotShipped(pricing.country);
     }
-    const scheme = await taxSchemeOf(tx, storeId, seller, to.address);
+    const place = to.method === "HOME" ? to.address : to.relay.address;
+    const scheme = await taxSchemeOf(tx, storeId, seller, place);
     return scheme instanceof Error
       ? scheme
       : {
@@ -123,8 +169,9 @@ export async function lockDelivery(
           first: pool[0],
           promised: { maxDays: rate.maxDays },
           sent: {
-            delivery: to.method,
-            shippingAddress: to.address,
+            ...(to.method === "HOME"
+              ? { delivery: to.method, shippingAddress: to.address }
+              : { delivery: to.method, relay: to.relay }),
             maxDays: rate.maxDays,
             taxScheme: scheme,
           },

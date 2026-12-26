@@ -57,10 +57,7 @@ export const route = defineRoute("/checkout/success/")
       orderNumber,
       pickup: pickupAt && timeZone ? { at: pickupAt, timeZone } : null,
       signedIn: Boolean(session.data),
-      text:
-        status === "PAID" && deliveryMethod === "PICKUP"
-          ? ("COLLECT" as const)
-          : status,
+      text: status === "PAID" ? PAID[deliveryMethod] : status,
     };
   })
   .head(({ text }) => ({
@@ -70,7 +67,7 @@ export const route = defineRoute("/checkout/success/")
     ],
   }))
   .page(({ orderId, orderNumber, pickup, signedIn, text }) => {
-    const paid = text === "PAID" || text === "COLLECT";
+    const paid = text === "PAID" || text === "COLLECT" || text === "RELAY";
     useEffect(() => {
       if (paid && orderId) {
         closeGuestOrder(orderId);
@@ -148,6 +145,8 @@ const CLOSED = {
   title: m.checkout_closed_title,
 };
 
+const PAID = { HOME: "PAID", PICKUP: "COLLECT", RELAY: "RELAY" } as const;
+
 const TEXTS = {
   COLLECT: {
     detail: m.checkout_collect_detail,
@@ -157,6 +156,12 @@ const TEXTS = {
   },
   PAID: {
     detail: m.checkout_success_detail,
+    eyebrow: m.checkout_success_eyebrow,
+    metaTitle: m.checkout_success_meta_title,
+    title: m.checkout_success_title,
+  },
+  RELAY: {
+    detail: m.checkout_relay_detail,
     eyebrow: m.checkout_success_eyebrow,
     metaTitle: m.checkout_success_meta_title,
     title: m.checkout_success_title,

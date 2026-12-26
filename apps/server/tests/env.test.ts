@@ -10,6 +10,7 @@ const REQUIRED = {
   STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_env",
   AXIOM_TOKEN: "env",
   PROXY_SECRET: "a-proxy-secret-used-by-no-server",
+  CARRIER_KEYS_SECRET: "a-secret-that-seals-the-keys-of-no-merchant",
 };
 
 const starts = async (
@@ -74,5 +75,17 @@ describe.concurrent("Google sign-in", () => {
     expect(await withoutGoogle("production")).toContain(
       "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required",
     );
+  });
+});
+
+describe.concurrent("Secret that seals the carrier keys", () => {
+  test("has a local default, which no deployment may use", async () => {
+    const without = { ...REQUIRED, CARRIER_KEYS_SECRET: "" };
+    expect(await starts("development", "sk_test_env", without)).toBe("starts");
+    for (const nodeEnv of ["preview", "production"]) {
+      // biome-ignore lint/performance/noAwaitInLoops: two processes at most on a small machine
+      const outcome = await starts(nodeEnv, "sk_test_env", without);
+      expect(outcome).toContain("CARRIER_KEYS_SECRET");
+    }
   });
 });

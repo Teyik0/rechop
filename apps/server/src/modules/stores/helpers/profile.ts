@@ -33,7 +33,9 @@ export const readProfile = async ({
             contactEmail: contact.email,
             currency: pricing.currency,
             locales,
-            shipping: ratesOf(await readRates(tx, [id]), id),
+            shipping: ratesOf(await readRates(tx, [id]), id).map(
+              ({ relayAmount: _, ...rate }) => rate,
+            ),
             freeShippingFrom: await freeShippingFrom(tx, pricing),
           };
     },

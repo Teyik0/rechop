@@ -3,6 +3,7 @@ import type { languageCode } from "@rechop/server/modules/locales/model";
 import type {
   checkoutBody,
   deliveryAddress,
+  DeliveryMethod,
 } from "@rechop/server/modules/orders/model";
 import type { country } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
@@ -21,13 +22,24 @@ import { formatPrice } from "../../../lib/format";
 import { rememberCountry } from "../../../lib/shipping";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
-import { blocker, Perishable, Totals } from "../../cart/components/summary";
+import {
+  blocker,
+  Perishable,
+  relayPrice,
+  Totals,
+} from "../../cart/components/summary";
 import { AddressForm } from "./address-form";
 import type { Contact } from "./contact";
 import { PickupForm } from "./pickup-form";
+import { RelayForm } from "./relay-form";
+import { useRelaySearch } from "./relay-search";
 
 const NOT_CART = [
   "ADDRESS_NOT_FOUND",
+  "RELAY_LIMIT_REACHED",
+  "RELAY_NOT_OFFERED",
+  "RELAY_POINT_GONE",
+  "RELAY_UNAVAILABLE",
   "STRIPE_UNAVAILABLE",
   "PAYMENTS_NOT_READY",
   "STORE_NOT_READY",
@@ -43,6 +55,36 @@ const newTerms = (body: unknown) =>
   "termsId" in body &&
   typeof body.termsId === "string"
     ? body.termsId
+    : undefined;
+
+const TITLES: Record<DeliveryMethod, () => string> = {
+  HOME: m.checkout_title,
+  PICKUP: m.checkout_pickup_title,
+  RELAY: m.common_relay,
+};
+
+type Destination =
+  | { country: country; delivery: "HOME" }
+  | { delivery: "PICKUP"; locationId: string }
+  | { delivery: "RELAY" };
+
+interface Failed {
+  error: string;
+  fix: boolean;
+}
+
+const refusalOf = (method: DeliveryMethod, { pickup, relay }: Cart) => {
+  if (method === "PICKUP" && !pickup) {
+    return cartError("PICKUP_NOT_OFFERED");
+  }
+  return method === "RELAY" && !relay
+    ? cartError("RELAY_NOT_OFFERED")
+    : undefined;
+};
+
+const nearOf = (saved: deliveryAddress | null) =>
+  saved?.country === "FR"
+    ? { city: saved.city, postalCode: saved.postalCode, street: saved.line1 }
     : undefined;
 
 export function Checkout({
@@ -68,26 +110,25 @@ export function Checkout({
   const [termsId, setTermsId] = useState(shownTermsId);
   const [shipped, setShipped] = useState(initial.shipping?.country);
   const [place, setPlace] = useState(initial.pickup?.id);
-  const [collecting, setCollecting] = useState(!shipped);
+  const [method, setMethod] = useState<DeliveryMethod>(
+    shipped ? "HOME" : "PICKUP",
+  );
   const [error, setError] = useState<string>();
-  const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
+  const [failure, setFailure] = useState<Failed>();
   const [leaving, setLeaving] = useState(false);
   const [pending, start] = useTransition();
   const [contact, setContact] = useState(
     signedIn ? undefined : { email: "", name: "" },
   );
   const latest = useRef(0);
-  const priced = useRef({ collecting, place, shipped });
+  const priced = useRef({ method, place, shipped });
+  const relays = useRelaySearch(storeId);
   const blocked = pending ? null : blocker(cart);
   const places = cart.pickupLocations;
   const inStock = places.filter(({ available }) => available);
   const nearest = inStock.find(({ times }) => times.length)?.id;
 
-  const price = (
-    to:
-      | { country: country; delivery: "HOME" }
-      | { delivery: "PICKUP"; locationId: string },
-  ) => {
+  const price = (to: Destination) => {
     latest.current += 1;
     const read = latest.current;
     setFailure(undefined);
@@ -104,37 +145,39 @@ export function Checkout({
       if (failed) {
         setShipped(priced.current.shipped);
         setPlace(priced.current.place);
-        setCollecting(priced.current.collecting);
+        setMethod(priced.current.method);
         setError(cartError(codeOf(failed.value)));
         return;
       }
       setCart(data);
       const at = data.pickup?.id;
       setPlace(at);
-      if ("country" in to) {
-        priced.current = {
-          collecting: false,
-          place: at,
-          shipped: to.country,
-        };
-        setError(undefined);
+      priced.current = {
+        method: to.delivery,
+        place: at,
+        shipped: to.delivery === "HOME" ? to.country : priced.current.shipped,
+      };
+      setError(refusalOf(to.delivery, data));
+      if (to.delivery === "HOME") {
         rememberCountry(to.country);
-      } else {
-        priced.current = { ...priced.current, collecting: true, place: at };
-        setError(at ? undefined : cartError("PICKUP_NOT_OFFERED"));
       }
     });
   };
 
   const shipTo = (chosen: country) => {
     setShipped(chosen);
-    setCollecting(false);
+    setMethod("HOME");
     price({ country: chosen, delivery: "HOME" });
   };
   const collectAt = (locationId: string) => {
     setPlace(locationId);
-    setCollecting(true);
+    setMethod("PICKUP");
     price({ delivery: "PICKUP", locationId });
+  };
+  const sendToRelay = () => {
+    setMethod("RELAY");
+    price({ delivery: "RELAY" });
+    relays.open(nearOf(saved));
   };
 
   const refuse = (body: unknown, delivery: checkoutBody["delivery"]) => {
@@ -145,6 +188,13 @@ export function Checkout({
     ) {
       collectAt(delivery.locationId);
       return code;
+    }
+    if (code === "RELAY_NOT_OFFERED") {
+      sendToRelay();
+      return code;
+    }
+    if (code === "RELAY_POINT_GONE" && relays.near) {
+      relays.search(relays.near);
     }
     const inForce = newTerms(body);
     if (inForce) {
@@ -218,25 +268,24 @@ export function Checkout({
             className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em]"
             id="titre"
           >
-            {collecting ? m.checkout_pickup_title() : m.checkout_title()}
+            {TITLES[method]()}
           </h1>
         </header>
-        {shipped && (places.length || collecting) ? (
-          <Methods
-            collecting={collecting}
-            disabled={leaving}
-            onCollect={nearest ? () => collectAt(nearest) : undefined}
-            onShip={() => shipTo(shipped)}
-            stocked={inStock.length > 0}
-          />
-        ) : null}
+        <Methods
+          cart={cart}
+          chosen={method}
+          disabled={leaving}
+          onHome={shipped && (() => shipTo(shipped))}
+          onPickup={nearest ? () => collectAt(nearest) : undefined}
+          onRelay={cart.relay ? sendToRelay : undefined}
+        />
         {error ? (
           <p className="text-ember text-[13px]" role="alert">
             {error}
           </p>
         ) : null}
         {shipped ? (
-          <Activity mode={collecting ? "hidden" : "visible"}>
+          <Activity mode={method === "HOME" ? "visible" : "hidden"}>
             <AddressForm
               contact={contact}
               countries={countries}
@@ -254,7 +303,21 @@ export function Checkout({
             />
           </Activity>
         ) : null}
-        {collecting ? (
+        {cart.relay ? (
+          <Activity mode={method === "RELAY" ? "visible" : "hidden"}>
+            <RelayForm
+              contact={contact}
+              leaving={leaving}
+              name={name}
+              onContact={setContact}
+              onOrder={order}
+              pricing={pending || Boolean(blocked)}
+              relays={relays}
+              termsId={termsId}
+            />
+          </Activity>
+        ) : null}
+        {method === "PICKUP" ? (
           <PickupForm
             guest={contact}
             leaving={leaving}
@@ -269,55 +332,68 @@ export function Checkout({
             termsId={termsId}
           />
         ) : null}
-        {failure ? <Refused {...failure} /> : null}
-        {blocked && !(failure || error) ? (
-          <Refused error={blocked} fix />
-        ) : null}
+        <Refused blocked={error ? null : blocked} failure={failure} />
       </div>
-      <aside
-        aria-busy={pending}
-        aria-labelledby="recap"
-        className="fog bg-night text-soft grid gap-6 p-6 md:sticky md:top-6 md:self-start md:p-8"
-      >
-        <h2 className="text-label text-pebble uppercase" id="recap">
-          {m.checkout_items({ count: countOf(cart.lines) })}
-        </h2>
-        <ul className="grid gap-2.5 text-[15px]">
-          {cart.lines.map((line) => (
-            <li
-              className="grid grid-cols-[minmax(0,1fr)_auto] gap-4"
-              key={line.giftOf ?? line.id ?? itemKey(line)}
-            >
-              <span>
-                {line.productName}
-                <span className="text-pebble">
-                  {line.variantName ? ` · ${line.variantName}` : null} ×{" "}
-                  {line.quantity}
-                </span>
-              </span>
-              <span className="tabular-nums">
-                {line.giftOf
-                  ? m.cart_line_gift()
-                  : formatPrice(line.totalPrice, cart.currency)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <Totals cart={cart} />
-        <Perishable lines={cart.lines} />
-        <Link className={`${textLink} text-pebble`} to="/cart">
-          {m.checkout_edit_cart()}
-        </Link>
-      </aside>
+      <Recap cart={cart} pending={pending} />
     </section>
   );
 }
 
-function Refused({ error, fix }: { error: string; fix: boolean }) {
+function Recap({ cart, pending }: { cart: Cart; pending: boolean }) {
+  return (
+    <aside
+      aria-busy={pending}
+      aria-labelledby="recap"
+      className="fog bg-night text-soft grid gap-6 p-6 md:sticky md:top-6 md:self-start md:p-8"
+    >
+      <h2 className="text-label text-pebble uppercase" id="recap">
+        {m.checkout_items({ count: countOf(cart.lines) })}
+      </h2>
+      <ul className="grid gap-2.5 text-[15px]">
+        {cart.lines.map((line) => (
+          <li
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-4"
+            key={line.giftOf ?? line.id ?? itemKey(line)}
+          >
+            <span>
+              {line.productName}
+              <span className="text-pebble">
+                {line.variantName ? ` · ${line.variantName}` : null} ×{" "}
+                {line.quantity}
+              </span>
+            </span>
+            <span className="tabular-nums">
+              {line.giftOf
+                ? m.cart_line_gift()
+                : formatPrice(line.totalPrice, cart.currency)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Totals cart={cart} />
+      <Perishable lines={cart.lines} />
+      <Link className={`${textLink} text-pebble`} to="/cart">
+        {m.checkout_edit_cart()}
+      </Link>
+    </aside>
+  );
+}
+
+function Refused({
+  blocked,
+  failure,
+}: {
+  blocked: string | null;
+  failure?: Failed;
+}) {
+  const refused = failure ?? (blocked ? { error: blocked, fix: true } : null);
+  if (!refused) {
+    return null;
+  }
   return (
     <p className="text-ember text-[13px]" role="alert">
-      {error}{" "}
-      {fix ? (
+      {refused.error}{" "}
+      {refused.fix ? (
         <Link className={textLink} to="/cart">
           {m.checkout_fix_cart()}
         </Link>
@@ -327,37 +403,65 @@ function Refused({ error, fix }: { error: string; fix: boolean }) {
 }
 
 function Methods({
-  collecting,
+  cart,
+  chosen,
   disabled,
-  onCollect,
-  onShip,
-  stocked,
+  onHome,
+  onPickup,
+  onRelay,
 }: {
-  collecting: boolean;
+  cart: Cart;
+  chosen: DeliveryMethod;
   disabled: boolean;
-  onCollect: (() => void) | undefined;
-  onShip: () => void;
-  stocked: boolean;
+  onHome: (() => void) | undefined;
+  onPickup: (() => void) | undefined;
+  onRelay: (() => void) | undefined;
 }) {
-  const refusal = stocked
+  const inStock = cart.pickupLocations.some(({ available }) => available);
+  const refusal = inStock
     ? m.checkout_pickup_closed
     : m.checkout_pickup_out_of_stock;
+  const options = [
+    {
+      hint: m.checkout_home_hint(),
+      label: m.checkout_home(),
+      method: "HOME" as const,
+      offered: Boolean(onHome),
+      onChoose: onHome,
+    },
+    {
+      hint: cart.relay ? relayPrice(cart) : m.checkout_relay_not_offered(),
+      label: m.common_relay(),
+      method: "RELAY" as const,
+      offered: Boolean(onRelay),
+      onChoose: onRelay,
+    },
+    {
+      hint: (onPickup ? m.checkout_pickup_hint : refusal)(),
+      label: m.common_pickup(),
+      method: "PICKUP" as const,
+      offered: cart.pickupLocations.length > 0,
+      onChoose: onPickup,
+    },
+  ].filter(({ method, offered }) => offered || method === chosen);
+  if (options.length < 2) {
+    return null;
+  }
   return (
     <fieldset className="max-w-[560px]" disabled={disabled}>
       <legend className="sr-only">{m.checkout_delivery_choice()}</legend>
-      <div className="grid grid-cols-2 gap-3">
-        <Method
-          checked={!collecting}
-          hint={m.checkout_home_hint()}
-          label={m.checkout_home()}
-          onChoose={onShip}
-        />
-        <Method
-          checked={collecting}
-          hint={(onCollect ? m.checkout_pickup_hint : refusal)()}
-          label={m.common_pickup()}
-          onChoose={onCollect}
-        />
+      <div
+        className={`grid gap-3 ${options.length > 2 ? "sm:grid-cols-3" : "grid-cols-2"}`}
+      >
+        {options.map(({ hint, label, method, onChoose }) => (
+          <Method
+            checked={method === chosen}
+            hint={hint}
+            key={method}
+            label={label}
+            onChoose={onChoose}
+          />
+        ))}
       </div>
     </fieldset>
   );

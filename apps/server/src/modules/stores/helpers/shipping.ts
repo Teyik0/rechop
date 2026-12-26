@@ -3,11 +3,11 @@ import type { SQL } from "drizzle-orm";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { shippingRateTable } from "../../../../drizzle/schema";
+import { relayPrice } from "../../carriers/helpers/keys";
 import { lastShippedTo } from "../../customers/helpers/sheet";
 import { storePricing } from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
 import {
-  CountryNotShipped,
   ShippingCurrencyMismatch,
   ShippingRateExists,
   ShippingRateUnknown,
@@ -17,7 +17,7 @@ import type * as StoreModel from "../model";
 export interface Destination {
   country?: StoreModel.country;
   customerId?: string;
-  delivery?: "HOME";
+  delivery?: "HOME" | "RELAY";
   near?: string | null;
   pickupLocationId?: string;
 }
@@ -30,7 +30,11 @@ const rateColumns = {
 
 export async function readRates(tx: Pick<Tx, "select">, storeIds: string[]) {
   const rates = await tx
-    .select({ storeId: shippingRateTable.storeId, ...rateColumns })
+    .select({
+      storeId: shippingRateTable.storeId,
+      relayAmount: shippingRateTable.relayAmount,
+      ...rateColumns,
+    })
     .from(shippingRateTable)
     .where(inArray(shippingRateTable.storeId, storeIds))
     .orderBy(asc(shippingRateTable.country));
@@ -87,19 +91,8 @@ export async function shippedPricing(
         delivery: destination.delivery,
         pickupLocationId: destination.pickupLocationId,
         rate: await rateTo(tx, storeId, destination),
+        relayAmount: await relayPrice(tx, storeId),
       };
-}
-
-export async function countryRefusal(
-  tx: Pick<Tx, "select">,
-  storeId: string,
-  destination: Destination,
-) {
-  const pricing = await shippedPricing(tx, storeId, destination);
-  if (pricing instanceof Error) {
-    return pricing;
-  }
-  return pricing.rate ? undefined : new CountryNotShipped(destination.country);
 }
 
 export function planRates(
@@ -115,18 +108,32 @@ export function planRates(
     (country) => !held.has(country),
   );
   const edited = new Set([...update.map(({ country }) => country), ...removed]);
+  const unpriced = update.flatMap(({ country, relayAmount }) =>
+    relayAmount === undefined &&
+    typeof held.get(country)?.relayAmount === "number"
+      ? [country]
+      : [],
+  );
   const kept = revalued
-    ? [...held.keys()].filter((country) => !edited.has(country))
+    ? [
+        ...[...held.keys()].filter((country) => !edited.has(country)),
+        ...unpriced,
+      ]
     : [];
-  const written = [
-    ...create,
-    ...update.filter(
-      ({ country, amount, maxDays }) =>
-        revalued ||
-        held.get(country)?.amount !== amount ||
-        held.get(country)?.maxDays !== maxDays,
-    ),
-  ];
+  const written = [...create, ...update].flatMap(({ relayAmount, ...sent }) => {
+    const before = held.get(sent.country);
+    const rate = {
+      ...sent,
+      relayAmount:
+        relayAmount === undefined ? (before?.relayAmount ?? null) : relayAmount,
+    };
+    return !revalued &&
+      before?.amount === rate.amount &&
+      before.maxDays === rate.maxDays &&
+      before.relayAmount === rate.relayAmount
+      ? []
+      : [rate];
+  });
   return {
     problems: [
       ...(unknown.length ? [new ShippingRateUnknown(unknown)] : []),
@@ -162,7 +169,7 @@ export async function addRates(
   tx: Pick<Tx, "insert">,
   storeId: string,
   sold: currency,
-  rates: StoreModel.shippingRate[],
+  rates: StoreModel.newRate[],
 ) {
   if (rates.length) {
     await tx

@@ -19,6 +19,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Resend } from "resend";
 
 import type { withdrawalTable } from "../../../../drizzle/schema";
+import { NETWORK_NAMES } from "../../carriers/constants";
 import type { readHours } from "../../locations/helpers/pickup";
 import type * as OrderModel from "../model";
 import type { Contract } from "./attachments";
@@ -81,10 +82,18 @@ async function send(
   return true;
 }
 
-const placeOf = ({ address, name }: OrderModel.orderPickup) => ({
+const placeOf = ({
+  address,
+  name,
+}: OrderModel.orderPickup | OrderModel.orderRelay) => ({
   ...address,
   name,
 });
+
+const relayOf = ({ delivery }: OrderModel.orderResult) =>
+  delivery.method === "RELAY"
+    ? { network: NETWORK_NAMES[delivery.network], place: placeOf(delivery) }
+    : null;
 
 export async function sendConfirmed(
   order: OrderModel.orderResult,
@@ -123,6 +132,7 @@ export async function sendConfirmed(
                 }
               : null
           }
+          relay={relayOf(order)}
           seller={contract.seller ?? null}
           shippingAddress={delivery.method === "HOME" ? delivery.address : null}
           taxes={order.taxes}
@@ -151,6 +161,7 @@ export async function sendShipped(
     order: number,
     parcel: index + 1,
     parcels: fulfillments.length,
+    relay: relayOf(order),
     trackingNumber: parcel.trackingNumber ?? "",
   };
   return await send(
@@ -203,7 +214,7 @@ export async function sendReady(
 ) {
   const { delivery, fulfillments } = order;
   const parcel = fulfillments.find(({ id }) => id === fulfillmentId);
-  if (!parcel || delivery.method === "HOME") {
+  if (!parcel || delivery.method !== "PICKUP") {
     return false;
   }
   const ready = {

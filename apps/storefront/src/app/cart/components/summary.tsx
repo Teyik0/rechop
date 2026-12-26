@@ -121,6 +121,13 @@ export function Summary({
         signedIn={signedIn}
         storeId={storeId}
       />
+      {cart.relay ? (
+        <p className="text-[13px]">
+          {cart.relay.amount
+            ? m.cart_relay_offered({ amount: relayPrice(cart) })
+            : m.cart_relay_offered_free()}
+        </p>
+      ) : null}
       <Collected cart={cart} />
       {countries.length > (cart.shipping ? 1 : 0) ? (
         <div className="grid gap-1.5">
@@ -212,7 +219,7 @@ const readyFrom = ({ pickup: place }: Cart) => {
 };
 
 export function Totals({ cart, ready }: { cart: Cart; ready?: string }) {
-  const { pickup: place } = cart;
+  const { method, note, place } = shippingLabel(cart, ready);
   return (
     <dl className="border-soft/18 grid grid-cols-[1fr_auto] gap-y-2.5 border-t pt-5 text-[15px] tabular-nums">
       <dt>{m.cart_subtotal()}</dt>
@@ -236,17 +243,11 @@ export function Totals({ cart, ready }: { cart: Cart; ready?: string }) {
         </>
       ) : null}
       <dt>
-        {place ? m.common_pickup() : m.cart_shipping()}{" "}
-        {place || cart.shipping ? (
+        {method}{" "}
+        {place || note ? (
           <span className="text-pebble">
-            {place?.name ??
-              (cart.shipping && countryName(cart.shipping.country))}
-            <span className="block text-[13px]">
-              {place
-                ? ready
-                : cart.shipping &&
-                  m.checkout_delivery_note({ days: cart.shipping.maxDays })}
-            </span>
+            {place}
+            <span className="block text-[13px]">{note}</span>
           </span>
         ) : null}
       </dt>
@@ -267,6 +268,26 @@ export function Totals({ cart, ready }: { cart: Cart; ready?: string }) {
       />
     </dl>
   );
+}
+
+export const relayPrice = ({ currency, relay }: Cart) =>
+  relay?.amount ? formatPrice(relay.amount, currency) : m.cart_shipping_free();
+
+function shippingLabel(
+  { deliveryMethod, pickup, shipping }: Cart,
+  ready?: string,
+) {
+  if (pickup) {
+    return { method: m.common_pickup(), note: ready, place: pickup.name };
+  }
+  const note = shipping && m.checkout_delivery_note({ days: shipping.maxDays });
+  return deliveryMethod === "RELAY"
+    ? { method: m.common_relay(), note, place: null }
+    : {
+        method: m.cart_shipping(),
+        note,
+        place: shipping && countryName(shipping.country),
+      };
 }
 
 function shippingText({ currency, pickup, shipping, shippingAmount }: Cart) {

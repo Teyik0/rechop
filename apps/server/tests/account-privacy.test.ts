@@ -60,6 +60,35 @@ initLogger({
 afterAll(() => initLogger({ enabled: false }));
 afterAll(() => stripe.restore());
 
+const relay = {
+  network: "MONDIAL_RELAY" as const,
+  code: "012345",
+  name: "LOCKER 24/7 BELLECOUR",
+  address: {
+    line1: "14 PLACE BELLECOUR",
+    postalCode: "69002",
+    city: "LYON",
+    country: "FR",
+  },
+  position: { latitude: 45.76, longitude: 4.83 },
+  recipient: {
+    firstName: "Jeanne",
+    lastName: "Martin",
+    phone: "+33612345678",
+  },
+};
+
+const sendToRelay = (...orders: { id: string }[]) =>
+  testDb.db
+    .update(orderTable)
+    .set({ delivery: "RELAY", relay, shippingAddress: null })
+    .where(
+      inArray(
+        orderTable.id,
+        orders.map(({ id }) => id),
+      ),
+    );
+
 const LINK = /href="(?<link>[^"]*\/account\/delete\?token=[^"]+)"/u;
 
 const deleteUser = (
@@ -105,6 +134,7 @@ const orderRow = async (id: string) => {
       buyerEmail: orderTable.buyerEmail,
       buyerName: orderTable.buyerName,
       customerId: orderTable.customerId,
+      relay: orderTable.relay,
       shippingAddress: orderTable.shippingAddress,
     })
     .from(orderTable)
@@ -164,6 +194,7 @@ describe("account deletion", () => {
       buyerEmail: "",
       buyerName: "",
       customerId,
+      relay: null,
       shippingAddress: null,
     });
 
@@ -188,6 +219,33 @@ describe("account deletion", () => {
       headers: { cookie },
     }).account.export.get();
     expect(error).toMatchObject({ status: 401 });
+  });
+
+  test("keeps who collects a relay order that was paid, and erases them from one never paid", async () => {
+    const customer = await createSession(testDb, "customer");
+    const { userId, cookie } = customer;
+    const [paid, unpaid] = await Promise.all([
+      createTestOrder(testDb, userId, "PAID"),
+      createTestOrder(testDb, userId, "CANCELLED"),
+    ]);
+    await sendToRelay(paid, unpaid);
+    const token = await askedToken(customer);
+
+    expect((await deleteUser(cookie, { token })).status).toBe(200);
+
+    const headers = { cookie: await createSessionCookie(testDb) };
+    const deliveryOf = async (id: string) => {
+      const { data } = await treaty(ordersRouter, { headers })
+        .orders({ id })
+        .get();
+      return data?.delivery;
+    };
+    expect(await deliveryOf(paid.id)).toEqual({ method: "RELAY", ...relay });
+    expect(await deliveryOf(unpaid.id)).toEqual({
+      method: "RELAY",
+      ...relay,
+      recipient: null,
+    });
   });
 
   test("refuses the checkout that was running when the account went, and orders nothing", async () => {
@@ -287,6 +345,7 @@ describe("account deletion", () => {
       }),
       createTestOrder(testDb, late.userId),
     ]);
+    await sendToRelay(cancelledFirst, deletedFirst);
 
     await runBlocked(
       testDb,
@@ -308,6 +367,7 @@ describe("account deletion", () => {
     const forgotten = {
       buyerEmail: "",
       buyerName: "",
+      relay: { ...relay, recipient: null },
       shippingAddress: null,
     };
     expect(await orderRow(cancelledFirst.id)).toMatchObject(forgotten);
@@ -588,6 +648,19 @@ describe("account export", () => {
     }
     expect(text).not.toContain("password");
     expect(text).not.toContain("cs_test_");
+  });
+
+  test("gives the point a relay order goes to, with who collects it", async () => {
+    const { userId, cookie } = await createSession(testDb, "customer");
+    await sendToRelay(await createTestOrder(testDb, userId, "PAID"));
+
+    const { data } = await treaty(accountRouter, {
+      headers: { cookie },
+    }).account.export.get();
+
+    expect(data?.merchants.flatMap(({ orders }) => orders)).toMatchObject([
+      { delivery: { method: "RELAY", ...relay } },
+    ]);
   });
 
   test("names what a customer chose in a pack, a variant or a stock", async () => {

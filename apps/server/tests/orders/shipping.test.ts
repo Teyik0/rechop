@@ -60,14 +60,14 @@ afterAll(async () => {
   await expectNoDrift(testDb);
 });
 
-const EUROPE: StoreModel.shippingRate[] = [
+const EUROPE: StoreModel.homeRate[] = [
   { country: "FR", amount: 490, maxDays: 5 },
   { country: "BE", amount: 790, maxDays: 5 },
   { country: "CH", amount: 1500, maxDays: 5 },
 ];
 
 const open = async (
-  shipping: StoreModel.shippingRate[] = EUROPE,
+  shipping: StoreModel.homeRate[] = EUROPE,
   sold: currency = "EUR",
 ) => {
   const { id, handle, version } = await createShop(cookie, {
@@ -546,9 +546,9 @@ describe.concurrent("Shipping rates of a store", () => {
     );
     expect(error).toBeNull();
     const shipping = [
-      { country: "BE", amount: 700, maxDays: 5 },
-      { country: "FR", amount: 490, maxDays: 5 },
-      { country: "LU", amount: 600, maxDays: 5 },
+      { country: "BE", amount: 700, maxDays: 5, relayAmount: null },
+      { country: "FR", amount: 490, maxDays: 5, relayAmount: null },
+      { country: "LU", amount: 600, maxDays: 5, relayAmount: null },
     ] as const;
     expect(data?.shipping).toEqual([...shipping]);
     const { data: listed } = await stores.get();

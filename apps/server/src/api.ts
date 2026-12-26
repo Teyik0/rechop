@@ -1,5 +1,6 @@
 import { accountRouter } from "@rechop/server/modules/account";
 import { addressRouter } from "@rechop/server/modules/addresses";
+import { carrierRouter } from "@rechop/server/modules/carriers";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
@@ -42,5 +43,6 @@ export const api = new Elysia({
   .use(legalRouter)
   .use(locationRouter)
   .use(storeRouter)
+  .use(carrierRouter)
   .use(cartRouter)
   .use(platformRouter);

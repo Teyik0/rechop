@@ -4,7 +4,19 @@ import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { overLimit } from "@rechop/server/lib/rate-limit";
 import type { SQL } from "drizzle-orm";
-import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  ne,
+  not,
+  or,
+  sql,
+} from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
 import type Stripe from "stripe";
@@ -88,7 +100,7 @@ import {
   unseenTotal,
 } from "./helpers/cart";
 import {
-  addressRefusal,
+  checkedDelivery,
   deliveryPlace,
   destinationOf,
   lockDelivery,
@@ -182,7 +194,7 @@ export const orderService = {
     ip,
     locale,
     items,
-    delivery,
+    delivery: chosen,
     addressConfirmed,
     discountCode,
     origin,
@@ -223,7 +235,7 @@ export const orderService = {
         if (unavailable) {
           return unavailable;
         }
-        const place = await deliveryPlace(tx, storeId, delivery, asked);
+        const place = await deliveryPlace(tx, storeId, chosen, asked);
         if (place instanceof Error) {
           return place;
         }
@@ -249,9 +261,13 @@ export const orderService = {
       return account;
     }
     const onAccount = { stripeAccount: account.stripeAccountId };
-    const misaddressed = await addressRefusal(delivery, addressConfirmed);
-    if (misaddressed) {
-      return misaddressed;
+    const delivery = await checkedDelivery(
+      { organizationId, storeId, ip, userId },
+      chosen,
+      addressConfirmed,
+    );
+    if (delivery instanceof Error) {
+      return delivery;
     }
     const lineItems = items.map((item, index) => ({
       ...item,
@@ -1259,7 +1275,7 @@ export const orderService = {
                   orderTable.paidAt,
                 ),
               lateToPrepare: counted(paidAnd("PENDING"), sql`${dueAt} < now()`),
-              toShip: counted(paidAnd("PREPARED"), by("HOME")),
+              toShip: counted(paidAnd("PREPARED"), not(by("PICKUP"))),
               toPickUp: counted(paidAnd("PREPARED"), by("PICKUP")),
               prepared: {
                 HOME: counted(ships("PREPARED"), byStatus, period, by("HOME")),
@@ -1268,6 +1284,12 @@ export const orderService = {
                   byStatus,
                   period,
                   by("PICKUP"),
+                ),
+                RELAY: counted(
+                  ships("PREPARED"),
+                  byStatus,
+                  period,
+                  by("RELAY"),
                 ),
               },
               inTransit: counted(paidAnd("SHIPPED")),

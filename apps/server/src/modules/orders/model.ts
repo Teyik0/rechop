@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { recipient, relayChoice, relayPlace } from "../carriers/model";
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { BUYER_DATA } from "../mcp/constants";
@@ -48,7 +49,7 @@ export const FulfillmentStatus = t.Union(
 export type FulfillmentStatus = UnwrapSchema<typeof FulfillmentStatus>;
 
 export const DeliveryMethod = t.Union(
-  [t.Literal("HOME"), t.Literal("PICKUP")],
+  [t.Literal("HOME"), t.Literal("PICKUP"), t.Literal("RELAY")],
   { additionalProperties: false },
 );
 export type DeliveryMethod = UnwrapSchema<typeof DeliveryMethod>;
@@ -172,10 +173,15 @@ export const deliveryChoice = t.Union(
           "When the customer comes: one of the times of this location in the cart, sent back as is. Any other returns PICKUP_TIME_GONE with the times still possible.",
       }),
     }),
+    t.ObjectClosed({
+      method: t.Literal("RELAY"),
+      point: relayChoice,
+      recipient,
+    }),
   ],
   {
     description:
-      "HOME ships the order to address. PICKUP lets the customer collect it, for free, at locationId, at the time they chose.",
+      "HOME ships the order to address. PICKUP lets the customer collect it, for free, at locationId, at the time they chose. RELAY ships it to a Mondial Relay or Chronopost point, at the relay price of the cart.",
   },
 );
 export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
@@ -315,9 +321,12 @@ export const getQuery = t.ObjectClosed({
     }),
   ),
   delivery: t.Optional(
-    t.Union(DeliveryMethod.anyOf, {
+    t.Array(DeliveryMethod, {
+      minItems: 1,
+      maxItems: DeliveryMethod.anyOf.length,
+      uniqueItems: true,
       description:
-        "HOME: orders shipped to an address. PICKUP: orders the customer collects at a location.",
+        "HOME: orders shipped to an address. RELAY: orders shipped to a relay point. PICKUP: orders the customer collects at a location.",
     }),
   ),
   storeId: t.Optional(uuid),
@@ -398,7 +407,7 @@ export const facets = t.ObjectClosed({
   }),
   prepared: t.Record(DeliveryMethod, t.Integer(), {
     description:
-      "The PREPARED orders of shipping, split into those to ship (HOME) and those to collect (PICKUP).",
+      "The PREPARED orders of shipping, split into those to ship (HOME and RELAY) and those to collect (PICKUP).",
   }),
   inTransit: t.Integer(),
   withdrawals: t.Integer({
@@ -571,6 +580,12 @@ const orderPickup = t.ObjectClosed({
 });
 export type orderPickup = UnwrapSchema<typeof orderPickup>;
 
+export const orderRelay = t.ObjectClosed({
+  ...relayPlace.properties,
+  recipient: t.Nullable(recipient, BUYER_DATA),
+});
+export type orderRelay = UnwrapSchema<typeof orderRelay>;
+
 const orderLine = {
   id: uuid,
   orderId: uuid,
@@ -689,10 +704,14 @@ export const orderResult = t.ObjectClosed({
         method: t.Literal("PICKUP"),
         ...orderPickup.properties,
       }),
+      t.ObjectClosed({
+        method: t.Literal("RELAY"),
+        ...orderRelay.properties,
+      }),
     ],
     {
       description:
-        "HOME: the order ships to address, null once its customer's data is erased. PICKUP: the customer collects it, for free, at this location, described as it was when they ordered.",
+        "HOME: the order ships to address, null once its customer's data is erased. PICKUP: the customer collects it, for free, at this location, described as it was when they ordered. RELAY: the order ships to this relay point, where recipient collects it on proof of identity; recipient is null once its data is erased.",
     },
   ),
   shippingAmount: t.Integer(),
