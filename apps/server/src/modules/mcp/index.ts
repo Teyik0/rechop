@@ -1,6 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { db, storeShop } from "@rechop/server/lib/db";
+import { db, storeShop, withTenant } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
 import { storeOfShopMcp } from "@rechop/server/lib/hosts";
 import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
@@ -34,6 +34,9 @@ import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
 import { t } from "../shared";
+import { PLANS } from "../subscriptions/constants";
+import { planOf } from "../subscriptions/helpers/plan";
+import type * as SubscriptionModel from "../subscriptions/model";
 import { MAX_CHAT_BYTES, MAX_CHAT_TURNS } from "./constants";
 import { ChatHoldsBuyers, ChatLimitReached, ChatTooLong } from "./errors";
 import {
@@ -141,11 +144,23 @@ const readsBuyers = (api: AnyElysia) => {
       .some((name) => name && withheld.has(name));
 };
 
+const MORE_MESSAGES = {
+  FREE: ` Pro gives ${PLANS.PRO.messages} a day and Max ${PLANS.MAX.messages}: an owner changes the plan on Settings > Organization.`,
+  PRO: ` Max gives ${PLANS.MAX.messages} a day: an owner changes the plan on Settings > Organization.`,
+  MAX: "",
+} satisfies Record<SubscriptionModel.plan, string>;
+
 const limitChat = async (organizationId: string) => {
-  const team = await overLimit("chat:organization", organizationId);
+  const plan = await withTenant(organizationId, planOf);
+  const team = await overLimit(
+    "chat:organization",
+    organizationId,
+    1,
+    PLANS[plan].messages,
+  );
   if (team) {
     return new ChatLimitReached(
-      `Your team has sent its ${team.max} assistant messages for today.`,
+      `Your team has sent its ${team.max} assistant messages for today.${MORE_MESSAGES[plan]}`,
       team.resetAt,
     );
   }

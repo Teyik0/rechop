@@ -34,6 +34,7 @@ import { sharedUpdates, storeLists } from "../price-lists/helpers/prices";
 import { lockPricedStores, storePricing } from "../price-lists/helpers/queries";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { referenced } from "../shared";
+import { isCatalogFull } from "../subscriptions/helpers/usage";
 import { uploadImages, writeImages } from "../uploads";
 import { RELINKED } from "./constants";
 import {
@@ -43,6 +44,7 @@ import {
   ProductCategoryNotFound,
   ProductCollectionNotFound,
   ProductInBundle,
+  ProductLimit,
   ProductNameTaken,
   ProductNotFound,
   ProductReserved,
@@ -435,6 +437,9 @@ export const productService = {
     const id = Bun.randomUUIDv7();
     const texts = createdTranslations(translations);
     const rejected = await withTenant(organizationId, async (tx) => {
+      if (await isCatalogFull(tx)) {
+        return new ProductLimit();
+      }
       const category = await readCategory(tx, categoryId);
       if (category instanceof Error) {
         return new ProductCategoryNotFound([categoryId]);
@@ -483,6 +488,7 @@ export const productService = {
     const attempt = () =>
       catchConstraints(
         [
+          ProductLimit,
           ProductNameTaken,
           VariantSkuTaken,
           ProductCategoryNotFound,

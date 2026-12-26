@@ -1378,7 +1378,7 @@ export const seenByStaff = ({
 }: OrderModel.shopperOrder): OrderModel.orderResult => ({
   ...order,
   withdrawals: [],
-  applicationFeeAmount: Math.round(order.totalAmount / 50),
+  applicationFeeAmount: 0,
   disputed: false,
   lostAmount: 0,
   notEmailed: false,

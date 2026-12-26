@@ -2,7 +2,8 @@ import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
 import type { languageCode } from "../locales/model";
-import { MAX_GALLERY_PHOTOS, MAX_STORE_SITES, MAX_STORES } from "./constants";
+import { PLANS } from "../subscriptions/constants";
+import { MAX_GALLERY_PHOTOS, MAX_STORE_SITES } from "./constants";
 import type * as StoreModel from "./model";
 import type { country } from "./model";
 
@@ -25,7 +26,7 @@ export class StoreOwnerRequired extends HTTPError.id(
 
 export class StoreLimit extends HTTPError.id("STORE_LIMIT", "Conflict") {
   static readonly constraints = ["23514:Store_limit_check"];
-  override readonly detail = `An organization has at most ${MAX_STORES} stores`;
+  override readonly detail = `Your plan has no store left: Free and Pro include ${PLANS.FREE.stores}, Max up to ${PLANS.MAX.stores}. An owner changes the plan on Settings > Organization. The stores already open keep selling.`;
 }
 
 export class StoreHandleTaken extends HTTPError.id(

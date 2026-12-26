@@ -240,6 +240,35 @@ function cloudflareTunnel() {
           browserTtl: { mode: "respect_origin" },
         },
       },
+      {
+        ref: "public_api",
+        expression: `http.host eq "api.${domain}"`,
+        action: "set_cache_settings",
+        actionParameters: {
+          cache: true,
+          edgeTtl: { mode: "bypass_by_default" },
+          browserTtl: { mode: "respect_origin" },
+        },
+      },
+    ],
+  });
+  new cloudflare.Ruleset("rechop-api-limit", {
+    zoneId,
+    name: "rechop-api-limit",
+    kind: "zone",
+    phase: "http_ratelimit",
+    rules: [
+      {
+        ref: "public_api",
+        expression: 'starts_with(http.request.uri.path, "/stores/")',
+        action: "block",
+        ratelimit: {
+          characteristics: ["cf.colo.id", "ip.src"],
+          period: 10,
+          requestsPerPeriod: 300,
+          mitigationTimeout: 10,
+        },
+      },
     ],
   });
   const purge = new cloudflare.AccountToken("rechop-purge", {

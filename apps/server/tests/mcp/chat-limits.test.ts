@@ -17,6 +17,7 @@ import { Elysia } from "elysia";
 import { rateLimitTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { createMember, expectDefined } from "../utils/helper";
+import { setPlan } from "../utils/stores";
 
 const DAY_MS = 86_400_000;
 const PLATFORM = "chat:platform:";
@@ -67,7 +68,11 @@ const limitReached = (detail: string) => ({
   status: 429,
   error: { value: { code: "CHAT_LIMIT_REACHED", detail } },
 });
-const TEAM_LIMIT = "Your team has sent its 100 assistant messages for today.";
+const TEAM_LIMITS = {
+  FREE: "Your team has sent its 20 assistant messages for today. Pro gives 100 a day and Max 300: an owner changes the plan on Settings > Organization.",
+  PRO: "Your team has sent its 100 assistant messages for today. Max gives 300 a day: an owner changes the plan on Settings > Organization.",
+  MAX: "Your team has sent its 300 assistant messages for today.",
+};
 const PLATFORM_LIMIT =
   "The assistant has reached its daily limit for all merchants.";
 
@@ -107,24 +112,53 @@ describe("chat limits", () => {
   });
 
   test.serial(
-    "gives each merchant 100 messages, even sent at once",
+    "gives each merchant the messages of its plan, even sent at once",
     async () => {
       const [team, other] = await Promise.all([
         createMember(testDb),
         createMember(testDb),
       ]);
       const outcomes = await Promise.all(
-        Array.from({ length: 105 }, () => say(team.cookie)),
+        Array.from({ length: 25 }, () => say(team.cookie)),
       );
 
-      expect(outcomes.filter(({ status }) => status === 200)).toHaveLength(100);
+      expect(outcomes.filter(({ status }) => status === 200)).toHaveLength(20);
       const refused = outcomes.filter(({ status }) => status !== 200);
       expect(refused).toMatchObject(
-        Array.from({ length: 5 }, () => limitReached(TEAM_LIMIT)),
+        Array.from({ length: 5 }, () => limitReached(TEAM_LIMITS.FREE)),
       );
-      expect(modelCalls()).toHaveLength(100);
-      expect(await usedOf(PLATFORM)).toBe(100);
+      expect(modelCalls()).toHaveLength(20);
+      expect(await usedOf(PLATFORM)).toBe(20);
       expect(await say(other.cookie)).toMatchObject({ status: 200 });
+    },
+  );
+
+  test.serial(
+    "a better plan gives the rest of its messages at once, whatever was refused before",
+    async () => {
+      const { cookie, organizationId } = await createMember(testDb);
+      const key = `chat:organization:${organizationId}`;
+      await fill(key, 20);
+      await say(cookie);
+      await say(cookie);
+      expect(await say(cookie)).toMatchObject(limitReached(TEAM_LIMITS.FREE));
+
+      await setPlan(testDb, organizationId, "PRO");
+      expect(await say(cookie)).toMatchObject({ status: 200 });
+      expect(await usedOf(key)).toBe(22);
+      await testDb.db
+        .update(rateLimitTable)
+        .set({ count: 100 })
+        .where(eq(rateLimitTable.key, key));
+      expect(await say(cookie)).toMatchObject(limitReached(TEAM_LIMITS.PRO));
+
+      await setPlan(testDb, organizationId, "MAX");
+      await testDb.db
+        .update(rateLimitTable)
+        .set({ count: 299 })
+        .where(eq(rateLimitTable.key, key));
+      expect(await say(cookie)).toMatchObject({ status: 200 });
+      expect(await say(cookie)).toMatchObject(limitReached(TEAM_LIMITS.MAX));
     },
   );
 

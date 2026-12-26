@@ -13,6 +13,7 @@ import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
+  formatCount,
   formatDate,
   formatPercent,
   formatWholePrice,
@@ -25,6 +26,15 @@ const feeText = (plan: SubscriptionModel.plan) =>
   feeOf(plan) === 0
     ? "Rechop takes nothing on your orders"
     : `Rechop takes ${formatPercent(feeOf(plan))} of each paid order`;
+
+const included = (plan: SubscriptionModel.paidPlan) => {
+  const { messages, products, stores } = PLANS[plan];
+  return [
+    stores === 1 ? "1 store" : `Up to ${stores} stores`,
+    products === null ? "Products without a limit" : `${products} products`,
+    `${messages} assistant messages a day`,
+  ];
+};
 
 const worthFrom = (
   plan: SubscriptionModel.paidPlan,
@@ -94,6 +104,9 @@ function PaidPlans({ canPay }: { canPay: boolean }) {
           </div>
           <div className="grid gap-1">
             <p>{feeText(plan)}.</p>
+            {included(plan).map((line) => (
+              <p key={line}>{line}.</p>
+            ))}
             <p className="text-muted-foreground text-xs text-pretty">
               {WORTH[plan]}
             </p>
@@ -106,6 +119,42 @@ function PaidPlans({ canPay }: { canPay: boolean }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function Usage({
+  usage: { messages, products, stores },
+}: Pick<SubscriptionModel.subscription, "usage">) {
+  const items = [
+    { label: "Stores", ...stores },
+    { label: "Products", ...products },
+    { label: "Assistant messages, 24 hours", ...messages },
+  ];
+  const over =
+    stores.used > stores.max ||
+    (products.max !== null && products.used > products.max);
+  return (
+    <div className="grid gap-3">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+        {items.map(({ label: term, max, used }) => (
+          <div className="grid content-start gap-0.5" key={term}>
+            <dt className="text-muted-foreground text-xs">{term}</dt>
+            <dd className="font-semibold tabular-nums">
+              {formatCount(used)}{" "}
+              <span className="text-muted-foreground font-normal">
+                {max === null ? "· no limit" : `of ${formatCount(max)}`}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {over ? (
+        <p className="text-pretty">
+          You have more than your plan includes. Everything stays and keeps
+          selling, but you cannot add more.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -123,10 +172,10 @@ function statusOf({
     return `${label(plan)} is cancelled. You keep it until ${formatDate(cancelsAt)}, then you are back on Free.`;
   }
   if (nextPlan && periodEnd) {
-    return `You keep ${label(plan)} until ${formatDate(periodEnd)}, then you move to ${label(nextPlan)} at ${formatWholePrice(PLANS[nextPlan].monthly, "EUR")} a month, excl. tax.`;
+    return `You keep ${label(plan)} until ${formatDate(periodEnd)}, then you move to ${label(nextPlan)}.`;
   }
   return periodEnd
-    ? `${formatWholePrice(PLANS[plan].monthly, "EUR")} a month, excl. tax. Next payment on ${formatDate(periodEnd)}.`
+    ? `Renews on ${formatDate(periodEnd)}. What you pay and your invoices are on Stripe.`
     : null;
 }
 
@@ -196,6 +245,7 @@ export function PlanCard({
       title="Plan"
     >
       <div className="grid gap-4 border-t px-4 py-4 text-sm">
+        <Usage usage={subscription.usage} />
         {paid ? (
           <p className="text-pretty">{statusOf(subscription)}</p>
         ) : (
