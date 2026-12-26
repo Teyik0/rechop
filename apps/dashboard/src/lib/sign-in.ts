@@ -1,5 +1,6 @@
 import type { Router } from "@teyik0/furin/link";
 
+import { agentRequest, continueToAgent } from "./agent-request";
 import { landingPath } from "./api";
 
 export const INVITATION_PATH = "/invitation/";
@@ -59,6 +60,11 @@ export const finishSignIn = async (
   if ("url" in data && typeof data.url === "string") {
     await navigateTo(navigate, data.url);
     return;
+  }
+  if (agentRequest()) {
+    return (await continueToAgent(navigate))
+      ? undefined
+      : "You’re signed in. Go back to your assistant and say “continue”.";
   }
   const landing = await landingPath();
   if ("error" in landing) {

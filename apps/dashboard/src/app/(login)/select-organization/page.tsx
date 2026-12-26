@@ -5,10 +5,11 @@ import { Await, defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { ChevronRightIcon, Undo2Icon } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { Logo } from "../../../components/logo";
+import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { isPlatformAdmin } from "../../../lib/platform";
 import { navigateTo } from "../../../lib/sign-in";
@@ -48,13 +49,39 @@ export const route = defineRoute("/(login)/select-organization/")
             organizations={state.organizations}
           />
         ) : (
-          <NoOrganization platform={state.platform} />
+          <NoOrganization oauth={state.oauth} platform={state.platform} />
         )
       }
     </Await>
   ));
 
-function NoOrganization({ platform }: { platform: boolean }) {
+function NoOrganization({
+  oauth,
+  platform,
+}: {
+  oauth: boolean;
+  platform: boolean;
+}) {
+  const { navigate } = useRouter();
+  const agentLink = useAgentLink();
+  const opening = oauth && !platform;
+
+  useEffect(() => {
+    if (opening) {
+      navigate({ to: `/welcome${agentRequest()}`, replace: true });
+    }
+  }, [navigate, opening]);
+
+  if (opening) {
+    return (
+      <AuthHeading title="Name your store">
+        <span className="inline-flex items-center gap-2">
+          <Spinner />
+          Your assistant connects once your store is open.
+        </span>
+      </AuthHeading>
+    );
+  }
   return (
     <>
       <AuthHeading title={platform ? "No organization" : "No access"}>
@@ -67,14 +94,14 @@ function NoOrganization({ platform }: { platform: boolean }) {
       ) : null}
       <Button
         nativeButton={false}
-        render={<Link to="/welcome" />}
+        render={<Link to={agentLink("/welcome")} />}
         variant={platform ? "outline" : "default"}
       >
         Open Your Store
       </Button>
       <Button
         nativeButton={false}
-        render={<Link to="/signin" />}
+        render={<Link to={agentLink("/signin")} />}
         variant="outline"
       >
         <Undo2Icon data-icon="inline-start" />

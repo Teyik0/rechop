@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
@@ -26,6 +34,7 @@ import {
   oauthResourceTable,
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, termsId, testDb } from "../setup";
+import { browserOn, comeBackFromGoogle } from "../utils/browser";
 import {
   createSession,
   createSessionCookie,
@@ -1094,4 +1103,125 @@ describe.concurrent("shop MCP", () => {
     expect(call.status).toBe(403);
     expect(call.headers.get("www-authenticate")).toContain("shop:write");
   });
+});
+
+const signIn = (email: string, oauthQuery: string, cookie = "") =>
+  auth.handler(
+    new Request(`${authIssuer(mcpResourceUrl)}/sign-in/email`, {
+      method: "POST",
+      headers: {
+        cookie,
+        "content-type": "application/json",
+        "cf-connecting-ip": newCallerAddress(),
+        origin: new URL(mcpResourceUrl).origin,
+      },
+      body: JSON.stringify({
+        email,
+        password: "password",
+        oauth_query: oauthQuery,
+      }),
+    }),
+  );
+
+describe.concurrent("an agent's request in the sign-in pages", () => {
+  test("resumes the agent once a browser without a session signs in", async () => {
+    const { email } = await createSession(testDb, "member", {
+      twoFactor: false,
+    });
+    const { oauthQuery, pageUrl } = await authorize(
+      "",
+      await registerClient(),
+      {
+        scope: "mcp:read",
+        resource: mcpResourceUrl,
+      },
+    );
+    expect(pageUrl.pathname).toBe(OAUTH_PAGES.signin);
+
+    const signedIn = await signIn(email, oauthQuery);
+    expect(signedIn.status).toBe(200);
+    const { url } = (await signedIn.json()) as { url: string };
+    expect(new URL(url, mcpResourceUrl).pathname).toBe(OAUTH_PAGES.consent);
+  });
+
+  test("keeps the agent's request through Google, to the page that names the store", async () => {
+    const { oauthQuery } = await authorize("", await registerClient(), {
+      scope: "mcp:read",
+      resource: mcpResourceUrl,
+    });
+    const welcome = `${new URL(mcpResourceUrl).origin}/welcome?${oauthQuery}`;
+    const browser = browserOn(undefined);
+    const { landed } = await comeBackFromGoogle(browser, {
+      callbackURL: welcome,
+      email: `${crypto.randomUUID()}@example.com`,
+      oauthQuery,
+    });
+
+    expect(landed).toBe(welcome);
+    expect(browser.cookie()).toContain("session_token");
+  });
+
+  test("leaves a signed-in browser where it is when it confirms its password", async () => {
+    const { cookie, email } = await createSession(testDb, "member", {
+      twoFactor: false,
+    });
+    const { oauthQuery } = await authorize(cookie, await registerClient(), {
+      prompt: "consent",
+      scope: "mcp:read",
+      resource: mcpResourceUrl,
+    });
+
+    const confirmed = await signIn(email, oauthQuery, cookie);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({
+      redirect: false,
+      user: { email },
+    });
+  });
+});
+
+describe("an agent's request that expired", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
+  test.serial(
+    "lets the merchant sign in, and the agent ask again",
+    async () => {
+      const { email } = await createSession(testDb, "member", {
+        twoFactor: false,
+      });
+      const clientId = await registerClient();
+      const { oauthQuery } = await authorize("", clientId, {
+        scope: "mcp:read",
+        resource: mcpResourceUrl,
+      });
+      setSystemTime(new Date(Date.now() + 11 * 60_000));
+
+      const signedIn = await signIn(email, oauthQuery);
+      expect(signedIn.status).toBe(200);
+      expect(await signedIn.json()).toMatchObject({
+        redirect: false,
+        user: { email },
+      });
+      const cookie = signedIn.headers
+        .getSetCookie()
+        .map((one) => one.split(";")[0])
+        .join("; ");
+      const resumed = await auth.handler(
+        new Request(`${authIssuer(mcpResourceUrl)}/oauth2/continue`, {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify({ postLogin: true, oauth_query: oauthQuery }),
+        }),
+      );
+      expect(resumed.status).not.toBe(200);
+
+      const { pageUrl } = await authorize(cookie, clientId, {
+        scope: "mcp:read",
+        resource: mcpResourceUrl,
+      });
+      expect(pageUrl.pathname).toBe(OAUTH_PAGES.consent);
+    },
+  );
 });

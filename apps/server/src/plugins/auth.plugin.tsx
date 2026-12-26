@@ -249,6 +249,27 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
   }
 };
 
+const OAUTH_PATHS = "/oauth2/";
+const hasExpired = (oauthQuery: unknown) =>
+  Number(new URLSearchParams(String(oauthQuery)).get("exp")) * 1000 <
+  Date.now();
+
+const dropAgentRequest = async (
+  ctx: Parameters<typeof getSessionFromCtx>[0] & {
+    body?: { oauth_query?: unknown };
+    path: string;
+  },
+) => {
+  if (
+    ctx.body?.oauth_query &&
+    !ctx.path.startsWith(OAUTH_PATHS) &&
+    (hasExpired(ctx.body.oauth_query) ||
+      (await getSessionFromCtx(ctx, { disableCookieCache: true })))
+  ) {
+    ctx.body.oauth_query = undefined;
+  }
+};
+
 const BLOCKED = "BANNED_USER";
 const EMAILED_LINKS = new Set(["/magic-link/verify", "/verify-email"]);
 const refuseBlocked = () => {
@@ -292,6 +313,7 @@ export const auth = betterAuth({
   ],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      await dropAgentRequest(ctx);
       if (ctx.path === "/passkey/generate-register-options") {
         ctx.context.appName = (await brandOf(ctx.request)).name;
         return;
@@ -306,9 +328,6 @@ export const auth = betterAuth({
         await (ctx.path === "/organization/accept-invitation"
           ? checkAcceptance(session.user, { ...ctx.body })
           : checkTeamCall(session.user, ctx.path, { ...ctx.body }));
-        if (ctx.path === "/organization/set-active" && ctx.body) {
-          ctx.body.oauth_query = undefined;
-        }
         return;
       }
       if (ctx.path === "/delete-user") {

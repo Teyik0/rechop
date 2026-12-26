@@ -18,9 +18,10 @@ import {
   ShieldCheckIcon,
   Undo2Icon,
 } from "lucide-react";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
+import { useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { backToSignIn, scopeLabels } from "./constants";
 
@@ -67,10 +68,10 @@ export const route = defineRoute("/(login)/consent/")
       return {
         view: {
           kind: "denied",
-          link: { label: "Turn On Two-Factor", to: "/account?tab=security" },
+          link: { label: "Turn On Two-Factor", to: "/two-factor/setup" },
           message:
-            "Turn on two-factor authentication before connecting an MCP app.",
-          title: "Two-factor required",
+            "Turn on two-factor authentication to connect an app to your back office. It takes a minute with an authenticator app.",
+          title: "Protect your account first",
         },
       };
     }
@@ -131,22 +132,16 @@ interface Denial {
 
 type ConsentView = ConsentDetails | Denial;
 
-const noSubscription = () => () => undefined;
-
 function Denied({ link, message, title }: Denial) {
-  const search = useSyncExternalStore(
-    noSubscription,
-    () => window.location.search,
-    () => "",
-  );
+  const agentLink = useAgentLink();
   const toSignIn = link.to === backToSignIn.to;
   return (
     <>
       <AuthHeading title={title}>{message}</AuthHeading>
       <Button
         nativeButton={false}
-        render={<Link to={toSignIn ? `${link.to}${search}` : link.to} />}
-        variant="outline"
+        render={<Link to={agentLink(link.to)} />}
+        variant={toSignIn ? "outline" : "default"}
       >
         {toSignIn ? (
           <Undo2Icon data-icon="inline-start" />

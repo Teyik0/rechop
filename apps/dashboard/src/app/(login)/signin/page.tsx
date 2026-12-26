@@ -4,6 +4,7 @@ import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 
 import { AuthHeading } from "../../../components/auth-heading";
+import { useAgentLink } from "../../../lib/agent-request";
 import { signInFailure } from "../../../lib/sign-in";
 import { OtherMethods, SignIn } from "./components/sign-in";
 
@@ -43,14 +44,21 @@ export const route = defineRoute("/(login)/signin/")
           />
         )}
       </Await>
-      <p className="text-muted-foreground text-sm">
-        New to Rechop?{" "}
-        <Link
-          className="hover:text-foreground underline underline-offset-4"
-          to="/signup"
-        >
-          Open your store
-        </Link>
-      </p>
+      <OpenYourStore />
     </>
   ));
+
+function OpenYourStore() {
+  const agentLink = useAgentLink();
+  return (
+    <p className="text-muted-foreground text-sm">
+      New to Rechop?{" "}
+      <Link
+        className="hover:text-foreground underline underline-offset-4"
+        to={agentLink("/signup")}
+      >
+        Open your store
+      </Link>
+    </p>
+  );
+}
