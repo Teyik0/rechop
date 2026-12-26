@@ -140,6 +140,12 @@ export class PickupNotOffered extends unresolved("PICKUP_NOT_OFFERED") {
   }
 }
 
+export class KitchenFull extends HTTPError.id("KITCHEN_FULL", "Conflict") {
+  constructor() {
+    super("The kitchen takes no more orders for this time");
+  }
+}
+
 export class PickupTimeGone extends HTTPError.id(
   "PICKUP_TIME_GONE",
   "Conflict",

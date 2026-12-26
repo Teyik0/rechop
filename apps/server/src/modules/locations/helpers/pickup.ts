@@ -9,7 +9,7 @@ import {
 import type * as OrderModel from "../../orders/model";
 import { storePricing } from "../../price-lists/helpers/queries";
 import { TOLD_AHEAD_DAYS } from "../constants";
-import { PickupNotOffered, PickupTimeGone } from "../errors";
+import { KitchenFull, PickupNotOffered, PickupTimeGone } from "../errors";
 import type * as LocationModel from "../model";
 import { addDays, localNow, weekLines, withIsoDays } from "../opening-hours";
 import { exceptionsOf, readExceptions, readPublished } from "./opening";
@@ -91,6 +91,9 @@ export async function pickupAt(
   const { address, hours, name, pickup } = place;
   const { instructions, readyMinutes } = pickup;
   const times = pickupTimes({ ...place, readyMinutes }, now);
+  if (times.length > 10_000) {
+    return new KitchenFull();
+  }
   if (!times.some((time) => time.getTime() === at.getTime())) {
     return new PickupTimeGone(times);
   }

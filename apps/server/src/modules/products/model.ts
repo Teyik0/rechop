@@ -844,12 +844,6 @@ export const productListItem = t.ObjectClosed({
   ),
   img: t.Nullable(t.String()),
   imgMedium: t.Nullable(t.String()),
-  pieces: t.Nullable(
-    t.Integer({
-      description:
-        "Items in the smallest variant of a pack, all its slots' quantities added up; null for a single product.",
-    }),
-  ),
   carried: t.Nullable(
     t.Boolean({
       description:
