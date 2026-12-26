@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
+import { PlanLimit } from "../../../../components/plan-limit";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
 import { PackEditor } from "../components/pack-editor";
@@ -17,12 +18,13 @@ export const route = defineRoute("/(dashboard)/products/new/")
     const pack = query.kind === "BUNDLE";
     const options = (async () => {
       const locale = await defaultLocale;
-      const [categories, collections] = await Promise.all([
+      const [categories, collections, subscription] = await Promise.all([
         api.categories.get({
           query: { locale, take: 100 },
           headers: { cookie },
         }),
         api.collections.get({ headers: { cookie } }),
+        api.subscription.get({ headers: { cookie } }),
       ]);
       if (categories.error) {
         throw categories.error;
@@ -30,7 +32,14 @@ export const route = defineRoute("/(dashboard)/products/new/")
       if (collections.error) {
         throw collections.error;
       }
-      return { categories: categories.data, collections: collections.data };
+      if (subscription.error) {
+        throw subscription.error;
+      }
+      return {
+        categories: categories.data,
+        collections: collections.data,
+        subscription: subscription.data,
+      };
     })();
     return defer({ options, pack });
   })
@@ -43,16 +52,18 @@ export const route = defineRoute("/(dashboard)/products/new/")
       title={pack ? "New Pack" : "New Product"}
     >
       <Await fallback={<EditorSkeleton />} key={String(pack)} resolve={options}>
-        {({ categories, collections }) =>
-          pack ? (
-            <PackEditor initialCollections={collections} />
-          ) : (
-            <ProductEditor
-              initialCategories={categories}
-              initialCollections={collections}
-            />
-          )
-        }
+        {({ categories, collections, subscription }) => (
+          <PlanLimit of="products" subscription={subscription}>
+            {pack ? (
+              <PackEditor initialCollections={collections} />
+            ) : (
+              <ProductEditor
+                initialCategories={categories}
+                initialCollections={collections}
+              />
+            )}
+          </PlanLimit>
+        )}
       </Await>
     </Page>
   ));

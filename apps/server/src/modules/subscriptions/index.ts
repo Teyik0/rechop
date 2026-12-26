@@ -26,7 +26,7 @@ export const subscriptionRouter = new Elysia({
       mcp: {
         name: "get_subscription",
         description:
-          "The plan the merchant pays Rechop, which sets what Rechop takes on each paid order. Only an owner changes it, on Settings > Organization in the dashboard: you never pay, change or cancel it.",
+          "The plan the merchant pays Rechop, which sets what Rechop takes on each paid order, and how many stores, products and assistant messages it includes: usage gives what is used and the limit of each. Read it before creating several stores or products. Only an owner changes it, on Settings > Organization in the dashboard: you never pay, change or cancel it.",
       },
     },
     async ({ organizationId, query }) =>

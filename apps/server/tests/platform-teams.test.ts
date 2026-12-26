@@ -324,6 +324,21 @@ describe.concurrent("invite", () => {
     expect((await accept(colleague, second)).status).toBe(200);
   });
 
+  test("keeps working on a connection that already sent many", async () => {
+    const { organizationId } = await newOwner();
+    const email = newAddress();
+    const sendAgain = async (times: number): Promise<void> => {
+      if (times > 0) {
+        await invite(organizationId, email);
+        await sendAgain(times - 1);
+      }
+    };
+    await sendAgain(30);
+    expect((await sheetOf(organizationId)).invitations).toMatchObject([
+      { email },
+    ]);
+  });
+
   test("sent twice at once, leaves one", async () => {
     const { organizationId } = await newOwner();
     const email = newAddress();

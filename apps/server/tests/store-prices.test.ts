@@ -33,7 +33,7 @@ import {
   translated,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
-import { serveDomains, shopPriceListId } from "./utils/stores";
+import { serveDomains, setPlan, shopPriceListId } from "./utils/stores";
 
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
@@ -57,6 +57,7 @@ const { createProduct, createStore, editPrices, pricesOf, products, stores } =
 
 const newMerchant = async () => {
   const merchant = await createMember(testDb);
+  await setPlan(testDb, merchant.organizationId, "MAX");
   return merchantTools(testDb, merchant.cookie, merchant.organizationId);
 };
 

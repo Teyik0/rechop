@@ -690,6 +690,29 @@ async function seedOrganization(tx: Tx) {
   return organization.id;
 }
 
+async function seedPlan(tx: Tx) {
+  const paid = {
+    plan: "MAX",
+    status: "ACTIVE",
+    periodEnd: new Date(NOW + 30 * DAY),
+  } as const;
+  await tx
+    .insert(subscriptionTable)
+    .values({
+      ...paid,
+      stripeCustomerId: "cus_seed_spice_world",
+      stripeSubscriptionId: "sub_seed_spice_world",
+    })
+    .onConflictDoUpdate({
+      target: subscriptionTable.organizationId,
+      set: {
+        ...paid,
+        stripeSubscriptionId: sql`coalesce(${subscriptionTable.stripeSubscriptionId}, excluded."stripeSubscriptionId")`,
+      },
+      setWhere: eq(subscriptionTable.status, "INACTIVE"),
+    });
+}
+
 async function seedPaymentAccount(tx: Tx, organizationId: string) {
   const kept = await tx.query.paymentAccount.findFirst({
     columns: { id: true },
@@ -2555,6 +2578,7 @@ async function main() {
     const organizationId = await seedOrganization(tx);
     await replaceAdmin(tx, organizationId);
     await seedPaymentAccount(tx, organizationId);
+    await seedPlan(tx);
     await tx.insert(localeTable).values(
       LOCALES.map((code) => ({
         code,

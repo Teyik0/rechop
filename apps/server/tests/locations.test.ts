@@ -49,7 +49,7 @@ import {
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
 import { recordPurges } from "./utils/storefront";
-import { serveDomains } from "./utils/stores";
+import { serveDomains, setPlan } from "./utils/stores";
 
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
@@ -1692,6 +1692,7 @@ describe.concurrent("Stock locations", () => {
 
   test("locations and stores that change the same links at once never block each other", async () => {
     const { cookie, organizationId } = await createMember(testDb);
+    await setPlan(testDb, organizationId, "MAX");
     const own = { headers: { cookie } };
     const theirs = treaty(storeRouter, own).stores;
     const places = treaty(locationRouter, own).locations;
@@ -1818,6 +1819,7 @@ describe.concurrent("Stock locations", () => {
 
   test("stores on the same ordered locations share one pool, and one that leaves takes its unused pool with it", async () => {
     const { cookie, organizationId } = await createMember(testDb);
+    await setPlan(testDb, organizationId, "MAX");
     const own = { headers: { cookie } };
     const theirs = treaty(storeRouter, own).stores;
     const { data: listed } = await treaty(locationRouter, own).locations.get();
@@ -1967,7 +1969,8 @@ describe.concurrent("Stock locations", () => {
   });
 
   test("two stores opened at once with one handle: one opens, the other is told why", async () => {
-    const { cookie } = await createMember(testDb);
+    const { cookie, organizationId } = await createMember(testDb);
+    await setPlan(testDb, organizationId, "MAX");
     const theirs = treaty(storeRouter, { headers: { cookie } }).stores;
     const pairs = await Promise.all(
       Array.from({ length: 6 }, (_, index) => {
@@ -1987,6 +1990,7 @@ describe.concurrent("Stock locations", () => {
 
   test("stores that open at once, on shared or separate locations, never block each other", async () => {
     const { cookie, organizationId } = await createMember(testDb);
+    await setPlan(testDb, organizationId, "MAX");
     const theirs = merchantTools(testDb, cookie, organizationId);
     const source = await theirs.createStore();
     await theirs.createProduct([{ storeId: source.id, amount: 500 }]);
@@ -2014,6 +2018,7 @@ describe.concurrent("Stock locations", () => {
 
   test("stores that open, and stores that swap their locations, sent at once, never block each other", async () => {
     const { cookie, organizationId } = await createMember(testDb);
+    await setPlan(testDb, organizationId, "MAX");
     const own = { headers: { cookie } };
     const theirs = treaty(storeRouter, own).stores;
     const { data: listed } = await treaty(locationRouter, own).locations.get();

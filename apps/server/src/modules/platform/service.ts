@@ -8,6 +8,7 @@ import { log } from "evlog";
 import { sendInvitation } from "../organizations/helpers/invitation-email";
 import { pendingInvitations } from "../organizations/helpers/invitations";
 import { teamMembers } from "../organizations/helpers/members";
+import { PLANS } from "../subscriptions/constants";
 import { MerchantNotFound, UserNotFound } from "./errors";
 import { merchantStores, readMerchants } from "./helpers/merchants";
 import { tellOwners } from "./helpers/team-notice";
@@ -52,7 +53,7 @@ export const platformService = {
         teamMembers(id),
         rechopEmails(),
         pendingInvitations(id),
-        usedOf("chat:organization", id),
+        usedOf("chat:organization", id, PLANS[found.merchant.plan].messages),
       ],
     );
     const mode = isLiveKey(env.STRIPE_SECRET_KEY) ? "" : "test/";

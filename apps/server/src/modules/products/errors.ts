@@ -1,6 +1,7 @@
 import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
+import { PLANS } from "../subscriptions/constants";
 import { PACK_CONFLICTS } from "./constants";
 import type * as ProductModel from "./model";
 
@@ -41,6 +42,11 @@ export class PickOptionNotFound extends HTTPError.id(
 ) {
   override readonly detail =
     "This pack has no collection option with this id. Use an option id from get_product.";
+}
+
+export class ProductLimit extends HTTPError.id("PRODUCT_LIMIT", "Conflict") {
+  static readonly constraints = ["23514:Product_limit_check"];
+  override readonly detail = `Free includes ${PLANS.FREE.products} products, and packs, drafts and archived products count too: delete one, or have an owner take Pro or Max on Settings > Organization, without a limit. The products already there keep selling.`;
 }
 
 export class ProductNameTaken extends HTTPError.id(

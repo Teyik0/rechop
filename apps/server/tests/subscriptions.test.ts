@@ -30,6 +30,11 @@ const FREE = {
   cancelsAt: null,
   nextPlan: null,
   billed: false,
+  usage: {
+    stores: { used: 0, max: 1 },
+    products: { used: 0, max: 100 },
+    messages: { used: 0, max: 20 },
+  },
 } as const;
 
 const apiOf = (cookie: string) =>
@@ -129,6 +134,8 @@ describe.concurrent("Subscription", () => {
         mode: "subscription",
         customer: row.stripeCustomerId,
         line_items: [{ price: "price_rechop_max", quantity: 1 }],
+        allow_promotion_codes: true,
+        payment_method_collection: "if_required",
       }),
     );
     expect(stripe.billing.customers.get(row.stripeCustomerId)).toMatchObject({
@@ -148,6 +155,11 @@ describe.concurrent("Subscription", () => {
       cancelsAt: null,
       nextPlan: null,
       billed: true,
+      usage: {
+        stores: { used: 0, max: 50 },
+        products: { used: 0, max: null },
+        messages: { used: 0, max: 300 },
+      },
     });
   });
 

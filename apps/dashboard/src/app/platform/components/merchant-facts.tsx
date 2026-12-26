@@ -4,7 +4,13 @@ import type { ReactNode } from "react";
 
 import { ACCOUNT_STATUS } from "../../(dashboard)/settings/constants";
 import { Panel } from "../../../components/panel";
-import { formatAgo, formatCount, formatDate } from "../../../lib/format";
+import {
+  formatAgo,
+  formatCount,
+  formatDate,
+  formatUsed,
+  label,
+} from "../../../lib/format";
 
 export function Fact({
   children,
@@ -24,7 +30,7 @@ export function Fact({
 }
 
 export function Payments({
-  merchant: { firstSaleAt, lastSaleAt, payment },
+  merchant: { firstSaleAt, lastSaleAt, payment, plan, products, stores },
 }: {
   merchant: PlatformModel.merchant;
 }) {
@@ -32,6 +38,11 @@ export function Payments({
   return (
     <Panel title="Payments">
       <dl className="divide-y">
+        <Fact term="Plan">
+          {label(plan)} · {formatCount(stores)}{" "}
+          {stores === 1 ? "store" : "stores"}, {formatUsed(products)}{" "}
+          {products === 1 ? "product" : "products"}
+        </Fact>
         <Fact term="Stripe account">
           {status ? (
             <Badge variant={status.tone}>{status.label}</Badge>

@@ -16,6 +16,7 @@ const { productsRouter } = await import("@rechop/server/modules/products");
 const { storeRouter } = await import("@rechop/server/modules/stores");
 const { createMember, createSession, LOCALE, openPayments, shopperAt } =
   await import("../utils/helper");
+const { setPlan } = await import("../utils/stores");
 
 export const query = { query: { locale: LOCALE } };
 
@@ -44,6 +45,7 @@ export const spiceWorldMerchant = async () => {
 
 export const newMerchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);
+  await setPlan(testDb, organizationId, "MAX");
   const account = await openPayments(testDb, { cookie, organizationId });
   return { account, cookie, organizationId, api: merchantApi(cookie) };
 };

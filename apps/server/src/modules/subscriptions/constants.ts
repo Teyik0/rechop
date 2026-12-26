@@ -1,14 +1,34 @@
+import { MAX_STORES } from "../stores/constants";
+
 export const PLAN_NAMES = ["FREE", "PRO", "MAX"] as const;
 
 export const PAID_PLANS = ["PRO", "MAX"] as const;
 
 export const PLANS = {
-  FREE: { monthly: 0, feeBps: 200 },
-  PRO: { monthly: 1900, feeBps: 50 },
-  MAX: { monthly: 3900, feeBps: 0 },
+  FREE: { monthly: 0, feeBps: 200, stores: 1, products: 100, messages: 20 },
+  PRO: {
+    monthly: 1900,
+    feeBps: 50,
+    stores: 1,
+    products: null,
+    messages: 100,
+  },
+  MAX: {
+    monthly: 3900,
+    feeBps: 0,
+    stores: MAX_STORES,
+    products: null,
+    messages: 300,
+  },
 } as const satisfies Record<
   (typeof PLAN_NAMES)[number],
-  { feeBps: number; monthly: number }
+  {
+    feeBps: number;
+    messages: number;
+    monthly: number;
+    products: number | null;
+    stores: number;
+  }
 >;
 
 export const SUBSCRIPTION_STATUSES = [

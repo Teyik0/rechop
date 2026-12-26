@@ -3,8 +3,9 @@ import type { UnwrapSchema } from "elysia";
 import { memberRole, teamInvitation, teamMember } from "../organizations/model";
 import * as PaymentModel from "../payments/model";
 import { currency } from "../price-lists/model";
-import { t, uuid } from "../shared";
+import { SKIP_MAX, t, uuid } from "../shared";
 import { CONTACT_EMAIL, MAX_EMAIL_LENGTH } from "../stores/constants";
+import * as SubscriptionModel from "../subscriptions/model";
 import { MAX_REASON, MERCHANT_STATES, SETUP_STEPS } from "./constants";
 
 export const setupStep = t.UnionEnum(SETUP_STEPS);
@@ -35,7 +36,11 @@ export const merchant = t.ObjectClosed({
   owner: t.Nullable(t.ObjectClosed({ name: t.String(), email: t.String() })),
   state: merchantState,
   missing: t.ArrayUnbounded(setupStep),
+  plan: SubscriptionModel.plan,
   stores: t.Integer(),
+  products: t.Integer({
+    description: `Whatever their status, packs included, counted up to ${SKIP_MAX}.`,
+  }),
   payment: t.Nullable(PaymentModel.account),
   sales,
   firstSaleAt: t.Nullable(t.Date()),

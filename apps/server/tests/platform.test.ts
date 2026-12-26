@@ -36,7 +36,7 @@ import {
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
 import { hours, pickup, place as address } from "./utils/pickup-place";
-import { openTestPayments, serveDomains } from "./utils/stores";
+import { openTestPayments, serveDomains, setPlan } from "./utils/stores";
 
 await mockUtapi();
 await mockStripe();
@@ -273,7 +273,9 @@ describe.concurrent("what stops a merchant", () => {
     ];
     expect(await listed(organizationId)).toMatchObject({
       state: "SELLING",
+      plan: "FREE",
       stores: 1,
+      products: 2,
       sales,
       firstSaleAt: paidAt,
       lastSaleAt: paidAt,
@@ -313,8 +315,14 @@ describe.concurrent("a merchant with two stores", () => {
   test("is stopped until one same store has a published price, a rate and a site", async () => {
     const opened = await merchant();
     const { organizationId } = opened;
+    await setPlan(testDb, organizationId, "MAX");
     const priced = await opened.createStore();
     const reachable = await opened.createStore();
+    expect(await listed(organizationId)).toMatchObject({
+      plan: "MAX",
+      stores: 2,
+      products: 0,
+    });
     const missing = async () => (await listed(organizationId)).missing;
     await testDb.db
       .delete(shippingRateTable)
@@ -431,7 +439,7 @@ describe.concurrent("what a merchant sells", () => {
     await testDb.db.insert(rateLimitTable).values([
       {
         key: `chat:organization:${organizationId}`,
-        count: 31,
+        count: 21,
         resetAt: new Date(Date.now() + DAY),
       },
     ]);
@@ -441,7 +449,7 @@ describe.concurrent("what a merchant sells", () => {
       platform.merchants.get(),
     ]);
 
-    expect(sheet.assistant).toEqual({ used: 31, max: 100 });
+    expect(sheet.assistant).toEqual({ used: 20, max: 20 });
     expect(sheet.members).toEqual([
       expect.objectContaining({
         name: owner.name,

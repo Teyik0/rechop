@@ -4,6 +4,7 @@ import {
   withTenant,
 } from "@rechop/server/lib/db";
 import { env } from "@rechop/server/lib/env";
+import { usedOf } from "@rechop/server/lib/rate-limit";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import { isLiveKey } from "@rechop/server/lib/stripe-key";
 import { log } from "evlog";
@@ -12,6 +13,7 @@ import type Stripe from "stripe";
 import { currentSeller } from "../legal/helpers/seller";
 import { stripeEvents } from "../orders/metrics";
 import type { Owner } from "../payments/helpers/account";
+import { PLANS } from "./constants";
 import {
   BillingUnavailable,
   PlanRequired,
@@ -29,6 +31,7 @@ import {
   followSubscription,
   readSubscription,
 } from "./helpers/subscription";
+import { countOwned } from "./helpers/usage";
 import type * as SubscriptionModel from "./model";
 
 export const subscriptionService = {
@@ -43,7 +46,15 @@ export const subscriptionService = {
         log.warn({ message: "Subscription not refreshed", error });
       }
     }
-    const row = await withTenant(organizationId, readSubscription);
+    const { row, owned } = await withTenant(
+      organizationId,
+      async (tx) => ({
+        row: await readSubscription(tx),
+        owned: await countOwned(tx),
+      }),
+      SNAPSHOT,
+    );
+    const limits = PLANS[row?.plan ?? "FREE"];
     return {
       plan: row?.plan ?? "FREE",
       status: row?.status ?? "INACTIVE",
@@ -51,6 +62,15 @@ export const subscriptionService = {
       cancelsAt: row?.cancelsAt ?? null,
       nextPlan: row?.nextPlan ?? null,
       billed: Boolean(row?.stripeSubscriptionId),
+      usage: {
+        stores: { used: owned.stores, max: limits.stores },
+        products: { used: owned.products, max: limits.products },
+        messages: await usedOf(
+          "chat:organization",
+          organizationId,
+          limits.messages,
+        ),
+      },
     };
   },
 

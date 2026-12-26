@@ -25,6 +25,7 @@ import { pricedStores, storeLists } from "../../price-lists/helpers/prices";
 import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
+import { isCatalogFull } from "../../subscriptions/helpers/usage";
 import { uploadImages, writeImages } from "../../uploads";
 import { RELINKED } from "../constants";
 import {
@@ -37,6 +38,7 @@ import {
   BundleVariantNameTaken,
   InvalidBundle,
   ProductCollectionNotFound,
+  ProductLimit,
   ProductNameTaken,
   StockNotFound,
   VariantSkuTaken,
@@ -89,6 +91,7 @@ import {
 import { pendingVariants, reservedConflict } from "./variants";
 
 const BUNDLE_FAILURES = [
+  ProductLimit,
   ProductNameTaken,
   VariantSkuTaken,
   ProductCollectionNotFound,
@@ -253,7 +256,7 @@ export async function postBundle(
     collectionIds: offered,
   } = sentComponents(vOps, new Map());
   const texts = createdTranslations(translations);
-  const [lists, components, missing, taken] = await withTenant(
+  const [lists, components, missing, taken, full] = await withTenant(
     organizationId,
     (tx) =>
       Promise.all([
@@ -267,8 +270,12 @@ export async function postBundle(
           prices: pricedIn(vOps),
         }),
         nameTaken(tx, texts),
+        isCatalogFull(tx),
       ]),
   );
+  if (full) {
+    return new ProductLimit();
+  }
   const resulting = resultingVariants([], vOps, lists);
   const [problem] = [
     ...componentProblems(variantIds, components),

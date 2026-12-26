@@ -30,6 +30,7 @@ import {
   acceptedTermsId,
   openTestPayments,
   serveShopHosts,
+  setPlan,
   shopPriceListId,
 } from "./utils/stores";
 
@@ -49,6 +50,7 @@ export const spiceWorldPaymentAccountId = await openTestPayments(
   testDb,
   testDb.shopOrganizationId,
 );
+await setPlan(testDb, testDb.shopOrganizationId, "MAX");
 export const spiceWorldPriceListId = await shopPriceListId(
   testDb,
   spiceWorldStoreId,
