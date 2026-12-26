@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -550,8 +551,8 @@ systemd-notify --ready
 sleep infinity &
 wait
 `,
-      { mode: 0o755 },
     );
+    await chmod(CONNECTOR, 0o755);
     await Promise.all(
       tunnels.map((unit) =>
         Bun.write(
@@ -565,9 +566,17 @@ wait
   }, SLOW);
 
   test(
-    "restarts the tunnel without a moment out of service, and holds the deploys meanwhile",
+    "restarts the tunnel without a moment out of service, between two deploys",
     async () => {
       const before = await processOf("rechop-tunnel");
+      const gateway = await processOf("rechop-gateway");
+      const deploying = Bun.spawn([
+        "sudo",
+        "-u",
+        "rechop-deploy",
+        "sleep",
+        "9",
+      ]);
       const over = new AbortController();
       const seen = { checks: 0, cut: 0 };
       const watch = async (): Promise<void> => {
@@ -580,7 +589,9 @@ wait
       };
       const watching = watch();
       const running = setup();
-      await Bun.sleep(1000);
+      await deploying.exited;
+      expect(await processOf("rechop-tunnel")).toBe(before);
+      await Bun.sleep(2000);
       const free =
         await $`flock --nonblock /etc/rechop/deploy.lock true`.nothrow();
       const { code, output } = await running;
@@ -593,6 +604,7 @@ wait
       expect(seen.checks).toBeGreaterThan(100);
       expect(seen.cut).toBe(0);
       expect(await processOf("rechop-tunnel")).not.toBe(before);
+      expect(await processOf("rechop-gateway")).toBe(gateway);
       expect(
         (await $`systemctl is-active rechop-tunnel-spare`.quiet().nothrow())
           .exitCode,
@@ -603,8 +615,12 @@ wait
   );
 
   test(
-    "leaves the tunnel in service as it is when cloudflared refuses the new token",
+    "leaves the tunnel in service as it is when cloudflared refuses the new token, even after a run stopped half way",
     async () => {
+      const spare = "/run/systemd/system/rechop-tunnel-spare.service";
+      await $`cp ${UNITS}/rechop-tunnel.service ${spare}`;
+      await $`systemctl daemon-reload`;
+      await $`systemctl start rechop-tunnel-spare`;
       await rm(standIn("rechop-tunnel-spare"), { recursive: true });
       const before = await processOf("rechop-tunnel");
       const { code, output } = await setup("<token>");

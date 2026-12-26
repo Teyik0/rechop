@@ -74,7 +74,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
      ssh root@<address> 'cd "$(mktemp -d)" && tar --extract && infra/setup.sh'
    ```
 
-   It waits for the deploy in progress and holds the next ones. `✓ server ready` means that the gateways answer and that the tunnel is connected. A token or a version of cloudflared that cannot connect changes nothing in the tunnel in service. To go back, send the folder of the former commit: `git archive <commit> infra`.
+   It waits until no deploy is open, since a deploy comes through the tunnel it restarts, and holds the next ones. `✓ server ready` means that the gateways answer and that the tunnel is connected. A token or a version of cloudflared that cannot connect changes nothing in the tunnel in service. The gateways restart only when they or Bun changed, which closes `api.<domain>` and the previews for about a second. To go back, send the folder of the former commit: `git archive <commit> infra`. A setup older than #141 restarts the tunnel without a second connector, so the sites are cut for up to 30 seconds, and lets a preview hold the deploys.
 
 4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. Then, for each of the environments `Production` and `Preview`:
 
@@ -86,6 +86,8 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    | `Preview` only: variable `STRIPE_PREVIEW_ACCOUNT`                     | A connected account of the test mode, once its onboarding made it active                    |
    | Application secrets                                                   | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production    |
    | Secret `BETTER_AUTH_SECRET`                                           | One value per environment: with production's, a preview could forge its sessions and tokens |
+
+   The `RESEND_API_KEY` of `Preview` can only send: one with full access also reads the emails production sent, and the links in them. A preview gets a copy of production's database: any new column that holds a token goes into `.github/neon/masking-rules.json`.
 
    Restrict `Production` to the branch `main`: its SSH key reaches production. Then delete the repository secrets of the same names: every branch can read those.
 

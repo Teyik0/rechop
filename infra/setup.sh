@@ -16,10 +16,21 @@ fi
 # so a preview that could read the file could hold it.
 install -d -m 700 /etc/rechop
 exec 9>/etc/rechop/deploy.lock
-flock --wait 900 9 || { echo "✗ a deploy has run for 15 minutes" >&2; exit 1; }
+# Takes the lock once no deploy is open. One that waits for the lock counts too: it came through the tunnel, whose
+# restart would cut it.
+between_deploys() {
+  flock --unlock 9
+  for _ in $(seq 900); do
+    if ! pgrep --uid rechop-deploy >/dev/null 2>&1 && flock --nonblock 9; then return; fi
+    sleep 1
+  done
+  echo "✗ a deploy has run for 15 minutes" >&2
+  exit 1
+}
+between_deploys
 
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl sudo unattended-upgrades unzip util-linux zstd >/dev/null
+apt-get install -y -qq ca-certificates curl procps sudo unattended-upgrades unzip util-linux zstd >/dev/null
 
 if [ "$(bun --version 2>/dev/null || true)" != "$BUN_VERSION" ] || [ ! -x /usr/local/bin/bun ]; then
   target=bun-linux-x64
@@ -117,7 +128,14 @@ done
 install -m 644 systemd/rechop-previews.service systemd/rechop-gateway.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --quiet rechop-previews rechop-gateway
-systemctl restart rechop-previews rechop-gateway
+# A restart closes the public API for a moment: only for a change.
+running=/etc/rechop/gateways.sha256
+gateways=$(cat /usr/local/bin/bun gateway.ts previews.ts systemd/rechop-{gateway,previews}.service | sha256sum)
+if [ "$(cat "$running" 2>/dev/null || true)" != "$gateways" ]; then
+  systemctl restart rechop-previews rechop-gateway
+  echo "$gateways" >"$running"
+fi
+systemctl start rechop-previews rechop-gateway
 
 answers() {
   status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 30 --retry-delay 1 --retry-max-time 30 \
@@ -136,6 +154,16 @@ if [ -n "${TUNNEL_TOKEN:-}" ]; then
   (umask 077 && printf %s "$TUNNEL_TOKEN" >"$candidate")
 fi
 spare=/run/systemd/system/rechop-tunnel-spare.service
+# Left by a run that stopped half way: started already, it would accept any token.
+if systemctl is-active --quiet rechop-tunnel-spare; then
+  if ! systemctl is-active --quiet rechop-tunnel; then
+    rm -f "$token.next"
+    echo "✗ rechop-tunnel is down and rechop-tunnel-spare carries the traffic: see journalctl --unit=rechop-tunnel" >&2
+    exit 1
+  fi
+  between_deploys
+  systemctl stop rechop-tunnel-spare
+fi
 if [ -f "$candidate" ]; then
   sed "s|$token|$candidate|; s/^Restart=.*/Restart=no/" systemd/rechop-tunnel.service >"$spare"
   systemctl daemon-reload
@@ -150,14 +178,19 @@ fi
 install -m 644 systemd/rechop-tunnel.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --quiet rechop-tunnel
+between_deploys
 if ! systemctl restart rechop-tunnel; then
   echo "✗ rechop-tunnel does not connect: until the next reboot, rechop-tunnel-spare carries the traffic" >&2
   exit 1
 fi
 if [ -f "$spare" ]; then
+  between_deploys
   systemctl stop rechop-tunnel-spare
   rm "$spare"
   systemctl daemon-reload
 fi
-systemctl is-active --quiet rechop-tunnel || echo "no tunnel yet: run this again with TUNNEL_TOKEN"
+if ! systemctl is-active --quiet rechop-tunnel; then
+  echo "no tunnel yet: run this again with TUNNEL_TOKEN"
+  exit
+fi
 echo "✓ server ready: $(bun --version), $(cloudflared --version | cut -d' ' -f3)"
