@@ -2,8 +2,10 @@ name: Release the SDK
 
 # A pull request that changes the version of packages/sdk releases it once
 # merged: npm through trusted publishing, then the tag sdk-v<version> and its
-# GitHub release. A version already on npm is never published again, so a run
-# repeated after a failure only does what is left.
+# GitHub release. Everything is built and tagged from the commit of main that
+# brought the version, whatever commit runs the workflow, and a version already
+# on npm is never published again, so a run repeated after a failure, or
+# started by hand later, only does what is left.
 on:
   push:
     branches:
@@ -16,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sdk-release
+  group: sdk-release-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -30,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      source: ${{ steps.version.outputs.source }}
       published: ${{ steps.version.outputs.published }}
       released: ${{ steps.version.outputs.released }}
     steps:
@@ -48,7 +51,13 @@ jobs:
             exit 1
           fi
           version=$(jq -r .version package.json)
+          source=$(git log --first-parent -1 --format=%H -S"\"version\": \"${version}\"" HEAD -- package.json)
+          if [ -z "$source" ]; then
+            echo "::error::No commit of main brought the version ${version}"
+            exit 1
+          fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "source=${source}" >> "$GITHUB_OUTPUT"
           if npm view "${PACKAGE}@${version}" version > /dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           else
@@ -59,6 +68,12 @@ jobs:
           else
             echo "released=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Build from the commit that brought the version
+        if: steps.version.outputs.published == 'false'
+        env:
+          SOURCE: ${{ steps.version.outputs.source }}
+        run: git checkout --detach "$SOURCE"
 
       - name: Setup Bun
         if: steps.version.outputs.published == 'false'
@@ -137,21 +152,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.pack.outputs.version }}
+          SOURCE: ${{ needs.pack.outputs.source }}
         run: |
           tag="sdk-v${VERSION}"
-          previous=$(git tag --list 'sdk-v*' --sort=-version:refname | grep -vx "$tag" | head -1 || true)
+          earlier=$( (git tag --list 'sdk-v*' | sed 's/^sdk-v//'; echo "$VERSION") | sort -V -u | grep -B1 -x -F "$VERSION" | head -1)
+          previous=""
+          if [ "$earlier" != "$VERSION" ]; then
+            previous="sdk-v${earlier}"
+          fi
           {
             echo "\`npm install ${PACKAGE}@${VERSION}\`: https://www.npmjs.com/package/${PACKAGE}/v/${VERSION}"
             echo
             echo "## Changes"
             echo
             if [ -n "$previous" ]; then
-              git log --format='- %s (%h)' --no-merges "${previous}..${GITHUB_SHA}" -- packages/sdk
+              git log --format='- %s (%h)' --no-merges "${previous}..${SOURCE}" -- packages/sdk
             else
-              git log --format='- %s (%h)' --no-merges "${GITHUB_SHA}" -- packages/sdk
+              git log --format='- %s (%h)' --no-merges "${SOURCE}" -- packages/sdk
             fi
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" \
-            --target "$GITHUB_SHA" \
+            --target "$SOURCE" \
             --title "@rechop/sdk ${VERSION}" \
             --notes-file "$RUNNER_TEMP/notes.md"
