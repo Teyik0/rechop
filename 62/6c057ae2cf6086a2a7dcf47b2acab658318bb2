@@ -1,0 +1,93 @@
+apps/dashboard/src/app/(login)/forgot-password/page.tsx
+  s_deebce1834248b::t_831ccbc2ea4e2d 7
+  s_deebce1834248b::t_d904124860f9d5 42,46
+  s_deebce1834248b::t_94397bbdc88831 27,37,40-41,43-45,47-51
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_deebce1834248b::t_831ccbc2ea4e2d 7
+  s_deebce1834248b::t_d904124860f9d5 52,58
+  s_deebce1834248b::t_6dc1c5e2580c6d 47,50-51,53-57,59-64
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_deebce1834248b::t_cfb09fd134278f 21,71,73-74,144
+  s_deebce1834248b::t_d904124860f9d5 136,143
+  s_deebce1834248b::t_83030c272c05b5 24
+apps/server/src/plugins/auth.plugin.tsx
+  s_deebce1834248b::t_789e069e9e7092 252-253,256,263,265,268-272
+  s_deebce1834248b::t_a4a8354496ad3b 254-255,257-262,264,266-267,316
+apps/dashboard/src/lib/sign-in.ts
+  s_deebce1834248b::t_46a051752c5b3e 3,64-67
+  s_deebce1834248b::t_4befcbf61ca51e 68
+apps/server/tests/utils/browser.ts
+  s_deebce1834248b::t_e81cfe532360da 66,68,73
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_deebce1834248b::t_34e1f952f65e09 7-8,19,24-27,41-43
+apps/dashboard/src/lib/agent-request.ts
+  s_deebce1834248b::t_aacfe6ace1a65c 1-35
+  s_deebce1834248b::t_d904124860f9d5 36-40
+apps/dashboard/src/app/(login)/signup/page.tsx
+  s_deebce1834248b::t_831ccbc2ea4e2d 9
+  s_deebce1834248b::t_226b7fc2c5524d 44,47-48,58,63,68-73
+  s_deebce1834248b::t_d904124860f9d5 39,81
+apps/dashboard/src/app/(login)/select-organization/page.tsx
+  s_deebce1834248b::t_94397bbdc88831 8,52,58-65,67-84
+  s_deebce1834248b::t_831ccbc2ea4e2d 12
+  s_deebce1834248b::t_d904124860f9d5 66,97,104
+apps/dashboard/src/app/(login)/two-factor/setup/page.tsx
+  s_deebce1834248b::t_cfb09fd134278f 5,7,13-14,24,26-29,33-34,43-58
+apps/dashboard/src/app/(login)/signin/components/sign-in.tsx
+  s_deebce1834248b::t_b52c177937ea25 92-94,130-138,140-142
+  s_deebce1834248b::t_d904124860f9d5 32,76,104,139
+  s_deebce1834248b::t_0ad8edc5c7ddd8 112-114
+  s_deebce1834248b::t_83030c272c05b5 10
+  s_deebce1834248b::t_6dc1c5e2580c6d 31,42,73-75,77,103
+apps/server/tests/mcp/shop.test.ts
+  s_deebce1834248b::t_7ce8104f5d0146 37
+  s_deebce1834248b::t_ab483a3b3a450f 1147,1152-1155,1160-1161
+  s_deebce1834248b::t_6e1ddcf3015036 1-9,1107-1130,1139-1144,1162-1175,1180-1187,1200,1219,1227
+  s_deebce1834248b::t_ec683e56d2627c 1131-1138,1188-1199,1201-1218,1220-1226
+  s_deebce1834248b::t_e81cfe532360da 1145-1146,1148-1151,1156-1159
+  s_deebce1834248b::t_4070c1be668b22 1176-1179
+apps/dashboard/src/app/(login)/reset-password/page.tsx
+  s_deebce1834248b::t_cfb09fd134278f 55
+  s_deebce1834248b::t_831ccbc2ea4e2d 7
+  s_deebce1834248b::t_d904124860f9d5 63,65,72,82
+  s_deebce1834248b::t_6852178d84cfa5 27,62,64,66-71,73-81,83-88
+  s_deebce1834248b::t_4873a7c7e1e717 89
+apps/dashboard/src/app/(login)/signup/verification/page.tsx
+  s_deebce1834248b::t_226b7fc2c5524d 41
+  s_deebce1834248b::t_d904124860f9d5 25,77
+  s_deebce1834248b::t_831ccbc2ea4e2d 10
+apps/dashboard/src/app/(login)/signin/email/page.tsx
+  s_deebce1834248b::t_831ccbc2ea4e2d 7
+  s_deebce1834248b::t_d904124860f9d5 21,59
+  s_deebce1834248b::t_ef2154115531eb 30,39-40
+apps/dashboard/src/components/continue-to-agent.tsx
+  s_deebce1834248b::t_87da61100c0680 1-27,36-48
+  s_deebce1834248b::t_7baad1ce3751eb 28-35
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_deebce1834248b::t_83030c272c05b5 19-23
+  s_deebce1834248b::t_cfb09fd134278f 118-153,155-166
+  s_deebce1834248b::t_d904124860f9d5 43,154
+  s_deebce1834248b::t_9aa8aa55ac960d 46-52,73,94
+  s_deebce1834248b::t_d6de868dffda6b 15-16,45,109-111,113-117,167-168
+apps/dashboard/src/app/(login)/two-factor/page.tsx
+  s_deebce1834248b::t_831ccbc2ea4e2d 6
+  s_deebce1834248b::t_d904124860f9d5 19,51
+apps/dashboard/src/app/(login)/welcome/page.tsx
+  s_deebce1834248b::t_9fb9b0f1fe3c58 9,16,27,29,32,60-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "626c057ae2cf6086a2a7dcf47b2acab658318bb2",
+  "prompts": {},
+  "sessions": {
+    "s_deebce1834248b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6425a796-523a-4e66-9108-0f5bb6ed2009",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
