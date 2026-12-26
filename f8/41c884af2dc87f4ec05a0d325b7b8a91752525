@@ -1,0 +1,32 @@
+apps/server/src/modules/carts/helpers/queries.ts
+  s_1436c42a645c13::t_fc4b90f2d9859e 337-343,345,347-348,354,356,411,489
+  s_1436c42a645c13::t_33b8bad7c278ef 45
+apps/server/tests/orders/taxes.test.ts
+  s_1436c42a645c13::t_375ab2418c146c 429,442
+  s_1436c42a645c13::t_fc4b90f2d9859e 485-486
+  s_1436c42a645c13::t_33b8bad7c278ef 456
+apps/storefront/src/app/checkout/components/checkout.tsx
+  s_1436c42a645c13::t_fc4b90f2d9859e 87
+  s_1436c42a645c13::t_b8ba01b4728240 88-89,132
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_1436c42a645c13::t_fc4b90f2d9859e 311,313,317,702,1075-1077
+  s_1436c42a645c13::t_fd6c0728383bdf 1078-1079
+AGENTS.md
+  s_1436c42a645c13::t_95d784c35faab5 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f841c884af2dc87f4ec05a0d325b7b8a91752525",
+  "prompts": {},
+  "sessions": {
+    "s_1436c42a645c13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b5313f4-8688-4463-aba4-9fa7d4e548d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
