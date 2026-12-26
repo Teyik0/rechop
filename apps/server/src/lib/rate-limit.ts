@@ -2,6 +2,7 @@ import { db } from "@rechop/server/lib/db";
 import { and, eq, gt, lte, sql } from "drizzle-orm";
 
 import { rateLimitTable } from "../../drizzle/schema";
+import { RESUMES_PER_MESSAGE } from "../modules/mcp/constants";
 import { PLANS } from "../modules/subscriptions/constants";
 
 export const LIMITS = {
@@ -13,6 +14,10 @@ export const LIMITS = {
   "address-check:platform": { max: 2000, period: "24 hours" },
   "checkout:guest": { max: 20, period: "1 hour" },
   "chat:organization": { max: PLANS.FREE.messages, period: "24 hours" },
+  "chat:resume": {
+    max: PLANS.FREE.messages * RESUMES_PER_MESSAGE,
+    period: "24 hours",
+  },
   "chat:platform": { max: 1000, period: "24 hours" },
   "withdrawal:ip": { max: 10, period: "1 hour" },
   "image-url:organization": { max: 1000, period: "1 hour" },

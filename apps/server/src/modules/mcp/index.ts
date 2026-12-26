@@ -37,14 +37,31 @@ import { t } from "../shared";
 import { PLANS } from "../subscriptions/constants";
 import { planOf } from "../subscriptions/helpers/plan";
 import type * as SubscriptionModel from "../subscriptions/model";
-import { MAX_CHAT_BYTES, MAX_CHAT_TURNS } from "./constants";
-import { ChatHoldsBuyers, ChatLimitReached, ChatTooLong } from "./errors";
+import {
+  MAX_CHAT_BYTES,
+  MAX_CHAT_TURNS,
+  RESUMES_PER_MESSAGE,
+} from "./constants";
+import {
+  ChatHoldsBuyers,
+  ChatLimitReached,
+  ChatPhotosRefused,
+  ChatTooLong,
+} from "./errors";
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,
   shopMcpInstructions,
 } from "./instructions";
 import * as McpModel from "./model";
+import {
+  base64Size,
+  MAX_PHOTOS_CHARS,
+  photoLabels,
+  photosOf,
+  takingPhotos,
+  withPhotos,
+} from "./photos";
 import { createMcpServer } from "./server";
 import type { Audience } from "./tools";
 import { isScopeSatisfied, portable, routeTools } from "./tools";
@@ -79,11 +96,13 @@ export const chatAgent = (api: AnyElysia) => {
   return ({
     apiKey,
     organizationId,
+    photos,
     threadId,
     user,
   }: {
     apiKey: string;
     organizationId: string;
+    photos: File[];
     threadId: string;
     user: User;
   }) => ({
@@ -98,19 +117,18 @@ export const chatAgent = (api: AnyElysia) => {
     systemPrompts: [CHAT_INSTRUCTIONS],
     agentLoopStrategy: maxIterations(MAX_CHAT_TURNS),
     threadId,
+    middleware: [photoLabels],
     tools: [
       ...tools.map((tool) =>
         toolDefinition({
           name: tool.name,
-          description: tool.description,
-          inputSchema: tool.inputSchema,
+          ...takingPhotos(tool, photos),
           needsApproval: tool.scope === "mcp:write",
         }).server(async (input) => {
-          const response = await tool.call(input, {
-            agent: { id: threadId, via: "chat" },
-            organizationId,
-            user,
-          });
+          const response = await tool.call(
+            withPhotos(input, photos) as typeof input,
+            { agent: { id: threadId, via: "chat" }, organizationId, user },
+          );
           const text = await response.text();
           if (!response.ok) {
             throw new Error(text);
@@ -150,17 +168,24 @@ const MORE_MESSAGES = {
   MAX: "",
 } satisfies Record<SubscriptionModel.plan, string>;
 
-const limitChat = async (organizationId: string) => {
+const limitChat = async (organizationId: string, resumes: boolean) => {
   const plan = await withTenant(organizationId, planOf);
-  const team = await overLimit(
-    "chat:organization",
-    organizationId,
-    1,
-    PLANS[plan].messages,
-  );
+  const { messages } = PLANS[plan];
+  const team = await (resumes
+    ? overLimit(
+        "chat:resume",
+        organizationId,
+        1,
+        messages * RESUMES_PER_MESSAGE,
+      )
+    : overLimit("chat:organization", organizationId, 1, messages));
   if (team) {
     return new ChatLimitReached(
-      `Your team has sent its ${team.max} assistant messages for today.${MORE_MESSAGES[plan]}`,
+      `${
+        resumes
+          ? `The assistant has carried out ${team.max} approvals and filled forms for your team today, its limit.`
+          : `Your team has sent its ${team.max} assistant messages for today.`
+      }${MORE_MESSAGES[plan]}`,
       team.resetAt,
     );
   }
@@ -383,7 +408,8 @@ export const aiRouter = (api: AnyElysia) => {
         ),
       },
       async ({ body, organizationId, user, problem }) => {
-        if (Buffer.byteLength(JSON.stringify(body)) > MAX_CHAT_BYTES) {
+        const bytes = Buffer.byteLength(JSON.stringify(body));
+        if (bytes > MAX_CHAT_BYTES + MAX_PHOTOS_CHARS) {
           return new ChatTooLong();
         }
         let run: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
@@ -395,6 +421,13 @@ export const aiRouter = (api: AnyElysia) => {
             detail: String(error),
           });
         }
+        const photos = photosOf(run.messages);
+        if (photos instanceof ChatPhotosRefused) {
+          return photos;
+        }
+        if (bytes - base64Size(photos) > MAX_CHAT_BYTES) {
+          return new ChatTooLong();
+        }
         if (holdsBuyers(run.messages)) {
           return new ChatHoldsBuyers();
         }
@@ -404,13 +437,17 @@ export const aiRouter = (api: AnyElysia) => {
             detail: "AI_API_KEY is not configured",
           });
         }
-        const limited = await limitChat(organizationId);
+        const limited = await limitChat(
+          organizationId,
+          Boolean(run.resume?.length) && run.messages.at(-1)?.role !== "user",
+        );
         if (limited) {
           return limited;
         }
         const options = agent({
           apiKey: env.AI_API_KEY,
           organizationId,
+          photos,
           threadId: run.threadId,
           user,
         });

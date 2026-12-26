@@ -5,7 +5,11 @@ import { delegatedUsers } from "@rechop/server/plugins/auth.plugin";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 
-import { BUYER_DATA, PATTERN_ONLY_ECMASCRIPT_COMPILES } from "./constants";
+import {
+  ANY_TEXT,
+  BUYER_DATA,
+  PATTERN_ONLY_ECMASCRIPT_COMPILES,
+} from "./constants";
 
 export type Audience = "admin" | "shop";
 export type Scope = "mcp:read" | "mcp:write" | "shop:read" | "shop:write";
@@ -118,6 +122,9 @@ const returnsBuyer = (route: Route) => {
   return holdsBuyer([response, ...schemas.map((schema) => schema.response)]);
 };
 
+export const wholePattern = (pattern: string) =>
+  `${pattern.startsWith("^") ? "" : ANY_TEXT}${pattern}${pattern.endsWith("$") ? "" : ANY_TEXT}`;
+
 export const portable = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value.map(portable);
@@ -140,11 +147,16 @@ export const portable = (value: unknown): unknown => {
       .filter(([key, child]) => !(key.startsWith("~") || needsFile(child)))
       .filter(([key]) => key !== "nullable" || !Array.isArray(branches))
       .filter(([key]) => !(unportable && key === "pattern"))
-      .map(([key, child]) => [key, portable(child)]),
+      .map(([key, child]) => [
+        key,
+        key === "pattern" && typeof child === "string"
+          ? wholePattern(child)
+          : portable(child),
+      ]),
   );
 };
 
-const validatedByRoute = (
+export const validatedByRoute = (
   schema: Arguments,
 ): StandardSchemaWithJSON<Arguments> => ({
   "~standard": {
@@ -229,6 +241,40 @@ const locationsOf = (route: Route, inputs: ReturnType<typeof inputsOf>) => {
   return locations;
 };
 
+const filesIn = (value: unknown, path = ""): (readonly [string, File])[] => {
+  if (value instanceof File) {
+    return [[path, value]];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => filesIn(item, `${path}[${index}]`));
+  }
+  return typeof value === "object" && value !== null
+    ? Object.entries(value).flatMap(([key, child]) =>
+        filesIn(child, path ? `${path}.${key}` : key),
+      )
+    : [];
+};
+
+const formOf = (body: Arguments, files: ReturnType<typeof filesIn>) => {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(body)) {
+    if (value !== undefined && !(value instanceof File)) {
+      form.append(
+        name,
+        typeof value === "string"
+          ? value
+          : JSON.stringify(value, (_, child: unknown) =>
+              child instanceof File ? undefined : child,
+            ),
+      );
+    }
+  }
+  for (const [path, file] of files) {
+    form.append(path, file);
+  }
+  return form;
+};
+
 const requestOf = (
   route: Route,
   locations: Map<string, Input>,
@@ -251,17 +297,22 @@ const requestOf = (
       .filter(([name, key]) => key === "headers" && input[name] !== undefined)
       .map(([name]) => [name.replaceAll("_", "-"), String(input[name])]),
   );
-  const body = fields.filter(([, key]) => key === "body");
-  if (body.length > 0) {
+  const body = Object.fromEntries([
+    ...fields
+      .filter(([, key]) => key === "body")
+      .map(([name]) => [name, input[name]] as const),
+    ...Object.entries(input).filter(([, value]) => value instanceof File),
+  ]);
+  const files = filesIn(body);
+  const hasBody = Object.keys(body).length > 0;
+  if (hasBody && files.length === 0) {
     headers.set("content-type", "application/json");
   }
   return new Request(url.href, {
     method: route.method,
     headers,
-    ...(body.length > 0 && {
-      body: JSON.stringify(
-        Object.fromEntries(body.map(([name]) => [name, input[name]])),
-      ),
+    ...(hasBody && {
+      body: files.length > 0 ? formOf(body, files) : JSON.stringify(body),
     }),
   });
 };

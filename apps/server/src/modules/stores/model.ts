@@ -189,7 +189,7 @@ const SOLD_LOCATIONS =
   "The locations whose stock the store sells, by priority. An order leaves from the first one that holds all of it. Otherwise checkout aims for few split lines, then few locations: step by step, it takes the locations the order already uses, then the one that fits the most whole lines when they are placed one after the other, priority deciding a tie. Another choice could sometimes fit more, so it does not guarantee the fewest. A line is split when no location still holds it whole once the other lines are served.";
 
 export const caption = t.String({
-  pattern: String.raw`.*\S.*`,
+  pattern: "\\S",
   maxLength: MAX_CAPTION,
   description:
     "What the photo shows, in this language, for those who do not see it.",

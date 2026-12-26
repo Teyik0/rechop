@@ -8,6 +8,7 @@ import { Elysia } from "elysia";
 import { shopCategory } from "../categories/helpers/queries";
 import * as CategoryModel from "../categories/model";
 import { categoryService } from "../categories/service";
+import { readFormNull } from "../form-body";
 import { resolveCategory } from "../locales/resolve";
 import * as LocationModel from "../locations/model";
 import { locationService } from "../locations/service";
@@ -104,6 +105,7 @@ const adminRouter = new Elysia({
       member: true,
       params: StoreModel.storeParams,
       body: StoreModel.patchBody,
+      transform: readFormNull("contactEmail"),
       imageCleanup: true,
       headers: versionHeaders,
       response: { 200: StoreModel.storeResult },

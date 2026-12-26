@@ -49,8 +49,8 @@ import {
 } from "lucide-react";
 
 import { authClient } from "../lib/api";
+import { chatStorage } from "../lib/chat-storage";
 import { isPlatformAdmin } from "../lib/platform";
-import { chatStorage } from "./chat";
 import type { Organization } from "./organization-switcher";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { useTheme } from "./theme";
@@ -224,7 +224,7 @@ export function AppSidebar({
                   <DropdownMenuItem
                     onClick={async () => {
                       await authClient.signOut();
-                      chatStorage.removeItem(user.id);
+                      await chatStorage.removeItem(user.id);
                       await navigate({ to: "/signin" });
                     }}
                   >

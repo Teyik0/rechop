@@ -5,12 +5,15 @@ import {
   localized,
   MAX_LOCALES,
 } from "@rechop/server/modules/locales/model";
+import { PHOTO_REF } from "@rechop/server/modules/mcp/constants";
+import { photoRef } from "@rechop/server/modules/mcp/model";
 import { currency } from "@rechop/server/modules/price-lists/model";
 import { imageLink, t } from "@rechop/server/modules/shared";
 import { MAX_GALLERY_PHOTOS } from "@rechop/server/modules/stores/constants";
 import * as StoreModel from "@rechop/server/modules/stores/model";
 import type { UnwrapSchema } from "elysia";
 
+import type { PhotoOf } from "../../../../../lib/chat-photos";
 import { handleOf } from "../../../../../lib/handle";
 import type { PriceList } from "../../../../../lib/prices";
 import type { PhotoDraft } from "./gallery-draft";
@@ -51,7 +54,7 @@ const savedForm = t.ObjectClosed({
   ),
   addPhotos: t.Array(
     t.ObjectClosed({
-      url: imageLink,
+      url: t.Union([imageLink, photoRef]),
       caption: t.Optional(localized(StoreModel.caption)),
     }),
     { maxItems: MAX_GALLERY_PHOTOS },
@@ -76,7 +79,7 @@ export const storeFormTool = {
     prompt: "Fill the store form: ",
   },
   description:
-    'Fill the store form open in the dashboard: it is already on its store, so send only the fields to change, never a storeId, and read no store first. On a saved store it also holds the photos of its gallery: a request about "photo 3" is about this form. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency and newLocation exist only on a new store; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. Send prices only when the user speaks of prices: a new store otherwise shares those of the first store in its currency, if any. { shareWith: storeId } is the same prices as another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } only when the user asks for a copy or for prices of its own, starting from that store\'s, or, with the store\'s own id, stops sharing and keeps its prices; {} starts without any price, for a new store. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. addLocations, removeLocations, locations and newLocation say whose stock it sells, sent only when the user says where its stock is, with ids from list_locations. To also sell from a location, send addLocations: it goes last, and the others stay as the form holds them, even not saved yet; removeLocations takes one away the same way. Send locations, the whole list by priority, only when the user names every location to sell from or gives their order: it replaces what the form holds. A saved store keeps at least one. newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. adding one with newLocation alone unticks the others: send addLocations too to also sell their stock. Sending newLocation again renames it, and null removes it. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. On a saved store, the form also holds its gallery, the photos its website can show, numbered from 1 as in the result: photos: [{ photo: 3, caption: { fr: "La terrasse" }, moveTo: 1 }] writes the caption of photo 3 and moves it first; send only the languages to write, and null to remove one. addPhotos: [{ url, caption }] adds photos at the end from public https addresses, removePhotos takes some away, once the others have moved. The numbers of the user are those on the screen: use them as they are, without reading the store first. Every number is the one shown before this call. You cannot see the photos: write what the user says they show, translated into every language of the store, and never guess; ask when they did not say. The result shows what the form now holds, its photos numbered again in their new order: when that order is the one asked for, the work is done.',
+    'Fill the store form open in the dashboard: it is already on its store, so send only the fields to change, never a storeId, and read no store first. On a saved store it also holds the photos of its gallery: a request about "photo 3" is about this form. It does not save: the user reviews and saves it, so never call create_store or update_store for what this form holds. handle, currency and newLocation exist only on a new store; the handle follows the name unless given, and can never be changed once saved. locales is the whole list of languages the store serves, each one live (list_languages), and defaultLocale one of them. Send prices only when the user speaks of prices: a new store otherwise shares those of the first store in its currency, if any. { shareWith: storeId } is the same prices as another store in the same currency, a price set in one being then set in both; { copyFrom: storeId } only when the user asks for a copy or for prices of its own, starting from that store\'s, or, with the store\'s own id, stops sharing and keeps its prices; {} starts without any price, for a new store. Store ids come from list_stores. assortment: ALL sells every product it prices, SELECTED only the ones added to it later on Products. addLocations, removeLocations, locations and newLocation say whose stock it sells, sent only when the user says where its stock is, with ids from list_locations. To also sell from a location, send addLocations: it goes last, and the others stay as the form holds them, even not saved yet; removeLocations takes one away the same way. Send locations, the whole list by priority, only when the user names every location to sell from or gives their order: it replaces what the form holds. A saved store keeps at least one. newLocation is the name of a location that does not exist yet, created with the store when the user saves, so never call create_location for it. adding one with newLocation alone unticks the others: send addLocations too to also sell their stock. Sending newLocation again renames it, and null removes it. Shipping rates are not in this form: they are set on Settings > Shipping once the store exists. On a saved store, the form also holds its gallery, the photos its website can show, numbered from 1 as in the result: photos: [{ photo: 3, caption: { fr: "La terrasse" }, moveTo: 1 }] writes the caption of photo 3 and moves it first; send only the languages to write, and null to remove one. addPhotos: [{ url, caption }] adds photos at the end, each from a public https address or by the label of a photo the user attached in this conversation, such as url: "photo:1", which you see and caption yourself; removePhotos takes some away, once the others have moved. The numbers of the user are those on the screen: use them as they are, without reading the store first. Every number is the one shown before this call. You cannot see the photos already there: write what the user says they show, translated into every language of the store, and never guess; ask when they did not say. The result shows what the form now holds, its photos numbered again in their new order: when that order is the one asked for, the work is done.',
 };
 
 export const storeFormSchema = (saved: boolean) =>
@@ -133,6 +136,7 @@ function hungPhotos(
   }: Pick<Partial<StoreForm>, "addPhotos" | "photos" | "removePhotos">,
   current: PhotoDraft[],
   languages: languageCode[],
+  photoOf: PhotoOf,
 ) {
   const unspoken = [...photos, ...addPhotos]
     .flatMap(({ caption = {} }) => localeEntries(caption))
@@ -182,11 +186,14 @@ function hungPhotos(
       ...draft,
       caption: captions.get(draft.key) ?? draft.caption,
     })),
-    ...addPhotos.map(({ url, caption = {} }) => ({
-      key: crypto.randomUUID(),
-      url,
-      caption,
-    })),
+    ...addPhotos
+      .map(({ url, caption = {} }) => ({
+        ...(PHOTO_REF.test(url)
+          ? photoOf(url)
+          : { key: crypto.randomUUID(), url }),
+        caption,
+      }))
+      .filter(({ key }) => !kept.some((draft) => draft.key === key)),
   ];
 }
 
@@ -206,12 +213,14 @@ export function filledStore(
     lists,
     live,
     locations: known,
+    photoOf,
     store,
   }: {
     languages: languageCode[];
     lists: PriceList[];
     live: languageCode[];
     locations: string[];
+    photoOf: PhotoOf;
     store?: SavedStore;
   },
 ): Partial<StoreFields> {
@@ -265,6 +274,7 @@ export function filledStore(
         { addPhotos, photos, removePhotos },
         current.gallery,
         languages,
+        photoOf,
       ),
     }),
     ...(prices && { prices: chosenPrices(prices, sold, lists, store) }),

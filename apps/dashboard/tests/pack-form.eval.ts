@@ -104,7 +104,8 @@ const packForm = () => {
     return { filled: Object.keys(fields), form: packRecap(variants) };
   });
 };
-const ask = (question: string) => asker(api, member, [packForm()])(question);
+const ask = (question: string, photos: File[] = []) =>
+  asker(api, member, [packForm()])(question, [], photos);
 
 type Option = PackForm["variants"][number]["slots"][number]["options"][number];
 const targetOf = (option: Option) => {
@@ -223,3 +224,26 @@ describe.concurrent(
     );
   },
 );
+
+test("puts an attached photo in the form", async () => {
+  const photo = Bun.file(
+    `${import.meta.dir}/../../server/tests/public/garlic.webp`,
+  ) as unknown as File;
+  const runs = await Promise.all(
+    Array.from({ length: trials }, () =>
+      ask(
+        'Fill the pack form: "spice duo" with this photo and a short description, one variant named "small box" at 9.90 € holding one jar of dill and one jar of smoked paprika.',
+        [photo],
+      ),
+    ),
+  );
+  for (const { approvals, calls } of runs) {
+    expect(approvals).toEqual([]);
+    expectCalls(calls, { expected: [packFormTool.name], maxCalls: 8 });
+    expect(
+      calls
+        .filter(({ name }) => name === packFormTool.name)
+        .flatMap(({ args }) => args.addPhotos ?? []),
+    ).toEqual(["photo:1"]);
+  }
+}, 180_000);
