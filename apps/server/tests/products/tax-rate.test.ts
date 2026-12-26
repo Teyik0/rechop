@@ -105,6 +105,14 @@ describe.concurrent("VAT rate of a product", () => {
     const menu = await pack();
     const split = await patch(menu, { taxRate: null });
     expect(split.data).toMatchObject({ taxRate: null, version: 2 });
+    const withPhoto = await patch(await pack(), {
+      taxRate: null,
+      images: { create: [{ position: 0, file: file(cumin) }] },
+    });
+    expect(withPhoto.data).toMatchObject({
+      taxRate: null,
+      images: [{ position: 0 }],
+    });
 
     const refused = await patch(await single(), { taxRate: null });
     expect(refused.status).toBe(422);

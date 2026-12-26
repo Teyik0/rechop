@@ -459,7 +459,7 @@ function Progress({ order }: { order: Order }) {
 
 function Rate({ taxRate }: { taxRate: number | null }) {
   return taxRate ? (
-    <span className="text-muted-foreground block text-xs">
+    <span className="text-muted-foreground block text-xs whitespace-nowrap">
       VAT {formatRate(taxRate)}
     </span>
   ) : null;
@@ -509,7 +509,9 @@ function PackContents({
                 </span>
               ) : null}
             </td>
-            <td className="px-2 text-right">× {child.quantity}</td>
+            <td className="px-2 text-right whitespace-nowrap">
+              × {child.quantity}
+            </td>
             <td className="px-2 text-right">
               {child.unitPrice ? formatPrice(child.unitPrice, currency) : "—"}
             </td>
