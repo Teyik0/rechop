@@ -2,7 +2,7 @@
 
 A complete shop website for a store on [Rechop](https://rechop.app): catalog, product pages (packs included), cart, checkout with delivery or pickup, payment on Stripe, thank-you page, legal pages and the withdrawal form that French law requires. TanStack Start, React 19, Tailwind CSS 4, hosted on Cloudflare Workers by default.
 
-It talks to the public API of Rechop only (`https://api.rechop.app`, described at `/openapi/public`), through `openapi-fetch` and the types in `src/lib/rechop.d.ts`. There is no key and no secret: the store id is public.
+It talks to the public API of Rechop only (`https://api.rechop.app`, described at `/openapi/public`), through `openapi-fetch` and the types in `src/lib/rechop.d.ts`. There is no key and no secret: the store id is public. The routes a site uses are under `/stores/{storeId}/`: `profile`, `products`, `products/slug/{slug}`, `categories`, `locations` (shops and their hours), `gallery` (photos of the store), `legal`, `cart/quote`, `checkout`, `checkout/return` and `withdrawals`; most take `?locale=`. `src/lib/rechop.d.ts` lists them all with their answers.
 
 ```sh
 bun install
@@ -70,10 +70,10 @@ Add the MCP server `https://dashboard.rechop.app/mcp`:
 Then call `list_stores` and write the id of their store in `.env.local`:
 
 ```sh
-echo "VITE_RECHOP_STORE_ID=<store id>" > .env.local
+printf "VITE_RECHOP_STORE_ID=<store id>\n" > .env.local
 ```
 
-Restart `bun run dev`: the site now shows their store, empty for now.
+`.env.local` overrides `.env`; add `VITE_RECHOP_API_URL` there only to reach another Rechop API than `https://api.rechop.app`. Restart `bun run dev`: the header now shows the name of their store, and its products once they exist.
 
 ### 3. Fill the store
 
@@ -95,7 +95,7 @@ You may read them (`get_seller`, `list_legal_texts`, `get_payment_account`) and 
 
 ### 5. Test it locally
 
-With `bun run dev` (or `bun run build && bun run preview`), place an order on `localhost`: a checkout from `http://localhost` needs no domain proof. It goes to Stripe, then comes back to `/thanks`. Payments are real once the account is live: refund the test order on the merchant's Stripe Dashboard. Then declare a withdrawal for it on `/withdrawal` with the order number and the email.
+With `bun run dev` (or `bun run build && bun run preview`), place an order on `localhost`: a checkout from `http://localhost` needs no domain proof. It goes to Stripe, then comes back to `/thanks`. When Stripe's page says it is in test mode, pay with the card 4242 4242 4242 4242, any future date and any CVC; otherwise the payment is real: refund it on the merchant's Stripe Dashboard. An order left on Stripe's page without paying expires by itself, and the next checkout from the same browser replaces it: nothing to clean up. Then declare a withdrawal for it on `/withdrawal` with the name, the order number and the email of the order.
 
 ### 6. Put the site online
 
