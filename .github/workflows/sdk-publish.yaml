@@ -1,64 +1,96 @@
-name: Publish the SDK
+name: Release the SDK
 
+# A pull request that changes the version of packages/sdk releases it once
+# merged: npm through trusted publishing, then the tag sdk-v<version> and its
+# GitHub release. A version already on npm is never published again, so a run
+# repeated after a failure only does what is left.
 on:
   push:
-    tags:
-      - "sdk-v*"
+    branches:
+      - main
+    paths:
+      - packages/sdk/package.json
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: sdk-release
+  cancel-in-progress: false
+
 env:
   BUN_VERSION: 1.5.0
   NPM_VERSION: 11.21.3
+  PACKAGE: "@rechop/sdk"
 
 jobs:
   pack:
     name: Check and pack @rechop/sdk
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      published: ${{ steps.version.outputs.published }}
+      released: ${{ steps.version.outputs.released }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      - name: The tag names the version of the package, on main
+      - name: What is left to release
+        id: version
         working-directory: packages/sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(jq -r .version package.json)
-          if [ "${GITHUB_REF_NAME}" != "sdk-v${version}" ]; then
-            echo "::error::The tag ${GITHUB_REF_NAME} does not match packages/sdk/package.json (${version})"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::The SDK is released from main only"
             exit 1
           fi
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::${GITHUB_REF_NAME} is not a commit of main"
-            exit 1
+          version=$(jq -r .version package.json)
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if npm view "${PACKAGE}@${version}" version > /dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+          if gh release view "sdk-v${version}" > /dev/null 2>&1; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup Bun
+        if: steps.version.outputs.published == 'false'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install dependencies
+        if: steps.version.outputs.published == 'false'
         run: bun install --frozen-lockfile
 
       - name: The committed contract is the one the server gives
+        if: steps.version.outputs.published == 'false'
         working-directory: packages/sdk
         run: |
           bun run contract "$RUNNER_TEMP/contract.gen.ts"
           diff -q "$RUNNER_TEMP/contract.gen.ts" src/contract.gen.ts
 
       - name: Test
+        if: steps.version.outputs.published == 'false'
         working-directory: packages/sdk
         run: bun test
 
       - name: Build, pack, and compile a site on the packed SDK alone
+        if: steps.version.outputs.published == 'false'
         working-directory: packages/sdk
         env:
           CONSUMER_DIR: ${{ runner.temp }}/consumer
         run: bun run pack:try
 
       - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.published == 'false'
         with:
           name: sdk
           path: ${{ runner.temp }}/consumer/rechop-sdk-*.tgz
@@ -67,6 +99,7 @@ jobs:
   publish:
     name: Publish @rechop/sdk to npm
     needs: pack
+    if: needs.pack.outputs.published == 'false'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -84,3 +117,41 @@ jobs:
 
       - name: Publish with provenance
         run: npx --yes "npm@${NPM_VERSION}" publish ./rechop-sdk-*.tgz --access public --provenance
+
+  release:
+    name: Tag and release sdk-v${{ needs.pack.outputs.version }}
+    needs: [pack, publish]
+    if: >-
+      always() && needs.pack.result == 'success'
+      && needs.pack.outputs.released == 'false'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          tag="sdk-v${VERSION}"
+          previous=$(git tag --list 'sdk-v*' --sort=-version:refname | grep -vx "$tag" | head -1 || true)
+          {
+            echo "\`npm install ${PACKAGE}@${VERSION}\`: https://www.npmjs.com/package/${PACKAGE}/v/${VERSION}"
+            echo
+            echo "## Changes"
+            echo
+            if [ -n "$previous" ]; then
+              git log --format='- %s (%h)' --no-merges "${previous}..${GITHUB_SHA}" -- packages/sdk
+            else
+              git log --format='- %s (%h)' --no-merges "${GITHUB_SHA}" -- packages/sdk
+            fi
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" \
+            --target "$GITHUB_SHA" \
+            --title "@rechop/sdk ${VERSION}" \
+            --notes-file "$RUNNER_TEMP/notes.md"
