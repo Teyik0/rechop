@@ -1,0 +1,115 @@
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_5ef12e09f3bd77::t_3b2f9824a235ef 21,50,126,137,205,226,313-315,318,326-329
+apps/server/src/modules/orders/model.ts
+  s_5ef12e09f3bd77::t_2b4cb5055a7538 365-370
+  s_5ef12e09f3bd77::t_39072008d225bf 499-502
+.github/neon/masking-rules.json
+  s_5ef12e09f3bd77::t_39072008d225bf 85-88
+  s_5ef12e09f3bd77::t_2155dd3050ee90 84
+apps/server/src/modules/payments/helpers/events.ts
+  s_5ef12e09f3bd77::t_39072008d225bf 72
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_5ef12e09f3bd77::t_7e8c62f2c08cee 241-245
+  s_5ef12e09f3bd77::t_bf8378fe297804 55-87,129-132
+  s_5ef12e09f3bd77::t_33615d4482073a 46,127-128,133-134,136
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_5ef12e09f3bd77::t_aa4c791a4a810a 33,35-41,71-75,309-314,316,332-341,352,362,373-393,680,687
+apps/server/drizzle/20261226153920_kitchen_alert/migration.sql
+  s_5ef12e09f3bd77::t_d4fa8b704011dc 1-4
+  s_5ef12e09f3bd77::t_39072008d225bf 5-28
+apps/dashboard/src/app/(dashboard)/orders/components/use-new-orders.ts
+  s_5ef12e09f3bd77::t_aa4c791a4a810a 13-15,17,44,46-48,50,54,60-65,74,86-98,102
+  s_5ef12e09f3bd77::t_401194efdb7237 1-12,16,18-43,45,49,51-53,55-59,66-73,75-85,99-101,103
+lint/derived-data-writers.grit
+  s_5ef12e09f3bd77::t_39072008d225bf 66-67,69
+packages/emails/src/new-order.tsx
+  s_5ef12e09f3bd77::t_21c3dbfa146337 1-66,71-148
+  s_5ef12e09f3bd77::t_7e8c62f2c08cee 67-70
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_5ef12e09f3bd77::t_21c3dbfa146337 1,6,230-286
+AGENTS.md
+  s_5ef12e09f3bd77::t_a47fd657b8e1c2 23
+apps/server/src/modules/orders/helpers/unsent.ts
+  s_5ef12e09f3bd77::t_7e8c62f2c08cee 87
+  s_5ef12e09f3bd77::t_39072008d225bf 9,22,62-86,88-94,131-132,135,144-147,149-158,180-182,202-216
+  s_5ef12e09f3bd77::t_ba650372af4891 136
+apps/server/src/modules/orders/helpers/notify.ts
+  s_5ef12e09f3bd77::t_7e8c62f2c08cee 225-230
+  s_5ef12e09f3bd77::t_c881be09c04f23 176,180,185-193
+  s_5ef12e09f3bd77::t_21c3dbfa146337 1,10-11,21,24,32,159-175,177-179,181-184,194-224,232-233
+  s_5ef12e09f3bd77::t_016724913d6e3c 231,234
+apps/server/src/modules/orders/service.ts
+  s_5ef12e09f3bd77::t_aca61e8d201c1c 1205-1206,1208-1209
+  s_5ef12e09f3bd77::t_2b4cb5055a7538 1235-1238
+  s_5ef12e09f3bd77::t_39072008d225bf 105,142,146-147,787,792,836,954,956-971,973,977-978,982,988-994,1489-1493,1499-1502
+  s_5ef12e09f3bd77::t_26b54bb9801a8f 1204
+apps/dashboard/src/app/(dashboard)/orders/components/sound.ts
+  s_5ef12e09f3bd77::t_401194efdb7237 1-69
+apps/dashboard/src/app/(dashboard)/orders/components/parcels-list.tsx
+  s_5ef12e09f3bd77::t_aa4c791a4a810a 9,19,21,26,33,40,47,52,57
+apps/dashboard/src/app/(dashboard)/orders/components/use-awake.ts
+  s_5ef12e09f3bd77::t_aa4c791a4a810a 1-7,9-13,21,23-32
+  s_5ef12e09f3bd77::t_0e5c50cd8412e9 8,14-20,22
+  s_5ef12e09f3bd77::t_adf68b664be620 33-37
+apps/server/tests/orders/kitchen-alert.test.ts
+  s_5ef12e09f3bd77::t_e542ad5af2c1f3 177-179
+  s_5ef12e09f3bd77::t_4222f42b9d2906 1-8,14-34,36-75,86-89,91-176,180-210,212-267,269-276,280-295,306,309-310,312,314-318,326-341,343-352,357-377,381-383
+  s_5ef12e09f3bd77::t_0bb55777cab80b 35,76-85,211,268,342,353-356
+  s_5ef12e09f3bd77::t_e72e7869a8831f 296-305,307-308,311,313,319-325
+  s_5ef12e09f3bd77::t_7e8c62f2c08cee 9-13,90,277-279,378-380
+apps/server/src/modules/orders/helpers/move.ts
+  s_5ef12e09f3bd77::t_39072008d225bf 154-157,173-186
+apps/server/drizzle/schema.ts
+  s_5ef12e09f3bd77::t_d4fa8b704011dc 1042-1043,1071-1074,1634,1668-1670
+apps/server/src/modules/stores/model.ts
+  s_5ef12e09f3bd77::t_21c3dbfa146337 54
+apps/server/src/modules/mcp/instructions.ts
+  s_5ef12e09f3bd77::t_c9005564a7a5da 10,18,22,31
+apps/server/src/modules/locations/helpers/pools.ts
+  s_5ef12e09f3bd77::t_21c3dbfa146337 41
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_5ef12e09f3bd77::t_3b2f9824a235ef 532-552
+apps/server/drizzle/20261226153920_kitchen_alert/snapshot.json
+  s_5ef12e09f3bd77::t_d4fa8b704011dc 1-197
+apps/server/src/modules/locations/model.ts
+  s_5ef12e09f3bd77::t_21c3dbfa146337 5,171-175,188,235
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_5ef12e09f3bd77::t_33615d4482073a 83-89,124-125
+  s_5ef12e09f3bd77::t_3dc38ffa769885 126
+apps/server/src/modules/locations/service.ts
+  s_5ef12e09f3bd77::t_21c3dbfa146337 8,104,138-145
+apps/server/src/modules/locations/index.ts
+  s_5ef12e09f3bd77::t_2b4cb5055a7538 31,79
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-chat-form.ts
+  s_5ef12e09f3bd77::t_3b2f9824a235ef 33,71,83
+  s_5ef12e09f3bd77::t_33615d4482073a 75-79,123-124
+apps/dashboard/tests/location-form.eval.ts
+  s_5ef12e09f3bd77::t_3b2f9824a235ef 234-246
+  s_5ef12e09f3bd77::t_2b4cb5055a7538 66
+apps/dashboard/src/app/(dashboard)/orders/components/use-order-pages.ts
+  s_5ef12e09f3bd77::t_401194efdb7237 1-34
+apps/server/src/modules/orders/helpers/queries.ts
+  s_5ef12e09f3bd77::t_39072008d225bf 27,87,89,158
+apps/server/tests/utils/helper.ts
+  s_5ef12e09f3bd77::t_2b4cb5055a7538 1404
+apps/server/src/modules/orders/helpers/shipping.ts
+  s_5ef12e09f3bd77::t_2b4cb5055a7538 119-122
+apps/server/src/modules/orders/index.ts
+  s_5ef12e09f3bd77::t_2b4cb5055a7538 78,191,223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "527627b4b74fbe23517d805e04b30e5227e88ac2",
+  "prompts": {},
+  "sessions": {
+    "s_5ef12e09f3bd77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7780cd29-17e7-4595-9e73-bb479e2904de",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
