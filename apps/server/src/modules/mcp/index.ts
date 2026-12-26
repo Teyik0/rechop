@@ -4,7 +4,7 @@ import { db, storeShop, withTenant } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
 import { storeOfShopMcp } from "@rechop/server/lib/hosts";
 import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
-import { overLimit } from "@rechop/server/lib/rate-limit";
+import { countUse, overLimit, usedOf } from "@rechop/server/lib/rate-limit";
 import { MCP_SCOPES, SHOP_SCOPES } from "@rechop/server/lib/scopes";
 import {
   auth,
@@ -62,6 +62,7 @@ import {
   takingPhotos,
   withPhotos,
 } from "./photos";
+import { questionsOf } from "./questions";
 import { createMcpServer } from "./server";
 import type { Audience } from "./tools";
 import { isScopeSatisfied, portable, routeTools } from "./tools";
@@ -168,7 +169,17 @@ const MORE_MESSAGES = {
   MAX: "",
 } satisfies Record<SubscriptionModel.plan, string>;
 
-const limitChat = async (organizationId: string, resumes: boolean) => {
+type ChatRun = Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
+
+const limitChat = async (
+  organizationId: string,
+  { messages: sent, resume }: Pick<ChatRun, "messages" | "resume">,
+) => {
+  const asked = `${organizationId}:${questionsOf(sent)}`;
+  const resumes =
+    Boolean(resume?.length) &&
+    sent.at(-1)?.role !== "user" &&
+    (await usedOf("chat:asked", asked)).used > 0;
   const plan = await withTenant(organizationId, planOf);
   const { messages } = PLANS[plan];
   const team = await (resumes
@@ -188,6 +199,9 @@ const limitChat = async (organizationId: string, resumes: boolean) => {
       }${MORE_MESSAGES[plan]}`,
       team.resetAt,
     );
+  }
+  if (!resumes) {
+    await countUse("chat:asked", asked);
   }
   const everyone = await overLimit("chat:platform");
   return (
@@ -412,7 +426,7 @@ export const aiRouter = (api: AnyElysia) => {
         if (bytes > MAX_CHAT_BYTES + MAX_PHOTOS_CHARS) {
           return new ChatTooLong();
         }
-        let run: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
+        let run: ChatRun;
         try {
           run = await chatParamsFromRequestBody(body);
         } catch (error) {
@@ -437,10 +451,7 @@ export const aiRouter = (api: AnyElysia) => {
             detail: "AI_API_KEY is not configured",
           });
         }
-        const limited = await limitChat(
-          organizationId,
-          Boolean(run.resume?.length) && run.messages.at(-1)?.role !== "user",
-        );
+        const limited = await limitChat(organizationId, run);
         if (limited) {
           return limited;
         }

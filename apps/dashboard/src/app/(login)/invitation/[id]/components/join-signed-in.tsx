@@ -5,7 +5,7 @@ import { Spinner } from "@rechop/ui/components/spinner";
 import { useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../../../components/auth-heading";
-import { authClient } from "../../../../../lib/api";
+import { signOut } from "../../../../../lib/sign-out";
 import { join } from "./join";
 
 export function JoinWithAccount({
@@ -57,7 +57,7 @@ export function SwitchAccount({
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
-            const { error: failure } = await authClient.signOut();
+            const failure = await signOut();
             if (failure) {
               setError(failure.message ?? "Couldn’t sign out. Try again.");
               return;

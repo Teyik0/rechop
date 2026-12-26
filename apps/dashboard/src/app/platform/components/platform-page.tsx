@@ -4,8 +4,8 @@ import { ArrowLeftIcon, LogOutIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Logo } from "../../../components/logo";
-import { authClient } from "../../../lib/api";
 import { useHasDashboard } from "../../../lib/platform";
+import { signOut } from "../../../lib/sign-out";
 
 const SECTIONS = [
   { label: "Merchants", to: "/platform" },
@@ -85,7 +85,7 @@ function LogOut() {
     <Button
       aria-label="Log Out"
       onClick={async () => {
-        await authClient.signOut();
+        await signOut();
         await navigate({ to: "/signin" });
       }}
       variant="outline"

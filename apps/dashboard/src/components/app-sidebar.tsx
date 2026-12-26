@@ -48,9 +48,9 @@ import {
   WarehouseIcon,
 } from "lucide-react";
 
-import { authClient } from "../lib/api";
-import { chatStorage } from "../lib/chat-storage";
+import type { authClient } from "../lib/api";
 import { isPlatformAdmin } from "../lib/platform";
+import { signOut } from "../lib/sign-out";
 import type { Organization } from "./organization-switcher";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { useTheme } from "./theme";
@@ -223,8 +223,7 @@ export function AppSidebar({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={async () => {
-                      await authClient.signOut();
-                      await chatStorage.removeItem(user.id);
+                      await signOut();
                       await navigate({ to: "/signin" });
                     }}
                   >

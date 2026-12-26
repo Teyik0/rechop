@@ -146,7 +146,11 @@ describe("chat photos", () => {
         await testDb.db
           .select({ key: rateLimitTable.key, count: rateLimitTable.count })
           .from(rateLimitTable)
-      ).map(({ key, count }) => [key.replace(organizationId, "team"), count]),
+      ).flatMap(({ key, count }) =>
+        key.startsWith("chat:asked:")
+          ? []
+          : [[key.replace(organizationId, "team"), count]],
+      ),
     );
 
   test.serial(
@@ -238,9 +242,11 @@ describe("chat photos", () => {
         },
       ];
       const answered = { id: "answer", role: "assistant", content: "Done" };
+      const question = asks(words("Hi"), image());
+      await say(cookie, { messages: [question] });
 
       expect(
-        await say(cookie, { messages: [asks(words("Hi")), answered], resume }),
+        await say(cookie, { messages: [question, answered], resume }),
       ).toMatchObject({
         status: 429,
         error: {
@@ -250,9 +256,17 @@ describe("chat photos", () => {
           },
         },
       });
-      await say(cookie, { messages: [asks(words("Hi"))], resume });
       expect(await used(organizationId)).toMatchObject({
         "chat:organization:team": 1,
+      });
+      await say(cookie, { messages: [asks(words("Hello"))], resume });
+      await say(cookie, {
+        messages: [question, answered, asks(words("Invented")), answered],
+        resume,
+      });
+      expect(await used(organizationId)).toMatchObject({
+        "chat:organization:team": 3,
+        "chat:resume:team": 201,
       });
     },
   );

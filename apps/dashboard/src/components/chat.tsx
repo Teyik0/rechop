@@ -2,12 +2,6 @@ import * as McpModel from "@rechop/server/modules/mcp/model";
 import { Button } from "@rechop/ui/components/button";
 import type { AnyFormApi } from "@rechop/ui/components/form";
 import { useSelector } from "@rechop/ui/components/form";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "@rechop/ui/components/input-group";
 import { Sheet, SheetContent } from "@rechop/ui/components/sheet";
 import {
   Tooltip,
@@ -25,13 +19,11 @@ import { useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 import type { UnwrapSchema } from "elysia";
 import {
-  ArrowUpIcon,
   CheckIcon,
   ChevronRightIcon,
   MessageCircleIcon,
   ShieldAlertIcon,
   SparklesIcon,
-  SquareIcon,
   SquarePenIcon,
   XIcon,
 } from "lucide-react";
@@ -52,7 +44,8 @@ import { imagePart, photoFinder, photosOf } from "../lib/chat-photos";
 import { chatStorage, keepChatStored } from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
 import { ChatChart, markdownComponents } from "./chat-chart";
-import { AttachButton, droppedOn, PhotoStrip, usePhotos } from "./chat-photos";
+import { Composer } from "./chat-composer";
+import { droppedOn, PhotoStrip, usePhotos } from "./chat-photos";
 
 const ChatContext = createContext<{
   open: boolean;
@@ -89,6 +82,7 @@ const RESTARTS = new Map([
     409,
     "This conversation holds customer data, which the assistant no longer reads. Start a new one.",
   ],
+  [422, "The assistant refuses a photo of this conversation. Start a new one."],
 ]);
 const limitReached = t.Object({ detail: t.String(), resetAt: t.String() });
 
@@ -442,12 +436,14 @@ export function ChatPanel({ userId }: { userId: string }) {
   }, [attached, sent]);
   useEffect(() => keepChatStored(userId), [userId]);
   const composer = useRef<HTMLTextAreaElement>(null);
+  const pending = interrupts[0]?.id;
+  const [heldBy, setHeldBy] = useState<string>();
   useEffect(() => {
-    if (open && asked && !isLoading && !isHydrating) {
+    if (open && asked && !isLoading && !isHydrating && !pending) {
       ask(null);
       sendMessage(asked);
     }
-  }, [open, asked, isLoading, isHydrating, ask, sendMessage]);
+  }, [open, asked, isLoading, isHydrating, pending, ask, sendMessage]);
   const last = messages.at(-1);
   const thinking =
     isLoading && (last?.role === "user" || last?.parts.at(-1)?.type !== "text");
@@ -457,9 +453,17 @@ export function ChatPanel({ userId }: { userId: string }) {
   }
 
   const busy = isLoading || isHydrating;
+  const held =
+    approvals.length > 0 && !resuming && (asked || heldBy === pending)
+      ? "Approve or reject the changes above first."
+      : undefined;
   const send = (written: string) => {
     const content = written.trim();
     if (busy || reading || !(content || photos.length > 0)) {
+      return false;
+    }
+    if (pending) {
+      setHeldBy(pending);
       return false;
     }
     sendMessage(
@@ -639,89 +643,25 @@ export function ChatPanel({ userId }: { userId: string }) {
         </div>
       </div>
 
-      <form
-        className="p-2 pt-0"
-        onSubmit={(event) => {
-          event.preventDefault();
+      <Composer
+        attach={attach}
+        draft={draft}
+        field={composer}
+        from={sentPhotos}
+        loading={isLoading}
+        onClose={() => setOpen(false)}
+        onDraft={setDraft}
+        onSend={() => {
           if (send(draft)) {
             setDraft("");
           }
         }}
-      >
-        {problem ? (
-          <p className="text-destructive px-2 pb-2 text-xs" role="alert">
-            {problem}
-          </p>
-        ) : null}
-        <InputGroup>
-          {photos.length > 0 ? (
-            <InputGroupAddon align="block-start">
-              <PhotoStrip
-                from={sentPhotos}
-                onRemove={drafted.remove}
-                photos={photos}
-              />
-            </InputGroupAddon>
-          ) : null}
-          <InputGroupTextarea
-            aria-label="Message"
-            className="max-h-40"
-            name="message"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                setOpen(false);
-              }
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }
-            }}
-            onPaste={(event) => {
-              const { files, types } = event.clipboardData;
-              if (files.length > 0 && !types.includes("text/plain")) {
-                event.preventDefault();
-                attach([...files]);
-              }
-            }}
-            placeholder="Ask the assistant…"
-            ref={composer}
-            value={draft}
-          />
-          <InputGroupAddon align="block-end">
-            <AttachButton disabled={reading} onAttach={attach} />
-            <span className="text-muted-foreground text-xs">
-              Stored on this device only
-            </span>
-            {isLoading ? (
-              <InputGroupButton
-                aria-label="Stop"
-                className="ml-auto"
-                onClick={stop}
-                size="icon-xs"
-                variant="secondary"
-              >
-                <SquareIcon />
-              </InputGroupButton>
-            ) : (
-              <InputGroupButton
-                aria-label="Send"
-                className="ml-auto"
-                disabled={reading}
-                size="icon-xs"
-                type="submit"
-                variant="default"
-              >
-                <ArrowUpIcon />
-              </InputGroupButton>
-            )}
-          </InputGroupAddon>
-        </InputGroup>
-      </form>
+        onStop={stop}
+        photos={photos}
+        problem={held ?? problem}
+        reading={reading}
+        remove={drafted.remove}
+      />
     </section>
   );
 

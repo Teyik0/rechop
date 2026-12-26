@@ -176,25 +176,28 @@ function hungPhotos(
     removePhotos.map((number) => photoAt(current, number).key),
   );
   const kept = next.filter(({ key }) => !removed.has(key));
-  if (kept.length + addPhotos.length > MAX_GALLERY_PHOTOS) {
+  const gallery = new Map(
+    kept.map((draft) => [
+      draft.key,
+      { ...draft, caption: captions.get(draft.key) ?? draft.caption },
+    ]),
+  );
+  for (const { url, caption } of addPhotos) {
+    const added = PHOTO_REF.test(url)
+      ? photoOf(url)
+      : { key: crypto.randomUUID(), url };
+    const known = gallery.get(added.key);
+    gallery.set(added.key, {
+      ...(known ?? added),
+      caption: caption ?? known?.caption ?? {},
+    });
+  }
+  if (gallery.size > MAX_GALLERY_PHOTOS) {
     throw new Error(
       `A gallery holds at most ${MAX_GALLERY_PHOTOS} photos: remove some first.`,
     );
   }
-  return [
-    ...kept.map((draft) => ({
-      ...draft,
-      caption: captions.get(draft.key) ?? draft.caption,
-    })),
-    ...addPhotos
-      .map(({ url, caption = {} }) => ({
-        ...(PHOTO_REF.test(url)
-          ? photoOf(url)
-          : { key: crypto.randomUUID(), url }),
-        caption,
-      }))
-      .filter(({ key }) => !kept.some((draft) => draft.key === key)),
-  ];
+  return [...gallery.values()];
 }
 
 export const shownStore = ({ gallery, ...values }: StoreFields) => ({
