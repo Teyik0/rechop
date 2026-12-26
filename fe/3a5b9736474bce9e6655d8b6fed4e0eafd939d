@@ -1,0 +1,30 @@
+infra/deploy.ts
+  s_e835eb0f337e79::t_20c609d2068958 12,93
+infra/server.test.ts
+  s_e835eb0f337e79::t_d0bd29fefdcfba 3,555,569,572-577,579,592-594,607,618,620-623
+  s_e835eb0f337e79::t_d4ff2a6d867ae6 578
+infra/setup.sh
+  s_e835eb0f337e79::t_20c609d2068958 19-30,33,131-138,157-166,181,187,192-195
+.github/neon/masking-rules.json
+  s_e835eb0f337e79::t_d0bd29fefdcfba 129,131-133,139-143
+  s_e835eb0f337e79::t_fcaf2f996d5613 130
+infra/README.md
+  s_e835eb0f337e79::t_d0bd29fefdcfba 77,90
+  s_e835eb0f337e79::t_4283fb815e5f4c 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe3a5b9736474bce9e6655d8b6fed4e0eafd939d",
+  "prompts": {},
+  "sessions": {
+    "s_e835eb0f337e79": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5291dda7-ffc1-4ca8-afde-47a6d30800d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
