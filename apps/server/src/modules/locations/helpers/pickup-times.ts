@@ -93,12 +93,16 @@ export function pickupTimes(place: Collected, now: Date) {
 
 export function keptPickup(
   place: Collected,
-  chosen: { at: Date; readyMinutes: number },
+  chosen: { at: Date; orderedAt: Date; readyMinutes: number },
   now: Date,
 ) {
   const at = chosen.at.getTime();
-  const since = new Date(now.getTime() - STEP_MS);
-  for (const readyMinutes of [chosen.readyMinutes, place.readyMinutes]) {
+  const delays =
+    at < now.getTime() ? [] : [chosen.readyMinutes, place.readyMinutes];
+  for (const readyMinutes of delays) {
+    const long = readyMinutes * MINUTE_MS >= DAY_MS;
+    const counted = long ? chosen.orderedAt : now;
+    const since = new Date(counted.getTime() - STEP_MS);
     for (const time of quarters({ ...place, readyMinutes }, since, KEPT)) {
       if (time.getTime() === at) {
         return chosen.at;

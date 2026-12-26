@@ -402,6 +402,30 @@ describe("The time of an order once it is paid", () => {
   );
 
   test.serial(
+    "stays the one chosen when a delay of a day is paid half an hour later",
+    async () => {
+      const day = addDays(openDay, 1);
+      const { paidAt } = await orderFor(
+        "12:00",
+        { pickup: ready(1440) },
+        { day },
+      );
+      const { pickupAt } = await paidAt(wall(openDay, "12:30"));
+      expect(pickupAt).toBe(iso(day, "12:00"));
+    },
+  );
+
+  test.serial("moves once it is past, even by a few minutes", async () => {
+    const { paidAt } = await orderFor(
+      "12:30",
+      { pickup: ready(5) },
+      { ordered: "12:20" },
+    );
+    const { pickupAt } = await paidAt(wall(openDay, "12:36"));
+    expect(pickupAt).toBe(iso(openDay, "12:45"));
+  });
+
+  test.serial(
     "stays the one chosen when a delay of a day becomes shorter",
     async () => {
       const day = addDays(openDay, 1);

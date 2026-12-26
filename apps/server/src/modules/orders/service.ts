@@ -880,6 +880,7 @@ export const orderService = {
           discountCodeId: orderTable.discountCodeId,
           pickup: orderTable.pickup,
           pickupAt: orderTable.pickupAt,
+          orderedAt: orderTable.createdAt,
         })
         .from(orderTable)
         .where(
@@ -892,17 +893,19 @@ export const orderService = {
       if (!order) {
         return;
       }
-      const { buyerEmail, customerId, pickup, pickupAt, ...cart } = order;
+      const { buyerEmail, customerId, orderedAt, pickup, pickupAt, ...cart } =
+        order;
+      const collectedAt =
+        pickup && pickupAt
+          ? await pickupKept(tx, pickup, { at: pickupAt, orderedAt })
+          : undefined;
       await tx
         .update(orderTable)
         .set({
           status: "PAID",
           stripePaymentIntentId,
           paidAt: now,
-          pickupAt:
-            pickup && pickupAt
-              ? await pickupKept(tx, pickup, pickupAt)
-              : undefined,
+          pickupAt: collectedAt,
           customerId: customerId ?? (await openGuest(tx, buyerEmail)),
         })
         .where(eq(orderTable.id, id));

@@ -121,13 +121,13 @@ export async function pickupRefusal(
 export async function pickupKept(
   tx: Pick<Tx, "select">,
   { locationId, readyMinutes }: OrderModel.orderPickup,
-  at: Date,
+  { at, orderedAt }: { at: Date; orderedAt: Date },
 ) {
   const place = await readPlace(tx, locationId);
   return place
     ? keptPickup(
         { ...place, readyMinutes: place.pickup?.readyMinutes ?? readyMinutes },
-        { at, readyMinutes },
+        { at, orderedAt, readyMinutes },
         new Date(),
       )
     : at;
