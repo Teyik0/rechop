@@ -43,6 +43,14 @@
     "packages/emails": {
       "ignoreDependencies": ["css-tree"]
     },
+    "packages/sdk": {
+      "entry": [
+        "src/{index,react}.ts",
+        "contract/{compatible,extract,routes}.ts",
+        "tests/**/*.test.ts"
+      ],
+      "project": ["src/**/*.ts", "contract/*.ts", "tests/**/*.ts", "*.ts"]
+    },
     "packages/*": {}
   }
 }

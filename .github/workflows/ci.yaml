@@ -158,6 +158,66 @@ jobs:
         # 60 s still catches a hung test, and Postgres reports a deadlock within a second.
         run: bun run test --shard=${{ matrix.shard }}/3 --parallel=2 --timeout=60000
 
+  sdk:
+    name: SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock', '**/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: The committed contract is the one the server gives
+        working-directory: packages/sdk
+        run: |
+          bun run contract "$RUNNER_TEMP/contract.gen.ts"
+          if ! diff -q "$RUNNER_TEMP/contract.gen.ts" src/contract.gen.ts; then
+            echo "::error file=packages/sdk/src/contract.gen.ts::The public routes changed: run 'bun run --cwd packages/sdk contract' and commit src/contract.gen.ts"
+            diff "$RUNNER_TEMP/contract.gen.ts" src/contract.gen.ts | head -40
+            exit 1
+          fi
+
+      - name: Sites on the SDK of main keep working
+        working-directory: packages/sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx public-api-break; then
+            echo "Labelled public-api-break: the compatibility check is skipped"
+          elif git show "origin/${{ github.base_ref }}:packages/sdk/src/contract.gen.ts" > "$RUNNER_TEMP/base.gen.ts" 2>/dev/null; then
+            bun run compatible "$RUNNER_TEMP/base.gen.ts" src/contract.gen.ts
+          else
+            echo "origin/${{ github.base_ref }} has no SDK contract yet"
+          fi
+
+      - name: Test
+        working-directory: packages/sdk
+        run: bun test
+
+      - name: Build, pack, and compile a site on the packed SDK alone
+        working-directory: packages/sdk
+        run: bun run pack:try
+
   build:
     name: Build (${{ matrix.app }})
     runs-on: ubuntu-latest

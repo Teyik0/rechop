@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <title>Boutique sans framework</title>
+  </head>
+  <body>
+    <main>
+      <h1>Boutique sans framework</h1>
+      <section id="products"></section>
+      <p id="added" role="status"></p>
+      <pre id="lines"></pre>
+      <p>Total <span id="total"></span></p>
+      <form id="buyer">
+        <label><input id="home" name="method" type="radio"> Livraison</label>
+        <label><input id="pickup" name="method" type="radio"> Retrait</label>
+        <select aria-label="Heure de retrait" id="times"></select>
+        <label>Nom <input name="name" required></label>
+        <label>E-mail <input name="email" required type="email"></label>
+        <label>Adresse <input name="line1"></label>
+        <label>Code postal <input name="postalCode"></label>
+        <label>Ville <input name="city"></label>
+        <label
+          ><input id="accepted" type="checkbox"> J’accepte les conditions
+          générales de vente</label
+        >
+        <details>
+          <summary>Lire les conditions générales de vente</summary>
+          <pre id="terms"></pre>
+        </details>
+        <p id="alert" role="alert"></p>
+        <button id="pay" type="submit">Payer</button>
+      </form>
+      <pre id="state"></pre>
+      <p id="thanks"></p>
+    </main>
+    <script src="/shop.js" type="module"></script>
+  </body>
+</html>

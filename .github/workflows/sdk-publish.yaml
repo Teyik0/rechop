@@ -1,0 +1,86 @@
+name: Publish the SDK
+
+on:
+  push:
+    tags:
+      - "sdk-v*"
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: 1.5.0
+  NPM_VERSION: 11.21.3
+
+jobs:
+  pack:
+    name: Check and pack @rechop/sdk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: The tag names the version of the package, on main
+        working-directory: packages/sdk
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "${GITHUB_REF_NAME}" != "sdk-v${version}" ]; then
+            echo "::error::The tag ${GITHUB_REF_NAME} does not match packages/sdk/package.json (${version})"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::${GITHUB_REF_NAME} is not a commit of main"
+            exit 1
+          fi
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: The committed contract is the one the server gives
+        working-directory: packages/sdk
+        run: |
+          bun run contract "$RUNNER_TEMP/contract.gen.ts"
+          diff -q "$RUNNER_TEMP/contract.gen.ts" src/contract.gen.ts
+
+      - name: Test
+        working-directory: packages/sdk
+        run: bun test
+
+      - name: Build, pack, and compile a site on the packed SDK alone
+        working-directory: packages/sdk
+        env:
+          CONSUMER_DIR: ${{ runner.temp }}/consumer
+        run: bun run pack:try
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk
+          path: ${{ runner.temp }}/consumer/rechop-sdk-*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish @rechop/sdk to npm
+    needs: pack
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Publish with provenance
+        run: npx --yes "npm@${NPM_VERSION}" publish ./rechop-sdk-*.tgz --access public --provenance
