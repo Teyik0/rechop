@@ -1,0 +1,106 @@
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_2b32adc34f69f9::t_3f8a651cf78c86 70-71
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 820-834,878,945
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_2b32adc34f69f9::t_3f8a651cf78c86 31-32,588
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 457-471,503
+apps/dashboard/src/lib/chat-photos.ts
+  s_2b32adc34f69f9::t_0bf2d8b85e8a97 86
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 1-85,87-94
+apps/server/tests/mcp/tools.eval.ts
+  s_2b32adc34f69f9::t_8b3b065d0d77f4 4,29,367,370-372,374-395,452,457,461-463,465,479-483
+  s_2b32adc34f69f9::t_90f18d8d9014dc 19,129,150,157
+  s_2b32adc34f69f9::t_b3fa59a3d195fc 373
+  s_2b32adc34f69f9::t_b450998e17304f 484-485
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 277,283
+  s_2b32adc34f69f9::t_3f8a651cf78c86 52
+apps/server/src/modules/mcp/tools.ts
+  s_2b32adc34f69f9::t_9aa9bf22c9f7c0 232-265,290,294-296,302-303
+  s_2b32adc34f69f9::t_bde7f994e3fa44 147
+  s_2b32adc34f69f9::t_a9dc87486ce0af 288-289,291-293
+apps/server/src/modules/mcp/index.ts
+  s_2b32adc34f69f9::t_ac767b8c61bd31 46-50,411-412,424-430,440-443,450,458
+  s_2b32adc34f69f9::t_bde7f994e3fa44 61,125
+  s_2b32adc34f69f9::t_9aa9bf22c9f7c0 40-45,57-60,62-64,99,105,128-131,171,173-181,184-188
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-chat-form.ts
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 8-9,16,57,82,139,216,223,277
+  s_2b32adc34f69f9::t_3f8a651cf78c86 189-196
+apps/server/tests/utils/chat.ts
+  s_2b32adc34f69f9::t_7656ad99739b29 5,56-69,76-80,86,94-97
+apps/server/tests/mcp/chat-photos.test.ts
+  s_2b32adc34f69f9::t_b420c2ec04d41c 13,43
+  s_2b32adc34f69f9::t_ca4bca901207d5 69-71,107,166,169
+  s_2b32adc34f69f9::t_d34f697e7a353c 187-376
+  s_2b32adc34f69f9::t_0a83b159054085 1-12,14-42,44-68,72-106,108-165,167-168,170-186
+apps/server/src/modules/form-body.ts
+  s_2b32adc34f69f9::t_4c054bb5a3b2fc 1-12
+apps/server/src/modules/mcp/constants.ts
+  s_2b32adc34f69f9::t_9aa9bf22c9f7c0 5-16
+apps/dashboard/src/lib/photos.ts
+  s_2b32adc34f69f9::t_b7746c1f2c286c 4,26
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 3,6-25,27,32-35,37,42-43
+  s_2b32adc34f69f9::t_0bf2d8b85e8a97 44-52
+  s_2b32adc34f69f9::t_f973e6fbc5e579 5,53
+apps/server/src/modules/mcp/model.ts
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 5-17
+apps/server/src/modules/stores/index.ts
+  s_2b32adc34f69f9::t_d34f697e7a353c 11
+  s_2b32adc34f69f9::t_4c054bb5a3b2fc 108
+apps/dashboard/src/app/(dashboard)/products/components/chat-form.ts
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 1,48
+  s_2b32adc34f69f9::t_0bf2d8b85e8a97 61
+apps/server/tests/mcp/chat.test.ts
+  s_2b32adc34f69f9::t_7656ad99739b29 145,165
+apps/dashboard/src/components/app-sidebar.tsx
+  s_2b32adc34f69f9::t_ea39c25254d0b4 52
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 227
+apps/server/tests/mcp/tool-schemas.test.ts
+  s_2b32adc34f69f9::t_7656ad99739b29 24
+apps/server/src/modules/mcp/instructions.ts
+  s_2b32adc34f69f9::t_9aa9bf22c9f7c0 6,41-43,45-46,60,67,73,81
+  s_2b32adc34f69f9::t_2c5f7edf96478e 66
+  s_2b32adc34f69f9::t_bde7f994e3fa44 44
+apps/dashboard/src/app/(dashboard)/products/components/product-images.tsx
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 29,166,173,180-183
+apps/dashboard/src/app/(dashboard)/products/components/pack-chat-form.ts
+  s_2b32adc34f69f9::t_0bf2d8b85e8a97 40
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 2,27
+apps/dashboard/src/lib/chat-storage.ts
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 1-32,38-50
+  s_2b32adc34f69f9::t_3f8a651cf78c86 33-37
+apps/server/src/modules/mcp/errors.ts
+  s_2b32adc34f69f9::t_9aa9bf22c9f7c0 3-8,17-21
+  s_2b32adc34f69f9::t_54d84743f19697 22-23
+apps/dashboard/src/components/chat-photos.tsx
+  s_2b32adc34f69f9::t_0bf2d8b85e8a97 42-47,71-92
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 1-41,48-70,93-174
+apps/server/src/modules/mcp/photos.ts
+  s_2b32adc34f69f9::t_bde7f994e3fa44 3,12,74-111
+  s_2b32adc34f69f9::t_9aa9bf22c9f7c0 1-2,4-11,13-73,112-144
+  s_2b32adc34f69f9::t_2d7c1c17c945a8 145-146
+apps/dashboard/src/components/chat.tsx
+  s_2b32adc34f69f9::t_c1a20ddbf326ab 20,38,50-52,66,76,160,176,224,231,253-256,289,350-352,380-388,403,436-443,446,450,459-463,465-476,480-482,484,512,522,525,528-531,646-647,651-655,657-665,684-690,696,714,725
+  s_2b32adc34f69f9::t_0bf2d8b85e8a97 55,483
+apps/server/src/modules/products/index.ts
+  s_2b32adc34f69f9::t_d34f697e7a353c 8
+  s_2b32adc34f69f9::t_4c054bb5a3b2fc 91,193
+apps/server/src/lib/rate-limit.ts
+  s_2b32adc34f69f9::t_9aa9bf22c9f7c0 5,17-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d587f5d24f7e2e0876d0c395b6271e94e7eb6393",
+  "prompts": {},
+  "sessions": {
+    "s_2b32adc34f69f9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97d2d9e7-a6fd-43c0-8be0-15cae9a88e93",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
