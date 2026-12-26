@@ -59,8 +59,13 @@ export function CategoryOrderDialog({
 
 function SortableCategories({ categories }: { categories: ListedCategory[] }) {
   const { refresh } = useRouter();
+  const [loaded, setLoaded] = useState(categories);
   const [listed, setListed] = useState(categories);
   const [saving, setSaving] = useState(false);
+  if (categories !== loaded) {
+    setLoaded(categories);
+    setListed(categories);
+  }
 
   const move = async (from: number, to: number) => {
     const moved = listed[from];
@@ -69,23 +74,15 @@ function SortableCategories({ categories }: { categories: ListedCategory[] }) {
     }
     setListed(arrayMove(listed, from, to));
     setSaving(true);
-    const { data, error } = await api
+    const { error } = await api
       .categories({ id: moved.id })
       .patch({ position: to }, { headers: { "x-version": moved.version } });
-    setSaving(false);
     if (error) {
       setListed(listed);
       toastProblem(error.value);
-      return;
     }
-    setListed(
-      arrayMove(listed, from, to).map((category) =>
-        category.id === moved.id
-          ? { ...category, version: data.version }
-          : category,
-      ),
-    );
     await refresh();
+    setSaving(false);
   };
 
   return (
