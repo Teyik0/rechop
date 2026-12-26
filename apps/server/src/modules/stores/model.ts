@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { RELAY_COUNTRY } from "../carriers/constants";
 import {
   localeCode,
   localized,
@@ -100,14 +101,44 @@ export const maxDays = t.Integer({
     "How long delivery takes at most, in calendar days from the order to the customer's door. Customers read it before they pay and in their confirmation email, and it binds the merchant.",
 });
 
-export const shippingRate = t.ObjectClosed({ country, amount, maxDays });
+export const homeRate = t.ObjectClosed({ country, amount, maxDays });
+export type homeRate = UnwrapSchema<typeof homeRate>;
+
+export const shippingRate = t.ObjectClosed({
+  country,
+  amount,
+  maxDays,
+  relayAmount: t.Nullable(amount, {
+    description:
+      "What an order costs to ship to a relay point of this country, Mondial Relay or Chronopost alike; null when the store has no price for it. Customers see the choice only while the merchant's Boxtal account is connected too.",
+  }),
+});
 export type shippingRate = UnwrapSchema<typeof shippingRate>;
 
-const shipping = t.Array(shippingRate, {
+export const newRate = t.Refine(
+  t.ObjectClosed({
+    country,
+    amount,
+    maxDays,
+    relayAmount: t.Optional(
+      t.Nullable(amount, {
+        description:
+          "The price to a relay point, for FR only: null for none, omitted to keep the current one.",
+      }),
+    ),
+  }),
+  ({ country: to, relayAmount }) =>
+    typeof relayAmount !== "number" || to === RELAY_COUNTRY,
+  () => "Relay points exist in France only: send relayAmount for FR alone.",
+);
+export type newRate = UnwrapSchema<typeof newRate>;
+
+const SHIPS_TO = {
   maxItems: COUNTRIES.length,
   description:
     "The countries the store ships to, each with its flat rate per order, whatever the number of parcels, and its longest delivery time. Empty: the store ships nowhere, so it sells only to customers who collect their order.",
-});
+};
+const shipping = t.Array(shippingRate, SHIPS_TO);
 
 const repeatedCountry = (countries: country[]) => {
   const twice = repeated(countries);
@@ -115,21 +146,21 @@ const repeatedCountry = (countries: country[]) => {
 };
 
 const shippingRates = t.Refine(
-  shipping,
+  t.Array(newRate, SHIPS_TO),
   (rates) => !repeatedCountry(rates.map((rate) => rate.country)),
   (rates) => repeatedCountry(rates.map((rate) => rate.country)),
 );
 
 export interface shippingEdits {
-  create?: shippingRate[];
+  create?: newRate[];
   delete?: country[];
-  update?: shippingRate[];
+  update?: newRate[];
 }
 
 const rateEdits = t.Operations(
   {
-    create: t.OptionalArray(shippingRate, COUNTRIES.length),
-    update: t.OptionalArray(shippingRate, COUNTRIES.length),
+    create: t.OptionalArray(newRate, COUNTRIES.length),
+    update: t.OptionalArray(newRate, COUNTRIES.length),
     delete: t.OptionalArray(country, COUNTRIES.length),
   },
   (sent) => {
@@ -174,7 +205,7 @@ export const hostResult = t.ObjectClosed({
   contactEmail,
   currency,
   locales,
-  shipping,
+  shipping: t.Array(homeRate, SHIPS_TO),
   freeShippingFrom: t.Nullable(
     t.Integer({
       minimum: 0,

@@ -104,6 +104,28 @@ const regions = perLocale(
   (locale) => new Intl.DisplayNames([locale], { type: "region" }),
 );
 
+const metres = perLocale(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 0,
+      style: "unit",
+      unit: "meter",
+    }),
+);
+const kilometres = perLocale(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+      style: "unit",
+      unit: "kilometer",
+    }),
+);
+
+export const formatDistance = (distance: number) =>
+  distance < 1000
+    ? metres().format(Math.round(distance / 10) * 10)
+    : kilometres().format(distance / 1000);
+
 export const countryName = (code: string) => regions().of(code) ?? code;
 
 const weekday = perLocale(

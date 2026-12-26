@@ -1,5 +1,6 @@
 import "./utils/storefront";
 import "./utils/address-validation";
+import "./utils/boxtal";
 import "./utils/places";
 import "./utils/auth-services";
 import { afterAll, expect } from "bun:test";

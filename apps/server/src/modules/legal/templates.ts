@@ -293,7 +293,7 @@ La boutique fonctionne avec le logiciel Rechop, qui traite ces données pour le 
 
 Votre compte (nom, email, moyens de connexion) et votre panier, pour vous reconnaître et préparer votre commande.
 
-Vos commandes (nom, email, adresse de livraison, produits, montants, version des conditions acceptée), pour les livrer, vous en informer, rembourser et répondre des garanties. Ces usages sont nécessaires au contrat de vente.
+Vos commandes (nom, email, adresse de livraison, produits, montants, version des conditions acceptée et, pour une livraison en point relais, le nom et le numéro de mobile de la personne qui retire le colis), pour les livrer, vous en informer, rembourser et répondre des garanties. Ces usages sont nécessaires au contrat de vente.
 
 Votre déclaration de rétractation (nom, email, numéro de commande, articles), pour y donner suite et en garder la preuve. C’est une obligation légale du vendeur.
 
@@ -305,7 +305,7 @@ Le paiement se fait sur la page de Stripe : ni le vendeur ni Rechop ne voient le
 
 ## 3. Combien de temps
 
-Une commande payée, avec votre nom, votre email et votre adresse, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
+Une commande payée, avec votre nom, votre email, votre adresse ou celle du point relais et la personne qui y retire le colis, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
 
 Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte.
 
@@ -322,6 +322,8 @@ Les prestataires qui font fonctionner la boutique : Hetzner (serveur dans l’Un
 Stripe, pour le paiement. Stripe est aussi responsable de ses propres traitements.
 
 Google, pour proposer et vérifier votre adresse de livraison pendant que vous la saisissez, et pour vous connecter si vous choisissez cette option. L’adresse saisie lui est transmise par notre serveur, sans votre nom ni votre email.
+
+Boxtal, si vous cherchez un point relais, pour trouver ceux qui sont proches de l’adresse que vous indiquez. Cette adresse lui est transmise par notre serveur, sans votre nom, votre email ni votre numéro de mobile.
 
 Certaines de ces sociétés sont américaines. Ces transferts s’appuient sur la décision d’adéquation entre l’Union européenne et les États-Unis ou sur les clauses contractuelles types de la Commission européenne.
 
@@ -347,7 +349,7 @@ The shop runs on the Rechop software, which processes these data on behalf of th
 
 Your account (name, email, means of signing in) and your cart, to recognise you and prepare your order.
 
-Your orders (name, email, shipping address, products, amounts, version of the terms accepted), to deliver them, keep you informed, refund you and honour the guarantees. These uses are necessary for the contract of sale.
+Your orders (name, email, shipping address, products, amounts, version of the terms accepted and, for delivery to a relay point, the name and mobile number of the person who collects the parcel), to deliver them, keep you informed, refund you and honour the guarantees. These uses are necessary for the contract of sale.
 
 Your withdrawal (name, email, order number, items), to act on it and keep proof of it. This is a legal obligation of the seller.
 
@@ -359,7 +361,7 @@ You pay on the page of Stripe: neither the seller nor Rechop sees your card numb
 
 ## 3. For how long
 
-A paid order, with your name, email and address, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
+A paid order, with your name, email, your address or that of the relay point and the person who collects the parcel there, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
 
 Your account, your cart and your details in an order never paid are kept until you delete your account.
 
@@ -376,6 +378,8 @@ The providers that run the shop: Hetzner (server in the European Union, German c
 Stripe, for the payment. Stripe is also a controller for its own processing.
 
 Google, to suggest and check your shipping address as you type it, and to sign you in if you choose this option. The address typed is sent to Google by our server, without your name or email.
+
+Boxtal, if you search for a relay point, to find those near the address you give. Our server sends it this address, without your name, email or mobile number.
 
 Some of these companies are American. These transfers rely on the adequacy decision between the European Union and the United States, or on the standard contractual clauses of the European Commission.
 

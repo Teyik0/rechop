@@ -131,5 +131,11 @@
   "cart_checkout_secure": "Paiement sécurisé par Stripe.",
   "cart_perishable": "Produits périssables, sans droit de rétractation : {names}.",
   "cart_error_shipping_vat": "Cette boutique ne peut pas encore livrer. Choisissez le retrait s’il est proposé, ou écrivez-lui.",
-  "cart_error_pickup_vat": "Cette boutique ne peut pas encore vendre dans ce lieu de retrait. Choisissez-en un autre ou la livraison."
+  "cart_error_pickup_vat": "Cette boutique ne peut pas encore vendre dans ce lieu de retrait. Choisissez-en un autre ou la livraison.",
+  "cart_relay_offered": "Ou en point relais Mondial Relay ou Chronopost, en France : {amount}.",
+  "cart_relay_offered_free": "Ou en point relais Mondial Relay ou Chronopost, en France, sans frais.",
+  "cart_error_relay_not_offered": "La livraison en point relais n’est plus proposée. Choisissez un autre mode de livraison.",
+  "cart_error_relay_unavailable": "Les points relais ne répondent pas pour le moment. Réessayez dans un instant, ou choisissez un autre mode de livraison.",
+  "cart_error_relay_point_gone": "Ce point relais n’est plus disponible. Choisissez-en un autre dans la liste.",
+  "cart_error_relay_limit": "Vous avez fait beaucoup de recherches. Réessayez dans une heure, ou choisissez un autre mode de livraison."
 }

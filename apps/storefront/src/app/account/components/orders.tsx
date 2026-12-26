@@ -1,4 +1,6 @@
+import { NETWORK_NAMES } from "@rechop/server/modules/carriers/constants";
 import type {
+  deliveryAddress,
   FulfillmentStatus,
   shopperOrder,
 } from "@rechop/server/modules/orders/model";
@@ -182,14 +184,87 @@ function Order({ order }: { order: shopperOrder }) {
   );
 }
 
+const METHODS = {
+  HOME: m.account_order_shipping,
+  PICKUP: m.common_pickup,
+  RELAY: m.common_relay,
+};
+
+const addressOf = (
+  delivery: shopperOrder["delivery"],
+): deliveryAddress | null => {
+  switch (delivery.method) {
+    case "HOME":
+      return delivery.address;
+    case "RELAY":
+      return {
+        ...delivery.address,
+        name: delivery.name,
+        line2: undefined,
+      };
+    default:
+      return { ...delivery.address, name: delivery.name };
+  }
+};
+
+function Destination({ order }: { order: shopperOrder }) {
+  const { delivery } = order;
+  const collected = delivery.method === "PICKUP";
+  const address = addressOf(delivery);
+  const locale = useLocale();
+  if (!address) {
+    return null;
+  }
+  return (
+    <div>
+      <h4 className="text-label mb-2 uppercase opacity-80">
+        {METHODS[delivery.method]()}
+      </h4>
+      <address className="text-mute text-sm not-italic">
+        {address.name}
+        <br />
+        {address.line1}
+        {address.line2 ? (
+          <>
+            <br />
+            {address.line2}
+          </>
+        ) : null}
+        <br />
+        {`${address.postalCode} ${address.city}`.trim()}
+        {address.region ? `, ${address.region}` : null},{" "}
+        {new Intl.DisplayNames([locale], { type: "region" }).of(
+          address.country,
+        )}
+      </address>
+      {collected && order.pickupAt ? (
+        <p className="mt-2 text-sm tabular-nums">
+          {m.checkout_collect_at({
+            time: formatPickup(order.pickupAt, delivery.timeZone),
+          })}
+        </p>
+      ) : null}
+      {delivery.method === "RELAY" ? (
+        <p className="text-mute mt-2 text-sm">
+          {NETWORK_NAMES[delivery.network]}
+          {delivery.recipient
+            ? ` · ${delivery.recipient.firstName} ${delivery.recipient.lastName}`
+            : null}
+        </p>
+      ) : null}
+      {collected && delivery.instructions ? (
+        <p className="text-mute mt-2 text-sm wrap-anywhere whitespace-pre-line">
+          {delivery.instructions}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function OrderDetail({ order }: { order: shopperOrder }) {
   const { delivery } = order;
   const collected = delivery.method === "PICKUP";
-  const address = collected
-    ? { ...delivery.address, name: delivery.name, region: undefined }
-    : delivery.address;
-  const method = collected ? m.common_pickup : m.account_order_shipping;
-  const locale = useLocale();
+  const method = METHODS[delivery.method];
   return (
     <div className="grid gap-9 pt-2 pb-9">
       {order.status === "CANCELLED" || order.status === "REFUNDED" ? (
@@ -256,42 +331,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
           ))}
         </ul>
         <div className="grid content-start gap-5.5">
-          {address ? (
-            <div>
-              <h4 className="text-label mb-2 uppercase opacity-80">
-                {method()}
-              </h4>
-              <address className="text-mute text-sm not-italic">
-                {address.name}
-                <br />
-                {address.line1}
-                {address.line2 ? (
-                  <>
-                    <br />
-                    {address.line2}
-                  </>
-                ) : null}
-                <br />
-                {`${address.postalCode} ${address.city}`.trim()}
-                {address.region ? `, ${address.region}` : null},{" "}
-                {new Intl.DisplayNames([locale], { type: "region" }).of(
-                  address.country,
-                )}
-              </address>
-              {collected && order.pickupAt ? (
-                <p className="mt-2 text-sm tabular-nums">
-                  {m.checkout_collect_at({
-                    time: formatPickup(order.pickupAt, delivery.timeZone),
-                  })}
-                </p>
-              ) : null}
-              {collected && delivery.instructions ? (
-                <p className="text-mute mt-2 text-sm wrap-anywhere whitespace-pre-line">
-                  {delivery.instructions}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          <Destination order={order} />
           <dl className="text-mute grid grid-cols-[1fr_auto] gap-y-1.5 text-sm tabular-nums *:[dd]:text-right">
             <dt>{m.account_order_subtotal()}</dt>
             <dd>{formatPrice(order.subtotalAmount, order.currency)}</dd>

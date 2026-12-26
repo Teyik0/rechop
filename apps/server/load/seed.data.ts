@@ -111,6 +111,7 @@ import {
 } from "../src/modules/orders/helpers/cart";
 import { applicationFeeOf } from "../src/modules/orders/helpers/payee";
 import { splitParcels } from "../src/modules/orders/helpers/split";
+import type { deliveryAddress } from "../src/modules/orders/model";
 import { addPaymentAccount } from "../src/modules/payments/helpers/account";
 import {
   openStripeAccount,
@@ -197,6 +198,7 @@ const PRICING = {
   currency: "EUR",
 } as const;
 const SHIPPING = { country: "FR", amount: 500, maxDays: 5 } as const;
+const RELAY_AMOUNT = 390;
 const FREE_SHIPPING_FROM = 5000;
 type Text = Record<(typeof LOCALES)[number], string>;
 const texts = (en: string, fr: string) => {
@@ -784,6 +786,71 @@ const SHOP_HOURS = {
 
 const PICKUP = { readyMinutes: 120, instructions: null };
 const PICKUP_EVERY = 6;
+const RELAY_SLOT = 1;
+
+const RELAY_POINTS = [
+  {
+    network: "MONDIAL_RELAY" as const,
+    code: "SEED1",
+    name: "ÉPICERIE DES CÉLESTINS",
+    address: {
+      line1: "8 rue de l’Exemple",
+      postalCode: "69002",
+      city: "LYON",
+      country: "FR",
+    },
+    position: { latitude: 45.7597, longitude: 4.8321 },
+  },
+  {
+    network: "CHRONOPOST" as const,
+    code: "SEED2",
+    name: "TABAC DE LA PLACE",
+    address: {
+      line1: "3 place de l’Exemple",
+      postalCode: "33000",
+      city: "BORDEAUX",
+      country: "FR",
+    },
+    position: { latitude: 44.8412, longitude: -0.5739 },
+  },
+];
+
+const methodOf = (n: number) => {
+  const slot = n % PICKUP_EVERY;
+  if (slot === 0) {
+    return "PICKUP" as const;
+  }
+  return slot === RELAY_SLOT ? ("RELAY" as const) : ("HOME" as const);
+};
+
+function deliveryOf(n: number, address: deliveryAddress | null, times: Date[]) {
+  const delivery = methodOf(n);
+  switch (delivery) {
+    case "PICKUP":
+      return {
+        delivery,
+        pickup: {
+          locationId: STOCK.locationId,
+          name: "Principal",
+          address: SHOP_ADDRESS,
+          ...PICKUP,
+          timeZone: SHOP_HOURS.timeZone,
+        },
+        pickupAt: times[n % times.length],
+      };
+    case "RELAY": {
+      const [firstName = "", ...rest] = address?.name.split(" ") ?? [];
+      const recipient = address && {
+        firstName,
+        lastName: rest.join(" "),
+        phone: "+33639980000",
+      };
+      return { delivery, relay: { ...pick(RELAY_POINTS), recipient } };
+    }
+    default:
+      return { delivery, shippingAddress: address };
+  }
+}
 
 async function seedOpeningHours(tx: Tx, locationId: string) {
   await tx
@@ -888,9 +955,12 @@ async function seedStore(tx: Tx) {
     ),
   );
   await addDomains(tx, id, [STOREFRONT_HOST]);
-  await tx
-    .insert(shippingRateTable)
-    .values({ storeId: id, currency: PRICING.currency, ...SHIPPING });
+  await tx.insert(shippingRateTable).values({
+    storeId: id,
+    currency: PRICING.currency,
+    relayAmount: RELAY_AMOUNT,
+    ...SHIPPING,
+  });
   const discountId = nextId();
   await tx.insert(discountTable).values({
     id: discountId,
@@ -1099,7 +1169,9 @@ async function seedLines(
   return {
     currency: PRICING.currency,
     country: SHIPPING.country,
+    delivery: undefined,
     rate: SHIPPING,
+    relayAmount: RELAY_AMOUNT,
     rows: keyed.flatMap(({ variantId }) => cartRows.get(variantId) ?? []),
     links,
     linksOf: Map.groupBy(links, (link) => link.variantId),
@@ -1282,10 +1354,15 @@ async function seedOrders(
     // biome-ignore lint/performance/noAwaitInLoops: Keep seed reads sequential inside the transaction.
     const read = await seedLines(tx, keyed, { packs, cartRows, stockRows });
     const { plans } = read;
-    const collected = n % PICKUP_EVERY === 0;
+    const method = methodOf(n);
+    const collected = method === "PICKUP";
     const cart = priceCart(
       keyed,
-      { ...read, pickupLocationId: collected ? STOCK.locationId : undefined },
+      {
+        ...read,
+        delivery: method === "RELAY" ? method : undefined,
+        pickupLocationId: collected ? STOCK.locationId : undefined,
+      },
       { code: null, list: [] },
     );
     if (cart instanceof Error) {
@@ -1342,19 +1419,7 @@ async function seedOrders(
         currency: PRICING.currency,
         stripeSessionId: `cs_seed_${id}`,
         stripePaymentIntentId: order.paidAt && `pi_seed_${id}`,
-        ...(collected
-          ? {
-              delivery: "PICKUP" as const,
-              pickup: {
-                locationId: STOCK.locationId,
-                name: "Principal",
-                address: SHOP_ADDRESS,
-                ...PICKUP,
-                timeZone: SHOP_HOURS.timeZone,
-              },
-              pickupAt: times[n % times.length],
-            }
-          : { shippingAddress }),
+        ...deliveryOf(n, shippingAddress, times),
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
         taxScheme: TAX_SCHEME,
@@ -1490,6 +1555,7 @@ async function seedCarts(
       assortment: "ALL",
       stockPoolId: STOCK.poolId,
       rate: SHIPPING,
+      relayAmount: RELAY_AMOUNT,
     },
   );
   const stocked = carts.map(({ customerId, lines }) => ({

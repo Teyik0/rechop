@@ -102,7 +102,7 @@ export function ParcelBody({
             pickup={order.delivery.method === "PICKUP"}
           />
           {locations.length > 1 &&
-          order.delivery.method === "HOME" &&
+          order.delivery.method !== "PICKUP" &&
           MOVABLE.includes(parcel.status) ? (
             <MoveParcel
               disabled={pending}

@@ -3,7 +3,7 @@ import "@rechop/server/lib/observability/evlog";
 import { getCurrentSpan } from "@elysia/opentelemetry";
 import { env } from "@rechop/server/lib/env";
 import { DrizzleQueryError } from "drizzle-orm";
-import { Elysia } from "elysia";
+import { Elysia, ParseError } from "elysia";
 import type { FrameworkRequestHandle } from "evlog/toolkit";
 import {
   bindStreamingResponseLifecycle,
@@ -30,7 +30,8 @@ const integration = defineFrameworkIntegration<Request>({
 });
 
 const REFUSED_UNREAD = new Set([413, 429]);
-const UNLOGGED_BODY = /^\/(?:chat|stores\/[^/]+\/withdrawals)\/*$/u;
+const UNLOGGED_BODY =
+  /^\/(?:carrier-account|chat|stores\/[^/]+\/(?:checkout|relay-points|withdrawals))\/*$/u;
 
 const requests = new WeakMap<Request, FrameworkRequestHandle>();
 
@@ -47,6 +48,10 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
     return { log };
   })
   .onError("global", ({ error }) => {
+    if (error instanceof ParseError) {
+      useLogger().error("The body of the request could not be parsed");
+      return;
+    }
     // DrizzleQueryError's own message contains the SQL and its params
     const cause = error instanceof DrizzleQueryError ? error.cause : error;
     useLogger().error(cause instanceof Error ? cause : String(cause));

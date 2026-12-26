@@ -3,6 +3,8 @@ import { Text } from "react-email";
 import type { Brand } from "./_components/brand";
 import { brandedSubject } from "./_components/brand";
 import { Layout, paragraph, title } from "./_components/layout";
+import type { Relay } from "./_components/relay";
+import { RelayPoint } from "./_components/relay";
 
 interface OrderShippedProps {
   brand: Brand;
@@ -15,6 +17,7 @@ interface OrderShippedProps {
   order: number;
   parcel: number;
   parcels: number;
+  relay: Relay | null;
   trackingNumber: string;
 }
 
@@ -64,6 +67,7 @@ function OrderShipped({
   order,
   parcel,
   parcels,
+  relay,
   trackingNumber,
 }: OrderShippedProps) {
   const texts = TEXTS[brand.language];
@@ -87,6 +91,7 @@ function OrderShipped({
         {texts.tracking}{" "}
         <strong className="text-[#0d0906]">{trackingNumber}</strong>
       </Text>
+      {relay ? <RelayPoint language={brand.language} relay={relay} /> : null}
     </Layout>
   );
 }
@@ -108,6 +113,16 @@ OrderShipped.PreviewProps = {
   order: 1001,
   parcel: 1,
   parcels: 2,
+  relay: {
+    network: "Mondial Relay",
+    place: {
+      city: "Lyon",
+      country: "FR",
+      line1: "8 rue Gaspard",
+      name: "Épicerie des Célestins",
+      postalCode: "69002",
+    },
+  },
   trackingNumber: "6A12345678901",
 } satisfies Parameters<typeof OrderShipped>[0];
 

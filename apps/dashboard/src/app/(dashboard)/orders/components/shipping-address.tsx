@@ -1,7 +1,9 @@
+import { NETWORK_NAMES } from "@rechop/server/modules/carriers/constants";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
-import { StoreIcon } from "lucide-react";
+import { MapPinIcon, StoreIcon } from "lucide-react";
 
+import { Copyable } from "../../../../components/copyable";
 import {
   countryName,
   customerName,
@@ -37,20 +39,59 @@ function PickupPlace({
   );
 }
 
+function RelayPoint({
+  relay: { address, code, name, network, recipient },
+}: {
+  relay: OrderModel.orderRelay;
+}) {
+  return (
+    <div className="grid content-start justify-items-start gap-1 leading-relaxed">
+      <Badge variant="secondary">
+        <MapPinIcon data-icon="inline-start" />
+        {NETWORK_NAMES[network]}
+      </Badge>
+      {recipient ? (
+        <span>
+          {recipient.firstName} {recipient.lastName}
+          <br />
+          {recipient.phone}
+        </span>
+      ) : null}
+      <address className="not-italic">
+        {name}
+        <br />
+        {address.line1}
+        <br />
+        {address.postalCode} {address.city}
+      </address>
+      <Copyable value={code}>
+        <span className="text-muted-foreground text-xs">
+          Point <span className="font-mono">{code}</span>
+        </span>
+      </Copyable>
+    </div>
+  );
+}
+
 export function DeliveredTo({
   order: { customer, delivery, pickupAt },
 }: {
   order: OrderModel.orderResult;
 }) {
-  return delivery.method === "PICKUP" ? (
-    <PickupPlace
-      at={pickupAt}
-      name={customerName(customer)}
-      pickup={delivery}
-    />
-  ) : (
-    <ShippingAddress address={delivery.address} />
-  );
+  switch (delivery.method) {
+    case "PICKUP":
+      return (
+        <PickupPlace
+          at={pickupAt}
+          name={customerName(customer)}
+          pickup={delivery}
+        />
+      );
+    case "RELAY":
+      return <RelayPoint relay={delivery} />;
+    default:
+      return <ShippingAddress address={delivery.address} />;
+  }
 }
 
 function ShippingAddress({

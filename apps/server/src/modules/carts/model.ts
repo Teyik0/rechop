@@ -11,6 +11,7 @@ import { MAX_QUANTITY } from "../orders/constants";
 import {
   cartItem,
   checkoutItems,
+  DeliveryMethod,
   distinctChoices,
   replaces,
   taxes,
@@ -18,7 +19,7 @@ import {
 } from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid, UUID_PATTERN } from "../shared";
-import { country, shippingRate } from "../stores/model";
+import { country, homeRate } from "../stores/model";
 
 const quantity = t.Integer({ minimum: 1, maximum: MAX_QUANTITY });
 
@@ -86,6 +87,13 @@ export const cartQuery = t.Union([
       pattern: UUID_PATTERN,
       description:
         "One of the pickupLocations of the cart. Only with delivery PICKUP, which needs it.",
+    }),
+  }),
+  t.ObjectClosed({
+    locale: localeCode,
+    delivery: t.Literal("RELAY", {
+      description:
+        "Price the cart as shipped to a relay point in France, at relay.amount.",
     }),
   }),
 ]);
@@ -223,11 +231,27 @@ export const cart = t.ObjectClosed({
   }),
   subtotalAmount: t.Integer(),
   discountAmount: t.Integer(),
-  shipping: t.Nullable(shippingRate, {
+  shipping: t.Nullable(homeRate, {
     description:
-      "The country the cart is priced for and its rate before any free shipping; null when the store does not ship there. Without a country in the request: the one of the customer's last order, then the one they connect from, then the cheapest.",
+      "The country the cart is priced for and its home rate before any free shipping; null when the store does not ship there. Without a country in the request: the one of the customer's last order, then the one they connect from, then the cheapest.",
   }),
   shippingAmount: t.Integer(),
+  deliveryMethod: t.Union(DeliveryMethod.anyOf, {
+    description:
+      "What the totals are priced for: shipped to an address, collected at pickup, or shipped to a relay point.",
+  }),
+  relay: t.Nullable(
+    t.ObjectClosed({
+      amount: t.Integer({
+        description:
+          "What shipping this cart to any relay point costs now, whatever delivery the cart is priced for: 0 when its shipping is free.",
+      }),
+    }),
+    {
+      description:
+        "Set when the order can ship to a Mondial Relay or Chronopost point in France, whatever country the cart is priced for; null when the store does not offer it.",
+    },
+  ),
   pickupLocations: t.ArrayUnbounded(pickupLocation, {
     description:
       "Where the customer can collect the cart for free instead of having it shipped; empty when the store offers no pickup.",

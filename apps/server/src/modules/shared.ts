@@ -4,6 +4,8 @@ import type { TObjectOptions, TProperties, TSchema } from "typebox";
 
 import "../lib/validation";
 
+export const SECRET_DATA = { "x-secret": true } as const;
+
 const NAME_WORD =
   "[\\p{Ll}\\p{Lo}\\p{Nd}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}\\p{Nd}'.-]*";
 

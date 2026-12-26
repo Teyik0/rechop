@@ -118,7 +118,7 @@ export async function patchedItems(
     tx,
     [...before, ...after.filter(({ id }) => id === null)],
     locale,
-    { ...pricing, rate: null },
+    { ...pricing, rate: null, relayAmount: null },
     cart,
   );
   const { lines, issues } = checkLines(after, read);

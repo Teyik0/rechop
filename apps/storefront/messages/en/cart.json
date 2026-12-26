@@ -144,5 +144,11 @@
   "cart_checkout_secure": "Secure payment by Stripe.",
   "cart_perishable": "Perishable, with no right of withdrawal: {names}.",
   "cart_error_shipping_vat": "This shop cannot deliver yet. Choose pickup if it is offered, or write to it.",
-  "cart_error_pickup_vat": "This shop cannot sell at this pickup place yet. Choose another one, or delivery."
+  "cart_error_pickup_vat": "This shop cannot sell at this pickup place yet. Choose another one, or delivery.",
+  "cart_relay_offered": "Or to a Mondial Relay or Chronopost point in France: {amount}.",
+  "cart_relay_offered_free": "Or to a Mondial Relay or Chronopost point in France, free of charge.",
+  "cart_error_relay_not_offered": "Delivery to a relay point is no longer offered. Choose another delivery method.",
+  "cart_error_relay_unavailable": "Relay points are not answering right now. Try again in a moment, or choose another delivery method.",
+  "cart_error_relay_point_gone": "This relay point is no longer available. Choose another one from the list.",
+  "cart_error_relay_limit": "You have searched many times. Try again in an hour, or choose another delivery method."
 }

@@ -167,6 +167,22 @@ type Where = NonNullable<
 const readRows = (tx: Tx, where: Where) =>
   tx.query.order.findMany({ where, ...findOptions });
 
+function deliveryOf({
+  pickup,
+  relay,
+  shippingAddress,
+}: Pick<
+  typeof orderTable.$inferSelect,
+  "pickup" | "relay" | "shippingAddress"
+>): OrderModel.orderResult["delivery"] {
+  if (pickup) {
+    return { method: "PICKUP", ...pickup };
+  }
+  return relay
+    ? { method: "RELAY", ...relay }
+    : { method: "HOME", address: shippingAddress };
+}
+
 const toOrder = ({
   buyerEmail,
   buyerName,
@@ -176,6 +192,7 @@ const toOrder = ({
   items,
   paymentAccount,
   pickup,
+  relay,
   shippingAddress,
   ...order
 }: Awaited<ReturnType<typeof readRows>>[number]) => {
@@ -189,9 +206,7 @@ const toOrder = ({
     ...order,
     stripeAccountId: paymentAccount.stripeAccountId,
     customer: { id: customerId, name: buyerName, email: buyerEmail },
-    delivery: pickup
-      ? { method: "PICKUP" as const, ...pickup }
-      : { method: "HOME" as const, address: shippingAddress },
+    delivery: deliveryOf({ pickup, relay, shippingAddress }),
     taxes: taxesOf(
       items.flatMap(({ children, ...item }) => [item, ...children]),
       order.shippingAmount,
@@ -259,7 +274,7 @@ export const listConditions = ({
     !shipping && (inventoryId || locationId)
       ? withParcels({ inventoryId, locationId })
       : undefined,
-  delivery: delivery && eq(orderTable.delivery, delivery),
+  delivery: delivery && inArray(orderTable.delivery, delivery),
   storeId: storeId ? eq(orderTable.storeId, storeId) : undefined,
   customerId: customerId ? eq(orderTable.customerId, customerId) : undefined,
   status: orderStatus && inArray(orderTable.status, orderStatus),

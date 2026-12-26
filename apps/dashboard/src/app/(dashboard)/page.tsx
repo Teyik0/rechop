@@ -442,7 +442,7 @@ function NeedsAttention({
             <Link
               className={ROW_LINK}
               search={{
-                delivery: "PICKUP",
+                delivery: ["PICKUP"],
                 locationId: ALL_LOCATIONS,
                 shipping: "PREPARED",
               }}

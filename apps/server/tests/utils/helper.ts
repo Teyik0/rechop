@@ -373,6 +373,23 @@ export const createMember = async (
   return { cookie, organizationId, user };
 };
 
+export const joinAsMember = async (
+  testDb: TestDatabase,
+  organizationId: string,
+) => {
+  const { auth } = await import("@rechop/server/plugins/auth.plugin");
+  const { userId, cookie } = await createSession(testDb, "customer");
+  await auth.api.addMember({
+    body: { userId, organizationId, role: "member" },
+  });
+  await enableTwoFactor(testDb, userId);
+  await auth.api.setActiveOrganization({
+    body: { organizationId },
+    headers: new Headers({ cookie }),
+  });
+  return cookie;
+};
+
 type Filled = "cancelUrl" | "returnUrl" | "termsId" | "withdrawalUrl";
 type CheckoutBody = Omit<OrderModel.checkoutBody, Filled> &
   Partial<Pick<OrderModel.checkoutBody, Filled>>;
@@ -470,7 +487,11 @@ export const createShopper = async (testDb: TestDatabase) => {
     userId,
     ...(await shopperAt({ cookie, [PUBLIC_ORIGIN_HEADER]: origin }, storeId)),
   });
-  return { ...(await shopAt(shopOrigin, spiceWorldStoreId)), shopAt };
+  return {
+    ...(await shopAt(shopOrigin, spiceWorldStoreId)),
+    cookie,
+    shopAt,
+  };
 };
 
 export type Shopper = Awaited<ReturnType<typeof createShopper>>;

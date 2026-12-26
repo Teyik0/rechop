@@ -11,15 +11,18 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
   .config({ mode: "ssr" })
   .loader(({ headers: { cookie } }) => {
     const rates = (async () => {
-      const [stores, discounts, seller, locations] = await Promise.all([
-        api.stores.get.live({ headers: { cookie } }),
-        api.discounts.get.live({
-          headers: { cookie },
-          query: LIVE_FREE_SHIPPING,
-        }),
-        api.seller.get({ headers: { cookie } }),
-        api.locations.get.live({ headers: { cookie } }),
-      ]);
+      const [stores, discounts, seller, locations, carrier, team] =
+        await Promise.all([
+          api.stores.get.live({ headers: { cookie } }),
+          api.discounts.get.live({
+            headers: { cookie },
+            query: LIVE_FREE_SHIPPING,
+          }),
+          api.seller.get({ headers: { cookie } }),
+          api.locations.get.live({ headers: { cookie } }),
+          api["carrier-account"].get({ headers: { cookie } }),
+          api.organization.team.get({ headers: { cookie } }),
+        ]);
       if (stores.error) {
         throw stores.error;
       }
@@ -32,7 +35,15 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
       if (locations.error) {
         throw locations.error;
       }
+      if (carrier.error && carrier.error.status !== 404) {
+        throw carrier.error;
+      }
+      if (team.error) {
+        throw team.error;
+      }
       return {
+        account: carrier.data ?? null,
+        canManage: team.data.me.role === "owner",
         locations: locations.data,
         businessEmail: sellerEmail(seller.data),
         discounts: discounts.data,
@@ -46,8 +57,13 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
   .page(({ rates }) => (
     <Page parents={[{ label: "Settings", to: "/settings" }]} title="Shipping">
       <Await fallback={<ListSkeleton />} resolve={rates}>
-        {({ businessEmail, vatExempt }) => (
-          <ShippingRates businessEmail={businessEmail} vatExempt={vatExempt} />
+        {({ account, businessEmail, canManage, vatExempt }) => (
+          <ShippingRates
+            account={account}
+            businessEmail={businessEmail}
+            canManage={canManage}
+            vatExempt={vatExempt}
+          />
         )}
       </Await>
     </Page>

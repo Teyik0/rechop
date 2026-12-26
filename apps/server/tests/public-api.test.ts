@@ -28,6 +28,7 @@ const PUBLIC_ROUTES = [
   "POST /stores/{storeId}/cart/quote",
   "POST /stores/{storeId}/checkout",
   "POST /stores/{storeId}/checkout/return",
+  "POST /stores/{storeId}/relay-points",
   "POST /stores/{storeId}/withdrawals",
 ];
 
@@ -138,6 +139,7 @@ describe.concurrent("The public API of a store", () => {
         guest: { email: "guest@example.com", name: "Camille", items },
       },
       "checkout/return": { sessionId: "cs_test_unknown" },
+      "relay-points": { near: { city: "Lyon", postalCode: "69002" } },
       withdrawals: {
         email: "guest@example.com",
         name: "Camille",
@@ -158,6 +160,7 @@ describe.concurrent("The public API of a store", () => {
       null,
       "SHIPPING_ADDRESS_REQUIRED",
       "ORDER_NOT_FOUND",
+      "RELAY_NOT_OFFERED",
       "WITHDRAWAL_ORDER_NOT_FOUND",
     ]);
   });

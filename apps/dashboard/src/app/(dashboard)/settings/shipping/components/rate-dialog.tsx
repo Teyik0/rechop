@@ -189,6 +189,9 @@ function RateForm({
   store: Store;
 }) {
   const [{ group, store }] = useState(latest);
+  const relayed =
+    group?.countries.includes("FR") &&
+    store.shipping.some(({ relayAmount }) => relayAmount !== null);
   const form = useAppForm({
     defaultValues: {
       amount: group ? group.amount / 100 : Number.NaN,
@@ -359,7 +362,7 @@ function RateForm({
         {group ? (
           <ConfirmDelete
             className="sm:mr-auto"
-            description={`${store.name} stops shipping to ${formatList(group.countries.map(countryName))}. Orders already placed are kept.`}
+            description={`${store.name} stops shipping to ${formatList(group.countries.map(countryName))}. ${relayed ? "Its relay point price goes with it. " : ""}Orders already placed are kept.`}
             kind="Rate"
             name="this rate"
             onConfirm={async () => {

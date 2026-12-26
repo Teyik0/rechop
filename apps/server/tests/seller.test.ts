@@ -9,10 +9,9 @@ import { spiceWorldStoreId, testDb } from "./setup";
 import {
   business,
   createMember,
-  createSession,
   createShop,
-  enableTwoFactor,
   expectDefined,
+  joinAsMember,
   LOCALE,
 } from "./utils/helper";
 
@@ -25,20 +24,6 @@ const as = (cookie: string) => treaty(legalRouter, { headers: { cookie } });
 const merchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);
   return { cookie, organizationId, seller: as(cookie).seller };
-};
-
-const joinAsMember = async (organizationId: string) => {
-  const { auth } = await import("@rechop/server/plugins/auth.plugin");
-  const { userId, cookie } = await createSession(testDb, "customer");
-  await auth.api.addMember({
-    body: { userId, organizationId, role: "member" },
-  });
-  await enableTwoFactor(testDb, userId);
-  await auth.api.setActiveOrganization({
-    body: { organizationId },
-    headers: new Headers({ cookie }),
-  });
-  return as(cookie);
 };
 
 const versionsOf = async (organizationId: string) =>
@@ -102,7 +87,7 @@ describe.concurrent("Legal identity", () => {
   test("a member reads it but only an owner writes it", async () => {
     const { organizationId, seller } = await merchant();
     await seller.put(business, FIRST);
-    const { seller: member } = await joinAsMember(organizationId);
+    const { seller: member } = as(await joinAsMember(testDb, organizationId));
     expect((await member.get()).data?.siren).toBe(business.siren);
     const { error } = await member.put(
       { ...business, legalName: "Autre" },

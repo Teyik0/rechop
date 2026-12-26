@@ -7,6 +7,8 @@ import { isLiveKey } from "./stripe-key";
 const isDeployed = (nodeEnv: string) =>
   nodeEnv === "production" || nodeEnv === "preview";
 
+const LOCAL_CARRIER_KEYS_SECRET = "seals-the-carrier-keys-of-this-machine";
+
 const settings = t.Refine(
   t.Object({
     DATABASE_URL: t.String({ format: "uri" }),
@@ -43,13 +45,22 @@ const settings = t.Refine(
     }),
     AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
     GOOGLE_ADDRESS_KEY: t.Optional(t.String({ minLength: 1 })),
+    CARRIER_KEYS_SECRET: t.String({
+      minLength: 32,
+      default: LOCAL_CARRIER_KEYS_SECRET,
+    }),
     PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     BEHIND_EDGE: t.Optional(t.Literal("1")),
   }),
-  ({ AXIOM_TOKEN, NODE_ENV, PROXY_SECRET }) =>
-    !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN && PROXY_SECRET),
+  ({ AXIOM_TOKEN, CARRIER_KEYS_SECRET, NODE_ENV, PROXY_SECRET }) =>
+    !isDeployed(NODE_ENV) ||
+    Boolean(
+      AXIOM_TOKEN &&
+      PROXY_SECRET &&
+      CARRIER_KEYS_SECRET !== LOCAL_CARRIER_KEYS_SECRET,
+    ),
   () =>
-    "AXIOM_TOKEN and PROXY_SECRET are required in production and preview: without the secret, any request could name the public origin it comes from",
+    "AXIOM_TOKEN, CARRIER_KEYS_SECRET and PROXY_SECRET are required in production and preview: without the second, the carrier keys of the merchants would be sealed with a public key; without the last, any request could name the public origin it comes from",
 );
 const withGoogle = t.Refine(
   settings,
@@ -80,6 +91,7 @@ function validateEnv(): EnvSchema {
     DASHBOARD_URL: process.env.DASHBOARD_URL,
     AI_API_KEY: process.env.AI_API_KEY,
     GOOGLE_ADDRESS_KEY: process.env.GOOGLE_ADDRESS_KEY || undefined,
+    CARRIER_KEYS_SECRET: process.env.CARRIER_KEYS_SECRET || undefined,
     PROXY_SECRET: process.env.PROXY_SECRET,
     BEHIND_EDGE: process.env.BEHIND_EDGE,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,

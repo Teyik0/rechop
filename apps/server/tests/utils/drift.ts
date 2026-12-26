@@ -923,7 +923,7 @@ const brokenPools = ({ db }: Pick<TestDatabase, "db">) =>
 
 const stockPoolDrift = async (
   reader: Pick<TestDatabase, "db">,
-  tries = 50,
+  tries = 150,
 ): Promise<{ id: string }[]> => {
   const broken = await brokenPools(reader);
   if (!(broken.length && tries)) {

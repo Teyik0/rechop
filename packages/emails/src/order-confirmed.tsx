@@ -7,6 +7,8 @@ import { brandedSubject } from "./_components/brand";
 import { divider, Layout, paragraph, title } from "./_components/layout";
 import type { PickupTime } from "./_components/pickup-time";
 import { pickupTime } from "./_components/pickup-time";
+import type { Relay } from "./_components/relay";
+import { RelayPoint } from "./_components/relay";
 
 interface OrderConfirmedProps {
   amounts: {
@@ -29,6 +31,7 @@ interface OrderConfirmedProps {
   maxDays: number | null;
   order: number;
   pickup: (PickupTime & { place: PostalAddress }) | null;
+  relay: Relay | null;
   seller: {
     address: {
       city: string;
@@ -231,6 +234,7 @@ function OrderConfirmed({
   maxDays,
   order,
   pickup,
+  relay,
   seller,
   shippingAddress,
   taxes,
@@ -298,6 +302,12 @@ function OrderConfirmed({
           <Hr className={divider} />
           <Text className={title}>{texts.pickup}</Text>
           <Address address={pickup.place} language={brand.language} />
+        </>
+      ) : null}
+      {relay ? (
+        <>
+          <Hr className={divider} />
+          <RelayPoint language={brand.language} relay={relay} />
         </>
       ) : null}
       {shippingAddress ? (
@@ -377,6 +387,7 @@ OrderConfirmed.PreviewProps = {
   maxDays: 5,
   order: 1001,
   pickup: null,
+  relay: null,
   seller: {
     address: {
       city: "Paris",

@@ -34,7 +34,11 @@ import {
 } from "../src/modules/locations/constants";
 import type * as LocationModel from "../src/modules/locations/model";
 import { TAX_SCHEMES } from "../src/modules/orders/constants";
-import type { deliveryAddress, orderPickup } from "../src/modules/orders/model";
+import type {
+  deliveryAddress,
+  orderPickup,
+  orderRelay,
+} from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import { DEFAULT_TAX_RATE, TAX_RATES } from "../src/modules/products/constants";
@@ -164,7 +168,11 @@ export const productStatus = pgEnum("ProductStatus", [
   "PUBLISHED",
   "ARCHIVED",
 ]);
-export const deliveryMethod = pgEnum("DeliveryMethod", ["HOME", "PICKUP"]);
+export const deliveryMethod = pgEnum("DeliveryMethod", [
+  "HOME",
+  "PICKUP",
+  "RELAY",
+]);
 export const taxScheme = pgEnum("TaxScheme", TAX_SCHEMES);
 
 export const fulfillmentStatus = pgEnum("FulfillmentStatus", [
@@ -622,6 +630,26 @@ export const legalTextTable = pgTable(
   ],
 );
 
+export const carrierAccountTable = pgTable(
+  "CarrierAccount",
+  {
+    organizationId: tenant(),
+    accessKey: text().notNull(),
+    secretKey: text().notNull(),
+    refusedAt: timestamp({ precision: 3, withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.organizationId],
+      name: "CarrierAccount_pkey",
+    }),
+    organizationReference(table, "CarrierAccount"),
+    tenantRows(table),
+  ],
+);
+
 export const orderTable = pgTable(
   "Order",
   {
@@ -645,6 +673,7 @@ export const orderTable = pgTable(
     shippingAddress: jsonb().$type<deliveryAddress>(),
     pickup: jsonb().$type<orderPickup>(),
     pickupAt: timestamp({ precision: 3, withTimezone: true }),
+    relay: jsonb().$type<orderRelay>(),
     shippingAmount: integer().default(0).notNull(),
     subtotalAmount: integer().notNull(),
     taxScheme: taxScheme().notNull(),
@@ -731,6 +760,10 @@ export const orderTable = pgTable(
     check(
       "Order_pickupAt_check",
       sql`(${table.delivery} = 'PICKUP') = (${table.pickupAt} is not null)`,
+    ),
+    check(
+      "Order_relay_check",
+      sql`(${table.delivery} in ('HOME', 'PICKUP')) = (${table.relay} is null)`,
     ),
     check(
       "Order_applicationFee_check",
@@ -2120,6 +2153,7 @@ export const shippingRateTable = pgTable(
     currency: currency().notNull(),
     amount: integer().notNull(),
     maxDays: integer().notNull(),
+    relayAmount: integer(),
   },
   (table) => [
     primaryKey({
@@ -2144,6 +2178,10 @@ export const shippingRateTable = pgTable(
     check(
       "ShippingRate_maxDays_check",
       sql`${table.maxDays} between 1 and ${sql.raw(String(MAX_DELIVERY_DAYS))}`,
+    ),
+    check(
+      "ShippingRate_relayAmount_check",
+      sql`${table.relayAmount} between 0 and ${sql.raw(String(MAX_PRICE))}`,
     ),
     tenantRows(table),
   ],

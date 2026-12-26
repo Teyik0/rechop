@@ -27,5 +27,6 @@
   "common_pickup_free": "Gratuit",
   "common_pickup_offered": "Retrait gratuit des commandes, prêtes sous {delay}",
   "common_vat_included": "dont TVA {rate}",
-  "common_vat_export": "Hors TVA française. Des taxes peuvent être dues à l’arrivée."
+  "common_vat_export": "Hors TVA française. Des taxes peuvent être dues à l’arrivée.",
+  "common_relay": "Point relais"
 }

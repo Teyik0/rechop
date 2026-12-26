@@ -1,3 +1,4 @@
+import type * as CarrierModel from "@rechop/server/modules/carriers/model";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { paysFrenchVat } from "@rechop/server/modules/orders/vat-area";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
@@ -18,6 +19,7 @@ import { useLocales } from "../../../../../lib/locales";
 import { LIVE_FREE_SHIPPING } from "../constants";
 import { ContactDialog } from "./contact-dialog";
 import { RateDialog } from "./rate-dialog";
+import { RelayCard } from "./relay-card";
 
 type Store = StoreModel.storeListItem;
 
@@ -251,10 +253,14 @@ function StoreRates({
 }
 
 export function ShippingRates({
+  account,
   businessEmail,
+  canManage,
   vatExempt,
 }: {
+  account: CarrierModel.carrierAccount | null;
   businessEmail: string | null;
+  canManage: boolean;
   vatExempt: boolean;
 }) {
   const { data: stores = [] } = useQuery(api.stores.get.live());
@@ -279,6 +285,7 @@ export function ShippingRates({
             vatExempt={vatExempt}
           />
         ))}
+        <RelayCard account={account} canManage={canManage} stores={stores} />
       </div>
     </>
   );

@@ -26,6 +26,7 @@ export const mcpPlugin = new Elysia({
     name: string;
     description: string;
     destructive?: true;
+    readOnly?: true;
     audience?: Audience[];
     hidden?: string[];
     pages?: Record<string, string>;
@@ -36,6 +37,7 @@ export const mcpPlugin = new Elysia({
       description: tool.description,
       "x-mcp": {
         destructive: tool.destructive ?? false,
+        readOnly: tool.readOnly ?? false,
         audience: tool.audience ?? ["admin"],
         hidden: tool.hidden ?? [],
         pages: tool.pages ?? {},
@@ -274,6 +276,7 @@ interface McpDetail {
     destructive: boolean;
     hidden: string[];
     pages: Record<string, string>;
+    readOnly: boolean;
   };
 }
 
@@ -314,6 +317,7 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
     }
   }
 
+  const readOnly = route.method === "GET" || detail["x-mcp"].readOnly;
   const files = [...new Set(inputs.flatMap((input) => input.files))];
   const shopBound =
     audience === "shop" && locations.get(SHOP_PARAM) === "params";
@@ -326,10 +330,10 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
       files.length > 0
         ? `${detail.description} File fields are not part of this tool: ${files.join(", ")}. To send them, call ${route.method} ${apiUrl}${route.path} as multipart/form-data.`
         : detail.description,
-    scope: `${audience === "shop" ? "shop" : "mcp"}:${route.method === "GET" ? "read" : "write"}`,
+    scope: `${audience === "shop" ? "shop" : "mcp"}:${readOnly ? "read" : "write"}`,
     returnsBuyer: returnsBuyer(route),
     annotations: {
-      readOnlyHint: route.method === "GET",
+      readOnlyHint: readOnly,
       destructiveHint: route.method === "DELETE" || detail["x-mcp"].destructive,
     },
     inputSchema: validatedByRoute({
