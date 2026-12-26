@@ -102,9 +102,7 @@ export const route = defineRoute("/products/$slug/")
           "@type": "Product",
           name: product.name,
           description: product.description,
-          image: product.images.length
-            ? product.images.map(({ urlLarge }) => urlLarge)
-            : undefined,
+          image: product.images.map(({ urlLarge }) => urlLarge),
           offers: product.variants.length
             ? product.variants.map((variant) => ({
                 "@type": "Offer",

@@ -52,10 +52,16 @@ import { api } from "../../../../../lib/api";
 import { formatCount } from "../../../../../lib/format";
 import { languageName, useLocales } from "../../../../../lib/locales";
 import { priceGroups } from "../../../../../lib/prices";
+import { photosOf, readyToSend } from "./gallery-draft";
 import { SoldLocationsField } from "./sold-locations-field";
 import type { StoreForm } from "./store-chat-form";
-import { filledStore, storeFormSchema, storeFormTool } from "./store-chat-form";
-import type { SavedStore, StoreFields } from "./store-draft";
+import {
+  filledStore,
+  shownStore,
+  storeFormSchema,
+  storeFormTool,
+} from "./store-chat-form";
+import type { OpenStore, SavedStore, StoreFields } from "./store-draft";
 import {
   losses,
   priceHint,
@@ -65,6 +71,7 @@ import {
   startingPrices,
   storeEdits,
 } from "./store-draft";
+import { StoreGallery } from "./store-gallery";
 
 const CURRENCY_ITEMS = CURRENCIES.map((code) => ({ label: code, value: code }));
 
@@ -89,7 +96,7 @@ const assortmentHint = (
 const inOrder = (codes: languageCode[], live: languageCode[]) =>
   live.filter((code) => codes.includes(code));
 
-const fieldsOf = (store: SavedStore, live: languageCode[]): StoreFields => ({
+const fieldsOf = (store: OpenStore, live: languageCode[]): StoreFields => ({
   name: store.name,
   handle: store.handle,
   currency: store.currency,
@@ -101,6 +108,7 @@ const fieldsOf = (store: SavedStore, live: languageCode[]): StoreFields => ({
   locations: [...store.locations],
   prices: null,
   assortment: store.assortment,
+  gallery: photosOf(store.gallery),
 });
 
 function StoreFacts({ store }: { store: SavedStore }) {
@@ -143,7 +151,7 @@ function StoreFacts({ store }: { store: SavedStore }) {
   );
 }
 
-export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
+export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
   const { navigate, refresh } = useRouter();
   const { data: stores } = useQuery(api.stores.get.live());
   const { data: locations = [] } = useQuery(api.locations.get.live());
@@ -152,9 +160,10 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
   const { locale, locales } = useLocales();
   const live = locales.filter(({ enabled }) => enabled).map(({ code }) => code);
   const liveCodes = live.join();
+  const languages = locales.map(({ code }) => code);
+  const codes = languages.join();
   const [saved, setSaved] = useState(loaded);
-  const latest = stores?.find(({ id }) => id === saved?.id);
-  const sharing = latest?.sharesPricesWith;
+  const sharing = loaded?.sharesPricesWith;
   const store = useMemo(
     () =>
       saved && {
@@ -179,6 +188,7 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
       prices: startingPrices(lists, currency),
       assortment: "ALL",
       locations: locations.slice(0, 1).map(({ id }) => id),
+      gallery: [],
     };
   });
 
@@ -193,7 +203,7 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
           return;
         }
         const current = data.find(({ id }) => id === store.id) ?? store;
-        const lost = losses(current, storeEdits(store, value));
+        const lost = losses(current, storeEdits(store, value, languages));
         if (lost.length) {
           setAsked({ lost, value });
           return;
@@ -203,7 +213,7 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
     },
   });
 
-  const save = async (value: StoreFields) => {
+  const save = async ({ gallery, ...value }: StoreFields) => {
     if (!store) {
       const { data, error } = await api.stores.post({
         ...value,
@@ -225,11 +235,21 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
     const existing = value.locations.filter((id) =>
       locations.some((location) => location.id === id),
     );
+    const photos = await readyToSend(gallery);
+    if (photos instanceof Error) {
+      toast.error(photos.message);
+      return;
+    }
     const { data, error } = await api
       .stores({ storeId: store.id })
-      .patch(storeEdits(store, { ...value, locations: existing }), {
-        headers: { "x-version": store.version },
-      });
+      .patch(
+        storeEdits(
+          store,
+          { ...value, locations: existing, gallery: photos },
+          languages,
+        ),
+        { headers: { "x-version": store.version } },
+      );
     if (error) {
       toastProblem(error.value);
       await refresh();
@@ -246,24 +266,25 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
     ({ isDefaultValue }) => isDefaultValue,
   );
   useEffect(() => {
-    if (untouched && saved && latest && latest.version > saved.version) {
-      setSaved(latest);
-      form.reset(fieldsOf(latest, liveCodes.split(",") as languageCode[]));
+    if (untouched && saved && loaded && loaded.version > saved.version) {
+      setSaved(loaded);
+      form.reset(fieldsOf(loaded, liveCodes.split(",") as languageCode[]));
     }
-  }, [form, latest, liveCodes, saved, untouched]);
+  }, [form, liveCodes, loaded, saved, untouched]);
 
   const toForm = useCallback(
     (fields: Partial<StoreForm>) => ({
       ...filledStore(fields, form.state.values, {
+        languages: codes.split(",") as languageCode[],
         lists,
         live: liveCodes.split(",") as languageCode[],
         locations: locations.map(({ id }) => id),
         store,
       }),
     }),
-    [form, lists, liveCodes, locations, store],
+    [codes, form, lists, liveCodes, locations, store],
   );
-  const recap = useCallback(() => form.state.values, [form]);
+  const recap = useCallback(() => shownStore(form.state.values), [form]);
   const aiFilled = useChatForm(form, {
     ...storeFormTool,
     schema: storeFormSchema(Boolean(store)),
@@ -526,6 +547,19 @@ export function StoreEditor({ store: loaded }: { store?: SavedStore }) {
                 </FieldGroup>
               </CardContent>
             </Card>
+
+            {store ? (
+              <form.Field name="gallery">
+                {({ handleChange, state }) => (
+                  <StoreGallery
+                    disabled={busy || saving}
+                    onChange={handleChange}
+                    photos={state.value}
+                    title={label("Gallery", "gallery")}
+                  />
+                )}
+              </form.Field>
+            ) : null}
 
             {store ? <StoreFacts store={store} /> : null}
           </fieldset>

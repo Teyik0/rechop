@@ -82,6 +82,7 @@ export const locationRouter = new Elysia({
     async ({ params, body, headers, invalidate, organizationId }) => {
       if (body.stores) {
         invalidate("/stores");
+        invalidate("/stores/:storeId");
         invalidate("/products");
         invalidate("/products/facets");
         invalidate("/stores/:storeId/products");
@@ -119,6 +120,7 @@ export const locationRouter = new Elysia({
       if (!(outcome instanceof Error)) {
         invalidate("/locations");
         invalidate("/stores");
+        invalidate("/stores/:storeId");
         invalidate("/inventories");
         invalidate("/inventories/facets");
         invalidate("/inventories/:id/levels");

@@ -176,7 +176,7 @@ const sentSchema: typeof editorSchema = {
       const body = value as UnwrapSchema<typeof editorBody> & {
         images: ImageDraft[];
       };
-      const imageIssue = imagesProblem(body.images);
+      const imageIssue = imagesProblem(body.images, body.status ?? "DRAFT");
       const unsent = unsentStocks(body.stock);
       const result = editorSchema["~standard"].validate({
         ...body,
@@ -502,7 +502,7 @@ function Readiness({
     {
       label: "Cover image",
       ok: images.length > 0,
-      detail: "Optional: shown in listings and search",
+      detail: "Shown in listings and search",
     },
     priceCheck(product, stock, locale),
     {

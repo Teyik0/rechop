@@ -11,6 +11,7 @@ import {
   createTestCategory,
   expectDefined,
   expectNoDrift,
+  file,
   LOCALE,
   mockUtapi,
   randomLowerString,
@@ -27,6 +28,7 @@ const { id: categoryId } = await createTestCategory({
   attributeCount: 1,
   attributeValueCount: 1,
 });
+const photo = `${import.meta.dir}/../public/cumin.webp`;
 const at = (version: number) => ({ headers: { "x-version": version } });
 const renamed = (name: string) => ({
   translations: { update: [{ locale: LOCALE, name }] },
@@ -37,6 +39,7 @@ const post = async (name: string) =>
     categoryId,
     status: "PUBLISHED",
     translations: translated(name),
+    images: [{ file: file(photo), position: 0 }],
     variants: [{ attributeValueIds: [], prices: priced(1100), stock: null }],
   });
 

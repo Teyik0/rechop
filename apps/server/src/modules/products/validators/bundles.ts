@@ -20,6 +20,7 @@ import {
   BundleOptionTwice,
   BundleSlotNotFound,
   InvalidBundle,
+  PublishImageRequired,
   PublishPriceRequired,
   VariantKindMismatch,
   VariantsValidationFailed,
@@ -396,15 +397,19 @@ export function bundleShapeProblem(
   );
 }
 
-export function bundlePublishProblem(variants: { prices: priceMap }[]) {
+export function bundlePublishProblem(
+  variants: { prices: priceMap }[],
+  hasImage: boolean,
+) {
   const priced = variants.some(({ prices }) =>
     Object.values(prices).some((amount) => amount > 0),
   );
-  return priced
-    ? undefined
-    : new PublishPriceRequired(
-        "Cannot publish: at least one variant must have a price greater than 0 in a store",
-      );
+  if (!priced) {
+    return new PublishPriceRequired(
+      "Cannot publish: at least one variant must have a price greater than 0 in a store",
+    );
+  }
+  return hasImage ? undefined : new PublishImageRequired();
 }
 
 const contentOf = (

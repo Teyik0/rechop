@@ -199,10 +199,12 @@ function changeProblems(
         product: found,
         category: found.category,
         categoryChanged: false,
+        images: found.images.length,
         inPack,
         requestedStatus: product.status,
       })
-    : product.status === "PUBLISHED" && bundlePublishProblem(found.variants);
+    : product.status === "PUBLISHED" &&
+      bundlePublishProblem(found.variants, found.images.length > 0);
   const missing = referenced(product.collections).filter(
     (id) => !collections.has(id),
   );

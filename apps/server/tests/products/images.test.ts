@@ -3,11 +3,10 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { storeRouter } from "@rechop/server/modules/stores";
 import { eq } from "drizzle-orm";
 
 import { imageTable, variantImageTable } from "../../drizzle/schema";
-import { priced, spiceWorldStoreId, testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -29,7 +28,6 @@ const remote = await mockRemoteImages();
 const api = treaty(productsRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
-const shop = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const photo = `${import.meta.dir}/../public/cumin.webp`;
 const at = (version: number) => ({ headers: { "x-version": version } });
 
@@ -107,54 +105,57 @@ const named404 = async (name: string) =>
   ).toBeUndefined();
 
 describe.concurrent("Images of a product and its variants", () => {
-  it("publishes a product without image, then takes away the only one it gets", async () => {
+  it("creates a draft without image, and publishes it once it has one", async () => {
     const { data, error } = await post();
     expect(error).toBeNull();
     expectSingle(data);
     expect(data.images).toEqual([]);
 
-    const { data: published } = await api
+    const { error: refused } = await api
       .products({ id: data.id })
       .patch({ status: "PUBLISHED" }, at(data.version));
-    expect(published).toMatchObject({ status: "PUBLISHED", images: [] });
-
-    const { data: illustrated } = await api
-      .products({ id: data.id })
-      .patch(
-        { images: { create: [{ file: file(photo), position: 0 }] } },
-        at(data.version + 1),
-      );
-    expect(illustrated?.images).toHaveLength(1);
-    const { data: emptied } = await api
-      .products({ id: data.id })
-      .patch(
-        { images: { delete: illustrated?.images.map(({ id }) => id) } },
-        at(data.version + 2),
-      );
-    expect(emptied).toMatchObject({ status: "PUBLISHED", images: [] });
-
-    const listed = await shop.products.get({
-      query: { locale: LOCALE, name: data.translations[LOCALE]?.name },
+    expect(refused).toMatchObject({
+      status: 400,
+      value: { code: "PUBLISH_IMAGE_REQUIRED", field: "images" },
     });
-    expect(listed.data).toMatchObject([
-      { id: data.id, img: null, imgMedium: null },
-    ]);
-  });
-
-  it("publishes many drafts without image in one call", async () => {
-    const { data } = await post();
-    expectSingle(data);
-    const { data: bulked, error } = await api.products.bulk.patch({
+    const { error: bulked } = await api.products.bulk.patch({
       products: [{ id: data.id, version: data.version, status: "PUBLISHED" }],
     });
-    expect(error).toBeNull();
-    expect(bulked?.count).toBe(1);
-    expect((await read(data.id)).status).toBe("PUBLISHED");
+    expect(bulked).toMatchObject({
+      status: 422,
+      value: {
+        details: {
+          products: [{ id: data.id, code: "PUBLISH_IMAGE_REQUIRED" }],
+        },
+      },
+    });
+
+    const { data: published } = await api.products({ id: data.id }).patch(
+      {
+        status: "PUBLISHED",
+        images: { create: [{ file: file(photo), position: 0 }] },
+      },
+      at(data.version),
+    );
+    expect(published).toMatchObject({ status: "PUBLISHED" });
+    expect(published?.images).toHaveLength(1);
+
+    const { error: emptied } = await api
+      .products({ id: data.id })
+      .patch(
+        { images: { delete: published?.images.map(({ id }) => id) } },
+        at(data.version + 1),
+      );
+    expect(emptied).toMatchObject({
+      status: 400,
+      value: { code: "PUBLISH_IMAGE_REQUIRED" },
+    });
+    expect((await read(data.id)).images).toHaveLength(1);
   });
 
-  it("creates a published product and a published pack without image", async () => {
+  it("refuses to create a published product or pack without image", async () => {
     const held = await createTestVariant(testDb);
-    const [single, pack] = await Promise.all([
+    const [{ error, name }, pack] = await Promise.all([
       post({ status: "PUBLISHED" }),
       api.products.post({
         kind: "BUNDLE",
@@ -169,10 +170,13 @@ describe.concurrent("Images of a product and its variants", () => {
         ],
       }),
     ]);
-    for (const { data, error } of [single, pack]) {
-      expect(error).toBeNull();
-      expect(data).toMatchObject({ status: "PUBLISHED", images: [] });
+    for (const refused of [error, pack.error]) {
+      expect(refused).toMatchObject({
+        status: 400,
+        value: { code: "PUBLISH_IMAGE_REQUIRED" },
+      });
     }
+    await named404(name);
   });
 
   it("gives each variant its own ordered images", async () => {
@@ -322,10 +326,13 @@ describe.concurrent("Images of a product and its variants", () => {
       images: [{ id: box.id, position: 0 }],
       variants: [{ id: boxed.id, images: [] }],
     });
-    const { data: emptied } = await api
+    const { error: emptied } = await api
       .products({ id: data.id })
       .patch({ images: { delete: [box.id] } }, at(data.version + 1));
-    expect(emptied).toMatchObject({ status: "PUBLISHED", images: [] });
+    expect(emptied).toMatchObject({
+      status: 400,
+      value: { code: "PUBLISH_IMAGE_REQUIRED" },
+    });
   });
 
   it("keeps an image a variant shows until the same call takes it off", async () => {

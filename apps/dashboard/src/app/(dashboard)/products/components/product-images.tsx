@@ -120,10 +120,20 @@ export function useObjectUrl(file?: File) {
 
 const announcements = announcing("Image", ", the cover");
 
-export const imagesProblem = (images: ImageDraft[]) =>
-  images.reduce((sum, { file }) => sum + (file?.size ?? 0), 0) > MAX_FILES_BYTES
-    ? `The new images weigh more than ${MAX_FILES_BYTES / 1_000_000} MB together: save some of them first, then add the others.`
+export const imagesProblem = (
+  images: ImageDraft[],
+  status: ProductModel.productStatus,
+) => {
+  if (
+    images.reduce((sum, { file }) => sum + (file?.size ?? 0), 0) >
+    MAX_FILES_BYTES
+  ) {
+    return `The new images weigh more than ${MAX_FILES_BYTES / 1_000_000} MB together: save some of them first, then add the others.`;
+  }
+  return status === "PUBLISHED" && images.length === 0
+    ? "Add an image to publish, or keep it as a draft."
     : undefined;
+};
 
 export function DraftImage({
   className,

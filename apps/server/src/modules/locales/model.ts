@@ -55,11 +55,14 @@ export const localeCode = t.UnionEnum(LANGUAGE_CODES);
 export const localeQuery = t.ObjectClosed({ locale: localeCode });
 export type localeQuery = UnwrapSchema<typeof localeQuery>;
 
-export const localized = <T extends TSchema & AnySchema>(schema: T) =>
+export const localized = <T extends TSchema & AnySchema>(
+  schema: T,
+  minProperties = 1,
+) =>
   t.Unsafe<{ [code in languageCode]?: UnwrapSchema<T> }>(
     t.Partial(
       t.Record(t.Union(LANGUAGE_CODES.map((code) => t.Literal(code))), schema),
-      { additionalProperties: false, minProperties: 1 },
+      { additionalProperties: false, minProperties },
     ),
   );
 

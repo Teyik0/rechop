@@ -16,6 +16,7 @@ import {
   collectionTranslationTable,
   discountTable,
   discountTranslationTable,
+  imageCaptionTable,
   productSlugRedirectTable,
   productTable,
   productTranslationTable,
@@ -100,6 +101,7 @@ export const LOCALIZED: (PgTable & {
       },
   ),
   productSlugRedirectTable,
+  imageCaptionTable,
 ];
 
 export const CATALOG = (organizationId: string) => [

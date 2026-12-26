@@ -2,7 +2,7 @@ import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
 import type { languageCode } from "../locales/model";
-import { MAX_STORE_SITES, MAX_STORES } from "./constants";
+import { MAX_GALLERY_PHOTOS, MAX_STORE_SITES, MAX_STORES } from "./constants";
 import type * as StoreModel from "./model";
 import type { country } from "./model";
 
@@ -88,6 +88,36 @@ export class StoreProductUnknown extends unresolved("PRODUCT_NOT_FOUND") {
         ? `There is no product ${ids.join(", ")}. Use product ids from list_products.`
         : "One or more products do not exist. Use product ids from list_products.",
       { ids },
+    );
+  }
+}
+
+export class PhotoNotFound extends unresolved("PHOTO_NOT_FOUND") {
+  constructor(ids: string[]) {
+    super(
+      "gallery",
+      `The gallery of this store has no photo ${ids.join(", ")}. Use photo ids from get_store.`,
+      { ids },
+    );
+  }
+}
+
+export class GalleryFull extends unresolved("GALLERY_FULL") {
+  constructor(count: number) {
+    super(
+      "gallery",
+      `The gallery of a store holds at most ${MAX_GALLERY_PHOTOS} photos: this call would leave ${count}. Delete some in the same call, or add fewer.`,
+    );
+  }
+}
+
+export class InvalidPhotoPositions extends unresolved(
+  "INVALID_PHOTO_POSITIONS",
+) {
+  constructor(count: number) {
+    super(
+      "gallery",
+      `Photo positions must be 0 to ${count - 1}, each used once. Move the other photos in the same call when you add, delete or reorder one.`,
     );
   }
 }

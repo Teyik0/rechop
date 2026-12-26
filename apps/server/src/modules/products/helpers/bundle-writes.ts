@@ -25,6 +25,7 @@ import { pricedStores, storeLists } from "../../price-lists/helpers/prices";
 import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
+import { uploadImages, writeImages } from "../../uploads";
 import { RELINKED } from "../constants";
 import {
   BundleCollectionNotFound,
@@ -60,7 +61,7 @@ import {
   surchargeProblem,
 } from "../validators/bundles";
 import { hasProductChanges } from "../validators/has-changes";
-import { validateImages } from "../validators/images";
+import { remainingImages, validateImages } from "../validators/images";
 import { referenceProblems } from "../validators/patch";
 import { refreshBundleStock } from "./bundle-stock";
 import type { ProductOf } from "./bundle-variants";
@@ -72,7 +73,6 @@ import {
   planCollections,
   setCollections,
 } from "./collections";
-import { uploadImages, writeImages } from "./images";
 import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
@@ -282,7 +282,9 @@ export async function postBundle(
   const unpriced =
     surchargeProblem(resulting) ??
     choiceCountProblem(resulting) ??
-    (publishing ? bundlePublishProblem(resulting) : undefined);
+    (publishing
+      ? bundlePublishProblem(resulting, images.length > 0)
+      : undefined);
   if (unpriced) {
     return unpriced;
   }
@@ -350,9 +352,15 @@ export async function postBundle(
           [{ productId: id, texts }],
           locales,
         );
-        const imageRefs = await writeImages(tx, id, [], uploaded, {
-          create: images,
-        });
+        const imageRefs = await writeImages(
+          tx,
+          { productId: id },
+          [],
+          uploaded,
+          {
+            create: images,
+          },
+        );
         const created = await insertBundleVariants(
           tx,
           id,
@@ -484,9 +492,14 @@ async function reviewBundlePatch(
     return current;
   }
   const publishing = (requestedStatus ?? current.status) === "PUBLISHED";
+  const imagesRemoved = Boolean(iOps?.delete?.length);
   const unpriced =
-    publishing && (requestedStatus || variants)
-      ? bundlePublishProblem(resulting)
+    publishing && (requestedStatus || variants || imagesRemoved)
+      ? bundlePublishProblem(
+          resulting,
+          remainingImages(current.images.length, iOps) > 0 ||
+            !(requestedStatus || imagesRemoved),
+        )
       : undefined;
   return (
     unpriced ?? {
@@ -672,7 +685,7 @@ export async function patchBundle(
         );
         const imageRefs = await writeImages(
           tx,
-          id,
+          { productId: id },
           current.images,
           uploaded,
           iOps,

@@ -1,3 +1,4 @@
+import { inSequence } from "../../shared";
 import {
   InvalidImagePositions,
   ProductImageInUse,
@@ -6,7 +7,7 @@ import {
   VariantImageUnknown,
 } from "../errors";
 import type * as ProductModel from "../model";
-import { applyVariantImageEdits, inSequence } from "../model";
+import { applyVariantImageEdits } from "../model";
 
 interface Current {
   images: { id: string; position: number }[];
@@ -53,6 +54,11 @@ export function variantImageProblems(
     }),
   ];
 }
+
+export const remainingImages = (
+  current: number,
+  { create = [], delete: deleted = [] }: ProductModel.imageOperations = {},
+) => current - deleted.length + create.length;
 
 export function validateImages(
   { images, variants }: Current,

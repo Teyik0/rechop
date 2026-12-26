@@ -1,16 +1,34 @@
 import type { UnwrapSchema } from "elysia";
 
-import { localeCode, MAX_LOCALES } from "../locales/model";
+import {
+  localeCode,
+  localized,
+  MAX_LOCALES,
+  translation,
+  translationEdits,
+  translationList,
+} from "../locales/model";
 import { MAX_LOCATION_NAME, MAX_LOCATIONS } from "../locations/constants";
 import { amount, currency } from "../price-lists/model";
-import { repeated, t, uuid } from "../shared";
+import {
+  imageFile,
+  imageLink,
+  imageUrl,
+  oneSource,
+  oneSourceMessage,
+  repeated,
+  t,
+  uuid,
+} from "../shared";
 import {
   ASSORTMENTS,
   CONTACT_EMAIL,
   COUNTRIES,
   MAX_ASSORTMENT_EDITS,
+  MAX_CAPTION,
   MAX_DELIVERY_DAYS,
   MAX_EMAIL_LENGTH,
+  MAX_GALLERY_PHOTOS,
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
   MAX_STORE_SITES,
@@ -170,6 +188,69 @@ export type hostResult = UnwrapSchema<typeof hostResult>;
 const SOLD_LOCATIONS =
   "The locations whose stock the store sells, by priority. An order leaves from the first one that holds all of it. Otherwise checkout aims for few split lines, then few locations: step by step, it takes the locations the order already uses, then the one that fits the most whole lines when they are placed one after the other, priority deciding a tie. Another choice could sometimes fit more, so it does not guarantee the fewest. A line is split when no location still holds it whole once the other lines are served.";
 
+export const caption = t.String({
+  pattern: String.raw`.*\S.*`,
+  maxLength: MAX_CAPTION,
+  description:
+    "What the photo shows, in this language, for those who do not see it.",
+});
+
+const photoPosition = t.Integer({
+  minimum: 0,
+  maximum: MAX_GALLERY_PHOTOS - 1,
+  description: "Its place in the gallery, from 0.",
+});
+
+export const galleryPhoto = t.ObjectClosed({
+  id: uuid,
+  position: photoPosition,
+  url: imageUrl,
+  caption: localized(caption, 0),
+});
+export type galleryPhoto = UnwrapSchema<typeof galleryPhoto>;
+
+const photoText = translation({ caption });
+const newPhoto = {
+  position: photoPosition,
+  translations: t.Optional(translationList(photoText)),
+};
+
+export const galleryEdits = t.CrudOperations(
+  "Photo",
+  t.Union([
+    t.ObjectClosed({ ...newPhoto, file: imageFile }),
+    t.ObjectClosed({ ...newPhoto, url: imageLink }),
+  ]),
+  t.Refine(
+    t.Edit({
+      file: t.Optional(imageFile),
+      url: t.Optional(imageLink),
+      position: t.Optional(photoPosition),
+      translations: t.Optional(translationEdits(photoText, photoText)),
+    }),
+    oneSource,
+    oneSourceMessage,
+  ),
+  MAX_GALLERY_PHOTOS,
+);
+export type galleryEdits = UnwrapSchema<typeof galleryEdits>;
+
+export const publicPhoto = t.ObjectClosed({
+  id: uuid,
+  caption: t.Nullable(t.String(), {
+    description:
+      "What the photo shows, in the language asked, to use as its alt text. Null when it has none: show the photo as decorative (an empty alt).",
+  }),
+  urlThumb: imageUrl,
+  urlMedium: imageUrl,
+  urlLarge: imageUrl,
+});
+export type publicPhoto = UnwrapSchema<typeof publicPhoto>;
+
+export const publicGallery = t.Array(publicPhoto, {
+  maxItems: MAX_GALLERY_PHOTOS,
+});
+
 export const storeResult = t.ObjectClosed({
   id: uuid,
   handle,
@@ -200,6 +281,11 @@ export const storeResult = t.ObjectClosed({
     description:
       "The merchant's own websites, hosted elsewhere, with whether the domain of each is proven.",
   }),
+  gallery: t.Array(galleryPhoto, {
+    maxItems: MAX_GALLERY_PHOTOS,
+    description:
+      "The photos of the store, in the order its site shows them, each with its caption by language.",
+  }),
   version: t.Integer({
     description:
       "Changes with every update of the store, but not when one of its sites is verified: send it back as x-version to update the store.",
@@ -209,7 +295,7 @@ export const storeResult = t.ObjectClosed({
 });
 export type storeResult = UnwrapSchema<typeof storeResult>;
 
-export const storeListItem = t.Omit(storeResult, ["exceptions"]);
+export const storeListItem = t.Omit(storeResult, ["exceptions", "gallery"]);
 export type storeListItem = UnwrapSchema<typeof storeListItem>;
 
 export const storeList = t.ArrayUnbounded(storeListItem);
@@ -316,5 +402,6 @@ export const patchBody = t.ObjectClosed({
   products: t.Optional(t.References("Product", MAX_ASSORTMENT_EDITS)),
   shipping: t.Optional(rateEdits),
   sites: t.Optional(t.References("Site", MAX_STORE_SITES, host)),
+  gallery: t.Optional(galleryEdits),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;

@@ -327,6 +327,23 @@ export class PublishPriceRequired extends HTTPError.id(
   "Bad Request",
 ) {}
 
+export class PublishImageRequired extends HTTPError.id(
+  "PUBLISH_IMAGE_REQUIRED",
+  "Bad Request",
+) {
+  readonly field = "images";
+
+  constructor(label = "") {
+    super(
+      `${label}Cannot publish: a published product needs at least one image. Add one first, or keep the product as a draft.`,
+    );
+  }
+
+  override extension() {
+    return { field: this.field };
+  }
+}
+
 export class PublishVariantsIndistinct extends HTTPError.id(
   "PUBLISH_VARIANTS_INDISTINCT",
   "Bad Request",

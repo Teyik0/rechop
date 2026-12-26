@@ -2,6 +2,7 @@ import { purge, tag } from "@rechop/server/lib/cdn";
 import {
   allOrNothing,
   catchConstraints,
+  SNAPSHOT,
   withTenant,
 } from "@rechop/server/lib/db";
 import { txtRecords } from "@rechop/server/lib/dns";
@@ -11,6 +12,8 @@ import { status } from "elysia";
 
 import { storeSiteTable } from "../../../drizzle/schema";
 import { patchProblem } from "../errors";
+import { lockLocales } from "../locales/helpers/queries";
+import type { languageCode } from "../locales/model";
 import { LocationLimit, LocationNameTaken } from "../locations/errors";
 import { lockStorePool } from "../locations/helpers/pools";
 import {
@@ -39,7 +42,13 @@ import {
 } from "./errors";
 import { unknownProducts, writeAssortment } from "./helpers/assortment-writes";
 import { createStore } from "./helpers/create";
-import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
+import {
+  planGallery,
+  publishedPhotos,
+  uploadGallery,
+  writeGallery,
+} from "./helpers/gallery";
+import { liveCodes, planLocales, writeLocales } from "./helpers/locales";
 import {
   dropPriceList,
   lockEditedStore,
@@ -49,6 +58,7 @@ import {
   settleCopy,
 } from "./helpers/prices";
 import { readProfile } from "./helpers/profile";
+import type { Shop } from "./helpers/queries";
 import {
   liveShop,
   readStore,
@@ -83,8 +93,10 @@ export const storeService = {
     organizationId,
     storeId,
   }: StoreModel.storeParams & { organizationId: string }) {
-    const store = await withTenant(organizationId, (tx) =>
-      readStore(tx, organizationId, storeId),
+    const store = await withTenant(
+      organizationId,
+      (tx) => readStore(tx, organizationId, storeId),
+      SNAPSHOT,
     );
     return store ?? new StoreNotFound();
   },
@@ -133,10 +145,19 @@ export const storeService = {
     products = {},
     shipping = {},
     sites = {},
+    gallery,
     expectedVersion,
   }: StoreModel.storeParams &
     StoreModel.patchBody &
     ExpectedVersion & { organizationId: string }) {
+    const sent = await uploadGallery(organizationId, {
+      storeId,
+      gallery,
+      expectedVersion,
+    });
+    if (sent instanceof Error) {
+      return sent;
+    }
     const outcome = await settleCopy(
       catchConstraints(
         [StoreCurrencyMismatch, StoreProductUnknown],
@@ -144,7 +165,7 @@ export const storeService = {
           if (locations) {
             await lockOrganization(tx);
           }
-          const live = await lockLiveLocales(tx);
+          const known = await lockLocales(tx);
           const edited = await lockEditedStore(
             tx,
             storeId,
@@ -158,7 +179,7 @@ export const storeService = {
           const sold = currency ?? store.currency;
           const { problems, ...localePlan } = planLocales({
             current: await servedLocales(tx, storeId),
-            live,
+            live: liveCodes(known),
             ...locales,
             defaultLocale,
           });
@@ -168,10 +189,12 @@ export const storeService = {
             sold !== store.currency,
           );
           const sitePlan = await planStoreSites(tx, storeId, sites);
+          const photos = await planGallery(tx, storeId, known, sent);
           const problem = patchProblem([
             ...pricesProblems(sold, store, prices, source),
             ...rates.problems,
             ...sitePlan.problems,
+            ...photos.problems,
             ...problems,
             ...(await unknownLocations(tx, locations)),
             ...(await unknownProducts(tx, products)),
@@ -217,6 +240,7 @@ export const storeService = {
             rates.replaced.length + rates.written.length > 0 ||
             sold !== store.currency;
 
+          const rehung = await writeGallery(tx, storeId, photos);
           const replyTo = contactOf(store, contactEmail);
 
           await openShelf(tx, { stockPoolId, priceListId, unpriced });
@@ -233,6 +257,7 @@ export const storeService = {
               stockPoolId,
             },
             changed ||
+              rehung ||
               replyTo !== store.contactEmail ||
               sitePlan.claimed.length + sitePlan.dropped.length > 0,
           );
@@ -271,6 +296,12 @@ export const storeService = {
       await fillShelves(organizationId);
     }
     return store;
+  },
+
+  async gallery(shop: Shop, locale: languageCode) {
+    return await withTenant(shop.organizationId, (tx) =>
+      publishedPhotos(tx, shop.id, locale),
+    );
   },
 
   profile: readProfile,

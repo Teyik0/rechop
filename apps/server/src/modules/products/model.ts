@@ -32,6 +32,7 @@ import {
   imageFile,
   imageLink,
   imageResult,
+  inSequence,
   MAX_ATTRIBUTES,
   MAX_FILTER_VALUES,
   NAME_ERROR,
@@ -349,11 +350,6 @@ export const imageOperations = t.CrudOperations(
 );
 export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
-export const inSequence = (images: { position: number }[]) =>
-  images
-    .map(({ position }) => position)
-    .toSorted((a, b) => a - b)
-    .every((position, index) => position === index);
 const SEQUENCE = "Image positions must be 0 to n-1, each used once";
 
 const createdImage = t.ObjectClosed({ ref: imageRef, position: imagePosition });
@@ -603,7 +599,7 @@ const productCreate = {
       t.Array(imageCreate, {
         maxItems: MAX_IMAGES_PER_PRODUCT,
         description:
-          "Every image of the product, those of its variants included, each as file or url. Positions are 0 to n-1, each used once: 0 is the cover. None are required. The files of one request total at most 90 MB: send the others as url, or in a later update.",
+          "Every image of the product, those of its variants included, each as file or url. Positions are 0 to n-1, each used once: 0 is the cover. A PUBLISHED product needs at least one; a draft may have none. The files of one request total at most 90 MB: send the others as url, or in a later update.",
         error: `Add up to ${MAX_IMAGES_PER_PRODUCT} images.`,
       }),
       inSequence,

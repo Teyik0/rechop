@@ -4,13 +4,18 @@ import type * as StoreModel from "@rechop/server/modules/stores/model";
 
 import { formatList } from "../../../../../lib/format";
 import type { PriceList } from "../../../../../lib/prices";
+import type { PhotoDraft } from "./gallery-draft";
+import { galleryEdits } from "./gallery-draft";
 
 export type SavedStore = StoreModel.storeListItem;
+
+export type OpenStore = StoreModel.storeResult;
 
 export interface StoreFields {
   assortment: StoreModel.assortment;
   currency: PriceListModel.currency;
   defaultLocale: languageCode;
+  gallery: PhotoDraft[];
   handle: string;
   locales: languageCode[];
   locations: string[];
@@ -143,12 +148,14 @@ export function chosenPrices(
 }
 
 export const storeEdits = (
-  store: SavedStore,
+  store: OpenStore,
   value: StoreFields,
+  languages: languageCode[],
 ): StoreModel.patchBody => {
   const served = store.locales.map(({ code }) => code);
   const added = value.locales.filter((code) => !served.includes(code));
   const removed = served.filter((code) => !value.locales.includes(code));
+  const gallery = galleryEdits(store.gallery, value.gallery, languages);
   const isDefault = store.locales.some(
     (locale) => locale.isDefault && locale.code === value.defaultLocale,
   );
@@ -165,6 +172,7 @@ export const storeEdits = (
     ...(value.locations.join() !== store.locations.join() && {
       locations: value.locations,
     }),
+    ...(gallery && { gallery }),
   };
 };
 

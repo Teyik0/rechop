@@ -199,7 +199,7 @@ function Readiness({
     {
       label: "Cover image",
       ok: values.images.length > 0,
-      detail: "Optional: shown in listings and at the top of the pack page",
+      detail: "Shown in listings and at the top of the pack page",
     },
     {
       label: "Items",
@@ -295,8 +295,8 @@ const textErrors = (translations: Translations): FieldErrors => {
   );
 };
 
-const imagesError = ({ images }: PackFields): FieldErrors => {
-  const message = imagesProblem(images);
+const imagesError = ({ images, status }: PackFields): FieldErrors => {
+  const message = imagesProblem(images, status);
   return message ? { images: { message } } : {};
 };
 
