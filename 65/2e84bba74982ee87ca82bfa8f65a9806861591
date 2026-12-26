@@ -1,0 +1,35 @@
+AGENTS.md
+  s_68676ce3ecee00::t_6c940182875444 17
+apps/server/src/modules/carriers/helpers/points.ts
+  s_68676ce3ecee00::t_699af5092543bf 24,27,69-73
+apps/server/src/modules/legal/templates.ts
+  s_68676ce3ecee00::t_699af5092543bf 296,326-327,352,382
+  s_68676ce3ecee00::t_6c940182875444 308,364
+  s_68676ce3ecee00::t_cd78772b1308cb 383
+apps/server/src/modules/carts/index.ts
+  s_68676ce3ecee00::t_699af5092543bf 121,169
+apps/server/src/modules/carriers/service.ts
+  s_68676ce3ecee00::t_6c940182875444 61-65
+apps/server/tests/carriers.test.ts
+  s_68676ce3ecee00::t_71cf9b5f153130 355
+apps/server/tests/orders/guest-limits.test.ts
+  s_68676ce3ecee00::t_9e7c68d29add75 243-246
+apps/server/tests/orders/relay.test.ts
+  s_68676ce3ecee00::t_049f3993d2aeb7 459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "652e84bba74982ee87ca82bfa8f65a9806861591",
+  "prompts": {},
+  "sessions": {
+    "s_68676ce3ecee00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db00e708-94f1-4381-a0fb-f7d30b460bae",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
