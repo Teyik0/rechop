@@ -19,23 +19,33 @@ const money = (cents: number, currency: string) =>
     cents / 100,
   );
 
-function Terms({ rechop, termsId }: Pick<ShopProps, "rechop" | "termsId">) {
-  const [text, setText] = useState("");
+interface ShownTerms {
+  id: string | null;
+  text: string;
+}
+
+function useTerms(rechop: Rechop, termsId: string | null) {
+  const [shown, setShown] = useState<ShownTerms>({ id: null, text: "" });
   useEffect(() => {
+    let current = true;
     const read = async () => {
       const { data, error } = await rechop.legal({ locale });
-      setText(error ? messageOf(error, locale) : (data.terms?.text ?? ""));
+      if (current) {
+        setShown(
+          error
+            ? { id: null, text: messageOf(error, locale) }
+            : { id: data.terms?.id ?? null, text: data.terms?.text ?? "" },
+        );
+      }
     };
     if (termsId) {
       read();
     }
+    return () => {
+      current = false;
+    };
   }, [rechop, termsId]);
-  return (
-    <details>
-      <summary>Lire les conditions générales de vente</summary>
-      <pre id="terms">{text}</pre>
-    </details>
-  );
+  return shown;
 }
 
 function Thanks({
@@ -71,6 +81,7 @@ function Checkout({
     termsId,
     pages: { thanks: "thanks", cart: "./", withdrawal: "withdrawal" },
   });
+  const terms = useTerms(rechop, checkout.termsId);
   const order = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const typed = new FormData(event.currentTarget);
@@ -160,13 +171,17 @@ function Checkout({
       <label>
         <input
           checked={checkout.accepted}
+          disabled={terms.id !== checkout.termsId}
           id="accepted"
           onChange={(event) => checkout.accept(event.target.checked)}
           type="checkbox"
         />{" "}
         J’accepte les conditions générales de vente
       </label>
-      <Terms rechop={rechop} termsId={checkout.termsId} />
+      <details>
+        <summary>Lire les conditions générales de vente</summary>
+        <pre id="terms">{terms.text}</pre>
+      </details>
       <p id="alert" role="alert">
         {checkout.refusal?.message ?? checkout.failed?.message}
       </p>

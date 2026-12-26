@@ -23,16 +23,23 @@ const money = (cents: number, currency: string) =>
     cents / 100,
   );
 
+let askedTerms: string | null = null;
 let shownTerms: string | null = null;
 const showTerms = async (termsId: string | null) => {
-  if (termsId === shownTerms) {
+  byId<HTMLInputElement>("accepted").disabled = shownTerms !== termsId;
+  if (termsId === askedTerms) {
     return;
   }
-  shownTerms = termsId;
+  askedTerms = termsId;
   const { data, error } = await rechop.legal({ locale });
+  if (askedTerms !== termsId) {
+    return;
+  }
+  shownTerms = data?.terms?.id ?? null;
   byId("terms").textContent = error
     ? messageOf(error, locale)
     : (data.terms?.text ?? "");
+  byId<HTMLInputElement>("accepted").disabled = shownTerms !== termsId;
 };
 
 const showThanks = async (returned: string) => {
