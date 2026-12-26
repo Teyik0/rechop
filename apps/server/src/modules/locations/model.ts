@@ -9,6 +9,7 @@ import {
   MAX_EXCEPTIONS,
   MAX_LOCATION_NAME,
   MAX_LOCATIONS,
+  MAX_MISSED_PICKUPS,
   MAX_PICKUP_INSTRUCTIONS,
   MAX_READY_MINUTES,
   MIN_READY_MINUTES,
@@ -173,6 +174,16 @@ const alertEmail = t.Nullable(emailAddress, {
     "Where the merchant's own staff learns of each order to prepare there: one email per parcel, once it is paid or moved there, with the pickup time or that it ships, the name of the customer and the items. Null: no email. Customers never see it.",
 });
 
+export const missedPickup = t.ObjectClosed({
+  orderId: uuid,
+  number: t.Integer(),
+  pickupAt: t.Date({ description: "The time told to the customer." }),
+  timeZone: t.String({
+    description: "The time zone the customer was told that time in.",
+  }),
+});
+export type missedPickup = UnwrapSchema<typeof missedPickup>;
+
 export const locationParams = t.Object({ locationId: uuid });
 export type locationParams = UnwrapSchema<typeof locationParams>;
 
@@ -198,6 +209,11 @@ export const locationResult = t.ObjectClosed({
   }),
   holdsStock: t.Boolean({
     description: "false when the location holds no unit of any stock.",
+  }),
+  missedPickups: t.Array(missedPickup, {
+    maxItems: MAX_MISSED_PICKUPS,
+    description:
+      "The paid orders customers are still to collect there at a time the location is closed, or stopped order pickup, since they ordered: the 100 soonest. Nothing moves them, since their time was told to the customer: warn the user, who opens at that time, or contacts the customer, or refunds the order.",
   }),
   createdAt: t.Date(),
   updatedAt: t.Date(),

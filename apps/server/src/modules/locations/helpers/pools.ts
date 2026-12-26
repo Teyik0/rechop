@@ -24,6 +24,7 @@ import {
 } from "../../../../drizzle/schema";
 import { LocationUnknown } from "../errors";
 import type * as LocationModel from "../model";
+import { missedAt, readExpected } from "./missed";
 import { exceptionsOf, readExceptions } from "./opening";
 import { lockLocations, lockOrganization, lockPool } from "./queries";
 
@@ -58,7 +59,7 @@ export async function readLocations(
     .where(locationId ? eq(locationTable.id, locationId) : undefined)
     .orderBy(asc(locationTable.createdAt), asc(locationTable.id));
   const ids = locations.map(({ id }) => id);
-  const [sellers, exceptions] = ids.length
+  const [sellers, periods, expected] = ids.length
     ? await Promise.all([
         tx
           .select({
@@ -73,15 +74,20 @@ export async function readLocations(
           .where(inArray(stockPoolLocationTable.locationId, ids))
           .orderBy(asc(storeTable.createdAt), asc(storeTable.id)),
         readExceptions(tx, ids),
+        readExpected(tx, ids),
       ])
-    : [[], []];
-  return locations.map((location) => ({
-    ...location,
-    exceptions: exceptionsOf(location, exceptions),
-    stores: sellers.flatMap(({ id, locationId: sold }) =>
-      sold === location.id ? [id] : [],
-    ),
-  }));
+    : [[], [], []];
+  return locations.map((location) => {
+    const exceptions = exceptionsOf(location, periods);
+    return {
+      ...location,
+      exceptions,
+      stores: sellers.flatMap(({ id, locationId: sold }) =>
+        sold === location.id ? [id] : [],
+      ),
+      missedPickups: missedAt({ ...location, exceptions }, expected),
+    };
+  });
 }
 
 export async function createLocation(

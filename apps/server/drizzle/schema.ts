@@ -798,6 +798,9 @@ export const orderTable = pgTable(
     index("Order_organizationId_customerId_paid_idx")
       .on(table.organizationId, table.customerId, table.createdAt)
       .where(sql`${table.status} = 'PAID'`),
+    index("Order_organizationId_pickupAt_paid_idx")
+      .on(table.organizationId, table.pickupAt)
+      .where(sql`${table.status} = 'PAID' and ${table.pickupAt} is not null`),
     index("Order_expiresAt_pending_idx")
       .on(table.expiresAt)
       .where(sql`${table.status} = 'PENDING'`),

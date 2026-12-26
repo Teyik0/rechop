@@ -39,6 +39,7 @@ import { ROW_LINK } from "../../../../../components/row-link";
 import { api } from "../../../../../lib/api";
 import { formatDate, formatList } from "../../../../../lib/format";
 import { toastRefusal } from "./location-refusals";
+import { missedCount } from "./missed-pickups";
 import { OpeningStatus } from "./opening-status";
 
 type Location = LocationModel.locationResult;
@@ -192,6 +193,14 @@ export function LocationsTable() {
                             title="Customers can collect their orders here"
                           >
                             Pickup
+                          </span>
+                        ) : null}
+                        {location.missedPickups.length ? (
+                          <span
+                            className="text-warning shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium"
+                            title="Paid orders customers come to collect while this location is closed for pickup"
+                          >
+                            {missedCount(location)} while closed
                           </span>
                         ) : null}
                       </span>

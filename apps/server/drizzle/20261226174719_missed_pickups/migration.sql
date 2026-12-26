@@ -1,0 +1,1 @@
+CREATE INDEX "Order_organizationId_pickupAt_paid_idx" ON "Order" ("organizationId","pickupAt") WHERE "status" = 'PAID' and "pickupAt" is not null;
