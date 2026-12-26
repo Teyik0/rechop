@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useItemPrice } from "../lib/quote";
 import type { CartItem, Pack, Pickable } from "../lib/rechop";
 import { reach, rechop, STORE_ID } from "../lib/rechop";
 import { useShop } from "../lib/shop";
@@ -90,12 +91,6 @@ export function PackView({ pack }: { pack: Pack }) {
   const complete = choices.every(
     (slot) => countIn(chosen, slot) === slot.quantity,
   );
-  const price =
-    (variant?.price ?? 0) +
-    picked.reduce(
-      (sum, { pick, quantity }) => sum + pick.surcharge * quantity,
-      0,
-    );
   const selections: CartItem["selections"] = picked
     .filter(({ quantity }) => quantity > 0)
     .map(({ pick, quantity }) => ({
@@ -103,6 +98,13 @@ export function PackView({ pack }: { pack: Pack }) {
       quantity,
       ...(pick.variantId && { variantId: pick.variantId }),
     }));
+  const configured = variant && {
+    variantId: variant.id,
+    ...(selections.length && { selections }),
+  };
+  const quoted = useItemPrice(
+    complete && configured ? { ...configured, quantity: 1 } : undefined,
+  );
   const blockedBy = () => {
     if (!variant) {
       return texts.notSold;
@@ -130,10 +132,10 @@ export function PackView({ pack }: { pack: Pack }) {
           </h1>
           {variant ? (
             <p className="text-2xl">
-              {complete ? (
-                <Price amount={price} currency={variant.currency} />
-              ) : (
+              {quoted === undefined ? (
                 <FromPrice amount={variant.fromPrice} />
+              ) : (
+                <Price amount={quoted} currency={variant.currency} />
               )}
             </p>
           ) : null}
@@ -196,15 +198,7 @@ export function PackView({ pack }: { pack: Pack }) {
             />
           ))}
         </section>
-        <AddToCart
-          blocked={blockedBy()}
-          item={
-            variant && {
-              variantId: variant.id,
-              ...(selections.length && { selections }),
-            }
-          }
-        />
+        <AddToCart blocked={blockedBy()} item={configured} />
         {pack.perishable ? (
           <p className="text-mute text-sm">{texts.perishable}</p>
         ) : null}

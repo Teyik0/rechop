@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { setCode, setQuantity, useCart } from "../lib/cart";
+import { sameItem, setCode, setQuantity, useCart } from "../lib/cart";
 import { formatRate } from "../lib/format";
 import type { CartItem, Quote } from "../lib/rechop";
 import { useShop } from "../lib/shop";
@@ -41,6 +41,32 @@ const outranked = (quote: Quote) =>
     ({ code, status }) =>
       code === quote.discount?.code && status === "outranked",
   );
+
+const savedLines = (saved: CartItem[], lines: Line[]) => {
+  const bought = lines.filter(({ giftOf }) => !giftOf);
+  const exact = new Map(
+    bought.map((line) => [
+      line,
+      saved.find((item) => sameItem(item, itemOf(line))),
+    ]),
+  );
+  const unmatched = saved.filter((item) => ![...exact.values()].includes(item));
+  return new Map(
+    bought.map((line) => {
+      const found = exact.get(line);
+      if (found) {
+        return [line, found];
+      }
+      const orphans = bought.filter(
+        (one) => one.variantId === line.variantId && !exact.get(one),
+      );
+      const left = unmatched.filter(
+        ({ variantId }) => variantId === line.variantId,
+      );
+      return [line, left[orphans.indexOf(line)] ?? itemOf(line)];
+    }),
+  );
+};
 
 export const codeProblem = (
   texts: Texts,
@@ -104,6 +130,9 @@ export function LineList({
   quote: Quote;
 }) {
   const { prefix, texts } = useShop();
+  const cart = useCart();
+  const saved = savedLines(cart.items, quote.lines);
+  const savedOf = (line: Line) => saved.get(line) ?? itemOf(line);
   return (
     <ul className="divide-line grid divide-y">
       {quote.lines.map((line) => {
@@ -165,12 +194,12 @@ export function LineList({
                   <Quantity
                     label={line.productName}
                     max={10_000}
-                    onChange={(value) => setQuantity(itemOf(line), value)}
+                    onChange={(value) => setQuantity(savedOf(line), value)}
                     value={line.quantity}
                   />
                   <button
                     className="link text-sm"
-                    onClick={() => setQuantity(itemOf(line), 0)}
+                    onClick={() => setQuantity(savedOf(line), 0)}
                     type="button"
                   >
                     {texts.remove}

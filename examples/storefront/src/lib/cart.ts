@@ -100,20 +100,9 @@ export const addItem = (item: CartItem): "added" | "full" | "unsaved" => {
   return written ? "added" : "unsaved";
 };
 
-const lineOf = (items: CartItem[], item: CartItem) => {
-  const same = items.find((line) => sameItem(line, item));
-  if (same) {
-    return same;
-  }
-  const ofVariant = items.filter(
-    ({ variantId }) => variantId === item.variantId,
-  );
-  return ofVariant.length === 1 ? ofVariant[0] : undefined;
-};
-
 export const setQuantity = (item: CartItem, quantity: number) =>
   writeCart((cart) => {
-    const line = lineOf(cart.items, item);
+    const line = cart.items.find((one) => sameItem(one, item));
     return {
       ...cart,
       items:

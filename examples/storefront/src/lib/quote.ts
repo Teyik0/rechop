@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useCart, writeCart } from "./cart";
-import type { Country, Problem, Quote, QuoteBody } from "./rechop";
+import type { CartItem, Country, Problem, Quote, QuoteBody } from "./rechop";
 import { reach, rechop, STORE_ID } from "./rechop";
 import { useShop } from "./shop";
 
@@ -71,4 +71,35 @@ export const useQuote = (delivery: Delivery = {}) => {
   }, [price]);
 
   return { cart, pending, price, problem, quote, removed };
+};
+
+export const useItemPrice = (item: CartItem | undefined) => {
+  const { locale } = useShop();
+  const [priced, setPriced] = useState<
+    { asked: string; amount: number } | undefined
+  >(undefined);
+  const asked = item ? JSON.stringify(item) : "";
+  useEffect(() => {
+    if (!asked) {
+      return;
+    }
+    let current = true;
+    const read = async () => {
+      const { data } = await reach(() =>
+        rechop.POST("/stores/{storeId}/cart/quote", {
+          params: { path: { storeId: STORE_ID }, query: { locale } },
+          body: { items: [JSON.parse(asked) as CartItem] },
+        }),
+      );
+      const line = data?.lines.find(({ giftOf }) => !giftOf);
+      if (current && line) {
+        setPriced({ asked, amount: line.unitPrice });
+      }
+    };
+    read();
+    return () => {
+      current = false;
+    };
+  }, [asked, locale]);
+  return priced?.asked === asked ? priced.amount : undefined;
 };

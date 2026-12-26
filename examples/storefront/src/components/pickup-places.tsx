@@ -42,6 +42,7 @@ function PlaceCard({
   const [first] = place.times;
   const open = place.available && first !== undefined;
   const checked = place.id === picked;
+  const shown = at && place.times.includes(at) ? at : first;
   const when = (time: string) =>
     `${formatDay(time, locale, timeZone)}, ${formatTime(time, locale, timeZone)}`;
   const state = () => {
@@ -70,12 +71,12 @@ function PlaceCard({
       {checked && first ? (
         <label className="grid gap-1.5 pl-7">
           <span className="text-sm font-semibold">
-            {texts.pickupTime} · {formatDay(at ?? first, locale, timeZone)}
+            {texts.pickupTime} · {formatDay(shown ?? first, locale, timeZone)}
           </span>
           <select
             className="field max-w-44 tabular-nums"
             onChange={(event) => onTime(event.target.value)}
-            value={at && place.times.includes(at) ? at : first}
+            value={shown}
           >
             {place.times.map((time) => (
               <option key={time} value={time}>

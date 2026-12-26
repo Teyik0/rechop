@@ -59,6 +59,7 @@ function Checkout() {
     return (
       <div className="grid justify-items-start gap-4">
         <h1 className="text-4xl">{texts.checkoutTitle}</h1>
+        {removed ? <p className="text-danger">{texts.lineRemoved}</p> : null}
         <p role={problem ? "alert" : undefined}>
           {problem ? refusalOf(texts, problem) : texts.cartEmpty}
         </p>
