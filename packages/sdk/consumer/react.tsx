@@ -19,6 +19,8 @@ const money = (cents: number, currency: string) =>
     cents / 100,
   );
 
+const TERMS_RETRY_MS = 10_000;
+
 interface ShownTerms {
   id: string | null;
   text: string;
@@ -28,14 +30,18 @@ function useTerms(rechop: Rechop, termsId: string | null) {
   const [shown, setShown] = useState<ShownTerms>({ id: null, text: "" });
   useEffect(() => {
     let current = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const read = async () => {
       const { data, error } = await rechop.legal({ locale });
-      if (current) {
-        setShown(
-          error
-            ? { id: null, text: messageOf(error, locale) }
-            : { id: data.terms?.id ?? null, text: data.terms?.text ?? "" },
-        );
+      if (!current) {
+        return;
+      }
+      const next = error
+        ? { id: null, text: messageOf(error, locale) }
+        : { id: data.terms?.id ?? null, text: data.terms?.text ?? "" };
+      setShown(next);
+      if (next.id !== termsId) {
+        retry = setTimeout(read, TERMS_RETRY_MS);
       }
     };
     if (termsId) {
@@ -43,6 +49,7 @@ function useTerms(rechop: Rechop, termsId: string | null) {
     }
     return () => {
       current = false;
+      clearTimeout(retry);
     };
   }, [rechop, termsId]);
   return shown;

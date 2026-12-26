@@ -23,6 +23,7 @@ const money = (cents: number, currency: string) =>
     cents / 100,
   );
 
+const TERMS_RETRY_MS = 10_000;
 let askedTerms: string | null = null;
 let shownTerms: string | null = null;
 const showTerms = async (termsId: string | null) => {
@@ -40,6 +41,14 @@ const showTerms = async (termsId: string | null) => {
     ? messageOf(error, locale)
     : (data.terms?.text ?? "");
   byId<HTMLInputElement>("accepted").disabled = shownTerms !== termsId;
+  if (shownTerms !== termsId) {
+    setTimeout(() => {
+      if (askedTerms === termsId) {
+        askedTerms = null;
+        showTerms(termsId);
+      }
+    }, TERMS_RETRY_MS);
+  }
 };
 
 const showThanks = async (returned: string) => {
