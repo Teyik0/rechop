@@ -164,7 +164,7 @@ export function CustomersTable({
                       >
                         {customerName(customer)}
                       </Link>
-                      {customer.name && customer.email ? (
+                      {customer.name !== "" && customer.email ? (
                         <span className="text-muted-foreground truncate text-xs">
                           {customer.email}
                         </span>

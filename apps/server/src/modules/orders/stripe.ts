@@ -41,6 +41,12 @@ const isStripeLocale = (
 ): code is Stripe.Checkout.SessionCreateParams.Locale =>
   STRIPE_LOCALES.has(code);
 
+const withSession = (returnUrl: URL) => {
+  const page = new URL(returnUrl);
+  page.hash = "";
+  return `${page.href}${page.href.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`;
+};
+
 export async function createStripeCheckout({
   stripeAccount,
   orderId,
@@ -49,7 +55,7 @@ export async function createStripeCheckout({
   expiresAt,
   email,
   discount,
-  origin,
+  pages,
   locale,
   notice,
 }: OnAccount & {
@@ -59,7 +65,7 @@ export async function createStripeCheckout({
   expiresAt: Date;
   email: string;
   discount?: { name: string; amount: number };
-  origin: string;
+  pages: { cancelUrl: URL; returnUrl: URL };
   locale: string;
   notice: string;
 }) {
@@ -97,8 +103,8 @@ export async function createStripeCheckout({
         })),
         mode: "payment",
         expires_at: Math.floor(expiresAt.getTime() / 1000),
-        success_url: `${new URL(`/${locale}/checkout/success`, origin).href}?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: new URL(`/${locale}/cart`, origin).href,
+        success_url: withSession(pages.returnUrl),
+        cancel_url: pages.cancelUrl.href,
         metadata,
         payment_intent_data: {
           application_fee_amount: applicationFeeAmount,
@@ -291,21 +297,20 @@ const LINK_BRACKETS = /[[\]]/gu;
 
 export function legalNotice({
   locale,
-  origin,
   promised,
   seller,
+  servedAt,
 }: {
   locale: languageCode;
-  origin: string;
   promised: Promised;
   seller: Pick<publicSeller, "legalName" | "siren">;
+  servedAt?: string;
 }) {
-  const page = (path: string) => new URL(`/${locale}/${path}`, origin).href;
+  const page = (path: string) => new URL(`/${locale}/${path}`, servedAt).href;
   return LEGAL_NOTICE[languageOf(locale)]({
     promised,
     seller: `${seller.legalName.replaceAll(LINK_BRACKETS, "")} (SIREN ${seller.siren})`,
-    terms: page("terms"),
-    privacy: page("privacy"),
+    links: servedAt ? { terms: page("terms"), privacy: page("privacy") } : null,
   });
 }
 

@@ -39,6 +39,7 @@ import {
   mockStripe,
   mockUtapi,
   runBlocked,
+  sheetOf,
   shopOrigin,
   shopperAt,
   waitFor,
@@ -141,7 +142,7 @@ describe("account deletion", () => {
     const confirmed = await deleteUser(cookie, { token });
 
     expect(confirmed.status).toBe(200);
-    const { customerId } = await orderRow(paid.id);
+    const customerId = sheetOf(await orderRow(paid.id));
     expect(
       await Promise.all([
         usersLeft(userId),

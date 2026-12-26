@@ -1,16 +1,18 @@
-import type { itemsBody } from "@rechop/server/modules/carts/model";
+import type { quoteBody } from "@rechop/server/modules/carts/model";
 
 import { m } from "../paraglide/messages";
 
-export type CartItems = itemsBody["items"];
+export type CartItems = quoteBody["items"];
 
 const KEY = "spice-world:panier";
+const CODE_KEY = "spice-world:code";
+const ORDER_KEY = "spice-world:commande";
 
 export const CART_CHANGE = "panier";
 
-const storedCart = () => {
+const stored = (key: string) => {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -18,45 +20,77 @@ const storedCart = () => {
 
 const cartCheck = async () => {
   try {
-    const [{ itemsBody: schema }, { Value }] = await Promise.all([
+    const [{ quoteBody: schema }, { Value }] = await Promise.all([
       import("@rechop/server/modules/carts/model"),
       import("typebox/value"),
     ]);
-    return (items: unknown) => Value.Check(schema, { items });
+    return (cart: unknown): cart is quoteBody => Value.Check(schema, cart);
   } catch {
     return null;
   }
 };
 
-export const guestItems = async (): Promise<CartItems | undefined> => {
-  const stored = storedCart();
-  if (!stored) {
-    return [];
+export const guestCart = async (): Promise<quoteBody | undefined> => {
+  const kept = stored(KEY);
+  if (!kept) {
+    return { items: [] };
   }
   const check = await cartCheck();
   if (!check) {
     return undefined;
   }
   try {
-    const items = JSON.parse(stored);
-    return check(items) ? items : [];
+    const items = JSON.parse(kept);
+    const discountCode = stored(CODE_KEY);
+    const replaces = stored(ORDER_KEY);
+    const cart = {
+      items,
+      ...(discountCode && { discountCode }),
+      ...(replaces && { replaces }),
+    };
+    if (check(cart)) {
+      return cart;
+    }
+    return { items: check({ items }) ? items : [] };
   } catch {
-    return [];
+    return { items: [] };
   }
 };
 
-export const saveGuestItems = (items: CartItems) => {
+export const guestItems = async () => (await guestCart())?.items;
+
+const store = (key: string, value: string | null) => {
   try {
-    if (items.length) {
-      localStorage.setItem(KEY, JSON.stringify(items));
+    if (value) {
+      localStorage.setItem(key, value);
     } else {
-      localStorage.removeItem(KEY);
+      localStorage.removeItem(key);
     }
   } catch {
     return false;
   }
+  return true;
+};
+
+export const saveGuestItems = (items: CartItems) => {
+  if (!store(KEY, items.length ? JSON.stringify(items) : null)) {
+    return false;
+  }
   window.dispatchEvent(new Event(CART_CHANGE));
   return true;
+};
+
+export const saveGuestCode = (code: string | null) => store(CODE_KEY, code);
+
+export const saveGuestOrder = (orderId: string | null) =>
+  store(ORDER_KEY, orderId);
+
+export const closeGuestOrder = () => {
+  if (stored(ORDER_KEY)) {
+    saveGuestOrder(null);
+    saveGuestCode(null);
+    saveGuestItems([]);
+  }
 };
 
 type CartItem = CartItems[number];
@@ -147,6 +181,7 @@ const ERRORS: Record<string, () => string> = {
   CART_EMPTY: m.cart_error_empty,
   CART_FULL: m.cart_error_full,
   CHECKOUT_IN_PROGRESS: m.cart_error_checkout_in_progress,
+  CHECKOUT_LIMIT_REACHED: m.cart_error_checkout_limit_reached,
   CHOICE_INCOMPLETE: m.cart_error_choice_incomplete,
   CHOICE_UNAVAILABLE: m.cart_error_choice_unavailable,
   COUNTRY_NOT_SHIPPED: m.cart_error_country_not_shipped,
@@ -162,6 +197,7 @@ const ERRORS: Record<string, () => string> = {
   PAYMENTS_NOT_READY: m.cart_error_payments_not_ready,
   ORDER_AMOUNT_TOO_LARGE: m.cart_error_order_amount_too_large,
   ORDER_AMOUNT_TOO_SMALL: m.cart_error_order_amount_too_small,
+  ORDER_NOT_REPLACEABLE: m.cart_error_order_not_replaceable,
   PICKUP_NOT_OFFERED: m.cart_error_pickup_not_offered,
   PRICE_CHANGED: m.cart_error_price_changed,
   QUANTITY_TOO_LARGE: m.cart_error_quantity_too_large,

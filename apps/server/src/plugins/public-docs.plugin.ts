@@ -97,12 +97,13 @@ const documentOf = (api: AnyElysia) => {
     const { description, operationId, requestBody, responses } = (
       paths[path] as Record<string, Operation>
     )[method] as Operation;
+    const detail = route.hooks.detail as Record<string, unknown>;
     const served = path.replace(TRAILING_SLASH, "");
     operations[served] = {
       ...operations[served],
       [method]: {
         operationId,
-        description,
+        description: detail["x-public-description"] ?? description,
         parameters: parametersOf(route),
         ...(requestBody && {
           requestBody: {

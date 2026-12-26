@@ -19,7 +19,6 @@
   "cart_continue_shopping": "Continuer mes achats",
   "cart_total": "Total",
   "cart_pay": "Payer",
-  "cart_sign_in": "Se connecter",
   "cart_empty_title": "Rien dans le panier, pour l’instant.",
   "cart_empty_description": "Épices, poivres et mélanges, conditionnés à Paris.",
   "cart_empty_shop": "Découvrir la collection",
@@ -43,12 +42,9 @@
   "cart_blocked_discount_complete": "Complétez le panier ou retirez le code pour continuer.",
   "cart_blocked": "Ce panier ne peut pas être commandé en l’état.",
   "cart_summary_title": "Récapitulatif",
-  "cart_discount_signed_out": "Les codes promo s’appliquent une fois connecté.",
   "cart_checkout": "Passer au paiement",
   "cart_checkout_note": "Paiement sécurisé par Stripe. Rétractation sous 14 jours.",
-  "cart_sign_in_to_order": "Se connecter pour commander",
-  "cart_create_account": "Créer un compte",
-  "cart_guest_note": "Vos articles sont gardés sur cet appareil. À la connexion, ils rejoignent le panier de votre compte.",
+  "cart_guest_note": "Vous commandez sans compte. {#signIn}Connectez-vous{/signIn} ou {#signUp}créez un compte{/signUp} pour retrouver votre panier et vos commandes sur tous vos appareils.",
   "cart_subtotal": "Sous-total",
   "cart_discount": "Remise",
   "cart_shipping": "Livraison",
@@ -128,5 +124,7 @@
   "cart_error_country_not_shipped": "Cette boutique ne livre pas dans ce pays.",
   "cart_error_order_amount_too_small": "Un paiement par carte est d’au moins 1,00. Ajoutez un article.",
   "cart_pickup_offered": "Ou retrait gratuit : {places}. Vous choisissez à l’étape suivante.",
-  "cart_error_pickup_not_offered": "Ce lieu ne propose plus le retrait."
+  "cart_error_pickup_not_offered": "Ce lieu ne propose plus le retrait.",
+  "cart_error_checkout_limit_reached": "Trop de commandes ont été lancées depuis votre réseau. Réessayez dans une heure, ou connectez-vous.",
+  "cart_error_order_not_replaceable": "Votre commande précédente est déjà payée : vous recevez sa confirmation par e-mail. Pour en passer une autre, payez à nouveau."
 }

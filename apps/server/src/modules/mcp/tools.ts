@@ -27,6 +27,9 @@ export const mcpPlugin = new Elysia({
     description: string;
     destructive?: true;
     audience?: Audience[];
+    hidden?: string[];
+    pages?: Record<string, string>;
+    publicDescription?: string;
   }) => ({
     detail: {
       operationId: tool.name,
@@ -34,7 +37,10 @@ export const mcpPlugin = new Elysia({
       "x-mcp": {
         destructive: tool.destructive ?? false,
         audience: tool.audience ?? ["admin"],
+        hidden: tool.hidden ?? [],
+        pages: tool.pages ?? {},
       },
+      "x-public-description": tool.publicDescription,
     },
   }),
 });
@@ -262,12 +268,41 @@ const requestOf = (
 interface McpDetail {
   description: string;
   operationId: string;
-  "x-mcp": { audience: Audience[]; destructive: boolean };
+  "x-mcp": {
+    audience: Audience[];
+    destructive: boolean;
+    hidden: string[];
+    pages: Record<string, string>;
+  };
 }
+
+const omitting = (
+  { properties, required, ...input }: ReturnType<typeof inputsOf>[number],
+  hidden: string[],
+) => ({
+  ...input,
+  properties: Object.fromEntries(
+    Object.entries(properties).filter(([name]) => !hidden.includes(name)),
+  ),
+  required: required.filter((name) => !hidden.includes(name)),
+});
+
+const pagesAt = (
+  pages: Record<string, string>,
+  { locale }: Arguments,
+  { origin }: Delegation,
+) =>
+  Object.fromEntries(
+    Object.entries(pages).map(([field, path]) => [
+      field,
+      new URL(`/${locale}/${path}`, origin).href,
+    ]),
+  );
 
 const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
   const detail = route.hooks.detail as McpDetail;
-  const inputs = inputsOf(route);
+  const { hidden, pages } = detail["x-mcp"];
+  const inputs = inputsOf(route).map((input) => omitting(input, hidden));
   const locations = locationsOf(route, inputs);
   for (const { groups } of route.path.matchAll(/:(?<name>\w+)/gu)) {
     const name = String(groups?.name);
@@ -281,7 +316,8 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
   const files = [...new Set(inputs.flatMap((input) => input.files))];
   const shopBound =
     audience === "shop" && locations.get(SHOP_PARAM) === "params";
-  const exposed = (name: string) => !(shopBound && name === SHOP_PARAM);
+  const exposed = (name: string) =>
+    !((shopBound && name === SHOP_PARAM) || name in pages);
 
   return {
     name: detail.operationId,
@@ -310,11 +346,11 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
       additionalProperties: false,
     }),
     call: async (input, delegation) => {
-      const request = requestOf(
-        route,
-        locations,
-        shopBound ? { ...input, [SHOP_PARAM]: delegation.storeId } : input,
-      );
+      const request = requestOf(route, locations, {
+        ...input,
+        ...(shopBound && { [SHOP_PARAM]: delegation.storeId }),
+        ...pagesAt(pages, input, delegation),
+      });
       delegatedUsers.set(request, delegation);
       return await app.handle(request);
     },

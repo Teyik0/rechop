@@ -1,5 +1,8 @@
 import type { appItem } from "@rechop/server/modules/account/model";
-import type { cart as Cart } from "@rechop/server/modules/carts/model";
+import type {
+  cart as Cart,
+  quoteBody,
+} from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
@@ -13,10 +16,12 @@ import {
   cartError,
   codeOf,
   countOf,
+  guestCart,
   guestItems,
   itemKey,
   itemOf,
   keepQuoted,
+  saveGuestCode,
   saveGuestItems,
   withGuestCart,
   withQuantity,
@@ -109,6 +114,25 @@ export const route = defineRoute("/cart/")
     </div>
   ));
 
+const quoteGuest = async (
+  storeId: string,
+  guest: quoteBody,
+  query: { country?: StoreModel.country; locale: languageCode },
+) => {
+  const { cart } = api.stores({ storeId });
+  const { data, error } = await cart.quote.post(guest, { query });
+  const refused = codeOf(error?.value);
+  if (!(guest.discountCode && refused?.startsWith("DISCOUNT_"))) {
+    return { data };
+  }
+  saveGuestCode(null);
+  const { data: without } = await cart.quote.post(
+    { ...guest, discountCode: undefined },
+    { query },
+  );
+  return { codeRefused: cartError(refused), data: without };
+};
+
 const empty = (currency: Cart["currency"]): Cart => ({
   lines: [],
   discount: null,
@@ -170,24 +194,25 @@ function Basket({
     const syncGuest = () =>
       start(() =>
         withGuestCart(async () => {
-          const items = await guestItems();
-          if (!items) {
+          const guest = await guestCart();
+          if (!guest) {
             setError(cartError());
             return;
           }
+          const { items } = guest;
           if (!items.length) {
             setCart(empty(currency));
             return;
           }
-          const { data, error: failure } = await shop.cart.quote.post(
-            { items },
-            { query: { country, locale } },
-          );
-          if (failure) {
+          const { codeRefused, data } = await quoteGuest(storeId, guest, {
+            country,
+            locale,
+          });
+          if (!data) {
             setError(cartError());
             return;
           }
-          setError(undefined);
+          setError(codeRefused);
           setCart(data);
           if (
             !keepQuoted(
@@ -332,8 +357,8 @@ function Basket({
             {formatPrice(cart.totalAmount, cart.currency)}
           </b>
         </p>
-        <CheckoutLink cart={cart} pending={pending} signedIn={signedIn}>
-          {signedIn ? m.cart_pay() : m.cart_sign_in()}
+        <CheckoutLink cart={cart} pending={pending}>
+          {m.cart_pay()}
         </CheckoutLink>
       </div>
     </>

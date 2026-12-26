@@ -229,9 +229,9 @@ export function StoreSites() {
   return (
     <>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-        Any website can already show your products and prices. To let one take
+        Any website can show your products and prices. To let one sell, and take
         your customers back after they pay, prove that you hold its domain with
-        a DNS record. Paying from your own website is not open yet.
+        a DNS record.
       </p>
       <div className="grid max-w-3xl gap-4">
         {stores.map((store) => (

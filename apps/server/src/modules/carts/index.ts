@@ -10,9 +10,10 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
+import { BuyerRequired } from "../orders/errors";
 import * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
-import { storePlugin } from "../stores/plugin";
+import { originRefusal, storePlugin } from "../stores/plugin";
 import * as CartModel from "./model";
 import { cartService } from "./service";
 
@@ -109,7 +110,7 @@ const storeCartRouter = new Elysia({
   .post(
     "/quote",
     {
-      body: CartModel.itemsBody,
+      body: CartModel.quoteBody,
       storeLocale: true,
       anySite: true,
       query: CartModel.cartQuery,
@@ -117,16 +118,22 @@ const storeCartRouter = new Elysia({
       detail: {
         operationId: "quote_cart",
         description:
-          "Price a cart kept by the site, without saving anything: its lines with their issue, automatic promotions, shipping, pickup places and total. Read it again before each payment: a price or a stock read from the catalog can be a minute old. blockedBy says why the order would be refused, null when it would not.",
+          "Price a cart kept by the site, without saving anything: its lines with their issue, promotions, shipping, pickup places and total. discountCode applies a code the customer typed: discount.problem says why it does not apply, and trying many codes is refused for a minute (DISCOUNT_ATTEMPTS_EXCEEDED). Read it again before each payment: a price or a stock read from the catalog can be a minute old. blockedBy says why the order would be refused, null when it would not.",
       },
     },
-    async ({ body, query, request, shop }) =>
+    async ({ body, query, request, server, shop }) =>
       await cartService.quote({
         ...body,
         ...query,
         near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
+        ip: shopperIp(
+          request,
+          server,
+          env.PROXY_SECRET,
+          env.BEHIND_EDGE === "1",
+        ),
       }),
   );
 
@@ -144,34 +151,62 @@ const checkoutRouter = new Elysia({
   .post(
     "/",
     {
-      access: "login",
-      shopper: true,
+      access: "guest",
       storeLocale: true,
+      anySite: true,
       body: OrderModel.checkoutBody,
       response: { 201: OrderModel.checkoutResult },
       mcp: {
         name: "checkout_cart",
         audience: ["shop"],
+        hidden: ["guest"],
+        pages: {
+          returnUrl: "checkout/success",
+          cancelUrl: "cart",
+          withdrawalUrl: "withdrawal",
+        },
+        publicDescription:
+          "Order for a customer without an account and return checkoutUrl, the Stripe page where they pay: send them there. Send guest, delivery, the three pages of the site, termsId (terms.id of /legal, once the customer accepted those terms) and expected, what they saw. The stock is held until order.expiresAt. Keep order.id: if the customer comes back without paying, send it as guest.replaces in the next order, and as replaces when pricing the cart. Nothing is recorded about an abandoned order's customer. The refusals to show: RETURN_URL_NOT_ALLOWED (prove the site first), PRICE_CHANGED (price the cart again), TERMS_CHANGED, ADDRESS_NOT_FOUND, ADDRESS_UNCONFIRMED, CHECKOUT_IN_PROGRESS (the earlier order was just paid), ORDER_NOT_REPLACEABLE, CHECKOUT_LIMIT_REACHED (20 orders an hour from one network).",
         description:
           "First give the user the terms of sale of the store (get_legal, in the same locale), and once they said they accept them, send terms.id as termsId. TERMS_CHANGED: read them again, the merchant has just published others. Order the user's cart and return checkoutUrl, the Stripe page where they pay: give them that link, you never pay. The stock is held until order.expiresAt; a new call cancels the earlier unpaid order of this store and closes its link, so only the latest link works. CHECKOUT_IN_PROGRESS: the earlier link was just paid, and that order is now paid (list their orders), or another checkout runs at the same time: ask them to finish it. PAYMENTS_NOT_READY or STORE_NOT_READY: the store cannot take orders yet, nothing to retry. Send delivery { method: HOME, address } to ship the order, or { method: PICKUP, locationId } (an id from pickupLocations of get_cart) for the user to collect it for free: they get an email once it is ready. PICKUP_NOT_OFFERED: that place no longer offers it, read the cart again. Without delivery, the order ships to the address of their last delivery in this store: read order.delivery.address back to them with the total and the longest delivery time (order.maxDays, in days), or within how many hours it is ready to collect (order.delivery.readyHours). SHIPPING_ADDRESS_REQUIRED: nothing was ever shipped to them, ask for the address or where to collect. ADDRESS_UNCONFIRMED: read the address back, and send addressConfirmed only once they confirm it.",
       },
     },
-    async ({ body, origin, query, request, server, shop, user }) =>
-      await cartService.checkout({
+    async ({
+      body: { guest, ...body },
+      query,
+      request,
+      server,
+      shop,
+      user,
+    }) => {
+      const order = {
         ...body,
         ...query,
         organizationId: shop.organizationId,
         storeId: shop.id,
-        userId: user.id,
-        origin,
-        placedBy: delegatedUsers.get(request)?.agent.id ?? null,
+        origin: request.headers.get("origin"),
         ip: shopperIp(
           request,
           server,
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
-      }),
+      };
+      if (guest) {
+        return await cartService.checkoutGuest({ ...order, guest });
+      }
+      if (!user) {
+        return new BuyerRequired();
+      }
+      return (
+        (await originRefusal(request, shop.id)) ??
+        (await cartService.checkout({
+          ...order,
+          userId: user.id,
+          placedBy: delegatedUsers.get(request)?.agent.id ?? null,
+        }))
+      );
+    },
   )
   .post(
     "/return",

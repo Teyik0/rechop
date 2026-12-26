@@ -28,6 +28,7 @@ import {
   sentSlots,
   sessionEvent,
   shopOrigin,
+  shopPages,
   translated,
 } from "./utils/helper";
 
@@ -543,7 +544,10 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
+      .checkout.post(
+        { ...shopPages, termsId, delivery },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expectDefined(data);
     const { order } = data;
@@ -609,7 +613,10 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
+      .checkout.post(
+        { ...shopPages, termsId, delivery },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expect(data?.order.items).toEqual(
       expect.arrayContaining([

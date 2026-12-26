@@ -51,12 +51,17 @@ const share = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
 });
 export const customerName = ({
-  name,
   email,
+  id,
+  name,
 }: {
   email: string | null;
+  id: string | null;
   name: string | null;
-}) => name || email || "Deleted account";
+}) => {
+  const isGuest = id === null || (name === null && email !== null);
+  return name || (isGuest ? "Guest" : email) || "Deleted account";
+};
 
 export const formatPercent = (ratio: number) => share.format(ratio);
 const list = new Intl.ListFormat("en");

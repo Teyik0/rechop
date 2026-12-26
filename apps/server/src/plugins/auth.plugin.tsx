@@ -867,9 +867,9 @@ const memberActor = async (
 };
 
 export interface AccessContext extends MacroTypeLambda {
-  output: "optional" extends this["input"]
-    ? { organizationId: string | null; user: User | null }
-    : { organizationId: string | null; user: User };
+  output: this["input"] extends "login"
+    ? { organizationId: string | null; user: User }
+    : { organizationId: string | null; user: User | null };
 }
 
 export const betterAuthPlugin = new Elysia({
@@ -879,7 +879,7 @@ export const betterAuthPlugin = new Elysia({
 })
   .use(loggerPlugin)
   .macro({
-    access: (level: "optional" | "login") => ({
+    access: (level: "guest" | "login" | "optional") => ({
       $type: macroType<AccessContext>(),
       async derive({ log, request, problem, set }) {
         const delegation = delegatedUsers.get(request);
@@ -895,7 +895,7 @@ export const betterAuthPlugin = new Elysia({
           agent: delegation?.agent,
         });
 
-        if (!user && level !== "optional") {
+        if (!user && level === "login") {
           return problem("Unauthorized");
         }
 

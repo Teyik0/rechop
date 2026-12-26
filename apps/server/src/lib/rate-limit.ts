@@ -9,6 +9,8 @@ export const LIMITS = {
   "return:session": { max: 10, period: "1 minute" },
   "address:user": { max: 200, period: "1 hour" },
   "address:platform": { max: 5000, period: "24 hours" },
+  "address-check:platform": { max: 2000, period: "24 hours" },
+  "checkout:guest": { max: 20, period: "1 hour" },
   "chat:organization": { max: 100, period: "24 hours" },
   "chat:platform": { max: 1000, period: "24 hours" },
   "withdrawal:ip": { max: 10, period: "1 hour" },
@@ -37,6 +39,18 @@ export async function overLimit(limit: keyof typeof LIMITS, id = "", uses = 1) {
       resetAt: rateLimitTable.resetAt,
     });
   return window && window.count > max ? { max, ...window } : undefined;
+}
+
+export async function giveBack(limit: keyof typeof LIMITS, id: string) {
+  await db
+    .update(rateLimitTable)
+    .set({ count: sql`${rateLimitTable.count} - 1` })
+    .where(
+      and(
+        eq(rateLimitTable.key, `${limit}:${id}`),
+        gt(rateLimitTable.count, 1),
+      ),
+    );
 }
 
 export async function usedOf(limit: keyof typeof LIMITS, id = "") {

@@ -8,7 +8,12 @@ import {
 import { localeCode } from "../locales/model";
 import { address, pickup, publicLocation } from "../locations/model";
 import { MAX_QUANTITY } from "../orders/constants";
-import { cartItem, checkoutItems, distinctChoices } from "../orders/model";
+import {
+  cartItem,
+  checkoutItems,
+  distinctChoices,
+  replaces,
+} from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid, UUID_PATTERN } from "../shared";
 import { country, shippingRate } from "../stores/model";
@@ -86,6 +91,13 @@ export type cartQuery = UnwrapSchema<typeof cartQuery>;
 
 export const itemsBody = t.ObjectClosed({ items: checkoutItems });
 export type itemsBody = UnwrapSchema<typeof itemsBody>;
+
+export const quoteBody = t.ObjectClosed({
+  items: checkoutItems,
+  discountCode: t.Optional(discountCode),
+  replaces: t.Optional(replaces),
+});
+export type quoteBody = UnwrapSchema<typeof quoteBody>;
 
 export const LineIssue = t.Union([
   t.Literal("UNAVAILABLE"),

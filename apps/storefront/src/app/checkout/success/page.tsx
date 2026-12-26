@@ -1,9 +1,14 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
+import type { ReactNode } from "react";
+import { useEffect } from "react";
 
 import { api, shopHeaders } from "../../../lib/api";
-import { ghost, solid } from "../../../lib/styles";
+import { authClient } from "../../../lib/auth";
+import { closeGuestOrder } from "../../../lib/cart";
+import { ghost, solid, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
 export const route = defineRoute("/checkout/success/")
@@ -13,9 +18,9 @@ export const route = defineRoute("/checkout/success/")
       session_id: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
     }),
   })
-  .loader(async ({ log, query, site }) => {
+  .loader(async ({ headers, log, query, site }) => {
     if (!query.session_id) {
-      return { text: "PENDING" as const };
+      return { orderNumber: null, signedIn: true, text: "PENDING" as const };
     }
     const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
@@ -24,12 +29,17 @@ export const route = defineRoute("/checkout/success/")
       }
       throw error;
     }
-    const returned = await api
-      .stores({ storeId: store.id })
-      .checkout.return.post(
-        { sessionId: query.session_id },
-        { headers: shopHeaders(site) },
-      );
+    const [returned, session] = await Promise.all([
+      api
+        .stores({ storeId: store.id })
+        .checkout.return.post(
+          { sessionId: query.session_id },
+          { headers: shopHeaders(site) },
+        ),
+      authClient.getSession({
+        fetchOptions: { headers: { cookie: headers.cookie ?? "" } },
+      }),
+    ]);
     if (returned.error) {
       if (returned.error.status === 404) {
         notFound();
@@ -37,10 +47,12 @@ export const route = defineRoute("/checkout/success/")
       log.warn("The returned order could not be read", {
         checkout: { status: returned.error.status },
       });
-      return { text: "PENDING" as const };
+      return { orderNumber: null, signedIn: true, text: "PENDING" as const };
     }
-    const { deliveryMethod, status } = returned.data;
+    const { deliveryMethod, orderNumber, status } = returned.data;
     return {
+      orderNumber,
+      signedIn: Boolean(session.data),
       text:
         status === "PAID" && deliveryMethod === "PICKUP"
           ? ("COLLECT" as const)
@@ -53,7 +65,13 @@ export const route = defineRoute("/checkout/success/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ text }) => {
+  .page(({ orderNumber, signedIn, text }) => {
+    const paid = text === "PAID" || text === "COLLECT";
+    useEffect(() => {
+      if (paid) {
+        closeGuestOrder();
+      }
+    }, [paid]);
     const { detail, eyebrow, title } = TEXTS[text];
     return (
       <section
@@ -69,12 +87,27 @@ export const route = defineRoute("/checkout/success/")
           >
             {title()}
           </h1>
+          {orderNumber ? (
+            <p className="text-[17px] tabular-nums">
+              {m.checkout_success_number({ number: orderNumber })}
+            </p>
+          ) : null}
           <p className="text-ink/80 max-w-[52ch]">{detail()}</p>
+          {paid && !signedIn ? (
+            <p className="text-ink/80 max-w-[52ch]">
+              <ParaglideMessage
+                markup={{ signUp: SignUp }}
+                message={m.checkout_success_account}
+              />
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-3 pt-2">
-            <Link className={solid} hash="orders" to="/account">
-              {m.checkout_success_track()}
-            </Link>
-            <Link className={ghost} to="/collection">
+            {signedIn ? (
+              <Link className={solid} hash="orders" to="/account">
+                {m.checkout_success_track()}
+              </Link>
+            ) : null}
+            <Link className={signedIn ? ghost : solid} to="/collection">
               {m.checkout_success_continue()}
             </Link>
           </div>
@@ -82,6 +115,12 @@ export const route = defineRoute("/checkout/success/")
       </section>
     );
   });
+
+const SignUp = ({ children }: { children?: ReactNode }) => (
+  <Link className={textLink} to="/sign-up">
+    {children}
+  </Link>
+);
 
 const CLOSED = {
   detail: m.checkout_closed_detail,

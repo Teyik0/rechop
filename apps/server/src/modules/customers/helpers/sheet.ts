@@ -1,12 +1,18 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 
 import {
   customerTable,
   orderTable,
   userTable,
 } from "../../../../drizzle/schema";
+
+const verifiedAccount = (tx: Pick<Tx, "select">, email: string) =>
+  tx
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(and(eq(userTable.email, email), eq(userTable.emailVerified, true)));
 
 const sheetOf = (userId: string) =>
   and(
@@ -67,6 +73,43 @@ async function heldCustomer(tx: Tx, userId: string) {
   return held?.id;
 }
 
+export async function knownBuyer(tx: Pick<Tx, "select">, email: string) {
+  const [sheet] = await tx
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .where(
+      and(
+        eq(customerTable.organizationId, currentTenant),
+        or(
+          eq(customerTable.email, email),
+          eq(customerTable.userId, sql`(${verifiedAccount(tx, email)})`),
+        ),
+      ),
+    );
+  return sheet?.id;
+}
+
+export async function openGuest(tx: Tx, email: string) {
+  await tx
+    .select({
+      lock: sql`pg_advisory_xact_lock(hashtextextended(${email}, 1))::text`,
+    })
+    .from(sql`(values (1)) as one`);
+  const [account] = await verifiedAccount(tx, email).for("key share");
+  if (account) {
+    return await openCustomer(tx, account.id);
+  }
+  const [sheet] = await tx
+    .insert(customerTable)
+    .values({ id: Bun.randomUUIDv7(), email })
+    .onConflictDoUpdate({
+      target: [customerTable.email, customerTable.organizationId],
+      set: { email },
+    })
+    .returning({ id: customerTable.id });
+  return sheet?.id;
+}
+
 export async function sheetFor(
   tx: Tx,
   userId: string,
@@ -78,9 +121,14 @@ export async function sheetFor(
   return holds ? await heldCustomer(tx, userId) : await customerOf(tx, userId);
 }
 
+export interface CustomerAt {
+  customerId: string;
+  storeId: string;
+}
+
 export const lastShippedTo = (
   tx: Pick<Tx, "select">,
-  { storeId, customerId }: { storeId: string; customerId: string },
+  { storeId, customerId }: CustomerAt,
 ) =>
   tx
     .select({ shippingAddress: orderTable.shippingAddress })

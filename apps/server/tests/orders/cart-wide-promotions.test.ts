@@ -16,6 +16,7 @@ import {
   mockStripe,
   named,
   shopOrigin,
+  shopPages,
 } from "../utils/helper";
 
 const BOTH_PROMOTIONS =
@@ -112,7 +113,10 @@ describe.concurrent("Cart-wide promotions", () => {
     });
     const { data: placed, error } = await shopper
       .stores({ storeId: spiceWorldStoreId })
-      .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
+      .checkout.post(
+        { ...shopPages, termsId, delivery },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expectDefined(placed);
     expect(placed.order).toMatchObject({

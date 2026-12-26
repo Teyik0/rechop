@@ -20,6 +20,8 @@ const VERDICTS: Record<string, object> = {
 
 Bun.env.GOOGLE_ADDRESS_KEY = "test-address-key";
 
+export const validated: string[] = [];
+
 export const beforeValidation = new Map<string, () => Promise<unknown>>();
 
 const realFetch = globalThis.fetch;
@@ -42,6 +44,7 @@ globalThis.fetch = Object.assign(
       return new Response(null, { status: 400 });
     }
     const [line1 = ""] = address.addressLines;
+    validated.push(line1);
     await beforeValidation.get(line1)?.();
     if (line1 === OUTAGE_STREET) {
       return new Response(null, { status: 503 });

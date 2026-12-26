@@ -1848,16 +1848,22 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                   )
                 }
               </form.Subscribe>
-              <form.AppField name="oncePerCustomer">
-                {(field) => (
-                  <field.CheckboxField
-                    label={label(
-                      "Once per customer, across every code of this discount",
-                      "oncePerCustomer",
+              <form.Subscribe selector={(state) => state.values.automatic}>
+                {(automatic) => (
+                  <form.AppField name="oncePerCustomer">
+                    {(field) => (
+                      <field.CheckboxField
+                        label={label(
+                          automatic
+                            ? "Once per customer, only for customers signed in to an account"
+                            : "Once per customer, across every code of this discount",
+                          "oncePerCustomer",
+                        )}
+                      />
                     )}
-                  />
+                  </form.AppField>
                 )}
-              </form.AppField>
+              </form.Subscribe>
             </FieldGroup>
           </CardContent>
         </Card>

@@ -15,6 +15,7 @@ or {
     $column <: not or {
       `status`,
       `paidAt`,
+      `customerId`,
       `closedAt`,
       `stripePaymentIntentId`,
       `refundedAmount`,

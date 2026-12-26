@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 import {
   fulfillmentTable,
@@ -10,7 +10,7 @@ import {
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
 import { hasAccount } from "../../customers/helpers/sheet";
-import { BuyerGone, CheckoutInProgress } from "../errors";
+import { BuyerGone, CheckoutInProgress, OrderNotReplaceable } from "../errors";
 import { moveUses } from "./discounts";
 import { lastOrderNumber } from "./number";
 import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
@@ -18,16 +18,40 @@ import { payeeColumns } from "./payee";
 import { now } from "./queries";
 
 export interface Holder {
-  customerId: string;
+  customerId: string | null;
+  replaces?: string;
   storeId: string;
 }
 
-export const replaceable = ({ customerId, storeId }: Holder) =>
-  sql`${and(
-    eq(orderTable.customerId, customerId),
+const placedBy = ({ customerId, replaces, storeId }: Holder) => {
+  const guestOrder = replaces ? eq(orderTable.id, replaces) : sql`false`;
+  return and(
     eq(orderTable.storeId, storeId),
+    customerId ? eq(orderTable.customerId, customerId) : guestOrder,
+  );
+};
+
+export const replaceable = (holder: Holder) =>
+  sql`${and(
+    placedBy(holder),
+    holder.customerId ? undefined : isNull(orderTable.customerId),
     eq(orderTable.status, "PENDING"),
   )}`;
+
+export async function replacementRefusal(
+  tx: Tx,
+  { replaces, storeId }: Pick<Holder, "replaces" | "storeId">,
+) {
+  const [order] = replaces
+    ? await tx
+        .select({ customerId: orderTable.customerId })
+        .from(orderTable)
+        .where(
+          and(eq(orderTable.id, replaces), eq(orderTable.storeId, storeId)),
+        )
+    : [];
+  return order?.customerId ? new OrderNotReplaceable() : undefined;
+}
 
 export interface CheckoutStart {
   lastNumber: number;
@@ -47,12 +71,11 @@ export async function checkoutStart(
 }
 
 export const overlapping = (
-  { customerId, storeId }: Holder,
+  holder: Holder,
   { lastNumber, standing }: CheckoutStart,
 ) =>
   sql`${and(
-    eq(orderTable.customerId, customerId),
-    eq(orderTable.storeId, storeId),
+    placedBy(holder),
     ne(orderTable.status, "CANCELLED"),
     or(
       gt(orderTable.number, lastNumber),
@@ -64,6 +87,7 @@ export const heldOrders = (tx: Tx, where: SQL) =>
   tx
     .select({
       id: orderTable.id,
+      number: orderTable.number,
       sessionId: orderTable.stripeSessionId,
       status: orderTable.status,
       delivery: orderTable.delivery,
@@ -83,7 +107,7 @@ export async function unlessOverlapped<T>(
   locking: () => Promise<T>,
 ) {
   const result = await locking();
-  if (!(await hasAccount(tx, holder.customerId))) {
+  if (holder.customerId && !(await hasAccount(tx, holder.customerId))) {
     return new BuyerGone();
   }
   const [newer] = await heldOrders(tx, overlapping(holder, start));
@@ -92,7 +116,7 @@ export async function unlessOverlapped<T>(
 
 export const heldBy = (
   tx: Pick<Tx, "select">,
-  { storeId, customerId }: Holder,
+  holder: Holder,
   stockPoolId: string,
 ) =>
   tx
@@ -111,7 +135,7 @@ export const heldBy = (
     )
     .where(
       and(
-        replaceable({ customerId, storeId }),
+        replaceable(holder),
         inArray(
           fulfillmentTable.locationId,
           tx

@@ -12,9 +12,12 @@ import { countryName } from "../../../lib/format";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { getLocale } from "../../../paraglide/runtime";
+import type { Contact } from "./contact";
+import { contactForm } from "./contact";
 import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 
 export function PickupForm({
+  guest,
   leaving,
   onOrder,
   onPick,
@@ -23,8 +26,12 @@ export function PickupForm({
   pricing,
   termsId,
 }: {
+  guest: Contact | undefined;
   leaving: boolean;
-  onOrder: (locationId: string) => Promise<string | undefined>;
+  onOrder: (
+    locationId: string,
+    contact: Contact,
+  ) => Promise<string | undefined>;
   onPick: (locationId: string) => void;
   picked: string | undefined;
   places: Cart["pickupLocations"];
@@ -33,22 +40,28 @@ export function PickupForm({
 }) {
   const ready = places.some(({ available, id }) => available && id === picked);
   const uiLocale = getLocale();
+  const signedIn = !guest;
   const schema = useMemo(
     () =>
       standardSchema(
         t.Object({
+          ...contactForm(uiLocale, signedIn),
           accepted: acceptedTerms(uiLocale, termsId),
         }),
       ),
-    [termsId, uiLocale],
+    [signedIn, termsId, uiLocale],
   );
   const form = useAppForm({
-    defaultValues: { accepted: "" },
+    defaultValues: {
+      email: guest?.email ?? "",
+      name: guest?.name ?? "",
+      accepted: "",
+    },
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
-    onSubmit: async () => {
+    onSubmit: async ({ value: { email, name } }) => {
       if (picked) {
-        await onOrder(picked);
+        await onOrder(picked, { email, name });
       }
     },
   });
@@ -67,6 +80,28 @@ export function PickupForm({
           />
         ))}
       </fieldset>
+      {signedIn ? null : (
+        <>
+          <form.AppField name="name">
+            {(field) => (
+              <field.TextField
+                autoComplete="name"
+                label={m.checkout_name_label()}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="email">
+            {(field) => (
+              <field.TextField
+                autoComplete="email"
+                hint={m.checkout_email_hint()}
+                label={m.checkout_email_label()}
+                type="email"
+              />
+            )}
+          </form.AppField>
+        </>
+      )}
       <p className="text-mute text-[13px]">{m.checkout_pickup_note()}</p>
       <form.AppField name="accepted">
         {(field) => (

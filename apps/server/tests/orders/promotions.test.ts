@@ -27,6 +27,7 @@ import {
   payOrder,
   randomLowerString,
   shopOrigin,
+  shopPages,
   stockOf,
 } from "../utils/helper";
 
@@ -94,7 +95,10 @@ const set = async (
 const checkout = async (api: Shop) => {
   const { data, error } = await api
     .stores({ storeId: spiceWorldStoreId })
-    .checkout.post({ termsId, delivery }, { query: { locale: LOCALE } });
+    .checkout.post(
+      { ...shopPages, termsId, delivery },
+      { query: { locale: LOCALE } },
+    );
   expect(error).toBeNull();
   expectDefined(data);
   return data.order;
@@ -853,6 +857,7 @@ describe.concurrent("Promotions", () => {
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
         {
+          ...shopPages,
           termsId,
           delivery,
           expected: { total: cart.totalAmount + 100, currency: cart.currency },
@@ -864,6 +869,7 @@ describe.concurrent("Promotions", () => {
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
         {
+          ...shopPages,
           termsId,
           delivery,
           expected: { total: cart.totalAmount, currency: cart.currency },

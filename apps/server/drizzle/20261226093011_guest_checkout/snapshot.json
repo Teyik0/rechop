@@ -1,0 +1,219 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "af6deb20-3977-433c-b2da-2639ced17149",
+  "prevIds": [
+    "707ffd63-ada7-44ee-aa8f-1204311c978d",
+    "a7e09987-0ee7-462f-b317-51b0f8fdf989"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Customer",
+        "email"
+      ],
+      "writes": [
+        "s|col|public.Customer.email",
+        "n|col|public.Customer.email",
+        "e|col|public.Customer.email"
+      ],
+      "reads": [
+        "n|tbl|public.Customer",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "withdrawalUrl"
+      ],
+      "writes": [
+        "s|col|public.Order.withdrawalUrl",
+        "n|col|public.Order.withdrawalUrl",
+        "e|col|public.Order.withdrawalUrl"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "customerId"
+      ],
+      "writes": [
+        "s|colprop|public.Order.customerId.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.customerId"
+      ],
+      "sqlHash": "b0a9329c200ff46c"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Customer",
+        "Customer_email_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.Customer_email_organizationId_key",
+        "n|idx|public.Customer_email_organizationId_key",
+        "e|idx|public.Customer_email_organizationId_key",
+        "n|rel|public.Customer_email_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Customer",
+        "n|sch|public",
+        "n|col|public.Customer.email",
+        "n|col|public.Customer.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Customer"
+      ],
+      "writes": [
+        "s|ck|public.Customer.Customer_guest_check",
+        "n|ck|public.Customer.Customer_guest_check",
+        "e|ck|public.Customer.Customer_guest_check",
+        "n|con|public.Customer.Customer_guest_check"
+      ],
+      "reads": [
+        "n|tbl|public.Customer",
+        "n|sch|public",
+        "n|col|public.Customer.userId",
+        "n|col|public.Customer.email"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_customer_check",
+        "n|ck|public.Order.Order_customer_check",
+        "e|ck|public.Order.Order_customer_check",
+        "n|con|public.Order.Order_customer_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.customerId",
+        "n|col|public.Order.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Customer",
+        "name": "email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "withdrawalUrl",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Customer",
+        "name": "Customer_email_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Customer",
+        "name": "Customer_guest_check",
+        "value": "\"userId\" is null or \"email\" is null",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_customer_check",
+        "value": "\"customerId\" is not null or \"status\" in ('PENDING', 'CANCELLED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"Order\",\"customerId\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

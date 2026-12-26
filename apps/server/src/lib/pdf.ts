@@ -15,6 +15,7 @@ export interface Pdf {
   blocks: PdfBlock[];
   createdAt: Date;
   language: string;
+  link?: { label: string; url: string };
   subtitle: string;
   title: string;
 }
@@ -46,6 +47,7 @@ export async function renderPdf({
   blocks,
   createdAt,
   language,
+  link,
   subtitle,
   title,
 }: Pdf) {
@@ -65,7 +67,12 @@ export async function renderPdf({
   doc.registerFont("regular", plain).registerFont("bold", strong);
   doc.fillColor(INK).font("bold").fontSize(18).text(title);
   doc.moveDown(0.3).font("regular").fontSize(9);
-  doc.fillColor(MUTED).text(subtitle).fillColor(INK).moveDown(1.2);
+  doc.fillColor(MUTED).text(subtitle);
+  if (link) {
+    doc.moveDown(0.3).text(`${link.label} `, { continued: true });
+    doc.text(link.url, { link: link.url, underline: true });
+  }
+  doc.fillColor(INK).moveDown(1.2);
   for (const block of blocks) {
     write(doc, block);
   }

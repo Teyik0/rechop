@@ -7,12 +7,16 @@ import {
 
 import { cartTable } from "../../../drizzle/schema";
 import { buyerOf, customerOf, sheetFor } from "../customers/helpers/sheet";
-import { limitAttempts } from "../discounts/helpers/attempts";
+import { forgiveAttempt, limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
 import { ShippingAddressRequired } from "../orders/errors";
 import { lastDelivery } from "../orders/helpers/delivery";
-import { checkoutStart, replaceable } from "../orders/helpers/holds";
+import {
+  checkoutStart,
+  replaceable,
+  replacementRefusal,
+} from "../orders/helpers/holds";
 import type * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
 import { storePricing } from "../price-lists/helpers/queries";
@@ -58,12 +62,23 @@ export const cartService = {
   async quote({
     organizationId,
     storeId,
+    ip,
     items,
+    discountCode,
+    replaces,
     locale,
     ...to
-  }: CartModel.itemsBody &
-    CartQuery & { organizationId: string; storeId: string }) {
-    return await withTenant(
+  }: CartModel.quoteBody &
+    CartQuery & {
+      ip?: string | null;
+      organizationId: string;
+      storeId: string;
+    }) {
+    const limited = discountCode && (await limitAttempts({ ip }));
+    if (limited) {
+      return limited;
+    }
+    const quoted = await withTenant(
       organizationId,
       async (tx) => {
         const pricing = await shippedPricing(tx, storeId, destinationOf(to));
@@ -85,10 +100,22 @@ export const cartService = {
             .map((item) => ({ ...item, id: null, addedBy: null })),
           locale,
           pricing,
+          {
+            code: discountCode,
+            holder: { customerId: null, replaces, storeId },
+          },
         );
       },
       SNAPSHOT,
     );
+    if (
+      discountCode &&
+      !(quoted instanceof Error) &&
+      quoted.promotions.some(({ code }) => code === discountCode)
+    ) {
+      await forgiveAttempt({ ip });
+    }
+    return quoted;
   },
 
   async patch({
@@ -108,7 +135,7 @@ export const cartService = {
       addedBy: string | null;
     }) {
     if (discountCode) {
-      const limited = await limitAttempts(userId, ip);
+      const limited = await limitAttempts({ ip, userId });
       if (limited) {
         return limited;
       }
@@ -266,11 +293,11 @@ export const cartService = {
     userId,
     delivery: sent,
     ...order
-  }: OrderModel.checkoutBody &
+  }: Omit<OrderModel.checkoutBody, "guest"> &
     Shopper & {
       ip?: string | null;
       locale: languageCode;
-      origin: string;
+      origin: string | null;
       placedBy: string | null;
     }) {
     const held = await withTenant(
@@ -311,6 +338,51 @@ export const cartService = {
         ...(selections.length && { selections }),
       })),
       discountCode,
+      start,
+    });
+  },
+
+  async checkoutGuest({
+    organizationId,
+    storeId,
+    delivery,
+    guest: { email, name, replaces, ...wanted },
+    ...order
+  }: Omit<OrderModel.checkoutBody, "guest"> & {
+    guest: OrderModel.guest;
+    ip?: string | null;
+    locale: languageCode;
+    organizationId: string;
+    origin: string | null;
+    storeId: string;
+  }) {
+    if (!delivery) {
+      return new ShippingAddressRequired();
+    }
+    const start = await withTenant(
+      organizationId,
+      async (tx) =>
+        (await replacementRefusal(tx, { replaces, storeId })) ??
+        (await checkoutStart(tx, { customerId: null, replaces, storeId })),
+      SNAPSHOT,
+    );
+    if (start instanceof Error) {
+      return start;
+    }
+    return await orderService.createCheckout({
+      ...order,
+      ...wanted,
+      organizationId,
+      storeId,
+      delivery,
+      buyer: {
+        customerId: null,
+        email: email.toLowerCase(),
+        name: name.trim(),
+      },
+      replaces,
+      userId: null,
+      placedBy: null,
       start,
     });
   },

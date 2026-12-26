@@ -22,14 +22,22 @@ import { field as input } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
+import type { Contact } from "./contact";
+import { emailField } from "./contact";
 import { Street } from "./street";
 import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 
 const { city, line1, name, postalCode } = shippingAddress.properties;
 
-const addressForm = (locale: Locale, shipped: country, termsId: string) =>
+const addressForm = (
+  locale: Locale,
+  shipped: country,
+  signedIn: boolean,
+  termsId: string,
+) =>
   standardSchema(
     t.Object({
+      email: emailField(locale, signedIn),
       name: { ...name, error: m.checkout_name_error({}, { locale }) },
       line1: { ...line1, error: m.checkout_street_error({}, { locale }) },
       line2: t.String({
@@ -76,9 +84,11 @@ export function AddressForm({
   maxDays,
   name: fullName,
   onCountry,
+  onContact,
   onOrder,
   pricing,
   saved: last,
+  signedIn,
   termsId,
 }: {
   countries: country[];
@@ -87,18 +97,21 @@ export function AddressForm({
   maxDays?: number;
   name?: string;
   onCountry: (country: country) => void;
+  onContact: (typed: Contact) => void;
   onOrder: (
     sent: Pick<checkoutBody, "addressConfirmed" | "delivery">,
+    contact: Contact,
   ) => Promise<string | undefined>;
   pricing: boolean;
   saved: deliveryAddress | null;
+  signedIn: boolean;
   termsId: string;
 }) {
   const [doubtful, setDoubtful] = useState<string>();
   const uiLocale = getLocale();
   const schema = useMemo(
-    () => addressForm(uiLocale, shipped, termsId),
-    [shipped, termsId, uiLocale],
+    () => addressForm(uiLocale, shipped, signedIn, termsId),
+    [shipped, signedIn, termsId, uiLocale],
   );
   const countryId = useId();
   const withPostalCode = hasPostalCode(shipped);
@@ -106,6 +119,7 @@ export function AddressForm({
   const [saved] = useState(last?.country === shipped ? last : null);
   const form = useAppForm({
     defaultValues: {
+      email: "",
       name: last?.name ?? fullName ?? "",
       line1: saved?.line1 ?? "",
       line2: saved?.line2 ?? "",
@@ -115,23 +129,32 @@ export function AddressForm({
       accepted: "",
     },
     validators: { onSubmit: schema },
+    listeners: {
+      onChange: ({ formApi }) => {
+        const { email, name: typedName } = formApi.state.values;
+        onContact({ email, name: typedName });
+      },
+    },
     onSubmitInvalid: focusFirstError,
-    onSubmit: async ({ value: { accepted: _, ...value } }) => {
+    onSubmit: async ({ value: { accepted: _, email, ...value } }) => {
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
-      const refused = await onOrder({
-        delivery: {
-          method: "HOME",
-          address: {
-            ...address,
-            postalCode: withPostalCode ? typedCode : "",
-            ...(line2 ? { line2 } : {}),
-            ...(withRegion && region ? { region } : {}),
-            country: shipped,
+      const refused = await onOrder(
+        {
+          delivery: {
+            method: "HOME",
+            address: {
+              ...address,
+              postalCode: withPostalCode ? typedCode : "",
+              ...(line2 ? { line2 } : {}),
+              ...(withRegion && region ? { region } : {}),
+              country: shipped,
+            },
           },
+          ...(doubtful === typed && { addressConfirmed: true }),
         },
-        ...(doubtful === typed && { addressConfirmed: true }),
-      });
+        { email, name: value.name },
+      );
       if (refused === "ADDRESS_UNCONFIRMED") {
         setDoubtful(typed);
       }
@@ -165,25 +188,45 @@ export function AddressForm({
           />
         )}
       </form.AppField>
+      {signedIn ? null : (
+        <form.AppField name="email">
+          {(field) => (
+            <field.TextField
+              autoComplete="email"
+              hint={m.checkout_email_hint()}
+              label={m.checkout_email_label()}
+              type="email"
+            />
+          )}
+        </form.AppField>
+      )}
       <form.AppField name="line1">
-        {(field) => (
-          <Street
-            country={shipped}
-            errors={field.state.meta.errors}
-            invalid={field.state.meta.isTouched && !field.state.meta.isValid}
-            key={shipped}
-            name={field.name}
-            onBlur={field.handleBlur}
-            onPick={(picked) => {
-              form.setFieldValue("line1", picked.line1);
-              form.setFieldValue("postalCode", picked.postalCode);
-              form.setFieldValue("city", picked.city);
-              form.setFieldValue("region", picked.region);
-            }}
-            onValueChange={field.handleChange}
-            value={field.state.value}
-          />
-        )}
+        {(field) =>
+          signedIn ? (
+            <Street
+              country={shipped}
+              errors={field.state.meta.errors}
+              invalid={field.state.meta.isTouched && !field.state.meta.isValid}
+              key={shipped}
+              name={field.name}
+              onBlur={field.handleBlur}
+              onPick={(picked) => {
+                form.setFieldValue("line1", picked.line1);
+                form.setFieldValue("postalCode", picked.postalCode);
+                form.setFieldValue("city", picked.city);
+                form.setFieldValue("region", picked.region);
+              }}
+              onValueChange={field.handleChange}
+              value={field.state.value}
+            />
+          ) : (
+            <field.TextField
+              autoComplete="shipping address-line1"
+              label={m.checkout_street_label()}
+              placeholder={m.checkout_street_placeholder()}
+            />
+          )
+        }
       </form.AppField>
       <form.AppField name="line2">
         {(field) => (
@@ -241,7 +284,7 @@ export function AddressForm({
       </form.AppField>
       <PrivacyNote />
       <form.Subscribe
-        selector={({ values: { accepted: _, ...values } }) =>
+        selector={({ values: { accepted: _, email: __, ...values } }) =>
           JSON.stringify([shipped, values]) === doubtful
         }
       >

@@ -29,6 +29,7 @@ import {
   mockStripe,
   randomLowerString,
   shopOrigin,
+  shopPages,
   termsIdOf,
 } from "../utils/helper";
 import { serveLocales } from "../utils/stores";
@@ -286,7 +287,11 @@ describe.concurrent("checkout locale", () => {
     const placed = await shopper
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
-        { delivery, termsId: await termsIdOf(spiceWorldStoreId, ENABLED) },
+        {
+          ...shopPages,
+          delivery,
+          termsId: await termsIdOf(spiceWorldStoreId, ENABLED),
+        },
         { query: { locale: ENABLED } },
       );
     expect(placed.data?.order).toMatchObject({

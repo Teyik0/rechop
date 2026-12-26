@@ -26,6 +26,7 @@ const PUBLIC_ROUTES = [
   "GET /stores/{storeId}/products/{id}/picks/{optionId}",
   "GET /stores/{storeId}/profile",
   "POST /stores/{storeId}/cart/quote",
+  "POST /stores/{storeId}/checkout",
   "POST /stores/{storeId}/checkout/return",
   "POST /stores/{storeId}/withdrawals",
 ];

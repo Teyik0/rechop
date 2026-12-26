@@ -187,13 +187,7 @@ export function OrderView({ initial }: { initial: Order }) {
               <CardTitle>Customer</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
-              <Link
-                className="truncate font-medium underline decoration-current/30 underline-offset-3 hover:decoration-current"
-                params={{ id: order.customer.id }}
-                to="/customers/:id"
-              >
-                {customerName(order.customer)}
-              </Link>
+              <Buyer order={order} />
               {order.customer.email ? (
                 <Copyable value={order.customer.email}>
                   <a
@@ -698,5 +692,26 @@ function Confirm({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function Buyer({ order: { customer, status } }: { order: Order }) {
+  return customer.id ? (
+    <Link
+      className="truncate font-medium underline decoration-current/30 underline-offset-3 hover:decoration-current"
+      params={{ id: customer.id }}
+      to="/customers/:id"
+    >
+      {customerName(customer)}
+    </Link>
+  ) : (
+    <>
+      <span className="truncate font-medium">{customerName(customer)}</span>
+      <span className="text-muted-foreground text-xs text-pretty">
+        {status === "PENDING"
+          ? "Guest, not paid yet: they join your customers once they pay."
+          : "Guest who never paid: their name and email were erased."}
+      </span>
+    </>
   );
 }

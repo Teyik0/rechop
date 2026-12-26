@@ -38,7 +38,9 @@ const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
 export const listColumns = {
   id: customerTable.id,
   name: userTable.name,
-  email: userTable.email,
+  email: sql<
+    string | null
+  >`coalesce(${userTable.email}, ${customerTable.email})`,
   image: userTable.image,
   createdAt: customerTable.createdAt,
   ordersCount: sql`${paidOrders({ value: count() })}`.mapWith(Number),
@@ -121,7 +123,11 @@ export const listConditions = ({
   const pattern = search && likePattern(search);
   return {
     search: pattern
-      ? or(ilike(userTable.name, pattern), ilike(userTable.email, pattern))
+      ? or(
+          ilike(userTable.name, pattern),
+          ilike(userTable.email, pattern),
+          ilike(customerTable.email, pattern),
+        )
       : undefined,
     orders: orders && (orders === "with" ? hasOrders : not(hasOrders)),
     joined: joined && joinedRecently,
