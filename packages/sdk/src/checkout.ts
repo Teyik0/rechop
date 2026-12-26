@@ -1,4 +1,4 @@
-import type { Quote } from "./cart";
+import type { CartContent, Quote } from "./cart";
 import { inBrowser } from "./cart";
 import type { Body, Data, Problem } from "./client";
 import type { Country, Locale } from "./contract.gen";
@@ -291,7 +291,7 @@ export const createCheckout = (
     typed: Buyer["address"],
   ):
     | { refusal: Parameters<typeof refuse>[0] }
-    | { delivery: Sent; quote: Quote; termsId: string }
+    | { cart: CartContent; delivery: Sent; quote: Quote; termsId: string }
     | undefined => {
     if (!inBrowser()) {
       return { refusal: "NOT_IN_BROWSER" };
@@ -299,11 +299,11 @@ export const createCheckout = (
     if (extra.get().leaving || quoted.get().pending) {
       return;
     }
-    if (rechop.cart.get() !== quoted.get().cart) {
+    const { cart, quote } = quoted.get();
+    if (rechop.cart.get() !== cart) {
       quoted.price();
       return;
     }
-    const { quote } = quoted.get();
     const { accepted, termsId } = extra.get();
     if (!accepted) {
       return { refusal: "TERMS_NOT_ACCEPTED" };
@@ -312,7 +312,7 @@ export const createCheckout = (
       return { refusal: "STORE_NOT_READY" };
     }
     const sent = sentOf(choice, quote, countries, typed);
-    return "refusal" in sent ? sent : { ...sent, quote, termsId };
+    return "refusal" in sent ? sent : { ...sent, cart, quote, termsId };
   };
 
   const order = async ({ address: typed, email, name }: Buyer) => {
@@ -324,13 +324,13 @@ export const createCheckout = (
       refuse(prepared.refusal);
       return;
     }
-    const { delivery, quote, termsId } = prepared;
+    const { cart, delivery, quote, termsId } = prepared;
     const sentAddress =
       delivery.method === "HOME" ? JSON.stringify(delivery.address) : "";
     extra.set({ refusal: undefined, leaving: true });
     const { data, error } = await rechop.checkout(
       {
-        guest: { ...rechop.cart.get(), email, name },
+        guest: { ...cart, email, name },
         delivery,
         ...(delivery.method === "HOME" &&
           doubtful === sentAddress && { addressConfirmed: true }),

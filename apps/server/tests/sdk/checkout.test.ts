@@ -141,6 +141,32 @@ describe("The SDK's order flow against the API", () => {
   );
 
   test.serial(
+    "a cart changed while the order leaves does not change what it sends",
+    async () => {
+      const { buyer, checkout, left, ordersOf, rechop, variant } =
+        await buyAt();
+      const total = checkout.get().quote?.totalAmount;
+      const stop = checkout.subscribe(() => {
+        if (checkout.get().leaving) {
+          stop();
+          rechop.cart.add({ variantId: variant.id, quantity: 4 });
+        }
+      });
+      const placed = await checkout.order(buyer);
+      expect(placed?.checkoutUrl).toBeString();
+      expect(checkout.get().refusal).toBeUndefined();
+      expect(left).toHaveLength(1);
+      const [order] = await ordersOf();
+      expectDefined(order);
+      const [row] = await testDb.db
+        .select({ totalAmount: orderTable.totalAmount })
+        .from(orderTable)
+        .where(eq(orderTable.id, order.id));
+      expect(row?.totalAmount).toBe(total);
+    },
+  );
+
+  test.serial(
     "a new price is shown and nothing is sent again before the next click",
     async () => {
       const { buyer, checkout, left, ordersOf, variant } = await buyAt();
