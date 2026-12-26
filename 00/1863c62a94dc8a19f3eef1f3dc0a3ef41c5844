@@ -1,0 +1,55 @@
+apps/server/src/modules/carts/helpers/queries.ts
+  s_1436c42a645c13::t_8696526d7b09e1 356,363-365
+apps/server/tests/orders/taxes.test.ts
+  s_1436c42a645c13::t_8696526d7b09e1 451-494
+apps/server/src/modules/orders/helpers/taxes.ts
+  s_1436c42a645c13::t_8696526d7b09e1 1-2,4,7,27,35-40,42-45,49-55,57
+apps/server/src/modules/orders/errors.ts
+  s_1436c42a645c13::t_8696526d7b09e1 62-69
+apps/dashboard/src/app/(dashboard)/products/components/pack-draft.ts
+  s_1436c42a645c13::t_8696526d7b09e1 229,248-250
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_1436c42a645c13::t_8696526d7b09e1 282
+apps/server/src/modules/orders/helpers/delivery.ts
+  s_1436c42a645c13::t_8696526d7b09e1 114-120,129,131,137
+apps/server/src/modules/orders/service.ts
+  s_1436c42a645c13::t_8696526d7b09e1 236
+apps/dashboard/src/app/(dashboard)/products/components/vat-card.tsx
+  s_1436c42a645c13::t_8696526d7b09e1 83-88
+apps/server/src/modules/locations/helpers/queries.ts
+  s_1436c42a645c13::t_8696526d7b09e1 13,130-146
+  s_1436c42a645c13::t_e4d0ed509805af 147-148
+apps/server/tests/payments.test.ts
+  s_1436c42a645c13::t_0e0f7c69eaf478 448-461
+AGENTS.md
+  s_1436c42a645c13::t_8696526d7b09e1 38
+apps/server/src/modules/mcp/instructions.ts
+  s_1436c42a645c13::t_8696526d7b09e1 24
+apps/server/src/modules/legal/helpers/seller.ts
+  s_1436c42a645c13::t_8696526d7b09e1 8,59-62,66
+apps/server/src/modules/legal/errors.ts
+  s_1436c42a645c13::t_8696526d7b09e1 24
+  s_1436c42a645c13::t_1ad93689f822b1 25
+apps/storefront/src/lib/cart.ts
+  s_1436c42a645c13::t_8696526d7b09e1 205
+apps/storefront/messages/en/cart.json
+  s_1436c42a645c13::t_8696526d7b09e1 146
+apps/storefront/messages/fr/cart.json
+  s_1436c42a645c13::t_8696526d7b09e1 133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "001863c62a94dc8a19f3eef1f3dc0a3ef41c5844",
+  "prompts": {},
+  "sessions": {
+    "s_1436c42a645c13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b5313f4-8688-4463-aba4-9fa7d4e548d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
