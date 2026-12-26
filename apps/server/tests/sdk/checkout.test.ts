@@ -1,0 +1,374 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { api } from "@rechop/server/api";
+import { originOf } from "@rechop/server/lib/hosts/origins";
+import { productsRouter } from "@rechop/server/modules/products";
+import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
+import { eq } from "drizzle-orm";
+
+import {
+  createCheckout,
+  createRechop,
+  watchQuote,
+} from "../../../../packages/sdk/src/index";
+import { orderTable, priceTable } from "../../drizzle/schema";
+import { testDb } from "../setup";
+import { DOUBTFUL_STREET } from "../utils/address-validation";
+import { guestEmail } from "../utils/guests";
+import {
+  createSessionCookie,
+  expectDefined,
+  expectNoDrift,
+  LOCALE,
+  mockStripe,
+  payOrder,
+} from "../utils/helper";
+import { edit, openPickup } from "../utils/parcels";
+
+class MemoryStorage {
+  readonly #items = new Map<string, string>();
+
+  getItem(key: string) {
+    return this.#items.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string) {
+    this.#items.set(key, value);
+  }
+
+  removeItem(key: string) {
+    this.#items.delete(key);
+  }
+}
+
+const PAGES = {
+  thanks: "/fr/thanks",
+  cart: "/fr/cart",
+  withdrawal: "/fr/withdrawal",
+};
+const ADDRESS = {
+  name: "Camille Martin",
+  line1: "8 rue Mercière",
+  postalCode: "69002",
+  city: "Lyon",
+};
+
+let stripe: Awaited<ReturnType<typeof mockStripe>>;
+let shop: Awaited<ReturnType<typeof openPickup>>;
+let origin: string;
+
+beforeAll(async () => {
+  stripe = await mockStripe();
+  shop = await openPickup();
+  origin = originOf(`${shop.store.handle}.example.com`);
+  const window = Object.assign(new EventTarget(), {
+    localStorage: new MemoryStorage(),
+    location: { href: `${origin}/fr/checkout` },
+  });
+  Object.assign(globalThis, { window, document: {} });
+});
+
+afterAll(async () => {
+  stripe.restore();
+  await expectNoDrift(testDb);
+  Reflect.deleteProperty(globalThis, "window");
+  Reflect.deleteProperty(globalThis, "document");
+});
+
+const buyAt = async ({ termsId }: { termsId?: string } = {}) => {
+  const fromSite: typeof fetch = Object.assign(
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      headers.set("origin", origin);
+      return await api.handle(new Request(String(input), { ...init, headers }));
+    },
+    { preconnect: fetch.preconnect },
+  );
+  const rechop = createRechop({
+    storeId: shop.store.id,
+    apiUrl: "http://localhost",
+    fetch: fromSite,
+  });
+  const [{ data: store }, { data: legal }] = await Promise.all([
+    rechop.store(),
+    rechop.legal({ locale: LOCALE }),
+  ]);
+  expectDefined(store);
+  expectDefined(legal?.terms);
+  const left: string[] = [];
+  const checkout = createCheckout(rechop, {
+    locale: LOCALE,
+    store,
+    termsId: termsId ?? legal.terms.id,
+    pages: PAGES,
+    redirect: (url) => left.push(url),
+  });
+  checkout.start();
+  const variant = await shop.stockAt({ near: 5 }, 900);
+  rechop.cart.clear();
+  rechop.cart.setReplaces(undefined);
+  rechop.cart.add({ variantId: variant.id, quantity: 1 });
+  await checkout.price();
+  checkout.accept(true);
+  const email = guestEmail();
+  const buyer = { email, name: "Camille Martin", address: ADDRESS };
+  const ordersOf = () =>
+    testDb.db
+      .select({ id: orderTable.id, status: orderTable.status })
+      .from(orderTable)
+      .where(eq(orderTable.buyerEmail, email));
+  return { buyer, checkout, left, ordersOf, rechop, variant };
+};
+
+describe("The SDK's order flow against the API", () => {
+  test.serial(
+    "a second click while the first order leaves sends nothing",
+    async () => {
+      const { buyer, checkout, left, ordersOf } = await buyAt();
+      expect(checkout.get().ready).toBe(true);
+      const [first, second] = await Promise.all([
+        checkout.order(buyer),
+        checkout.order(buyer),
+      ]);
+      expect(first?.checkoutUrl).toBeString();
+      expect(second).toBeUndefined();
+      expect(left).toHaveLength(1);
+      expect(await ordersOf()).toEqual([
+        { id: expect.any(String), status: "PENDING" },
+      ]);
+    },
+  );
+
+  test.serial(
+    "a cart changed while the order leaves does not change what it sends",
+    async () => {
+      const { buyer, checkout, left, ordersOf, rechop, variant } =
+        await buyAt();
+      const total = checkout.get().quote?.totalAmount;
+      const stop = checkout.subscribe(() => {
+        if (checkout.get().leaving) {
+          stop();
+          rechop.cart.add({ variantId: variant.id, quantity: 4 });
+        }
+      });
+      const placed = await checkout.order(buyer);
+      expect(placed?.checkoutUrl).toBeString();
+      expect(checkout.get().refusal).toBeUndefined();
+      expect(left).toHaveLength(1);
+      const [order] = await ordersOf();
+      expectDefined(order);
+      const [row] = await testDb.db
+        .select({ totalAmount: orderTable.totalAmount })
+        .from(orderTable)
+        .where(eq(orderTable.id, order.id));
+      expect(row?.totalAmount).toBe(total);
+    },
+  );
+
+  test.serial(
+    "a new price is shown and nothing is sent again before the next click",
+    async () => {
+      const { buyer, checkout, left, ordersOf, variant } = await buyAt();
+      const before = checkout.get().quote?.totalAmount;
+      await testDb.db.transaction(async (tx) => {
+        await tx
+          .update(priceTable)
+          .set({ amount: 1900 })
+          .where(eq(priceTable.variantId, variant.id));
+        await refreshListing(tx, [variant.productId]);
+      });
+      await checkout.order(buyer);
+      expect(checkout.get()).toMatchObject({
+        refusal: { code: "PRICE_CHANGED" },
+        leaving: false,
+        ready: true,
+      });
+      expect(checkout.get().quote?.totalAmount).toBe((before ?? 0) + 1000);
+      expect(left).toEqual([]);
+      expect(await ordersOf()).toEqual([]);
+      await checkout.order(buyer);
+      expect(left).toHaveLength(1);
+    },
+  );
+
+  test.serial(
+    "new terms uncheck the box and are the ones the order carries",
+    async () => {
+      const { buyer, checkout, left } = await buyAt({
+        termsId: Bun.randomUUIDv7(),
+      });
+      await checkout.order(buyer);
+      const { refusal, accepted, termsId } = checkout.get();
+      expect(refusal?.code).toBe("TERMS_CHANGED");
+      expect(accepted).toBe(false);
+      await checkout.order(buyer);
+      expect(checkout.get().refusal?.code).toBe("TERMS_NOT_ACCEPTED");
+      checkout.accept(true);
+      await checkout.order(buyer);
+      expect(left).toHaveLength(1);
+      expect(stripe.create.mock.calls.at(-1)?.[0]?.metadata).toMatchObject({
+        orderId: expect.any(String),
+      });
+      const [order] = await testDb.db
+        .select({ termsId: orderTable.termsId })
+        .from(orderTable)
+        .where(eq(orderTable.buyerEmail, buyer.email));
+      expect(order?.termsId).toBe(termsId);
+    },
+  );
+
+  test.serial(
+    "an address Google doubts is sent as typed at the second click only",
+    async () => {
+      const { buyer, checkout, left } = await buyAt();
+      const doubtful = {
+        ...buyer,
+        address: { ...ADDRESS, line1: DOUBTFUL_STREET },
+      };
+      await checkout.order(doubtful);
+      expect(checkout.get()).toMatchObject({
+        refusal: { code: "ADDRESS_UNCONFIRMED" },
+        confirming: true,
+      });
+      await checkout.order(doubtful);
+      expect(left).toHaveLength(1);
+    },
+  );
+
+  test.serial(
+    "back from Stripe, an order paid meanwhile is not replaced, and the cart is kept",
+    async () => {
+      const { buyer, checkout, left, ordersOf, rechop } = await buyAt();
+      const placed = await checkout.order(buyer);
+      expectDefined(placed);
+      expect(rechop.cart.get().replaces).toBe(placed.order.id);
+      await payOrder(placed.order);
+      await checkout.order(buyer);
+      expect(left).toHaveLength(1);
+      window.dispatchEvent(
+        Object.assign(new Event("pageshow"), { persisted: true }),
+      );
+      expect(checkout.get().leaving).toBe(false);
+      await checkout.order(buyer);
+      expect(checkout.get().refusal?.code).toBe("ORDER_NOT_REPLACEABLE");
+      expect(rechop.cart.get().replaces).toBeUndefined();
+      expect(rechop.cart.get().items).toHaveLength(1);
+      await checkout.price();
+      await checkout.order(buyer);
+      expect(left).toHaveLength(2);
+      expect((await ordersOf()).map(({ status }) => status).toSorted()).toEqual(
+        ["PAID", "PENDING"],
+      );
+    },
+  );
+
+  test.serial(
+    "a line no longer sold leaves the cart, and the watch says so",
+    async () => {
+      const { rechop, variant } = await buyAt();
+      const { products } = treaty(productsRouter, {
+        headers: { cookie: await createSessionCookie(testDb) },
+      });
+      const { data: product } = await products({ id: variant.productId }).get({
+        query: { locale: LOCALE },
+      });
+      expectDefined(product);
+      const { error } = await products({ id: variant.productId }).patch(
+        { status: "ARCHIVED" },
+        { headers: { "x-version": product.version } },
+      );
+      expect(error).toBeNull();
+      const watch = watchQuote(rechop, { locale: LOCALE });
+      const stop = watch.start();
+      await watch.price();
+      stop();
+      expect(rechop.cart.get().items).toEqual([]);
+      expect(watch.get()).toMatchObject({ removed: true, pending: false });
+    },
+  );
+
+  test.serial(
+    "dates become Dates only where the API types a Date",
+    async () => {
+      const { error } = await edit(shop.near.id, {
+        exceptions: {
+          create: [
+            {
+              startsOn: "2027-06-01",
+              endsOn: "2027-06-02",
+              label: "Congés",
+              ranges: [],
+            },
+          ],
+        },
+      });
+      expect(error).toBeNull();
+      const { buyer, checkout, rechop } = await buyAt();
+      checkout.collect(shop.near.id);
+      await checkout.price();
+      const { quote } = checkout.get();
+      const [place] = quote?.pickupLocations ?? [];
+      expectDefined(place);
+      expect(place.times[0]).toBeInstanceOf(Date);
+      expect(place.exceptions).toEqual([
+        expect.objectContaining({
+          startsOn: "2027-06-01",
+          endsOn: "2027-06-02",
+          label: "Congés",
+        }),
+      ]);
+      const refused = await rechop.checkout(
+        {
+          guest: { ...rechop.cart.get(), email: buyer.email, name: buyer.name },
+          delivery: {
+            method: "PICKUP",
+            locationId: shop.near.id,
+            at: new Date("2026-01-06T10:00:00.000Z"),
+          },
+          termsId: checkout.get().termsId ?? "",
+          returnUrl: `${origin}/fr/thanks`,
+          cancelUrl: `${origin}/fr/cart`,
+          withdrawalUrl: `${origin}/fr/withdrawal`,
+        },
+        { locale: LOCALE },
+      );
+      expect(
+        refused.error?.status === 409 &&
+          refused.error.code === "PICKUP_TIME_GONE" &&
+          refused.error.times[0],
+      ).toBeInstanceOf(Date);
+    },
+  );
+
+  test.serial(
+    "a pickup time gone is never replaced by another one",
+    async () => {
+      const { buyer, checkout, left, ordersOf } = await buyAt();
+      checkout.collect(shop.near.id);
+      await checkout.price();
+      const times = checkout.get().quote?.pickup?.times ?? [];
+      const chosen = times.at(-1);
+      expectDefined(chosen);
+      checkout.pickTime(chosen);
+      const { error } = await edit(shop.near.id, {
+        pickup: { readyMinutes: 60 * 24 * 6, instructions: null },
+      });
+      expect(error).toBeNull();
+      await checkout.price();
+      expect(checkout.get()).toMatchObject({
+        at: undefined,
+        ready: false,
+        refusal: { code: "PICKUP_TIME_GONE" },
+      });
+      await checkout.order(buyer);
+      expect(checkout.get().refusal?.code).toBe("NO_PICKUP_TIME");
+      expect(await ordersOf()).toEqual([]);
+      const next = checkout.get().quote?.pickup?.times[0];
+      expectDefined(next);
+      checkout.pickTime(next);
+      await checkout.order(buyer);
+      expect(left).toHaveLength(1);
+    },
+  );
+});
