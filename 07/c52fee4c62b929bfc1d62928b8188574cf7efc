@@ -1,0 +1,67 @@
+apps/dashboard/src/lib/links.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 1,9-10
+  s_3277c2725e29e0::t_661f9a692a8a90 11
+apps/dashboard/messages/en/account.json
+  s_3277c2725e29e0::t_7476dbde6e2007 158-159
+apps/dashboard/messages/fr/common.json
+  s_3277c2725e29e0::t_7476dbde6e2007 48,50,60-61,81-82
+apps/dashboard/src/lib/format.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 13,129
+  s_3277c2725e29e0::t_ed8a5f6e513a05 171-174
+apps/dashboard/src/app/(dashboard)/account/components/connect-card.tsx
+  s_3277c2725e29e0::t_7476dbde6e2007 15,118-129
+  s_3277c2725e29e0::t_a3266bdd0bd2f1 130
+apps/dashboard/src/lib/passkey-failure.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 1-14
+apps/dashboard/messages/fr/chat.json
+  s_3277c2725e29e0::t_7476dbde6e2007 43-47
+apps/dashboard/src/components/chat.tsx
+  s_3277c2725e29e0::t_7476dbde6e2007 2-3,91-114
+  s_3277c2725e29e0::t_d04b20714f11a2 126
+apps/server/src/plugins/auth.plugin.tsx
+  s_3277c2725e29e0::t_7476dbde6e2007 756-757,762-763,773-774
+apps/dashboard/src/app/(login)/signin/components/sign-in.tsx
+  s_3277c2725e29e0::t_ed8a5f6e513a05 13
+  s_3277c2725e29e0::t_7476dbde6e2007 64
+apps/dashboard/src/lib/api.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 21,34-36
+apps/server/tests/mcp/chat-limits.test.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 69,128,187
+  s_3277c2725e29e0::t_d04b20714f11a2 67,144-146,155-157,165-167
+lint/translated-ui.grit
+  s_3277c2725e29e0::t_d04b20714f11a2 18-19
+  s_3277c2725e29e0::t_ed8a5f6e513a05 6,9-17
+apps/dashboard/src/app/(dashboard)/account/components/passkeys-card.tsx
+  s_3277c2725e29e0::t_d04b20714f11a2 33-35
+  s_3277c2725e29e0::t_ed8a5f6e513a05 12
+apps/server/src/modules/mcp/index.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 165,174
+apps/dashboard/messages/en/chat.json
+  s_3277c2725e29e0::t_7476dbde6e2007 43-47
+apps/dashboard/src/components/address-field.tsx
+  s_3277c2725e29e0::t_7476dbde6e2007 44,54
+apps/dashboard/src/lib/sign-in.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 6,19-22,48-49
+apps/server/src/modules/mcp/errors.ts
+  s_3277c2725e29e0::t_7476dbde6e2007 3-4,26,28-32,35,39
+apps/dashboard/messages/fr/account.json
+  s_3277c2725e29e0::t_7476dbde6e2007 158-159
+apps/dashboard/messages/fr/refusal.json
+  s_3277c2725e29e0::t_7476dbde6e2007 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "07c52fee4c62b929bfc1d62928b8188574cf7efc",
+  "prompts": {},
+  "sessions": {
+    "s_3277c2725e29e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70ac5e42-6166-45e4-b4e7-80b34cc90883",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
