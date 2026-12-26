@@ -44,28 +44,27 @@ const outranked = (quote: Quote) =>
 
 const savedLines = (saved: CartItem[], lines: Line[]) => {
   const bought = lines.filter(({ giftOf }) => !giftOf);
-  const exact = new Map(
-    bought.map((line) => [
+  const paired = new Map<Line, CartItem>();
+  const free = [...saved];
+  const take = (line: Line, item: CartItem | undefined) => {
+    if (item) {
+      paired.set(line, item);
+      free.splice(free.indexOf(item), 1);
+    }
+  };
+  for (const line of bought) {
+    take(
       line,
-      saved.find((item) => sameItem(item, itemOf(line))),
-    ]),
-  );
-  const unmatched = saved.filter((item) => ![...exact.values()].includes(item));
-  return new Map(
-    bought.map((line) => {
-      const found = exact.get(line);
-      if (found) {
-        return [line, found];
-      }
-      const orphans = bought.filter(
-        (one) => one.variantId === line.variantId && !exact.get(one),
-      );
-      const left = unmatched.filter(
-        ({ variantId }) => variantId === line.variantId,
-      );
-      return [line, left[orphans.indexOf(line)] ?? itemOf(line)];
-    }),
-  );
+      free.find((item) => sameItem(item, itemOf(line))),
+    );
+  }
+  for (const line of bought.filter((one) => !paired.has(one))) {
+    take(
+      line,
+      free.find(({ variantId }) => variantId === line.variantId),
+    );
+  }
+  return paired;
 };
 
 export const codeProblem = (
