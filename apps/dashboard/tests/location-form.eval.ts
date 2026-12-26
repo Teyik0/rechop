@@ -67,6 +67,7 @@ const EMPTY = draftOf({
   version: 1,
   stores: [],
   holdsStock: false,
+  missedPickups: [],
   createdAt: new Date(),
   updatedAt: new Date(),
 });

@@ -16,4 +16,5 @@ export const WEEKDAYS = [
 export const MIN_READY_MINUTES = 5;
 export const MAX_READY_MINUTES = 43_200;
 export const MAX_PICKUP_INSTRUCTIONS = 500;
+export const MAX_MISSED_PICKUPS = 100;
 export const TOLD_AHEAD_DAYS = 14;

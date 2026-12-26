@@ -61,6 +61,7 @@ import {
   weekWhen,
 } from "./location-draft";
 import { toastRefusal } from "./location-refusals";
+import { missedCount, MissedPickups } from "./missed-pickups";
 import { CustomerView } from "./opening-status";
 import { SoldByField } from "./sold-by-field";
 import { SpecialDatesField } from "./special-dates-field";
@@ -159,7 +160,7 @@ function pickupNote(
       : "No store sells from this location yet: pick one in Sold By.";
   }
   return pickup
-    ? "Off once saved. Orders already placed stay to pick up."
+    ? "Off once saved. Orders already placed stay to pick up: this page then lists them."
     : "Let customers collect their order here for free, instead of having it shipped.";
 }
 
@@ -213,12 +214,20 @@ export function LocationEditor({
       setSaved(data);
       formApi.reset(draft);
       formApi.reset(current, { keepDefaultValues: true });
-      toast.success("Location saved.");
+      if (data.missedPickups.length) {
+        toast.warning("Location saved.", {
+          description: `${missedCount(data)} to collect while it is closed for pickup, listed at the top of this page.`,
+        });
+      } else {
+        toast.success("Location saved.");
+      }
       await refresh();
     },
   });
 
   const latest = locations.find(({ id }) => id === saved.id);
+  const { missedPickups } =
+    latest && latest.version >= saved.version ? latest : saved;
   const untouched = useSelector(
     form.store,
     ({ isDefaultValue }) => isDefaultValue,
@@ -272,6 +281,7 @@ export function LocationEditor({
         noValidate
       >
         <div className="grid gap-6">
+          <MissedPickups missedPickups={missedPickups} />
           <Card>
             <CardHeader>
               <CardTitle>Location</CardTitle>
