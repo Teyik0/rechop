@@ -1,7 +1,7 @@
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
-import { api, shopHeaders } from "../../lib/api";
+import { api, pageError, rechopOf, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import {
   chosenCountry,
@@ -11,7 +11,7 @@ import {
 } from "../../lib/shipping";
 import { textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
-import { Checkout } from "./components/checkout";
+import { AccountCheckout } from "./components/account-checkout";
 import { GuestCheckout } from "./components/guest-checkout";
 
 export const route = defineRoute("/checkout/")
@@ -34,14 +34,15 @@ export const route = defineRoute("/checkout/")
         query: { country, locale },
       }),
       authClient.getSession({ fetchOptions: { headers: visitor } }),
-      shop.legal.get({ query: { locale } }),
+      rechopOf(store.id).legal({ locale }),
     ]);
     if (legal.error) {
-      throw legal.error;
+      throw pageError(legal.error);
     }
     const shown = {
       countries: countriesOf(store),
       country,
+      rates: store.shipping,
       storeId: store.id,
       termsId: legal.data.terms?.id,
     };
@@ -83,25 +84,24 @@ export const route = defineRoute("/checkout/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ account, countries, country, locale, storeId, termsId }) => {
+  .page(({ account, countries, country, locale, rates, storeId, termsId }) => {
     if (!termsId) {
       return <NotReady />;
     }
     return account ? (
-      <Checkout
+      <AccountCheckout
         countries={countries}
         initial={account.cart}
         locale={locale}
         name={account.name}
         saved={account.saved}
-        signedIn
         storeId={storeId}
         termsId={termsId}
       />
     ) : (
       <GuestCheckout
-        countries={countries}
         locale={locale}
+        rates={rates}
         remembered={country}
         storeId={storeId}
         termsId={termsId}

@@ -1,8 +1,7 @@
+import { itemKey } from "@rechop/sdk";
+import { useQuote } from "@rechop/sdk/react";
 import type { appItem } from "@rechop/server/modules/account/model";
-import type {
-  cart as Cart,
-  quoteBody,
-} from "@rechop/server/modules/carts/model";
+import type { cart as Cart } from "@rechop/server/modules/carts/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
@@ -10,22 +9,10 @@ import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 
-import { api, shopHeaders } from "../../lib/api";
-import {
-  CART_CHANGE,
-  cartError,
-  codeOf,
-  countOf,
-  guestCart,
-  guestItems,
-  itemKey,
-  itemOf,
-  keepQuoted,
-  saveGuestItems,
-  withGuestCart,
-  withQuantity,
-} from "../../lib/cart";
+import { api, rechopOf, shopHeaders } from "../../lib/api";
+import { CART_CHANGE, codeOf, countOf, itemOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
+import { cartError, sentences } from "../../lib/refusals";
 import {
   chosenCountry,
   countriesOf,
@@ -36,7 +23,7 @@ import {
 import { ghost, solid, textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Line } from "./components/line";
-import { CheckoutLink, Summary } from "./components/summary";
+import { CheckoutLink, codeOutranked, Summary } from "./components/summary";
 
 export const route = defineRoute("/cart/")
   .config({ mode: "ssr" })
@@ -73,7 +60,6 @@ export const route = defineRoute("/cart/")
       account,
       countries: countriesOf(store),
       country,
-      currency: store.currency,
       freeFrom: store.freeShippingFrom,
       storeId: store.id,
     });
@@ -98,88 +84,114 @@ export const route = defineRoute("/cart/")
         fallback={<Pending />}
         resolve={data.account}
       >
-        {(resolved) => (
-          <Basket
-            account={resolved}
-            countries={data.countries}
-            currency={data.currency}
-            freeFrom={data.freeFrom}
-            locale={data.locale}
-            remembered={data.country}
-            storeId={data.storeId}
-          />
-        )}
+        {(resolved) => {
+          const shop = {
+            countries: data.countries,
+            freeFrom: data.freeFrom,
+            locale: data.locale,
+            remembered: data.country,
+            storeId: data.storeId,
+          };
+          return resolved ? (
+            <AccountBasket account={resolved} {...shop} />
+          ) : (
+            <GuestBasket {...shop} />
+          );
+        }}
       </Await>
     </div>
   ));
 
-const quoteGuest = async (
-  storeId: string,
-  guest: quoteBody,
-  query: { country?: StoreModel.country; locale: languageCode },
-) => {
-  const { cart } = api.stores({ storeId });
-  const { data, error } = await cart.quote.post(guest, { query });
-  const refused = codeOf(error?.value);
-  if (!(guest.discountCode && refused === "DISCOUNT_ATTEMPTS_EXCEEDED")) {
-    return { data };
-  }
-  const { data: without } = await cart.quote.post(
-    { ...guest, discountCode: undefined },
-    { query },
-  );
-  return { codeRefused: cartError(refused), data: without };
-};
-
-const empty = (currency: Cart["currency"]): Cart => ({
-  lines: [],
-  discount: null,
-  promotions: [],
-  shipping: null,
-  currency,
-  subtotalAmount: 0,
-  discountAmount: 0,
-  shippingAmount: 0,
-  pickupLocations: [],
-  pickup: null,
-  taxScheme: null,
-  taxes: [],
-  totalAmount: 0,
-  blockedBy: null,
-});
-
-function Basket({
-  account,
-  countries,
-  currency,
-  freeFrom,
-  locale,
-  remembered,
-  storeId,
-}: {
-  account: { apps: appItem[]; cart: Cart } | null;
+interface Shop {
   countries: StoreModel.country[];
-  currency: Cart["currency"];
   freeFrom: number | null;
   locale: languageCode;
   remembered: StoreModel.country | undefined;
   storeId: string;
-}) {
-  const signedIn = Boolean(account);
-  const [cart, setCart] = useState(account?.cart);
+}
+
+function GuestBasket({ remembered, ...shop }: Shop) {
+  const rechop = rechopOf(shop.storeId);
+  const [country, setCountry] = useState(remembered);
+  const [error, setError] = useState<string>();
+  const { failed, pending, quote } = useQuote(rechop, {
+    locale: shop.locale,
+    delivery: country ? { country } : {},
+    messages: sentences(),
+  });
+  if (!quote) {
+    if (pending) {
+      return <Pending />;
+    }
+    return failed ? (
+      <Pending>
+        <p className="text-ember text-[13px]" role="alert">
+          {failed.message}
+        </p>
+      </Pending>
+    ) : (
+      <Empty />
+    );
+  }
+  return (
+    <Basket
+      {...shop}
+      cart={quote}
+      error={failed?.message ?? error}
+      onCode={async (code) => {
+        if (!code) {
+          return rechop.cart.setCode(undefined) ? undefined : cartError();
+        }
+        const { data, error: refused } = await rechop.quote(
+          { ...rechop.cart.get(), discountCode: code },
+          { locale: shop.locale },
+        );
+        if (refused) {
+          return cartError(codeOf(refused));
+        }
+        const { discount } = data;
+        if (
+          discount?.problem &&
+          discount.missing === null &&
+          !codeOutranked(data)
+        ) {
+          return cartError("DISCOUNT_NOT_APPLICABLE");
+        }
+        return rechop.cart.setCode(code) ? undefined : cartError();
+      }}
+      onCountry={setCountry}
+      onQuantity={(line, quantity) =>
+        setError(
+          rechop.cart.setQuantity(itemOf(line), quantity)
+            ? undefined
+            : cartError(),
+        )
+      }
+      pending={pending}
+    />
+  );
+}
+
+function AccountBasket({
+  account,
+  remembered,
+  ...shop
+}: Shop & { account: { apps: appItem[]; cart: Cart } }) {
+  const { locale, storeId } = shop;
+  const [cart, setCart] = useState(account.cart);
   const [picked, setPicked] = useState({ country: remembered });
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
 
   useEffect(() => {
-    const shop = api.stores({ storeId });
+    const { cart: saved } = api.stores({ storeId });
     const { country } = picked;
     let latest = 0;
-    const syncAccount = () => {
+    const sync = () => {
       latest += 1;
       const read = latest;
       start(async () => {
-        const { data, error: failure } = await shop.cart.get({
+        const { data, error: failure } = await saved.get({
           query: { country, locale },
         });
         if (read !== latest) {
@@ -191,89 +203,77 @@ function Basket({
         }
       });
     };
-    const syncGuest = () =>
-      start(() =>
-        withGuestCart(async () => {
-          const guest = await guestCart();
-          if (!guest) {
-            setError(cartError());
-            return;
-          }
-          const { items } = guest;
-          if (!items.length) {
-            setCart(empty(currency));
-            return;
-          }
-          const { codeRefused, data } = await quoteGuest(storeId, guest, {
-            country,
-            locale,
-          });
-          if (!data) {
-            setError(cartError());
-            return;
-          }
-          setError(codeRefused);
-          setCart(data);
-          if (
-            !keepQuoted(
-              items,
-              data.lines.filter(({ giftOf }) => !giftOf),
-            )
-          ) {
-            setError(cartError());
-          }
-        }),
-      );
-    const sync = signedIn ? syncAccount : syncGuest;
     sync();
     window.addEventListener(CART_CHANGE, sync);
     return () => {
       latest += 1;
       window.removeEventListener(CART_CHANGE, sync);
     };
-  }, [currency, locale, picked, signedIn, storeId]);
+  }, [locale, picked, storeId]);
 
-  const update = (line: Cart["lines"][number], quantity: number) =>
-    start(async () => {
-      if (!(signedIn && line.id)) {
-        const saved = await withGuestCart(async () => {
-          const items = await guestItems();
-          return (
-            items !== undefined &&
-            saveGuestItems(withQuantity(items, itemOf(line), quantity))
+  const changed = (refused: unknown) => {
+    if (refused) {
+      return cartError(codeOf(refused));
+    }
+    window.dispatchEvent(new Event(CART_CHANGE));
+  };
+
+  return (
+    <Basket
+      {...shop}
+      apps={account.apps}
+      cart={cart}
+      error={error}
+      onCode={async (code) => {
+        const { error: refused } = await api
+          .stores({ storeId })
+          .cart.patch({ discountCode: code ?? null }, { query: { locale } });
+        return changed(refused?.value);
+      }}
+      onCountry={(country) => setPicked({ country })}
+      onQuantity={(line, quantity) =>
+        start(async () => {
+          if (!line.id) {
+            return;
+          }
+          const { error: refused } = await api.stores({ storeId }).cart.patch(
+            {
+              items: quantity
+                ? { set: [{ id: line.id, quantity }] }
+                : { remove: [line.id] },
+            },
+            { query: { locale } },
           );
-        });
-        if (!saved) {
-          setError(cartError());
-        }
-        return;
+          setError(changed(refused?.value));
+        })
       }
-      const { error: refused } = await api.stores({ storeId }).cart.patch(
-        {
-          items: quantity
-            ? { set: [{ id: line.id, quantity }] }
-            : { remove: [line.id] },
-        },
-        { query: { locale } },
-      );
-      if (refused) {
-        setError(cartError(codeOf(refused.value)));
-        return;
-      }
-      window.dispatchEvent(new Event(CART_CHANGE));
-    });
+      pending={pending}
+      signedIn
+    />
+  );
+}
 
-  if (!cart) {
-    return (
-      <Pending>
-        {error ? (
-          <p className="text-ember text-[13px]" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </Pending>
-    );
-  }
+function Basket({
+  apps = [],
+  cart,
+  countries,
+  error,
+  freeFrom,
+  onCode,
+  onCountry,
+  onQuantity,
+  pending,
+  signedIn = false,
+}: Omit<Shop, "locale" | "remembered"> & {
+  apps?: appItem[];
+  cart: Cart;
+  error: string | undefined;
+  onCode: (code?: string) => Promise<string | undefined>;
+  onCountry: (country: StoreModel.country) => void;
+  onQuantity: (line: Cart["lines"][number], quantity: number) => void;
+  pending: boolean;
+  signedIn?: boolean;
+}) {
   if (!cart.lines.length) {
     return <Empty />;
   }
@@ -310,9 +310,8 @@ function Basket({
               <Line
                 by={
                   line.addedBy &&
-                  (account?.apps.find(
-                    ({ clientId }) => clientId === line.addedBy,
-                  )?.name ??
+                  (apps.find(({ clientId }) => clientId === line.addedBy)
+                    ?.name ??
                     m.cart_assistant_fallback())
                 }
                 currency={cart.currency}
@@ -323,9 +322,9 @@ function Basket({
                   )?.name ??
                     "")
                 }
-                key={line.giftOf ?? line.id ?? itemKey(line)}
+                key={line.giftOf ?? line.id ?? itemKey(itemOf(line))}
                 line={line}
-                onQuantity={(quantity) => update(line, quantity)}
+                onQuantity={(quantity) => onQuantity(line, quantity)}
                 pending={pending}
               />
             ))}
@@ -338,14 +337,13 @@ function Basket({
           cart={cart}
           countries={countries}
           freeFrom={freeFrom}
-          locale={locale}
+          onCode={onCode}
           onCountry={(country) => {
             rememberCountry(country);
-            setPicked({ country });
+            onCountry(country);
           }}
           pending={pending}
           signedIn={signedIn}
-          storeId={storeId}
         />
       </section>
       <div className="bg-night px-gutter text-soft sticky bottom-0 z-1 mt-6 flex items-center justify-between gap-4 py-3 md:hidden">

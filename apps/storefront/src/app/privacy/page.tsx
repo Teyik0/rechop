@@ -1,7 +1,7 @@
 import { defineRoute, notFound } from "@teyik0/furin";
 
 import { LegalText } from "../../components/legal-text";
-import { api } from "../../lib/api";
+import { api, pageError, rechopOf } from "../../lib/api";
 import { m } from "../../paraglide/messages";
 
 export const route = defineRoute("/privacy/")
@@ -14,11 +14,9 @@ export const route = defineRoute("/privacy/")
       }
       throw error;
     }
-    const legal = await api
-      .stores({ storeId: store.id })
-      .legal.get({ query: { locale } });
+    const legal = await rechopOf(store.id).legal({ locale });
     if (legal.error) {
-      throw legal.error;
+      throw pageError(legal.error);
     }
     return { text: legal.data.privacy };
   })

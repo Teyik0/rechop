@@ -121,6 +121,7 @@
         "@better-auth/oauth-provider": "catalog:",
         "@better-auth/passkey": "catalog:",
         "@inlang/paraglide-js-react": "1.0.5",
+        "@rechop/sdk": "workspace:*",
         "@rechop/ui": "workspace:*",
         "@tanstack/react-form": "^1.33.6",
         "@teyik0/furin": "catalog:",

@@ -47,7 +47,7 @@ export function PickupForm({
   onOrder: (
     collection: { at: Date; locationId: string },
     contact: Contact,
-  ) => Promise<string | undefined>;
+  ) => Promise<void>;
   onPick: (locationId: string) => void;
   picked: string | undefined;
   places: Place[];
