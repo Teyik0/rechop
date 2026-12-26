@@ -27,7 +27,7 @@ export const legalRouter = new Elysia({
       mcp: {
         name: "get_seller",
         description:
-          "The business behind the merchant's stores, as their legal notice shows it: name, legal form, SIREN, address, contact, mediator, and whether it charges VAT. It is the same for every store of the merchant. 404 until an owner fills it in on Settings > Legal in the dashboard, and vatExempt false while Rechop does not compute VAT: in both cases every store refuses checkout (STORE_NOT_READY).",
+          "The business behind the merchant's stores, as their legal notice shows it: name, legal form, SIREN, address, contact, mediator, and whether it charges VAT. It is the same for every store of the merchant. 404 until an owner fills it in on Settings > Legal in the dashboard: until then every store refuses checkout (STORE_NOT_READY).",
       },
     },
     async ({ organizationId }) => await legalService.getSeller(organizationId),

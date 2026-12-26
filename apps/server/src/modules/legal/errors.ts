@@ -22,7 +22,6 @@ type Missing = (typeof MISSING_TO_SELL)[number];
 
 const REASONS: Record<Missing, string> = {
   SELLER: "its merchant has not said yet which business sells",
-  VAT: "its merchant charges VAT, which Rechop does not compute yet",
   TERMS: "its merchant has published no terms of sale in this language",
   PRIVACY: "its merchant has published no privacy policy in this language",
 };

@@ -135,7 +135,6 @@ export async function platformMerchants(
     products: number;
     priced: boolean;
     ships: boolean;
-    vatExempt: boolean;
     hasTexts: boolean;
     siren: string | null;
     hasSite: boolean;

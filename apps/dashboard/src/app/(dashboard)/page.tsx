@@ -163,7 +163,7 @@ export const route = defineRoute("/(dashboard)/")
         : [];
       return {
         hasProduct,
-        identified: seller.data?.vatExempt === true,
+        identified: Boolean(seller.data),
         paid: payments.data?.status === "ACTIVE",
         priced: cheapest.some(
           ({ data }) => typeof data?.[0]?.priceMin === "number",

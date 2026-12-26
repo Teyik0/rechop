@@ -55,12 +55,11 @@ export async function readyToSell(tx: Tx, locale: languageCode) {
   const terms = await currentText(tx, "TERMS", locale);
   const privacy = await currentText(tx, "PRIVACY", locale);
   const invented = isInvented(seller?.siren);
-  if (seller?.vatExempt && !invented && terms && privacy) {
+  if (seller && !invented && terms && privacy) {
     return { seller, termsId: terms.id };
   }
   const missing: Record<(typeof MISSING_TO_SELL)[number], boolean> = {
     SELLER: !seller || invented,
-    VAT: seller?.vatExempt === false,
     TERMS: !terms,
     PRIVACY: !privacy,
   };

@@ -22,7 +22,7 @@ export const STEPS: Record<
   SELLER: {
     short: "Legal",
     title: "Say who sells, and on what terms",
-    hint: "Its business, not charging VAT yet, then its terms and privacy policy in a language of that store.",
+    hint: "Its business, then its terms and privacy policy in a language of that store.",
   },
   PAYMENTS: {
     short: "Payments",

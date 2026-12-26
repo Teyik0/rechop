@@ -184,7 +184,7 @@ const identityOf = (line: Line) => ({
   ),
   vatExempt: t.Boolean({
     description:
-      "true: the business charges no VAT (franchise en base, article 293 B of the French tax code). false: it charges VAT, which Rechop does not compute yet, so its stores refuse checkout.",
+      "true: the business charges no VAT (franchise en base, article 293 B of the French tax code). false: it charges VAT, which Rechop takes out of its prices at checkout, at the rate of each product. It applies to the orders placed from then on.",
   }),
   vatNumber: t.Nullable(
     t.String({

@@ -33,7 +33,7 @@ export async function readMerchants(organizationId?: string) {
       PRODUCT: row.products > 0,
       PRICE: row.priced,
       SHIPPING: row.ships,
-      SELLER: row.vatExempt && !isInvented(row.siren) && row.hasTexts,
+      SELLER: row.siren !== null && !isInvented(row.siren) && row.hasTexts,
       PAYMENTS: row.paymentStatus === "ACTIVE",
       SITE: row.hasSite,
     };

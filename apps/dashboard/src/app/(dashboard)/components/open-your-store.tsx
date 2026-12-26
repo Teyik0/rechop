@@ -102,7 +102,7 @@ export function OpenYourStore({
         </Step>
         <Step
           done={identified}
-          hint="Your stores refuse checkout until they can show who sells, and while your business charges VAT."
+          hint="Your stores refuse checkout until they can show who sells."
         >
           <Link className={ROW_LINK} to="/settings/legal">
             Say who sells
