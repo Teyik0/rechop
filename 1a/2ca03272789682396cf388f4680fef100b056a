@@ -1,0 +1,19 @@
+.github/workflows/sdk-publish.yaml
+  s_8d25aa50405702::t_68ccf3494ccb36 158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a2ca03272789682396cf388f4680fef100b056a",
+  "prompts": {},
+  "sessions": {
+    "s_8d25aa50405702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2b4e701-48b5-4556-a375-d8c184abcb85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
