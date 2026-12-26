@@ -174,7 +174,7 @@ export type productStatus = UnwrapSchema<typeof productStatus>;
 
 export const taxRate = t.UnionEnum(TAX_RATES, {
   description:
-    "The French VAT rate included in the price, in hundredths of a percent: 2000 = 20 % (default; alcohol always, most goods, sweets), 1000 = 10 % (food and drinks prepared to be eaten at once), 550 = 5.5 % (food and closed soft drinks that keep), 210 = 2.1 %. Unused while the merchant is VAT exempt.",
+    "The French VAT rate included in the price, in hundredths of a percent: 2000 = 20 % (alcohol always, most goods, sweets), 1000 = 10 % (food and drinks prepared to be eaten at once), 550 = 5.5 % (food and closed soft drinks that keep), 210 = 2.1 % (food in Corsica). A new product that names none takes the defaultTaxRate of its category. Unused while the merchant is VAT exempt.",
 });
 export type taxRate = UnwrapSchema<typeof taxRate>;
 
@@ -183,7 +183,7 @@ export const highestTaxRate = t.Nullable(taxRate, {
     "The highest VAT rate among its published single products, or null when it holds none: a pack with one rate for the whole must take the highest of its items.",
 });
 
-const packTaxRate = t.Nullable(taxRate, {
+export const packTaxRate = t.Nullable(taxRate, {
   description:
     "One VAT rate for the whole pack, 2000 (20 %) by default: the highest rate of its contents, or lower only when what brings it is a mere accessory. null splits the price of the pack over its contents by their own prices, each at its own rate, as for a menu that holds wine.",
 });

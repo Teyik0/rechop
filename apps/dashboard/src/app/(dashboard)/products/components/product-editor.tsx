@@ -62,7 +62,7 @@ import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
-import { AiFilled, useChatForm } from "../../../../components/chat";
+import { AiFilled, useAsk, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { problemLines, toastProblem } from "../../../../components/toaster";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
@@ -132,6 +132,7 @@ import {
 } from "./stock";
 import { StockLocationField } from "./stock-location";
 import { VatCard } from "./vat-card";
+import { askRate, productRateTool } from "./vat-rates";
 
 export const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
@@ -174,7 +175,7 @@ const editorBody = t.Object({
     "variants",
     "inventories",
   ]).properties,
-  taxRate: ProductModel.taxRate,
+  taxRate: t.Optional(ProductModel.taxRate),
   translations: localized(ProductModel.productTranslation),
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
@@ -240,7 +241,7 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   translations,
   status: product?.status ?? "DRAFT",
   categoryId: product?.categoryId ?? "",
-  taxRate: product?.taxRate ?? DEFAULT_TAX_RATE,
+  taxRate: product?.taxRate,
   perishable: product?.perishable ?? false,
   images: draftsOf(product?.images ?? []),
   stock: product
@@ -670,7 +671,7 @@ export function ProductEditor({
   product,
   vatExempt,
 }: {
-  initialCategories: CategoryModel.publicCategoryResult[];
+  initialCategories: CategoryModel.listedCategory[];
   initialCollections: CollectionModel.collectionResult[];
   product?: Product;
   vatExempt: boolean | undefined;
@@ -854,6 +855,8 @@ export function ProductEditor({
     }),
     [form, attributesOf],
   );
+  const ask = useAsk();
+  const rateFilled = useChatForm(form, productRateTool);
   const aiFilled = useChatForm(form, {
     ...productFormTool,
     toForm,
@@ -1033,12 +1036,41 @@ export function ProductEditor({
 
         <form.AppField name="taxRate">
           {(field) => (
-            <VatCard
-              filled={aiFilled.has("taxRate")}
-              onChange={(rate) => field.handleChange(rate ?? DEFAULT_TAX_RATE)}
-              value={field.state.value}
-              vatExempt={vatExempt}
-            />
+            <form.Subscribe
+              selector={({ values: { categoryId, translations } }) => ({
+                categoryId,
+                text: translations[locale],
+              })}
+            >
+              {({ categoryId, text }) => {
+                const category = categories.find(({ id }) => id === categoryId);
+                return (
+                  <VatCard
+                    category={category}
+                    filled={
+                      aiFilled.has("taxRate") || rateFilled.has("taxRate")
+                    }
+                    onAsk={() =>
+                      ask(
+                        askRate(
+                          "product",
+                          text,
+                          category && `Category: ${category.name}`,
+                        ),
+                      )
+                    }
+                    onChange={(rate) => field.handleChange(rate ?? undefined)}
+                    unnamed={!text?.name.trim()}
+                    value={
+                      field.state.value ??
+                      category?.defaultTaxRate ??
+                      DEFAULT_TAX_RATE
+                    }
+                    vatExempt={vatExempt}
+                  />
+                );
+              }}
+            </form.Subscribe>
           )}
         </form.AppField>
 
@@ -1214,7 +1246,7 @@ function CategoryCard({
   savedId,
   value,
 }: Omit<ComponentProps<typeof CategoryActions>, "category"> & {
-  categories: CategoryModel.publicCategoryResult[];
+  categories: CategoryModel.listedCategory[];
   filled: boolean;
   hint: string;
   value: string;

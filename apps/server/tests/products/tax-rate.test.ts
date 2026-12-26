@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
@@ -24,16 +25,20 @@ await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
 const { collections } = treaty(collectionRouter, { headers });
+const { categories } = treaty(categoryRouter, { headers });
 const visitor = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
 const category = await createTestCategory({ testDb });
 
-const single = async (taxRate?: ProductModel.taxRate) => {
+const single = async (
+  taxRate?: ProductModel.taxRate,
+  categoryId = category.id,
+) => {
   const { data, error } = await api.products.post({
     translations: translated(`dish ${randomLowerString(8)}`),
     status: "PUBLISHED",
-    categoryId: category.id,
+    categoryId,
     ...(taxRate && { taxRate }),
     images: [{ position: 0, file: file(cumin) }],
     variants: [{ attributeValueIds: [], prices: priced(1000), stock: null }],
@@ -74,6 +79,44 @@ describe.concurrent("VAT rate of a product", () => {
   it("is 20 % until the merchant says otherwise", async () => {
     expect((await single()).taxRate).toBe(2000);
     expect((await pack()).taxRate).toBe(2000);
+  });
+
+  it("starts at the rate of its category, which later changes leave alone", async () => {
+    const { data: dishes, error } = await categories.post({
+      translations: named(`dishes ${randomLowerString(8)}`),
+      file: file(cumin),
+      defaultTaxRate: 1000,
+    });
+    expect(error).toBeNull();
+    expectDefined(dishes);
+    expect(dishes.defaultTaxRate).toBe(1000);
+    const burger = await single(undefined, dishes.id);
+    expect(burger.taxRate).toBe(1000);
+    expect((await single(2000, dishes.id)).taxRate).toBe(2000);
+
+    const edit = (version: number, defaultTaxRate: ProductModel.taxRate) =>
+      categories({ id: dishes.id }).patch(
+        { defaultTaxRate },
+        { headers: { "x-version": version } },
+      );
+    const changed = await edit(1, 550);
+    expect(changed.data).toMatchObject({ defaultTaxRate: 550, version: 2 });
+    const same = await edit(2, 550);
+    expect(same.data).toMatchObject({ defaultTaxRate: 550, version: 2 });
+    const refused = await edit(2, 1960 as ProductModel.taxRate);
+    expect(refused.status).toBe(422);
+
+    const [kept, listed] = await Promise.all([
+      api.products({ id: burger.id }).get({ query: { locale: LOCALE } }),
+      categories.get({
+        query: { locale: LOCALE, name: dishes.name[LOCALE] },
+      }),
+    ]);
+    expect(kept.data?.taxRate).toBe(1000);
+    expect(listed.data?.map(({ defaultTaxRate }) => defaultTaxRate)).toEqual([
+      550,
+    ]);
+    expect((await single(undefined, dishes.id)).taxRate).toBe(550);
   });
 
   it("is kept with an uploaded image, and read back in the list", async () => {
@@ -235,6 +278,15 @@ describe.concurrent("VAT rate of a product", () => {
       .get({ query: { locale: LOCALE } });
     expectDefined(data);
     expect(data).not.toHaveProperty("taxRate");
+    const [listed, read] = await Promise.all([
+      visitor.categories.get({ query: { locale: LOCALE, take: 100 } }),
+      visitor
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } }),
+    ]);
+    expect(listed.data?.length).toBeGreaterThan(0);
+    expect(read.data?.id).toBe(category.id);
+    expect(JSON.stringify([listed.data, read.data])).not.toContain("axRate");
   });
 });
 

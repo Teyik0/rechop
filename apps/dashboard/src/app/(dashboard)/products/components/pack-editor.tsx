@@ -25,7 +25,7 @@ import { useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
-import { AiFilled, useChatForm } from "../../../../components/chat";
+import { AiFilled, useAsk, useChatForm } from "../../../../components/chat";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
 import {
@@ -86,6 +86,7 @@ import {
 } from "./product-images";
 import { STATUS_BADGE } from "./products-table";
 import { VatCard } from "./vat-card";
+import { askRate, heldText, packRateTool } from "./vat-rates";
 
 const VARIANT_FIELD = /^variants\[(?<index>\d+)\]\./u;
 const textsSchema = standardSchema(
@@ -487,6 +488,8 @@ export function PackEditor({
     }),
     [form],
   );
+  const ask = useAsk();
+  const rateFilled = useChatForm(form, packRateTool);
   const aiFilled = useChatForm(form, { ...packFormTool, toForm, recap });
 
   const languageSwitch = (
@@ -638,16 +641,30 @@ export function PackEditor({
 
               <form.AppField name="taxRate">
                 {(field) => (
-                  <form.Subscribe selector={(state) => state.values.variants}>
-                    {(variants) => (
-                      <VatCard
-                        contents={contentsOf(variants, lists)}
-                        filled={aiFilled.has("taxRate")}
-                        onChange={field.handleChange}
-                        value={field.state.value}
-                        vatExempt={vatExempt}
-                      />
-                    )}
+                  <form.Subscribe
+                    selector={({ values: { translations, variants } }) => ({
+                      text: translations[locale],
+                      variants,
+                    })}
+                  >
+                    {({ text, variants }) => {
+                      const contents = contentsOf(variants, lists);
+                      return (
+                        <VatCard
+                          contents={contents}
+                          filled={
+                            aiFilled.has("taxRate") || rateFilled.has("taxRate")
+                          }
+                          onAsk={() =>
+                            ask(askRate("pack", text, heldText(contents)))
+                          }
+                          onChange={field.handleChange}
+                          unnamed={!text?.name.trim()}
+                          value={field.state.value}
+                          vatExempt={vatExempt}
+                        />
+                      );
+                    }}
                   </form.Subscribe>
                 )}
               </form.AppField>

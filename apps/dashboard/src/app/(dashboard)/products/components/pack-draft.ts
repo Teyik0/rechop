@@ -6,7 +6,7 @@ import { variantSku } from "@rechop/server/modules/products/model";
 import { catalogName } from "@rechop/server/modules/shared";
 import { standardSchema } from "@rechop/ui/lib/schema";
 
-import { formatList } from "../../../../lib/format";
+import { formatList, formatRate } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";
 import type { PriceList, Prices } from "../../../../lib/prices";
@@ -227,6 +227,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
 
 export interface PackContents {
   collections: string[];
+  items: string[];
   rates: ProductModel.taxRate[];
   stocks: string[];
   unpriced: string[];
@@ -248,6 +249,13 @@ export function contentsOf(
     collections: namesOf(
       held.filter(({ option }) => option.kind === "collection"),
     ),
+    items: [
+      ...new Set(
+        held.map(({ option: { name, taxRate } }) =>
+          taxRate ? `${name} (${formatRate(taxRate)})` : name,
+        ),
+      ),
+    ],
     rates: held.flatMap(({ option }) => option.taxRate ?? []),
     stocks: namesOf(held.filter(({ option }) => option.kind === "stock")),
     unpriced: namesOf(

@@ -351,6 +351,10 @@ export const categoryTable = pgTable(
     organizationId: tenant(),
     imageId: uuid().notNull(),
     position: integer().notNull(),
+    defaultTaxRate: integer()
+      .$type<taxRate>()
+      .notNull()
+      .default(DEFAULT_TAX_RATE),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -372,6 +376,10 @@ export const categoryTable = pgTable(
       table.id,
     ),
     check("Category_position_check", sql`${table.position} >= 0`),
+    check(
+      "Category_defaultTaxRate_check",
+      sql`${table.defaultTaxRate} in (${sql.raw(TAX_RATES.join(", "))})`,
+    ),
     tenantRows(table),
   ],
 );

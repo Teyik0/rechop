@@ -20,7 +20,7 @@ import {
   productVariantTable,
 } from "../../../drizzle/schema";
 import { writeCartSelections } from "../carts/helpers/selections";
-import { readCategory } from "../categories/helpers/queries";
+import { categoryTaxRate, readCategory } from "../categories/helpers/queries";
 import { CollectionFull } from "../collections/errors";
 import { patchProblem, VersionConflict } from "../errors";
 import { availableLocale, lockLocales } from "../locales/helpers/queries";
@@ -530,7 +530,7 @@ export const productService = {
           await tx.insert(productTable).values({
             id,
             categoryId,
-            taxRate,
+            taxRate: taxRate ?? (await categoryTaxRate(tx, categoryId)),
             perishable,
             status: requestedStatus,
           });

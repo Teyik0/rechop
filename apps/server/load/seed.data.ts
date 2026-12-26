@@ -540,6 +540,7 @@ async function seedCategories(tx: Tx) {
     id: nextId(),
     imageId: nextId(),
     position: i,
+    defaultTaxRate: 550 as const,
     entry,
     image: {
       position: 0,

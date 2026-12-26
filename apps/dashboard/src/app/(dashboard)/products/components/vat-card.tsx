@@ -1,12 +1,15 @@
-import { TAX_RATES } from "@rechop/server/modules/products/constants";
+import type * as CategoryModel from "@rechop/server/modules/categories/model";
 import type * as ProductModel from "@rechop/server/modules/products/model";
+import { Button } from "@rechop/ui/components/button";
 import { Card, CardContent } from "@rechop/ui/components/card";
 import { SelectField } from "@rechop/ui/components/form";
 import { Link } from "@teyik0/furin/link";
+import { SparklesIcon } from "lucide-react";
 
 import { AiFilled } from "../../../../components/chat";
 import { formatList, formatRate } from "../../../../lib/format";
 import type { PackContents } from "./pack-draft";
+import { RATE_ITEMS } from "./vat-rates";
 
 type Rate = ProductModel.taxRate | null;
 
@@ -20,30 +23,31 @@ const BY_CONTENT_HINT =
   "The price is split over the items by what each costs alone, each at its own rate. For a menu with wine, or a set of products you also sell apart.";
 
 const keyOf = (rate: Rate) => (rate === null ? "BY_CONTENT" : String(rate));
-const itemsOf = (rates: Rate[]) =>
-  rates.map((rate) => ({
-    label: rate === null ? "By content" : formatRate(rate),
-    rate,
-    value: keyOf(rate),
-  }));
+const PACK_ITEMS = [
+  ...RATE_ITEMS,
+  { label: "By content · Menu with wine", rate: null, value: keyOf(null) },
+];
 
 export function VatCard({
+  category,
   contents,
   filled,
+  onAsk,
   onChange,
+  unnamed,
   value,
   vatExempt,
 }: {
+  category?: CategoryModel.listedCategory;
   contents?: PackContents;
   filled: boolean;
+  onAsk: () => void;
   onChange: (rate: Rate) => void;
+  unnamed: boolean;
   value: Rate;
   vatExempt: boolean | undefined;
 }) {
-  const items = itemsOf([
-    ...TAX_RATES.toReversed(),
-    ...(contents ? [null] : []),
-  ]);
+  const items = contents ? PACK_ITEMS : RATE_ITEMS;
   const highest = Math.max(...(contents?.rates ?? []));
   return (
     <Card>
@@ -57,6 +61,24 @@ export function VatCard({
               <AiFilled when={filled} />
             </>
           }
+          labelEnd={
+            <Button
+              className="ml-auto"
+              disabled={unnamed}
+              onClick={onAsk}
+              size="xs"
+              title={
+                unnamed
+                  ? "Name it first"
+                  : "The assistant suggests a rate from the name and the description"
+              }
+              type="button"
+              variant="ghost"
+            >
+              <SparklesIcon data-icon="inline-start" />
+              Ask AI
+            </Button>
+          }
           onChange={(key) => {
             const item = items.find((one) => one.value === key);
             if (item) {
@@ -65,6 +87,20 @@ export function VatCard({
           }}
           value={keyOf(value)}
         />
+        {category && category.defaultTaxRate !== value ? (
+          <p className="text-muted-foreground text-xs">
+            The category {category.name} starts at{" "}
+            {formatRate(category.defaultTaxRate)}: this product has its own
+            rate.{" "}
+            <button
+              className="underline underline-offset-4"
+              onClick={() => onChange(category.defaultTaxRate)}
+              type="button"
+            >
+              Use {formatRate(category.defaultTaxRate)}
+            </button>
+          </p>
+        ) : null}
         {value !== null && value < highest ? (
           <p className="text-warning text-sm" role="status">
             This pack holds an item at {formatRate(highest)}. One rate for the

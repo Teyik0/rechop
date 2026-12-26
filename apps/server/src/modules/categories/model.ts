@@ -9,6 +9,7 @@ import {
   uniquePerLocale,
   written,
 } from "../locales/model";
+import { taxRate } from "../products/model";
 import type { ImageSource } from "../shared";
 import {
   catalogName,
@@ -73,6 +74,11 @@ export const postAttributes = t.Refine(
 );
 export type postAttribute = UnwrapSchema<typeof postAttributes>;
 
+const defaultTaxRate = t.With(taxRate, {
+  description:
+    "The French VAT rate a new product of the category takes when it names none, in hundredths of a percent: 2000 = 20 %, 1000 = 10 %, 550 = 5.5 %, 210 = 2.1 %. Changing it leaves the products already created as they are.",
+});
+
 const hasSource = (body: ImageSource) =>
   Boolean(body.file ?? body.url) && oneSource(body);
 
@@ -83,6 +89,7 @@ export const postBody = t.Refine(
       file: t.Optional(imageFile),
       url: t.Optional(imageLink),
       attributes: t.Optional(postAttributes),
+      defaultTaxRate: t.Optional(defaultTaxRate),
     },
     { description: "Its image is required, as file or url." },
   ),
@@ -147,6 +154,7 @@ export const patchBody = t.Refine(
     url: t.Optional(imageLink),
     attributes: t.Optional(attributeOperations),
     values: t.Optional(valueOperations),
+    defaultTaxRate: t.Optional(defaultTaxRate),
     position: t.Optional(
       t.Integer({
         minimum: 0,
@@ -163,33 +171,41 @@ export type patchBody = UnwrapSchema<typeof patchBody>;
 
 const timestamps = { createdAt: t.Date(), updatedAt: t.Date() };
 
-const categoryShape = <
+const categoryFields = <
   T extends typeof translated | ReturnType<typeof t.String>,
 >(
   text: T,
-) =>
-  t.ObjectClosed({
-    id: uuid,
-    version: t.Integer(),
-    name: text,
-    image: imageResult,
-    attributes: t.ArrayUnbounded(
-      t.ObjectClosed({
-        id: uuid,
-        name: text,
-        values: t.ArrayUnbounded(
-          t.ObjectClosed({ id: uuid, value: text, ...timestamps }),
-        ),
-        ...timestamps,
-      }),
-    ),
-    ...timestamps,
-  });
+) => ({
+  id: uuid,
+  version: t.Integer(),
+  name: text,
+  image: imageResult,
+  attributes: t.ArrayUnbounded(
+    t.ObjectClosed({
+      id: uuid,
+      name: text,
+      values: t.ArrayUnbounded(
+        t.ObjectClosed({ id: uuid, value: text, ...timestamps }),
+      ),
+      ...timestamps,
+    }),
+  ),
+  ...timestamps,
+});
 
-export const categoryResult = categoryShape(translated);
+export const categoryResult = t.ObjectClosed({
+  ...categoryFields(translated),
+  defaultTaxRate,
+});
 export type categoryResult = UnwrapSchema<typeof categoryResult>;
 
-export const publicCategoryResult = categoryShape(t.String());
+export const listedCategory = t.ObjectClosed({
+  ...categoryFields(t.String()),
+  defaultTaxRate,
+});
+export type listedCategory = UnwrapSchema<typeof listedCategory>;
+
+export const publicCategoryResult = t.ObjectClosed(categoryFields(t.String()));
 export type publicCategoryResult = UnwrapSchema<typeof publicCategoryResult>;
 
 export function adminCategory<T extends { name: unknown }>(category: T) {

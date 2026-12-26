@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "f3503159-312e-458f-87d8-a8e23c3e84e6",
+  "id": "4c89e5c2-458b-42a9-a5b9-895b63a09967",
   "prevIds": [
     "b79334d7-67eb-4c40-b7df-89a471e76d97"
   ],
@@ -21,6 +21,24 @@
         "n|type|public.TaxScheme"
       ],
       "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Category",
+        "defaultTaxRate"
+      ],
+      "writes": [
+        "s|col|public.Category.defaultTaxRate",
+        "n|col|public.Category.defaultTaxRate",
+        "e|col|public.Category.defaultTaxRate"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
         "n|sch|public"
       ]
     },
@@ -77,6 +95,25 @@
       "reads": [
         "n|tbl|public.Product",
         "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Category"
+      ],
+      "writes": [
+        "s|ck|public.Category.Category_defaultTaxRate_check",
+        "n|ck|public.Category.Category_defaultTaxRate_check",
+        "e|ck|public.Category.Category_defaultTaxRate_check",
+        "n|con|public.Category.Category_defaultTaxRate_check"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
+        "n|sch|public",
+        "n|col|public.Category.defaultTaxRate"
       ]
     },
     {
@@ -158,6 +195,22 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "Category",
+        "name": "defaultTaxRate",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "2000",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "OrderItem",
         "name": "taxRate",
         "type": "integer",
@@ -200,6 +253,16 @@
         "generated": null,
         "identity": null,
         "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Category",
+        "name": "Category_defaultTaxRate_check",
+        "value": "\"defaultTaxRate\" in (210, 550, 1000, 2000)",
+        "entityType": "checks"
       }
     },
     {

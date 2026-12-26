@@ -52,7 +52,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
           throw list.error;
         }
         return {
-          categories: [] as CategoryModel.publicCategoryResult[],
+          categories: [] as CategoryModel.listedCategory[],
           collections: list.data,
           vatExempt: seller.data?.vatExempt,
         };
