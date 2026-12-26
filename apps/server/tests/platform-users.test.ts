@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { platformRouter } from "@rechop/server/modules/platform";
-import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
+import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
 
 import { sessionTable, userTable } from "../drizzle/schema";
 import { testDb } from "./setup";
-import { googleCode, lastEmailTo } from "./utils/auth-services";
+import { lastEmailTo } from "./utils/auth-services";
+import { browserOn, comeBackFromGoogle, locationOf } from "./utils/browser";
 import {
   createSession,
   expectDefined,
@@ -24,7 +24,6 @@ const password = "a-long-unique-test-passphrase";
 const APPROVAL_LINK = /href="(?<link>[^"]*verify-email[^"]*)"/u;
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;
 const INVITATION_LINK = /href="(?<link>[^"]*\/invitation\/[^"]*)"/u;
-const PROXIED_CALLBACK = "/oauth-proxy";
 const dashboard = new URL(env.DASHBOARD_URL).origin;
 
 await mockStripe();
@@ -35,46 +34,6 @@ const admin = await createSession(testDb, "customer", {
 const { platform } = treaty(platformRouter, {
   headers: { cookie: admin.cookie },
 });
-
-let caller = 0;
-const newCallerAddress = () => {
-  caller += 1;
-  return `198.20.${Math.floor(caller / 250)}.${(caller % 250) + 1}`;
-};
-
-const cookiesOf = (response: Response) =>
-  response.headers
-    .getSetCookie()
-    .map((one) => one.split(";")[0])
-    .join("; ");
-
-const browserOn = (origin: string | undefined) => {
-  let cookie = "";
-  const send = async (url: string, body?: object) => {
-    const headers = new Headers({
-      cookie,
-      origin: origin ?? env.BETTER_AUTH_URL,
-      "content-type": "application/json",
-      "cf-connecting-ip": newCallerAddress(),
-    });
-    if (origin) {
-      headers.set(PUBLIC_ORIGIN_HEADER, new URL(url).origin);
-    }
-    const response = await authHandler(
-      new Request(url, {
-        body: body && JSON.stringify(body),
-        headers,
-        method: body ? "POST" : "GET",
-        redirect: "manual",
-      }),
-    );
-    cookie = [cookie, cookiesOf(response)].filter(Boolean).join("; ");
-    return response;
-  };
-  const post = (path: string, body: object) =>
-    send(`${origin ?? env.BETTER_AUTH_URL}/api/auth${path}`, body);
-  return { cookie: () => cookie, post, send };
-};
 
 const newEmail = () => `${randomLowerString()}@example.com`;
 
@@ -90,37 +49,15 @@ const signUpByEmail = async (origin: string | undefined) => {
   return { browser, email };
 };
 
-const locationOf = (response: Response) => {
-  expect(response.status).toBe(302);
-  return String(response.headers.get("location"));
-};
-
 const signUpWithGoogle = async (origin: string) => {
   const email = newEmail();
-  const browser = browserOn(origin);
   const callbackURL = `${origin}/welcome`;
-  const started = await browser.post("/sign-in/social", {
-    provider: "google",
+  const { landed, proxied } = await comeBackFromGoogle(browserOn(origin), {
     callbackURL,
+    email,
   });
-  const consent = new URL(((await started.json()) as { url: string }).url);
-  const callback = new URL(String(consent.searchParams.get("redirect_uri")));
-  callback.searchParams.set(
-    "code",
-    googleCode({
-      email,
-      email_verified: true,
-      name: "Noé Castel",
-      sub: randomLowerString(20),
-    }),
-  );
-  callback.searchParams.set("state", String(consent.searchParams.get("state")));
-  const registered = locationOf(await browser.send(callback.href));
-  const landed = registered.includes(PROXIED_CALLBACK)
-    ? locationOf(await browser.send(registered))
-    : registered;
   expect(landed).toBe(callbackURL);
-  return { email, proxied: registered.includes(PROXIED_CALLBACK) };
+  return { email, proxied };
 };
 
 const accountOf = async (email: string) => {

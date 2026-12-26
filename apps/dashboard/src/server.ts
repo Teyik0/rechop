@@ -19,6 +19,7 @@ const app = new Elysia()
   .use(
     oauthPages({
       signin: "/signin",
+      twoFactor: "/two-factor",
       consent: "/consent",
       selectOrganization: "/select-organization",
     }),

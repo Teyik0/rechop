@@ -2,6 +2,7 @@ import { getLocale } from "@teyik0/furin";
 import type { Router } from "@teyik0/furin/link";
 import { useSyncExternalStore } from "react";
 
+import { isLocale } from "../paraglide/runtime";
 import { authClient } from "./auth";
 import { CART_CHANGE } from "./cart";
 
@@ -25,12 +26,19 @@ export const inOAuthFlow = () =>
 export const localURL = (path: string) =>
   `${window.location.origin}/${getLocale()}${path}`;
 
+const withoutLocale = (pathname: string) => {
+  const [, first, ...rest] = pathname.split("/");
+  return isLocale(first) ? `/${rest.join("/")}` : pathname;
+};
+
 const returnPath = () => {
   const returnTo = new URLSearchParams(window.location.search).get("returnTo");
   const target = URL.parse(returnTo ?? "/account", window.location.origin);
+  const path = target && withoutLocale(target.pathname);
   return target?.origin === window.location.origin &&
-    !target.pathname.startsWith("//")
-    ? `${target.pathname}${target.search}${target.hash}`
+    path &&
+    !path.startsWith("//")
+    ? `${path}${target.search}${target.hash}`
     : "/account";
 };
 
