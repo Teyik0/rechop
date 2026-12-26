@@ -8,7 +8,7 @@ import {
   ToggleGroupItem,
 } from "@rechop/ui/components/toggle-group";
 import { Await, defineRoute } from "@teyik0/furin";
-import { Link, useRouter } from "@teyik0/furin/link";
+import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import {
   BadgeCheckIcon,
@@ -22,7 +22,6 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
-import { navigateTo } from "../../../lib/sign-in";
 import { backToSignIn, scopeLabels } from "./constants";
 
 export const route = defineRoute("/(login)/consent/")
@@ -169,7 +168,6 @@ function Consent({
   scopes,
   verified,
 }: ConsentDetails) {
-  const router = useRouter();
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const [organization, setOrganization] = useState(organizationId);
@@ -189,14 +187,10 @@ function Consent({
           return;
         }
       }
-      const { data, error: failure } = await authClient.oauth2.consent({
-        accept,
-      });
+      const { error: failure } = await authClient.oauth2.consent({ accept });
       if (failure) {
         setError(failure.message ?? "Authorization failed. Try again.");
-        return;
       }
-      await navigateTo(router.navigate, data.url);
     });
   };
 
