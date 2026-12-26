@@ -112,6 +112,16 @@
     "masking_function": "anon.dummy_uuidv4()"
   },
   {
+    "table_name": "Subscription",
+    "column_name": "stripeCustomerId",
+    "masking_function": "anon.dummy_uuidv4()"
+  },
+  {
+    "table_name": "Subscription",
+    "column_name": "stripeSubscriptionId",
+    "masking_function": "anon.dummy_uuidv4()"
+  },
+  {
     "table_name": "Fulfillment",
     "column_name": "trackingNumber",
     "masking_value": "NULL"

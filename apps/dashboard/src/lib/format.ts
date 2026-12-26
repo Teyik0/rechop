@@ -26,6 +26,7 @@ export const formatPriceShort = cached({
   maximumFractionDigits: 1,
   notation: "compact",
 });
+export const formatWholePrice = cached({ maximumFractionDigits: 0 });
 export const currencySign = (currency: Currency) =>
   new Intl.NumberFormat("fr-FR", {
     currency,

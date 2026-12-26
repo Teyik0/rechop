@@ -7,9 +7,9 @@ import { categoryRouter } from "@rechop/server/modules/categories";
 import { legalRouter } from "@rechop/server/modules/legal";
 import { DEMO_SIREN } from "@rechop/server/modules/legal/constants";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { APPLICATION_FEE_BPS } from "@rechop/server/modules/orders/constants";
 import { paymentRouter } from "@rechop/server/modules/payments";
 import { productsRouter } from "@rechop/server/modules/products";
+import { subscriptionRouter } from "@rechop/server/modules/subscriptions";
 import { eq, sql } from "drizzle-orm";
 
 import {
@@ -49,6 +49,7 @@ import {
   race,
   randomLowerString,
   runBlocked,
+  sendBillingEvent,
   sendStripeEvent,
   sessionOf,
   stockOf,
@@ -73,7 +74,7 @@ const merchant = async () => {
   };
 };
 
-const merchantProduct = async (cookie: string) => {
+const merchantProduct = async (cookie: string, quantity = 1) => {
   const headers = { headers: { cookie } };
   const shop = await createShop(cookie);
   const { data: category, error: refused } = await treaty(
@@ -94,7 +95,7 @@ const merchantProduct = async (cookie: string) => {
       {
         prices: [{ storeId: shop.id, amount: 500 }],
         sku: crypto.randomUUID(),
-        inventory: { quantity: 1 },
+        inventory: { quantity },
         attributeValueIds: [],
       },
     ]),
@@ -473,8 +474,7 @@ describe.concurrent("Payment account", () => {
     expect(error).toBeNull();
     expectDefined(data);
     const { order } = data;
-    const fee = Math.round((order.totalAmount * APPLICATION_FEE_BPS) / 10_000);
-    expect(fee).toBe(Math.round(order.totalAmount * 0.02));
+    const fee = Math.round(order.totalAmount * 0.02);
     const sessionId = await sessionOf(testDb, order.id);
     expect(stripe.sessionAccounts.get(sessionId)).toBe(stripeAccount);
     const call = stripe.create.mock.calls.find(
@@ -505,6 +505,57 @@ describe.concurrent("Payment account", () => {
       { payment_intent: `pi_${order.id}` },
       { stripeAccount },
     );
+  });
+
+  test("the fee follows the plan at checkout, and Max pays none", async () => {
+    const owner = await merchant();
+    const { shop, origin, variantId } = await merchantProduct(owner.cookie, 3);
+    await openPayments(testDb, owner);
+    const { subscription } = treaty(subscriptionRouter, {
+      headers: { cookie: owner.cookie },
+    });
+    expect((await subscription.link.post({ plan: "PRO" })).error).toBeNull();
+    const row = await testDb.db.query.subscription.findFirst({
+      where: { organizationId: owner.organizationId },
+    });
+    expectDefined(row);
+    const shopper = await createShopper(testDb);
+    const buyer = await shopper.shopAt(origin, shop.id);
+    const orderOn = async (plan: "PRO" | "MAX") => {
+      stripe.billing.subscribe(row.stripeCustomerId, plan);
+      const event = await sendBillingEvent("customer.subscription.updated", {
+        customer: row.stripeCustomerId,
+      });
+      expect(event.status).toBe(200);
+      const { data, error } = await buyer.order({
+        items: [{ variantId, quantity: 1 }],
+        delivery,
+      });
+      expect(error).toBeNull();
+      expectDefined(data);
+      const call = stripe.create.mock.calls.find(
+        ([params]) => params?.metadata?.orderId === data.order.id,
+      );
+      expectDefined(call);
+      await payOrder(data.order);
+      return {
+        ...data.order,
+        sent: call[0]?.payment_intent_data?.application_fee_amount,
+      };
+    };
+    const feeOf = async (id: string) =>
+      (
+        await treaty(ordersRouter, { headers: { cookie: owner.cookie } })
+          .orders({ id })
+          .get()
+      ).data?.applicationFeeAmount;
+
+    const onPro = await orderOn("PRO");
+    expect(onPro.sent).toBe(Math.round(onPro.totalAmount * 0.005));
+    const onMax = await orderOn("MAX");
+    expect(onMax.sent).toBeUndefined();
+    expect(await feeOf(onMax.id)).toBe(0);
+    expect(await feeOf(onPro.id)).toBe(onPro.sent);
   });
 
   test("a disconnected account cancels its unpaid orders and refuses refunds", async () => {

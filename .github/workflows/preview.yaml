@@ -177,6 +177,7 @@ jobs:
           insert into "PaymentAccount" ("id", "organizationId", "stripeAccountId", "status")
           select gen_random_uuid(), "organizationId", :'account', 'ACTIVE' from "Store" where "handle" = 'spice-world'
           on conflict ("organizationId") where "replacedAt" is null do update set "stripeAccountId" = excluded."stripeAccountId", "status" = excluded."status";
+          delete from "Subscription";
           SQL
 
       # Its own Connect endpoint, so the preview gets the events of every merchant but acts only on its own sessions.

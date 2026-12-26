@@ -30,7 +30,7 @@ import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { countryName, formatDate } from "../../../../lib/format";
-import { ACCOUNT_STATUS, FEE_PERCENT } from "../constants";
+import { ACCOUNT_STATUS } from "../constants";
 import { paymentFormTool } from "./payment-chat-form";
 
 const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
@@ -129,7 +129,7 @@ export function PaymentAccountCard({
       action={
         status ? <Badge variant={status.tone}>{status.label}</Badge> : null
       }
-      description={`Customers pay by card on Stripe, straight to your own Stripe account, shared by all your stores. Rechop takes ${FEE_PERCENT} of each paid order, and Stripe its own fees.`}
+      description="Customers pay by card on Stripe, straight to your own Stripe account, shared by all your stores. Rechop takes the fee of your plan on each paid order, and Stripe its own fees."
       footer={
         account?.dueBy ? (
           <span>

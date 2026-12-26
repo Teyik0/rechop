@@ -184,6 +184,14 @@ or {
     },
     register_diagnostic(span=$call, message="PaymentAccount copies the state of the merchant's Stripe account: only addPaymentAccount, syncPaymentAccount and disconnectPaymentAccount write it")
   },
+  `$db.$write(subscriptionTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `addSubscription`),
+      JsFunctionDeclaration(id = `syncSubscription`)
+    },
+    register_diagnostic(span=$call, message="Subscription copies what the merchant pays on Stripe: only addSubscription and syncSubscription write it")
+  },
   `$db.$write(priceListTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {

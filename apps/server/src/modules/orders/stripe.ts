@@ -108,7 +108,9 @@ export async function createStripeCheckout({
         cancel_url: pages.cancelUrl.href,
         metadata,
         payment_intent_data: {
-          application_fee_amount: applicationFeeAmount,
+          ...(applicationFeeAmount > 0 && {
+            application_fee_amount: applicationFeeAmount,
+          }),
           metadata,
         },
         customer_email: email,

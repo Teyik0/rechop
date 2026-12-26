@@ -1,7 +1,4 @@
-import { APPLICATION_FEE_BPS } from "@rechop/server/modules/orders/constants";
 import type * as PaymentModel from "@rechop/server/modules/payments/model";
-
-export const FEE_PERCENT = `${APPLICATION_FEE_BPS / 100}%`;
 
 export const ACCOUNT_STATUS: Record<
   PaymentModel.status,
