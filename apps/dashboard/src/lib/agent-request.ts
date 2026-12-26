@@ -25,12 +25,21 @@ const noSubscription = () => () => undefined;
 export const useAgentRequest = () =>
   useSyncExternalStore(noSubscription, agentRequest, () => "");
 
+const continued = async () => {
+  try {
+    const { data } = await authClient.oauth2.continue({ postLogin: true });
+    return data?.url ?? null;
+  } catch {
+    return null;
+  }
+};
+
 export const continueToAgent = async (navigate: Router["navigate"]) => {
-  const { data, error } = await authClient.oauth2.continue({ postLogin: true });
-  if (error) {
+  const url = await continued();
+  if (!url) {
     return false;
   }
-  await navigateTo(navigate, data.url);
+  await navigateTo(navigate, url);
   return true;
 };
 
