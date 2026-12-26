@@ -3,6 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 
 import { AuthHeading } from "../../../components/auth-heading";
+import { useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { finishSignIn } from "../../../lib/sign-in";
 
@@ -15,6 +16,7 @@ export const route = defineRoute("/(login)/two-factor/")
 
 function TwoFactor() {
   const router = useRouter();
+  const agentLink = useAgentLink();
 
   return (
     <>
@@ -46,7 +48,7 @@ function TwoFactor() {
       />
       <Link
         className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-        to="/signin"
+        to={agentLink("/signin")}
       >
         Back to Sign In
       </Link>

@@ -63,12 +63,14 @@ export const comeBackFromGoogle = async (
   {
     callbackURL,
     email,
+    oauthQuery,
     sub = randomLowerString(20),
-  }: { callbackURL: string; email: string; sub?: string },
+  }: { callbackURL: string; email: string; oauthQuery?: string; sub?: string },
 ) => {
   const started = await browser.post("/sign-in/social", {
     provider: "google",
     callbackURL,
+    oauth_query: oauthQuery,
   });
   const consent = new URL(((await started.json()) as { url: string }).url);
   const callback = new URL(String(consent.searchParams.get("redirect_uri")));

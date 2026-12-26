@@ -7,6 +7,7 @@ import { MailIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../../components/auth-heading";
+import { agentRequest, useAgentLink } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
 import { WELCOME_PATH } from "../constants";
 
@@ -21,6 +22,7 @@ export const route = defineRoute("/(login)/signup/verification/")
 function Verification() {
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
   const [pending, startTransition] = useTransition();
+  const agentLink = useAgentLink();
   const email = () =>
     new URLSearchParams(window.location.search).get("email") ?? "";
 
@@ -36,7 +38,7 @@ function Verification() {
           startTransition(async () => {
             const { error } = await authClient.sendVerificationEmail({
               email: email(),
-              callbackURL: `${window.location.origin}${WELCOME_PATH}`,
+              callbackURL: `${window.location.origin}${WELCOME_PATH}${agentRequest()}`,
             });
             setNotice(
               error
@@ -72,7 +74,7 @@ function Verification() {
       ) : null}
       <Link
         className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-        to="/signin"
+        to={agentLink("/signin")}
       >
         Back to Sign In
       </Link>
