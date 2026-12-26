@@ -115,6 +115,19 @@ export const joinedRecently = gt(
   sql`now() - interval '30 days'`,
 );
 
+const named = (pattern: string) =>
+  new QueryBuilder()
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .innerJoin(userTable, eq(userTable.id, customerTable.userId))
+    .where(or(ilike(userTable.name, pattern), ilike(userTable.email, pattern)))
+    .unionAll(
+      new QueryBuilder()
+        .select({ id: customerTable.id })
+        .from(customerTable)
+        .where(ilike(customerTable.email, pattern)),
+    );
+
 export const listConditions = ({
   search,
   orders,
@@ -122,13 +135,7 @@ export const listConditions = ({
 }: Partial<CustomerModel.getQuery>) => {
   const pattern = search && likePattern(search);
   return {
-    search: pattern
-      ? or(
-          ilike(userTable.name, pattern),
-          ilike(userTable.email, pattern),
-          ilike(customerTable.email, pattern),
-        )
-      : undefined,
+    search: pattern ? inArray(customerTable.id, named(pattern)) : undefined,
     orders: orders && (orders === "with" ? hasOrders : not(hasOrders)),
     joined: joined && joinedRecently,
   };

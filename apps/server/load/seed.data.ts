@@ -1170,6 +1170,7 @@ function buyerOf(
   if (guest && !order.paidAt) {
     return {
       customerId: null,
+      guest,
       buyerName: "",
       buyerEmail: "",
       shippingAddress: null,
@@ -1189,6 +1190,7 @@ function buyerOf(
   });
   return {
     customerId: sheet.id,
+    guest,
     buyerName: customer.name,
     buyerEmail: email,
     shippingAddress: customer.address,

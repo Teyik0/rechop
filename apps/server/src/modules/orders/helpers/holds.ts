@@ -83,6 +83,15 @@ export const overlapping = (
     ),
   )}`;
 
+interface Placement extends CheckoutStart {
+  cancelling: string[];
+}
+
+const stillHeld = (
+  { customerId }: Holder,
+  { cancelling, standing }: Placement,
+) => customerId === null && standing.some((id) => !cancelling.includes(id));
+
 export const heldOrders = (tx: Tx, where: SQL) =>
   tx
     .select({
@@ -103,9 +112,12 @@ export const heldOrders = (tx: Tx, where: SQL) =>
 export async function unlessOverlapped<T>(
   tx: Tx,
   holder: Holder,
-  start: CheckoutStart,
+  start: Placement,
   locking: () => Promise<T>,
 ) {
+  if (stillHeld(holder, start)) {
+    return new CheckoutInProgress();
+  }
   const result = await locking();
   if (holder.customerId && !(await hasAccount(tx, holder.customerId))) {
     return new BuyerGone();

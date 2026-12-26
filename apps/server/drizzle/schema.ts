@@ -617,6 +617,7 @@ export const orderTable = pgTable(
     placedBy: text(),
     maxDays: integer(),
     withdrawalUrl: text(),
+    guest: boolean().default(false).notNull(),
   },
   (table) => [
     foreignKey({
@@ -628,7 +629,7 @@ export const orderTable = pgTable(
       .onDelete("restrict"),
     check(
       "Order_customer_check",
-      sql`${table.customerId} is not null or ${table.status} in ('PENDING', 'CANCELLED')`,
+      sql`${table.customerId} is not null or (${table.guest} and ${table.status} in ('PENDING', 'CANCELLED'))`,
     ),
     foreignKey({
       columns: [table.storeId, table.organizationId],

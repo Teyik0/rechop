@@ -62,6 +62,7 @@ const findOptions = {
     confirmedEmailAt: false as const,
     sellerId: false as const,
     withdrawalUrl: false as const,
+    guest: false as const,
   },
   extras: { shipping: shownShipping, notEmailed: confirmationMissing },
   with: {

@@ -154,7 +154,11 @@ export const deliveryChoice = t.Union(
 );
 export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
 
-const buyerEmail = t.String({ format: "email", maxLength: 254 });
+const buyerEmail = t.String({
+  format: "email",
+  pattern: "\\.[^.@]{2,}$",
+  maxLength: 254,
+});
 
 export const replaces = t.String({
   format: "uuid",
@@ -688,6 +692,12 @@ export const shopperQuery = t.ObjectClosed({
   skip,
   take: take(25),
   delivery: getQuery.properties.delivery,
+  guest: t.Optional(
+    t.Boolean({
+      description:
+        "false: only the orders placed while signed in. true: only those bought as a guest with the email of the account, by anyone who typed it: never take an address from one.",
+    }),
+  ),
 });
 export type shopperQuery = UnwrapSchema<typeof shopperQuery>;
 

@@ -1,20 +1,28 @@
 ALTER TABLE "Customer" ADD COLUMN "email" text;--> statement-breakpoint
 ALTER TABLE "Order" ADD COLUMN "withdrawalUrl" text;--> statement-breakpoint
+ALTER TABLE "Order" ADD COLUMN "guest" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "Order" ALTER COLUMN "customerId" DROP NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "Customer_email_organizationId_key" ON "Customer" ("email","organizationId");--> statement-breakpoint
 ALTER TABLE "Customer" ADD CONSTRAINT "Customer_guest_check" CHECK ("userId" is null or "email" is null);--> statement-breakpoint
-ALTER TABLE "Order" ADD CONSTRAINT "Order_customer_check" CHECK ("customerId" is not null or "status" in ('PENDING', 'CANCELLED'));--> statement-breakpoint
+ALTER TABLE "Order" ADD CONSTRAINT "Order_customer_check" CHECK ("customerId" is not null or ("guest" and "status" in ('PENDING', 'CANCELLED')));--> statement-breakpoint
+-- Emails share 1024 locks, so a transaction that writes many accounts at once (the seed, the
+-- masking of a preview) never fills the lock table of Postgres.
+CREATE FUNCTION lock_email("email" text) RETURNS void
+  LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
+  SELECT pg_advisory_xact_lock(1, hashtext(lower("email")) & 1023)
+$$;--> statement-breakpoint
 -- Once an account proves its email, what a guest bought with it is theirs, at every merchant.
 -- openGuest takes the same lock, so a payment settled meanwhile is either seen here or sees the
--- account. An account that opens its own sheet at the same time makes the link fail on
--- "Customer_organizationId_userId_key": the orders then move to that sheet.
+-- account. openCustomer takes the account's row before it opens a sheet, so an account never opens
+-- its own while this runs: one it already had makes the link fail on
+-- "Customer_organizationId_userId_key", and the orders then move to that sheet.
 CREATE FUNCTION user_adopt() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   guest record;
   own uuid;
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtextextended(lower(NEW."email"), 1));
+  PERFORM lock_email(NEW."email");
   FOR guest IN
     SELECT "id", "organizationId", "createdAt" FROM "Customer"
       WHERE "email" = lower(NEW."email") ORDER BY "organizationId" FOR UPDATE

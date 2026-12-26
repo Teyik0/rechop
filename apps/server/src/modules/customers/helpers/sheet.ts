@@ -54,6 +54,11 @@ export async function openCustomer(tx: Tx, userId: string) {
   if (held) {
     return held;
   }
+  await tx
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(eq(userTable.id, userId))
+    .for("key share");
   const [opened] = await tx
     .insert(customerTable)
     .values({ id: Bun.randomUUIDv7(), userId })
@@ -92,7 +97,7 @@ export async function knownBuyer(tx: Pick<Tx, "select">, email: string) {
 export async function openGuest(tx: Tx, email: string) {
   await tx
     .select({
-      lock: sql`pg_advisory_xact_lock(hashtextextended(${email}, 1))::text`,
+      lock: sql`lock_email(${email})::text`,
     })
     .from(sql`(values (1)) as one`);
   const [account] = await verifiedAccount(tx, email).for("key share");
@@ -137,6 +142,7 @@ export const lastShippedTo = (
       and(
         eq(orderTable.storeId, storeId),
         eq(orderTable.customerId, customerId),
+        eq(orderTable.guest, false),
         isNotNull(orderTable.shippingAddress),
       ),
     )

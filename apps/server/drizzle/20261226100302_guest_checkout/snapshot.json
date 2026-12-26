@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "af6deb20-3977-433c-b2da-2639ced17149",
+  "id": "4d9db71e-0541-4df6-bf1d-a5dd66ab7667",
   "prevIds": [
     "707ffd63-ada7-44ee-aa8f-1204311c978d",
     "a7e09987-0ee7-462f-b317-51b0f8fdf989"
@@ -38,6 +38,24 @@
         "s|col|public.Order.withdrawalUrl",
         "n|col|public.Order.withdrawalUrl",
         "e|col|public.Order.withdrawalUrl"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "guest"
+      ],
+      "writes": [
+        "s|col|public.Order.guest",
+        "n|col|public.Order.guest",
+        "e|col|public.Order.guest"
       ],
       "reads": [
         "n|tbl|public.Order",
@@ -120,6 +138,7 @@
         "n|tbl|public.Order",
         "n|sch|public",
         "n|col|public.Order.customerId",
+        "n|col|public.Order.guest",
         "n|col|public.Order.status"
       ]
     }
@@ -152,6 +171,22 @@
         "notNull": false,
         "dimensions": 0,
         "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "guest",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
         "generated": null,
         "identity": null,
         "entityType": "columns"
@@ -204,7 +239,7 @@
         "schema": "public",
         "table": "Order",
         "name": "Order_customer_check",
-        "value": "\"customerId\" is not null or \"status\" in ('PENDING', 'CANCELLED')",
+        "value": "\"customerId\" is not null or (\"guest\" and \"status\" in ('PENDING', 'CANCELLED'))",
         "entityType": "checks"
       }
     },

@@ -420,8 +420,11 @@ export const orderService = {
               )
               .orderBy(asc(productVariantTable.id))
               .for("share");
-            const offers = await unlessOverlapped(tx, holder, start, () =>
-              readCode(tx, pricing, replaced.releasing, true),
+            const offers = await unlessOverlapped(
+              tx,
+              holder,
+              { ...start, cancelling: replaced.orderIds },
+              () => readCode(tx, pricing, replaced.releasing, true),
             );
             if (offers instanceof Error) {
               return offers;
@@ -472,6 +475,7 @@ export const orderService = {
               storeId,
               number: await nextOrderNumber(tx, storeId),
               customerId,
+              guest: customerId === null,
               buyerName,
               buyerEmail,
               locale,
@@ -1068,6 +1072,7 @@ export const orderService = {
     storeId,
     userId,
     delivery,
+    guest,
     skip = 0,
     take = 25,
   }: OrderModel.shopperQuery & {
@@ -1086,12 +1091,15 @@ export const orderService = {
           .select({ id: orderTable.id })
           .from(orderTable)
           .where(
-            listFilter({
-              storeId,
-              customerId,
-              delivery,
-              status: ["PAID", "REFUNDED"],
-            }),
+            and(
+              listFilter({
+                storeId,
+                customerId,
+                delivery,
+                status: ["PAID", "REFUNDED"],
+              }),
+              guest === undefined ? undefined : eq(orderTable.guest, guest),
+            ),
           )
           .orderBy(desc(orderTable.createdAt), desc(orderTable.id))
           .offset(skip)

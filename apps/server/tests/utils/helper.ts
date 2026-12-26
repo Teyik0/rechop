@@ -2144,7 +2144,7 @@ type Lockable =
 const lockRow = (table: Lockable, id: string) => (tx: TestTx) =>
   tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("update");
 
-const bothWaiting =
+export const bothWaiting =
   ({ db }: TestDatabase) =>
   async (tx: TestTx) => {
     const [session] = await tx.execute<{ pid: number }>(
