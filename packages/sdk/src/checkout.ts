@@ -299,6 +299,10 @@ export const createCheckout = (
     if (extra.get().leaving || quoted.get().pending) {
       return;
     }
+    if (rechop.cart.get() !== quoted.get().cart) {
+      quoted.price();
+      return;
+    }
     const { quote } = quoted.get();
     const { accepted, termsId } = extra.get();
     if (!accepted) {

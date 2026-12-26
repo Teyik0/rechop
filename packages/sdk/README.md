@@ -59,7 +59,7 @@ checkout.subscribe(() => render(checkout.get()));
 checkout.ship("FR"); // or checkout.collect() and checkout.pickTime(time)
 checkout.accept(true);
 await checkout.price();
-await checkout.order({ email, name, address: { line1, postalCode, city } });
+await checkout.order({ email, name, address: { name, line1, postalCode, city } });
 ```
 
 `checkout.get()` says what to show: the quote, `ready` for the pay button, `refusal.message`, `confirming` when the address should be sent as typed. `order()` sends the order and goes to Stripe; a call while the price is being asked again or while the visitor is leaving does nothing, so a second click never orders twice. When the server refuses, the SDK follows it: a new price is shown before the visitor pays again, new terms uncheck the box, a pickup time that is gone is cleared for the visitor to choose another, an address Google doubts is sent as typed at the second click, and an order paid elsewhere is not replaced. Nothing is sent again without a click.

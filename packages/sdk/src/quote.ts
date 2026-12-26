@@ -94,7 +94,7 @@ export const watchQuote = (
       return data ?? undefined;
     }
     state.set({
-      cart: rechop.cart.get(),
+      cart,
       quote: data ?? undefined,
       failed: error
         ? refusalOf(error, options.locale, options.messages)

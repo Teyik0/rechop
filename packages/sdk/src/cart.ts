@@ -122,6 +122,7 @@ export const createCart = (client: Client): Cart => {
   const changed = `rechop:cart:${client.storeId}`;
   let lastText: string | null = null;
   let lastCart: CartContent = EMPTY_CART;
+  let asking = 0;
 
   const get = (): CartContent => {
     let text: string | null;
@@ -230,6 +231,8 @@ export const createCart = (client: Client): Cart => {
     status === "PAID" && get().replaces === orderId && write(() => EMPTY_CART);
 
   const quote = async (query: Query<"quote">): Promise<Priced> => {
+    asking += 1;
+    const mine = asking;
     const asked = get();
     const answer = await client.quote(asked, query);
     if (!answer.data) {
@@ -238,6 +241,7 @@ export const createCart = (client: Client): Cart => {
     const unsold = unsoldOf(asked, answer.data);
     const removed =
       unsold.size > 0 &&
+      mine === asking &&
       get() === asked &&
       write((saved) => ({
         ...saved,
