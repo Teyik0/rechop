@@ -5,6 +5,13 @@ export interface Feature {
   title: string;
 }
 
+export interface Plan {
+  features: readonly string[];
+  name: string;
+  period: string;
+  price: string;
+}
+
 export interface StockMode {
   id: "custom" | "packaging" | "shared" | "untracked" | "variant";
   name: string;
@@ -27,7 +34,7 @@ export interface Content {
   extras: { features: readonly Feature[]; title: Title };
   film: { captions: string; play: string; text: string; title: Title };
   final: { text: string; title: Title };
-  footer: { language: string; tagline: string };
+  footer: { contact: string; language: string; tagline: string };
   hero: {
     done: string;
     network: string;
@@ -40,6 +47,7 @@ export interface Content {
   nav: {
     film: string;
     label: string;
+    pricing: string;
     product: string;
     signIn: string;
     signUp: string;
@@ -55,6 +63,16 @@ export interface Content {
     text: string;
     title: Title;
     zaatar: string;
+  };
+  pricing: {
+    note: string;
+    plans: readonly Plan[];
+    site: {
+      agent: Feature & { link: string };
+      install: Feature & { link: string; subject: string };
+      title: string;
+    };
+    title: Title;
   };
   product: {
     languages: string;
