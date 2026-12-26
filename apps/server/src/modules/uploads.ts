@@ -1,22 +1,46 @@
+import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
+import type { Tx } from "@rechop/server/lib/db";
 import type {
   MultiSizeUploadData,
   SizedImage,
 } from "@rechop/server/lib/images";
 import {
+  claimUploads,
   convertImage,
+  enqueueImageCheck,
   isUnreadable,
+  uploadColumns,
   uploadConverted,
 } from "@rechop/server/lib/images";
 import { overLimit } from "@rechop/server/lib/rate-limit";
 import { fetchPublicFile } from "@rechop/server/lib/remote-file";
+import { eq, inArray, sql } from "drizzle-orm";
 
+import { imageTable } from "../../drizzle/schema";
 import {
   ImageUrlLimitReached,
   ImageUrlUnreachable,
   InvalidImage,
   UploadFailed,
 } from "./errors";
-import type { ImageSource } from "./shared";
+import type { ImageResult, ImageSource } from "./shared";
+
+export type ImageRefs = Map<string, string>;
+
+type ImageOwner = { productId: string } | { storeId: string };
+
+interface NewImage {
+  file?: File;
+  position: number;
+  ref?: string;
+  url?: string;
+}
+
+interface ImageEdits {
+  create?: NewImage[];
+  delete?: string[];
+  update?: { file?: File; id: string; position?: number; url?: string }[];
+}
 
 const PARALLEL_SOURCES = 4;
 const CONVERSIONS_MS = 45_000;
@@ -107,4 +131,101 @@ export async function uploadSources(
     return converted;
   }
   return (await uploadConverted(name, converted)) ?? new UploadFailed();
+}
+
+export async function uploadImages(
+  organizationId: string,
+  name: string,
+  { create = [], update = [] }: ImageEdits = {},
+) {
+  const replaced = update.filter(({ file, url }) => file ?? url);
+  const uploaded = await uploadSources(organizationId, name, [
+    ...create,
+    ...replaced,
+  ]);
+  if (uploaded instanceof Error) {
+    return uploaded;
+  }
+  return {
+    uploads: uploaded,
+    replacements: new Map(
+      replaced.map(({ id }, index) => [
+        id,
+        uploaded[create.length + index] as MultiSizeUploadData,
+      ]),
+    ),
+  };
+}
+
+export type UploadedImages = Exclude<
+  Awaited<ReturnType<typeof uploadImages>>,
+  Error
+>;
+
+async function insertImages(
+  tx: Tx,
+  owner: ImageOwner,
+  images: NewImage[],
+  uploads: MultiSizeUploadData[],
+): Promise<ImageRefs> {
+  const rows = images.map(({ ref, position }, index) => ({
+    ref,
+    row: {
+      ...uploadColumns(uploads[index] as MultiSizeUploadData),
+      ...owner,
+      id: Bun.randomUUIDv7(),
+      position,
+    },
+  }));
+  if (rows.length) {
+    await tx.insert(imageTable).values(rows.map(({ row }) => row));
+  }
+  return new Map(
+    rows.flatMap(({ ref, row }) => (ref ? [[ref, row.id] as const] : [])),
+  );
+}
+
+async function updateImages(
+  tx: Tx,
+  images: NonNullable<ImageEdits["update"]>,
+  replacements: UploadedImages["replacements"],
+) {
+  for (const { id, position } of images) {
+    const upload = replacements.get(id);
+    // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
+    await tx
+      .update(imageTable)
+      .set({
+        ...(upload && uploadColumns(upload)),
+        position,
+        updatedAt: sql`CURRENT_TIMESTAMP`,
+      })
+      .where(eq(imageTable.id, id));
+  }
+}
+
+export async function writeImages(
+  tx: Tx,
+  owner: ImageOwner,
+  current: Pick<ImageResult, "id" | "keyThumb" | "keyMedium" | "keyLarge">[],
+  { uploads, replacements }: UploadedImages,
+  { create = [], update = [], delete: deleted = [] }: ImageEdits = {},
+) {
+  if (uploads.length) {
+    await claimUploads(tx, uploads);
+  }
+  await enqueueImageCheck(
+    tx,
+    current
+      .filter(
+        (image) => deleted.includes(image.id) || replacements.has(image.id),
+      )
+      .flatMap((image) => [image.keyThumb, image.keyMedium, image.keyLarge]),
+    MAX_CDN_AGE_MINUTES,
+  );
+  if (deleted.length) {
+    await tx.delete(imageTable).where(inArray(imageTable.id, deleted));
+  }
+  await updateImages(tx, update, replacements);
+  return await insertImages(tx, owner, create, uploads);
 }

@@ -2,7 +2,7 @@ import type { Tx } from "@rechop/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { storeLocaleTable } from "../../../../drizzle/schema";
-import { lockLocales } from "../../locales/helpers/queries";
+import type { LockedLocales } from "../../locales/helpers/queries";
 import type { languageCode } from "../../locales/model";
 import {
   DefaultLocaleNotServed,
@@ -12,12 +12,8 @@ import {
 import type * as StoreModel from "../model";
 import { setDefaultLocale } from "./writes";
 
-export const lockLiveLocales = async (tx: Tx) =>
-  new Set(
-    (await lockLocales(tx)).flatMap(({ code, enabled }) =>
-      enabled ? [code] : [],
-    ),
-  );
+export const liveCodes = (locales: LockedLocales) =>
+  new Set(locales.flatMap(({ code, enabled }) => (enabled ? [code] : [])));
 
 export function planLocales({
   current,

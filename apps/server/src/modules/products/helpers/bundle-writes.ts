@@ -25,6 +25,7 @@ import { pricedStores, storeLists } from "../../price-lists/helpers/prices";
 import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
+import { uploadImages, writeImages } from "../../uploads";
 import { RELINKED } from "../constants";
 import {
   BundleCollectionNotFound,
@@ -72,7 +73,6 @@ import {
   planCollections,
   setCollections,
 } from "./collections";
-import { uploadImages, writeImages } from "./images";
 import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
@@ -352,9 +352,15 @@ export async function postBundle(
           [{ productId: id, texts }],
           locales,
         );
-        const imageRefs = await writeImages(tx, id, [], uploaded, {
-          create: images,
-        });
+        const imageRefs = await writeImages(
+          tx,
+          { productId: id },
+          [],
+          uploaded,
+          {
+            create: images,
+          },
+        );
         const created = await insertBundleVariants(
           tx,
           id,
@@ -679,7 +685,7 @@ export async function patchBundle(
         );
         const imageRefs = await writeImages(
           tx,
-          id,
+          { productId: id },
           current.images,
           uploaded,
           iOps,

@@ -28,6 +28,10 @@ export const CATALOG_CACHE = "public, max-age=60";
 
 export const MAX_STORE_SITES = 10;
 
+export const MAX_GALLERY_PHOTOS = 100;
+
+export const MAX_CAPTION = 200;
+
 export const PROOF_LABEL = "_rechop";
 
 const PORT =

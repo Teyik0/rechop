@@ -11,6 +11,7 @@ import {
   storeTable,
 } from "../../../../drizzle/schema";
 import type * as StoreModel from "../model";
+import { readGallery } from "./gallery";
 import { ratesOf, readRates } from "./shipping";
 import { proofOf } from "./sites";
 
@@ -42,11 +43,12 @@ export async function readStore(
   organizationId: string,
   storeId: string,
 ): Promise<StoreModel.storeResult | undefined> {
-  const [[store], exceptions] = await Promise.all([
+  const [[store], exceptions, gallery] = await Promise.all([
     readStores(tx, organizationId, storeId),
     tx.$count(storeProductTable, eq(storeProductTable.storeId, storeId)),
+    readGallery(tx, storeId),
   ]);
-  return store && { ...store, exceptions };
+  return store && { ...store, exceptions, gallery };
 }
 
 export async function readStores(

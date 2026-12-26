@@ -31,6 +31,7 @@ import {
   imageFile,
   imageLink,
   imageResult,
+  inSequence,
   MAX_ATTRIBUTES,
   MAX_FILTER_VALUES,
   nameLowerPatternWithNumber,
@@ -351,11 +352,6 @@ export const imageOperations = t.CrudOperations(
 );
 export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
-export const inSequence = (images: { position: number }[]) =>
-  images
-    .map(({ position }) => position)
-    .toSorted((a, b) => a - b)
-    .every((position, index) => position === index);
 const SEQUENCE = "Image positions must be 0 to n-1, each used once";
 
 const createdImage = t.ObjectClosed({ ref: imageRef, position: imagePosition });

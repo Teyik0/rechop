@@ -1,6 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
 
 import { storeLocaleTable, storeTable } from "../../../../drizzle/schema";
+import { lockLocales } from "../../locales/helpers/queries";
 import { createLocation, poolSelling } from "../../locations/helpers/pools";
 import {
   firstLocation,
@@ -9,7 +10,7 @@ import {
 import { lockShelves, openShelf } from "../../products/helpers/shelf-fill";
 import { StoreLocaleOffline } from "../errors";
 import type * as StoreModel from "../model";
-import { lockLiveLocales } from "./locales";
+import { liveCodes } from "./locales";
 import {
   lockPricedStore,
   lockPrices,
@@ -36,7 +37,7 @@ export async function createStore(
   }: StoreModel.postBody,
 ) {
   await lockOrganization(tx);
-  const live = await lockLiveLocales(tx);
+  const live = liveCodes(await lockLocales(tx));
   const offline = locales.filter((code) => !live.has(code));
   if (offline.length > 0) {
     return new StoreLocaleOffline("locales", offline);

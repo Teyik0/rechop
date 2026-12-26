@@ -1,0 +1,462 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a7e09987-0ee7-462f-b317-51b0f8fdf989",
+  "prevIds": [
+    "996bbf13-4e04-4729-aafa-618e6c443560"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ImageCaption"
+      ],
+      "writes": [
+        "s|tbl|public.ImageCaption",
+        "n|tbl|public.ImageCaption",
+        "e|tbl|public.ImageCaption",
+        "n|rel|public.ImageCaption",
+        "n|type|public.ImageCaption",
+        "n|rel|public.ImageCaption_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Image",
+        "storeId"
+      ],
+      "writes": [
+        "s|col|public.Image.storeId",
+        "n|col|public.Image.storeId",
+        "e|col|public.Image.storeId"
+      ],
+      "reads": [
+        "n|tbl|public.Image",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ImageCaption",
+        "ImageCaption_organizationId_locale_idx"
+      ],
+      "writes": [
+        "s|idx|public.ImageCaption_organizationId_locale_idx",
+        "n|idx|public.ImageCaption_organizationId_locale_idx",
+        "e|idx|public.ImageCaption_organizationId_locale_idx",
+        "n|rel|public.ImageCaption_organizationId_locale_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ImageCaption",
+        "n|sch|public",
+        "n|col|public.ImageCaption.organizationId",
+        "n|col|public.ImageCaption.locale"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Image",
+        "Image_storeId_position_idx"
+      ],
+      "writes": [
+        "s|idx|public.Image_storeId_position_idx",
+        "n|idx|public.Image_storeId_position_idx",
+        "e|idx|public.Image_storeId_position_idx",
+        "n|rel|public.Image_storeId_position_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Image",
+        "n|sch|public",
+        "n|col|public.Image.storeId",
+        "n|col|public.Image.position"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ImageCaption"
+      ],
+      "writes": [
+        "s|fk|public.ImageCaption.ImageCaption_imageId_fkey",
+        "n|fk|public.ImageCaption.ImageCaption_imageId_fkey",
+        "e|fk|public.ImageCaption.ImageCaption_imageId_fkey",
+        "n|con|public.ImageCaption.ImageCaption_imageId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ImageCaption",
+        "n|sch|public",
+        "n|tbl|public.Image",
+        "n|sch|public",
+        "n|col|public.ImageCaption.imageId",
+        "n|col|public.ImageCaption.organizationId",
+        "n|col|public.Image.id",
+        "n|col|public.Image.organizationId",
+        "e|uniqueness|public.Image.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ImageCaption"
+      ],
+      "writes": [
+        "s|fk|public.ImageCaption.ImageCaption_locale_fkey",
+        "n|fk|public.ImageCaption.ImageCaption_locale_fkey",
+        "e|fk|public.ImageCaption.ImageCaption_locale_fkey",
+        "n|con|public.ImageCaption.ImageCaption_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ImageCaption",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.ImageCaption.organizationId",
+        "n|col|public.ImageCaption.locale",
+        "n|col|public.Locale.organizationId",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Image"
+      ],
+      "writes": [
+        "s|fk|public.Image.Image_storeId_fkey",
+        "n|fk|public.Image.Image_storeId_fkey",
+        "e|fk|public.Image.Image_storeId_fkey",
+        "n|con|public.Image.Image_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Image",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Image.storeId",
+        "n|col|public.Image.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Image"
+      ],
+      "writes": [
+        "s|ck|public.Image.Image_owner_check",
+        "n|ck|public.Image.Image_owner_check",
+        "e|ck|public.Image.Image_owner_check",
+        "n|con|public.Image.Image_owner_check"
+      ],
+      "reads": [
+        "n|tbl|public.Image",
+        "n|sch|public",
+        "n|col|public.Image.productId",
+        "n|col|public.Image.storeId"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "ImageCaption"
+      ],
+      "writes": [
+        "s|pol|public.ImageCaption.tenant",
+        "n|pol|public.ImageCaption.tenant",
+        "e|pol|public.ImageCaption.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.ImageCaption",
+        "n|sch|public",
+        "e|rls|public.ImageCaption"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ImageCaption",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "imageId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "caption",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Image",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "ImageCaption_organizationId_locale_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Image",
+        "name": "Image_storeId_position_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "position",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"storeId\" is not null",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "ImageCaption_imageId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "imageId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Image",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "ImageCaption_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "organizationId",
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "organizationId",
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Image",
+        "name": "Image_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "ImageCaption_pkey",
+        "columns": [
+          "imageId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Image",
+        "name": "Image_owner_check",
+        "value": "num_nonnulls(\"productId\", \"storeId\") <= 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageCaption",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"ImageCaption\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}
