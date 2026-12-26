@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { addItem } from "../lib/cart";
+import { addItem, itemKey } from "../lib/cart";
 import type { CartItem } from "../lib/rechop";
 import { useShop } from "../lib/shop";
 import { Quantity } from "./quantity";
@@ -15,17 +15,18 @@ export function AddToCart({
 }) {
   const { prefix, texts } = useShop();
   const [quantity, setQuantity] = useState(1);
-  const [added, setAdded] = useState(false);
+  const [outcome, setOutcome] = useState<
+    { key: string; result: ReturnType<typeof addItem> } | undefined
+  >(undefined);
+  const key = item ? itemKey({ ...item, quantity }) : "";
+  const result = outcome?.key === key ? outcome.result : undefined;
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <Quantity
           label={texts.quantity}
           max={100}
-          onChange={(value) => {
-            setQuantity(value);
-            setAdded(false);
-          }}
+          onChange={setQuantity}
           value={quantity}
         />
         <button
@@ -33,7 +34,7 @@ export function AddToCart({
           disabled={!item || Boolean(blocked)}
           onClick={() => {
             if (item) {
-              setAdded(addItem({ ...item, quantity }));
+              setOutcome({ key, result: addItem({ ...item, quantity }) });
             }
           }}
           type="button"
@@ -43,7 +44,12 @@ export function AddToCart({
       </div>
       <p aria-live="polite" className="min-h-6 text-sm">
         {blocked ? <span className="text-mute">{blocked}</span> : null}
-        {added && !blocked ? (
+        {result === "full" || result === "unsaved" ? (
+          <span className="text-danger" role="alert">
+            {result === "full" ? texts.cartFull : texts.cartUnsaved}
+          </span>
+        ) : null}
+        {result === "added" && !blocked ? (
           <>
             <span className="text-ok font-semibold">{texts.added}</span> ·{" "}
             <Link

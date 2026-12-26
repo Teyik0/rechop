@@ -53,7 +53,7 @@ const typedIn = (form: HTMLFormElement): Typed => {
 function Checkout() {
   const { prefix, texts } = useShop();
   const checkout = useCheckout(Route.useLoaderData().termsId);
-  const { leaving, pending, problem, quote, refusal } = checkout;
+  const { leaving, pending, problem, quote, refusal, removed } = checkout;
 
   if (!(quote || pending)) {
     return (
@@ -80,6 +80,11 @@ function Checkout() {
     <div className="grid items-start gap-10 md:grid-cols-[minmax(0,1fr)_360px]">
       <form className="grid gap-6" onSubmit={submit}>
         <h1 className="text-4xl sm:text-5xl">{texts.checkoutTitle}</h1>
+        {removed ? (
+          <p className="text-danger" role="status">
+            {texts.lineRemoved}
+          </p>
+        ) : null}
         <Methods checkout={checkout} />
         <fieldset className="grid gap-4" disabled={leaving}>
           <Field label={texts.name}>

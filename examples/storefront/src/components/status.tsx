@@ -4,24 +4,42 @@ import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
 import { textsOf } from "../lib/texts";
 
 const useTexts = () => {
-  const { locale } = useRouteContext({ strict: false });
-  return textsOf(locale ?? "fr");
+  const { locale, prefix } = useRouteContext({ strict: false });
+  return {
+    inLayout: locale !== undefined,
+    prefix,
+    texts: textsOf(locale ?? "fr"),
+  };
 };
 
+function WithdrawalLink({ prefix }: { prefix: string | undefined }) {
+  const { texts } = useTexts();
+  return (
+    <Link
+      className="link"
+      params={{ locale: prefix }}
+      to="/{-$locale}/withdrawal"
+    >
+      {texts.withdraw}
+    </Link>
+  );
+}
+
 export function NotFound() {
-  const texts = useTexts();
+  const { inLayout, prefix, texts } = useTexts();
   return (
     <section className="mx-auto grid max-w-xl gap-4 px-5 py-24 text-center">
       <h1 className="text-4xl">{texts.notFound}</h1>
-      <Link className="link" params={{ locale: undefined }} to="/{-$locale}">
+      <Link className="link" params={{ locale: prefix }} to="/{-$locale}">
         {texts.backHome}
       </Link>
+      {inLayout ? null : <WithdrawalLink prefix={prefix} />}
     </section>
   );
 }
 
 export function Oops({ error }: ErrorComponentProps) {
-  const texts = useTexts();
+  const { inLayout, prefix, texts } = useTexts();
   const router = useRouter();
   return (
     <section className="mx-auto grid max-w-xl gap-4 px-5 py-24 text-center">
@@ -36,6 +54,7 @@ export function Oops({ error }: ErrorComponentProps) {
       >
         {texts.retry}
       </button>
+      {inLayout ? null : <WithdrawalLink prefix={prefix} />}
     </section>
   );
 }

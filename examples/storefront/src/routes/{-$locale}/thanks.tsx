@@ -15,13 +15,22 @@ export const Route = createFileRoute("/{-$locale}/thanks")({
   loaderDeps: ({ search }) => ({ sessionId: search.session_id }),
   loader: async ({ deps: { sessionId } }) => {
     if (!sessionId) {
-      return null;
+      return { found: false as const };
     }
-    const { data } = await rechop.POST("/stores/{storeId}/checkout/return", {
-      params: { path: { storeId: STORE_ID } },
-      body: { sessionId },
-    });
-    return data ?? null;
+    const { data, error } = await rechop.POST(
+      "/stores/{storeId}/checkout/return",
+      {
+        params: { path: { storeId: STORE_ID } },
+        body: { sessionId },
+      },
+    );
+    if (error?.status === 404 || error?.status === 422) {
+      return { found: false as const };
+    }
+    if (error) {
+      throw new Error(error.detail ?? error.title);
+    }
+    return { found: true as const, order: data };
   },
   head: ({ match }) => ({
     meta: [
@@ -35,7 +44,8 @@ export const Route = createFileRoute("/{-$locale}/thanks")({
 });
 
 function Thanks() {
-  const order = Route.useLoaderData();
+  const answer = Route.useLoaderData();
+  const order = answer.found ? answer.order : undefined;
   const { locale, prefix, texts } = useShop();
   const paid = order?.status === "PAID";
   useEffect(() => {
@@ -44,18 +54,24 @@ function Thanks() {
     }
   }, [order]);
   const title = () => {
+    if (!order) {
+      return texts.thanksUnknown;
+    }
     if (paid) {
       return texts.thanksPaid;
     }
-    return order?.status === "PENDING" || !order
+    return order.status === "PENDING"
       ? texts.thanksPending
       : texts.thanksClosed;
   };
   const detail = () => {
+    if (!order) {
+      return texts.thanksUnknownHint;
+    }
     if (paid) {
       return texts.thanksEmail;
     }
-    return order?.status === "PENDING" || !order
+    return order.status === "PENDING"
       ? texts.thanksPendingHint
       : texts.thanksClosedHint;
   };

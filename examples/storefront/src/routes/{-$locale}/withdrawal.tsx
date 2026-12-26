@@ -4,16 +4,19 @@ import { useState } from "react";
 
 import { formatMoment } from "../../lib/format";
 import type { Declared } from "../../lib/rechop";
-import { rechop, STORE_ID } from "../../lib/rechop";
+import { reach, rechop, STORE_ID } from "../../lib/rechop";
 import { useShop } from "../../lib/shop";
 import { refusalOf, textsOf } from "../../lib/texts";
 
-const ORDER_NUMBER = /^\s*#?\s*(?<number>[1-9]\d{0,8})\s*$/u;
+const MAX_ORDER_NUMBER = 2_147_483_647;
+const ORDER_NUMBER = /^\s*#?\s*(?<number>[1-9]\d{0,9})\s*$/u;
 
 export const Route = createFileRoute("/{-$locale}/withdrawal")({
   validateSearch: (search: Record<string, unknown>): { order?: number } => {
     const order = Number(search.order);
-    return Number.isSafeInteger(order) && order > 0 ? { order } : {};
+    return Number.isSafeInteger(order) && order > 0 && order <= MAX_ORDER_NUMBER
+      ? { order }
+      : {};
   },
   head: ({ match }) => ({
     meta: [
@@ -36,22 +39,26 @@ function Withdrawal() {
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const typed = ORDER_NUMBER.exec(String(form.get("orderNumber") ?? ""))
+    const digits = ORDER_NUMBER.exec(String(form.get("orderNumber") ?? ""))
       ?.groups?.number;
+    const typed =
+      digits && Number(digits) <= MAX_ORDER_NUMBER ? digits : undefined;
     setBadNumber(!typed);
     if (!typed) {
       return;
     }
     setSending(true);
     setRefusal(undefined);
-    const { data, error } = await rechop.POST("/stores/{storeId}/withdrawals", {
-      params: { path: { storeId: STORE_ID }, query: { locale } },
-      body: {
-        name: String(form.get("name") ?? "").trim(),
-        email: String(form.get("email") ?? "").trim(),
-        orderNumber: Number(typed),
-      },
-    });
+    const { data, error } = await reach(() =>
+      rechop.POST("/stores/{storeId}/withdrawals", {
+        params: { path: { storeId: STORE_ID }, query: { locale } },
+        body: {
+          name: String(form.get("name") ?? "").trim(),
+          email: String(form.get("email") ?? "").trim(),
+          orderNumber: Number(typed),
+        },
+      }),
+    );
     setSending(false);
     if (error) {
       setRefusal(refusalOf(texts, error));
@@ -96,7 +103,7 @@ function Withdrawal() {
           <input
             autoComplete="name"
             className="field"
-            maxLength={200}
+            maxLength={100}
             name="name"
             required
           />

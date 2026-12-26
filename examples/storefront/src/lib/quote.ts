@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useCart, writeCart } from "./cart";
 import type { Country, Problem, Quote, QuoteBody } from "./rechop";
-import { rechop, STORE_ID } from "./rechop";
+import { reach, rechop, STORE_ID } from "./rechop";
 import { useShop } from "./shop";
 
 export type Delivery =
@@ -22,6 +22,7 @@ const dropUnsold = (asked: QuoteBody, quote: Quote) => {
       items: saved.items.filter(({ variantId }) => !unsold.has(variantId)),
     }));
   }
+  return unsold.size > 0;
 };
 
 export const useQuote = (delivery: Delivery = {}) => {
@@ -30,6 +31,7 @@ export const useQuote = (delivery: Delivery = {}) => {
   const [quote, setQuote] = useState<Quote>();
   const [problem, setProblem] = useState<Problem>();
   const [pending, setPending] = useState(true);
+  const [removed, setRemoved] = useState(false);
   const latest = useRef(0);
   const asked = JSON.stringify(delivery);
 
@@ -43,21 +45,23 @@ export const useQuote = (delivery: Delivery = {}) => {
       return;
     }
     setPending(true);
-    const { data, error } = await rechop.POST("/stores/{storeId}/cart/quote", {
-      params: {
-        path: { storeId: STORE_ID },
-        query: { locale, ...(JSON.parse(asked) as Delivery) },
-      },
-      body: cart,
-    });
+    const { data, error } = await reach(() =>
+      rechop.POST("/stores/{storeId}/cart/quote", {
+        params: {
+          path: { storeId: STORE_ID },
+          query: { locale, ...(JSON.parse(asked) as Delivery) },
+        },
+        body: cart,
+      }),
+    );
     if (call !== latest.current) {
       return;
     }
     setPending(false);
     setProblem(error);
     setQuote(data);
-    if (data) {
-      dropUnsold(cart, data);
+    if (data && dropUnsold(cart, data)) {
+      setRemoved(true);
     }
     return data;
   }, [asked, cart, locale]);
@@ -66,5 +70,5 @@ export const useQuote = (delivery: Delivery = {}) => {
     price();
   }, [price]);
 
-  return { cart, pending, price, problem, quote };
+  return { cart, pending, price, problem, quote, removed };
 };

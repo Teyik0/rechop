@@ -9,7 +9,7 @@ import {
   RemoveCode,
   Totals,
 } from "../../components/summary";
-import { setCode } from "../../lib/cart";
+import { emptyCart, setCode } from "../../lib/cart";
 import { useQuote } from "../../lib/quote";
 import { useShop } from "../../lib/shop";
 import { refusalOf, textsOf } from "../../lib/texts";
@@ -30,11 +30,16 @@ export const Route = createFileRoute("/{-$locale}/cart")({
 
 function CartPage() {
   const { prefix, texts } = useShop();
-  const { cart, pending, problem, quote } = useQuote();
+  const { cart, pending, problem, quote, removed } = useQuote();
   const empty = !cart.items.length;
   return (
     <div className="grid gap-8">
       <h1 className="text-4xl sm:text-5xl">{texts.cartTitle}</h1>
+      {removed ? (
+        <p className="text-danger" role="status">
+          {texts.lineRemoved}
+        </p>
+      ) : null}
       {empty && !pending ? (
         <div className="grid justify-items-start gap-4">
           <p>{texts.cartEmpty}</p>
@@ -49,6 +54,13 @@ function CartPage() {
             {refusalOf(texts, problem)}
           </p>
           <RemoveCode />
+          <button
+            className="link w-fit text-sm"
+            onClick={emptyCart}
+            type="button"
+          >
+            {texts.emptyCart}
+          </button>
         </div>
       ) : null}
       {quote ? (

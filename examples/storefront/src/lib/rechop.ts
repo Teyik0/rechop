@@ -58,5 +58,21 @@ export type Address = Extract<
 export type Place = Quote["pickupLocations"][number];
 export type Declared = Answer<"declare_withdrawal", 201>;
 
+export const NETWORK_ERROR: Problem = {
+  code: "NETWORK_ERROR",
+  status: 0,
+  title: "Network error",
+};
+
+export const reach = async <T>(
+  call: () => Promise<T>,
+): Promise<T | { data: undefined; error: Problem }> => {
+  try {
+    return await call();
+  } catch {
+    return { data: undefined, error: NETWORK_ERROR };
+  }
+};
+
 export const extraOf = (problem: Problem, key: string): unknown =>
   (problem as Record<string, unknown>)[key];

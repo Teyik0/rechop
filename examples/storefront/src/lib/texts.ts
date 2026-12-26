@@ -58,6 +58,16 @@ const fr = {
   code: "Code de réduction",
   apply: "Appliquer",
   removeCode: "Retirer le code",
+  cartFull:
+    "Le panier est plein : 100 articles différents et 10 000 unités par article au plus.",
+  cartUnsaved:
+    "Le panier n’a pas pu être enregistré dans ce navigateur. Libérez de l’espace ou quittez la navigation privée.",
+  emptyCart: "Vider le panier",
+  lineRemoved: "Un article n’est plus en vente : il a été retiré du panier.",
+  thanksUnknown: "Nous ne retrouvons pas ce paiement.",
+  thanksUnknownHint:
+    "Si vous avez payé, l’e-mail de confirmation fait foi. Sinon, reprenez votre panier.",
+  picksFailed: "Les autres choix n’ont pas pu être chargés.",
   codeInvalid:
     "Un code compte de 3 à 32 lettres, chiffres, tirets ou soulignés.",
   codeNotApplicable: "Ce code ne s’applique pas à ce panier.",
@@ -193,6 +203,8 @@ const fr = {
       "Votre commande précédente est déjà payée : sa confirmation vous a été envoyée par e-mail. Pour en passer une autre, envoyez à nouveau.",
     PAYMENTS_NOT_READY: "Cette boutique n’accepte pas encore les paiements.",
     PICKUP_NOT_OFFERED: "Ce lieu ne propose plus le retrait.",
+    NETWORK_ERROR:
+      "La connexion a échoué. Vérifiez votre réseau, puis réessayez.",
     PICKUP_VAT_NOT_COMPUTED:
       "Le retrait n’est pas possible à cet endroit pour le moment. Choisissez la livraison ou un autre lieu.",
     SHIPPING_VAT_NOT_COMPUTED:
@@ -274,6 +286,16 @@ const en: Texts = {
   code: "Discount code",
   apply: "Apply",
   removeCode: "Remove the code",
+  cartFull:
+    "The cart is full: at most 100 different items and 10,000 units of each.",
+  cartUnsaved:
+    "The cart could not be saved in this browser. Free some space or leave private browsing.",
+  emptyCart: "Empty the cart",
+  lineRemoved: "An item is no longer for sale: it was removed from the cart.",
+  thanksUnknown: "We cannot find this payment.",
+  thanksUnknownHint:
+    "If you paid, the confirmation email is your proof. Otherwise, go back to your cart.",
+  picksFailed: "The other choices could not be loaded.",
   codeInvalid: "A code has 3 to 32 letters, digits, hyphens or underscores.",
   codeNotApplicable: "This code does not apply to this cart.",
   codeOutranked: "A better promotion already applies: this code is not used.",
@@ -395,6 +417,7 @@ const en: Texts = {
       "Your earlier order is already paid: its confirmation was emailed to you. To place another one, send again.",
     PAYMENTS_NOT_READY: "This store does not take payments yet.",
     PICKUP_NOT_OFFERED: "This place no longer offers pickup.",
+    NETWORK_ERROR: "The connection failed. Check your network, then try again.",
     PICKUP_VAT_NOT_COMPUTED:
       "Pickup is not possible at this place for now. Choose delivery or another place.",
     SHIPPING_VAT_NOT_COMPUTED:

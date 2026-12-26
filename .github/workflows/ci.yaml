@@ -219,7 +219,8 @@ jobs:
       GOOGLE_CLIENT_SECRET: dummy
       RESEND_API_KEY: re_dummy
       STRIPE_CONNECT_WEBHOOK_SECRET: whsec_dummy
-      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY || 'sk_test_dummy' }}
+      PAYMENTS: ${{ secrets.STRIPE_SECRET_KEY != '' }} # a fork or Dependabot gets no secret: everything but the purchase still runs
       UPLOADTHING_TOKEN: dummy
       SHOP: ${{ github.workspace }}/../shop
     steps:
@@ -254,10 +255,11 @@ jobs:
         env:
           ACCOUNT: ${{ vars.STRIPE_PREVIEW_ACCOUNT }}
         run: |
-          test -n "$ACCOUNT" || { echo "::error::STRIPE_PREVIEW_ACCOUNT is missing in the Preview environment"; exit 1; }
           timeout 60 sh -c 'until docker exec postgres pg_isready -h localhost -U postgres; do sleep 1; done'
           bun run db:migrate
           bun load/seed.data.ts 100 --offline
+          [ "$PAYMENTS" = true ] || exit 0
+          test -n "$ACCOUNT" || { echo "::error::STRIPE_PREVIEW_ACCOUNT is missing in the Preview environment"; exit 1; }
           docker exec -i postgres psql -U postgres --set=ON_ERROR_STOP=1 --set=account="$ACCOUNT" <<'SQL'
           update "PaymentAccount" set "stripeAccountId" = :'account'
           where "organizationId" = (select "organizationId" from "Store" where "handle" = 'spice-world') and "replacedAt" is null;
@@ -295,6 +297,7 @@ jobs:
           bun run build
 
       - name: Buy from it up to Stripe
+        if: env.PAYMENTS == 'true'
         run: |
           (cd "$SHOP" && nohup bunx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/shop.log" 2>&1 &)
           timeout 60 sh -c 'until curl -sf http://localhost:4173/fr > /dev/null; do sleep 1; done'

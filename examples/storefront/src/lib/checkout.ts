@@ -4,7 +4,7 @@ import { rememberOrder } from "./cart";
 import type { Delivery } from "./quote";
 import { useQuote } from "./quote";
 import type { Address, CheckoutBody, Country, Problem, Quote } from "./rechop";
-import { extraOf, rechop, STORE_ID } from "./rechop";
+import { extraOf, reach, rechop, STORE_ID } from "./rechop";
 import { useShop } from "./shop";
 import { refusalOf } from "./texts";
 
@@ -25,7 +25,7 @@ const deliveryOf = (
   at: string | undefined,
 ): CheckoutBody["delivery"] | undefined => {
   const place = quote.pickup;
-  const time = at ?? place?.times[0];
+  const time = at && place?.times.includes(at) ? at : place?.times[0];
   if (method === "PICKUP") {
     return place && time
       ? { method: "PICKUP", locationId: place.id, at: time }
@@ -114,25 +114,27 @@ export const useCheckout = (shownTermsId: string | null) => {
     const site = `${window.location.origin}${prefix ? `/${prefix}` : ""}`;
     setRefusal(undefined);
     setLeaving(true);
-    const { data, error } = await rechop.POST("/stores/{storeId}/checkout", {
-      params: { path: { storeId: STORE_ID }, query: { locale } },
-      body: {
-        guest: { ...cart, email, name },
-        delivery: sent,
-        ...(sent.method === "HOME" &&
-          doubtful === typed && { addressConfirmed: true }),
-        termsId,
-        expected: {
-          total: quote.totalAmount,
-          currency: quote.currency,
+    const { data, error } = await reach(() =>
+      rechop.POST("/stores/{storeId}/checkout", {
+        params: { path: { storeId: STORE_ID }, query: { locale } },
+        body: {
+          guest: { ...cart, email, name },
+          delivery: sent,
           ...(sent.method === "HOME" &&
-            quote.shipping && { maxDays: quote.shipping.maxDays }),
+            doubtful === typed && { addressConfirmed: true }),
+          termsId,
+          expected: {
+            total: quote.totalAmount,
+            currency: quote.currency,
+            ...(sent.method === "HOME" &&
+              quote.shipping && { maxDays: quote.shipping.maxDays }),
+          },
+          returnUrl: `${site}/thanks`,
+          cancelUrl: `${site}/cart`,
+          withdrawalUrl: `${site}/withdrawal`,
         },
-        returnUrl: `${site}/thanks`,
-        cancelUrl: `${site}/cart`,
-        withdrawalUrl: `${site}/withdrawal`,
-      },
-    });
+      }),
+    );
     if (error) {
       setLeaving(false);
       await refuse(error, typed);

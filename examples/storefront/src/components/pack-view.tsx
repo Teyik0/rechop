@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { CartItem, Pack, Pickable } from "../lib/rechop";
-import { rechop, STORE_ID } from "../lib/rechop";
+import { reach, rechop, STORE_ID } from "../lib/rechop";
 import { useShop } from "../lib/shop";
 import { AddToCart } from "./add-to-cart";
 import { Gallery } from "./gallery";
@@ -130,7 +130,11 @@ export function PackView({ pack }: { pack: Pack }) {
           </h1>
           {variant ? (
             <p className="text-2xl">
-              <Price amount={price} currency={variant.currency} />
+              {complete ? (
+                <Price amount={price} currency={variant.currency} />
+              ) : (
+                <FromPrice amount={variant.fromPrice} />
+              )}
             </p>
           ) : null}
         </header>
@@ -256,10 +260,11 @@ function SlotChoice({
   );
   const left = slot.quantity - count;
 
+  const [failed, setFailed] = useState(false);
   const loadMore = async (option: Collection) => {
-    const { data } = await rechop.GET(
-      "/stores/{storeId}/products/{id}/picks/{optionId}",
-      {
+    setFailed(false);
+    const { data, error } = await reach(() =>
+      rechop.GET("/stores/{storeId}/products/{id}/picks/{optionId}", {
         params: {
           path: { storeId: STORE_ID, id: packId, optionId: option.id },
           query: {
@@ -269,8 +274,9 @@ function SlotChoice({
             }),
           },
         },
-      },
+      }),
     );
+    setFailed(Boolean(error));
     if (data) {
       setLoaded((previous) => ({
         ...previous,
@@ -366,6 +372,17 @@ function SlotChoice({
           </div>
         );
       })}
+      {failed ? (
+        <p className="text-danger text-sm" role="alert">
+          {texts.picksFailed}
+        </p>
+      ) : null}
     </fieldset>
   );
+}
+
+function FromPrice({ amount }: { amount: number }) {
+  const { texts } = useShop();
+  const price = usePrice();
+  return <>{texts.from(price(amount))}</>;
 }

@@ -72,8 +72,19 @@ export const itemKey = ({ variantId, selections = [] }: CartItem) =>
 export const sameItem = (one: CartItem, other: CartItem) =>
   itemKey(one) === itemKey(other);
 
-export const addItem = (item: CartItem) =>
-  writeCart((cart) => {
+const MAX_LINES = 100;
+const MAX_QUANTITY = 10_000;
+
+export const addItem = (item: CartItem): "added" | "full" | "unsaved" => {
+  const saved = readCart();
+  const kept = saved.items.find((line) => sameItem(line, item));
+  if (
+    (kept?.quantity ?? 0) + item.quantity > MAX_QUANTITY ||
+    (!kept && saved.items.length >= MAX_LINES)
+  ) {
+    return "full";
+  }
+  const written = writeCart((cart) => {
     const held = cart.items.find((line) => sameItem(line, item));
     return {
       ...cart,
@@ -86,17 +97,34 @@ export const addItem = (item: CartItem) =>
         : [...cart.items, item],
     };
   });
+  return written ? "added" : "unsaved";
+};
+
+const lineOf = (items: CartItem[], item: CartItem) => {
+  const same = items.find((line) => sameItem(line, item));
+  if (same) {
+    return same;
+  }
+  const ofVariant = items.filter(
+    ({ variantId }) => variantId === item.variantId,
+  );
+  return ofVariant.length === 1 ? ofVariant[0] : undefined;
+};
 
 export const setQuantity = (item: CartItem, quantity: number) =>
-  writeCart((cart) => ({
-    ...cart,
-    items:
-      quantity > 0
-        ? cart.items.map((line) =>
-            sameItem(line, item) ? { ...line, quantity } : line,
-          )
-        : cart.items.filter((line) => !sameItem(line, item)),
-  }));
+  writeCart((cart) => {
+    const line = lineOf(cart.items, item);
+    return {
+      ...cart,
+      items:
+        quantity > 0
+          ? cart.items.map((one) => (one === line ? { ...one, quantity } : one))
+          : cart.items.filter((one) => one !== line),
+    };
+  });
+
+export const emptyCart = () =>
+  writeCart(({ replaces }) => ({ items: [], ...(replaces && { replaces }) }));
 
 export const setCode = (discountCode: string | undefined) =>
   writeCart(({ discountCode: _, ...cart }) =>
