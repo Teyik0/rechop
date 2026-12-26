@@ -42,6 +42,7 @@ import { heldBy, replaceable } from "../../orders/helpers/holds";
 import { taxesOf, taxSchemeOf } from "../../orders/helpers/taxes";
 import type { Totals } from "../../orders/helpers/totals";
 import type * as OrderModel from "../../orders/model";
+import { paysFrenchVat } from "../../orders/vat-area";
 import type { StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import { coverOf } from "../../products/helpers/covers";
@@ -333,20 +334,26 @@ async function readDelivery(
     ...place,
     available: inStock(items, atLocation(read, stock, place.id)),
   }));
-  const settled = pickupLocationId || pricing.delivery || !pickups.length;
+  const seller = await currentSeller(tx);
+  const offered = pickups.filter(
+    ({ address }) => (seller?.vatExempt ?? true) || paysFrenchVat(address),
+  );
+  const settled = pickupLocationId || pricing.delivery || !offered.length;
+  const untaxed =
+    !settled && (await readScheme(tx, pricing, null)).untaxed !== undefined;
   const shipsNowhere =
-    !(pricing.rate || pricing.country || pricing.delivery) ||
-    (!settled && (await readScheme(tx, pricing, null)).untaxed !== undefined);
+    untaxed || !(pricing.rate || pricing.country || pricing.delivery);
   const usual = shipsNowhere
-    ? (pickups.find(({ available, times }) => available && times.length) ??
-      pickups[0])
+    ? (offered.find(({ available, times }) => available && times.length) ??
+      offered[0])
     : undefined;
   const chosen = pickupLocationId
     ? pickups.find(({ id }) => id === pickupLocationId)
     : usual;
   return {
-    pickups,
+    pickups: offered,
     pickup: chosen ?? null,
+    shipping: untaxed ? null : pricing.rate,
     read: chosen ? atLocation(read, stock, chosen.id) : read,
     refused: chosen
       ? closedRefusal(chosen)
@@ -401,7 +408,7 @@ export async function priceItems(
     pricing,
     applied,
   );
-  const { pickup, pickups, read, refused } = await readDelivery(
+  const { pickup, pickups, read, refused, shipping } = await readDelivery(
     tx,
     items,
     offers,
@@ -479,7 +486,7 @@ export async function priceItems(
     currency: pricing.currency,
     subtotalAmount: totals.subtotalAmount,
     discountAmount: totals.discountAmount,
-    shipping: pricing.rate,
+    shipping,
     shippingAmount: totals.shippingAmount,
     pickupLocations: pickups,
     pickup,

@@ -308,12 +308,13 @@ function postOf(
     translations,
     ...fields
   }: ReturnType<typeof fieldsOf>,
-  startingRate: ProductModel.taxRate,
+  startingRate: ProductModel.taxRate | undefined,
 ): ProductModel.singlePostBody {
+  const rate = taxRate ?? startingRate;
   return postBodyOf(
     {
       ...fields,
-      taxRate: taxRate ?? startingRate,
+      ...(rate && { taxRate: rate }),
       translations: localeEntries(translations).map(([locale, text]) => ({
         locale,
         ...text,
@@ -698,8 +699,7 @@ export function ProductEditor({
   const formRef = useRef<HTMLFormElement>(null);
 
   const startingRate = (categoryId: string) =>
-    categories.find(({ id }) => id === categoryId)?.defaultTaxRate ??
-    DEFAULT_TAX_RATE;
+    categories.find(({ id }) => id === categoryId)?.defaultTaxRate;
   const packOf = (id: string) => packsOf(saved, locale).get(id);
   const refused = (
     problem: Parameters<typeof problemMessage>[0],
@@ -1072,7 +1072,11 @@ export function ProductEditor({
                     }
                     onChange={(rate) => field.handleChange(rate ?? undefined)}
                     unnamed={!text?.name.trim()}
-                    value={field.state.value ?? startingRate(categoryId)}
+                    value={
+                      field.state.value ??
+                      startingRate(categoryId) ??
+                      DEFAULT_TAX_RATE
+                    }
                     vatExempt={vatExempt}
                   />
                 );

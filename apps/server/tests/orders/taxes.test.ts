@@ -426,6 +426,7 @@ describe.concurrent("VAT of an order", () => {
   test("an order collected overseas is refused, in the cart and at checkout", async () => {
     const shop = await openPickup();
     const dish = await sell(1000, 1000);
+    const collected = await pickupAt(shop.customer, shop.near);
     const { error: moved } = await edit(shop.near.id, {
       address: {
         line1: "1 rue de Paris",
@@ -438,7 +439,7 @@ describe.concurrent("VAT of an order", () => {
     const item = { variantId: dish.id, quantity: 1 };
     const refused = await shop.customer.order({
       items: [item],
-      delivery: await pickupAt(shop.customer, shop.near),
+      delivery: collected,
     });
     expect(refused.error).toMatchObject({
       status: 422,
@@ -452,7 +453,7 @@ describe.concurrent("VAT of an order", () => {
   });
 
   test("a store that sells the stock of a location overseas ships nothing, and still sells what is collected in France", async () => {
-    const shop = await openPickup();
+    const shop = await openPickup(["near", "far"]);
     const mill = await sell(2000, 1000);
     const items = [{ variantId: mill.id, quantity: 1 }];
     const address = {
@@ -481,6 +482,8 @@ describe.concurrent("VAT of an order", () => {
     expect(added).toMatchObject({
       blockedBy: null,
       pickup: { id: shop.near.id },
+      pickupLocations: [{ id: shop.near.id }],
+      shipping: null,
       taxScheme: "DOMESTIC",
     });
     const { data: home } = await shop.customer.cart.get({
