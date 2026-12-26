@@ -7,6 +7,7 @@ import { Link, useRouter } from "@teyik0/furin/link";
 import { FingerprintIcon, MailIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { useAgentLink, useAgentRequest } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
 import { finishSignIn } from "../../../../lib/sign-in";
 import { YEAR_MS } from "../constants";
@@ -27,6 +28,8 @@ export function OtherMethods({
   lastMethod?: string;
 }) {
   const router = useRouter();
+  const request = useAgentRequest();
+  const agentLink = useAgentLink();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   return (
@@ -36,7 +39,7 @@ export function OtherMethods({
           const { error: failure } = await authClient.signIn.social({
             provider: "google",
             callbackURL: `${window.location.origin}${invitation ?? `/signin/continue${window.location.search}`}`,
-            errorCallbackURL: `${window.location.origin}${invitation ?? "/signin"}`,
+            errorCallbackURL: `${window.location.origin}${invitation ?? `/signin${request}`}`,
           });
           return failure
             ? failure.message || "Google sign-in failed. Try again."
@@ -67,10 +70,11 @@ export function OtherMethods({
         className="relative"
         nativeButton={false}
         render={
-          <Link
-            search={invitation ? { returnTo: invitation } : {}}
-            to="/signin/email"
-          />
+          invitation ? (
+            <Link search={{ returnTo: invitation }} to="/signin/email" />
+          ) : (
+            <Link to={agentLink("/signin/email")} />
+          )
         }
         variant="outline"
       >
@@ -85,6 +89,18 @@ export function OtherMethods({
   );
 }
 
+const callbackOf = (invitation: string | undefined, request: string) => {
+  if (invitation) {
+    return `${window.location.origin}${invitation}`;
+  }
+  return request
+    ? `${window.location.origin}/signin/continue${request}`
+    : undefined;
+};
+
+const FORGOT_PASSWORD =
+  "text-muted-foreground hover:text-foreground ml-auto text-sm underline-offset-4 hover:underline";
+
 export function SignIn({
   defaultEmail,
   invitation,
@@ -93,6 +109,8 @@ export function SignIn({
   invitation?: string;
 }) {
   const router = useRouter();
+  const request = useAgentRequest();
+  const agentLink = useAgentLink();
   return (
     <SignInForm
       action={async ({ email, password, rememberMe }) => {
@@ -100,7 +118,7 @@ export function SignIn({
           email,
           password,
           rememberMe,
-          callbackURL: invitation && `${window.location.origin}${invitation}`,
+          callbackURL: callbackOf(invitation, request),
         });
         if (error) {
           return error.message ?? "Sign in failed. Try again.";
@@ -116,13 +134,19 @@ export function SignIn({
       }}
       defaultEmail={defaultEmail}
       forgotPassword={
-        <Link
-          className="text-muted-foreground hover:text-foreground ml-auto text-sm underline-offset-4 hover:underline"
-          search={invitation ? { returnTo: invitation } : {}}
-          to="/forgot-password"
-        >
-          Forgot your password?
-        </Link>
+        invitation ? (
+          <Link
+            className={FORGOT_PASSWORD}
+            search={{ returnTo: invitation }}
+            to="/forgot-password"
+          >
+            Forgot your password?
+          </Link>
+        ) : (
+          <Link className={FORGOT_PASSWORD} to={agentLink("/forgot-password")}>
+            Forgot your password?
+          </Link>
+        )
       }
     />
   );

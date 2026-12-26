@@ -116,6 +116,10 @@ export const shippingPerOrder = (scope: ParcelScope) => {
       PREPARED: reached("PREPARED"),
       SHIPPED: reached("SHIPPED"),
       DELIVERED: reached("DELIVERED"),
+      givenAt:
+        sql<Date | null>`max(${fulfillmentTable.createdAt}) filter (where ${fulfillmentTable.status} = 'PENDING')`.as(
+          "givenAt",
+        ),
     })
     .from(fulfillmentTable)
     .where(active(scope))

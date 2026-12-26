@@ -4,6 +4,7 @@ import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 
 import { AuthHeading } from "../../../../components/auth-heading";
+import { agentRequest, useAgentLink } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
 import { finishSignIn, invitationToReturnTo } from "../../../../lib/sign-in";
 
@@ -17,6 +18,7 @@ export const route = defineRoute("/(login)/signin/email/")
 
 function EmailSignIn() {
   const { navigate } = useRouter();
+  const agentLink = useAgentLink();
   return (
     <>
       <AuthHeading title="Sign in with email">
@@ -25,6 +27,7 @@ function EmailSignIn() {
       <EmailSignInForm
         send={async ({ email, method }) => {
           const invitation = invitationToReturnTo();
+          const page = agentRequest();
           const { error } =
             method === "code"
               ? await authClient.emailOtp.sendVerificationOtp({
@@ -33,8 +36,8 @@ function EmailSignIn() {
                 })
               : await authClient.signIn.magicLink({
                   email,
-                  callbackURL: `${window.location.origin}${invitation ?? "/signin/continue"}`,
-                  errorCallbackURL: `${window.location.origin}${invitation ?? "/signin"}`,
+                  callbackURL: `${window.location.origin}${invitation ?? `/signin/continue${page}`}`,
+                  errorCallbackURL: `${window.location.origin}${invitation ?? `/signin${page}`}`,
                 });
           return error
             ? error.message || "Sending failed. Try again."
@@ -53,7 +56,7 @@ function EmailSignIn() {
       />
       <Link
         className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-        to="/signin"
+        to={agentLink("/signin")}
       >
         Back to Sign In
       </Link>

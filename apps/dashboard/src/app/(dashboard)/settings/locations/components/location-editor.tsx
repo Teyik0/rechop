@@ -529,6 +529,27 @@ export function LocationEditor({
               );
             }}
           </form.Subscribe>
+          <Card>
+            <CardHeader>
+              <CardTitle>New Orders</CardTitle>
+              <CardDescription>
+                Tell the people who prepare orders here as soon as one is paid.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form.AppField name="alertEmail">
+                {(field) => (
+                  <field.TextField
+                    autoComplete="off"
+                    description="One email per order to prepare here, with its items and its pickup time. Leave it empty for no email. To hear new orders ring, keep Orders open on the To Prepare tab and turn its sound on."
+                    label={titled("Send new orders to", "alertEmail")}
+                    placeholder="kitchen@your-shop.com"
+                    type="email"
+                  />
+                )}
+              </form.AppField>
+            </CardContent>
+          </Card>
         </div>
 
         <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">

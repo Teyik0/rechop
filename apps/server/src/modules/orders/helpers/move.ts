@@ -168,6 +168,10 @@ export async function moveParcel(
     return new LocationLacksStock(missing);
   }
 
+  const [{ alertedAt } = { alertedAt: null }] = await tx
+    .select({ alertedAt: fulfillmentTable.alertedAt })
+    .from(fulfillmentTable)
+    .where(eq(fulfillmentTable.id, fulfillmentId));
   const joined = order.fulfillments.find(
     (one) => one.status === "PENDING" && one.location.id === locationId,
   );
@@ -183,14 +187,20 @@ export async function moveParcel(
         joined ? [fulfillmentId, joined.id] : [fulfillmentId],
       ),
     );
-  await tx
-    .insert(fulfillmentTable)
-    .values([
-      target,
-      ...(staying.length
-        ? [{ ...left, status: parcel.status, preparedAt: parcel.preparedAt }]
-        : []),
-    ]);
+  await tx.insert(fulfillmentTable).values([
+    target,
+    ...(staying.length
+      ? [
+          {
+            ...left,
+            status: parcel.status,
+            preparedAt: parcel.preparedAt,
+            createdAt: parcel.createdAt,
+            alertedAt,
+          },
+        ]
+      : []),
+  ]);
   await tx.insert(orderItemInventoryTable).values([
     ...staying.map(({ packId, ...row }) => ({
       ...row,

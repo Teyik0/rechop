@@ -6,6 +6,7 @@ import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 
 import { AuthHeading } from "../../../components/auth-heading";
+import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { signInFailure } from "../../../lib/sign-in";
 import { WELCOME_PATH } from "./constants";
@@ -35,14 +36,16 @@ export const route = defineRoute("/(login)/signup/")
 
 function SignUp() {
   const { navigate } = useRouter();
+  const agentLink = useAgentLink();
   return (
     <>
       <GoogleSignInForm
         action={async () => {
+          const page = agentRequest();
           const { error } = await authClient.signIn.social({
             provider: "google",
-            callbackURL: `${window.location.origin}${WELCOME_PATH}`,
-            errorCallbackURL: `${window.location.origin}/signup`,
+            callbackURL: `${window.location.origin}${WELCOME_PATH}${page}`,
+            errorCallbackURL: `${window.location.origin}/signup${page}`,
           });
           return error
             ? error.message || "Google sign-in failed. Try again."
@@ -52,16 +55,22 @@ function SignUp() {
       <FieldSeparator>Or</FieldSeparator>
       <SignUpForm
         action={async ({ email, name, password }) => {
+          const page = agentRequest();
           const { error } = await authClient.signUp.email({
             email,
             name,
             password,
-            callbackURL: `${window.location.origin}${WELCOME_PATH}`,
+            callbackURL: `${window.location.origin}${WELCOME_PATH}${page}`,
           });
           if (error) {
             return error.message ?? "Couldn’t create the account. Try again.";
           }
-          await navigate({ to: "/signup/verification", search: { email } });
+          await navigate(
+            `/signup/verification?${new URLSearchParams([
+              ["email", email],
+              ...new URLSearchParams(page),
+            ])}`,
+          );
         }}
         submitLabel="Create Account"
       />
@@ -69,7 +78,7 @@ function SignUp() {
         Already have an account?{" "}
         <Link
           className="hover:text-foreground underline underline-offset-4"
-          to="/signin"
+          to={agentLink("/signin")}
         >
           Sign in
         </Link>

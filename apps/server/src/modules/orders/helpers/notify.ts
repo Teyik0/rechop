@@ -1,3 +1,4 @@
+import { languageOf } from "@rechop/emails/src/_components/brand";
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
@@ -6,6 +7,8 @@ import { log } from "evlog";
 
 import {
   fulfillmentTable,
+  localeTable,
+  locationTable,
   orderTable,
   storeTable,
   withdrawalTable,
@@ -15,9 +18,10 @@ import { currentSeller, sellerOf } from "../../legal/helpers/seller";
 import { readText } from "../../legal/helpers/texts";
 import { readHours } from "../../locations/helpers/pickup";
 import type * as OrderModel from "../model";
-import type { Sender } from "./order-emails";
+import type { Alert, Sender } from "./order-emails";
 import {
   sendConfirmed,
+  sendNewOrder,
   sendReady,
   sendShipped,
   sendWithdrawn,
@@ -25,6 +29,7 @@ import {
 import { withdrawalOf } from "./pages";
 import { find, now } from "./queries";
 import {
+  alertDue,
   confirmationDue,
   confirmationUnsent,
   parcelDue,
@@ -147,6 +152,80 @@ export async function notifyParcel(
     return true;
   } catch (error) {
     log.error({ message: "Order email not sent", id, fulfillmentId, error });
+    return false;
+  }
+}
+
+async function readAlert(
+  tx: Tx,
+  id: string,
+  due: SQL | undefined,
+): Promise<Alert | undefined> {
+  const [found] = await tx
+    .select({
+      email: locationTable.alertEmail,
+      name: locationTable.name,
+      store: storeTable.name,
+    })
+    .from(fulfillmentTable)
+    .innerJoin(orderTable, eq(orderTable.id, fulfillmentTable.orderId))
+    .innerJoin(storeTable, eq(storeTable.id, orderTable.storeId))
+    .innerJoin(locationTable, eq(locationTable.id, fulfillmentTable.locationId))
+    .where(due);
+  if (!found?.email) {
+    return;
+  }
+  const { email, name, store } = found;
+  const order = await find({ id }, tx);
+  const [main] = await tx
+    .select({ code: localeTable.code })
+    .from(localeTable)
+    .where(eq(localeTable.isDefault, true));
+  return (
+    order && {
+      language: languageOf(main?.code),
+      order,
+      place: { email, name },
+      store,
+    }
+  );
+}
+
+export async function alertPlace(
+  organizationId: string,
+  { id, fulfillmentId }: OrderModel.fulfillmentParams,
+  unsent = alertDue,
+) {
+  const own = eq(fulfillmentTable.id, fulfillmentId);
+  try {
+    const alert = await withTenant(
+      organizationId,
+      (tx) => readAlert(tx, id, and(own, unsent)),
+      SNAPSHOT,
+    );
+    if (!alert) {
+      return true;
+    }
+    if (!(await sendNewOrder(alert, fulfillmentId))) {
+      return false;
+    }
+    await withTenant(organizationId, (tx) =>
+      tx
+        .update(fulfillmentTable)
+        .set({
+          alertedAt: now,
+          updatedAt: sql`${fulfillmentTable.updatedAt}`,
+        })
+        .where(and(own, isNull(fulfillmentTable.alertedAt))),
+    );
+    return true;
+  } catch (error) {
+    log.error({
+      message: "New order email not sent",
+      id,
+      fulfillmentId,
+      error,
+    });
     return false;
   }
 }

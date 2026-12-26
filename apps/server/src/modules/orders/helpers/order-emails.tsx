@@ -1,8 +1,9 @@
-import type { Brand } from "@rechop/emails/src/_components/brand";
+import type { Brand, Language } from "@rechop/emails/src/_components/brand";
 import {
   languageOf,
   storeBrandName,
 } from "@rechop/emails/src/_components/brand";
+import NewOrder, { newOrderSubject } from "@rechop/emails/src/new-order";
 import OrderConfirmed, {
   confirmedSubject,
 } from "@rechop/emails/src/order-confirmed";
@@ -226,4 +227,70 @@ export async function sendReady(
       react: <OrderReady {...ready} />,
     },
   );
+}
+
+export interface Alert {
+  language: Language;
+  order: OrderModel.orderResult;
+  place: { email: string; name: string };
+  store: string;
+}
+
+const withContents =
+  (lines: OrderModel.orderResult["items"]) =>
+  ({ orderItemId, quantity, ...item }: OrderModel.parcelItem) => {
+    const line = lines.find(({ id }) => id === orderItemId);
+    return {
+      ...item,
+      id: orderItemId,
+      quantity,
+      contents:
+        line && quantity !== null
+          ? line.children.map((child) => ({
+              ...child,
+              quantity: (child.quantity * quantity) / line.quantity,
+            }))
+          : [],
+    };
+  };
+
+export async function sendNewOrder(
+  { language, order, place, store }: Alert,
+  fulfillmentId: string,
+) {
+  const {
+    customer,
+    delivery,
+    fulfillments,
+    id,
+    items,
+    number,
+    paidAt,
+    pickupAt,
+  } = order;
+  const parcel = fulfillments.find((one) => one.id === fulfillmentId);
+  if (!parcel) {
+    return false;
+  }
+  const brand = { language, name: storeBrandName(store) };
+  const alert = {
+    brand,
+    buyer: customer.name,
+    items: parcel.items.map(withContents(items)),
+    link: new URL(`/orders/${id}`, env.DASHBOARD_URL).href,
+    moved: fulfillments.some(
+      ({ createdAt }) => paidAt !== null && createdAt > paidAt,
+    ),
+    order: number,
+    partial: fulfillments.length > 1,
+    pickup:
+      delivery.method === "PICKUP" && pickupAt
+        ? { at: pickupAt, timeZone: delivery.timeZone }
+        : null,
+    place: place.name,
+  };
+  return await send(place.email, brand, `order-new/${fulfillmentId}`, {
+    subject: newOrderSubject(alert),
+    react: <NewOrder {...alert} />,
+  });
 }

@@ -1066,6 +1066,8 @@ export const locationTable = pgTable(
     address: jsonb().$type<LocationModel.address>(),
     hours: jsonb().$type<LocationModel.hours>(),
     pickup: jsonb().$type<LocationModel.pickup>(),
+    alertEmail: text(),
+    alertsFrom: timestamp({ precision: 3, withTimezone: true }),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1092,6 +1094,10 @@ export const locationTable = pgTable(
     check(
       "Location_pickup_check",
       sql`${table.pickup} is null or (${table.address} is not null and ${table.hours} is not null and ${table.pickup} ? 'readyMinutes')`,
+    ),
+    check(
+      "Location_alert_check",
+      sql`${table.alertEmail} is null or ${table.alertsFrom} is not null`,
     ),
     tenantRows(table),
   ],
@@ -1652,6 +1658,7 @@ export const fulfillmentTable = pgTable(
     preparedAt: timestamp({ precision: 3, withTimezone: true }),
     shippedAt: timestamp({ precision: 3, withTimezone: true }),
     emailedAt: timestamp({ precision: 3, withTimezone: true }),
+    alertedAt: timestamp({ precision: 3, withTimezone: true }),
     deliveredAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1685,6 +1692,9 @@ export const fulfillmentTable = pgTable(
     index("Fulfillment_ready_unsent_idx")
       .on(table.preparedAt)
       .where(sql`${table.status} = 'PREPARED' and ${table.emailedAt} is null`),
+    index("Fulfillment_unalerted_idx")
+      .on(table.organizationId, table.locationId)
+      .where(sql`${table.status} = 'PENDING' and ${table.alertedAt} is null`),
     index("Fulfillment_organizationId_locationId_status_orderId_idx").on(
       table.organizationId,
       table.locationId,
