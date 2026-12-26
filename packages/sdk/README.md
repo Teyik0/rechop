@@ -58,6 +58,7 @@ checkout.subscribe(() => render(checkout.get()));
 
 checkout.ship("FR"); // or checkout.collect() and checkout.pickTime(time)
 checkout.accept(true);
+await checkout.price();
 await checkout.order({ email, name, address: { line1, postalCode, city } });
 ```
 
@@ -66,10 +67,11 @@ await checkout.order({ email, name, address: { line1, postalCode, city } });
 On the thanks page, settle the order and empty the cart once it is paid:
 
 ```ts
-const { data } = await rechop.settle({
-  sessionId: new URL(location.href).searchParams.get("session_id"),
-});
-if (data) rechop.cart.close(data);
+const sessionId = new URL(location.href).searchParams.get("session_id");
+if (sessionId) {
+  const { data } = await rechop.settle({ sessionId });
+  if (data) rechop.cart.close(data);
+}
 ```
 
 ## React

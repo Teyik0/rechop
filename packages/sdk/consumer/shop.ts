@@ -18,10 +18,22 @@ const byId = <Element extends HTMLElement>(id: string) => {
   return found as Element;
 };
 
-const euros = (cents: number) =>
-  new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(
+const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat(locale, { style: "currency", currency }).format(
     cents / 100,
   );
+
+let shownTerms: string | null = null;
+const showTerms = async (termsId: string | null) => {
+  if (termsId === shownTerms) {
+    return;
+  }
+  shownTerms = termsId;
+  const { data, error } = await rechop.legal({ locale });
+  byId("terms").textContent = error
+    ? messageOf(error, locale)
+    : (data.terms?.text ?? "");
+};
 
 const showThanks = async (returned: string) => {
   const { data, error } = await rechop.settle({ sessionId: returned });
@@ -48,8 +60,14 @@ const showProducts = async () => {
     button.type = "button";
     button.textContent = `Ajouter ${product.name}`;
     button.addEventListener("click", async () => {
-      const { data } = await rechop.products.get(product.id, { locale });
-      const variant = data?.variants.find(
+      const { data, error: unread } = await rechop.products.get(product.id, {
+        locale,
+      });
+      if (unread) {
+        byId("added").textContent = messageOf(unread, locale);
+        return;
+      }
+      const variant = data.variants.find(
         ({ stockState }) => stockState !== "out",
       );
       byId("added").textContent = variant
@@ -65,10 +83,13 @@ const render = (state: CheckoutState) => {
   byId("lines").textContent = lines
     .map(
       ({ productName, quantity, totalPrice }) =>
-        `${productName} × ${quantity} ${euros(totalPrice)}`,
+        `${productName} × ${quantity} ${money(totalPrice, state.quote?.currency ?? "EUR")}`,
     )
     .join("\n");
-  byId("total").textContent = state.quote ? euros(state.quote.totalAmount) : "";
+  byId("total").textContent = state.quote
+    ? money(state.quote.totalAmount, state.quote.currency)
+    : "";
+  showTerms(state.termsId);
   byId("alert").textContent =
     state.refusal?.message ?? state.failed?.message ?? "";
   byId<HTMLInputElement>("home").checked = state.method === "HOME";

@@ -206,10 +206,15 @@ export const messageOf = (
   locale: string,
   overrides?: Partial<Messages>,
 ): string => {
-  const code = problem?.code as Code | undefined;
   const messages = MESSAGES[languageOf(locale)];
+  const code =
+    problem?.code !== undefined && Object.hasOwn(messages, problem.code)
+      ? (problem.code as Code)
+      : undefined;
   return (
-    (code && (overrides?.[code] ?? messages[code])) ||
+    (code &&
+      ((overrides && Object.hasOwn(overrides, code) && overrides[code]) ||
+        messages[code])) ||
     problem?.detail ||
     overrides?.UNEXPECTED_ANSWER ||
     messages.UNEXPECTED_ANSWER

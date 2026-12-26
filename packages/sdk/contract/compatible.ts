@@ -38,6 +38,7 @@ const checks = kept.flatMap((route) => [
   `export const ${route}_body: Now["${route}"]["body"] = take<Was["${route}"]["body"]>();`,
   `export const ${route}_query: Now["${route}"]["query"] = take<Was["${route}"]["query"]>();`,
   `export const ${route}_refused: never = take<Changed<Was["${route}"]["refused"], Now["${route}"]["refused"]>>();`,
+  `export const ${route}_codes: never = take<Exclude<Codes<Was["${route}"]["refused"]>, Codes<Now["${route}"]["refused"]>>>();`,
 ]);
 const HEADER = [
   'import type { Contract as Was } from "./was";',
@@ -73,6 +74,45 @@ for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
   );
 }
 
+const isObject = (type: ts.Type) =>
+  Boolean(type.flags & ts.TypeFlags.Object) &&
+  !checker.isArrayType(type) &&
+  !checker.isTupleType(type) &&
+  type.getSymbol()?.getName() !== "Date";
+
+const literalOf = (type: ts.Type) => {
+  if (type.isStringLiteral()) {
+    return type.value;
+  }
+  return type.isNumberLiteral() ? String(type.value) : undefined;
+};
+
+const branchKeyOf = (members: readonly ts.Type[]) => {
+  const objects = members.filter(isObject);
+  const [first] = objects;
+  if (!first || objects.length < 2) {
+    return;
+  }
+  return checker
+    .getPropertiesOfType(first)
+    .map(({ name }) => name)
+    .find((name) =>
+      objects.every((member) => {
+        const property = member.getProperty(name);
+        return (
+          property !== undefined &&
+          literalOf(checker.getTypeOfSymbol(property)) !== undefined
+        );
+      }),
+    );
+};
+
+const labelOf = (member: ts.Type, key: string | undefined, prefix: string) => {
+  const property = key === undefined ? undefined : member.getProperty(key);
+  const value = property && literalOf(checker.getTypeOfSymbol(property));
+  return value === undefined ? prefix : `${prefix}<${key}=${value}>`;
+};
+
 const keysOf = (
   type: ts.Type,
   prefix: string,
@@ -83,6 +123,7 @@ const keysOf = (
     return into;
   }
   const members = type.isUnion() ? type.types : [type];
+  const key = branchKeyOf(members);
   for (const member of members) {
     if (checker.isArrayType(member) || checker.isTupleType(member)) {
       for (const item of checker.getTypeArguments(member as ts.TypeReference)) {
@@ -90,12 +131,10 @@ const keysOf = (
       }
       continue;
     }
-    if (
-      member.flags & ts.TypeFlags.Object &&
-      member.getSymbol()?.getName() !== "Date"
-    ) {
+    if (isObject(member)) {
+      const branch = labelOf(member, key, prefix);
       for (const property of checker.getPropertiesOfType(member)) {
-        const path = `${prefix}.${property.name}`;
+        const path = `${branch}.${property.name}`;
         into.add(path);
         keysOf(checker.getTypeOfSymbol(property), path, into, depth + 1);
       }

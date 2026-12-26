@@ -25,7 +25,7 @@ export const refusals = async (): Promise<Date | string | undefined> => {
     return error.termsId;
   }
   // @ts-expect-error a code the API never sends
-  if (error.code === "PICKUP_TIME_GON") {
+  if (error.status === 409 && error.code === "PICKUP_TIME_GON") {
     return;
   }
   return messageOf(error, "fr");

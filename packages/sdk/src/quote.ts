@@ -63,13 +63,21 @@ export const watchQuote = (
   const state = observable<QuoteState>(INITIAL_QUOTE);
   let delivery: Delivery = options.delivery ?? {};
   let latest = 0;
+  let dropped = false;
 
   const price = async () => {
     latest += 1;
     const call = latest;
     const cart = rechop.cart.get();
     if (!cart.items.length) {
-      state.set({ cart, quote: undefined, failed: undefined, pending: false });
+      state.set({
+        cart,
+        quote: undefined,
+        failed: undefined,
+        pending: false,
+        removed: dropped,
+      });
+      dropped = false;
       return;
     }
     state.set({ cart, pending: true });
@@ -77,7 +85,12 @@ export const watchQuote = (
       ...delivery,
       locale: options.locale,
     });
+    dropped ||= removed;
     if (call !== latest) {
+      if (dropped && !state.get().pending) {
+        state.set({ removed: true });
+        dropped = false;
+      }
       return data ?? undefined;
     }
     state.set({
@@ -87,8 +100,9 @@ export const watchQuote = (
         ? refusalOf(error, options.locale, options.messages)
         : undefined,
       pending: false,
-      removed,
+      removed: dropped,
     });
+    dropped = false;
     return data ?? undefined;
   };
 

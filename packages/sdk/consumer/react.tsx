@@ -14,10 +14,29 @@ export interface ShopProps {
   termsId: string | null;
 }
 
-const euros = (cents: number) =>
-  new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(
+const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat(locale, { style: "currency", currency }).format(
     cents / 100,
   );
+
+function Terms({ rechop, termsId }: Pick<ShopProps, "rechop" | "termsId">) {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const read = async () => {
+      const { data, error } = await rechop.legal({ locale });
+      setText(error ? messageOf(error, locale) : (data.terms?.text ?? ""));
+    };
+    if (termsId) {
+      read();
+    }
+  }, [rechop, termsId]);
+  return (
+    <details>
+      <summary>Lire les conditions générales de vente</summary>
+      <pre id="terms">{text}</pre>
+    </details>
+  );
+}
 
 function Thanks({
   rechop,
@@ -73,14 +92,16 @@ function Checkout({
         {checkout.quote?.lines
           .map(
             ({ productName, quantity, totalPrice }) =>
-              `${productName} × ${quantity} ${euros(totalPrice)}`,
+              `${productName} × ${quantity} ${money(totalPrice, checkout.quote?.currency ?? "EUR")}`,
           )
           .join("\n")}
       </pre>
       <p>
         Total{" "}
         <span id="total">
-          {checkout.quote ? euros(checkout.quote.totalAmount) : ""}
+          {checkout.quote
+            ? money(checkout.quote.totalAmount, checkout.quote.currency)
+            : ""}
         </span>
       </p>
       <label>
@@ -145,6 +166,7 @@ function Checkout({
         />{" "}
         J’accepte les conditions générales de vente
       </label>
+      <Terms rechop={rechop} termsId={checkout.termsId} />
       <p id="alert" role="alert">
         {checkout.refusal?.message ?? checkout.failed?.message}
       </p>
@@ -178,8 +200,12 @@ export function Shop({
     return <Thanks rechop={rechop} sessionId={sessionId} />;
   }
   const add = async (id: string) => {
-    const { data } = await rechop.products.get(id, { locale });
-    const variant = data?.variants.find(
+    const { data, error } = await rechop.products.get(id, { locale });
+    if (error) {
+      setAdded(messageOf(error, locale));
+      return;
+    }
+    const variant = data.variants.find(
       ({ stockState }) => stockState !== "out",
     );
     setAdded(

@@ -1,19 +1,23 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { api } from "@rechop/server/api";
 import { originOf } from "@rechop/server/lib/hosts/origins";
+import { productsRouter } from "@rechop/server/modules/products";
 import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
 import { eq } from "drizzle-orm";
 
 import {
   createCheckout,
   createRechop,
+  watchQuote,
 } from "../../../../packages/sdk/src/index";
 import { orderTable, priceTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { DOUBTFUL_STREET } from "../utils/address-validation";
 import { guestEmail } from "../utils/guests";
 import {
+  createSessionCookie,
   expectDefined,
   expectNoDrift,
   LOCALE,
@@ -230,6 +234,31 @@ describe("The SDK's order flow against the API", () => {
       expect((await ordersOf()).map(({ status }) => status).toSorted()).toEqual(
         ["PAID", "PENDING"],
       );
+    },
+  );
+
+  test.serial(
+    "a line no longer sold leaves the cart, and the watch says so",
+    async () => {
+      const { rechop, variant } = await buyAt();
+      const { products } = treaty(productsRouter, {
+        headers: { cookie: await createSessionCookie(testDb) },
+      });
+      const { data: product } = await products({ id: variant.productId }).get({
+        query: { locale: LOCALE },
+      });
+      expectDefined(product);
+      const { error } = await products({ id: variant.productId }).patch(
+        { status: "ARCHIVED" },
+        { headers: { "x-version": product.version } },
+      );
+      expect(error).toBeNull();
+      const watch = watchQuote(rechop, { locale: LOCALE });
+      const stop = watch.start();
+      await watch.price();
+      stop();
+      expect(rechop.cart.get().items).toEqual([]);
+      expect(watch.get()).toMatchObject({ removed: true, pending: false });
     },
   );
 

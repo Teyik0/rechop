@@ -236,13 +236,14 @@ export const createCart = (client: Client): Cart => {
       return { ...answer, removed: false };
     }
     const unsold = unsoldOf(asked, answer.data);
-    if (unsold.size) {
+    const removed =
+      unsold.size > 0 &&
+      get() === asked &&
       write((saved) => ({
         ...saved,
         items: saved.items.filter(({ variantId }) => !unsold.has(variantId)),
       }));
-    }
-    return { ...answer, removed: unsold.size > 0 };
+    return { ...answer, removed };
   };
 
   return {
