@@ -3,7 +3,12 @@ import type { FormEvent, ReactNode } from "react";
 import { useId } from "react";
 
 import { PickupPlaces } from "../../components/pickup-places";
-import { blockedText, LineList, Totals } from "../../components/summary";
+import {
+  blockedText,
+  LineList,
+  RemoveCode,
+  Totals,
+} from "../../components/summary";
 import type { Typed } from "../../lib/checkout";
 import { useCheckout } from "../../lib/checkout";
 import { countryName } from "../../lib/format";
@@ -57,6 +62,7 @@ function Checkout() {
         <p role={problem ? "alert" : undefined}>
           {problem ? refusalOf(texts, problem) : texts.cartEmpty}
         </p>
+        <RemoveCode />
         <Link className="button" params={{ locale: prefix }} to="/{-$locale}">
           {texts.keepShopping}
         </Link>

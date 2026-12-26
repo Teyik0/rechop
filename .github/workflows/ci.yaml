@@ -219,6 +219,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: dummy
       RESEND_API_KEY: re_dummy
       STRIPE_CONNECT_WEBHOOK_SECRET: whsec_dummy
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
       UPLOADTHING_TOKEN: dummy
       SHOP: ${{ github.workspace }}/../shop
     steps:
@@ -264,8 +265,6 @@ jobs:
 
       - name: Start the API
         working-directory: apps/server
-        env:
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
         run: |
           nohup bun run --bun src/index.ts > "$RUNNER_TEMP/api.log" 2>&1 &
           timeout 60 sh -c 'until curl -sf http://localhost:3001/openapi/public > /dev/null; do sleep 1; done'
@@ -274,6 +273,7 @@ jobs:
         run: |
           mkdir "$SHOP"
           git archive HEAD:examples/storefront | tar -x -C "$SHOP"
+          grep -q '^VITE_RECHOP_STORE_ID=.' "$SHOP/.env" || { echo "::error::The template ships no store id in .env"; exit 1; }
           store=$(docker exec postgres psql -U postgres -Atc "select id from \"Store\" where handle = 'spice-world'")
           printf 'VITE_RECHOP_STORE_ID=%s\nVITE_RECHOP_API_URL=http://localhost:3001\n' "$store" > "$SHOP/.env.local"
 

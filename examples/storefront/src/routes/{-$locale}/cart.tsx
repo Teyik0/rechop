@@ -1,11 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { blockedText, LineList, Totals } from "../../components/summary";
+import { usePrice } from "../../components/price";
+import {
+  blockedText,
+  codeProblem,
+  LineList,
+  RemoveCode,
+  Totals,
+} from "../../components/summary";
 import { setCode } from "../../lib/cart";
 import { useQuote } from "../../lib/quote";
 import { useShop } from "../../lib/shop";
 import { refusalOf, textsOf } from "../../lib/texts";
+
+const CODE = /^[A-Z0-9_-]{3,32}$/u;
 
 export const Route = createFileRoute("/{-$locale}/cart")({
   head: ({ match }) => ({
@@ -35,9 +44,12 @@ function CartPage() {
         </div>
       ) : null}
       {problem ? (
-        <p className="text-danger" role="alert">
-          {refusalOf(texts, problem)}
-        </p>
+        <div className="grid gap-2">
+          <p className="text-danger" role="alert">
+            {refusalOf(texts, problem)}
+          </p>
+          <RemoveCode />
+        </div>
       ) : null}
       {quote ? (
         <div className="grid items-start gap-10 md:grid-cols-[minmax(0,1fr)_340px]">
@@ -84,8 +96,10 @@ function DiscountCode({
   quote: NonNullable<ReturnType<typeof useQuote>["quote"]>;
 }) {
   const { texts } = useShop();
+  const price = usePrice();
   const [typed, setTyped] = useState(current ?? "");
-  const problem = quote.discount?.problem;
+  const [invalid, setInvalid] = useState(false);
+  const problem = codeProblem(texts, quote, price);
   if (current) {
     return (
       <div className="grid gap-1 text-sm">
@@ -101,7 +115,7 @@ function DiscountCode({
         </p>
         {problem ? (
           <p className="text-danger" role="alert">
-            {refusalOf(texts, { code: problem, title: "" })}
+            {problem}
           </p>
         ) : null}
       </div>
@@ -112,7 +126,11 @@ function DiscountCode({
       className="grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        setCode(typed.trim().toUpperCase() || undefined);
+        const code = typed.trim().toUpperCase();
+        setInvalid(Boolean(code) && !CODE.test(code));
+        if (!code || CODE.test(code)) {
+          setCode(code || undefined);
+        }
       }}
     >
       <label className="text-sm font-semibold" htmlFor="code">
@@ -120,6 +138,8 @@ function DiscountCode({
       </label>
       <div className="flex gap-2">
         <input
+          aria-describedby={invalid ? "code-invalid" : undefined}
+          aria-invalid={invalid}
           autoComplete="off"
           className="field uppercase"
           id="code"
@@ -130,6 +150,11 @@ function DiscountCode({
           {texts.apply}
         </button>
       </div>
+      {invalid ? (
+        <p className="text-danger text-sm" id="code-invalid" role="alert">
+          {texts.codeInvalid}
+        </p>
+      ) : null}
     </form>
   );
 }

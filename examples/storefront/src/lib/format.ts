@@ -16,7 +16,10 @@ export const formatRate = (hundredths: number, locale: Locale) =>
   }).format(hundredths / 10_000);
 
 export const formatDate = (iso: string, locale: Locale) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(iso));
+  new Intl.DateTimeFormat(locale, {
+    dateStyle: "long",
+    timeZone: "Europe/Paris",
+  }).format(new Date(iso));
 
 export const formatMoment = (iso: string, locale: Locale, timeZone?: string) =>
   new Intl.DateTimeFormat(locale, {

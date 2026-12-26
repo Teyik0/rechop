@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { rememberOrder } from "./cart";
 import type { Delivery } from "./quote";
@@ -26,8 +26,10 @@ const deliveryOf = (
 ): CheckoutBody["delivery"] | undefined => {
   const place = quote.pickup;
   const time = at ?? place?.times[0];
-  if (method === "PICKUP" && place && time) {
-    return { method: "PICKUP", locationId: place.id, at: time };
+  if (method === "PICKUP") {
+    return place && time
+      ? { method: "PICKUP", locationId: place.id, at: time }
+      : undefined;
   }
   return address && { method: "HOME", address };
 };
@@ -53,6 +55,16 @@ export const useCheckout = (shownTermsId: string | null) => {
   const quoted = useQuote(delivery);
   const { cart, price, quote } = quoted;
   const shipTo = country ?? quote?.shipping?.country ?? countries[0];
+
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setLeaving(false);
+      }
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   const collectAt = (locationId: string | undefined) => {
     setMethod("PICKUP");
@@ -86,8 +98,16 @@ export const useCheckout = (shownTermsId: string | null) => {
   const order = async ({ address: typedAddress, email, name }: Typed) => {
     const address = shipTo && { ...typedAddress, country: shipTo };
     const sent = quote && deliveryOf(quote, method, address, at);
-    if (!(quote && termsId && sent)) {
+    if (!accepted) {
+      setRefusal(texts.mustAccept);
+      return;
+    }
+    if (!(quote && termsId)) {
       setRefusal(texts.refusals.STORE_NOT_READY);
+      return;
+    }
+    if (!sent) {
+      setRefusal(method === "PICKUP" ? texts.pickupClosed : texts.noDelivery);
       return;
     }
     const typed = JSON.stringify(address);

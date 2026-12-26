@@ -3,30 +3,27 @@ import { rechop, STORE_ID } from "./rechop";
 
 const KEPT_MS = 60_000;
 
-let kept: { at: number; store: Promise<Store> } | undefined;
+let kept: { at: number; store: Store } | undefined;
 
 const readStore = async () => {
-  try {
-    const { data, error } = await rechop.GET("/stores/{storeId}/profile", {
-      params: { path: { storeId: STORE_ID } },
-    });
-    if (error) {
-      throw new Error(
-        `The store ${STORE_ID} could not be read: ${error.detail ?? error.title}`,
-      );
-    }
-    return data;
-  } catch (failure) {
-    kept = undefined;
-    throw failure;
+  const { data, error } = await rechop.GET("/stores/{storeId}/profile", {
+    params: { path: { storeId: STORE_ID } },
+  });
+  if (error) {
+    throw new Error(
+      `The store ${STORE_ID} could not be read: ${error.detail ?? error.title}`,
+    );
   }
+  return data;
 };
 
-export const storeProfile = () => {
-  if (!kept || Date.now() - kept.at > KEPT_MS) {
-    kept = { at: Date.now(), store: readStore() };
+export const storeProfile = async () => {
+  if (kept && Date.now() - kept.at <= KEPT_MS) {
+    return kept.store;
   }
-  return kept.store;
+  const store = await readStore();
+  kept = { at: Date.now(), store };
+  return store;
 };
 
 export const defaultLocale = (store: Store): Locale =>

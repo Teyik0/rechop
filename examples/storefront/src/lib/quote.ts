@@ -1,13 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useCart } from "./cart";
-import type { Country, Problem, Quote } from "./rechop";
+import { useCart, writeCart } from "./cart";
+import type { Country, Problem, Quote, QuoteBody } from "./rechop";
 import { rechop, STORE_ID } from "./rechop";
 import { useShop } from "./shop";
 
 export type Delivery =
   | { country?: Country; delivery?: "HOME" }
   | { delivery: "PICKUP"; locationId: string };
+
+const dropUnsold = (asked: QuoteBody, quote: Quote) => {
+  const sold = new Set(quote.lines.map(({ variantId }) => variantId));
+  const unsold = new Set(
+    asked.items
+      .map(({ variantId }) => variantId)
+      .filter((variantId) => !sold.has(variantId)),
+  );
+  if (unsold.size) {
+    writeCart((saved) => ({
+      ...saved,
+      items: saved.items.filter(({ variantId }) => !unsold.has(variantId)),
+    }));
+  }
+};
 
 export const useQuote = (delivery: Delivery = {}) => {
   const cart = useCart();
@@ -41,6 +56,9 @@ export const useQuote = (delivery: Delivery = {}) => {
     setPending(false);
     setProblem(error);
     setQuote(data);
+    if (data) {
+      dropUnsold(cart, data);
+    }
     return data;
   }, [asked, cart, locale]);
 

@@ -39,7 +39,7 @@ function Thanks() {
   const { locale, prefix, texts } = useShop();
   const paid = order?.status === "PAID";
   useEffect(() => {
-    if (order && order.status !== "PENDING") {
+    if (order?.status === "PAID") {
       closeOrder(order.orderId);
     }
   }, [order]);

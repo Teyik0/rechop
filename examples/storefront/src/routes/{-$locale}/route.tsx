@@ -17,7 +17,7 @@ export const Route = createFileRoute("/{-$locale}")({
     }
     if (params.locale === defaultLocale(store)) {
       throw redirect({
-        href: location.href.replace(`/${params.locale}`, "") || "/",
+        href: `${location.pathname.replace(`/${params.locale}`, "") || "/"}${location.searchStr}${location.hash ? `#${location.hash}` : ""}`,
         statusCode: 301,
       });
     }

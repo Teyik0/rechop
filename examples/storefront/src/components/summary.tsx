@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { setQuantity } from "../lib/cart";
+import { setCode, setQuantity, useCart } from "../lib/cart";
 import { formatRate } from "../lib/format";
 import type { CartItem, Quote } from "../lib/rechop";
 import { useShop } from "../lib/shop";
@@ -36,6 +36,30 @@ const issueOf = (texts: Texts, line: Line) => {
   }
 };
 
+const outranked = (quote: Quote) =>
+  quote.promotions.some(
+    ({ code, status }) =>
+      code === quote.discount?.code && status === "outranked",
+  );
+
+export const codeProblem = (
+  texts: Texts,
+  quote: Quote,
+  price: (amount: number) => string,
+) => {
+  const { discount } = quote;
+  if (!discount?.problem) {
+    return null;
+  }
+  if (outranked(quote)) {
+    return texts.codeOutranked;
+  }
+  if (discount.missing === null) {
+    return texts.codeNotApplicable;
+  }
+  return texts.codeKept(discount.missing ? price(discount.missing) : null);
+};
+
 export const blockedText = (texts: Texts, quote: Quote) => {
   if (!quote.blockedBy) {
     return null;
@@ -44,8 +68,33 @@ export const blockedText = (texts: Texts, quote: Quote) => {
   if (issue) {
     return issueOf(texts, issue);
   }
-  return texts.refusals[quote.blockedBy] ?? texts.failed;
+  if (!(quote.shipping || quote.pickup)) {
+    return texts.blockedShipping;
+  }
+  if (quote.pickup && !quote.pickup.times.length) {
+    return texts.pickupClosed;
+  }
+  if (quote.discount?.problem && !outranked(quote)) {
+    return quote.discount.missing === null
+      ? texts.blockedRemoveCode
+      : texts.blockedCompleteCode;
+  }
+  return texts.cartBlocked;
 };
+
+export function RemoveCode() {
+  const { texts } = useShop();
+  const { discountCode } = useCart();
+  return discountCode ? (
+    <button
+      className="link w-fit text-sm"
+      onClick={() => setCode(undefined)}
+      type="button"
+    >
+      {texts.removeCode} {discountCode}
+    </button>
+  ) : null;
+}
 
 export function LineList({
   editable = false,
@@ -187,6 +236,11 @@ export function Totals({ quote }: { quote: Quote }) {
         <span>{texts.total}</span>
         <span className="tabular-nums">{price(quote.totalAmount)}</span>
       </p>
+      {!quote.pickup && quote.shipping ? (
+        <p className="text-mute">
+          {texts.deliveryTime(quote.shipping.maxDays)}
+        </p>
+      ) : null}
       <Taxes quote={quote} />
       {almost.map((promotion) => (
         <p className="text-mute" key={promotion.discountId}>
