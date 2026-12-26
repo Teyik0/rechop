@@ -1,7 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, db } from "@rechop/server/lib/db";
 import { hasAdminRole } from "@rechop/server/plugins/auth.plugin";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
@@ -94,7 +94,7 @@ export const invite = ({
         .values({ ...invitation, organizationId, email })
         .onConflictDoUpdate({
           target: [invitationTable.organizationId, invitationTable.email],
-          targetWhere: eq(invitationTable.status, "pending"),
+          targetWhere: sql`${invitationTable.status} = 'pending'`,
           set: invitation,
         });
       log.info({
