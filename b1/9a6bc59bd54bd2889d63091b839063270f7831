@@ -1,0 +1,92 @@
+apps/dashboard/src/app/(dashboard)/products/components/bulk-actions.tsx
+  s_1436c42a645c13::t_31b375c380b1f7 18,21,25,32,68-69,78,82,200,207,211-216
+  s_1436c42a645c13::t_a4f4f45cf06d2c 70-77
+  s_1436c42a645c13::t_394294fd31ea12 198
+  s_1436c42a645c13::t_3dced241b390de 217
+apps/dashboard/src/app/(dashboard)/products/components/vat-card.tsx
+  s_1436c42a645c13::t_31b375c380b1f7 1,3,7,12,26-29,32,35,37,41,44,46,50,64-81,90-103
+apps/dashboard/tests/vat-rates.eval.ts
+  s_1436c42a645c13::t_5647746a1788b9 25,97-100,167
+  s_1436c42a645c13::t_a4f4f45cf06d2c 145-146
+  s_1436c42a645c13::t_bfab579d56d0a1 1-5,7-24,28-36,39-42,44-70,72-77,82-89,91-96,101-106,108-112,114-132,135-136,143-144,147-166,168-169
+  s_1436c42a645c13::t_6498b4d28054e1 6,26-27,37-38,43,71,90,107,113,133-134,137-142
+  s_1436c42a645c13::t_23f79fe207c880 78-81
+  s_1436c42a645c13::t_faeed5aa804724 170-177
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_1436c42a645c13::t_31b375c380b1f7 65,858,1051
+  s_1436c42a645c13::t_8fad1545cf9c89 178,244,674,1039-1049,1052-1063
+  s_1436c42a645c13::t_6498b4d28054e1 135,859,1050
+  s_1436c42a645c13::t_6fb60c6fc55a6a 1064-1073,1249
+apps/server/src/modules/stores/index.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 8,348-349,352-356,391
+apps/server/tests/products/tax-rate.test.ts
+  s_1436c42a645c13::t_394294fd31ea12 4,28,34-37,41,84-121,281-289
+apps/server/src/modules/products/service.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 23,533
+apps/server/drizzle/schema.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 354-357,379-382
+AGENTS.md
+  s_1436c42a645c13::t_394294fd31ea12 38
+apps/server/src/modules/mcp/instructions.ts
+  s_1436c42a645c13::t_e42a5b5919c931 24
+apps/dashboard/src/app/(dashboard)/products/components/vat-rates.ts
+  s_1436c42a645c13::t_5647746a1788b9 6-7,44-51
+  s_1436c42a645c13::t_23f79fe207c880 28,35,39-43,83
+  s_1436c42a645c13::t_a4f4f45cf06d2c 54,74,80-81
+  s_1436c42a645c13::t_6498b4d28054e1 4,25-27,29,38,52
+  s_1436c42a645c13::t_56e3886893a278 66
+  s_1436c42a645c13::t_2d0d61ec0e8737 2-3,30-34,36-37
+  s_1436c42a645c13::t_21a8ae525be7c3 1,5,8-24,53,55-65,67-73,75-79,82,84
+apps/dashboard/src/app/(dashboard)/products/components/pack-draft.ts
+  s_1436c42a645c13::t_31b375c380b1f7 230,252-258
+  s_1436c42a645c13::t_394294fd31ea12 9
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_1436c42a645c13::t_31b375c380b1f7 28,491,644-654,656-660,662-667
+  s_1436c42a645c13::t_5647746a1788b9 89,661
+  s_1436c42a645c13::t_6498b4d28054e1 492,655
+apps/server/drizzle/20261226162959_order_vat/migration.sql
+  s_1436c42a645c13::t_e42a5b5919c931 1-3,8-11
+  s_1436c42a645c13::t_df903096d6429b 4-7,12-24
+apps/server/src/modules/products/model.ts
+  s_1436c42a645c13::t_6498b4d28054e1 186
+  s_1436c42a645c13::t_c39e8bb22f1eb8 177
+apps/server/src/modules/categories/service.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 116,174,201,294-297,304
+apps/server/src/modules/categories/helpers/queries.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 2,4,68-80
+  s_1436c42a645c13::t_8a6ab9ad46a4f4 81
+apps/server/src/modules/categories/model.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 12,77-81,92,157,206
+  s_1436c42a645c13::t_8ec7236fff20a0 174,178-194,196-199,202-205
+  s_1436c42a645c13::t_2f07a0d020048c 207-208
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_1436c42a645c13::t_8fad1545cf9c89 7-8,74,77,84,355,372,377,399,471-483
+apps/dashboard/src/app/(dashboard)/products/components/category-order.tsx
+  s_1436c42a645c13::t_8fad1545cf9c89 22
+apps/dashboard/src/app/(dashboard)/products/[slug]/page.tsx
+  s_1436c42a645c13::t_8fad1545cf9c89 55
+apps/server/load/seed.data.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 543
+apps/server/src/modules/products/index.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 99
+apps/server/drizzle/20261226162959_order_vat/snapshot.json
+  s_1436c42a645c13::t_e42a5b5919c931 1-299
+apps/server/src/modules/categories/index.ts
+  s_1436c42a645c13::t_c39e8bb22f1eb8 29,36,54,78,115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b19a6bc59bd54bd2889d63091b839063270f7831",
+  "prompts": {},
+  "sessions": {
+    "s_1436c42a645c13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b5313f4-8688-4463-aba4-9fa7d4e548d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
