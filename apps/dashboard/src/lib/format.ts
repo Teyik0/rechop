@@ -91,17 +91,17 @@ const time = new Intl.DateTimeFormat("en-GB", {
 export const formatDateTime = (date: Date | string) =>
   `${day.format(new Date(date))}, ${time.format(new Date(date))}`;
 
-const pickup = (timeZone: string) =>
+const pickupDay = (timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
     month: "short",
     timeZone,
     weekday: "short",
   });
+const pickupTime = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone });
 export const formatPickup = (at: Date | string, timeZone: string) =>
-  pickup(timeZone).format(new Date(at));
+  `${pickupDay(timeZone).format(new Date(at))}, ${pickupTime(timeZone).format(new Date(at))}`;
 
 const shopInput = new Intl.DateTimeFormat("sv-SE", {
   dateStyle: "short",

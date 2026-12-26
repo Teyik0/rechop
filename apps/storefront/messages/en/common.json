@@ -23,6 +23,7 @@
   "common_hours_opens_tomorrow": "Closed, opens tomorrow at {time}",
   "common_hours_opens_on": "Closed, opens {date} at {time}",
   "common_pickup": "Pickup",
+  "common_pickup_at": "{day} at {time}",
   "common_pickup_free": "Free",
   "common_pickup_offered": "Free order pickup, ready within {delay}"
 }

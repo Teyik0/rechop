@@ -1,6 +1,8 @@
 import type { hostResult } from "@rechop/server/modules/stores/model";
 import { getLocale } from "@teyik0/furin";
 
+import { m } from "../paraglide/messages";
+
 const perLocale = <T>(create: (locale: string) => T) => {
   const made = new Map<string, T>();
   return () => {
@@ -131,10 +133,18 @@ const formatterAt = (options: Intl.DateTimeFormatOptions) => {
 };
 
 const PICKUP_DAY = { day: "numeric", month: "long", weekday: "long" } as const;
-const PICKUP_TIME = { hour: "2-digit", minute: "2-digit" } as const;
-export const formatPickup = formatterAt({ ...PICKUP_DAY, ...PICKUP_TIME });
+const PICKUP_TIME = {
+  hour: "2-digit",
+  hourCycle: "h23",
+  minute: "2-digit",
+} as const;
 export const formatPickupDay = formatterAt(PICKUP_DAY);
 export const formatPickupTime = formatterAt(PICKUP_TIME);
+export const formatPickup = (at: Date | string, timeZone: string) =>
+  m.common_pickup_at({
+    day: formatPickupDay(at, timeZone),
+    time: formatPickupTime(at, timeZone),
+  });
 
 const DELAYS = [
   { minutes: 1440, unit: "day", unitDisplay: "long" },
