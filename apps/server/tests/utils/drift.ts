@@ -689,12 +689,33 @@ export const orderNumberDrift = async ({ db }: Reader) => {
 };
 
 export const guestSheetDrift = async ({ db }: Reader) => {
-  const rows = await db
+  const adopted = await db
     .select({ id: customerTable.id })
     .from(customerTable)
-    .innerJoin(userTable, eq(userTable.email, customerTable.email))
+    .innerJoin(
+      userTable,
+      eq(sql`lower(${userTable.email})`, sql`lower(${customerTable.email})`),
+    )
     .where(eq(userTable.emailVerified, true));
-  return rows.map(({ id }) => id);
+  const misplaced = await db
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .leftJoin(orderTable, eq(orderTable.customerId, customerTable.id))
+    .where(
+      and(
+        isNotNull(customerTable.email),
+        or(
+          isNull(orderTable.id),
+          isNull(orderTable.guestId),
+          isNull(orderTable.paidAt),
+          ne(
+            sql`lower(${orderTable.buyerEmail})`,
+            sql`lower(${customerTable.email})`,
+          ),
+        ),
+      ),
+    );
+  return [...adopted, ...misplaced].map(({ id }) => id);
 };
 
 export const cartKeyDrift = async ({ db }: Reader) => {
