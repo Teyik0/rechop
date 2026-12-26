@@ -1,0 +1,40 @@
+apps/dashboard/src/app/(dashboard)/settings/legal/constants.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 24-26
+apps/server/src/modules/legal/index.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 30
+apps/dashboard/src/app/(dashboard)/components/open-your-store.tsx
+  s_1436c42a645c13::t_465c5bb48d1c6f 105
+apps/dashboard/src/app/platform/constants.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 25
+apps/server/src/modules/legal/model.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 187
+apps/dashboard/src/app/(dashboard)/settings/legal/components/legal-chat-form.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 25
+apps/server/src/modules/platform/helpers/merchants.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 36
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_1436c42a645c13::t_465c5bb48d1c6f 21-27,282,289-309
+  s_1436c42a645c13::t_2c98ae828734c5 310-315
+apps/server/src/modules/legal/constants.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 16
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_1436c42a645c13::t_465c5bb48d1c6f 166
+apps/server/src/modules/legal/helpers/seller.ts
+  s_1436c42a645c13::t_465c5bb48d1c6f 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "605ab30f97c52e2ba53cedf3e80e7119c8c75205",
+  "prompts": {},
+  "sessions": {
+    "s_1436c42a645c13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b5313f4-8688-4463-aba4-9fa7d4e548d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
