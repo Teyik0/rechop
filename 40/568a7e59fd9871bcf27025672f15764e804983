@@ -1,0 +1,21 @@
+apps/server/tests/platform-teams.test.ts
+  s_373f6f9125e2da::t_989a77de6fb24e 327-341
+apps/server/src/modules/platform/helpers/teams.ts
+  s_373f6f9125e2da::t_989a77de6fb24e 4,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40568a7e59fd9871bcf27025672f15764e804983",
+  "prompts": {},
+  "sessions": {
+    "s_373f6f9125e2da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "80aa7995-883e-41b3-bebf-81201b1790d9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
