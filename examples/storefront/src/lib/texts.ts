@@ -51,6 +51,9 @@ const fr = {
   shippingLater: "Calculée à l’étape suivante",
   free: "Offerte",
   total: "Total",
+  vatIncluded: (rate: string) => `Dont TVA ${rate}`,
+  vatFranchise: "TVA non applicable, article 293 B du CGI",
+  vatExport: "Sans TVA française (exportation)",
   gift: "Offert",
   code: "Code de réduction",
   apply: "Appliquer",
@@ -180,6 +183,10 @@ const fr = {
       "Votre commande précédente est déjà payée : sa confirmation vous a été envoyée par e-mail. Pour en passer une autre, envoyez à nouveau.",
     PAYMENTS_NOT_READY: "Cette boutique n’accepte pas encore les paiements.",
     PICKUP_NOT_OFFERED: "Ce lieu ne propose plus le retrait.",
+    PICKUP_VAT_NOT_COMPUTED:
+      "Le retrait n’est pas possible à cet endroit pour le moment. Choisissez la livraison ou un autre lieu.",
+    SHIPPING_VAT_NOT_COMPUTED:
+      "La boutique ne peut pas expédier pour le moment. Choisissez le retrait sur place, ou réessayez plus tard.",
     PICKUP_TIME_GONE:
       "Cette heure de retrait n’est plus possible. Choisissez-en une autre.",
     PRICE_CHANGED:
@@ -250,6 +257,9 @@ const en: Texts = {
   shippingLater: "Calculated at the next step",
   free: "Free",
   total: "Total",
+  vatIncluded: (rate) => `Incl. VAT ${rate}`,
+  vatFranchise: "VAT not applicable, article 293 B of the French tax code",
+  vatExport: "Without French VAT (export)",
   gift: "Free gift",
   code: "Discount code",
   apply: "Apply",
@@ -367,6 +377,10 @@ const en: Texts = {
       "Your earlier order is already paid: its confirmation was emailed to you. To place another one, send again.",
     PAYMENTS_NOT_READY: "This store does not take payments yet.",
     PICKUP_NOT_OFFERED: "This place no longer offers pickup.",
+    PICKUP_VAT_NOT_COMPUTED:
+      "Pickup is not possible at this place for now. Choose delivery or another place.",
+    SHIPPING_VAT_NOT_COMPUTED:
+      "The shop cannot ship for now. Choose pickup, or try again later.",
     PICKUP_TIME_GONE:
       "This pickup time is no longer possible. Choose another one.",
     PRICE_CHANGED:

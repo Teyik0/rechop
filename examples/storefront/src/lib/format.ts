@@ -9,6 +9,12 @@ export const formatPrice = (
     amount / 100,
   );
 
+export const formatRate = (hundredths: number, locale: Locale) =>
+  new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 1,
+  }).format(hundredths / 10_000);
+
 export const formatDate = (iso: string, locale: Locale) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(iso));
 

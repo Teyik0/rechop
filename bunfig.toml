@@ -6,4 +6,4 @@ linker = "isolated"
 
 [fmt]
 sortImports = true
-ignorePatterns = ["apps/server/drizzle/**/snapshot.json"]
+ignorePatterns = ["apps/server/drizzle/**/snapshot.json", "**/routeTree.gen.ts", "examples/storefront/src/lib/rechop.d.ts"]

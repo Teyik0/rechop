@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { setQuantity } from "../lib/cart";
+import { formatRate } from "../lib/format";
 import type { CartItem, Quote } from "../lib/rechop";
 import { useShop } from "../lib/shop";
 import type { Texts } from "../lib/texts";
@@ -186,6 +187,7 @@ export function Totals({ quote }: { quote: Quote }) {
         <span>{texts.total}</span>
         <span className="tabular-nums">{price(quote.totalAmount)}</span>
       </p>
+      <Taxes quote={quote} />
       {almost.map((promotion) => (
         <p className="text-mute" key={promotion.discountId}>
           {promotion.name} · {texts.almost(price(promotion.missingAmount ?? 0))}
@@ -193,4 +195,21 @@ export function Totals({ quote }: { quote: Quote }) {
       ))}
     </div>
   );
+}
+
+function Taxes({ quote }: { quote: Quote }) {
+  const { locale, texts } = useShop();
+  const price = usePrice();
+  if (quote.taxScheme === "FRANCHISE") {
+    return <p className="text-mute">{texts.vatFranchise}</p>;
+  }
+  if (quote.taxScheme === "EXPORT") {
+    return <p className="text-mute">{texts.vatExport}</p>;
+  }
+  return quote.taxes.map(({ taxAmount, taxRate }) => (
+    <p className="text-mute flex justify-between gap-4" key={taxRate}>
+      <span>{texts.vatIncluded(formatRate(taxRate, locale))}</span>
+      <span className="tabular-nums">{price(taxAmount)}</span>
+    </p>
+  ));
 }
