@@ -486,7 +486,7 @@ describe.concurrent("Guest checkout", () => {
 
   describe.concurrent("An order Stripe did not let go of", () => {
     test("keeps its place: a new one never stands beside it", async () => {
-      const variant = await createTestVariant(testDb);
+      const variant = await createTestVariant(testDb, { stock: 1 });
       const items = oneOf(variant);
       const guest = guestAt();
       const first = await guest.order({ items });

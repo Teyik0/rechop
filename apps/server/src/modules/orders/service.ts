@@ -589,27 +589,27 @@ export const orderService = {
     const outcomes = await Promise.all(
       held.map(async ({ id, sessionId, disconnected, ...account }) => {
         if (disconnected) {
-          return { closed: [id], paid: false };
+          return { closed: [id], inProgress: false };
         }
         const payee = { organizationId, ...account };
         try {
           if (await closeStripeCheckout(sessionId, accountOf(payee))) {
-            return { closed: [id], paid: false };
+            return { closed: [id], inProgress: false };
           }
           const session = await checkoutSession(sessionId, accountOf(payee));
           return {
             closed: [],
-            paid: await this.settlePaid(payee, id, session),
+            inProgress: await this.settlePaid(payee, id, session),
           };
         } catch (error) {
           log.warn({ message: "Held order not released", id, error });
-          return { closed: [], paid: false };
+          return { closed: [], inProgress: true };
         }
       }),
     );
     return {
       closed: outcomes.flatMap(({ closed }) => closed),
-      inProgress: outcomes.some(({ paid }) => paid),
+      inProgress: outcomes.some(({ inProgress }) => inProgress),
     };
   },
 
