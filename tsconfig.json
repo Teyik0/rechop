@@ -22,6 +22,9 @@
     },
     {
       "path": "./infra"
+    },
+    {
+      "path": "./packages/sdk"
     }
   ],
   "compilerOptions": {

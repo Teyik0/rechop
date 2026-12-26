@@ -1,0 +1,63 @@
+{
+  "name": "@rechop/sdk",
+  "version": "0.1.0",
+  "description": "Sell from your own website with Rechop: typed store client, cart, checkout and React hooks.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Teyik0/rechop.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/Teyik0/rechop/tree/main/packages/sdk#readme",
+  "keywords": [
+    "rechop",
+    "ecommerce",
+    "cart",
+    "checkout",
+    "stripe",
+    "react"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "bun build.ts",
+    "contract": "bun contract/extract.ts",
+    "compatible": "bun contract/compatible.ts",
+    "pack:try": "bun try-packed.ts",
+    "test": "bun test"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@elysia/eden": "catalog:",
+    "@rechop/server": "workspace:*",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript-5": "npm:typescript@5.9.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

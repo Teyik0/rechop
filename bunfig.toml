@@ -6,4 +6,8 @@ linker = "isolated"
 
 [fmt]
 sortImports = true
-ignorePatterns = ["apps/server/drizzle/**/snapshot.json"]
+ignorePatterns = [
+  "apps/server/drizzle/**/snapshot.json",
+  "packages/sdk/src/contract.gen.ts",
+  "packages/sdk/consumer/*.html",
+]

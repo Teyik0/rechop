@@ -1,0 +1,58 @@
+name: Publish the SDK
+
+on:
+  push:
+    tags:
+      - "sdk-v*"
+
+env:
+  BUN_VERSION: 1.5.0
+
+jobs:
+  publish:
+    name: Publish @rechop/sdk to npm
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: The tag names the version of the package
+        working-directory: packages/sdk
+        run: |
+          version=$(bun -e 'console.log((await Bun.file("package.json").json()).version)')
+          if [ "${GITHUB_REF_NAME}" != "sdk-v${version}" ]; then
+            echo "::error::The tag ${GITHUB_REF_NAME} does not match packages/sdk/package.json (${version})"
+            exit 1
+          fi
+
+      - name: Test
+        working-directory: packages/sdk
+        run: bun test
+
+      - name: Build, pack, and compile a site on the packed SDK alone
+        working-directory: packages/sdk
+        env:
+          CONSUMER_DIR: ${{ runner.temp }}/consumer
+        run: bun run pack:try
+
+      - name: Publish with provenance
+        working-directory: ${{ runner.temp }}/consumer
+        run: |
+          npm install --global npm@latest
+          npm publish ./rechop-sdk-*.tgz --access public --provenance

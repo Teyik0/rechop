@@ -8,6 +8,9 @@
     "./lint/request-schemas.grit",
     "./lint/project-type-builder.grit",
   ],
+  "files": {
+    "includes": ["!packages/sdk/src/contract.gen.ts"],
+  },
   "formatter": {
     "enabled": false,
   },
@@ -56,6 +59,26 @@
     },
   },
   "overrides": [
+    {
+      "includes": ["packages/sdk/consumer/**"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noJsxPropsBind": "off",
+          },
+        },
+      },
+    },
+    {
+      "includes": ["packages/sdk/contract/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noBitwiseOperators": "off",
+          },
+        },
+      },
+    },
     {
       "includes": ["**/*.tear.ts"],
       "linter": {
