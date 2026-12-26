@@ -6,7 +6,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@rechop/ui/components/empty";
-import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
+import { useQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { useEffect, useRef } from "react";
 
@@ -16,56 +16,45 @@ import { api } from "../../../../lib/api";
 import { formatAgo } from "../../../../lib/format";
 import { useStores } from "../../../../lib/stores";
 import type { Step } from "../constants";
-import { NOTHING_AT, PAGE_SIZE } from "../constants";
+import { NOTHING_AT } from "../constants";
 import type { OrdersQuery } from "../query";
-import { facetsOf, listOf, pageQuery } from "../query";
+import { listOf } from "../query";
 import { AlertBadges, isLate, ParcelState } from "./order-status";
 import { ParcelBody } from "./parcel-body";
 import { DeliveredTo } from "./shipping-address";
 import { useOrder } from "./use-order";
+import type { OrderPages } from "./use-order-pages";
 
 type Location = LocationModel.locationResult;
 type Order = OrderModel.orderResult;
 
 export function ParcelsList({
   filtered,
+  pages: { infinite, loaded, orders, reload: reloadPages },
   query,
   stale,
   step,
   total,
 }: {
   filtered: boolean;
+  pages: OrderPages;
   query: OrdersQuery;
   stale: boolean;
   step: Step;
   total: OrderModel.facets["shipping"][Step];
 }) {
   const stores = useStores();
-  const listed = listOf(query);
-  const { inventoryId, locationId } = listed;
+  const { inventoryId, locationId } = listOf(query);
   const { isNavigating } = useRouter();
   const outdated = isNavigating || stale;
-  const pageAt = (index: number) =>
-    api.orders.get.live({ query: pageQuery(listed, index) });
-  const countsAt = () => api.orders.facets.get.live({ query: facetsOf(query) });
-  const { pages, ...infinite } = useInfiniteQuery(pageAt, {
-    next: (last) => last.length === PAGE_SIZE,
-  });
   const { data: locations = [] } = useQuery(api.locations.get.live());
-  const orders = [
-    ...new Map(pages.flat().map((order) => [order.id, order])).values(),
-  ];
   const reload = async () => {
-    await Promise.all([
-      ...pages.map((_, index) => pageAt(index)),
-      countsAt(),
-      api.locations.get.live(),
-    ]);
+    await Promise.all([reloadPages(), api.locations.get.live()]);
   };
 
   return (
     <>
-      {pages.length || infinite.error ? (
+      {loaded || infinite.error ? (
         <div
           aria-busy={outdated}
           className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"

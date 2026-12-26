@@ -63,6 +63,7 @@ const EMPTY = draftOf({
   hours: null,
   exceptions: [],
   pickup: null,
+  alertEmail: null,
   version: 1,
   stores: [],
   holdsStock: false,
@@ -229,6 +230,19 @@ const cases: {
       week: { ...CLOSED, mon: SPLIT },
     },
     expected: { collects: false, shown: true, week: { ...CLOSED, mon: SPLIT } },
+  },
+  {
+    id: "an email for the new orders",
+    prompt: "In the location form open now: ",
+    request: "préviens cuisine@boutique.example à chaque nouvelle commande",
+    expected: { alertEmail: "cuisine@boutique.example", shown: false },
+  },
+  {
+    id: "no more email for the new orders",
+    prompt: "In the location form open now: ",
+    request: "arrête d'envoyer les nouvelles commandes par e-mail",
+    initial: { alertEmail: "cuisine@boutique.example" },
+    expected: { alertEmail: "", shown: false },
   },
 ];
 

@@ -5,7 +5,7 @@ import {
   SNAPSHOT,
   withTenant,
 } from "@rechop/server/lib/db";
-import { and, asc, eq, ne, or } from "drizzle-orm";
+import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import { status } from "elysia";
 
 import { inventoryLevelTable, locationTable } from "../../../drizzle/schema";
@@ -101,6 +101,7 @@ export const locationService = {
             address: locationTable.address,
             hours: locationTable.hours,
             pickup: locationTable.pickup,
+            alertEmail: locationTable.alertEmail,
           })
           .from(locationTable)
           .where(eq(locationTable.id, locationId))
@@ -134,7 +135,14 @@ export const locationService = {
         if (changed) {
           await tx
             .update(locationTable)
-            .set({ ...next, version: version + 1 })
+            .set({
+              ...next,
+              alertsFrom:
+                next.alertEmail && !location.alertEmail
+                  ? sql`now()`
+                  : undefined,
+              version: version + 1,
+            })
             .where(eq(locationTable.id, locationId));
         }
         const shown = Boolean(location.hours ?? next.hours);

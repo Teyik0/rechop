@@ -1,0 +1,103 @@
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { useEffect, useEffectEvent, useState } from "react";
+import { toast } from "sonner";
+
+import { api } from "../../../../lib/api";
+import type { OrdersQuery } from "../query";
+import { facetsOf, locationOf } from "../query";
+import { ring, useSoundOn } from "./sound";
+
+const POLL_MS = 15_000;
+const ANSWER_MS = 10_000;
+
+const lastOf = ({ lastToPrepare }: OrderModel.facets) =>
+  lastToPrepare ? new Date(lastToPrepare).getTime() : 0;
+
+const hasNew = (before: OrderModel.facets, now: OrderModel.facets) =>
+  now.toPrepare > before.toPrepare || lastOf(now) > lastOf(before);
+
+const readCounts = async (locationId: string | undefined) => {
+  try {
+    const { data } = await api.orders.facets.get({
+      query: { locationId },
+      fetch: { signal: AbortSignal.timeout(ANSWER_MS) },
+    });
+    return data;
+  } catch {
+    return null;
+  }
+};
+
+export function useNewOrders({
+  facets,
+  reload,
+  shown,
+}: {
+  facets: OrderModel.facets;
+  reload: () => Promise<boolean>;
+  shown: OrdersQuery;
+}) {
+  const [live, setLive] = useState(true);
+  const soundOn = useSoundOn();
+  const locationId = locationOf(shown);
+
+  const startFrom = useEffectEvent(() => {
+    const { locationId: _, ...filters } = facetsOf(shown);
+    return Object.values(filters).every((value) => value === undefined)
+      ? facets
+      : undefined;
+  });
+  const isIdle = useEffectEvent(() => document.hidden && !soundOn);
+  const reloadShown = useEffectEvent(reload);
+
+  useEffect(() => {
+    let seen = startFrom();
+    let outdated = false;
+    let polling = false;
+    let stopped = false;
+
+    const compare = async (counts: OrderModel.facets) => {
+      if (seen) {
+        if (hasNew(seen, counts)) {
+          ring();
+          toast.info("New order to prepare.");
+        }
+        outdated ||= JSON.stringify(seen) !== JSON.stringify(counts);
+      }
+      seen = counts;
+      if (outdated) {
+        outdated = !(await reloadShown());
+      }
+    };
+
+    const poll = async () => {
+      if (polling || isIdle()) {
+        return;
+      }
+      polling = true;
+      const counts = await readCounts(locationId);
+      if (!stopped) {
+        setLive(counts !== null);
+        if (counts) {
+          await compare(counts);
+        }
+      }
+      polling = false;
+    };
+
+    if (!seen) {
+      poll();
+    }
+    const timer = setInterval(poll, POLL_MS);
+    document.addEventListener("visibilitychange", poll);
+    window.addEventListener("online", poll);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+      window.removeEventListener("online", poll);
+    };
+  }, [locationId]);
+
+  return { live, soundOn };
+}
