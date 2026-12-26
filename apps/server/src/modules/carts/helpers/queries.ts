@@ -15,12 +15,19 @@ import { DiscountNotApplicable } from "../../discounts/errors";
 import { giftOf, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import { readOffers } from "../../discounts/helpers/redeem";
+import { currentSeller } from "../../legal/helpers/seller";
 import type { languageCode } from "../../locales/model";
 import { PickupNotOffered, PickupTimeGone } from "../../locations/errors";
 import { readPickups } from "../../locations/helpers/pickup";
 import { ChoiceIncomplete, ChoiceUnavailable } from "../../orders/errors";
 import type { Plan } from "../../orders/helpers/bundles";
-import type { CartItem, ShippedPricing } from "../../orders/helpers/cart";
+import { bundleChildren } from "../../orders/helpers/bundles";
+import type {
+  CartItem,
+  CartLine,
+  ReadLines,
+  ShippedPricing,
+} from "../../orders/helpers/cart";
 import {
   atLocation,
   inStock,
@@ -32,7 +39,10 @@ import {
 } from "../../orders/helpers/cart";
 import type { Holder } from "../../orders/helpers/holds";
 import { heldBy, replaceable } from "../../orders/helpers/holds";
+import { taxesOf, taxSchemeOf } from "../../orders/helpers/taxes";
+import type { Totals } from "../../orders/helpers/totals";
 import type * as OrderModel from "../../orders/model";
+import { paysFrenchVat } from "../../orders/vat-area";
 import type { StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import { coverOf } from "../../products/helpers/covers";
@@ -324,23 +334,64 @@ async function readDelivery(
     ...place,
     available: inStock(items, atLocation(read, stock, place.id)),
   }));
-  const shipsNowhere = !(pricing.rate || pricing.country || pricing.delivery);
+  const seller = await currentSeller(tx);
+  const offered = pickups.filter(
+    ({ address }) => (seller?.vatExempt ?? true) || paysFrenchVat(address),
+  );
+  const settled = pickupLocationId || pricing.delivery || !offered.length;
+  const untaxed =
+    !settled && (await readScheme(tx, pricing, null)).untaxed !== undefined;
+  const shipsNowhere =
+    untaxed || !(pricing.rate || pricing.country || pricing.delivery);
   const usual = shipsNowhere
-    ? (pickups.find(({ available, times }) => available && times.length) ??
-      pickups[0])
+    ? (offered.find(({ available, times }) => available && times.length) ??
+      offered[0])
     : undefined;
   const chosen = pickupLocationId
     ? pickups.find(({ id }) => id === pickupLocationId)
     : usual;
   return {
-    pickups,
+    pickups: offered,
     pickup: chosen ?? null,
+    shipping: untaxed ? null : pricing.rate,
     read: chosen ? atLocation(read, stock, chosen.id) : read,
     refused: chosen
       ? closedRefusal(chosen)
       : pickupLocationId && new PickupNotOffered(pickupLocationId),
   };
 }
+
+async function readScheme(
+  tx: Tx,
+  { country, id, rate }: ShippedPricing,
+  pickup: CartModel.cart["pickup"],
+) {
+  const seller = await currentSeller(tx);
+  if (!seller) {
+    return {};
+  }
+  const scheme = await taxSchemeOf(
+    tx,
+    id,
+    seller,
+    pickup
+      ? { ...pickup.address, pickupId: pickup.id }
+      : { country: rate?.country ?? country ?? "FR" },
+  );
+  return scheme instanceof Error ? { untaxed: scheme } : { scheme };
+}
+
+const cartTaxes = (
+  { lines, shippingAmount }: Totals<CartLine>,
+  { linksOf, plans }: ReadLines,
+) =>
+  taxesOf(
+    lines.flatMap((line) => {
+      const plan = plans.get(line.key);
+      return plan ? [line, ...bundleChildren(line, plan, linksOf)] : [line];
+    }),
+    shippingAmount,
+  );
 
 export async function priceItems(
   tx: Tx,
@@ -357,7 +408,7 @@ export async function priceItems(
     pricing,
     applied,
   );
-  const { pickup, pickups, read, refused } = await readDelivery(
+  const { pickup, pickups, read, refused, shipping } = await readDelivery(
     tx,
     items,
     offers,
@@ -373,6 +424,7 @@ export async function priceItems(
     cart: totals,
     code,
   } = quoteLines(items, read, offers);
+  const { scheme, untaxed } = await readScheme(tx, pricing, pickup);
   const blocking = codeError ?? code?.problem;
   const outranked = code && !(code.applied || code.problem);
   const discountOf = new Map(
@@ -434,14 +486,17 @@ export async function priceItems(
     currency: pricing.currency,
     subtotalAmount: totals.subtotalAmount,
     discountAmount: totals.discountAmount,
-    shipping: pricing.rate,
+    shipping,
     shippingAmount: totals.shippingAmount,
     pickupLocations: pickups,
     pickup,
+    taxScheme: scheme ?? null,
+    taxes: scheme === "DOMESTIC" ? cartTaxes(totals, read) : [],
     totalAmount: totals.totalAmount,
     blockedBy: items.length
       ? (reasonOf(refused || undefined) ??
         reasonOf(issue) ??
+        reasonOf(untaxed) ??
         reasonOf(refusal(totals, read, blocking)))
       : "The cart is empty",
   };

@@ -14,13 +14,13 @@ import type { Call } from "../../server/tests/utils/chat";
 import { asker, expectCalls, trials } from "../../server/tests/utils/chat";
 import {
   createMember,
-  createShop,
   createTestCategory,
   createTestStock,
   expectDefined,
   insertProducts,
   insertVariant,
   LOCALE,
+  merchantStoreId,
 } from "../../server/tests/utils/helper";
 import type { PackForm } from "../src/app/(dashboard)/products/components/pack-chat-form";
 import {
@@ -42,8 +42,8 @@ const components = routeTools(api, "admin").find(
   ({ name }) => name === "search_pack_components",
 );
 expectDefined(components);
-const member = await createMember(testDb);
-const shop = await createShop(member.cookie);
+const member = await createMember(testDb, "shop");
+const storeId = await testDb.db.transaction(merchantStoreId);
 const category = await createTestCategory({ testDb, name: "pack herbs" });
 
 const variantOf = async (name: string, price: number) => {
@@ -132,7 +132,7 @@ const filledPack = (calls: Call[]) => {
   }));
 };
 
-const priced = (amount: number) => [{ storeId: shop.id, amount }];
+const priced = (amount: number) => [{ storeId, amount }];
 const slot = (quantity: number, ...targets: string[]) => ({
   quantity,
   targets: targets.toSorted(),
@@ -174,6 +174,18 @@ const cases = [
       },
     ],
   },
+  {
+    id: "VAT by content",
+    request:
+      '"herb menu": one variant at 9 € holding one jar of dill and one jar of smoked paprika, its VAT split by content because the two do not have the same rate',
+    taxRate: null,
+    expected: [
+      {
+        prices: priced(900),
+        slots: sortedSlots(slot(1, dill), slot(1, paprika)),
+      },
+    ],
+  },
 ];
 
 describe.concurrent(
@@ -181,7 +193,7 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ request, expected }) => {
+      async ({ request, expected, taxRate }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
             ask(`Fill the pack form: ${request}, with a short description.`),
@@ -200,6 +212,11 @@ describe.concurrent(
             maxCalls: 8,
           });
           expect(filledPack(calls)).toEqual(expected);
+          if (taxRate !== undefined) {
+            expect(
+              calls.findLast(({ name }) => name === packFormTool.name)?.args,
+            ).toMatchObject({ taxRate });
+          }
         }
       },
       180_000,

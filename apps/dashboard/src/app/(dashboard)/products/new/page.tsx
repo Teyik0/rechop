@@ -18,14 +18,17 @@ export const route = defineRoute("/(dashboard)/products/new/")
     const pack = query.kind === "BUNDLE";
     const options = (async () => {
       const locale = await defaultLocale;
-      const [categories, collections, subscription] = await Promise.all([
-        api.categories.get({
-          query: { locale, take: 100 },
-          headers: { cookie },
-        }),
-        api.collections.get({ headers: { cookie } }),
-        api.subscription.get({ headers: { cookie } }),
-      ]);
+      const [categories, collections, subscription, seller] = await Promise.all(
+        [
+          api.categories.get({
+            query: { locale, take: 100 },
+            headers: { cookie },
+          }),
+          api.collections.get({ headers: { cookie } }),
+          api.subscription.get({ headers: { cookie } }),
+          api.seller.get({ headers: { cookie } }),
+        ],
+      );
       if (categories.error) {
         throw categories.error;
       }
@@ -39,6 +42,7 @@ export const route = defineRoute("/(dashboard)/products/new/")
         categories: categories.data,
         collections: collections.data,
         subscription: subscription.data,
+        vatExempt: seller.data?.vatExempt,
       };
     })();
     return defer({ options, pack });
@@ -52,14 +56,18 @@ export const route = defineRoute("/(dashboard)/products/new/")
       title={pack ? "New Pack" : "New Product"}
     >
       <Await fallback={<EditorSkeleton />} key={String(pack)} resolve={options}>
-        {({ categories, collections, subscription }) => (
+        {({ categories, collections, subscription, vatExempt }) => (
           <PlanLimit of="products" subscription={subscription}>
             {pack ? (
-              <PackEditor initialCollections={collections} />
+              <PackEditor
+                initialCollections={collections}
+                vatExempt={vatExempt}
+              />
             ) : (
               <ProductEditor
                 initialCategories={categories}
                 initialCollections={collections}
+                vatExempt={vatExempt}
               />
             )}
           </PlanLimit>

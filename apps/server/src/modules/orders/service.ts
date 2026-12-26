@@ -4,7 +4,7 @@ import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { overLimit } from "@rechop/server/lib/rate-limit";
 import type { SQL } from "drizzle-orm";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
 import type Stripe from "stripe";
@@ -46,7 +46,14 @@ import type { uuidGuard } from "../shared";
 import { shippedPricing } from "../stores/helpers/shipping";
 import { planOf } from "../subscriptions/helpers/plan";
 import { toRefund } from "../withdrawals/helpers/queries";
-import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
+import {
+  CHECKOUT_HOLD_MS,
+  EU_SALES_ALERT,
+  EU_SALES_LIMIT,
+  EU_VAT_AREA,
+  PAYMENT_READS,
+  STALE_BATCH,
+} from "./constants";
 import {
   CheckoutInProgress,
   ChoiceOutOfStock,
@@ -82,7 +89,7 @@ import {
 } from "./helpers/cart";
 import {
   addressRefusal,
-  deliveryRefusal,
+  deliveryPlace,
   destinationOf,
   lockDelivery,
   promisedFor,
@@ -136,6 +143,7 @@ import {
 import { everPaid, keptAmount, largestFirst } from "./helpers/sales";
 import { reachedIn, shippingPerOrder } from "./helpers/shipping";
 import { splitParcels } from "./helpers/split";
+import { taxesOf, taxSchemeOf, taxTotal } from "./helpers/taxes";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import {
@@ -211,11 +219,13 @@ export const orderService = {
     const account = await withTenant(
       organizationId,
       async (tx) => {
-        const refused =
-          (await availableLocale(tx, locale)) ??
-          (await deliveryRefusal(tx, storeId, delivery, asked));
-        if (refused) {
-          return refused;
+        const unavailable = await availableLocale(tx, locale);
+        if (unavailable) {
+          return unavailable;
+        }
+        const place = await deliveryPlace(tx, storeId, delivery, asked);
+        if (place instanceof Error) {
+          return place;
         }
         const own = await ownAccount(tx);
         if (own?.status !== "ACTIVE") {
@@ -224,6 +234,10 @@ export const orderService = {
         const ready = await readyToSell(tx, locale);
         if (ready instanceof Error) {
           return ready;
+        }
+        const taxed = await taxSchemeOf(tx, storeId, ready.seller, place);
+        if (taxed instanceof Error) {
+          return taxed;
         }
         return ready.termsId === termsId
           ? { ...own, seller: ready.seller, plan: await planOf(tx) }
@@ -406,6 +420,7 @@ export const orderService = {
               tx,
               storeId,
               delivery,
+              account.seller,
               replaced.stock.map(({ locationId }) => locationId),
               asked,
             );
@@ -462,6 +477,7 @@ export const orderService = {
             const rows = orderRows(cart.lines, read.plans, read.linksOf, {
               orderId,
               newId: Bun.randomUUIDv7,
+              taxScheme: sent.taxScheme,
             });
             const freed = await releaseReplaced(tx, replaced);
             const taken = await allocate(
@@ -497,6 +513,9 @@ export const orderService = {
               discountCodeId: cart.code?.codeId,
               discountCode: cart.code?.code,
               stripeCouponId: checkout.couponId,
+              taxAmount: taxTotal(
+                taxesOf([...rows.items, ...rows.children], cart.shippingAmount),
+              ),
               totalAmount: cart.totalAmount,
               applicationFeeAmount,
               ...sent,
@@ -1361,6 +1380,44 @@ export const orderService = {
           };
         }),
       ).map(({ amount, ...series }) => series),
+    };
+  },
+
+  async euSales(organizationId: string): Promise<OrderModel.euSales> {
+    const paidYear = sql`extract(year from ${orderTable.paidAt} at time zone ${zone})`;
+    const thisYear = sql`extract(year from ${shopToday})`;
+    const country = sql`${orderTable.shippingAddress} ->> 'country'`;
+    const postalCode = sql`${orderTable.shippingAddress} ->> 'postalCode'`;
+    const digits = sql`regexp_replace(${postalCode}, '\\D', '', 'g')`;
+    const inEu = EU_VAT_AREA.map(
+      ([code, { source }]) =>
+        sql`(${country} = ${code} and ${code === "GB" ? sql`upper(trim(${postalCode}))` : digits} ~ ${source})`,
+    );
+    const sold = (year: SQL) =>
+      sql`coalesce(sum(round((${orderTable.totalAmount} - ${orderTable.taxAmount})::numeric * ${keptAmount} / nullif(${orderTable.totalAmount}, 0))) filter (where ${paidYear} = ${year}), 0)`.mapWith(
+        Number,
+      );
+    const [sales] = await withTenant(organizationId, (tx) =>
+      tx
+        .select({
+          thisYear: sold(thisYear),
+          lastYear: sold(sql`${thisYear} - 1`),
+        })
+        .from(orderTable)
+        .where(
+          and(
+            everPaid,
+            eq(orderTable.currency, "EUR"),
+            ne(orderTable.taxScheme, "EXPORT"),
+            or(...inEu),
+          ),
+        ),
+    );
+    return {
+      thisYear: sales?.thisYear ?? 0,
+      lastYear: sales?.lastYear ?? 0,
+      alertAt: EU_SALES_ALERT,
+      limit: EU_SALES_LIMIT,
     };
   },
 

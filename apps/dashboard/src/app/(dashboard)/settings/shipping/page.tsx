@@ -37,6 +37,7 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
         businessEmail: sellerEmail(seller.data),
         discounts: discounts.data,
         stores: stores.data,
+        vatExempt: seller.data?.vatExempt ?? true,
       };
     })();
     return defer({ rates });
@@ -45,7 +46,9 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
   .page(({ rates }) => (
     <Page parents={[{ label: "Settings", to: "/settings" }]} title="Shipping">
       <Await fallback={<ListSkeleton />} resolve={rates}>
-        {({ businessEmail }) => <ShippingRates businessEmail={businessEmail} />}
+        {({ businessEmail, vatExempt }) => (
+          <ShippingRates businessEmail={businessEmail} vatExempt={vatExempt} />
+        )}
       </Await>
     </Page>
   ));

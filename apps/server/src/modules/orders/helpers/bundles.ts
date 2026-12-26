@@ -17,8 +17,11 @@ import {
   productVariantTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+import { DEFAULT_TAX_RATE } from "../../products/constants";
 import { isChoiceSlot } from "../../products/helpers/slots";
 import { variantLabel } from "../../products/helpers/variants";
+import type { taxRate } from "../../products/model";
+import type { taxScheme } from "../model";
 import type { CartLine } from "./cart";
 import type { splitParcels } from "./split";
 
@@ -61,6 +64,7 @@ const readSlots = (
       sku: productVariantTable.sku,
       label: variantLabel(locale),
       productName: componentTranslation.name,
+      taxRate: productTable.taxRate,
     })
     .from(bundleSlotTable)
     .innerJoin(
@@ -70,6 +74,10 @@ const readSlots = (
     .leftJoin(
       productVariantTable,
       eq(productVariantTable.id, bundleSlotOptionTable.componentVariantId),
+    )
+    .leftJoin(
+      productTable,
+      eq(productTable.id, bundleSlotOptionTable.componentProductId),
     )
     .leftJoin(priceTable, listPrice(priceListId))
     .leftJoin(
@@ -118,6 +126,7 @@ const readPicks = (
       sku: productVariantTable.sku,
       label: variantLabel(locale),
       productName: productTranslationTable.name,
+      taxRate: productTable.taxRate,
     })
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
@@ -157,6 +166,7 @@ export interface Child {
   sku: string | null;
   slotId: string;
   surcharge: number;
+  taxRate: taxRate | null;
   variantId: string | null;
 }
 
@@ -196,6 +206,7 @@ const childOf = (option: SlotRow, perPack: number, pick?: PickRow): Child => ({
   label: pick ? pick.label : option.label,
   sku: pick ? pick.sku : option.sku,
   price: pick ? pick.price : option.price,
+  taxRate: pick ? pick.taxRate : option.taxRate,
   surcharge: option.surcharge,
   perPack,
 });
@@ -462,6 +473,7 @@ export type ChildLine = Omit<
   discountAmount: number;
   productId: string | null;
   stock: Taken[];
+  taxRate: taxRate | null;
   untracked: number;
   variantId: string | null;
 };
@@ -520,6 +532,8 @@ const parentStock = (line: CartLine, packed: boolean): Taken[] => {
 
 export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
   const assembled = line.quantity - (line.ready?.quantity ?? 0);
+  const rates = plan.children.flatMap(({ taxRate: rate }) => rate ?? []);
+  const packagingRate = rates.toSorted((a, b) => b - a)[0] ?? DEFAULT_TAX_RATE;
   const children = plan.children.map((child) => {
     const quantity = line.quantity * child.perPack;
     const drawn = stockOf(child, links);
@@ -532,6 +546,7 @@ export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
       unitPrice: child.price ?? 0,
       quantity,
       totalPrice: (child.price ?? 0) * quantity,
+      taxRate: line.taxRate === null ? (child.taxRate ?? packagingRate) : null,
       untracked: drawn.length ? 0 : child.perPack * assembled,
       stock: assembled
         ? drawn.map(({ inventoryId, quantityPerUnit }) => ({
@@ -562,9 +577,18 @@ export function orderRows(
   cartLines: CartLine[],
   plans: Plans,
   links: StockLinks,
-  { orderId, newId }: { orderId: string; newId: () => string },
+  {
+    orderId,
+    newId,
+    taxScheme: scheme,
+  }: { orderId: string; newId: () => string; taxScheme: taxScheme },
 ) {
-  const lines = cartLines.map((line) => ({ ...line, id: newId(), orderId }));
+  const lines = cartLines.map((line) => ({
+    ...line,
+    ...(scheme !== "DOMESTIC" && { taxRate: 0 as const }),
+    id: newId(),
+    orderId,
+  }));
   const children = lines.flatMap((parent) => {
     const plan = plans.get(parent.key);
     return plan

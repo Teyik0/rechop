@@ -24,6 +24,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
             headers: { cookie },
           }),
           api.collections.get({ headers: { cookie } }),
+          api.seller.get({ headers: { cookie } }),
         ]);
         return { results };
       } catch (error) {
@@ -46,13 +47,14 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
         if ("error" in settled) {
           throw settled.error;
         }
-        const [, list] = settled.results;
+        const [, list, seller] = settled.results;
         if (list.error) {
           throw list.error;
         }
         return {
-          categories: [] as CategoryModel.publicCategoryResult[],
+          categories: [] as CategoryModel.listedCategory[],
           collections: list.data,
+          vatExempt: seller.data?.vatExempt,
         };
       })();
       return defer({
@@ -66,7 +68,8 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       if ("error" in settled) {
         throw settled.error;
       }
-      const [categories, collections] = settled.results;
+      const [categories, collections, seller] = settled.results;
+      const vatExempt = seller.data?.vatExempt;
       if (categories.error) {
         throw categories.error;
       }
@@ -74,7 +77,11 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
         throw collections.error;
       }
       if (categories.data.some(({ id }) => id === categoryId)) {
-        return { categories: categories.data, collections: collections.data };
+        return {
+          categories: categories.data,
+          collections: collections.data,
+          vatExempt,
+        };
       }
       const current = await api
         .categories({ id: categoryId })
@@ -88,6 +95,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
           resolveCategory(adminCategory(current.data), locale),
         ],
         collections: collections.data,
+        vatExempt,
       };
     })();
     return defer({
@@ -109,12 +117,14 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
             <PackEditor
               initialCollections={loaded.collections}
               pack={product}
+              vatExempt={loaded.vatExempt}
             />
           ) : (
             <ProductEditor
               initialCategories={loaded.categories}
               initialCollections={loaded.collections}
               product={product}
+              vatExempt={loaded.vatExempt}
             />
           )
         }

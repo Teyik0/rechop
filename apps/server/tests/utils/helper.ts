@@ -1695,6 +1695,7 @@ export const createTestOrder = async (
         stripeSessionId: `cs_test_${crypto.randomUUID()}`,
         subtotalAmount: variant.price,
         shippingAmount: 500,
+        taxScheme: "FRANCHISE",
         totalAmount: variant.price + 500,
         shippingAddress,
         paidAt:
@@ -1720,6 +1721,7 @@ export const createTestOrder = async (
       unitPrice: variant.price,
       quantity: 1,
       totalPrice: variant.price,
+      taxRate: 0,
     });
     const fulfillmentId = await insertParcel(tx, {
       inventoryId: variant.inventoryId,
@@ -1878,6 +1880,7 @@ export const createMerchantOrder = async (
         stripeSessionId: `cs_test_${crypto.randomUUID()}`,
         subtotalAmount: variant.price,
         shippingAmount: 500,
+        taxScheme: "FRANCHISE",
         totalAmount: variant.price + 500,
         shippingAddress,
       })
@@ -1894,6 +1897,7 @@ export const createMerchantOrder = async (
       unitPrice: variant.price,
       quantity: 1,
       totalPrice: variant.price,
+      taxRate: 0,
     });
     const fulfillmentId = await insertParcel(tx, {
       inventoryId: variant.inventoryId,

@@ -106,11 +106,11 @@ export async function sendConfirmed(
             discount: order.discountAmount,
             shipping: order.shippingAmount,
             subtotal: order.subtotalAmount,
-            tax: order.taxAmount,
             total: order.totalAmount,
           }}
           brand={brand}
           currency={order.currency}
+          exported={order.taxScheme === "EXPORT"}
           items={order.items}
           maxDays={order.maxDays}
           order={order.number}
@@ -125,6 +125,7 @@ export async function sendConfirmed(
           }
           seller={contract.seller ?? null}
           shippingAddress={delivery.method === "HOME" ? delivery.address : null}
+          taxes={order.taxes}
           withdrawal={contract.withdrawal}
           withTerms={contract.terms !== undefined}
         />

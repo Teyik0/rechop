@@ -151,6 +151,15 @@ describe.concurrent("Legal identity", () => {
       { vatExempt: false, vatNumber: "FR40303265045" },
       "not the one of this SIREN",
     ],
+    [
+      "a business overseas that charges VAT",
+      {
+        vatExempt: false,
+        vatNumber: VAT_NUMBER,
+        address: { ...business.address, postalCode: "97400" },
+      },
+      "mainland France only",
+    ],
   ])("refuses %s", async (_, change, detail) => {
     const { organizationId, seller } = await merchant();
     const { error } = await seller.put({ ...business, ...change }, FIRST);
@@ -161,8 +170,19 @@ describe.concurrent("Legal identity", () => {
     expect(await versionsOf(organizationId)).toEqual([]);
   });
 
-  test("accepts a sole trader without capital and a business that charges VAT", async () => {
-    const [trader, company] = await Promise.all([merchant(), merchant()]);
+  test("accepts a sole trader without capital, a business that charges VAT, and one overseas that does not", async () => {
+    const [trader, company, island] = await Promise.all([
+      merchant(),
+      merchant(),
+      merchant(),
+    ]);
+    const overseas = {
+      ...business,
+      address: { ...business.address, postalCode: "97400" },
+    };
+    expect((await island.seller.put(overseas, FIRST)).data).toMatchObject(
+      overseas,
+    );
     const sole = { ...business, legalForm: "EI" as const, shareCapital: null };
     expect((await trader.seller.put(sole, FIRST)).data).toMatchObject(sole);
     expect((await company.seller.put(charging, FIRST)).data).toMatchObject(

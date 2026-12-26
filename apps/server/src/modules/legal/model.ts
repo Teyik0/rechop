@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { localeCode } from "../locales/model";
+import { FRENCH_VAT_AREA } from "../orders/constants";
 import { t, uuid } from "../shared";
 import {
   LEGAL_FORMS,
@@ -184,7 +185,7 @@ const identityOf = (line: Line) => ({
   ),
   vatExempt: t.Boolean({
     description:
-      "true: the business charges no VAT (franchise en base, article 293 B of the French tax code). false: it charges VAT, which Rechop does not compute yet, so its stores refuse checkout.",
+      "true: the business charges no VAT (franchise en base, article 293 B of the French tax code). false: it charges VAT, which Rechop takes out of its prices at checkout, at the rate of each product: refused for a business overseas, whose rates it does not know. It applies to the orders placed from then on.",
   }),
   vatNumber: t.Nullable(
     t.String({
@@ -226,6 +227,7 @@ export const identity = t.ObjectClosed({
 });
 
 interface Checked {
+  address: { postalCode: string };
   legalForm: (typeof LEGAL_FORMS)[number];
   shareCapital: number | null;
   siren: string;
@@ -234,6 +236,7 @@ interface Checked {
 }
 
 const problemOf = ({
+  address: { postalCode },
   legalForm,
   shareCapital,
   siren: number,
@@ -247,6 +250,9 @@ const problemOf = ({
   }
   if (!(vatExempt || vatNumber)) {
     return "A business that charges VAT needs its VAT number.";
+  }
+  if (!(vatExempt || FRENCH_VAT_AREA.test(postalCode))) {
+    return "Rechop computes the VAT of mainland France only: a business overseas that charges VAT cannot sell with it yet.";
   }
   return vatNumber && vatNumber !== `FR${vatKey(number)}${number}`
     ? "This VAT number is not the one of this SIREN."

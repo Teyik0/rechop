@@ -5,6 +5,7 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { shopCategory } from "../categories/helpers/queries";
 import * as CategoryModel from "../categories/model";
 import { categoryService } from "../categories/service";
 import { resolveCategory } from "../locales/resolve";
@@ -344,11 +345,15 @@ const storefrontRouter = new Elysia({
           "List the categories of the shop, in the order the merchant chose, to filter list_products by their ids.",
       },
     },
-    async ({ query, shop }) =>
-      await categoryService.get({
+    async ({ query, shop }) => {
+      const categories = await categoryService.get({
         ...query,
         organizationId: shop.organizationId,
-      }),
+      });
+      return categories instanceof Error
+        ? categories
+        : categories.map(shopCategory);
+    },
   )
   .get(
     "/:storeId/categories/count",
@@ -383,7 +388,7 @@ const storefrontRouter = new Elysia({
       });
       return category instanceof Error
         ? category
-        : resolveCategory(category, locale);
+        : shopCategory(resolveCategory(category, locale));
     },
   );
 

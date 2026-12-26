@@ -107,6 +107,7 @@ export function PackView({
   parts,
   shipping,
   storeId,
+  vatIncluded,
 }: {
   currency: hostResult["currency"];
   locale: languageCode;
@@ -114,6 +115,7 @@ export function PackView({
   parts: publicListItem[];
   shipping: ShippingOffer;
   storeId: string;
+  vatIncluded: boolean;
 }) {
   const [variant, setVariant] = useState(
     () =>
@@ -160,7 +162,9 @@ export function PackView({
           <h1 className="text-[clamp(36px,4.2vw,56px)] leading-[1.02] font-light tracking-[-0.035em] text-balance first-letter:uppercase">
             {pack.name}
           </h1>
-          {variant ? <PackPrice variant={variant} /> : null}
+          {variant ? (
+            <PackPrice variant={variant} vatIncluded={vatIncluded} />
+          ) : null}
           <p className="text-mute max-w-[52ch]">{pack.description}</p>
           {pack.variants.length > 1 && variant ? (
             <fieldset className="border-line min-w-0 border-t pt-[22px]">
@@ -225,6 +229,7 @@ export function PackView({
           pack={pack}
           storeId={storeId}
           variant={variant}
+          vatIncluded={vatIncluded}
         />
       ) : null}
       {alone.length ? (
@@ -243,7 +248,13 @@ export function PackView({
   );
 }
 
-function PackPrice({ variant }: { variant: Variant }) {
+function PackPrice({
+  variant,
+  vatIncluded,
+}: {
+  variant: Variant;
+  vatIncluded: boolean;
+}) {
   const value = variant.value ?? 0;
   const saving = value - variant.fromPrice;
   return (
@@ -256,9 +267,11 @@ function PackPrice({ variant }: { variant: Variant }) {
               })
             : formatPrice(variant.fromPrice, variant.currency)}
         </b>
-        <span className="text-label uppercase opacity-80">
-          {m.catalog_tax_included()}
-        </span>
+        {vatIncluded ? (
+          <span className="text-label uppercase opacity-80">
+            {m.catalog_tax_included()}
+          </span>
+        ) : null}
       </p>
       {saving > 0 ? (
         <p className="text-mute text-sm">
@@ -360,12 +373,14 @@ function Composer({
   pack,
   storeId,
   variant,
+  vatIncluded,
 }: {
   currency: hostResult["currency"];
   locale: languageCode;
   pack: Pack;
   storeId: string;
   variant: Variant;
+  vatIncluded: boolean;
 }) {
   const [chosen, setChosen] = useState<Record<string, Picked[]>>({});
   const { slots } = variant;
@@ -504,9 +519,11 @@ function Composer({
           <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
             {formatPrice(total, variant.currency)}
           </b>
-          <span className="text-label uppercase opacity-80">
-            {m.catalog_tax_included()}
-          </span>
+          {vatIncluded ? (
+            <span className="text-label uppercase opacity-80">
+              {m.catalog_tax_included()}
+            </span>
+          ) : null}
         </p>
         <AddToCart
           currency={variant.currency}

@@ -428,6 +428,17 @@ export class VariantKindMismatch extends HTTPError.id(
   readonly field = "variants";
 }
 
+export class TaxRateRequired extends HTTPError.id(
+  "TAX_RATE_REQUIRED",
+  "Unprocessable Content",
+) {
+  constructor(id: string) {
+    super(
+      `Product ${id} is not a pack: give it one VAT rate. Only a pack can follow the rates of its contents (null).`,
+    );
+  }
+}
+
 export class InvalidBundle extends HTTPError.id(
   "INVALID_BUNDLE",
   "Bad Request",

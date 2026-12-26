@@ -113,6 +113,7 @@ export const categoryService = {
     file,
     url,
     attributes = [],
+    defaultTaxRate,
   }: CategoryModel.postBody & { organizationId: string }) {
     const name = createdTexts(translations);
     const created = createdAttributes(attributes);
@@ -170,7 +171,7 @@ export const categoryService = {
         });
         await tx
           .insert(categoryTable)
-          .values({ id, imageId, position: lastPosition });
+          .values({ id, imageId, position: lastPosition, defaultTaxRate });
         await writeCategoryName(tx, id, name);
         await insertAttributes(tx, id, created);
         return await readCategory(tx, id);
@@ -197,6 +198,7 @@ export const categoryService = {
     attributes,
     values,
     position,
+    defaultTaxRate,
     expectedVersion,
   }: CategoryModel.patchBody &
     uuidGuard &
@@ -289,13 +291,17 @@ export const categoryService = {
           if (invalid) {
             return invalid;
           }
-          if (!(imageUpdate || order) && isEmpty(edits)) {
+          const sameRate =
+            (defaultTaxRate ?? current.defaultTaxRate) ===
+            current.defaultTaxRate;
+          if (!(imageUpdate || order) && sameRate && isEmpty(edits)) {
             return current;
           }
 
           await tx
             .update(categoryTable)
             .set({
+              defaultTaxRate,
               updatedAt: new Date(),
               version: sql`${categoryTable.version} + 1`,
             })

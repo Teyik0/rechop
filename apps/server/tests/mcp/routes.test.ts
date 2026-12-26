@@ -218,6 +218,7 @@ describe.concurrent("MCP", () => {
       "delete_product",
       "discount_facets",
       "echo",
+      "eu_sales",
       "get_category",
       "get_discount",
       "get_order",

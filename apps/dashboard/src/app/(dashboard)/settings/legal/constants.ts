@@ -21,6 +21,9 @@ export const VAT_CHOICES = [
   { value: "CHARGED", label: "Yes, we charge VAT" },
 ];
 
+export const CASH_REGISTER_RULE =
+  "https://bofip.impots.gouv.fr/bofip/10691-PGP.html";
+
 export const CAPITAL = /^[1-9]\d{0,8}$/u;
 
 export const VAT_NUMBER = /^FR\d{11}$/u;

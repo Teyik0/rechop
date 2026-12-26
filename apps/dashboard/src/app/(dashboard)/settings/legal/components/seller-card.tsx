@@ -18,7 +18,13 @@ import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
-import { CAPITAL, FORM_LABELS, VAT_CHOICES, VAT_NUMBER } from "../constants";
+import {
+  CAPITAL,
+  CASH_REGISTER_RULE,
+  FORM_LABELS,
+  VAT_CHOICES,
+  VAT_NUMBER,
+} from "../constants";
 import type { LegalForm } from "./legal-chat-form";
 import { legalFormTool } from "./legal-chat-form";
 
@@ -273,13 +279,40 @@ export function SellerCard({
                       description={
                         field.state.value === "EXEMPT"
                           ? "A small business charges no VAT until its sales pass a yearly limit, unless it asked to. Your invoices then say “TVA non applicable”. Not sure? Ask your accountant or your tax office."
-                          : "Rechop does not compute VAT yet: your stores refuse checkout until it does."
+                          : "Your prices stay the ones customers pay: Rechop takes the French VAT out of them at checkout, at the rate of each product, and you declare it. A new product starts at the rate of its category, 20 % until you change it. A store with a location outside mainland France cannot ship. Orders already placed do not change."
                       }
                       items={VAT_CHOICES}
                       label={label("Do you charge VAT?", "vat")}
                     />
                   )}
                 </form.AppField>
+                <form.Subscribe
+                  selector={({ values }) => values.vat === "CHARGED"}
+                >
+                  {(charged) =>
+                    charged ? (
+                      <p className="border-warning/40 text-muted-foreground rounded-lg border px-3 py-2 text-sm text-pretty">
+                        <strong className="text-foreground font-medium">
+                          Before your first sale, ask your accountant about the
+                          cash register rule.
+                        </strong>{" "}
+                        A business that charges VAT and records payments from
+                        consumers must hold a certificate or a statement for its
+                        software (article 286, I, 3° bis of the French tax
+                        code), or risk a €7,500 fine. Rechop does not provide
+                        one yet.{" "}
+                        <a
+                          className="underline underline-offset-4"
+                          href={CASH_REGISTER_RULE}
+                          rel="noopener"
+                          target="_blank"
+                        >
+                          Read the rule
+                        </a>
+                      </p>
+                    ) : null
+                  }
+                </form.Subscribe>
                 <form.Subscribe
                   selector={({ values }) => values.vat === "CHARGED"}
                 >

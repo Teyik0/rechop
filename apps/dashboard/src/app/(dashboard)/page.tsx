@@ -1,5 +1,6 @@
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { paysFrenchVat } from "@rechop/server/modules/orders/vat-area";
 import { Button } from "@rechop/ui/components/button";
 import { Skeleton } from "@rechop/ui/components/skeleton";
 import { Table, TableBody, TableCell } from "@rechop/ui/components/table";
@@ -30,6 +31,7 @@ import {
   formatStock,
   stockAlert,
 } from "../../lib/format";
+import { EuSales } from "./components/eu-sales";
 import type { setupState } from "./components/open-your-store";
 import { OpenYourStore, setupDone } from "./components/open-your-store";
 import type { revenueByPeriod } from "./components/revenue";
@@ -119,6 +121,15 @@ export const route = defineRoute("/(dashboard)/")
       }
       return data;
     })();
+    const euSales = (async () => {
+      const { data, error } = await api.orders["eu-sales"].get({
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
 
     const setup = (async (): Promise<setupState> => {
       const [stores, locations, products, payments, seller, texts] =
@@ -136,8 +147,16 @@ export const route = defineRoute("/(dashboard)/")
       if (locations.error) {
         throw locations.error;
       }
+      const exempt = seller.data?.vatExempt ?? true;
+      const uncomputed = new Set(
+        locations.data.flatMap(({ address, id }) =>
+          exempt || !address || paysFrenchVat(address) ? [] : [id],
+        ),
+      );
       const collected = new Set(
-        locations.data.flatMap(({ id, pickup }) => (pickup ? [id] : [])),
+        locations.data.flatMap(({ id, pickup }) =>
+          pickup && !uncomputed.has(id) ? [id] : [],
+        ),
       );
       if (products.error) {
         throw products.error;
@@ -163,7 +182,10 @@ export const route = defineRoute("/(dashboard)/")
         : [];
       return {
         hasProduct,
-        identified: seller.data?.vatExempt === true,
+        identified:
+          exempt || !seller.data
+            ? Boolean(seller.data)
+            : paysFrenchVat({ ...seller.data.address, country: "FR" }),
         paid: payments.data?.status === "ACTIVE",
         priced: cheapest.some(
           ({ data }) => typeof data?.[0]?.priceMin === "number",
@@ -171,13 +193,15 @@ export const route = defineRoute("/(dashboard)/")
         missingTexts: texts.data.missing,
         delivers: stores.data.some(
           ({ locations: sold, shipping }) =>
-            shipping.length > 0 || sold.some((id) => collected.has(id)),
+            (shipping.length > 0 && !sold.some((id) => uncomputed.has(id))) ||
+            sold.some((id) => collected.has(id)),
         ),
       };
     })();
 
     return defer({
       setup,
+      euSales,
       orders,
       stocks,
       customers,
@@ -189,6 +213,7 @@ export const route = defineRoute("/(dashboard)/")
   .head(() => ({ meta: [{ title: "Dashboard — Rechop" }] }))
   .page(
     ({
+      euSales,
       lowStock,
       orders,
       recentOrders,
@@ -203,6 +228,9 @@ export const route = defineRoute("/(dashboard)/")
 
         <Await errorElement={null} fallback={null} resolve={setup}>
           {(state) => (setupDone(state) ? null : <OpenYourStore {...state} />)}
+        </Await>
+        <Await errorElement={null} fallback={null} resolve={euSales}>
+          {(sales) => <EuSales {...sales} />}
         </Await>
 
         <Await

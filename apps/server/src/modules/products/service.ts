@@ -20,7 +20,7 @@ import {
   productVariantTable,
 } from "../../../drizzle/schema";
 import { writeCartSelections } from "../carts/helpers/selections";
-import { readCategory } from "../categories/helpers/queries";
+import { categoryTaxRate, readCategory } from "../categories/helpers/queries";
 import { CollectionFull } from "../collections/errors";
 import { patchProblem, VersionConflict } from "../errors";
 import { availableLocale, lockLocales } from "../locales/helpers/queries";
@@ -53,11 +53,12 @@ import {
   StockInUse,
   StockLimitExceeded,
   StockNameTaken,
+  TaxRateRequired,
   VariantAttributeValueNotFound,
   VariantInBundle,
   VariantSkuTaken,
 } from "./errors";
-import { readBulk, reviewBulk } from "./helpers/bulk";
+import { bulkValues, readBulk, reviewBulk } from "./helpers/bulk";
 import { renameBundleVariants } from "./helpers/bundle-variants";
 import { patchBundle, postBundle } from "./helpers/bundle-writes";
 import {
@@ -428,6 +429,7 @@ export const productService = {
       translations,
       status: requestedStatus,
       categoryId,
+      taxRate,
       variants,
       images = [],
       collectionIds,
@@ -528,6 +530,7 @@ export const productService = {
           await tx.insert(productTable).values({
             id,
             categoryId,
+            taxRate: taxRate ?? (await categoryTaxRate(tx, categoryId)),
             perishable,
             status: requestedStatus,
           });
@@ -580,6 +583,7 @@ export const productService = {
     translations,
     status: requestedStatus,
     categoryId,
+    taxRate,
     locationId: namedLocation,
     inventories: stockOps,
     images: iOps,
@@ -609,6 +613,7 @@ export const productService = {
         translations,
         status: requestedStatus,
         categoryId,
+        taxRate,
         locationId: namedLocation,
         inventories: stockOps,
         images: iOps,
@@ -617,6 +622,9 @@ export const productService = {
         perishable,
         expectedVersion,
       });
+    }
+    if (taxRate === null) {
+      return new TaxRateRequired(id);
     }
     const split = splitVariantOperations("SINGLE", variants);
     if (split instanceof Error) {
@@ -673,6 +681,7 @@ export const productService = {
           translations,
           requestedStatus,
           categoryId,
+          taxRate,
           stockOps,
           iOps,
           vOps,
@@ -797,6 +806,7 @@ export const productService = {
             .update(productTable)
             .set({
               categoryId,
+              taxRate,
               perishable,
               status: requestedStatus,
               version: expectedVersion + 1,
@@ -960,23 +970,10 @@ export const productService = {
           if (reviewed instanceof Error) {
             return reviewed;
           }
-          const spoils = products.flatMap(({ id, perishable }) =>
-            perishable === undefined
-              ? []
-              : [sql`when ${id}::uuid then ${perishable}::boolean`],
-          );
-          const statuses = products.flatMap(({ id, status: next }) =>
-            next ? [sql`when ${id}::uuid then ${next}::"ProductStatus"`] : [],
-          );
           await tx
             .update(productTable)
             .set({
-              status: statuses.length
-                ? sql`case ${productTable.id} ${sql.join(statuses, sql` `)} else ${productTable.status} end`
-                : undefined,
-              perishable: spoils.length
-                ? sql`case ${productTable.id} ${sql.join(spoils, sql` `)} else ${productTable.perishable} end`
-                : undefined,
+              ...bulkValues(products),
               version: sql`${productTable.version} + 1`,
             })
             .where(

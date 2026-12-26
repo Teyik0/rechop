@@ -25,6 +25,7 @@ import {
   reservedDrift,
   storeStockDrift,
   surchargeDrift,
+  taxDrift,
   usageDrift,
 } from "./utils/drift";
 import {
@@ -95,6 +96,7 @@ afterAll(async () => {
       orderNumber: await orderNumberDrift(testDb),
       guestSheet: await guestSheetDrift(testDb),
       storeStock: await storeStockDrift(testDb),
+      tax: await taxDrift(testDb),
     }).toEqual({
       listing: [],
       priceListListing: [],
@@ -112,6 +114,7 @@ afterAll(async () => {
       orderNumber: [],
       guestSheet: [],
       storeStock: [],
+      tax: [],
     });
   } finally {
     await db.$client.close();

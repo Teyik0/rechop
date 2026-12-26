@@ -1,4 +1,5 @@
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
+import { paysFrenchVat } from "@rechop/server/modules/orders/vat-area";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Button } from "@rechop/ui/components/button";
 import { useQuery } from "@teyik0/furin/client";
@@ -112,12 +113,22 @@ function StoreRates({
   businessEmail,
   discounts,
   store,
+  vatExempt,
 }: {
   alone: boolean;
   businessEmail: string | null;
   discounts: DiscountModel.discountRow[];
   store: Store;
+  vatExempt: boolean;
 }) {
+  const { data: locations = [] } = useQuery(api.locations.get.live());
+  const overseas = locations.filter(
+    ({ address, id }) =>
+      !vatExempt &&
+      address &&
+      store.locations.includes(id) &&
+      !paysFrenchVat(address),
+  );
   const groups = groupsOf(store);
   const collects = useCollects(store);
   return (
@@ -179,6 +190,34 @@ function StoreRates({
           ))}
         </ul>
       ) : null}
+      {groups.length && overseas.length ? (
+        <p
+          className="text-warning border-t px-4 py-3 text-sm text-pretty"
+          role="status"
+        >
+          Nothing ships for now: your business charges VAT, and this store sells
+          the stock of {formatList(overseas.map(({ name }) => name))}, outside
+          mainland France and Monaco, whose VAT Rechop does not compute. Take it
+          out of the store in{" "}
+          <Link
+            className="underline underline-offset-4"
+            to="/settings/locations"
+          >
+            Settings › Locations
+          </Link>{" "}
+          to ship again.
+        </p>
+      ) : null}
+      {store.shipping.some(({ country }) => country === "GB") ? (
+        <p
+          className="text-warning border-t px-4 py-3 text-sm text-pretty"
+          role="status"
+        >
+          United Kingdom: for a parcel worth £135 or less, British VAT is due
+          from your first sale, and you must register there to pay it. Rechop
+          does not compute it. Ask your accountant, or take this country off.
+        </p>
+      ) : null}
       <div className="flex items-center gap-4 border-t px-4 py-3">
         <p className="grid min-w-0 flex-1 gap-0.5 text-sm">
           <span className="font-medium">Reply address</span>
@@ -213,8 +252,10 @@ function StoreRates({
 
 export function ShippingRates({
   businessEmail,
+  vatExempt,
 }: {
   businessEmail: string | null;
+  vatExempt: boolean;
 }) {
   const { data: stores = [] } = useQuery(api.stores.get.live());
   const { data: discounts = [] } = useQuery(
@@ -235,6 +276,7 @@ export function ShippingRates({
             discounts={discounts}
             key={store.id}
             store={store}
+            vatExempt={vatExempt}
           />
         ))}
       </div>

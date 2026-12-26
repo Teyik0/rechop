@@ -6,7 +6,7 @@ import { variantSku } from "@rechop/server/modules/products/model";
 import { catalogName } from "@rechop/server/modules/shared";
 import { standardSchema } from "@rechop/ui/lib/schema";
 
-import { formatList } from "../../../../lib/format";
+import { formatList, formatRate } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";
 import type { PriceList, Prices } from "../../../../lib/prices";
@@ -68,6 +68,7 @@ export interface OptionDraft {
   stockState: InventoryModel.stockState | null;
   surcharges: Prices;
   target: Target;
+  taxRate: ProductModel.taxRate | null;
 }
 
 export interface SlotDraft {
@@ -195,6 +196,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
         slug: resolveText(found.productSlug, locale),
         status: found.productStatus,
       },
+      taxRate: found.taxRate,
     };
   }
   if (found.kind === "stock") {
@@ -207,6 +209,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
       prices: {},
       surcharges: {},
       stockState: found.stockState,
+      taxRate: null,
     };
   }
   return {
@@ -218,6 +221,51 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
     prices: null,
     surcharges: {},
     stockState: null,
+    taxRate: found.highestTaxRate,
+  };
+}
+
+export interface PackContents {
+  collections: string[];
+  items: string[];
+  rates: ProductModel.taxRate[];
+  stocks: string[];
+  unpriced: string[];
+}
+
+export function contentsOf(
+  variants: VariantDraft[],
+  lists: PriceList[],
+): PackContents {
+  const held = variants.flatMap(({ prices, slots }) =>
+    slots.flatMap(({ options }) =>
+      options.map((option) => ({ option, sold: soldLists(prices, lists) })),
+    ),
+  );
+  const namesOf = (shown: typeof held) => [
+    ...new Set(shown.map(({ option }) => option.name)),
+  ];
+  return {
+    collections: namesOf(
+      held.filter(({ option }) => option.kind === "collection"),
+    ),
+    items: [
+      ...new Set(
+        held.map(({ option: { name, taxRate } }) =>
+          taxRate ? `${name} (${formatRate(taxRate)})` : name,
+        ),
+      ),
+    ],
+    rates: held.flatMap(({ option }) => option.taxRate ?? []),
+    stocks: namesOf(held.filter(({ option }) => option.kind === "stock")),
+    unpriced: namesOf(
+      held.filter(
+        ({ option: { kind, prices }, sold }) =>
+          kind !== "stock" &&
+          prices !== null &&
+          sold.some((list) => priceIn(prices, list) === undefined),
+      ),
+    ),
   };
 }
 

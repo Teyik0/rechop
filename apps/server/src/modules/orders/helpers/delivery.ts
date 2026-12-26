@@ -4,7 +4,8 @@ import { overLimit } from "@rechop/server/lib/rate-limit";
 
 import type { CustomerAt } from "../../customers/helpers/sheet";
 import { lastShippedTo } from "../../customers/helpers/sheet";
-import { pickupAt, pickupRefusal } from "../../locations/helpers/pickup";
+import type { publicSeller } from "../../legal/model";
+import { pickupAt, storePickup } from "../../locations/helpers/pickup";
 import { lockSelling } from "../../locations/helpers/queries";
 import { COUNTRIES } from "../../stores/constants";
 import { CountryNotShipped } from "../../stores/errors";
@@ -12,6 +13,8 @@ import { countryRefusal, shippedPricing } from "../../stores/helpers/shipping";
 import { AddressNotFound, AddressUnconfirmed } from "../errors";
 import type * as OrderModel from "../model";
 import type { ShippedPricing } from "./cart";
+import type { Place } from "./taxes";
+import { taxSchemeOf } from "./taxes";
 
 async function lastAddress(tx: Tx, held: CustomerAt) {
   const [order] = await lastShippedTo(tx, held);
@@ -28,15 +31,27 @@ export async function lastDelivery(
   return address ? { method: "HOME", address } : undefined;
 }
 
-export const deliveryRefusal = (
+const collectedAt = ({
+  address: { country, postalCode },
+  locationId,
+}: OrderModel.orderPickup): Place => ({
+  country,
+  postalCode,
+  pickupId: locationId,
+});
+
+export async function deliveryPlace(
   tx: Tx,
   storeId: string,
   to: OrderModel.deliveryChoice,
   now: Date,
-) =>
-  to.method === "HOME"
-    ? countryRefusal(tx, storeId, to.address)
-    : pickupRefusal(tx, storeId, to, now);
+) {
+  if (to.method === "HOME") {
+    return (await countryRefusal(tx, storeId, to.address)) ?? to.address;
+  }
+  const pickup = await storePickup(tx, storeId, to, now);
+  return pickup instanceof Error ? pickup : collectedAt(pickup);
+}
 
 export async function addressRefusal(
   to: OrderModel.deliveryChoice,
@@ -80,6 +95,7 @@ export async function lockDelivery(
   tx: Tx,
   storeId: string,
   to: OrderModel.deliveryChoice,
+  seller: Pick<publicSeller, "vatExempt">,
   also: string[],
   now: Date,
 ) {
@@ -95,8 +111,13 @@ export async function lockDelivery(
   );
   if (to.method === "HOME") {
     const { rate } = pricing;
-    return rate
-      ? {
+    if (!rate) {
+      return new CountryNotShipped(to.address.country);
+    }
+    const scheme = await taxSchemeOf(tx, storeId, seller, to.address);
+    return scheme instanceof Error
+      ? scheme
+      : {
           pricing,
           pool,
           first: pool[0],
@@ -105,18 +126,22 @@ export async function lockDelivery(
             delivery: to.method,
             shippingAddress: to.address,
             maxDays: rate.maxDays,
+            taxScheme: scheme,
           },
-        }
-      : new CountryNotShipped(to.address.country);
+        };
   }
   const pickup = await pickupAt(tx, pricing.stockPoolId, to, now);
-  return pickup instanceof Error
-    ? pickup
+  if (pickup instanceof Error) {
+    return pickup;
+  }
+  const taxScheme = await taxSchemeOf(tx, storeId, seller, collectedAt(pickup));
+  return taxScheme instanceof Error
+    ? taxScheme
     : {
         pricing,
         pool,
         first: to.locationId,
         promised: {},
-        sent: { delivery: to.method, pickup, pickupAt: to.at },
+        sent: { delivery: to.method, pickup, pickupAt: to.at, taxScheme },
       };
 }

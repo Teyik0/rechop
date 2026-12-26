@@ -36,6 +36,17 @@ export const formatPrice = (
   return format.format(cents / 100);
 };
 
+const percent = perLocale(
+  (locale) =>
+    new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+      style: "percent",
+    }),
+);
+
+export const formatRate = (taxRate: number) =>
+  percent().format(taxRate / 10_000);
+
 const day = perLocale(
   (locale) =>
     new Intl.DateTimeFormat(locale, {

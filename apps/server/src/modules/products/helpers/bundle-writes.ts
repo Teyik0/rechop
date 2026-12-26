@@ -244,6 +244,7 @@ export async function postBundle(
   {
     translations,
     status: requestedStatus,
+    taxRate,
     variants,
     images = [],
     collectionIds,
@@ -353,6 +354,7 @@ export async function postBundle(
           id,
           kind: "BUNDLE",
           categoryId: null,
+          taxRate,
           perishable,
           status: requestedStatus,
         });
@@ -417,6 +419,7 @@ async function reviewBundlePatch(
     translations,
     status: requestedStatus,
     categoryId,
+    taxRate,
     locationId,
     inventories: stockOps,
     images: iOps,
@@ -502,6 +505,7 @@ async function reviewBundlePatch(
         vOps,
         collections,
         perishable,
+        taxRate,
       },
       currentProduct: current,
     })
@@ -645,7 +649,7 @@ export async function patchBundle(
   body: BundlePatch,
 ) {
   const { id } = current;
-  const { translations, status: requestedStatus, images: iOps } = body;
+  const { translations, status: requestedStatus, taxRate, images: iOps } = body;
   const { collections, expectedVersion, perishable } = body;
   const reviewed = await reviewBundlePatch(
     organizationId,
@@ -687,6 +691,7 @@ export async function patchBundle(
           .set({
             perishable,
             status: requestedStatus,
+            taxRate,
             version: expectedVersion + 1,
           })
           .where(

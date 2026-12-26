@@ -4,6 +4,8 @@ import {
   uniquePerLocale,
 } from "@rechop/server/modules/locales/model";
 import { resolveCategory } from "@rechop/server/modules/locales/resolve";
+import { DEFAULT_TAX_RATE } from "@rechop/server/modules/products/constants";
+import { taxRate } from "@rechop/server/modules/products/model";
 import {
   catalogName,
   imageFile,
@@ -69,15 +71,17 @@ import {
   useShownLanguage,
 } from "../../../../lib/locales";
 import { useObjectUrl } from "./product-images";
+import { RATE_ITEMS, rateOf } from "./vat-rates";
 
 type Category = CategoryModel.categoryResult;
-type Listed = CategoryModel.publicCategoryResult;
+type Listed = CategoryModel.listedCategory;
 type Names = Texts<string>;
 
 const draftBody = (file: typeof imageFile | TOptional<typeof imageFile>) =>
   t.Object({
     name: localized(catalogName),
     file,
+    defaultTaxRate: taxRate,
     attributes: t.Refine(
       t.Array(
         t.Object({
@@ -348,6 +352,7 @@ function CategoryForm({
     defaultValues: {
       name: draftOf("", category?.name),
       file: undefined as File | undefined,
+      defaultTaxRate: category?.defaultTaxRate ?? DEFAULT_TAX_RATE,
       attributes: category
         ? category.attributes.map(({ id, name, values }): Draft => ({
             id,
@@ -364,11 +369,12 @@ function CategoryForm({
         : standardSchema(draftBody(imageFile)),
     },
     onSubmitInvalid: showFirstError,
-    onSubmit: async ({ value: { attributes, file, name } }) => {
+    onSubmit: async ({ value: { attributes, defaultTaxRate, file, name } }) => {
       if (!category) {
         const { data, error } = await api.categories.post({
           translations: translationsOf(name),
           file: file as File,
+          defaultTaxRate,
           ...(attributes.length && {
             attributes: attributes.map((attribute) => ({
               translations: translationsOf(attribute.name),
@@ -390,6 +396,7 @@ function CategoryForm({
         {
           translations: nameEdits(category.name, name),
           ...(file && { file }),
+          defaultTaxRate,
           ...attributeEdits(category.attributes, attributes),
         },
         { headers: { "x-version": category.version } },
@@ -461,6 +468,19 @@ function CategoryForm({
             />
           )}
         </form.Field>
+        <form.AppField name="defaultTaxRate">
+          {(field) => (
+            <field.SelectField
+              description="What its new products start with. Each keeps its own rate, and the products already here do not change."
+              items={RATE_ITEMS}
+              label="Default VAT Rate"
+              onChange={(key) =>
+                field.handleChange(rateOf(key) ?? DEFAULT_TAX_RATE)
+              }
+              value={String(field.state.value)}
+            />
+          )}
+        </form.AppField>
         <form.Field mode="array" name="attributes">
           {(list) => (
             <fieldset

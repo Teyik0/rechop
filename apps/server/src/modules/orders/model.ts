@@ -5,6 +5,7 @@ import { localeCode } from "../locales/model";
 import { BUYER_DATA } from "../mcp/constants";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
+import { TAX_RATES } from "../products/constants";
 import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
 import { postalCodePattern } from "../stores/constants";
 import { country } from "../stores/model";
@@ -15,6 +16,7 @@ import {
   MAX_CHOICES,
   MAX_QUANTITY,
   SHIP_WITHIN_DAYS,
+  TAX_SCHEMES,
 } from "./constants";
 
 export const OrderStatus = t.Union(
@@ -50,6 +52,25 @@ export const DeliveryMethod = t.Union(
   { additionalProperties: false },
 );
 export type DeliveryMethod = UnwrapSchema<typeof DeliveryMethod>;
+
+export const taxScheme = t.UnionEnum(TAX_SCHEMES, {
+  description:
+    "DOMESTIC: French VAT is included in the prices, for France and the rest of the EU. FRANCHISE: the merchant is VAT exempt (article 293 B of the French tax code) and shows no VAT. EXPORT: shipped outside the VAT area of the EU, French overseas departments included, without French VAT: the merchant keeps the proof of export.",
+});
+export type taxScheme = UnwrapSchema<typeof taxScheme>;
+
+export const taxes = t.ArrayUnbounded(
+  t.ObjectClosed({
+    taxRate: t.UnionEnum(TAX_RATES),
+    netAmount: t.Integer(),
+    taxAmount: t.Integer(),
+  }),
+  {
+    description:
+      "The VAT included in totalAmount, one entry per rate in hundredths of a percent (550 = 5.5 %), lowest first: discounts are taken off, and shipping is spread over the rates by what each costs without VAT. The net and tax amounts add up to totalAmount. Empty unless taxScheme is DOMESTIC.",
+  },
+);
+export type taxes = UnwrapSchema<typeof taxes>;
 
 export const OrderPeriod = t.Union([
   t.Literal("1d"),
@@ -421,6 +442,22 @@ export const revenue = t.ObjectClosed({
 });
 export type revenue = UnwrapSchema<typeof revenue>;
 
+const yearSales = (year: string) =>
+  t.Integer({ description: `Sales of ${year}, in euro cents without VAT.` });
+
+export const euSales = t.ObjectClosed({
+  thisYear: yearSales("the current calendar year"),
+  lastYear: yearSales("the calendar year before"),
+  alertAt: t.Integer({
+    description: "From this amount in either year, prepare for the limit.",
+  }),
+  limit: t.Integer({
+    description:
+      "Above this amount in either year, the VAT of the customer's country is due, declared through the OSS desk: Rechop does not compute it.",
+  }),
+});
+export type euSales = UnwrapSchema<typeof euSales>;
+
 export const updateStatusBody = t.ObjectClosed({
   status: t.Union([t.Literal("CANCELLED"), t.Literal("REFUNDED")]),
 });
@@ -551,6 +588,10 @@ const orderLine = {
   quantity: t.Integer(),
   totalPrice: t.Integer(),
   discountAmount: t.Integer(),
+  taxRate: t.Nullable(t.UnionEnum([0, ...TAX_RATES]), {
+    description:
+      "The VAT rate of this line when it was ordered, in hundredths of a percent; 0 without VAT. Null where the VAT is counted elsewhere: on the contents of a pack split by rate, or on the pack for the contents of one with a single rate.",
+  }),
   createdAt: t.Date(),
   updatedAt: t.Date(),
 };
@@ -663,7 +704,11 @@ export const orderResult = t.ObjectClosed({
     description: PREPARED_PARCELS,
   }),
   subtotalAmount: t.Integer(),
-  taxAmount: t.Integer(),
+  taxScheme,
+  taxAmount: t.Integer({
+    description: "The VAT included in totalAmount, the sum of taxes.",
+  }),
+  taxes,
   totalAmount: t.Integer(),
   applicationFeeAmount: t.Integer({
     description:

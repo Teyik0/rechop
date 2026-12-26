@@ -1,6 +1,7 @@
 import type * as CollectionModel from "@rechop/server/modules/collections/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { localeEntries, localized } from "@rechop/server/modules/locales/model";
+import { DEFAULT_TAX_RATE } from "@rechop/server/modules/products/constants";
 import * as ProductModel from "@rechop/server/modules/products/model";
 import { Badge } from "@rechop/ui/components/badge";
 import {
@@ -24,7 +25,7 @@ import { useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
-import { AiFilled, useChatForm } from "../../../../components/chat";
+import { AiFilled, useAsk, useChatForm } from "../../../../components/chat";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
 import {
@@ -56,6 +57,7 @@ import type {
 } from "./pack-draft";
 import {
   apartValue,
+  contentsOf,
   createdVariants,
   namesMissing,
   newVariant,
@@ -83,6 +85,8 @@ import {
   imagesProblem,
 } from "./product-images";
 import { STATUS_BADGE } from "./products-table";
+import { VatCard } from "./vat-card";
+import { askRate, heldText, packRateTool } from "./vat-rates";
 
 const VARIANT_FIELD = /^variants\[(?<index>\d+)\]\./u;
 const textsSchema = standardSchema(
@@ -240,6 +244,7 @@ type PackFields = ReturnType<typeof blankFields>;
 const blankFields = () => ({
   translations: {} as Translations,
   status: "DRAFT" as ProductModel.productStatus,
+  taxRate: DEFAULT_TAX_RATE as ProductModel.taxRate | null,
   perishable: false,
   images: draftsOf([]),
   collectionIds: [] as string[],
@@ -258,6 +263,8 @@ const save = async (
           Object.entries({
             translations: translationEdits(textsOf(saved), value.translations),
             status: value.status === saved.status ? undefined : value.status,
+            taxRate:
+              value.taxRate === saved.taxRate ? undefined : value.taxRate,
             perishable:
               value.perishable === saved.perishable
                 ? undefined
@@ -284,6 +291,7 @@ const save = async (
           ...text,
         })),
         status: value.status,
+        taxRate: value.taxRate,
         perishable: value.perishable,
         images: imageOperations([], value.images).create,
         collectionIds: value.collectionIds,
@@ -333,9 +341,11 @@ const messagesOf = (
 export function PackEditor({
   initialCollections,
   pack,
+  vatExempt,
 }: {
   initialCollections: CollectionModel.collectionResult[];
   pack?: PackDetails;
+  vatExempt: boolean | undefined;
 }) {
   const navigate = useNavigate();
   const { draftOf, locale, locales, withText } = useLocales();
@@ -362,6 +372,7 @@ export function PackEditor({
       ? {
           ...fields,
           status: current.status,
+          taxRate: current.taxRate,
           perishable: current.perishable,
           images: draftsOf(current.images),
           collectionIds: current.collectionIds,
@@ -477,6 +488,8 @@ export function PackEditor({
     }),
     [form],
   );
+  const ask = useAsk();
+  const rateFilled = useChatForm(form, packRateTool);
   const aiFilled = useChatForm(form, { ...packFormTool, toForm, recap });
 
   const languageSwitch = (
@@ -625,6 +638,36 @@ export function PackEditor({
                   </CardDescription>
                 </CardHeader>
               </Card>
+
+              <form.AppField name="taxRate">
+                {(field) => (
+                  <form.Subscribe
+                    selector={({ values: { translations, variants } }) => ({
+                      text: translations[locale],
+                      variants,
+                    })}
+                  >
+                    {({ text, variants }) => {
+                      const contents = contentsOf(variants, lists);
+                      return (
+                        <VatCard
+                          contents={contents}
+                          filled={
+                            aiFilled.has("taxRate") || rateFilled.has("taxRate")
+                          }
+                          onAsk={() =>
+                            ask(askRate("pack", text, heldText(contents)))
+                          }
+                          onChange={field.handleChange}
+                          unnamed={!text?.name.trim()}
+                          value={field.state.value}
+                          vatExempt={vatExempt}
+                        />
+                      );
+                    }}
+                  </form.Subscribe>
+                )}
+              </form.AppField>
 
               <form.Field name="perishable">
                 {(field) => (

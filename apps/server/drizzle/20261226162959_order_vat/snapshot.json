@@ -1,0 +1,299 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "4c89e5c2-458b-42a9-a5b9-895b63a09967",
+  "prevIds": [
+    "b79334d7-67eb-4c40-b7df-89a471e76d97"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "TaxScheme"
+      ],
+      "writes": [
+        "s|enum|public.TaxScheme",
+        "n|enum|public.TaxScheme",
+        "e|enum|public.TaxScheme",
+        "n|type|public.TaxScheme"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Category",
+        "defaultTaxRate"
+      ],
+      "writes": [
+        "s|col|public.Category.defaultTaxRate",
+        "n|col|public.Category.defaultTaxRate",
+        "e|col|public.Category.defaultTaxRate"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItem",
+        "taxRate"
+      ],
+      "writes": [
+        "s|col|public.OrderItem.taxRate",
+        "n|col|public.OrderItem.taxRate",
+        "e|col|public.OrderItem.taxRate"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "taxScheme"
+      ],
+      "writes": [
+        "s|col|public.Order.taxScheme",
+        "n|col|public.Order.taxScheme",
+        "e|col|public.Order.taxScheme"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|enum|public.TaxScheme"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "taxRate"
+      ],
+      "writes": [
+        "s|col|public.Product.taxRate",
+        "n|col|public.Product.taxRate",
+        "e|col|public.Product.taxRate"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Category"
+      ],
+      "writes": [
+        "s|ck|public.Category.Category_defaultTaxRate_check",
+        "n|ck|public.Category.Category_defaultTaxRate_check",
+        "e|ck|public.Category.Category_defaultTaxRate_check",
+        "n|con|public.Category.Category_defaultTaxRate_check"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
+        "n|sch|public",
+        "n|col|public.Category.defaultTaxRate"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItem"
+      ],
+      "writes": [
+        "s|ck|public.OrderItem.OrderItem_taxRate_check",
+        "n|ck|public.OrderItem.OrderItem_taxRate_check",
+        "e|ck|public.OrderItem.OrderItem_taxRate_check",
+        "n|con|public.OrderItem.OrderItem_taxRate_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|col|public.OrderItem.taxRate"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_tax_check",
+        "n|ck|public.Order.Order_tax_check",
+        "e|ck|public.Order.Order_tax_check",
+        "n|con|public.Order.Order_tax_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.taxAmount",
+        "n|col|public.Order.totalAmount",
+        "n|col|public.Order.taxScheme"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Product"
+      ],
+      "writes": [
+        "s|ck|public.Product.Product_taxRate_check",
+        "n|ck|public.Product.Product_taxRate_check",
+        "e|ck|public.Product.Product_taxRate_check",
+        "n|con|public.Product.Product_taxRate_check"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.Product.taxRate",
+        "n|col|public.Product.kind"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "TaxScheme",
+        "values": [
+          "DOMESTIC",
+          "FRANCHISE",
+          "EXPORT"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Category",
+        "name": "defaultTaxRate",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "2000",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItem",
+        "name": "taxRate",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "taxScheme",
+        "type": "TaxScheme",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Product",
+        "name": "taxRate",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "2000",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Category",
+        "name": "Category_defaultTaxRate_check",
+        "value": "\"defaultTaxRate\" in (210, 550, 1000, 2000)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItem",
+        "name": "OrderItem_taxRate_check",
+        "value": "\"taxRate\" in (0, 210, 550, 1000, 2000)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_tax_check",
+        "value": "\"taxAmount\" between 0 and \"totalAmount\" and (\"taxScheme\" = 'DOMESTIC' or \"taxAmount\" = 0)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Product",
+        "name": "Product_taxRate_check",
+        "value": "case when \"taxRate\" is null then \"kind\" = 'BUNDLE' else \"taxRate\" in (210, 550, 1000, 2000) end",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
