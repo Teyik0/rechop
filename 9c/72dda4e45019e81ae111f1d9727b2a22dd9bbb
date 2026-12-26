@@ -1,0 +1,33 @@
+LICENSE.md
+  s_f9711ae8e87a92::t_e332565bb6c7d8 1-75
+README.md
+  s_2506fc84b12bae::t_a5ed8f146eb699 10-18
+examples/storefront/LICENSE
+  s_2506fc84b12bae::t_bffb98d3b98652 1-21
+package.json
+  s_2506fc84b12bae::t_2b1055b492f510 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c72dda4e45019e81ae111f1d9727b2a22dd9bbb",
+  "prompts": {},
+  "sessions": {
+    "s_2506fc84b12bae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "018587e5-e3ab-4af6-b3ec-d385fdae2c62",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_f9711ae8e87a92": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fe52ae6-83ad-4bf7-9568-6df4921a7044",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
