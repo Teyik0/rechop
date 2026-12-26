@@ -32,6 +32,7 @@ import {
   sellerTable,
   storeOrderCounterTable,
   storeTable,
+  subscriptionTable,
   userTable,
 } from "../drizzle/schema";
 import { LANGUAGES } from "../src/modules/locales/model";
@@ -139,6 +140,9 @@ export async function dropMerchants(tx: Tx) {
   await tx
     .delete(paymentAccountTable)
     .where(inArray(paymentAccountTable.organizationId, demo));
+  await tx
+    .delete(subscriptionTable)
+    .where(inArray(subscriptionTable.organizationId, demo));
   await tx.delete(sellerTable).where(inArray(sellerTable.organizationId, demo));
   await tx
     .delete(legalTextTable)
@@ -319,7 +323,7 @@ async function addSales(
         subtotalAmount,
         shippingAmount: SHIPPING,
         totalAmount,
-        applicationFeeAmount: applicationFeeOf(totalAmount),
+        applicationFeeAmount: applicationFeeOf(totalAmount, "FREE"),
       },
       parcel: {
         id: parcelId,

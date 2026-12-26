@@ -67,6 +67,7 @@ import {
 import type { createTestDatabase, TestDatabase } from "./db-manager";
 import { allDrifts } from "./drift";
 import { openTestPayments } from "./stores";
+import { createBillingMock } from "./stripe-billing";
 
 export const LOCALE = "fr" as const;
 
@@ -580,10 +581,15 @@ const createStripeMock = async () => {
     () => Promise<Pick<Stripe.Refund, "status">>
   >();
   const { sessions } = stripeClient.checkout;
+  const billing = createBillingMock(stripeClient);
   const create = spyOn(sessions, "create").mockImplementation((async (
-    { line_items = [], discounts = [] }: Stripe.Checkout.SessionCreateParams,
+    params: Stripe.Checkout.SessionCreateParams,
     options?: Stripe.RequestOptions,
   ) => {
+    if (params.mode === "subscription") {
+      return billing.openPage(params);
+    }
+    const { line_items = [], discounts = [] } = params;
     const account = onAccount(options);
     await Promise.all(
       line_items.map(({ price_data }) =>
@@ -644,6 +650,9 @@ const createStripeMock = async () => {
     _params: unknown,
     options?: Stripe.RequestOptions,
   ) => {
+    if (billing.pages.has(id)) {
+      return await billing.expirePage(id);
+    }
     owned(sessionAccounts, id, options);
     await beforeExpire.get(id)?.();
     if (statuses.get(id) !== "open") {
@@ -753,6 +762,7 @@ const createStripeMock = async () => {
   return {
     afterListRefunds,
     amounts,
+    billing,
     listEvents,
     movedPayments,
     paymentIntents,
@@ -784,6 +794,7 @@ const createStripeMock = async () => {
     statuses,
     restore: () => {
       activeStripe = undefined;
+      billing.restore();
       for (const spy of [
         coupons,
         deleteCoupon,
@@ -1654,7 +1665,7 @@ export const createTestOrder = async (
       .values({
         id: Bun.randomUUIDv7(),
         paymentAccountId,
-        applicationFeeAmount: 0,
+        applicationFeeAmount: Math.round((variant.price + 500) / 50),
         storeId,
         number: await nextOrderNumber(tx, storeId),
         ...(await testBuyer(tx, userId)),
@@ -1971,6 +1982,41 @@ export const sendStripeEvent = async ({
     }),
   );
   return response;
+};
+
+export const sendBillingEvent = async (
+  type: string,
+  object: Record<string, unknown>,
+  { livemode = false, secret }: { livemode?: boolean; secret?: string } = {},
+) => {
+  const [{ stripeClient }, { subscriptionRouter }, { env }] = await Promise.all(
+    [
+      import("@rechop/server/lib/stripe"),
+      import("@rechop/server/modules/subscriptions"),
+      import("@rechop/server/lib/env"),
+    ],
+  );
+  const payload = JSON.stringify({
+    id: `evt_${crypto.randomUUID()}`,
+    object: "event",
+    type,
+    livemode,
+    data: { object },
+  });
+  return await subscriptionRouter.handle(
+    new Request("http://localhost/stripe/subscriptions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature":
+          await stripeClient.webhooks.generateTestHeaderStringAsync({
+            payload,
+            secret: secret ?? env.STRIPE_BILLING_WEBHOOK_SECRET ?? "",
+          }),
+      },
+      body: payload,
+    }),
+  );
 };
 
 export const paidSession = async (order: {

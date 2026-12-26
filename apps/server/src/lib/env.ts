@@ -30,6 +30,7 @@ const settings = t.Refine(
     STOREFRONT_SOCKET: t.Optional(t.String({ minLength: 1 })),
     STRIPE_SECRET_KEY: t.String({ pattern: "^(sk|rk)_(test|live)_" }),
     STRIPE_CONNECT_WEBHOOK_SECRET: t.String({ minLength: 1 }),
+    STRIPE_BILLING_WEBHOOK_SECRET: t.Optional(t.String({ minLength: 1 })),
     RESEND_API_KEY: t.String(),
 
     GOOGLE_CLIENT_ID: t.Optional(t.String({ minLength: 1 })),
@@ -83,6 +84,8 @@ function validateEnv(): EnvSchema {
     BEHIND_EDGE: process.env.BEHIND_EDGE,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     STRIPE_CONNECT_WEBHOOK_SECRET: process.env.STRIPE_CONNECT_WEBHOOK_SECRET,
+    STRIPE_BILLING_WEBHOOK_SECRET:
+      process.env.STRIPE_BILLING_WEBHOOK_SECRET || undefined,
     NODE_ENV: Bun.env.NODE_ENV,
     PORT: process.env.PORT,
     SOCKET_PATH: process.env.SOCKET_PATH,

@@ -9,6 +9,7 @@ import { log } from "evlog";
 import { organizationTable } from "../../../drizzle/schema";
 import type { Payee } from "../payments/helpers/account";
 import { reachableAccounts } from "../payments/helpers/account";
+import { followSubscription } from "../subscriptions/helpers/subscription";
 import { RESEND_HOURS } from "./constants";
 import { accountOf } from "./helpers/payee";
 import { orderService } from "./service";
@@ -72,12 +73,21 @@ async function rereadMerchant(organizationId: string) {
   );
 }
 
+const everyMerchant = () =>
+  db.select({ id: organizationTable.id }).from(organizationTable);
+
+export const rereadSubscriptions = () =>
+  attempt("subscriptions", async () => {
+    await inTurn(await everyMerchant(), ({ id }) =>
+      attempt("subscription", () => followSubscription(id), {
+        organizationId: id,
+      }),
+    );
+  });
+
 export const rereadPayments = () =>
   attempt("refunds and disputes", async () => {
-    const merchants = await db
-      .select({ id: organizationTable.id })
-      .from(organizationTable);
-    await inTurn(merchants, ({ id }) =>
+    await inTurn(await everyMerchant(), ({ id }) =>
       attempt("refunds and disputes", () => rereadMerchant(id), {
         organizationId: id,
       }),
@@ -86,5 +96,6 @@ export const rereadPayments = () =>
 
 export async function sweep() {
   await sweepOrders();
+  await rereadSubscriptions();
   await rereadPayments();
 }

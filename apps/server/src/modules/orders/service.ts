@@ -43,6 +43,7 @@ import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
 import { shippedPricing } from "../stores/helpers/shipping";
+import { planOf } from "../subscriptions/helpers/plan";
 import { toRefund } from "../withdrawals/helpers/queries";
 import { CHECKOUT_HOLD_MS, PAYMENT_READS, STALE_BATCH } from "./constants";
 import {
@@ -209,7 +210,7 @@ export const orderService = {
           return ready;
         }
         return ready.termsId === termsId
-          ? { ...own, seller: ready.seller }
+          ? { ...own, seller: ready.seller, plan: await planOf(tx) }
           : new TermsChanged(ready.termsId);
       },
       SNAPSHOT,
@@ -333,7 +334,10 @@ export const orderService = {
     }
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
-    const applicationFeeAmount = applicationFeeOf(quote.totalAmount);
+    const applicationFeeAmount = applicationFeeOf(
+      quote.totalAmount,
+      account.plan,
+    );
     const checkout = await createStripeCheckout({
       ...onAccount,
       orderId,
@@ -880,7 +884,7 @@ export const orderService = {
       if (
         !stripePaymentIntentId ||
         (await refundStripePayment(stripePaymentIntentId, accountOf(payee), {
-          withFee: true,
+          withFee: order.applicationFeeAmount > 0,
         })) === "succeeded"
       ) {
         await this.cancelPending(payee, { id, stripeSessionId });
@@ -953,7 +957,7 @@ export const orderService = {
     const refund = await refundStripePayment(
       stripePaymentIntentId,
       accountOf(payee),
-      { withFee: true },
+      { withFee: order.applicationFeeAmount > 0 },
     );
     if (refund === null || refund === "failed") {
       return new RefundFailed();
