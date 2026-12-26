@@ -107,6 +107,7 @@ export const readCart = (
       taxRate: productTable.taxRate,
       productName: productTranslationTable.name,
       productStatus: productTable.status,
+      perishable: productTable.perishable,
       carried: sql<boolean>`${carries(store, productTable.id)}`,
     })
     .from(productVariantTable)
@@ -441,6 +442,7 @@ function lineOf(
     variantId: variant.id,
     variantName: variant.label,
     variantSku: variant.sku,
+    perishable: variant.perishable,
     currency: sold,
     stock: stock.map(({ inventoryId, quantityPerUnit }) => ({
       inventoryId,
@@ -620,12 +622,13 @@ export const refusal = <Problem extends Error>(
 
 export interface Promised {
   maxDays?: number;
-  readyHours?: number;
+  pickup?: { at: Date; timeZone: string };
 }
 
-const slower = (now: Promised, said: Promised) =>
-  (now.maxDays ?? 0) > (said.maxDays ?? Number.POSITIVE_INFINITY) ||
-  (now.readyHours ?? 0) > (said.readyHours ?? Number.POSITIVE_INFINITY);
+const slower = (
+  now: Pick<Promised, "maxDays">,
+  said: Pick<Promised, "maxDays">,
+) => (now.maxDays ?? 0) > (said.maxDays ?? Number.POSITIVE_INFINITY);
 
 export const unseenTotal = (
   quote: { totalAmount: number; currency: currency; promised: Promised },
@@ -701,5 +704,6 @@ export const quoteChanged = (
       line.variantId !== quote.lines[i]?.variantId ||
       line.unitPrice !== quote.lines[i]?.unitPrice ||
       line.currency !== quote.lines[i]?.currency ||
+      line.perishable !== quote.lines[i]?.perishable ||
       line.discountAmount !== quote.lines[i]?.discountAmount,
   );

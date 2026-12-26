@@ -26,6 +26,7 @@ import { readyToSell } from "../legal/helpers/seller";
 import { availableLocale } from "../locales/helpers/queries";
 import type { languageCode } from "../locales/model";
 import { allocate } from "../locations/helpers/allocation";
+import { pickupKept } from "../locations/helpers/pickup";
 import {
   PaymentAccountDisconnected,
   PaymentsNotReady,
@@ -122,6 +123,7 @@ import {
   writePaymentState,
 } from "./helpers/payment-state";
 import {
+  dueAt,
   find,
   findMany,
   forShopper,
@@ -134,6 +136,7 @@ import {
   shopDay,
   shopToday,
   sinceShopDay,
+  sortKeys,
   zone,
 } from "./helpers/queries";
 import { everPaid, keptAmount, largestFirst } from "./helpers/sales";
@@ -210,6 +213,7 @@ export const orderService = {
       return pages;
     }
     const holder = { customerId, guestId, storeId };
+    const asked = new Date();
     const account = await withTenant(
       organizationId,
       async (tx) => {
@@ -217,7 +221,7 @@ export const orderService = {
         if (unavailable) {
           return unavailable;
         }
-        const place = await deliveryPlace(tx, storeId, delivery);
+        const place = await deliveryPlace(tx, storeId, delivery, asked);
         if (place instanceof Error) {
           return place;
         }
@@ -287,7 +291,7 @@ export const orderService = {
           if (pricing instanceof Error) {
             return pricing;
           }
-          const promised = await promisedFor(tx, pricing, delivery);
+          const promised = await promisedFor(tx, pricing, delivery, asked);
           if (promised instanceof Error) {
             return promised;
           }
@@ -416,6 +420,7 @@ export const orderService = {
               delivery,
               account.seller,
               replaced.stock.map(({ locationId }) => locationId),
+              asked,
             );
             if (locks instanceof Error) {
               return locks;
@@ -696,6 +701,8 @@ export const orderService = {
         orderNumber: held.number,
         status: held.status,
         deliveryMethod: held.delivery,
+        pickupAt: held.pickupAt,
+        timeZone: held.pickup?.timeZone ?? null,
       };
     }
     const payee = { organizationId, paymentAccountId, stripeAccountId };
@@ -712,6 +719,9 @@ export const orderService = {
           orderNumber: order.number,
           status: order.status,
           deliveryMethod: order.delivery.method,
+          pickupAt: order.pickupAt,
+          timeZone:
+            order.delivery.method === "PICKUP" ? order.delivery.timeZone : null,
         }
       : new OrderNotFound();
   },
@@ -887,6 +897,9 @@ export const orderService = {
           storeId: orderTable.storeId,
           customerId: orderTable.customerId,
           discountCodeId: orderTable.discountCodeId,
+          pickup: orderTable.pickup,
+          pickupAt: orderTable.pickupAt,
+          orderedAt: orderTable.createdAt,
         })
         .from(orderTable)
         .where(
@@ -899,13 +912,19 @@ export const orderService = {
       if (!order) {
         return;
       }
-      const { buyerEmail, customerId, ...cart } = order;
+      const { buyerEmail, customerId, orderedAt, pickup, pickupAt, ...cart } =
+        order;
+      const collectedAt =
+        pickup && pickupAt
+          ? await pickupKept(tx, pickup, { at: pickupAt, orderedAt })
+          : undefined;
       await tx
         .update(orderTable)
         .set({
           status: "PAID",
           stripePaymentIntentId,
           paidAt: now,
+          pickupAt: collectedAt,
           customerId: customerId ?? (await openGuest(tx, buyerEmail)),
         })
         .where(eq(orderTable.id, id));
@@ -1077,7 +1096,7 @@ export const orderService = {
           .select({ id: orderTable.id })
           .from(orderTable)
           .where(listFilter(filters))
-          .orderBy(direction(orderTable[sortBy]), direction(orderTable.id))
+          .orderBy(direction(sortKeys[sortBy]), direction(orderTable.id))
           .offset(skip)
           .limit(take);
         return await findMany(
@@ -1211,6 +1230,7 @@ export const orderService = {
                 sql<Date | null>`min(${orderTable.paidAt}) filter (where ${paidAnd("PENDING")})`.mapWith(
                   orderTable.paidAt,
                 ),
+              lateToPrepare: counted(paidAnd("PENDING"), sql`${dueAt} < now()`),
               toShip: counted(paidAnd("PREPARED"), by("HOME")),
               toPickUp: counted(paidAnd("PREPARED"), by("PICKUP")),
               prepared: {

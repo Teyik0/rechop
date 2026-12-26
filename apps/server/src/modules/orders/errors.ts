@@ -216,7 +216,7 @@ export class StripeUnavailable extends HTTPError.id(
 
 export class PriceChanged extends HTTPError.id("PRICE_CHANGED", "Conflict") {
   override readonly detail =
-    "A price, or the delivery or pickup time, changed during the checkout. Reload and retry.";
+    "A price, the delivery time, or whether a product can be returned changed during the checkout. Reload and retry.";
 }
 
 export class VariantNotAvailable extends HTTPError.id(

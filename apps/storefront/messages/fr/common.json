@@ -23,8 +23,9 @@
   "common_hours_opens_tomorrow": "Fermé, ouvre demain à {time}",
   "common_hours_opens_on": "Fermé, ouvre {date} à {time}",
   "common_pickup": "Retrait sur place",
+  "common_pickup_at": "{day} à {time}",
   "common_pickup_free": "Gratuit",
-  "common_pickup_offered": "Retrait gratuit des commandes, prêtes sous {hours} h",
+  "common_pickup_offered": "Retrait gratuit des commandes, prêtes sous {delay}",
   "common_vat_included": "dont TVA {rate}",
   "common_vat_export": "Hors TVA française. Des taxes peuvent être dues à l’arrivée."
 }

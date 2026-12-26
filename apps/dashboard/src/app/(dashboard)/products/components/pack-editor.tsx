@@ -71,6 +71,7 @@ import {
   collectionChanges,
   CollectionsCard,
   DeleteProductCard,
+  PerishableCard,
   problemMessage,
   ReadinessCard,
   StatusCard,
@@ -243,6 +244,7 @@ const blankFields = () => ({
   translations: {} as Translations,
   status: "DRAFT" as ProductModel.productStatus,
   taxRate: DEFAULT_TAX_RATE as ProductModel.taxRate | null,
+  perishable: false,
   images: draftsOf([]),
   collectionIds: [] as string[],
   variants: [newVariant()],
@@ -262,6 +264,10 @@ const save = async (
             status: value.status === saved.status ? undefined : value.status,
             taxRate:
               value.taxRate === saved.taxRate ? undefined : value.taxRate,
+            perishable:
+              value.perishable === saved.perishable
+                ? undefined
+                : value.perishable,
             images: imageOperations(saved.images, value.images),
             collections: collectionChanges(
               saved.collectionIds,
@@ -285,6 +291,7 @@ const save = async (
         })),
         status: value.status,
         taxRate: value.taxRate,
+        perishable: value.perishable,
         images: imageOperations([], value.images).create,
         collectionIds: value.collectionIds,
         variants: createdVariants(value.variants, lists, value.images),
@@ -365,6 +372,7 @@ export function PackEditor({
           ...fields,
           status: current.status,
           taxRate: current.taxRate,
+          perishable: current.perishable,
           images: draftsOf(current.images),
           collectionIds: current.collectionIds,
           variants: variantDraftsOf(current, locale),
@@ -473,7 +481,10 @@ export function PackEditor({
     [form, locale],
   );
   const recap = useCallback(
-    () => packRecap(form.getFieldValue("variants")),
+    () => ({
+      perishable: form.getFieldValue("perishable"),
+      ...packRecap(form.getFieldValue("variants")),
+    }),
     [form],
   );
   const aiFilled = useChatForm(form, { ...packFormTool, toForm, recap });
@@ -640,6 +651,16 @@ export function PackEditor({
                   </form.Subscribe>
                 )}
               </form.AppField>
+
+              <form.Field name="perishable">
+                {(field) => (
+                  <PerishableCard
+                    filled={aiFilled.has("perishable")}
+                    onChange={field.handleChange}
+                    value={field.state.value}
+                  />
+                )}
+              </form.Field>
 
               <form.Field name="collectionIds">
                 {(field) => (

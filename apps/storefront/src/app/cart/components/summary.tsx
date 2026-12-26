@@ -17,7 +17,7 @@ import {
   guestCart,
   saveGuestCode,
 } from "../../../lib/cart";
-import { countryName, formatPrice } from "../../../lib/format";
+import { countryName, formatPickup, formatPrice } from "../../../lib/format";
 import { btn, field } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
@@ -40,6 +40,9 @@ export const blocker = (cart: Cart) => {
   }
   if (!(cart.shipping || cart.pickup)) {
     return m.cart_blocked_shipping();
+  }
+  if (cart.pickup && !cart.pickup.times.length) {
+    return m.cart_blocked_pickup_closed();
   }
   if (cart.discount?.problem && !codeOutranked(cart)) {
     return cart.discount.missing === null
@@ -136,7 +139,8 @@ export function Summary({
           />
         </div>
       ) : null}
-      <Totals cart={cart} />
+      <Totals cart={cart} ready={readyFrom(cart)} />
+      <Perishable lines={cart.lines} />
       <div className="grid gap-2.5">
         {blocked ? (
           <p className={alert} id="bloque" role="status">
@@ -147,7 +151,11 @@ export function Summary({
           <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
           {m.cart_checkout()}
         </CheckoutLink>
-        <p className="text-pebble text-[13px]">{m.cart_checkout_note()}</p>
+        <p className="text-pebble text-[13px]">
+          {(cart.lines.every(({ perishable }) => perishable)
+            ? m.cart_checkout_secure
+            : m.cart_checkout_note)()}
+        </p>
         {signedIn ? null : (
           <p className="text-pebble text-[13px]">
             <ParaglideMessage
@@ -183,7 +191,27 @@ function Collected({ cart }: { cart: Cart }) {
   ) : null;
 }
 
-export function Totals({ cart }: { cart: Cart }) {
+export function Perishable({ lines }: Pick<Cart, "lines">) {
+  const names = lines.flatMap(({ perishable, productName }) =>
+    perishable ? [productName] : [],
+  );
+  return names.length ? (
+    <p className="text-pebble text-[13px]">
+      {m.cart_perishable({ names: [...new Set(names)].join(", ") })}
+    </p>
+  ) : null;
+}
+
+const readyFrom = ({ pickup: place }: Cart) => {
+  const [first] = place?.times ?? [];
+  return place && first
+    ? m.checkout_pickup_ready({
+        time: formatPickup(first, place.hours.timeZone),
+      })
+    : undefined;
+};
+
+export function Totals({ cart, ready }: { cart: Cart; ready?: string }) {
   const { pickup: place } = cart;
   return (
     <dl className="border-soft/18 grid grid-cols-[1fr_auto] gap-y-2.5 border-t pt-5 text-[15px] tabular-nums">
@@ -215,7 +243,7 @@ export function Totals({ cart }: { cart: Cart }) {
               (cart.shipping && countryName(cart.shipping.country))}
             <span className="block text-[13px]">
               {place
-                ? m.checkout_pickup_ready({ hours: place.readyHours })
+                ? ready
                 : cart.shipping &&
                   m.checkout_delivery_note({ days: cart.shipping.maxDays })}
             </span>

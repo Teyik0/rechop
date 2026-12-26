@@ -1472,6 +1472,25 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(await stockOf(variant.id)).toBe(10);
     });
 
+    test("refuses a product marked perishable meanwhile", async () => {
+      const variant = await createVariant(1000);
+      const result = await runBlocked(
+        testDb,
+        lockInventory(variant.inventoryId),
+        () => tryCheckout([{ variantId: variant.id, quantity: 1 }]),
+        (tx) =>
+          tx
+            .update(productTable)
+            .set({ perishable: true })
+            .where(eq(productTable.id, variant.productId)),
+      );
+      expect(result).toMatchObject({
+        status: 409,
+        error: { value: { code: "PRICE_CHANGED" } },
+      });
+      expect(await stockOf(variant.id)).toBe(10);
+    });
+
     test("reserves the stock a variant moved to meanwhile", async () => {
       const variant = await createVariant(1000);
       const moved = Bun.randomUUIDv7();

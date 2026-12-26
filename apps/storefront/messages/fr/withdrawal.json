@@ -23,6 +23,7 @@
   "withdrawal_items_hint": "Toute la commande, ou seulement les articles que vous choisissez.",
   "withdrawal_items_add": "Ajouter un autre article",
   "withdrawal_items_all": "Tous les articles sont choisis",
+  "withdrawal_items_perishable": "{item} (périssable, sans droit de rétractation)",
   "withdrawal_items_quantity": "Quantité : {item}",
   "withdrawal_items_remove": "Retirer",
   "withdrawal_items_remove_one": "Retirer {item}",

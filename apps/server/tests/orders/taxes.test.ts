@@ -35,6 +35,7 @@ import {
   openPickup,
   openShop,
   orders,
+  pickupAt,
   products,
   stores,
 } from "../utils/parcels";
@@ -365,7 +366,7 @@ describe.concurrent("VAT of an order", () => {
     const shop = await openPickup();
     const { data, error } = await shop.customer.order({
       items: [{ variantId: dish.id, quantity: 1 }],
-      delivery: { method: "PICKUP", locationId: shop.near.id },
+      delivery: await pickupAt(shop.customer, shop.near),
       discountCode: code,
     });
     expect(error).toBeNull();
@@ -434,7 +435,7 @@ describe.concurrent("VAT of an order", () => {
     const item = { variantId: dish.id, quantity: 1 };
     const refused = await shop.customer.order({
       items: [item],
-      delivery: { method: "PICKUP", locationId: shop.near.id },
+      delivery: await pickupAt(shop.customer, shop.near),
     });
     expect(refused.error).toMatchObject({
       status: 422,
@@ -445,6 +446,34 @@ describe.concurrent("VAT of an order", () => {
     });
     expect(cart).toMatchObject({ taxScheme: null, taxes: [] });
     expect(cart?.blockedBy).toContain("VAT");
+  });
+
+  test("a dish that spoils, collected at the time chosen, keeps its rate, its time and its mark", async () => {
+    const shop = await openPickup();
+    const dish = await sell(1000, 1100);
+    const { error: marked } = await products({ id: dish.productId }).patch(
+      { perishable: true },
+      { headers: { "x-version": dish.version } },
+    );
+    expect(marked).toBeNull();
+    const chosen = await pickupAt(shop.customer, shop.near);
+    const { data, error } = await shop.customer.order({
+      items: [{ variantId: dish.id, quantity: 2 }],
+      delivery: chosen,
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    await payOrder(data.order);
+    const { data: paid } = await orders({ id: data.order.id }).get();
+    expect(paid).toMatchObject({
+      status: "PAID",
+      delivery: { method: "PICKUP" },
+      pickupAt: chosen.at,
+      taxScheme: "DOMESTIC",
+      totalAmount: 2200,
+      taxes: [{ taxRate: 1000, netAmount: 2000, taxAmount: 200 }],
+      items: [{ perishable: true, taxRate: 1000 }],
+    });
   });
 
   test("a rate changed while the customer pays is the one of the order, and never changes it afterwards", async () => {

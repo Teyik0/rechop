@@ -17,6 +17,7 @@ or {
       `paidAt`,
       `customerId`,
       `closedAt`,
+      `pickupAt`,
       `stripePaymentIntentId`,
       `refundedAmount`,
       `disputed`,

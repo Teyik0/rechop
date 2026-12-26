@@ -57,6 +57,7 @@
   "catalog_stock_in": "En stock",
   "catalog_stock_low": "Stock limité",
   "catalog_reassurance_returns": "Retours",
+  "catalog_reassurance_returns_perishable": "Aucun, produit périssable",
   "catalog_reassurance_returns_detail": "14 jours",
   "catalog_reassurance_packed": "Conditionné",
   "catalog_reassurance_packed_detail": "à Paris",

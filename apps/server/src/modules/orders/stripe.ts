@@ -1,4 +1,5 @@
 import { languageOf } from "@rechop/emails/src/_components/brand";
+import { pickupTime } from "@rechop/emails/src/_components/pickup-time";
 import { log } from "evlog";
 import Stripe from "stripe";
 
@@ -310,8 +311,10 @@ export function legalNotice({
   servedAt?: string;
 }) {
   const page = (path: string) => new URL(`/${locale}/${path}`, servedAt).href;
-  return LEGAL_NOTICE[languageOf(locale)]({
-    promised,
+  const language = languageOf(locale);
+  const { maxDays = 0, pickup } = promised;
+  return LEGAL_NOTICE[language]({
+    due: pickup ? { pickup: pickupTime(pickup, language) } : { days: maxDays },
     seller: `${seller.legalName.replaceAll(LINK_BRACKETS, "")} (SIREN ${seller.siren})`,
     links: servedAt ? { terms: page("terms"), privacy: page("privacy") } : null,
   });

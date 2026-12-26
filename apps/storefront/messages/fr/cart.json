@@ -76,7 +76,7 @@
   "cart_error_insufficient_stock": "Stock insuffisant pour cette quantité.",
   "cart_error_order_amount_too_large": "Ce panier dépasse le montant maximal d’une commande.",
   "cart_error_patch_rejected": "Votre panier a changé. Rechargez la page.",
-  "cart_error_price_changed": "Un prix ou le délai de livraison ou de retrait vient de changer. Vérifiez votre panier.",
+  "cart_error_price_changed": "Un prix, le délai de livraison ou ce que vous pouvez retourner vient de changer. Vérifiez votre panier.",
   "cart_error_quantity_too_large": "Une ligne ne peut pas dépasser 10 000 articles.",
   "cart_error_stripe_unavailable": "Le paiement est momentanément indisponible. Réessayez.",
   "cart_error_store_not_ready": "Cette boutique n’accepte pas encore de commandes.",
@@ -127,5 +127,8 @@
   "cart_error_pickup_not_offered": "Ce lieu ne propose plus le retrait.",
   "cart_error_checkout_limit_reached": "Trop de commandes ont été lancées depuis votre réseau. Réessayez dans une heure, ou connectez-vous.",
   "cart_error_order_not_replaceable": "Votre commande précédente est déjà payée : vous recevez sa confirmation par e-mail. Pour en passer une autre, payez à nouveau.",
+  "cart_blocked_pickup_closed": "Le lieu de retrait est fermé pour les sept jours à venir.",
+  "cart_checkout_secure": "Paiement sécurisé par Stripe.",
+  "cart_perishable": "Produits périssables, sans droit de rétractation : {names}.",
   "cart_error_pickup_vat": "Cette boutique ne peut pas encore vendre dans ce lieu de retrait. Choisissez-en un autre ou la livraison."
 }

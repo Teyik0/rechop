@@ -92,6 +92,7 @@ import type { Selection } from "../src/modules/carts/helpers/choices";
 import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
 import { writeCartSelections } from "../src/modules/carts/helpers/selections";
 import { LANGUAGES } from "../src/modules/locales/model";
+import { pickupTimes } from "../src/modules/locations/helpers/pickup-times";
 import { addDays, localNow } from "../src/modules/locations/opening-hours";
 import { FIRST_ORDER_NUMBER } from "../src/modules/orders/constants";
 import type { Plans } from "../src/modules/orders/helpers/bundles";
@@ -780,7 +781,7 @@ const SHOP_HOURS = {
   },
 };
 
-const PICKUP = { readyHours: 24, instructions: null };
+const PICKUP = { readyMinutes: 120, instructions: null };
 const PICKUP_EVERY = 6;
 
 async function seedOpeningHours(tx: Tx, locationId: string) {
@@ -1303,6 +1304,10 @@ async function seedOrders(
       order,
       guest,
     );
+    const times = pickupTimes(
+      { ...PICKUP, exceptions: [], hours: SHOP_HOURS },
+      order.createdAt,
+    );
     const id = nextId();
     const total = cart.subtotalAmount + cart.shippingAmount;
     const every = (nth: number) => order.status === "PAID" && n % nth === 0;
@@ -1344,7 +1349,9 @@ async function seedOrders(
                 name: "Principal",
                 address: SHOP_ADDRESS,
                 ...PICKUP,
+                timeZone: SHOP_HOURS.timeZone,
               },
+              pickupAt: times[n % times.length],
             }
           : { shippingAddress }),
         subtotalAmount: cart.subtotalAmount,

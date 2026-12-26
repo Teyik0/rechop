@@ -8,7 +8,7 @@ import { useActionState, useState } from "react";
 
 import { TaxLines } from "../../../components/tax-lines";
 import { api } from "../../../lib/api";
-import { formatDate, formatPrice } from "../../../lib/format";
+import { formatDate, formatPickup, formatPrice } from "../../../lib/format";
 import { contentsOf } from "../../../lib/order-line";
 import { ghost, shot, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
@@ -278,6 +278,13 @@ function OrderDetail({ order }: { order: shopperOrder }) {
                   address.country,
                 )}
               </address>
+              {collected && order.pickupAt ? (
+                <p className="mt-2 text-sm tabular-nums">
+                  {m.checkout_collect_at({
+                    time: formatPickup(order.pickupAt, delivery.timeZone),
+                  })}
+                </p>
+              ) : null}
               {collected && delivery.instructions ? (
                 <p className="text-mute mt-2 text-sm wrap-anywhere whitespace-pre-line">
                   {delivery.instructions}

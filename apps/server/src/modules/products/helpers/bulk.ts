@@ -1,9 +1,12 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import {
   collectionTable,
   localeTable,
+  productStatus as statusEnum,
+  productTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
@@ -45,7 +48,14 @@ import { editedTranslations } from "./translations";
 export async function readBulk(tx: Tx, ids: string[]) {
   const products = await tx.query.product.findMany({
     where: { id: { in: ids } },
-    columns: { id: true, status: true, version: true, kind: true },
+    columns: {
+      id: true,
+      status: true,
+      version: true,
+      kind: true,
+      perishable: true,
+      taxRate: true,
+    },
     with: {
       translations: {
         columns: { locale: true, name: true, slug: true, description: true },
@@ -91,6 +101,53 @@ export async function readBulk(tx: Tx, ids: string[]) {
 }
 
 type Current = Awaited<ReturnType<typeof readBulk>>;
+
+const isIdle = (
+  {
+    collections,
+    perishable,
+    status,
+    taxRate,
+    variants,
+  }: ProductModel.bulkPatchBody["products"][number],
+  found: Found,
+  texts: TranslationChange["texts"],
+) =>
+  !(referenced(collections).length || variants?.update?.length) &&
+  localeEntries(texts).every(
+    ([locale, text]) =>
+      text &&
+      text.name === found.translations[locale]?.name &&
+      text.description === found.translations[locale]?.description,
+  ) &&
+  (status === undefined || status === found.status) &&
+  (perishable === undefined || perishable === found.perishable) &&
+  (taxRate === undefined || taxRate === found.taxRate);
+
+const valuesOf = (
+  products: ProductModel.bulkPatchBody["products"],
+  field: "perishable" | "status" | "taxRate",
+  type: SQL,
+) => {
+  const values = products.flatMap(({ id, [field]: value }) =>
+    value === undefined ? [] : [sql`when ${id}::uuid then ${value}::${type}`],
+  );
+  return values.length
+    ? sql`case ${productTable.id} ${sql.join(values, sql` `)} else ${productTable[field]} end`
+    : undefined;
+};
+
+export const bulkValues = (
+  products: ProductModel.bulkPatchBody["products"],
+) => ({
+  perishable: valuesOf(products, "perishable", sql`boolean`),
+  status: valuesOf(
+    products,
+    "status",
+    sql`${sql.identifier(statusEnum.enumName)}`,
+  ),
+  taxRate: valuesOf(products, "taxRate", sql`int`),
+});
 
 interface Problem {
   detail?: string;
@@ -399,6 +456,7 @@ export async function reviewBulk(
       Object.values(found.translations)[0]
     )?.name;
   let pagesMayMove = false;
+  const idle = new Set<string>();
 
   for (const product of products) {
     const found = current.get(product.id);
@@ -426,6 +484,9 @@ export async function reviewBulk(
     );
     if (!checked.texts || linked.length) {
       continue;
+    }
+    if (isIdle(product, found, checked.texts)) {
+      idle.add(product.id);
     }
     if (Object.keys(checked.texts).length) {
       translations.push({
@@ -460,5 +521,5 @@ export async function reviewBulk(
 
   return problems.length
     ? new BulkProductsRejected(problems)
-    : { translations, memberships, renames, pagesMayMove };
+    : { translations, memberships, renames, pagesMayMove, idle };
 }

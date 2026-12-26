@@ -52,9 +52,10 @@ const lastDay = (delivered: Date) => {
 
 export const isWithdrawable = ({
   fulfillments,
+  items,
   status,
-}: Pick<OrderModel.orderResult, "fulfillments" | "status">) => {
-  if (status !== "PAID") {
+}: Pick<OrderModel.orderResult, "fulfillments" | "items" | "status">) => {
+  if (status !== "PAID" || items.every(({ perishable }) => perishable)) {
     return false;
   }
   const delivered = fulfillments

@@ -114,8 +114,12 @@ export async function sendConfirmed(
           maxDays={order.maxDays}
           order={order.number}
           pickup={
-            delivery.method === "PICKUP"
-              ? { place: placeOf(delivery), readyHours: delivery.readyHours }
+            delivery.method === "PICKUP" && order.pickupAt
+              ? {
+                  at: order.pickupAt,
+                  place: placeOf(delivery),
+                  timeZone: delivery.timeZone,
+                }
               : null
           }
           seller={contract.seller ?? null}
@@ -207,6 +211,10 @@ export async function sendReady(
     instructions: delivery.instructions,
     items: parcel.items,
     order: order.number,
+    pickup: order.pickupAt && {
+      at: order.pickupAt,
+      timeZone: delivery.timeZone,
+    },
     place: placeOf(delivery),
   };
   return await send(

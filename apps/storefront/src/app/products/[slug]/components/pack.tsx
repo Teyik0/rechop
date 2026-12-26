@@ -218,7 +218,7 @@ export function PackView({
             </a>
           ) : null}
           {variant ? <StockLine state={variant.stockState} /> : null}
-          <Reassurance shipping={shipping} />
+          <Reassurance perishable={pack.perishable} shipping={shipping} />
         </div>
       </section>
       {variant?.choice ? (

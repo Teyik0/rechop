@@ -145,7 +145,11 @@ export const promotion = t.ObjectClosed(
 const pickupLocation = t.ObjectClosed({
   ...t.Omit(publicLocation, ["pickup", "address"]).properties,
   address,
-  ...pickup.properties,
+  instructions: pickup.properties.instructions,
+  times: t.ArrayUnbounded(t.Date(), {
+    description:
+      "When the customer can collect an order placed now, every quarter of an hour of the first day possible, from the opening hours, the exceptions and the time the location needs. Show them in hours.timeZone and send one back as delivery.at. Empty while the location is closed for the seven days to come: nothing can be collected there.",
+  }),
   available: t.Boolean({
     description:
       "false when this location lacks the stock of the whole cart: it cannot be collected there.",
@@ -198,6 +202,10 @@ export const cart = t.ObjectClosed({
       discountAmount: t.Integer(),
       issue: t.Nullable(LineIssue),
       available: t.Nullable(t.Integer({ minimum: 0 })),
+      perishable: t.Boolean({
+        description:
+          "true for what spoils quickly, such as a cooked dish: tell the customer before they pay that the law gives them no right to withdraw from it.",
+      }),
       addedBy: t.Nullable(t.String()),
     }),
   ),

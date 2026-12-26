@@ -17,7 +17,7 @@ import type { Offers } from "../../discounts/helpers/redeem";
 import { readOffers } from "../../discounts/helpers/redeem";
 import { currentSeller } from "../../legal/helpers/seller";
 import type { languageCode } from "../../locales/model";
-import { PickupNotOffered } from "../../locations/errors";
+import { PickupNotOffered, PickupTimeGone } from "../../locations/errors";
 import { readPickups } from "../../locations/helpers/pickup";
 import { ChoiceIncomplete, ChoiceUnavailable } from "../../orders/errors";
 import type { Plan } from "../../orders/helpers/bundles";
@@ -306,6 +306,9 @@ async function readCartOffers(
   };
 }
 
+const closedRefusal = ({ times }: { times: Date[] }) =>
+  times.length ? undefined : new PickupTimeGone(times);
+
 async function readDelivery(
   tx: Tx,
   items: CartItem[],
@@ -332,7 +335,8 @@ async function readDelivery(
   }));
   const shipsNowhere = !(pricing.rate || pricing.country || pricing.delivery);
   const usual = shipsNowhere
-    ? (pickups.find(({ available }) => available) ?? pickups[0])
+    ? (pickups.find(({ available, times }) => available && times.length) ??
+      pickups[0])
     : undefined;
   const chosen = pickupLocationId
     ? pickups.find(({ id }) => id === pickupLocationId)
@@ -341,10 +345,9 @@ async function readDelivery(
     pickups,
     pickup: chosen ?? null,
     read: chosen ? atLocation(read, stock, chosen.id) : read,
-    refused:
-      pickupLocationId && !chosen
-        ? new PickupNotOffered(pickupLocationId)
-        : undefined,
+    refused: chosen
+      ? closedRefusal(chosen)
+      : pickupLocationId && new PickupNotOffered(pickupLocationId),
   };
 }
 
@@ -461,6 +464,7 @@ export async function priceItems(
       quantity: line.quantity,
       totalPrice: line.totalPrice,
       discountAmount: discountOf.get(line.key) ?? 0,
+      perishable: line.perishable ?? false,
       issue: issueOf(issues.get(line.key)),
       available: availableOf(line.key),
       addedBy: itemOf.get(line.key)?.addedBy ?? null,
@@ -478,7 +482,7 @@ export async function priceItems(
     taxes: scheme === "DOMESTIC" ? cartTaxes(totals, read) : [],
     totalAmount: totals.totalAmount,
     blockedBy: items.length
-      ? (reasonOf(refused) ??
+      ? (reasonOf(refused || undefined) ??
         reasonOf(issue) ??
         reasonOf(untaxed) ??
         reasonOf(refusal(totals, read, blocking)))

@@ -44,11 +44,12 @@ export async function deliveryPlace(
   tx: Tx,
   storeId: string,
   to: OrderModel.deliveryChoice,
+  now: Date,
 ) {
   if (to.method === "HOME") {
     return (await countryRefusal(tx, storeId, to.address)) ?? to.address;
   }
-  const pickup = await storePickup(tx, storeId, to.locationId);
+  const pickup = await storePickup(tx, storeId, to, now);
   return pickup instanceof Error ? pickup : collectedAt(pickup);
 }
 
@@ -77,14 +78,17 @@ export async function promisedFor(
   tx: Pick<Tx, "select">,
   { rate, stockPoolId }: Pick<ShippedPricing, "rate" | "stockPoolId">,
   to: OrderModel.deliveryChoice,
+  now: Date,
 ) {
   if (to.method === "HOME") {
     return rate
       ? { maxDays: rate.maxDays }
       : new CountryNotShipped(to.address.country);
   }
-  const place = await pickupAt(tx, stockPoolId, to.locationId);
-  return place instanceof Error ? place : { readyHours: place.readyHours };
+  const place = await pickupAt(tx, stockPoolId, to, now);
+  return place instanceof Error
+    ? place
+    : { pickup: { at: to.at, timeZone: place.timeZone } };
 }
 
 export async function lockDelivery(
@@ -93,6 +97,7 @@ export async function lockDelivery(
   to: OrderModel.deliveryChoice,
   seller: Pick<publicSeller, "vatExempt">,
   also: string[],
+  now: Date,
 ) {
   const pricing = await shippedPricing(tx, storeId, destinationOf(to), true);
   if (pricing instanceof Error) {
@@ -121,7 +126,7 @@ export async function lockDelivery(
         }
       : new CountryNotShipped(to.address.country);
   }
-  const pickup = await pickupAt(tx, pricing.stockPoolId, to.locationId);
+  const pickup = await pickupAt(tx, pricing.stockPoolId, to, now);
   if (pickup instanceof Error) {
     return pickup;
   }
@@ -132,7 +137,7 @@ export async function lockDelivery(
         pricing,
         pool,
         first: to.locationId,
-        promised: { readyHours: pickup.readyHours },
-        sent: { delivery: to.method, pickup, taxScheme },
+        promised: {},
+        sent: { delivery: to.method, pickup, pickupAt: to.at, taxScheme },
       };
 }

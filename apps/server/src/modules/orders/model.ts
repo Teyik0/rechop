@@ -15,6 +15,7 @@ import {
   MAX_CHOICE_QUANTITY,
   MAX_CHOICES,
   MAX_QUANTITY,
+  SHIP_WITHIN_DAYS,
   TAX_SCHEMES,
 } from "./constants";
 
@@ -166,11 +167,15 @@ export const deliveryChoice = t.Union(
         pattern: UUID_PATTERN,
         description: "One of the pickupLocations of the cart.",
       }),
+      at: t.Date({
+        description:
+          "When the customer comes: one of the times of this location in the cart, sent back as is. Any other returns PICKUP_TIME_GONE with the times still possible.",
+      }),
     }),
   ],
   {
     description:
-      "HOME ships the order to address. PICKUP lets the customer collect it, for free, at locationId.",
+      "HOME ships the order to address. PICKUP lets the customer collect it, for free, at locationId, at the time they chose.",
   },
 );
 export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
@@ -240,16 +245,22 @@ export const checkoutBody = t.ObjectClosed({
         total: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
         currency,
         maxDays: t.Optional(t.Integer({ minimum: 1 })),
-        readyHours: t.Optional(t.Integer({ minimum: 1 })),
       },
       {
         description:
-          "What the customer saw: the total, in the smallest unit of its currency, that currency, and the longest delivery (shipping.maxDays) or preparation of a pickup (pickup.readyHours), all as the cart returned them. A different total or currency, or a longer time, returns PRICE_CHANGED.",
+          "What the customer saw: the total, in the smallest unit of its currency, that currency, and the longest delivery (shipping.maxDays), all as the cart returned them. A different total or currency, or a longer delivery, returns PRICE_CHANGED.",
       },
     ),
   ),
 });
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
+
+const pickupAt = t.Nullable(
+  t.Date({
+    description:
+      "When the order can be collected: the time the customer chose, or the next one possible when they paid too late for it. Null on an order shipped.",
+  }),
+);
 
 export const returnBody = t.ObjectClosed({
   sessionId: t.String({
@@ -275,6 +286,13 @@ export const returnResult = t.ObjectClosed({
       "PAID once Stripe took the payment. PENDING: not paid, or Stripe did not answer yet.",
   }),
   deliveryMethod: DeliveryMethod,
+  pickupAt,
+  timeZone: t.Nullable(
+    t.String({
+      description:
+        "The time zone of the pickup location, to show pickupAt in: Europe/Paris. Null on an order shipped.",
+    }),
+  ),
 });
 
 export const getQuery = t.ObjectClosed({
@@ -311,7 +329,13 @@ export const getQuery = t.ObjectClosed({
   ),
   period: t.Optional(OrderPeriod),
   sortBy: t.Optional(
-    t.Union([t.Literal("createdAt"), t.Literal("totalAmount")]),
+    t.Union(
+      [t.Literal("createdAt"), t.Literal("totalAmount"), t.Literal("due")],
+      {
+        description:
+          "due: when the order is expected, its pickup time (pickupAt), or two days after it was paid for an order to ship. Ascending, the most urgent first.",
+      },
+    ),
   ),
   sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
   customerId: t.Optional(
@@ -359,6 +383,9 @@ export const facets = t.ObjectClosed({
   paidOrders: t.Integer(),
   toPrepare: t.Integer(),
   oldestToPrepare: t.Nullable(t.Date()),
+  lateToPrepare: t.Integer({
+    description: `The orders of toPrepare whose pickup time is past, or paid more than ${SHIP_WITHIN_DAYS} days ago when they ship.`,
+  }),
   toShip: t.Integer(),
   toPickUp: t.Integer({
     description: "Paid orders ready and waiting for their customer.",
@@ -523,8 +550,14 @@ const orderPickup = t.ObjectClosed({
   address: t.Omit(deliveryAddress, ["name", "region"], {
     additionalProperties: false,
   }),
-  readyHours: t.Integer(),
   instructions: t.Nullable(t.String()),
+  readyMinutes: t.Integer({
+    description:
+      "Within how many minutes the location had an order ready when this one was placed.",
+  }),
+  timeZone: t.String({
+    description: "The time zone of the location, to show pickupAt in.",
+  }),
 });
 export type orderPickup = UnwrapSchema<typeof orderPickup>;
 
@@ -595,6 +628,10 @@ export const orderResult = t.ObjectClosed({
             "The promotion that added this line as a gift; null for a line the customer bought.",
         }),
       ),
+      perishable: t.Boolean({
+        description:
+          "true for what spoils quickly, such as a cooked dish: the law gives no right to withdraw from it. Copied from the product at checkout.",
+      }),
       children: t.ArrayUnbounded(
         t.ObjectClosed({
           ...orderLine,
@@ -622,9 +659,10 @@ export const orderResult = t.ObjectClosed({
   maxDays: t.Nullable(
     t.Integer({
       description:
-        "The longest delivery time announced to the customer, in calendar days from createdAt. Null on an order they collect (delivery.readyHours says when it is ready) or placed before it was asked for.",
+        "The longest delivery time announced to the customer, in calendar days from createdAt. Null on an order they collect (pickupAt says when it is ready) or placed before it was asked for.",
     }),
   ),
+  pickupAt,
   stripeSessionId: t.String(),
   stripeAccountId: t.String({
     description:
@@ -730,7 +768,7 @@ export const shopperOrder = t.ObjectClosed({
   }),
   withdrawable: t.Boolean({
     description:
-      "true while the customer can withdraw: the order is paid, and a parcel is not delivered yet or the last one was at most 14 days ago, until the next working day when the last one falls on a weekend or a French public holiday.",
+      "true while the customer can withdraw: the order is paid, it holds something that does not spoil quickly (perishable), and a parcel is not delivered yet or the last one was at most 14 days ago, until the next working day when the last one falls on a weekend or a French public holiday.",
   }),
   fulfillments: t.ArrayUnbounded(t.ObjectClosed(parcel), {
     description: PARCELS,

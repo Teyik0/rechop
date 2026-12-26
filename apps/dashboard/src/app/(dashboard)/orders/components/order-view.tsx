@@ -551,6 +551,25 @@ function Vat({ order: { currency, taxes, taxScheme } }: { order: Order }) {
   );
 }
 
+const TAG =
+  "shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium";
+
+function ItemTags({ item }: { item: OrderModel.orderResult["items"][number] }) {
+  return (
+    <>
+      {item.giftOf ? <span className={`text-success ${TAG}`}>Gift</span> : null}
+      {item.perishable ? (
+        <span className={`text-muted-foreground ${TAG}`}>Perishable</span>
+      ) : null}
+      {item.productId && item.variantId ? null : (
+        <span className={`text-muted-foreground ${TAG}`}>
+          {item.productId ? "Variant deleted" : "Product deleted"}
+        </span>
+      )}
+    </>
+  );
+}
+
 function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
@@ -618,16 +637,7 @@ function Items({ order }: { order: Order }) {
                       {item.productName}
                     </span>
                   )}
-                  {item.giftOf ? (
-                    <span className="text-success shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
-                      Gift
-                    </span>
-                  ) : null}
-                  {item.productId && item.variantId ? null : (
-                    <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
-                      {item.productId ? "Variant deleted" : "Product deleted"}
-                    </span>
-                  )}
+                  <ItemTags item={item} />
                 </span>
                 {item.variantName ? (
                   <span className="text-muted-foreground truncate text-xs">

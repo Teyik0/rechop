@@ -56,6 +56,7 @@ export const route = defineRoute("/withdrawal/")
           items: items.map((line) => ({
             id: line.id,
             name: lineName(line),
+            perishable: line.perishable,
             quantity: line.quantity,
           })),
           number,

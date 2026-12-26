@@ -150,6 +150,17 @@ describe.concurrent("VAT rate of a product", () => {
       }),
     );
     expect(rates).toEqual([2000, 1000, null]);
+
+    const again = await api.products.bulk.patch({
+      products: [
+        { id: dish.id, version: dish.version + 1, taxRate: 1000 },
+        { id: menu.id, version: menu.version + 1, taxRate: 2000 },
+      ],
+    });
+    expect(again.data?.products).toEqual([
+      { id: dish.id, version: dish.version + 1 },
+      { id: menu.id, version: menu.version + 2 },
+    ]);
   });
 
   it("says the highest rate of what a collection sells, to the merchant alone", async () => {
