@@ -155,7 +155,7 @@ jobs:
           SOURCE: ${{ needs.pack.outputs.source }}
         run: |
           tag="sdk-v${VERSION}"
-          earlier=$( (git tag --list 'sdk-v*' | sed 's/^sdk-v//'; echo "$VERSION") | sort -V -u | grep -B1 -x -F "$VERSION" | head -1)
+          earlier=$( (git tag --list --merged "$SOURCE" 'sdk-v*' | sed 's/^sdk-v//'; echo "$VERSION") | sort -V -u | grep -B1 -x -F "$VERSION" | head -1)
           previous=""
           if [ "$earlier" != "$VERSION" ]; then
             previous="sdk-v${earlier}"
