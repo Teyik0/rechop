@@ -1,0 +1,24 @@
+apps/server/tests/sdk/checkout.test.ts
+  s_8d25aa50405702::t_9dffe8e45ce27f 160,164
+  s_8d25aa50405702::t_f9c94d61632771 144-159,161-163,165-168
+  s_8d25aa50405702::t_9e230f44f17d5d 143
+packages/sdk/src/checkout.ts
+  s_8d25aa50405702::t_f9c94d61632771 294,302-303,315,327,333
+  s_8d25aa50405702::t_9dffe8e45ce27f 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6be335ee24e8ee24bd50fa2e2b75b106e142f27f",
+  "prompts": {},
+  "sessions": {
+    "s_8d25aa50405702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2b4e701-48b5-4556-a375-d8c184abcb85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
