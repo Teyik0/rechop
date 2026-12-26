@@ -67,6 +67,8 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { problemLines, toastProblem } from "../../../../components/toaster";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
+import type { PhotoOf } from "../../../../lib/chat-photos";
+import { withAttached } from "../../../../lib/chat-photos";
 import {
   formatAgo,
   formatList,
@@ -815,7 +817,21 @@ export function ProductEditor({
     [categories],
   );
   const toForm = useCallback(
-    async ({ stock, translations, ...rest }: Partial<ProductForm>) => {
+    async (
+      { addPhotos, stock, translations, ...others }: Partial<ProductForm>,
+      photoOf: PhotoOf,
+    ) => {
+      const rest = {
+        ...others,
+        ...(addPhotos && {
+          images: withAttached(
+            form.getFieldValue("images"),
+            addPhotos,
+            photoOf,
+            ProductModel.MAX_IMAGES_PER_PRODUCT,
+          ),
+        }),
+      };
       let texts: Translations | undefined;
       if (translations) {
         texts = { ...form.getFieldValue("translations") };
@@ -859,6 +875,7 @@ export function ProductEditor({
   const recap = useCallback(
     () => ({
       perishable: form.getFieldValue("perishable"),
+      images: form.getFieldValue("images").length,
       ...formRecap(
         form.getFieldValue("stock"),
         attributesOf(form.getFieldValue("categoryId")),
@@ -925,6 +942,7 @@ export function ProductEditor({
             <ImagesCard
               description="Drag to reorder: the first is the cover, shown in listings and search."
               error={field.state.meta.errors[0]?.message}
+              filled={aiFilled.has("images")}
               onChange={field.handleChange}
               value={field.state.value}
             />

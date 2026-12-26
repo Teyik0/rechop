@@ -26,6 +26,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { AiFilled } from "../../../../components/chat";
 import { hasEdits } from "../../../../lib/locales";
 import { announcing } from "./announcements";
 
@@ -162,19 +163,24 @@ export function ImagesCard({
   description,
   disabled = false,
   error,
+  filled = false,
   onChange,
   value,
 }: {
   description: string;
   disabled?: boolean;
   error?: string;
+  filled?: boolean;
   onChange: (value: ImageDraft[]) => void;
   value: ImageDraft[];
 }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Images</CardTitle>
+        <CardTitle className="flex items-center">
+          Images
+          <AiFilled when={filled} />
+        </CardTitle>
         <CardDescription>
           Up to {ProductModel.MAX_IMAGES_PER_PRODUCT}. {description}
         </CardDescription>

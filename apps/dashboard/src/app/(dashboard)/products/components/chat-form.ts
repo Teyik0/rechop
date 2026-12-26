@@ -1,3 +1,4 @@
+import { attachedPhotos } from "@rechop/server/modules/mcp/model";
 import * as ProductModel from "@rechop/server/modules/products/model";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
@@ -5,7 +6,14 @@ import { t } from "elysia";
 import { priceEntries } from "../../../../lib/prices";
 import type { Product } from "./product-view";
 import type { Stock, StockDraft } from "./stock";
-import { newRow, newStock, rowLabel, settle, shaped } from "./stock";
+import {
+  initialShape,
+  newRow,
+  newStock,
+  rowLabel,
+  settle,
+  shaped,
+} from "./stock";
 
 type Attribute = Product["category"]["attributes"][number];
 
@@ -44,6 +52,7 @@ const productForm = t.Object(
       "variants",
     ]).properties,
     stock: stockPlan,
+    addPhotos: attachedPhotos,
   },
   { additionalProperties: false },
 );
@@ -56,7 +65,7 @@ export const productFormTool = {
     prompt: "Fill the product form: ",
   },
   description:
-    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. stock replaces every variant of the form; one with the same values keeps its images. The result shows what the form now holds: check each variant's values, prices and stock against the request, and call again only if one differs.",
+    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. The field stock holds the variants with their prices, not only their stock: send it as soon as the request gives a price, even for a single variant without attributes or whose stock is not counted. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. addPhotos: [\"photo:1\"] puts photos the user attached in this conversation after the images of the form, by their label, the first image being the cover: send it whenever a photo they attached shows this product, and only once. stock replaces every variant of the form; one with the same values keeps its images. The result shows what the form now holds: check each variant's values, prices and stock against the request, and call again only if one differs.",
   schema: productForm,
 };
 
@@ -109,6 +118,7 @@ export const filledDraft = (
   return settle(
     {
       ...planned,
+      varyBy: initialShape(attributes, planned.variants, true),
       stocks: [
         ...planned.stocks,
         ...draft.stocks.filter(
