@@ -69,7 +69,7 @@ export async function settleEvent(event: Stripe.Event, payee: Payee) {
       }
       if (!(await orderService.confirm(payee, order.id))) {
         throw new Error(
-          "Order not confirmed yet: Stripe sends its event again",
+          "Order emails not all sent yet: Stripe sends its event again",
         );
       }
       orderService.sendReceipts(payee.organizationId);

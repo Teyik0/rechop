@@ -30,9 +30,15 @@ import {
   ToggleGroupItem,
 } from "@rechop/ui/components/toggle-group";
 import { Await, defer, defineRoute } from "@teyik0/furin";
-import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
+import { useQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
-import { CalendarIcon, CreditCardIcon, Undo2Icon } from "lucide-react";
+import {
+  BellIcon,
+  BellOffIcon,
+  CalendarIcon,
+  CreditCardIcon,
+  Undo2Icon,
+} from "lucide-react";
 import type { ComponentProps } from "react";
 
 import type { QueryState } from "../../../components/filters";
@@ -62,13 +68,17 @@ import {
 import { OrderRow } from "./components/order-row";
 import { countOf, OrderBadges, ShippingState } from "./components/order-status";
 import { ParcelsList } from "./components/parcels-list";
+import { turnSoundOff, turnSoundOn } from "./components/sound";
+import { useAwake } from "./components/use-awake";
+import { useNewOrders } from "./components/use-new-orders";
+import type { OrderPages } from "./components/use-order-pages";
+import { useOrderPages } from "./components/use-order-pages";
 import {
   ALL_LOCATIONS,
   DATE_SORTS,
   DUE_SORTS,
   LOCATION_COOKIE,
   NUMBER_SIGN,
-  PAGE_SIZE,
   PERIOD_KEYS,
   PERIODS,
   SORTS,
@@ -296,7 +306,14 @@ function OrdersView({
   const { data: facets = loaded } = useQuery(
     api.orders.facets.get.live({ query: facetsOf(shown) }),
   );
+  const pages = useOrderPages(shown);
+  const { live, soundOn } = useNewOrders({
+    facets,
+    reload: pages.reload,
+    shown,
+  });
   const step = stepOf(shown);
+  useAwake(soundOn || step === "PENDING");
   const tab = tabOf(shown);
   const total = tab
     ? countAt(facets, tab)
@@ -312,7 +329,16 @@ function OrdersView({
   );
   return (
     <div className="flex flex-col gap-4">
-      <StepTabs facets={facets} state={state} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StepTabs facets={facets} state={state} />
+        <SoundButton soundOn={soundOn} />
+      </div>
+      {live ? null : (
+        <p className="text-warning text-sm" role="alert">
+          Rechop does not answer: new orders neither show nor ring. Check the
+          connection, then reload the page if this stays.
+        </p>
+      )}
       {shown.shipping ? null : <Stats items={statsOf(facets)} />}
       <OrdersToolbar
         facets={facets}
@@ -323,6 +349,7 @@ function OrdersView({
       {step ? (
         <ParcelsList
           filtered={filtered}
+          pages={pages}
           query={shown}
           stale={stale}
           step={step}
@@ -332,6 +359,7 @@ function OrdersView({
         <OrdersTable
           facets={facets}
           filtered={filtered || Boolean(shown.shipping)}
+          pages={pages}
           shown={shown}
           stale={stale}
           state={state}
@@ -339,6 +367,27 @@ function OrdersView({
         />
       )}
     </div>
+  );
+}
+
+function SoundButton({ soundOn }: { soundOn: boolean }) {
+  const Icon = soundOn ? BellIcon : BellOffIcon;
+  return (
+    <Button
+      onClick={soundOn ? turnSoundOff : turnSoundOn}
+      title={
+        soundOn
+          ? "Each new order to prepare rings"
+          : "Ring at each new order to prepare"
+      }
+      variant="outline"
+    >
+      <Icon
+        className={soundOn ? "text-success" : "text-warning"}
+        data-icon="inline-start"
+      />
+      {soundOn ? "Turn Sound Off" : "Turn Sound On"}
+    </Button>
   );
 }
 
@@ -628,12 +677,14 @@ function OrdersToolbar({
 function OrdersTable({
   facets,
   filtered,
+  pages: { infinite, orders },
   shown,
   stale,
   state,
   total,
 }: OrdersState & {
   filtered: boolean;
+  pages: OrderPages;
   shown: OrdersQuery;
   stale: boolean;
   total: OrderModel.facets["shipping"]["PENDING"];
@@ -645,15 +696,6 @@ function OrdersTable({
     onSort: update,
   };
   const { isNavigating } = useRouter();
-  const infinite = useInfiniteQuery(
-    (index) => api.orders.get.live({ query: pageQuery(listOf(shown), index) }),
-    { next: (last) => last.length === PAGE_SIZE },
-  );
-  const orders = [
-    ...new Map(
-      infinite.pages.flat().map((order) => [order.id, order]),
-    ).values(),
-  ];
 
   if (orders.length === 0 && !infinite.error) {
     return (

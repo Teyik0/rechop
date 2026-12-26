@@ -18,7 +18,7 @@ import {
 } from "@rechop/server/modules/locations/opening-hours";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 import { postalCodePattern } from "@rechop/server/modules/stores/constants";
-import type * as StoreModel from "@rechop/server/modules/stores/model";
+import * as StoreModel from "@rechop/server/modules/stores/model";
 import { Value } from "typebox/value";
 
 import { formatList } from "../../../../../lib/format";
@@ -47,6 +47,7 @@ export interface LocationDraft {
     line2: string;
     postalCode: string;
   };
+  alertEmail: string;
   collects: boolean;
   exceptions: PeriodDraft[];
   instructions: string;
@@ -122,7 +123,7 @@ export const soldAfter = (
 ];
 
 export function draftOf(location: LocationModel.locationResult): LocationDraft {
-  const { address, exceptions, hours, name, pickup, stores } =
+  const { address, alertEmail, exceptions, hours, name, pickup, stores } =
     withIsoDays(location);
   return {
     name,
@@ -133,6 +134,7 @@ export function draftOf(location: LocationModel.locationResult): LocationDraft {
       city: address?.city ?? "",
       country: address?.country ?? "FR",
     },
+    alertEmail: alertEmail ?? "",
     collects: pickup !== null,
     ...readyFields(pickup?.readyMinutes ?? USUAL_READY_MINUTES),
     instructions: pickup?.instructions ?? "",
@@ -200,6 +202,7 @@ export function editsOf(
     ? { timeZone: draft.timeZone, week: draft.week }
     : null;
   const pickup = pickupOf(draft);
+  const alertEmail = draft.alertEmail.trim() || null;
   const before = new Map(
     saved.exceptions.map((exception) => [exception.id, exception]),
   );
@@ -220,6 +223,7 @@ export function editsOf(
     ...(Value.Equal(address, saved.address) ? {} : { address }),
     ...(Value.Equal(hours, saved.hours) ? {} : { hours }),
     ...(Value.Equal(pickup, saved.pickup) ? {} : { pickup }),
+    ...(alertEmail === saved.alertEmail ? {} : { alertEmail }),
     ...(hours && Object.values(exceptions).some((edits) => edits.length)
       ? { exceptions }
       : {}),
@@ -306,8 +310,12 @@ const storesProblem = (draft: LocationDraft, onlyHere: StoreName[]) => {
     : undefined;
 };
 
+const isEmail = (email: string) =>
+  Value.Check(StoreModel.contactForm, { contactEmail: email });
+
 export function problemsOf(draft: LocationDraft, onlyHere: StoreName[]) {
   const name = draft.name.trim();
+  const alertEmail = draft.alertEmail.trim();
   const problems: Record<string, string | undefined> = {
     name:
       name && name.length <= MAX_LOCATION_NAME
@@ -315,6 +323,10 @@ export function problemsOf(draft: LocationDraft, onlyHere: StoreName[]) {
         : `Enter 1 to ${MAX_LOCATION_NAME} characters.`,
     ...addressProblems(draft),
     ...pickupProblems(draft),
+    alertEmail:
+      !alertEmail || isEmail(alertEmail)
+        ? undefined
+        : "Enter an email address, such as kitchen@example.com.",
     stores: storesProblem(draft, onlyHere),
   };
   if (draft.shown) {

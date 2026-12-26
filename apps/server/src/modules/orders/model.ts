@@ -362,6 +362,12 @@ export const facets = t.ObjectClosed({
   paidOrders: t.Integer(),
   toPrepare: t.Integer(),
   oldestToPrepare: t.Nullable(t.Date()),
+  lastToPrepare: t.Nullable(
+    t.Date({
+      description:
+        "When the latest order of toPrepare arrived: paid or, with locationId, moved there since. A later one than before means a new order.",
+    }),
+  ),
   lateToPrepare: t.Integer({
     description: `The orders of toPrepare whose pickup time is past, or paid more than ${SHIP_WITHIN_DAYS} days ago when they ship.`,
   }),
@@ -490,6 +496,10 @@ const fulfillment = t.ObjectClosed({
     { id: uuid, name: t.String() },
     { description: "Where the parcel is prepared and leaves from." },
   ),
+  notAlerted: t.Boolean({
+    description:
+      "true when the parcel is still to prepare, but the email telling its location was not sent, a minute after the payment or the move: send it again with send_order_emails, or tell the location. Always false when the location has no alertEmail.",
+  }),
   notEmailed: t.Boolean({
     description:
       "true when the parcel shipped, or is ready to collect, but the email telling the customer was not sent: send it again with send_order_emails, or tell the customer at customer.email.",

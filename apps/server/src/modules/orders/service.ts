@@ -102,6 +102,7 @@ import {
 import type { CheckoutStart, Holder } from "./helpers/holds";
 import { moveParcel } from "./helpers/move";
 import {
+  alertPlace,
   notifyConfirmed,
   notifyParcel,
   notifyWithdrawn,
@@ -138,11 +139,12 @@ import { splitParcels } from "./helpers/split";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import {
-  confirmationDue,
-  confirmationUnsent,
+  DUE,
   dueReceipts,
   parcelUnsent,
   receiptUnsent,
+  UNSENT,
+  unsentAlerts,
   unsentEmails,
   unsentParcels,
   unsentReceiptsOf,
@@ -782,12 +784,12 @@ export const orderService = {
   },
 
   async sendUnsent(organizationId: string) {
-    const { confirmations, parcels } = await withTenant(
+    const { orders, parcels } = await withTenant(
       organizationId,
       unsentEmails,
       SNAPSHOT,
     );
-    for (const { id, ...payee } of confirmations) {
+    for (const { id, paidAt, ...payee } of orders) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
       await this.confirm({ organizationId, ...payee }, id);
     }
@@ -831,7 +833,7 @@ export const orderService = {
       paymentAccountId: account.id,
       stripeAccountId: account.stripeAccountId,
     };
-    let sent = await this.confirm(payee, id, confirmationUnsent);
+    let sent = await this.confirm(payee, id, UNSENT);
     for (const parcel of parcels) {
       // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
       const told = await notifyParcel(organizationId, parcel, parcelUnsent);
@@ -949,30 +951,47 @@ export const orderService = {
     return order;
   },
 
-  async confirm(payee: Payee, id: string, unsent = confirmationDue) {
+  async confirm(payee: Payee, id: string, unsent = DUE) {
     const { organizationId } = payee;
-    const [due] = await withTenant(organizationId, (tx) =>
-      tx
-        .select({ stripePaymentIntentId: orderTable.stripePaymentIntentId })
-        .from(orderTable)
-        .where(and(eq(orderTable.id, id), unsent)),
+    const { alerts, order } = await withTenant(
+      organizationId,
+      async (tx) => {
+        const [found] = await tx
+          .select({
+            stripePaymentIntentId: orderTable.stripePaymentIntentId,
+            unconfirmed: sql<boolean>`${unsent.confirmation}`,
+          })
+          .from(orderTable)
+          .where(eq(orderTable.id, id));
+        return {
+          alerts: await unsentAlerts(tx, id, unsent.alert),
+          order: found,
+        };
+      },
+      SNAPSHOT,
     );
-    if (!due) {
+    if (!(order && (order.unconfirmed || alerts.length))) {
       return true;
     }
     try {
-      if (due.stripePaymentIntentId) {
-        await this.syncPayment(payee, due.stripePaymentIntentId);
+      if (order.stripePaymentIntentId) {
+        await this.syncPayment(payee, order.stripePaymentIntentId);
       }
     } catch (error) {
       log.warn({
-        message: "Order not confirmed yet: its refunds could not be read",
+        message: "Order emails not sent yet: its refunds could not be read",
         id,
         error,
       });
       return false;
     }
-    return await notifyConfirmed(organizationId, id, unsent);
+    let sent = await notifyConfirmed(organizationId, id, unsent.confirmation);
+    for (const parcel of alerts) {
+      // biome-ignore lint/performance/noAwaitInLoops: one at a time stays under the rate limit of Resend
+      const told = await alertPlace(organizationId, parcel, unsent.alert);
+      sent &&= told;
+    }
+    return sent;
   },
 
   async refundLatePayment(
@@ -1165,6 +1184,9 @@ export const orderService = {
       and(paidStatus, reachedIn(progress, [shipping]));
     const by = (method: OrderModel.DeliveryMethod) =>
       eq(orderTable.delivery, method);
+    const arrivedAt = locationId
+      ? sql`greatest(${orderTable.paidAt}, ${progress.givenAt})`
+      : orderTable.paidAt;
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
@@ -1182,10 +1204,12 @@ export const orderService = {
       delivery,
     });
     const days = OrderModel.REVENUE_DAYS["30d"];
-    const recent = gte(createdAt, sinceShopDay(days - 1));
+    const readOnce = (day: SQL) => sql`(select ${day})`;
+    const start = readOnce(sinceShopDay(days - 1));
+    const recent = gte(createdAt, start);
     const previous = and(
-      gte(createdAt, sinceShopDay(2 * days - 1)),
-      lt(createdAt, sinceShopDay(days - 1)),
+      gte(createdAt, readOnce(sinceShopDay(2 * days - 1))),
+      lt(createdAt, start),
     );
     const [[row], byCurrency] = await withTenant(
       organizationId,
@@ -1209,6 +1233,10 @@ export const orderService = {
               toPrepare: counted(paidAnd("PENDING")),
               oldestToPrepare:
                 sql<Date | null>`min(${orderTable.paidAt}) filter (where ${paidAnd("PENDING")})`.mapWith(
+                  orderTable.paidAt,
+                ),
+              lastToPrepare:
+                sql<Date | null>`max(${arrivedAt}) filter (where ${paidAnd("PENDING")})`.mapWith(
                   orderTable.paidAt,
                 ),
               lateToPrepare: counted(paidAnd("PENDING"), sql`${dueAt} < now()`),
@@ -1461,13 +1489,27 @@ export const orderService = {
       );
       return restocked instanceof Error
         ? restocked
-        : { order: (await find({ id }, tx)) ?? new OrderNotFound(), restocked };
+        : {
+            account: await orderAccount(tx, id),
+            restocked,
+          };
     });
     if (moved instanceof Error) {
       return moved;
     }
-    await purge(organizationId, moved.restocked);
-    return moved.order;
+    const { account, restocked } = moved;
+    await purge(organizationId, restocked);
+    if (account) {
+      await this.confirm(
+        {
+          organizationId,
+          paymentAccountId: account.id,
+          stripeAccountId: account.stripeAccountId,
+        },
+        id,
+      );
+    }
+    return await this.getById({ id, organizationId });
   },
 
   async syncPayment(

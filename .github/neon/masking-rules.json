@@ -82,6 +82,11 @@
     "masking_value": "NULL"
   },
   {
+    "table_name": "Location",
+    "column_name": "alertEmail",
+    "masking_value": "NULL"
+  },
+  {
     "table_name": "Seller",
     "column_name": "legalName",
     "masking_function": "anon.dummy_first_name()"

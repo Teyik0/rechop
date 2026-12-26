@@ -38,6 +38,7 @@ export async function readLocations(
       address: locationTable.address,
       hours: locationTable.hours,
       pickup: locationTable.pickup,
+      alertEmail: locationTable.alertEmail,
       holdsStock: sql<boolean>`${exists(
         tx
           .select({ id: inventoryLevelTable.inventoryId })

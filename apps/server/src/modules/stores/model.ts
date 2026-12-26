@@ -51,7 +51,7 @@ export const host = t.String({
 
 export const storeName = t.String({ minLength: 1, maxLength: MAX_STORE_NAME });
 
-const emailAddress = t.String({
+export const emailAddress = t.String({
   format: "email",
   pattern: CONTACT_EMAIL.source,
   maxLength: MAX_EMAIL_LENGTH,

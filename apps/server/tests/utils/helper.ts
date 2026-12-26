@@ -1401,6 +1401,7 @@ export const seenByStaff = ({
   fulfillments: order.fulfillments.map((parcel) => ({
     ...parcel,
     location: { id: expect.any(String), name: expect.any(String) },
+    notAlerted: false,
     notEmailed: false,
   })),
 });

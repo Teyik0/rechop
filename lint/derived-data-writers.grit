@@ -63,9 +63,10 @@ or {
     $call <: not within or {
       JsFunctionDeclaration(id = `advanceFulfillment`),
       JsFunctionDeclaration(id = `cancelParcels`),
-      JsFunctionDeclaration(id = `notifyParcel`)
+      JsFunctionDeclaration(id = `notifyParcel`),
+      JsFunctionDeclaration(id = `alertPlace`)
     },
-    register_diagnostic(span=$call, message="A parcel's status moves with its stock: only advanceFulfillment and cancelParcels update Fulfillment, and notifyParcel its emailedAt, once the email is sent")
+    register_diagnostic(span=$call, message="A parcel's status moves with its stock: only advanceFulfillment and cancelParcels update Fulfillment, notifyParcel its emailedAt and alertPlace its alertedAt, once the email is sent")
   },
   `$db.$write($table)` as $call where {
     $table <: or { `fulfillmentTable`, `orderItemInventoryTable` },

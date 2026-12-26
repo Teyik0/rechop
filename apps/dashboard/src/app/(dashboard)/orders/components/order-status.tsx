@@ -80,6 +80,13 @@ export const unsentEmails = (
   ),
 ];
 
+export const unalertedPlaces = ({
+  fulfillments,
+}: Pick<Order, "fulfillments">) =>
+  fulfillments.flatMap(({ location, notAlerted }) =>
+    notAlerted ? [location.name] : [],
+  );
+
 const WARNING = ORDER_BADGE.PENDING;
 const ALERT = ORDER_BADGE.REFUNDED;
 
@@ -113,6 +120,9 @@ const alertsOf = (order: Order) => [
     : []),
   ...(unsentEmails(order).length
     ? [["Customer Not Emailed", WARNING] as const]
+    : []),
+  ...(unalertedPlaces(order).length
+    ? [["Location Not Emailed", WARNING] as const]
     : []),
 ];
 

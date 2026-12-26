@@ -24,7 +24,7 @@ import {
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
 import { shippingAt, shownShipping, withParcels } from "./shipping";
-import { confirmationMissing, parcelMissing } from "./unsent";
+import { alertMissing, confirmationMissing, parcelMissing } from "./unsent";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -84,8 +84,9 @@ const findOptions = {
         locationId: false as const,
         organizationId: false as const,
         emailedAt: false as const,
+        alertedAt: false as const,
       },
-      extras: { notEmailed: parcelMissing },
+      extras: { notAlerted: alertMissing, notEmailed: parcelMissing },
       with: {
         location: { columns: { id: true as const, name: true as const } },
       },
@@ -154,7 +155,7 @@ export const forShopper = ({
     status: order.status,
   }),
   fulfillments: fulfillments.map(
-    ({ location, notEmailed: unsent, ...parcel }) => parcel,
+    ({ location, notAlerted, notEmailed: unsent, ...parcel }) => parcel,
   ),
 });
 

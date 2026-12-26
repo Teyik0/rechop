@@ -2,7 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { t, uuid } from "../shared";
 import { MAX_STORES, postalCodePattern } from "../stores/constants";
-import { country } from "../stores/model";
+import { country, emailAddress } from "../stores/model";
 import {
   MAX_DAY_RANGES,
   MAX_EXCEPTION_LABEL,
@@ -168,6 +168,11 @@ export const pickup = t.ObjectClosed(
 );
 export type pickup = UnwrapSchema<typeof pickup>;
 
+const alertEmail = t.Nullable(emailAddress, {
+  description:
+    "Where the merchant's own staff learns of each order to prepare there: one email per parcel, once it is paid or moved there, with the pickup time or that it ships, the name of the customer and the items. Null: no email. Customers never see it.",
+});
+
 export const locationParams = t.Object({ locationId: uuid });
 export type locationParams = UnwrapSchema<typeof locationParams>;
 
@@ -180,6 +185,7 @@ export const locationResult = t.ObjectClosed({
       "The weekly opening hours; null while the location publishes none, and then no store shows it.",
   }),
   pickup: t.Nullable(pickup),
+  alertEmail,
   exceptions,
   version: t.Integer({
     description:
@@ -226,6 +232,7 @@ export const patchBody = t.ObjectClosed({
         "Both fields, replaced at once. Null: customers no longer collect there; orders already placed stay to pick up.",
     }),
   ),
+  alertEmail: t.Optional(alertEmail),
   exceptions: t.Optional(
     t.CrudOperations(
       "Exception",
