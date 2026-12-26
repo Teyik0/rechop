@@ -1,0 +1,20 @@
+examples/storefront/AGENTS.md
+  s_2911944722584e::t_4e04c2536f8d28 51-52,78,88-89,98,121-122,127
+  s_2911944722584e::t_e248f2a1f32bcb 128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c89a52b84fd2affc4ad09f541deeccbbc33ff22c",
+  "prompts": {},
+  "sessions": {
+    "s_2911944722584e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fe5726b7-dbb4-41a7-94f5-729db37fe9bd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
