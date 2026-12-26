@@ -13,6 +13,7 @@ export function hasProductChanges({
     translations?: ProductModel.productTranslationEdits;
     requestedStatus?: string;
     categoryId?: string;
+    taxRate?: ProductModel.taxRate | null;
     stockOps?: ProductModel.inventoryOperations;
     iOps?: ProductModel.imageOperations;
     vOps?: ProductModel.variantOperations;
@@ -26,6 +27,8 @@ export function hasProductChanges({
       newData.requestedStatus !== currentProduct.status) ||
     (newData.categoryId !== undefined &&
       newData.categoryId !== currentProduct.categoryId) ||
+    (newData.taxRate !== undefined &&
+      newData.taxRate !== currentProduct.taxRate) ||
     hasCollectionChanges(currentProduct.collectionIds, newData.collections) ||
     (currentProduct.kind === "SINGLE" &&
       hasStockChanges(newData.stockOps, currentProduct.inventories));

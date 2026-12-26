@@ -36,6 +36,8 @@ import type * as LocationModel from "../src/modules/locations/model";
 import type { deliveryAddress, orderPickup } from "../src/modules/orders/model";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
+import { DEFAULT_TAX_RATE, TAX_RATES } from "../src/modules/products/constants";
+import type { taxRate } from "../src/modules/products/model";
 import type { COUNTRIES } from "../src/modules/stores/constants";
 import {
   ASSORTMENTS,
@@ -912,6 +914,7 @@ export const productTable = pgTable(
     status: productStatus().default("DRAFT").notNull(),
     kind: productKind().default("SINGLE").notNull(),
     categoryId: uuid(),
+    taxRate: integer().$type<taxRate>().default(DEFAULT_TAX_RATE),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -919,6 +922,10 @@ export const productTable = pgTable(
     check(
       "Product_kind_category_check",
       sql`(${table.kind} = 'BUNDLE') = (${table.categoryId} is null)`,
+    ),
+    check(
+      "Product_taxRate_check",
+      sql`case when ${table.taxRate} is null then ${table.kind} = 'BUNDLE' else ${table.taxRate} in (${sql.raw(TAX_RATES.join(", "))}) end`,
     ),
     organizationReference(table, "Product"),
     uniqueIndex("Product_id_kind_key").on(table.id, table.kind),

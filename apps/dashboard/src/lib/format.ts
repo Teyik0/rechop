@@ -52,6 +52,7 @@ const share = new Intl.NumberFormat("fr-FR", {
   style: "percent",
   maximumFractionDigits: 1,
 });
+export const formatRate = (taxRate: number) => share.format(taxRate / 10_000);
 export const customerName = ({
   email,
   id,

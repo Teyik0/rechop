@@ -1,6 +1,7 @@
 import type * as CollectionModel from "@rechop/server/modules/collections/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { localeEntries, localized } from "@rechop/server/modules/locales/model";
+import { DEFAULT_TAX_RATE } from "@rechop/server/modules/products/constants";
 import * as ProductModel from "@rechop/server/modules/products/model";
 import { Badge } from "@rechop/ui/components/badge";
 import {
@@ -82,6 +83,7 @@ import {
   imagesProblem,
 } from "./product-images";
 import { STATUS_BADGE } from "./products-table";
+import { VatCard } from "./vat-card";
 
 const VARIANT_FIELD = /^variants\[(?<index>\d+)\]\./u;
 const textsSchema = standardSchema(
@@ -234,11 +236,19 @@ function Readiness({
   return <ReadinessCard checks={checks} />;
 }
 
+const ratesOf = (variants: VariantDraft[]) =>
+  variants.flatMap(({ slots }) =>
+    slots.flatMap(({ options }) =>
+      options.flatMap(({ product }) => product?.taxRate ?? []),
+    ),
+  );
+
 type PackFields = ReturnType<typeof blankFields>;
 
 const blankFields = () => ({
   translations: {} as Translations,
   status: "DRAFT" as ProductModel.productStatus,
+  taxRate: DEFAULT_TAX_RATE as ProductModel.taxRate | null,
   images: draftsOf([]),
   collectionIds: [] as string[],
   variants: [newVariant()],
@@ -256,6 +266,8 @@ const save = async (
           Object.entries({
             translations: translationEdits(textsOf(saved), value.translations),
             status: value.status === saved.status ? undefined : value.status,
+            taxRate:
+              value.taxRate === saved.taxRate ? undefined : value.taxRate,
             images: imageOperations(saved.images, value.images),
             collections: collectionChanges(
               saved.collectionIds,
@@ -278,6 +290,7 @@ const save = async (
           ...text,
         })),
         status: value.status,
+        taxRate: value.taxRate,
         images: imageOperations([], value.images).create,
         collectionIds: value.collectionIds,
         variants: createdVariants(value.variants, lists, value.images),
@@ -326,9 +339,11 @@ const messagesOf = (
 export function PackEditor({
   initialCollections,
   pack,
+  vatExempt,
 }: {
   initialCollections: CollectionModel.collectionResult[];
   pack?: PackDetails;
+  vatExempt: boolean | undefined;
 }) {
   const navigate = useNavigate();
   const { draftOf, locale, locales, withText } = useLocales();
@@ -355,6 +370,7 @@ export function PackEditor({
       ? {
           ...fields,
           status: current.status,
+          taxRate: current.taxRate,
           images: draftsOf(current.images),
           collectionIds: current.collectionIds,
           variants: variantDraftsOf(current, locale),
@@ -614,6 +630,22 @@ export function PackEditor({
                   </CardDescription>
                 </CardHeader>
               </Card>
+
+              <form.AppField name="taxRate">
+                {(field) => (
+                  <form.Subscribe selector={(state) => state.values.variants}>
+                    {(variants) => (
+                      <VatCard
+                        contents={ratesOf(variants)}
+                        filled={aiFilled.has("taxRate")}
+                        onChange={field.handleChange}
+                        value={field.state.value}
+                        vatExempt={vatExempt}
+                      />
+                    )}
+                  </form.Subscribe>
+                )}
+              </form.AppField>
 
               <form.Field name="collectionIds">
                 {(field) => (

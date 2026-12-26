@@ -1,5 +1,8 @@
 export const RELINKED = Symbol("relinked");
 
+export const TAX_RATES = [210, 550, 1000, 2000] as const;
+export const DEFAULT_TAX_RATE = 2000;
+
 export const MAX_RELINKS = 5;
 
 export const MAX_FILL_STEPS = 10_000;

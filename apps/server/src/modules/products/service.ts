@@ -53,6 +53,7 @@ import {
   StockInUse,
   StockLimitExceeded,
   StockNameTaken,
+  TaxRateRequired,
   VariantAttributeValueNotFound,
   VariantInBundle,
   VariantSkuTaken,
@@ -428,6 +429,7 @@ export const productService = {
       translations,
       status: requestedStatus,
       categoryId,
+      taxRate,
       variants,
       images = [],
       collectionIds,
@@ -527,6 +529,7 @@ export const productService = {
           await tx.insert(productTable).values({
             id,
             categoryId,
+            taxRate,
             status: requestedStatus,
           });
           freed = await writeProductTranslations(
@@ -578,6 +581,7 @@ export const productService = {
     translations,
     status: requestedStatus,
     categoryId,
+    taxRate,
     locationId: namedLocation,
     inventories: stockOps,
     images: iOps,
@@ -606,6 +610,7 @@ export const productService = {
         translations,
         status: requestedStatus,
         categoryId,
+        taxRate,
         locationId: namedLocation,
         inventories: stockOps,
         images: iOps,
@@ -613,6 +618,9 @@ export const productService = {
         collections,
         expectedVersion,
       });
+    }
+    if (taxRate === null) {
+      return new TaxRateRequired(id);
     }
     const split = splitVariantOperations("SINGLE", variants);
     if (split instanceof Error) {
@@ -669,6 +677,7 @@ export const productService = {
           translations,
           requestedStatus,
           categoryId,
+          taxRate,
           stockOps,
           iOps,
           vOps,
@@ -792,6 +801,7 @@ export const productService = {
             .update(productTable)
             .set({
               categoryId,
+              taxRate,
               status: requestedStatus,
               version: expectedVersion + 1,
             })
@@ -957,9 +967,17 @@ export const productService = {
           const statuses = products.flatMap(({ id, status: next }) =>
             next ? [sql`when ${id}::uuid then ${next}::"ProductStatus"`] : [],
           );
+          const rates = products.flatMap(({ id, taxRate }) =>
+            taxRate === undefined
+              ? []
+              : [sql`when ${id}::uuid then ${taxRate}::int`],
+          );
           await tx
             .update(productTable)
             .set({
+              taxRate: rates.length
+                ? sql`case ${productTable.id} ${sql.join(rates, sql` `)} else ${productTable.taxRate} end`
+                : undefined,
               status: statuses.length
                 ? sql`case ${productTable.id} ${sql.join(statuses, sql` `)} else ${productTable.status} end`
                 : undefined,

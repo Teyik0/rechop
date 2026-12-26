@@ -2,6 +2,7 @@ import type * as CategoryModel from "@rechop/server/modules/categories/model";
 import type * as CollectionModel from "@rechop/server/modules/collections/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { localeEntries, localized } from "@rechop/server/modules/locales/model";
+import { DEFAULT_TAX_RATE } from "@rechop/server/modules/products/constants";
 import * as ProductModel from "@rechop/server/modules/products/model";
 import {
   AlertDialog,
@@ -123,6 +124,7 @@ import {
   unsentStocks,
 } from "./stock";
 import { StockLocationField } from "./stock-location";
+import { VatCard } from "./vat-card";
 
 export const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
@@ -161,9 +163,11 @@ const editorBody = t.Object({
   ...t.Omit(ProductModel.patchBody, [
     "categoryId",
     "images",
+    "taxRate",
     "variants",
     "inventories",
   ]).properties,
+  taxRate: ProductModel.taxRate,
   translations: localized(ProductModel.productTranslation),
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
@@ -229,6 +233,7 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   translations,
   status: product?.status ?? "DRAFT",
   categoryId: product?.categoryId ?? "",
+  taxRate: product?.taxRate ?? DEFAULT_TAX_RATE,
   images: draftsOf(product?.images ?? []),
   stock: product
     ? stockDraftOf(product)
@@ -655,10 +660,12 @@ export function ProductEditor({
   initialCategories,
   initialCollections,
   product,
+  vatExempt,
 }: {
   initialCategories: CategoryModel.publicCategoryResult[];
   initialCollections: CollectionModel.collectionResult[];
   product?: Product;
+  vatExempt: boolean | undefined;
 }) {
   const navigate = useNavigate();
   const { draftOf, locale, withText } = useLocales();
@@ -1010,6 +1017,17 @@ export function ProductEditor({
               }
               savedId={saved?.categoryId ?? ""}
               value={field.state.value}
+            />
+          )}
+        </form.AppField>
+
+        <form.AppField name="taxRate">
+          {(field) => (
+            <VatCard
+              filled={aiFilled.has("taxRate")}
+              onChange={(rate) => field.handleChange(rate ?? DEFAULT_TAX_RATE)}
+              value={field.state.value}
+              vatExempt={vatExempt}
             />
           )}
         </form.AppField>

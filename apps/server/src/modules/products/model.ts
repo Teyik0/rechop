@@ -46,6 +46,7 @@ import {
   take,
   uuid,
 } from "../shared";
+import { TAX_RATES } from "./constants";
 
 export const MAX_IMAGES_PER_PRODUCT = 50;
 export const MAX_BULK_PRODUCTS = 100;
@@ -170,6 +171,17 @@ export const productStatus = t.Union(
   },
 );
 export type productStatus = UnwrapSchema<typeof productStatus>;
+
+export const taxRate = t.UnionEnum(TAX_RATES, {
+  description:
+    "The French VAT rate included in the price, in hundredths of a percent: 2000 = 20 % (default; alcohol always, most goods, sweets), 1000 = 10 % (food and drinks prepared to be eaten at once), 550 = 5.5 % (food and closed soft drinks that keep), 210 = 2.1 %. Unused while the merchant is VAT exempt.",
+});
+export type taxRate = UnwrapSchema<typeof taxRate>;
+
+const packTaxRate = t.Nullable(taxRate, {
+  description:
+    "One VAT rate for the whole pack, 2000 (20 %) by default: the highest rate of its contents, or lower only when what brings it is a mere accessory. null splits the price of the pack over its contents by their own prices, each at its own rate, as for a menu that holds wine.",
+});
 
 export const getQuery = t.ObjectClosed({
   locale: localeCode,
@@ -637,6 +649,7 @@ export const singlePostBody = t.Refine(
       kind: t.Optional(t.Literal("SINGLE")),
       ...productCreate,
       categoryId: uuid,
+      taxRate: t.Optional(taxRate),
       locationId,
       inventories: t.Optional(
         t.Array(inventoryCreate, { minItems: 1, maxItems: MAX_OPERATIONS }),
@@ -662,6 +675,7 @@ export const bundlePostBody = t.Refine(
     {
       kind: t.Literal("BUNDLE"),
       ...productCreate,
+      taxRate: t.Optional(packTaxRate),
       variants: t.Array(newBundleVariant, {
         minItems: 1,
         maxItems: MAX_OPERATIONS,
@@ -707,6 +721,7 @@ export const patchBody = t.Refine(
       translations: t.Optional(productTranslationEdits),
       status: t.Optional(productStatus),
       categoryId: t.Optional(uuid),
+      taxRate: t.Optional(packTaxRate),
       locationId,
       inventories: t.Optional(inventoryOperations),
       images: t.Optional(imageOperations),
@@ -744,6 +759,7 @@ const bulkProduct = t.ObjectClosed(
     version: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
     translations: t.Optional(productTranslationEdits),
     status: t.Optional(productStatus),
+    taxRate: t.Optional(packTaxRate),
     collections: t.Optional(t.References("Collection")),
     variants: t.Optional(bulkVariants),
   },
@@ -784,6 +800,7 @@ const productColumns = {
   id: uuid,
   status: productStatus,
   kind: productKind,
+  taxRate: packTaxRate,
   stockState,
   stockDimension: t.Nullable(stockDimension),
   totalStock: t.Nullable(t.Integer({ minimum: 0 })),
@@ -905,6 +922,7 @@ export const singleResult = t.ObjectClosed({
   ...productColumns,
   kind: t.Literal("SINGLE"),
   categoryId: uuid,
+  taxRate,
   translations: productTexts,
   category: categoryTree(translated),
   images: t.ArrayUnbounded(imageResult),
@@ -939,6 +957,7 @@ const pickFields = <T extends Text>(text: T) => ({
 
 const adminPick = t.ObjectClosed({
   ...pickFields(translated),
+  taxRate,
   prices: priceMap,
   stockState,
 });
@@ -1168,6 +1187,7 @@ const STOCK_COUNTS = [
   "stockDimension",
   "version",
 ] as const;
+const ADMIN_ONLY = [...STOCK_COUNTS, "taxRate"] as const;
 
 const shopPrices = {
   priceMin: t.Nullable(
@@ -1180,7 +1200,7 @@ const shopPrices = {
 };
 
 export const publicListItem = t.ObjectClosed({
-  ...t.Omit(productListItem, [...STOCK_COUNTS, "lowestStock", "carried"])
+  ...t.Omit(productListItem, [...ADMIN_ONLY, "lowestStock", "carried"])
     .properties,
   stockState,
   ...shopPrices,
@@ -1199,7 +1219,7 @@ const shopVariantPrice = {
 
 export const publicSingleResult = t.ObjectClosed({
   ...t.Omit(singleResult, [
-    ...STOCK_COUNTS,
+    ...ADMIN_ONLY,
     "translations",
     "category",
     "inventories",
@@ -1236,7 +1256,7 @@ export const publicSingleResult = t.ObjectClosed({
 export type publicSingleResult = UnwrapSchema<typeof publicSingleResult>;
 
 export const publicBundleResult = t.ObjectClosed({
-  ...t.Omit(bundleResult, [...STOCK_COUNTS, "translations", "variants"])
+  ...t.Omit(bundleResult, [...ADMIN_ONLY, "translations", "variants"])
     .properties,
   ...publicTexts,
   ...shopPrices,

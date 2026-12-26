@@ -27,6 +27,7 @@ import {
   ProductNameTaken,
   ProductNotFound,
   ProductVariantNotFound,
+  TaxRateRequired,
   VariantKindMismatch,
 } from "../errors";
 import type * as ProductModel from "../model";
@@ -214,6 +215,9 @@ function changeProblems(
       (error) => ({ error }),
     ),
     ...(invalid ? [{ error: invalid }] : []),
+    ...(product.taxRate === null && found.kind === "SINGLE"
+      ? [{ error: new TaxRateRequired(product.id) }]
+      : []),
     ...(missing.length
       ? [{ error: new ProductCollectionNotFound(missing) }]
       : []),

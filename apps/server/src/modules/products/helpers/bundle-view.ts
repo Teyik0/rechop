@@ -4,6 +4,7 @@ import type { languageCode } from "../../locales/model";
 import { costingMore } from "../../price-lists/helpers/prices";
 import type { LoadedPrice, priceMap } from "../../price-lists/model";
 import { priceMapOf } from "../../price-lists/model";
+import { DEFAULT_TAX_RATE } from "../constants";
 import type * as ProductModel from "../model";
 import { INLINE_PICKS } from "../model";
 import type { ChoiceFill } from "./fill";
@@ -38,6 +39,7 @@ interface LoadedVariant {
 interface LoadedProduct {
   images: { urlThumb: string }[];
   status: ProductModel.productStatus;
+  taxRate: ProductModel.taxRate | null;
   translations: (Translated & { name: string; slug: string })[];
 }
 
@@ -133,6 +135,7 @@ export const pickView = (
     variant.images[0]?.image.urlThumb ?? product?.images[0]?.urlThumb ?? null,
   label: labelsOf(variant.attributeValues),
   sku: variant.sku,
+  taxRate: product?.taxRate ?? DEFAULT_TAX_RATE,
   prices: priceMapOf(variant.prices),
   stockState: stockStateOf(unitsOf(variant.stock)),
 });

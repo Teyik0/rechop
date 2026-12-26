@@ -1,3 +1,5 @@
+import { TAX_RATES } from "@rechop/server/modules/products/constants";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,12 +25,14 @@ import { toast } from "sonner";
 import { toastProblem } from "../../../../components/toaster";
 import { ON_DARK } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
-import { label } from "../../../../lib/format";
+import { formatRate, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
 import { STATUSES } from "./products-query";
 
 type Change = { label: string } & (
-  { status: NonNullable<ProductsQuery["status"]> } | { carried: boolean }
+  | { status: NonNullable<ProductsQuery["status"]> }
+  | { taxRate: ProductModel.taxRate }
+  | { carried: boolean }
 );
 
 function announceAssortment(
@@ -102,11 +106,15 @@ export function BulkActions({
         }
         return;
       }
+      const sent =
+        "taxRate" in change
+          ? { taxRate: change.taxRate }
+          : { status: change.status };
       const { data, error } = await api.products.bulk.patch({
         products: products.map(({ id, version }) => ({
           id,
           version,
-          status: change.status,
+          ...sent,
         })),
       });
       setChange(null);
@@ -169,6 +177,28 @@ export function BulkActions({
                 }
               >
                 {label(status)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button className={ON_DARK} size="sm" variant="ghost" />}
+        >
+          Set VAT
+          <ChevronDownIcon data-icon="inline-end" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuGroup>
+            {TAX_RATES.toReversed().map((taxRate) => (
+              <DropdownMenuItem
+                key={taxRate}
+                onClick={() =>
+                  setChange({ label: `VAT → ${formatRate(taxRate)}`, taxRate })
+                }
+              >
+                {formatRate(taxRate)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>

@@ -64,6 +64,7 @@ export interface OptionDraft {
     image: string | null;
     slug: string;
     status: ProductModel.productStatus;
+    taxRate: ProductModel.taxRate;
   };
   stockState: InventoryModel.stockState | null;
   surcharges: Prices;
@@ -194,6 +195,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
         image: found.productImage,
         slug: resolveText(found.productSlug, locale),
         status: found.productStatus,
+        taxRate: found.taxRate,
       },
     };
   }

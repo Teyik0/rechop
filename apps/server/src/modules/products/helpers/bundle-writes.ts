@@ -244,6 +244,7 @@ export async function postBundle(
   {
     translations,
     status: requestedStatus,
+    taxRate,
     variants,
     images = [],
     collectionIds,
@@ -352,6 +353,7 @@ export async function postBundle(
           id,
           kind: "BUNDLE",
           categoryId: null,
+          taxRate,
           status: requestedStatus,
         });
         freed = await writeProductTranslations(
@@ -415,6 +417,7 @@ async function reviewBundlePatch(
     translations,
     status: requestedStatus,
     categoryId,
+    taxRate,
     locationId,
     inventories: stockOps,
     images: iOps,
@@ -492,7 +495,14 @@ async function reviewBundlePatch(
   }
   if (
     !hasProductChanges({
-      newData: { translations, requestedStatus, iOps, vOps, collections },
+      newData: {
+        translations,
+        requestedStatus,
+        taxRate,
+        iOps,
+        vOps,
+        collections,
+      },
       currentProduct: current,
     })
   ) {
@@ -635,7 +645,7 @@ export async function patchBundle(
   body: BundlePatch,
 ) {
   const { id } = current;
-  const { translations, status: requestedStatus, images: iOps } = body;
+  const { translations, status: requestedStatus, taxRate, images: iOps } = body;
   const { collections, expectedVersion } = body;
   const reviewed = await reviewBundlePatch(
     organizationId,
@@ -674,7 +684,11 @@ export async function patchBundle(
         }
         const [updated] = await tx
           .update(productTable)
-          .set({ status: requestedStatus, version: expectedVersion + 1 })
+          .set({
+            status: requestedStatus,
+            taxRate,
+            version: expectedVersion + 1,
+          })
           .where(
             and(
               eq(productTable.id, id),
