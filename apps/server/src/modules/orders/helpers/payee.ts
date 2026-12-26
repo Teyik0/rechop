@@ -2,10 +2,11 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { orderTable, paymentAccountTable } from "../../../../drizzle/schema";
 import type { Payee } from "../../payments/helpers/account";
-import { APPLICATION_FEE_BPS } from "../constants";
+import { PLANS } from "../../subscriptions/constants";
+import type { plan } from "../../subscriptions/model";
 
-export const applicationFeeOf = (totalAmount: number) =>
-  Math.round((totalAmount * APPLICATION_FEE_BPS) / 10_000);
+export const applicationFeeOf = (totalAmount: number, on: plan) =>
+  Math.round((totalAmount * PLANS[on].feeBps) / 10_000);
 
 export const payeeColumns = {
   paymentAccountId: paymentAccountTable.id,

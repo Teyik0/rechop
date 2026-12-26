@@ -5,18 +5,20 @@ import {
   CONNECT_EVENTS,
   STRIPE_API_VERSION,
 } from "../src/modules/payments/constants";
+import { BILLING_EVENTS } from "../src/modules/subscriptions/constants";
 
 const args = Bun.argv.slice(2);
-const remove = args[0] === "--remove";
-const url = remove ? args[1] : args[0];
+const remove = args.includes("--remove");
+const billing = args.includes("--billing");
+const url = args.find((arg) => !arg.startsWith("--"));
 const key = Bun.env.STRIPE_SECRET_KEY;
 if (!(key && url)) {
   throw new Error(
-    "Usage: STRIPE_SECRET_KEY=<key> bun load/stripe-webhook.ts [--remove] <webhook url>",
+    "Usage: STRIPE_SECRET_KEY=<key> bun load/stripe-webhook.ts [--remove | --billing] <webhook url>",
   );
 }
 
-if (isLiveKey(key)) {
+if (isLiveKey(key) && !billing) {
   throw new Error("Refused: a preview never uses a live Stripe key");
 }
 
@@ -29,8 +31,8 @@ for await (const endpoint of stripe.webhookEndpoints.list({ limit: 100 })) {
 if (!remove) {
   const { secret } = await stripe.webhookEndpoints.create({
     url,
-    connect: true,
-    enabled_events: [...CONNECT_EVENTS],
+    connect: !billing,
+    enabled_events: billing ? [...BILLING_EVENTS] : [...CONNECT_EVENTS],
     api_version: STRIPE_API_VERSION,
     description: `Rechop ${new URL(url).host}`,
   });

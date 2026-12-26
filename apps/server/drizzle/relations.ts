@@ -12,6 +12,7 @@ const tables = {
   imageCaption: schema.imageCaptionTable,
   order: schema.orderTable,
   paymentAccount: schema.paymentAccountTable,
+  subscription: schema.subscriptionTable,
   seller: schema.sellerTable,
   legalText: schema.legalTextTable,
   customer: schema.customerTable,

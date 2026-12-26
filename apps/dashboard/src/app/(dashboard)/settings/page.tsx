@@ -7,6 +7,7 @@ import { api } from "../../../lib/api";
 import { LanguagesCard } from "./components/languages-card";
 import { OrganizationNameCard } from "./components/organization-name-card";
 import { PaymentAccountCard } from "./components/payment-account-card";
+import { PlanCard } from "./components/plan-card";
 
 export const route = defineRoute("/(dashboard)/settings/")
   .config({ mode: "ssr" })
@@ -33,10 +34,31 @@ export const route = defineRoute("/(dashboard)/settings/")
       }
       return { account: account.data ?? null, canManage: isOwner };
     })();
-    return defer({ canManage, payments });
+    const plan = (async () => {
+      const [subscription, seller, isOwner] = await Promise.all([
+        api.subscription.get({
+          headers: { cookie },
+          query: { refresh: true },
+        }),
+        api.seller.get({ headers: { cookie } }),
+        canManage,
+      ]);
+      if (subscription.error) {
+        throw subscription.error;
+      }
+      if (seller.error && seller.error.status !== 404) {
+        throw seller.error;
+      }
+      return {
+        canManage: isOwner,
+        hasSeller: Boolean(seller.data),
+        subscription: subscription.data,
+      };
+    })();
+    return defer({ canManage, payments, plan });
   })
   .head(() => ({ meta: [{ title: "Organization — Rechop" }] }))
-  .page(({ canManage, organization, payments }) => (
+  .page(({ canManage, organization, payments, plan }) => (
     <Page title="Organization">
       <div className="grid max-w-3xl gap-4">
         <Await
@@ -56,6 +78,18 @@ export const route = defineRoute("/(dashboard)/settings/")
               name={organization.name}
             />
           )}
+        </Await>
+        <Await
+          errorElement={
+            <SettingsCard
+              description="We couldn’t load it. Reload the page to try again."
+              title="Plan"
+            />
+          }
+          fallback={<Skeleton className="h-72 rounded-xl" />}
+          resolve={plan}
+        >
+          {(loaded) => <PlanCard {...loaded} />}
         </Await>
         <Await
           errorElement={

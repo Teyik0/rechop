@@ -419,6 +419,23 @@ describe.concurrent("Stripe webhook", () => {
     );
   });
 
+  test("a late payment that carried no fee is refunded without one", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "CANCELLED",
+      { applicationFeeAmount: 0 },
+    );
+    const session = sessionOf(order);
+    expect(await send("checkout.session.completed", session)).toBe(200);
+    expect(refundsOf(session.payment_intent)).toEqual([
+      [
+        { payment_intent: session.payment_intent },
+        { stripeAccount: `acct_test_${testDb.shopOrganizationId}` },
+      ],
+    ]);
+  });
+
   test("a late payment the merchant refunded first gives Rechop's fee back too", async () => {
     const order = await createOrder("CANCELLED");
     const session = sessionOf(order);

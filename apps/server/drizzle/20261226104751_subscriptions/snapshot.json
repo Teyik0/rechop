@@ -1,0 +1,409 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "8ad5630a-a43c-4a3f-9a2e-97e012d0672b",
+  "prevIds": [
+    "707ffd63-ada7-44ee-aa8f-1204311c978d",
+    "a7e09987-0ee7-462f-b317-51b0f8fdf989"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "Plan"
+      ],
+      "writes": [
+        "s|enum|public.Plan",
+        "n|enum|public.Plan",
+        "e|enum|public.Plan",
+        "n|type|public.Plan"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "SubscriptionStatus"
+      ],
+      "writes": [
+        "s|enum|public.SubscriptionStatus",
+        "n|enum|public.SubscriptionStatus",
+        "e|enum|public.SubscriptionStatus",
+        "n|type|public.SubscriptionStatus"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Subscription"
+      ],
+      "writes": [
+        "s|tbl|public.Subscription",
+        "n|tbl|public.Subscription",
+        "e|tbl|public.Subscription",
+        "n|rel|public.Subscription",
+        "n|type|public.Subscription",
+        "n|rel|public.Subscription_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.Plan",
+        "n|enum|public.SubscriptionStatus",
+        "n|enum|public.Plan"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Subscription",
+        "Subscription_stripeCustomerId_key"
+      ],
+      "writes": [
+        "s|idx|public.Subscription_stripeCustomerId_key",
+        "n|idx|public.Subscription_stripeCustomerId_key",
+        "e|idx|public.Subscription_stripeCustomerId_key",
+        "n|rel|public.Subscription_stripeCustomerId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Subscription",
+        "n|sch|public",
+        "n|col|public.Subscription.stripeCustomerId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Subscription"
+      ],
+      "writes": [
+        "s|fk|public.Subscription.Subscription_organizationId_fkey",
+        "n|fk|public.Subscription.Subscription_organizationId_fkey",
+        "e|fk|public.Subscription.Subscription_organizationId_fkey",
+        "n|con|public.Subscription.Subscription_organizationId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Subscription",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.Subscription.organizationId",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "Subscription"
+      ],
+      "writes": [
+        "s|pol|public.Subscription.tenant",
+        "n|pol|public.Subscription.tenant",
+        "e|pol|public.Subscription.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.Subscription",
+        "n|sch|public",
+        "e|rls|public.Subscription"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "Subscription",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "Plan",
+        "values": [
+          "FREE",
+          "PRO",
+          "MAX"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "SubscriptionStatus",
+        "values": [
+          "INACTIVE",
+          "ACTIVE",
+          "PAST_DUE"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "stripeCustomerId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "stripeSubscriptionId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "plan",
+        "type": "Plan",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'FREE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "status",
+        "type": "SubscriptionStatus",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'INACTIVE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "periodEnd",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "cancelsAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "nextPlan",
+        "type": "Plan",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "updatedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "Subscription_stripeCustomerId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "stripeCustomerId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "Subscription_organizationId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "Subscription_pkey",
+        "columns": [
+          "organizationId"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "Subscription_paid_check",
+        "value": "case when \"status\" = 'INACTIVE' then \"plan\" = 'FREE' and num_nonnulls(\"periodEnd\", \"cancelsAt\", \"nextPlan\") = 0 else \"plan\" <> 'FREE' and num_nonnulls(\"periodEnd\", \"stripeSubscriptionId\") = 2 end",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Subscription",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"Subscription\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

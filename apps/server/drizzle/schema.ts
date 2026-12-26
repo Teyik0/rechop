@@ -50,6 +50,10 @@ import {
   STORE_HANDLE,
   STORE_HOST,
 } from "../src/modules/stores/constants";
+import {
+  PLAN_NAMES,
+  SUBSCRIPTION_STATUSES,
+} from "../src/modules/subscriptions/constants";
 
 export const attributeConstraintNames = {
   namePerCategory: "AttributeTranslation_categoryId_locale_name_key",
@@ -182,6 +186,11 @@ export const memberRole = pgEnum("MemberRole", ["owner", "member"]);
 export const paymentAccountStatus = pgEnum(
   "PaymentAccountStatus",
   PAYMENT_ACCOUNT_STATUSES,
+);
+export const plan = pgEnum("Plan", PLAN_NAMES);
+export const subscriptionStatus = pgEnum(
+  "SubscriptionStatus",
+  SUBSCRIPTION_STATUSES,
 );
 export const legalForm = pgEnum("LegalForm", LEGAL_FORMS);
 export const legalTextKind = pgEnum("LegalTextKind", LEGAL_TEXT_KINDS);
@@ -494,6 +503,32 @@ export const paymentAccountTable = pgTable(
     uniqueIndex("PaymentAccount_id_organizationId_key").on(
       table.id,
       table.organizationId,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const subscriptionTable = pgTable(
+  "Subscription",
+  {
+    organizationId: tenant(),
+    stripeCustomerId: text().notNull(),
+    stripeSubscriptionId: text(),
+    plan: plan().default("FREE").notNull(),
+    status: subscriptionStatus().default("INACTIVE").notNull(),
+    periodEnd: timestamp({ precision: 3, withTimezone: true }),
+    cancelsAt: timestamp({ precision: 3, withTimezone: true }),
+    nextPlan: plan(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId] }),
+    organizationReference(table, "Subscription"),
+    uniqueIndex("Subscription_stripeCustomerId_key").on(table.stripeCustomerId),
+    check(
+      "Subscription_paid_check",
+      sql`case when ${table.status} = 'INACTIVE' then ${table.plan} = 'FREE' and num_nonnulls(${table.periodEnd}, ${table.cancelsAt}, ${table.nextPlan}) = 0 else ${table.plan} <> 'FREE' and num_nonnulls(${table.periodEnd}, ${table.stripeSubscriptionId}) = 2 end`,
     ),
     tenantRows(table),
   ],

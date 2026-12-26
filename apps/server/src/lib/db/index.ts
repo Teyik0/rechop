@@ -95,6 +95,16 @@ export async function paymentAccountTenant(stripeAccountId: string) {
   return account;
 }
 
+export async function subscriptionTenant(
+  customer: string | { id: string } | null,
+) {
+  const id = typeof customer === "string" ? customer : customer?.id;
+  const [row] = await db.execute<{ tenant: string | null }>(
+    sql`select subscription_tenant(${id ?? null}) as tenant`,
+  );
+  return row?.tenant ?? undefined;
+}
+
 export async function customerTenants(tx: Pick<Tx, "execute">, userId: string) {
   const tenants = await tx.execute<{ organizationId: string }>(
     sql`select * from customer_tenants(${userId})`,
