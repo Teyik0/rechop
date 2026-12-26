@@ -116,29 +116,36 @@ describe("gateway", () => {
       statuses.filter(([, status]) => status !== 200 && status !== 404),
     ).toEqual([]);
     expect((await call("www", "/stores/1/profile")).status).toBe(404);
-    expect(
-      await Promise.all(
-        [
-          "/stores/../orders",
-          "/stores/%2e%2e/orders",
-          "/stores/1/../../orders",
-          "//stores/1/profile",
-          "http://api.rechop.test/orders",
-        ].map(statusOfRaw),
-      ),
-    ).toEqual([404, 404, 404, 404, 404]);
+    const elsewhere = await Promise.all(
+      [
+        "/stores/../orders",
+        "/stores/%2e%2e/orders",
+        "/stores/1/../../orders",
+        "/stores/%2e%2e\\orders",
+        "//stores/1/profile",
+        "http://api.rechop.test/orders",
+      ].map(statusOfRaw),
+    );
+    expect(new Set(elsewhere)).toEqual(new Set([404]));
   });
 
-  test("forwards the call without its cookies nor the secret of the proxies", async () => {
+  test("forwards the call without what could identify its caller", async () => {
     using _one = await serve("production/api-1");
     using _two = await serve("production/api-2");
+    const removed = {
+      authorization: "Bearer stolen",
+      cookie: "session=stolen",
+      "x-api-key": "stolen",
+      "x-proxy-secret": "guessed",
+      "x-public-origin": "https://dashboard.rechop.test",
+      "x-shopper-ip": "198.51.100.1",
+    };
     const response = await call("api", "/stores/1/cart/quote?locale=fr", {
       method: "POST",
       headers: {
         "cf-connecting-ip": "203.0.113.7",
-        cookie: "session=stolen",
         origin: "https://epices.example.com",
-        "x-proxy-secret": "guessed",
+        ...removed,
       },
       body: '{"items":[]}',
     });
@@ -149,8 +156,7 @@ describe("gateway", () => {
       "cf-connecting-ip": "203.0.113.7",
       origin: "https://epices.example.com",
     });
-    expect(headers).not.toHaveProperty("cookie");
-    expect(headers).not.toHaveProperty("x-proxy-secret");
+    expect(Object.keys(headers).filter((name) => name in removed)).toEqual([]);
   });
 
   test("shares the calls between both processes, and keeps answering with one", async () => {

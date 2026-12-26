@@ -476,6 +476,22 @@ describe("server", () => {
     expect(inside.exitCode).not.toBe(0);
   });
 
+  test("lets no preview hold the lock of the deploys", async () => {
+    const lock = "/etc/rechop/deploy.lock";
+    const held = await $`sudo -u rechop-preview flock --nonblock ${lock} true`
+      .quiet()
+      .nothrow();
+    expect(held.exitCode).not.toBe(0);
+    expect(await Bun.file("/run/rechop-deploy.lock").exists()).toBe(false);
+
+    const deploying = Bun.spawn(["flock", lock, "sleep", "3"]);
+    await Bun.sleep(500);
+    const start = performance.now();
+    expect(await deploy("preview", ["status"])).toMatchObject({ code: 0 });
+    expect(performance.now() - start).toBeGreaterThan(2000);
+    expect(await deploying.exited).toBe(0);
+  });
+
   test("opens no port", async () => {
     const ports =
       await $`ss --listening --tcp --udp --numeric --processes --no-header`.text();
@@ -499,6 +515,126 @@ describe("server", () => {
         ...(await files(LINKS)),
       ]).toEqual([]);
       expect((await preview("dashboard-pr-1", "/signin")).status).toBe(502);
+    },
+    SLOW,
+  );
+});
+
+describe("setup, run again on a server in service", () => {
+  const UNITS = "/etc/systemd/system";
+  const TOKEN = "/etc/rechop/tunnel.token";
+  const CONNECTOR = "/usr/local/bin/rechop-test-connector";
+  const VALID = "a token the test connector accepts";
+  const tunnels = ["rechop-tunnel", "rechop-tunnel-spare"];
+  const setup = async (token = "") => {
+    const { exitCode, stderr, stdout } = await $`${import.meta.dir}/setup.sh`
+      .env({ ...Bun.env, TUNNEL_TOKEN: token })
+      .quiet()
+      .nothrow();
+    return { code: exitCode, output: `${stdout}${stderr}` };
+  };
+  const connected = async () =>
+    (await $`systemctl is-active --quiet ${tunnels}`.quiet().nothrow())
+      .exitCode === 0;
+  const processOf = (unit: string) =>
+    $`systemctl show --property=MainPID --value ${unit}`.text();
+  const standIn = (unit: string) => `${UNITS}/${unit}.service.d`;
+
+  beforeAll(async () => {
+    await Bun.write(
+      CONNECTOR,
+      `#!/bin/bash
+[ "$(cat "$1")" = '${VALID}' ] || exit 1
+trap 'sleep 2; exit 0' TERM
+systemd-notify --ready
+sleep infinity &
+wait
+`,
+      { mode: 0o755 },
+    );
+    await Promise.all(
+      tunnels.map((unit) =>
+        Bun.write(
+          `${standIn(unit)}/connector.conf`,
+          `[Service]\nNotifyAccess=all\nExecStart=\nExecStart=${CONNECTOR} %d/token\n`,
+        ),
+      ),
+    );
+    expect(await setup(VALID)).toMatchObject({ code: 0 });
+    expect(await connected()).toBe(true);
+  }, SLOW);
+
+  test(
+    "restarts the tunnel without a moment out of service, and holds the deploys meanwhile",
+    async () => {
+      const before = await processOf("rechop-tunnel");
+      const over = new AbortController();
+      const seen = { checks: 0, cut: 0 };
+      const watch = async (): Promise<void> => {
+        if (over.signal.aborted) {
+          return;
+        }
+        seen.checks += 1;
+        seen.cut += (await connected()) ? 0 : 1;
+        await watch();
+      };
+      const watching = watch();
+      const running = setup();
+      await Bun.sleep(1000);
+      const free =
+        await $`flock --nonblock /etc/rechop/deploy.lock true`.nothrow();
+      const { code, output } = await running;
+      over.abort();
+      await watching;
+
+      expect(output).toContain("✓ server ready");
+      expect(code).toBe(0);
+      expect(free.exitCode).toBe(1);
+      expect(seen.checks).toBeGreaterThan(100);
+      expect(seen.cut).toBe(0);
+      expect(await processOf("rechop-tunnel")).not.toBe(before);
+      expect(
+        (await $`systemctl is-active rechop-tunnel-spare`.quiet().nothrow())
+          .exitCode,
+      ).not.toBe(0);
+      expect((await preview("api", "/openapi/public")).status).toBe(200);
+    },
+    SLOW,
+  );
+
+  test(
+    "leaves the tunnel in service as it is when cloudflared refuses the new token",
+    async () => {
+      await rm(standIn("rechop-tunnel-spare"), { recursive: true });
+      const before = await processOf("rechop-tunnel");
+      const { code, output } = await setup("<token>");
+      expect(output).toContain("token is not valid");
+      expect(output).toContain("✗ the new tunnel does not connect");
+      expect(output).not.toContain("✓ server ready");
+      expect(code).toBe(1);
+      expect(await Bun.file(TOKEN).text()).toBe(VALID);
+      expect(await Bun.file(`${TOKEN}.next`).exists()).toBe(false);
+      expect(await processOf("rechop-tunnel")).toBe(before);
+      expect(await connected()).toBe(true);
+    },
+    SLOW,
+  );
+
+  test(
+    "is not ready while the public API does not answer",
+    async () => {
+      const units = await active("rechop-production@");
+      const apis = units.filter((unit) => unit.includes("-api-"));
+      await $`systemctl stop ${apis}`;
+      try {
+        const { code, output } = await setup();
+        expect(output).toContain(
+          "✗ the gateway answers 503 to api.local/openapi/public",
+        );
+        expect(code).toBe(1);
+      } finally {
+        await $`systemctl start ${apis}`;
+      }
     },
     SLOW,
   );

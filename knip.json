@@ -5,6 +5,7 @@
     "age-keygen",
     "bombardier",
     "brew",
+    "flock",
     "journalctl",
     "pg_dump",
     "pg_restore",

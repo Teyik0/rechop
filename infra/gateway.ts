@@ -3,7 +3,14 @@ const PREVIEWS = Bun.env.PREVIEWS_SOCKET ?? "/run/rechop/previews/http.sock";
 const PUBLIC_API = /^api\./u;
 const PUBLIC_PATH = /^\/(?:stores\/|openapi\/public$)/u;
 const APIS = ["api-1", "api-2"] as const;
-const NEVER_FORWARDED = ["cookie", "x-proxy-secret"];
+const NEVER_FORWARDED = [
+  "authorization",
+  "cookie",
+  "x-api-key",
+  "x-proxy-secret",
+  "x-public-origin",
+  "x-shopper-ip",
+];
 const NEVER_REACHED = new Set([
   "ConnectionRefused",
   "ECONNREFUSED",

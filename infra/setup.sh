@@ -12,6 +12,12 @@ if [ "$(uname -m)" != x86_64 ]; then
   exit 1
 fi
 
+# One deploy or setup at a time. Behind /etc/rechop, which root alone opens: flock needs no right to write,
+# so a preview that could read the file could hold it.
+install -d -m 700 /etc/rechop
+exec 9>/etc/rechop/deploy.lock
+flock --wait 900 9 || { echo "✗ a deploy has run for 15 minutes" >&2; exit 1; }
+
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl sudo unattended-upgrades unzip util-linux zstd >/dev/null
 
@@ -38,7 +44,6 @@ done
 id rechop-deploy >/dev/null 2>&1 || useradd --system --user-group --create-home --shell /bin/sh rechop-deploy
 
 install -d -m 755 /opt/rechop /opt/rechop/infra /opt/rechop/releases /var/lib/rechop
-install -d -m 700 /etc/rechop
 install -m 644 deploy.ts gateway.ts previews.ts /opt/rechop/infra/
 
 # One deploy at a time: two at once would double the memory twice. The archive is received
@@ -55,7 +60,7 @@ case "$* ${SSH_ORIGINAL_COMMAND:-}" in
     timeout 300 head --bytes=1G >"$archive" || { echo "✗ the archive did not arrive within 5 minutes" >&2; exit 1; }
     ;;
 esac
-flock --wait 900 --conflict-exit-code 75 /run/rechop-deploy.lock \
+flock --wait 900 --conflict-exit-code 75 /etc/rechop/deploy.lock \
   /usr/local/bin/bun /opt/rechop/infra/deploy.ts "$@" <"$archive"
 code=$?
 [ "$code" -ne 75 ] || echo "✗ another deploy has run for 15 minutes" >&2
@@ -109,11 +114,50 @@ for scope in production preview; do
   sed "s/SCOPE/$scope/g" systemd/rechop-app@.service >"/etc/systemd/system/rechop-$scope@.service"
   install -m 644 "systemd/rechop-$scope.slice" /etc/systemd/system/
 done
-install -m 644 systemd/rechop-previews.service systemd/rechop-gateway.service systemd/rechop-tunnel.service /etc/systemd/system/
-if [ -n "${TUNNEL_TOKEN:-}" ]; then
-  (umask 077 && printf %s "$TUNNEL_TOKEN" >/etc/rechop/tunnel.token)
-fi
+install -m 644 systemd/rechop-previews.service systemd/rechop-gateway.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --quiet rechop-previews rechop-gateway rechop-tunnel
-systemctl restart rechop-previews rechop-gateway rechop-tunnel
+systemctl enable --quiet rechop-previews rechop-gateway
+systemctl restart rechop-previews rechop-gateway
+
+answers() {
+  status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 30 --retry-delay 1 --retry-max-time 30 \
+    --retry-all-errors --max-time 5 --unix-socket /run/rechop/gateway/http.sock "http://$2" || true)
+  [ "$status" = "$1" ] || { echo "✗ the gateway answers $status to $2, not $1" >&2; exit 1; }
+}
+answers 404 no-preview.local/ # from previews.ts, so both gateways run
+[ ! -L /var/lib/rechop/production/api-1.sock ] || answers 200 api.local/openapi/public
+
+# A second connector carries the traffic while the first restarts. It runs the new version with the new unit and
+# token: if it cannot connect, the tunnel in service, its unit and its token stay as they are.
+token=/etc/rechop/tunnel.token
+candidate=$token
+if [ -n "${TUNNEL_TOKEN:-}" ]; then
+  candidate=$token.next
+  (umask 077 && printf %s "$TUNNEL_TOKEN" >"$candidate")
+fi
+spare=/run/systemd/system/rechop-tunnel-spare.service
+if [ -f "$candidate" ]; then
+  sed "s|$token|$candidate|; s/^Restart=.*/Restart=no/" systemd/rechop-tunnel.service >"$spare"
+  systemctl daemon-reload
+  if ! systemctl start rechop-tunnel-spare; then
+    journalctl --unit=rechop-tunnel-spare --lines=10 --no-pager --output=cat >&2
+    rm -f "$token.next" "$spare"
+    echo "✗ the new tunnel does not connect, the one in service was left as it is" >&2
+    exit 1
+  fi
+  [ "$candidate" = "$token" ] || mv "$candidate" "$token"
+fi
+install -m 644 systemd/rechop-tunnel.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --quiet rechop-tunnel
+if ! systemctl restart rechop-tunnel; then
+  echo "✗ rechop-tunnel does not connect: until the next reboot, rechop-tunnel-spare carries the traffic" >&2
+  exit 1
+fi
+if [ -f "$spare" ]; then
+  systemctl stop rechop-tunnel-spare
+  rm "$spare"
+  systemctl daemon-reload
+fi
+systemctl is-active --quiet rechop-tunnel || echo "no tunnel yet: run this again with TUNNEL_TOKEN"
 echo "✓ server ready: $(bun --version), $(cloudflared --version | cut -d' ' -f3)"

@@ -13,7 +13,7 @@ Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── d
 
 | File              | Role                                                                                                                    |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `setup.sh`        | Prepares the server. Can be run again, which restarts the tunnel: a few seconds without traffic                         |
+| `setup.sh`        | Prepares the server. Can be run again: a second connector carries the traffic while the tunnel restarts                 |
 | `deploy.ts`       | `rechop-deploy` on the server: starts a release next to the old one, moves the links once it answers, stops the old one |
 | `gateway.ts`      | Sends `api.<domain>` to the production API, its public routes only, and the rest to `previews.ts`                       |
 | `previews.ts`     | Sends `dashboard-pr-80.<domain>` to the dashboard of `pr-80`, and so on                                                 |
@@ -56,14 +56,25 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    bunx sst deploy --stage production       # prints the values used below
    ```
 
-3. The server, and again after any change in this folder:
+3. The server. Paste the token of the tunnel after this line, which shows nothing:
+
+   ```bash
+   read -rs TUNNEL_TOKEN
+   ```
 
    ```bash
    COPYFILE_DISABLE=1 tar --create --exclude='deploy-production' --exclude='deploy-preview' infra |
-     ssh root@<address> "cd \$(mktemp -d) && tar --extract && TUNNEL_TOKEN='<token>' infra/setup.sh"
+     ssh root@<address> "cd \$(mktemp -d) && tar --extract && TUNNEL_TOKEN='$TUNNEL_TOKEN' infra/setup.sh"
    ```
 
-   Leave `TUNNEL_TOKEN` and the keys out later: the server keeps them.
+   Again after any change in this folder, without the token nor the keys, which the server keeps:
+
+   ```bash
+   git fetch origin && git archive origin/main infra |
+     ssh root@<address> 'cd "$(mktemp -d)" && tar --extract && infra/setup.sh'
+   ```
+
+   It waits for the deploy in progress and holds the next ones. `✓ server ready` means that the gateways answer and that the tunnel is connected. A token or a version of cloudflared that cannot connect changes nothing in the tunnel in service. To go back, send the folder of the former commit: `git archive <commit> infra`.
 
 4. GitHub. Repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. Then, for each of the environments `Production` and `Preview`:
 
@@ -75,7 +86,6 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    | `Preview` only: variable `STRIPE_PREVIEW_ACCOUNT`                     | A connected account of the test mode, once its onboarding made it active                    |
    | Application secrets                                                   | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production    |
    | Secret `BETTER_AUTH_SECRET`                                           | One value per environment: with production's, a preview could forge its sessions and tokens |
-   | Secret `OAUTH_PROXY_SECRET`                                           | `openssl rand -hex 32`, the same in both: previews sign in with Google through production   |
 
    Restrict `Production` to the branch `main`: its SSH key reaches production. Then delete the repository secrets of the same names: every branch can read those.
 
@@ -141,7 +151,8 @@ Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more 
 - **Previews take payments on one permanent test account.** Their database is a copy of production's: `preview.yaml` marks every `PaymentAccount` `DISCONNECTED`, then gives Spice World's current one the account named by `STRIPE_PREVIEW_ACCOUNT`. Another merchant of the copy sells nothing there. A live key is refused outside production: the API does not start with one. Each preview opens its own Connect endpoint (`load/stripe-webhook.ts`) and deletes it when its PR closes; Stripe allows 16 endpoints, so at most about 15 PRs can be open at once.
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
-- **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's, nor the gateways: `rechop-gateway` leads to production, `rechop-previews` to the previews and nowhere else, so a preview that replaces its socket by a link to production gets nothing. Only open pull requests to people you trust with the preview secrets.
+- **Previews have no Google sign-in.** Google only knows the address of production, and the button says so. Sign in there with an emailed code; a member then sets two-factor up again, since the preview cannot read production's.
+- **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's, nor the lock of the deploys, nor the gateways: `rechop-gateway` leads to production, `rechop-previews` to the previews and nowhere else, so a preview that replaces its socket by a link to production gets nothing. Only open pull requests to people you trust with the preview secrets.
 - **A lost Stripe event or order email catches up by itself.** Stripe sends an event again for 3 days, and the page a customer comes back to settles the order. When the API starts, it settles the expired orders, sends the missing emails of the last 23 hours and reads the refunds and disputes of the last 30 days: after a broken webhook, restart the API to catch up. There is no scheduled job. A failure is logged as `Sweep failed`. After a rollback to a release older than the sweep (#117), run the two `update` of "Count the copied orders as emailed" in `preview.yaml` on the production database before deploying again: that release marks no email as sent, so the next one would send those of the last 23 hours twice.
 - **`app.<domain>` and `shop.<domain>` are the former addresses.** Cloudflare redirects them, path and query kept, to `dashboard.<domain>` and `spice-world.<domain>`, and `www.<domain>` to `<domain>` (`rechop-moved-hosts` in `sst.config.ts`). Stripe and the MCP clients need the new address: Stripe follows no redirect, and a token is only valid for the address it was issued for.
 - **The landing's film is on R2**, in the bucket `rechop-media` served by `media.<domain>`: Cloudflare's terms want videos on its own storage, not passed through its cache from this server. Browsers keep a file for a year, so a new film gets a new name, then `FILMS` in `apps/landing/src/lib/site.ts` changes:
@@ -151,5 +162,5 @@ Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more 
     --content-type video/mp4 --cache-control 'public, max-age=31536000, immutable'
   ```
 
-- **`api.<domain>` is written in the websites of the merchants.** Never change it. The gateway lets through `/stores/*` and `/openapi/public`, answers 404 to the rest, and removes the cookies: the dashboard keeps its own address, `dashboard.<domain>/api`. A `GET` goes to the other API process when one does not answer; a `POST` only when it could not even be sent.
+- **`api.<domain>` is written in the websites of the merchants.** Never change it. The gateway lets through `/stores/*` and `/openapi/public`, answers 404 to the rest, and removes the cookies, the keys and the tokens, which no public route reads: the dashboard keeps its own address, `dashboard.<domain>/api`. A `GET` goes to the other API process when one does not answer; a `POST` only when it could not even be sent.
 - **The rest of `*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, not another subdomain of this one.
