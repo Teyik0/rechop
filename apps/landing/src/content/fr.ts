@@ -13,6 +13,7 @@ export const fr: Content = {
     product: "Produits",
     stock: "Stock",
     stores: "Boutiques",
+    pricing: "Tarifs",
     signIn: "Se connecter",
     signUp: "Ouvrir ma boutique",
   },
@@ -155,11 +156,54 @@ export const fr: Content = {
       },
     ],
   },
+  pricing: {
+    title: ["Des prix simples,", "sans engagement."],
+    plans: [
+      {
+        name: "Free",
+        price: "0 €",
+        period: "par mois",
+        features: ["2 % par vente", "1 boutique", "100 produits"],
+      },
+      {
+        name: "Pro",
+        price: "19 €",
+        period: "par mois",
+        features: ["0,5 % par vente", "1 boutique", "Produits illimités"],
+      },
+      {
+        name: "Max",
+        price: "39 €",
+        period: "par mois",
+        features: [
+          "0 % par vente",
+          "Jusqu’à 50 boutiques",
+          "Produits illimités",
+        ],
+      },
+    ],
+    note: "Prix hors taxes. Stripe prélève en plus ses frais sur chaque paiement.",
+    site: {
+      title: "Et votre site de vente ?",
+      agent: {
+        title: "Créé avec votre agent IA",
+        text: "Il part de notre modèle, relié à votre catalogue, et l’adapte à votre marque.",
+        link: "Voir le modèle",
+      },
+      install: {
+        title: "Installé par nous",
+        text: "Le site, le catalogue et le paiement, prêts à vendre. À partir de 490 €, une seule fois.",
+        link: "Parler de mon projet",
+        subject: "Mon projet de boutique",
+      },
+    },
+  },
   final: {
     title: ["Tout votre commerce,", "une seule plateforme."],
     text: "Un compte, un nom de boutique, et vous pouvez créer votre premier produit.",
   },
   footer: {
+    contact: "Nous écrire",
     tagline: "Le back-office de toutes vos boutiques.",
     language: "Langue",
   },

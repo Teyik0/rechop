@@ -18,6 +18,7 @@ export function SiteHeader({
     { href: "#product", name: nav.product },
     { href: "#stock", name: nav.stock },
     { href: "#stores", name: nav.stores },
+    { href: "#pricing", name: nav.pricing },
   ];
   return (
     <header className="sticky top-3 z-20 mx-3 h-0">
