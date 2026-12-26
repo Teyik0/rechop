@@ -39,17 +39,15 @@ const checks = kept.flatMap((route) => [
   `export const ${route}_query: Now["${route}"]["query"] = take<Was["${route}"]["query"]>();`,
   `export const ${route}_refused: never = take<Changed<Was["${route}"]["refused"], Now["${route}"]["refused"]>>();`,
 ]);
-await Bun.write(
-  `${dir}/check.ts`,
-  [
-    'import type { Contract as Was } from "./was";',
-    'import type { Contract as Now } from "./now";',
-    "declare const take: <Type>() => Type;",
-    "type Codes<Refused> = Refused extends { code: infer Code extends string } ? (string extends Code ? never : Code) : never;",
-    "type Changed<Old, New> = { [Code in Codes<Old> & Codes<New>]: Extract<New, { code: Code }> extends Extract<Old, { code: Code }> ? never : Code }[Codes<Old> & Codes<New>];",
-    ...checks,
-  ].join("\n"),
-);
+const HEADER = [
+  'import type { Contract as Was } from "./was";',
+  'import type { Contract as Now } from "./now";',
+  "declare const take: <Type>() => Type;",
+  "type Codes<Refused> = Refused extends { code: infer Code extends string } ? (string extends Code ? never : Code) : never;",
+  'type Read<Refused> = Refused extends unknown ? Omit<Refused, "detail" | "instance" | "title" | "type"> : never;',
+  "type Changed<Old, New> = { [Code in Codes<Old> & Codes<New>]: Read<Extract<New, { code: Code }>> extends Read<Extract<Old, { code: Code }>> ? never : Code }[Codes<Old> & Codes<New>];",
+];
+await Bun.write(`${dir}/check.ts`, [...HEADER, ...checks].join("\n"));
 
 const program = ts.createProgram([`${dir}/check.ts`], {
   strict: true,
@@ -65,7 +63,7 @@ for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
   const line =
     diagnostic.file?.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
       .line ?? 0;
-  const check = checks[line - 5] ?? "";
+  const check = checks[line - HEADER.length] ?? "";
   const { route, section } = CHECK.exec(check)?.groups ?? {};
   const message = ts
     .flattenDiagnosticMessageText(diagnostic.messageText, "\n")

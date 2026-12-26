@@ -104,9 +104,14 @@ function Checkout({
       <select
         aria-label="Heure de retrait"
         id="times"
-        onChange={(event) => checkout.pickTime(new Date(event.target.value))}
+        onChange={(event) =>
+          checkout.pickTime(
+            event.target.value ? new Date(event.target.value) : undefined,
+          )
+        }
         value={checkout.at?.toISOString() ?? ""}
       >
+        <option value="">Choisir une heure</option>
         {(checkout.method === "PICKUP"
           ? (checkout.quote?.pickup?.times ?? [])
           : []

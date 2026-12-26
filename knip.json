@@ -45,7 +45,6 @@
     "packages/sdk": {
       "entry": [
         "src/{index,react}.ts",
-        "try-packed.ts",
         "contract/{compatible,extract,routes}.ts",
         "tests/**/*.test.ts"
       ],

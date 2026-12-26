@@ -77,7 +77,12 @@ const render = (state: CheckoutState) => {
   const times = byId<HTMLSelectElement>("times");
   const offered =
     state.method === "PICKUP" ? (state.quote?.pickup?.times ?? []) : [];
+  const none = document.createElement("option");
+  none.value = "";
+  none.textContent = "Choisir une heure";
+  none.selected = !state.at;
   times.replaceChildren(
+    none,
     ...offered.map((time) => {
       const option = document.createElement("option");
       option.value = time.toISOString();
@@ -122,9 +127,10 @@ const showCheckout = async () => {
   render(checkout.get());
   byId("home").addEventListener("change", () => checkout.ship());
   byId("pickup").addEventListener("change", () => checkout.collect());
-  byId<HTMLSelectElement>("times").addEventListener("change", (event) =>
-    checkout.pickTime(new Date((event.target as HTMLSelectElement).value)),
-  );
+  byId<HTMLSelectElement>("times").addEventListener("change", (event) => {
+    const { value } = event.target as HTMLSelectElement;
+    checkout.pickTime(value ? new Date(value) : undefined);
+  });
   byId<HTMLInputElement>("accepted").addEventListener("change", (event) =>
     checkout.accept((event.target as HTMLInputElement).checked),
   );

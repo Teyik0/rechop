@@ -60,8 +60,6 @@ export interface Checkout extends Observable<CheckoutState> {
   start: () => () => void;
 }
 
-const RETIMED = new Set<string>(["PICKUP_TIME_GONE", "PICKUP_NOT_OFFERED"]);
-
 interface Extra {
   accepted: boolean;
   leaving: boolean;
@@ -70,7 +68,7 @@ interface Extra {
 }
 
 interface Choice {
-  at: Date | undefined;
+  at: Date | null | undefined;
   country: Country | undefined;
   locationId: string | undefined;
   method: Method;
@@ -82,11 +80,27 @@ const shipToOf = (
   countries: Country[],
 ) => choice.country ?? quote?.shipping?.country ?? countries[0];
 
+const pickupOf = (choice: Choice, quote: Quote | undefined) =>
+  quote?.pickup && quote.pickup.id === (choice.locationId ?? quote.pickup.id)
+    ? quote.pickup
+    : undefined;
+
 const timeOf = (choice: Choice, quote: Quote | undefined) => {
-  const times = quote?.pickup?.times ?? [];
+  const times = pickupOf(choice, quote)?.times ?? [];
+  if (choice.at === null) {
+    return;
+  }
   const chosen = choice.at?.getTime();
-  return times.find((time) => time.getTime() === chosen) ?? times[0];
+  return chosen === undefined
+    ? times[0]
+    : times.find((time) => time.getTime() === chosen);
 };
+
+const timeGone = (choice: Choice, quote: Quote | undefined) =>
+  choice.method === "PICKUP" &&
+  choice.at instanceof Date &&
+  pickupOf(choice, quote) !== undefined &&
+  timeOf(choice, quote) === undefined;
 
 const deliveryOf = (choice: Choice): Delivery =>
   choice.method === "PICKUP" && choice.locationId
@@ -104,9 +118,10 @@ const sentOf = (
       refusal: "NO_PICKUP_TIME" | "NO_DELIVERY" | "SHIPPING_ADDRESS_REQUIRED";
     } => {
   if (choice.method === "PICKUP") {
+    const pickup = pickupOf(choice, quote);
     const at = timeOf(choice, quote);
-    return quote.pickup && at
-      ? { delivery: { method: "PICKUP", locationId: quote.pickup.id, at } }
+    return pickup && at
+      ? { delivery: { method: "PICKUP", locationId: pickup.id, at } }
       : { refusal: "NO_PICKUP_TIME" };
   }
   const shipTo = shipToOf(choice, quote, countries);
@@ -166,6 +181,7 @@ export const createCheckout = (
     ...INITIAL_QUOTE,
     ...extra.get(),
     ...choice,
+    at: undefined,
     countries,
     confirming: false,
     ready: false,
@@ -207,6 +223,19 @@ export const createCheckout = (
       listener();
     }
   };
+  quoted.subscribe(() => {
+    const { pending, quote } = quoted.get();
+    if (!pending && timeGone(choice, quote)) {
+      choice = { ...choice, at: null };
+      extra.set({
+        refusal: refusalOf(
+          { code: "PICKUP_TIME_GONE" },
+          options.locale,
+          options.messages,
+        ),
+      });
+    }
+  });
   quoted.subscribe(notify);
   extra.subscribe(notify);
 
@@ -249,33 +278,49 @@ export const createCheckout = (
       rechop.cart.setReplaces(undefined);
       return;
     }
-    if (code && RETIMED.has(code)) {
-      choose({ at: undefined });
+    if (code === "PICKUP_TIME_GONE") {
+      choose({ at: null });
+    }
+    if (code === "PICKUP_NOT_OFFERED") {
+      choose({ locationId: undefined, at: undefined });
     }
     await quoted.price();
   };
 
-  const order = async ({ address: typed, email, name }: Buyer) => {
+  const prepare = (
+    typed: Buyer["address"],
+  ):
+    | { refusal: Parameters<typeof refuse>[0] }
+    | { delivery: Sent; quote: Quote; termsId: string }
+    | undefined => {
     if (!inBrowser()) {
-      refuse("NOT_IN_BROWSER");
+      return { refusal: "NOT_IN_BROWSER" };
+    }
+    if (extra.get().leaving || quoted.get().pending) {
       return;
     }
     const { quote } = quoted.get();
     const { accepted, termsId } = extra.get();
     if (!accepted) {
-      refuse("TERMS_NOT_ACCEPTED");
-      return;
+      return { refusal: "TERMS_NOT_ACCEPTED" };
     }
     if (!(quote && termsId)) {
-      refuse("STORE_NOT_READY");
-      return;
+      return { refusal: "STORE_NOT_READY" };
     }
     const sent = sentOf(choice, quote, countries, typed);
-    if ("refusal" in sent) {
-      refuse(sent.refusal);
+    return "refusal" in sent ? sent : { ...sent, quote, termsId };
+  };
+
+  const order = async ({ address: typed, email, name }: Buyer) => {
+    const prepared = prepare(typed);
+    if (!prepared) {
       return;
     }
-    const { delivery } = sent;
+    if ("refusal" in prepared) {
+      refuse(prepared.refusal);
+      return;
+    }
+    const { delivery, quote, termsId } = prepared;
     const sentAddress =
       delivery.method === "HOME" ? JSON.stringify(delivery.address) : "";
     extra.set({ refusal: undefined, leaving: true });

@@ -194,10 +194,14 @@ jobs:
           fi
 
       - name: Sites on the SDK of main keep working
-        if: ${{ !contains(github.event.pull_request.labels.*.name, 'public-api-break') }}
         working-directory: packages/sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          if git show "origin/${{ github.base_ref }}:packages/sdk/src/contract.gen.ts" > "$RUNNER_TEMP/base.gen.ts" 2>/dev/null; then
+          if gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx public-api-break; then
+            echo "Labelled public-api-break: the compatibility check is skipped"
+          elif git show "origin/${{ github.base_ref }}:packages/sdk/src/contract.gen.ts" > "$RUNNER_TEMP/base.gen.ts" 2>/dev/null; then
             bun run compatible "$RUNNER_TEMP/base.gen.ts" src/contract.gen.ts
           else
             echo "origin/${{ github.base_ref }} has no SDK contract yet"

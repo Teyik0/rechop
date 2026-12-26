@@ -72,4 +72,5 @@ if (problems.length) {
 }
 
 await $`bunx tsc -p .`.cwd(app);
+await $`bunx tsc -p tsconfig.nodenext.json`.cwd(app);
 console.log(`The packed SDK installs and compiles alone in ${app}`);

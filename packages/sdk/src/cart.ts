@@ -24,10 +24,53 @@ export const MAX_LINES = 100;
 export const MAX_QUANTITY = 10_000;
 export const EMPTY_CART: CartContent = Object.freeze({ items: [] });
 
-const isCart = (value: unknown): value is CartContent =>
-  typeof value === "object" &&
-  value !== null &&
-  Array.isArray((value as CartContent).items);
+type Loose = Record<string, unknown>;
+
+const looseOf = (value: unknown): Loose | undefined =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Loose)
+    : undefined;
+
+const isText = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0;
+
+const isQuantity = (value: unknown): value is number =>
+  Number.isInteger(value) &&
+  Number(value) >= 1 &&
+  Number(value) <= MAX_QUANTITY;
+
+const isSelection = (value: unknown) => {
+  const selection = looseOf(value);
+  return Boolean(
+    selection &&
+    isText(selection.optionId) &&
+    isQuantity(selection.quantity) &&
+    (selection.variantId === undefined || isText(selection.variantId)),
+  );
+};
+
+const isItem = (value: unknown): value is CartItem => {
+  const item = looseOf(value);
+  return Boolean(
+    item &&
+    isText(item.variantId) &&
+    isQuantity(item.quantity) &&
+    (item.selections === undefined ||
+      (Array.isArray(item.selections) && item.selections.every(isSelection))),
+  );
+};
+
+const cartOf = (value: unknown): CartContent => {
+  const saved = looseOf(value);
+  if (!(saved && Array.isArray(saved.items))) {
+    return EMPTY_CART;
+  }
+  return {
+    items: saved.items.filter(isItem).slice(0, MAX_LINES),
+    ...(isText(saved.discountCode) && { discountCode: saved.discountCode }),
+    ...(isText(saved.replaces) && { replaces: saved.replaces }),
+  };
+};
 
 export const inBrowser = (): boolean =>
   typeof window !== "undefined" && typeof document !== "undefined";
@@ -48,7 +91,7 @@ export const itemKey = ({ variantId, selections = [] }: CartItem): string =>
         ({ optionId, quantity, variantId: picked }) =>
           `${optionId}:${picked ?? "-"}:${quantity}`,
       )
-      .toSorted(),
+      .sort(),
   ].join(",");
 
 export const sameItem = (one: CartItem, other: CartItem): boolean =>
@@ -92,8 +135,7 @@ export const createCart = (client: Client): Cart => {
     }
     lastText = text;
     try {
-      const parsed: unknown = text ? JSON.parse(text) : EMPTY_CART;
-      lastCart = isCart(parsed) ? parsed : EMPTY_CART;
+      lastCart = text ? cartOf(JSON.parse(text)) : EMPTY_CART;
     } catch {
       lastCart = EMPTY_CART;
     }

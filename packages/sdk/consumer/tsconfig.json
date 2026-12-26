@@ -13,5 +13,11 @@
     "skipLibCheck": false,
     "types": []
   },
-  "include": ["shop.ts", "react.tsx", "react-client.tsx", "types.ts"]
+  "include": [
+    "shop.ts",
+    "react.tsx",
+    "react-client.tsx",
+    "types.ts",
+    "hooks.ts"
+  ]
 }

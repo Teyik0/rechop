@@ -8,9 +8,12 @@ type CodeOf<Refused> = Refused extends { code: infer Named extends string }
   : never;
 
 export type ServerCode = CodeOf<Contract[Route]["refused"]>;
+export type LineIssue = NonNullable<
+  Contract["quote"]["data"]["lines"][number]["issue"]
+>;
 export type LocalCode =
   "TERMS_NOT_ACCEPTED" | "NO_PICKUP_TIME" | "NO_DELIVERY" | "NOT_IN_BROWSER";
-export type Code = ServerCode | Unreached["code"] | LocalCode;
+export type Code = ServerCode | LineIssue | Unreached["code"] | LocalCode;
 export type Messages = { readonly [Name in Code]: string };
 export type Language = "fr" | "en";
 
@@ -56,7 +59,7 @@ const fr: Messages = {
   NO_DELIVERY:
     "Cette boutique ne livre pas encore et ne propose pas de retrait.",
   NO_PICKUP_TIME:
-    "Ce lieu est fermé pour les prochains jours : choisissez-en un autre.",
+    "Choisissez un lieu de retrait ouvert et une heure de retrait.",
   NOT_IN_BROWSER: "La commande se passe dans le navigateur.",
   OPTION_NOT_FOUND: "Ce choix n’existe plus dans ce coffret.",
   ORDER_AMOUNT_TOO_LARGE:
@@ -97,6 +100,7 @@ const fr: Messages = {
     "Acceptez les conditions générales de vente pour commander.",
   TOO_MANY_REQUESTS:
     "Trop de demandes en peu de temps. Réessayez dans quelques secondes.",
+  UNAVAILABLE: "Cet article n’est plus en vente : retirez-le du panier.",
   UNEXPECTED_ANSWER: "Un problème est survenu. Réessayez dans un instant.",
   VARIANT_NOT_AVAILABLE:
     "Un article n’est plus en vente. Vérifiez votre panier.",
@@ -147,8 +151,7 @@ const en: Messages = {
   NETWORK_ERROR:
     "The store cannot be reached. Check your connection, then try again.",
   NO_DELIVERY: "This store neither ships nor offers pickup yet.",
-  NO_PICKUP_TIME:
-    "This place is closed for the coming days: choose another one.",
+  NO_PICKUP_TIME: "Choose an open pickup place and a pickup time.",
   NOT_IN_BROWSER: "Checking out happens in the browser.",
   OPTION_NOT_FOUND: "This choice no longer exists in this box.",
   ORDER_AMOUNT_TOO_LARGE: "This cart is over the largest amount of an order.",
@@ -182,6 +185,7 @@ const en: Messages = {
   TERMS_NOT_ACCEPTED: "Accept the terms of sale to order.",
   TOO_MANY_REQUESTS:
     "Too many requests in a short time. Try again in a few seconds.",
+  UNAVAILABLE: "This item is no longer sold: remove it from the cart.",
   UNEXPECTED_ANSWER: "Something went wrong. Try again in a moment.",
   VARIANT_NOT_AVAILABLE: "An item is no longer for sale. Check your cart.",
   validation: "Something you typed is not valid. Check the form.",

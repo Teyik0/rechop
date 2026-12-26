@@ -94,4 +94,28 @@ describe("the cart", () => {
     window.localStorage.setItem(`rechop:${STORE}:cart`, "{not json");
     expect(createRechop({ storeId: STORE }).cart.get().items).toEqual([]);
   });
+
+  test("keeps only the lines it can send from a cart written by hand or by another version", () => {
+    const window = openBrowser();
+    const kept = { variantId: "kept", quantity: 2 };
+    window.localStorage.setItem(
+      `rechop:${STORE}:cart`,
+      JSON.stringify({
+        items: [
+          null,
+          { variantId: "text", quantity: "2" },
+          { variantId: "zero", quantity: 0 },
+          { variantId: "picked", quantity: 1, selections: [{ quantity: 1 }] },
+          kept,
+        ],
+        discountCode: 42,
+        replaces: "order",
+      }),
+    );
+    const { cart } = createRechop({ storeId: STORE });
+    expect(cart.get()).toEqual({ items: [kept], replaces: "order" });
+    expect(cart.count()).toBe(2);
+    expect(cart.add({ variantId: "kept", quantity: 1 })).toBe("added");
+    expect(cart.count()).toBe(3);
+  });
 });

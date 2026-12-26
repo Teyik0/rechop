@@ -6,6 +6,7 @@ import ts from "typescript-5";
 const ROOT = import.meta.dir;
 const DIST = `${ROOT}/dist`;
 const INTERNAL = [/@rechop\/server/u, /apps\/server/u, /\bmodules\/[a-z-]+\//u];
+const RELATIVE = /(?<quote>["'])(?<path>\.\.?\/[^"']+?)(?<!\.js)\k<quote>/gu;
 
 await rm(DIST, { recursive: true, force: true });
 
@@ -41,7 +42,7 @@ for await (const file of new Glob("src/*.ts").scan(ROOT)) {
   }
   await Bun.write(
     `${DIST}/${file.slice("src/".length).replace(/\.ts$/u, ".d.ts")}`,
-    outputText,
+    outputText.replace(RELATIVE, "$<quote>$<path>.js$<quote>"),
   );
 }
 

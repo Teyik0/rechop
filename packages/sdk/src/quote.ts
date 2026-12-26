@@ -87,7 +87,7 @@ export const watchQuote = (
         ? refusalOf(error, options.locale, options.messages)
         : undefined,
       pending: false,
-      ...(removed && { removed }),
+      removed,
     });
     return data ?? undefined;
   };
