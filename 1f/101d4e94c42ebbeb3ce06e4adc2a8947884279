@@ -1,0 +1,42 @@
+packages/sdk/consumer/react.tsx
+  s_8d25aa50405702::t_8bf2918aa91bd3 17-18,23-40,95,169,203-208
+  s_8d25aa50405702::t_c8cb1f9f115216 22,102-104
+packages/sdk/consumer/types.ts
+  s_8d25aa50405702::t_8bf2918aa91bd3 28
+packages/sdk/src/quote.ts
+  s_8d25aa50405702::t_9c396faee61196 90-93
+  s_8d25aa50405702::t_4aedbf0b0b0a03 66,73-80,88,103,105
+apps/server/tests/sdk/checkout.test.ts
+  s_8d25aa50405702::t_c8cb1f9f115216 240-263
+  s_8d25aa50405702::t_a03f25792b9991 3,6,20
+  s_8d25aa50405702::t_8a080cb86104db 13
+  s_8d25aa50405702::t_60145cdabf5849 264
+packages/sdk/src/cart.ts
+  s_8d25aa50405702::t_4aedbf0b0b0a03 239-241,246
+packages/sdk/consumer/shop.ts
+  s_8d25aa50405702::t_aa9b6a1ff17f03 21-22,26-37,63-70,86,89-92
+packages/sdk/src/messages.ts
+  s_8d25aa50405702::t_4aedbf0b0b0a03 210-213,215-217
+packages/sdk/consumer/shop.html
+  s_8d25aa50405702::t_b7d6414de87864 27-30
+packages/sdk/README.md
+  s_8d25aa50405702::t_8bf2918aa91bd3 61,70-74
+packages/sdk/contract/compatible.ts
+  s_8d25aa50405702::t_ad0f9197a985a4 41,77-115,126,134-135,137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1f101d4e94c42ebbeb3ce06e4adc2a8947884279",
+  "prompts": {},
+  "sessions": {
+    "s_8d25aa50405702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2b4e701-48b5-4556-a375-d8c184abcb85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
