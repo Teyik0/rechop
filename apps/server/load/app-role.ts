@@ -16,23 +16,21 @@ if (!PASSWORD.test(password)) {
   );
 }
 
-const owner = new SQL(ownerUrl);
-let products: number;
-try {
-  await owner.unsafe(`alter role ${APP_ROLE} login password '${password}'`);
-  const [row] = await owner<
-    { count: number }[]
-  >`select count(*)::int from "Product"`;
-  products = row?.count ?? 0;
-} finally {
-  await owner.close();
-}
-
 const appUrl = new URL(ownerUrl);
 appUrl.username = APP_ROLE;
 appUrl.password = password;
+
+const owner = new SQL(ownerUrl);
 const app = new SQL(appUrl.href);
+const countProducts = async (tx: SQL) => {
+  const [row] = await tx<
+    { count: number }[]
+  >`select count(*)::int from "Product"`;
+  return row?.count ?? 0;
+};
+
 try {
+  await owner.unsafe(`alter role ${APP_ROLE} login password '${password}'`);
   const [role] = await app<{ rolsuper: boolean; rolbypassrls: boolean }[]>`
     select rolsuper, rolbypassrls from pg_roles where rolname = current_user`;
   if (role?.rolsuper !== false || role.rolbypassrls !== false) {
@@ -40,27 +38,36 @@ try {
       `${APP_ROLE} must be neither superuser nor bypass row security`,
     );
   }
-  const [hidden] = await app<
-    { count: number }[]
-  >`select count(*)::int from "Product"`;
-  if (hidden?.count !== 0) {
+  const hidden = await countProducts(app);
+  if (hidden !== 0) {
     throw new Error(
-      `${APP_ROLE} reads ${hidden?.count} products outside a merchant transaction`,
+      `${APP_ROLE} reads ${hidden} products outside a merchant transaction`,
     );
   }
-  const tenants = await app<{ id: string }[]>`select id from organization`;
-  const counts = await Promise.all(
-    tenants.map(({ id }) =>
-      app.begin(async (tx) => {
-        await tx`select set_config('app.organization_id', ${id}, true)`;
-        const [row] = await tx<
-          { count: number }[]
-        >`select count(*)::int from "Product"`;
-        return row?.count ?? 0;
-      }),
-    ),
+  const { products, visible } = await owner.begin(
+    "isolation level repeatable read",
+    async (ownerTx) => {
+      const [shared] = await ownerTx<
+        { snapshot: string }[]
+      >`select pg_export_snapshot() as snapshot`;
+      const tenants = await ownerTx<
+        { id: string }[]
+      >`select id from organization`;
+      const counts = await Promise.all(
+        tenants.map(({ id }) =>
+          app.begin("isolation level repeatable read", async (tx) => {
+            await tx.unsafe(`set transaction snapshot '${shared?.snapshot}'`);
+            await tx`select set_config('app.organization_id', ${id}, true)`;
+            return await countProducts(tx);
+          }),
+        ),
+      );
+      return {
+        products: await countProducts(ownerTx),
+        visible: counts.reduce((sum, count) => sum + count, 0),
+      };
+    },
   );
-  const visible = counts.reduce((sum, count) => sum + count, 0);
   if (visible !== products) {
     throw new Error(
       `${APP_ROLE} reads ${visible} of ${products} products inside their merchants`,
@@ -71,5 +78,5 @@ try {
   );
   console.log(appUrl.href);
 } finally {
-  await app.close();
+  await Promise.all([owner.close(), app.close()]);
 }
