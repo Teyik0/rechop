@@ -4,6 +4,7 @@ import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 
 import { AuthHeading } from "../../../components/auth-heading";
+import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { invitationToReturnTo } from "../../../lib/sign-in";
 
@@ -23,7 +24,7 @@ export const route = defineRoute("/(login)/forgot-password/")
           const invitation = invitationToReturnTo();
           const query = invitation
             ? `?${new URLSearchParams({ returnTo: invitation })}`
-            : "";
+            : agentRequest();
           const { error } = await authClient.requestPasswordReset({
             email,
             redirectTo: `${window.location.origin}/reset-password${query}`,
@@ -33,11 +34,18 @@ export const route = defineRoute("/(login)/forgot-password/")
             : undefined;
         }}
       />
-      <Link
-        className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-        to="/signin"
-      >
-        Back to Sign In
-      </Link>
+      <BackToSignIn />
     </>
   ));
+
+function BackToSignIn() {
+  const agentLink = useAgentLink();
+  return (
+    <Link
+      className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+      to={agentLink("/signin")}
+    >
+      Back to Sign In
+    </Link>
+  );
+}

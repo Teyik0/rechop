@@ -249,6 +249,43 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
   }
 };
 
+const OAUTH_PATHS = "/oauth2/";
+const SIGN_IN_PATHS = "/sign-in/";
+const SIGN_IN_PROMPTS = new Set(["create", "login"]);
+
+const hasExpired = (query: URLSearchParams) =>
+  Number(query.get("exp")) * 1000 < Date.now();
+
+const asksToSignIn = (query: URLSearchParams) =>
+  query.has("max_age") ||
+  (query.get("prompt") ?? "")
+    .split(" ")
+    .some((one) => SIGN_IN_PROMPTS.has(one));
+
+const signedIn = async (ctx: Parameters<typeof getSessionFromCtx>[0]) => {
+  const known = ctx.context.session;
+  const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+  ctx.context.session = known;
+  return session !== null;
+};
+
+const dropAgentRequest = async (
+  ctx: Parameters<typeof getSessionFromCtx>[0] & {
+    body?: { oauth_query?: unknown };
+    path: string;
+  },
+) => {
+  if (!ctx.body?.oauth_query || ctx.path.startsWith(OAUTH_PATHS)) {
+    return;
+  }
+  const query = new URLSearchParams(String(ctx.body.oauth_query));
+  const signsInAgain =
+    ctx.path.startsWith(SIGN_IN_PATHS) && asksToSignIn(query);
+  if (hasExpired(query) || (!signsInAgain && (await signedIn(ctx)))) {
+    ctx.body.oauth_query = undefined;
+  }
+};
+
 const BLOCKED = "BANNED_USER";
 const EMAILED_LINKS = new Set(["/magic-link/verify", "/verify-email"]);
 const refuseBlocked = () => {
@@ -292,6 +329,7 @@ export const auth = betterAuth({
   ],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      await dropAgentRequest(ctx);
       if (ctx.path === "/passkey/generate-register-options") {
         ctx.context.appName = (await brandOf(ctx.request)).name;
         return;
@@ -306,9 +344,6 @@ export const auth = betterAuth({
         await (ctx.path === "/organization/accept-invitation"
           ? checkAcceptance(session.user, { ...ctx.body })
           : checkTeamCall(session.user, ctx.path, { ...ctx.body }));
-        if (ctx.path === "/organization/set-active" && ctx.body) {
-          ctx.body.oauth_query = undefined;
-        }
         return;
       }
       if (ctx.path === "/delete-user") {

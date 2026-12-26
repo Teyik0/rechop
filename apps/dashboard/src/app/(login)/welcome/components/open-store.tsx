@@ -12,8 +12,15 @@ import {
 import { Link, useRouter } from "@teyik0/furin/link";
 import { useState } from "react";
 
+import { AuthHeading } from "../../../../components/auth-heading";
+import { AgentWaiting } from "../../../../components/continue-to-agent";
 import { StoreNameFields } from "../../../../components/store-name-fields";
 import { problemLines } from "../../../../components/toaster";
+import {
+  agentRequest,
+  continueToAgent,
+  useAgentLink,
+} from "../../../../lib/agent-request";
 import { api, authClient } from "../../../../lib/api";
 import { languageName } from "../../../../lib/locales";
 
@@ -33,7 +40,16 @@ export function OpenStore({
   email: string;
 }) {
   const { navigate } = useRouter();
+  const agentLink = useAgentLink();
   const [confirm, setConfirm] = useState(askPassword);
+  const [opened, setOpened] = useState(false);
+  const enter = async () => {
+    if (!agentRequest()) {
+      await navigate({ to: "/", replace: true });
+      return;
+    }
+    setOpened(!(await continueToAgent(navigate)));
+  };
   const [{ error }, onSubmit] = useActionResult(
     async ({
       password,
@@ -54,7 +70,7 @@ export function OpenStore({
           return failure.message ?? "This password is wrong. Try again.";
         }
         if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
-          await navigate("/two-factor");
+          await navigate(`/two-factor${agentRequest()}`);
           return;
         }
       }
@@ -75,7 +91,7 @@ export function OpenStore({
       if (switchFailure) {
         return switchFailure.message ?? "Couldn’t open your store. Reload.";
       }
-      await navigate({ to: "/", replace: true });
+      await enter();
     },
   );
   const form = useAppForm({
@@ -90,57 +106,65 @@ export function OpenStore({
     onSubmitInvalid: focusFirstError,
   });
 
+  if (opened) {
+    return <AgentWaiting title="Your store is open" />;
+  }
   return (
-    <form {...submitOnce(form)} noValidate>
-      <FieldGroup>
-        <StoreNameFields
-          aiFilled={new Set()}
-          fields={{ name: "name", handle: "handle" }}
-          form={form}
-          placeholder="Épices du Monde"
-          withHandle
-        />
-        <div className="grid grid-cols-2 gap-4">
-          <form.AppField name="currency">
-            {(field) => (
-              <field.SelectField items={currencies} label="Currency" />
-            )}
-          </form.AppField>
-          <form.AppField name="locale">
-            {(field) => (
-              <field.SelectField items={languages} label="Language" />
-            )}
-          </form.AppField>
-        </div>
-        {confirm ? (
-          <form.AppField
-            name="password"
-            validators={{
-              onSubmit: ({ value }) =>
-                value ? undefined : { message: "Enter your password." },
-            }}
-          >
-            {(field) => (
-              <field.TextField
-                autoComplete="current-password"
-                description={`Confirm it’s you, ${email}, before your store opens.`}
-                label="Password"
-                labelEnd={
-                  <Link
-                    className="text-muted-foreground hover:text-foreground ml-auto text-sm underline-offset-4 hover:underline"
-                    to="/forgot-password"
-                  >
-                    Forgot your password?
-                  </Link>
-                }
-                type="password"
-              />
-            )}
-          </form.AppField>
-        ) : null}
-        {error ? <FieldError>{error}</FieldError> : null}
-        <SubmitButton>Open My Store</SubmitButton>
-      </FieldGroup>
-    </form>
+    <>
+      <AuthHeading title="Name your store">
+        You can change the name, prices and languages later. The handle stays.
+      </AuthHeading>
+      <form {...submitOnce(form)} noValidate>
+        <FieldGroup>
+          <StoreNameFields
+            aiFilled={new Set()}
+            fields={{ name: "name", handle: "handle" }}
+            form={form}
+            placeholder="Épices du Monde"
+            withHandle
+          />
+          <div className="grid grid-cols-2 gap-4">
+            <form.AppField name="currency">
+              {(field) => (
+                <field.SelectField items={currencies} label="Currency" />
+              )}
+            </form.AppField>
+            <form.AppField name="locale">
+              {(field) => (
+                <field.SelectField items={languages} label="Language" />
+              )}
+            </form.AppField>
+          </div>
+          {confirm ? (
+            <form.AppField
+              name="password"
+              validators={{
+                onSubmit: ({ value }) =>
+                  value ? undefined : { message: "Enter your password." },
+              }}
+            >
+              {(field) => (
+                <field.TextField
+                  autoComplete="current-password"
+                  description={`Confirm it’s you, ${email}, before your store opens.`}
+                  label="Password"
+                  labelEnd={
+                    <Link
+                      className="text-muted-foreground hover:text-foreground ml-auto text-sm underline-offset-4 hover:underline"
+                      to={agentLink("/forgot-password")}
+                    >
+                      Forgot your password?
+                    </Link>
+                  }
+                  type="password"
+                />
+              )}
+            </form.AppField>
+          ) : null}
+          {error ? <FieldError>{error}</FieldError> : null}
+          <SubmitButton>Open My Store</SubmitButton>
+        </FieldGroup>
+      </form>
+    </>
   );
 }

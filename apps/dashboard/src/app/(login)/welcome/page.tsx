@@ -6,14 +6,14 @@ import {
 } from "@rechop/server/modules/organizations/constants";
 import { defineRoute } from "@teyik0/furin";
 
-import { AuthHeading } from "../../../components/auth-heading";
+import { agentRequestIn } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { OpenStore } from "./components/open-store";
 import { COUNTRY_CURRENCIES } from "./constants";
 
 export const route = defineRoute("/(login)/welcome/")
   .config({ mode: "ssr" })
-  .loader(async ({ cookie, headers, redirect }) => {
+  .loader(async ({ cookie, headers, redirect, request }) => {
     const fetchOptions = { headers: { cookie: headers.cookie ?? "" } };
     const [{ data: session }, { data: organizations }, { data: accounts }] =
       await Promise.all([
@@ -24,11 +24,12 @@ export const route = defineRoute("/(login)/welcome/")
         authClient.organization.list({ fetchOptions }),
         authClient.listAccounts({ fetchOptions }),
       ]);
+    const agent = agentRequestIn(new URL(request.url).search);
     if (!session) {
-      throw redirect("/signin");
+      throw redirect(`/signin${agent}`);
     }
     if (organizations?.length) {
-      throw redirect("/");
+      throw redirect(agent ? `/select-organization${agent}` : "/");
     }
     const tags = (headers["accept-language"] ?? "")
       .split(",")
@@ -56,14 +57,9 @@ export const route = defineRoute("/(login)/welcome/")
   })
   .head(() => ({ meta: [{ title: "Name Your Store — Rechop" }] }))
   .page(({ askPassword, currency, email, locale }) => (
-    <>
-      <AuthHeading title="Name your store">
-        You can change the name, prices and languages later. The handle stays.
-      </AuthHeading>
-      <OpenStore
-        askPassword={askPassword}
-        defaults={{ currency, locale }}
-        email={email}
-      />
-    </>
+    <OpenStore
+      askPassword={askPassword}
+      defaults={{ currency, locale }}
+      email={email}
+    />
   ));
