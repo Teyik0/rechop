@@ -1,0 +1,25 @@
+packages/sdk/src/checkout.ts
+  s_8d25aa50405702::t_ef33e8b8690415 302-305
+packages/sdk/src/quote.ts
+  s_8d25aa50405702::t_ef33e8b8690415 97
+packages/sdk/README.md
+  s_8d25aa50405702::t_ef33e8b8690415 62
+packages/sdk/src/cart.ts
+  s_8d25aa50405702::t_ef33e8b8690415 125,234-235,244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cb35e9644cbb5a85a3b137aec444f42de3910d3e",
+  "prompts": {},
+  "sessions": {
+    "s_8d25aa50405702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2b4e701-48b5-4556-a375-d8c184abcb85",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
