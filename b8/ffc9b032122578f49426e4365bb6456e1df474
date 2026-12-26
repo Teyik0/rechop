@@ -1,0 +1,140 @@
+apps/server/tests/orders/kitchen-alert.test.ts
+  s_1436c42a645c13::t_7287401144a617 1-461
+apps/server/src/modules/orders/helpers/notify.ts
+  s_1436c42a645c13::t_7287401144a617 1,10-11,21,24,32,159-228,230-231
+  s_1436c42a645c13::t_70fc9e64083085 229,232
+apps/server/src/modules/orders/model.ts
+  s_1436c42a645c13::t_7287401144a617 386-391,536-539
+apps/dashboard/src/app/(dashboard)/orders/components/sound.ts
+  s_1436c42a645c13::t_7287401144a617 1-69
+apps/server/src/modules/locations/helpers/pools.ts
+  s_1436c42a645c13::t_7287401144a617 41
+apps/server/src/modules/orders/service.ts
+  s_1436c42a645c13::t_7287401144a617 112,150,154-155,806,811,855,973,975-990,992,996-997,1001,1007-1013,1206-1208,1226-1228,1230-1231,1257-1260,1549-1552,1557-1569
+apps/dashboard/src/lib/navigate-to.ts
+  s_1436c42a645c13::t_7287401144a617 1-10
+apps/server/src/modules/orders/index.ts
+  s_1436c42a645c13::t_7287401144a617 78,204
+  s_1436c42a645c13::t_b4231d2240ef0a 236
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_1436c42a645c13::t_7287401144a617 47,56-88,128,130,235-239
+apps/dashboard/src/app/(dashboard)/orders/components/use-awake.ts
+  s_1436c42a645c13::t_7287401144a617 1-37
+apps/server/src/modules/stores/model.ts
+  s_1436c42a645c13::t_7287401144a617 54
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_1436c42a645c13::t_7287401144a617 21,50,126,137,205,226,313-315,318,326-329
+apps/server/src/plugins/auth.plugin.tsx
+  s_1436c42a645c13::t_7287401144a617 252-288,332
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-chat-form.ts
+  s_1436c42a645c13::t_7287401144a617 33,71,75-79,83,123-124
+apps/dashboard/src/app/(dashboard)/orders/components/use-new-orders.ts
+  s_1436c42a645c13::t_7287401144a617 1-115
+apps/server/src/modules/orders/helpers/queries.ts
+  s_1436c42a645c13::t_7287401144a617 28,88,90,159
+apps/server/src/modules/locations/index.ts
+  s_1436c42a645c13::t_7287401144a617 31,79,99
+apps/server/tests/utils/browser.ts
+  s_1436c42a645c13::t_7287401144a617 66,68,73
+apps/server/src/modules/orders/helpers/order-emails.tsx
+  s_1436c42a645c13::t_7287401144a617 1,6,231-296
+apps/dashboard/src/app/(login)/select-organization/page.tsx
+  s_1436c42a645c13::t_7287401144a617 8,12,14,52,58-84,97,104
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_1436c42a645c13::t_7287401144a617 15-16,19-23,43,45-52,73,94,109-111,113-168
+apps/dashboard/src/app/(dashboard)/orders/components/parcels-list.tsx
+  s_1436c42a645c13::t_7287401144a617 9,19,21,26,33,40,47,52,57
+apps/dashboard/src/app/(login)/welcome/page.tsx
+  s_1436c42a645c13::t_7287401144a617 9,16,27,29,32,60-64
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_1436c42a645c13::t_7287401144a617 7-8,19,24-27,41-43
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_1436c42a645c13::t_7287401144a617 33,35-41,71-75,309-314,316,332-341,352,362,373-393,680,687
+apps/dashboard/src/app/(login)/signin/email/page.tsx
+  s_1436c42a645c13::t_7287401144a617 7,21,30,39-40,59
+packages/emails/src/new-order.tsx
+  s_1436c42a645c13::t_7287401144a617 1-148
+apps/dashboard/src/app/(login)/signin/components/sign-in.tsx
+  s_1436c42a645c13::t_7287401144a617 10,31-32,42,73-77,92-103,112-113,121,137-149
+apps/server/src/modules/mcp/instructions.ts
+  s_1436c42a645c13::t_7287401144a617 10,18,32
+  s_1436c42a645c13::t_b4231d2240ef0a 22
+apps/server/drizzle/20261226153920_kitchen_alert/migration.sql
+  s_1436c42a645c13::t_7287401144a617 1-28
+apps/server/src/modules/orders/helpers/shipping.ts
+  s_1436c42a645c13::t_7287401144a617 119-122
+apps/dashboard/src/app/(login)/forgot-password/page.tsx
+  s_1436c42a645c13::t_7287401144a617 7,27,37,40-51
+apps/dashboard/src/app/(login)/two-factor/page.tsx
+  s_1436c42a645c13::t_7287401144a617 6,19,51
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_1436c42a645c13::t_7287401144a617 21,24,37-90,93-104,107-108,144,150-151
+apps/dashboard/src/components/continue-to-agent.tsx
+  s_1436c42a645c13::t_7287401144a617 1-48
+apps/dashboard/src/app/(login)/reset-password/page.tsx
+  s_1436c42a645c13::t_7287401144a617 7,27,55,62-88
+  s_1436c42a645c13::t_7ed416eb462605 89
+apps/server/drizzle/20261226153920_kitchen_alert/snapshot.json
+  s_1436c42a645c13::t_7287401144a617 1-197
+apps/dashboard/src/app/(dashboard)/orders/components/use-order-pages.ts
+  s_1436c42a645c13::t_7287401144a617 1-34
+.github/neon/masking-rules.json
+  s_1436c42a645c13::t_7287401144a617 85-88
+  s_1436c42a645c13::t_3e910e228a8dff 84
+apps/dashboard/src/app/(login)/signup/verification/page.tsx
+  s_1436c42a645c13::t_7287401144a617 10,25,41,77
+apps/server/src/modules/orders/helpers/move.ts
+  s_1436c42a645c13::t_7287401144a617 171-174,190-203
+apps/server/src/modules/orders/helpers/unsent.ts
+  s_1436c42a645c13::t_7287401144a617 9,22,62-94,131-132,135-136,144-147,149-158,180-182,202-216
+AGENTS.md
+  s_1436c42a645c13::t_7287401144a617 23
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_1436c42a645c13::t_7287401144a617 532-552
+apps/dashboard/src/app/(login)/signup/page.tsx
+  s_1436c42a645c13::t_7287401144a617 9,39,44,47-48,58,63,68-73,81
+apps/server/tests/utils/helper.ts
+  s_1436c42a645c13::t_7287401144a617 1404
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_1436c42a645c13::t_7287401144a617 7,47,50-64
+apps/server/tests/mcp/shop.test.ts
+  s_1436c42a645c13::t_7287401144a617 1-9,20,38,48,1109-1324
+lint/derived-data-writers.grit
+  s_1436c42a645c13::t_7287401144a617 66-67,69
+apps/dashboard/src/app/(login)/two-factor/setup/page.tsx
+  s_1436c42a645c13::t_7287401144a617 5,7,13-14,24,26-29,33-34,43-58
+apps/dashboard/src/lib/sign-in.ts
+  s_1436c42a645c13::t_7287401144a617 3,5,56-59
+  s_1436c42a645c13::t_94dff1ee15b175 60
+apps/server/drizzle/schema.ts
+  s_1436c42a645c13::t_7287401144a617 1069-1070,1098-1101,1661,1695-1697
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_1436c42a645c13::t_7287401144a617 83-89,124-125
+  s_1436c42a645c13::t_18dff9855cf700 126
+apps/server/src/modules/locations/service.ts
+  s_1436c42a645c13::t_7287401144a617 8,104,138-145
+apps/dashboard/tests/location-form.eval.ts
+  s_1436c42a645c13::t_7287401144a617 66,234-246
+apps/server/src/modules/locations/model.ts
+  s_1436c42a645c13::t_7287401144a617 5,171-175,188,235
+apps/dashboard/src/lib/agent-request.ts
+  s_1436c42a645c13::t_7287401144a617 1-49
+apps/server/src/modules/payments/helpers/events.ts
+  s_1436c42a645c13::t_7287401144a617 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b8ffc9b032122578f49426e4365bb6456e1df474",
+  "prompts": {},
+  "sessions": {
+    "s_1436c42a645c13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b5313f4-8688-4463-aba4-9fa7d4e548d2",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
