@@ -1,0 +1,23 @@
+bunfig.toml
+  s_2911944722584e::t_3e39946d90fce3 10-13
+  s_2911944722584e::t_5fe5fb621931bf 9
+examples/storefront/AGENTS.md
+  s_2911944722584e::t_c721b49586971f 5
+  s_2911944722584e::t_4ebd940c14c50d 73,76,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dffac47a98f51a050db0f95ccd35a5ee2a7f10bd",
+  "prompts": {},
+  "sessions": {
+    "s_2911944722584e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fe5726b7-dbb4-41a7-94f5-729db37fe9bd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
