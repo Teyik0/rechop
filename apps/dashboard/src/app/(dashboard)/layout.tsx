@@ -9,6 +9,7 @@ import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
 import { pageOf } from "../../lib/links";
 import { LocalesContext } from "../../lib/locales";
+import { panelOpen } from "../../lib/panel-state";
 import { isPlatformAdmin } from "../../lib/platform";
 import { priceGroups, PriceListsContext } from "../../lib/prices";
 import { StoresContext } from "../../lib/stores";
@@ -90,8 +91,10 @@ export const route = defineRoute("/(dashboard)")
         <PriceListsContext value={priceLists}>
           <StoresContext value={stores}>
             <TooltipProvider>
-              <SidebarProvider defaultOpen={sidebarOpen}>
-                <ChatProvider defaultOpen={chatOpen}>
+              <SidebarProvider
+                defaultOpen={panelOpen("sidebar_state", sidebarOpen)}
+              >
+                <ChatProvider defaultOpen={panelOpen("chat_state", chatOpen)}>
                   <a
                     className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
                     href="#content"
