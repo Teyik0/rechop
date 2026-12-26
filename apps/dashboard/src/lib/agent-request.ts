@@ -2,7 +2,7 @@ import type { Router } from "@teyik0/furin/link";
 import { useSyncExternalStore } from "react";
 
 import { authClient } from "./api";
-import { navigateTo } from "./sign-in";
+import { navigateTo } from "./navigate-to";
 
 const SIGNED_NAMES = "ba_param";
 

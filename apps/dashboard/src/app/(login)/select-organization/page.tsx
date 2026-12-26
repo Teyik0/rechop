@@ -11,8 +11,8 @@ import { AuthHeading } from "../../../components/auth-heading";
 import { Logo } from "../../../components/logo";
 import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
+import { navigateTo } from "../../../lib/navigate-to";
 import { isPlatformAdmin } from "../../../lib/platform";
-import { navigateTo } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(login)/select-organization/")
   .config({
