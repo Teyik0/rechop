@@ -80,7 +80,6 @@ jobs:
           GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_CONNECT_WEBHOOK_SECRET: ${{ secrets.STRIPE_CONNECT_WEBHOOK_SECRET }}
@@ -149,3 +148,15 @@ jobs:
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
             "https://dashboard.$DOMAIN/signin" "https://spice-world.$DOMAIN/fr" "https://$DOMAIN/fr"
+
+      # Its gateway is installed by infra/setup.sh, not by a deploy: one older than the public API answers "Not Found"
+      # in plain text, which this release cannot fix. The API itself never does, so any other answer is a failure.
+      - name: Check the public API from the Internet
+        run: |
+          answer=$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{content_type}' \
+            --retry 5 --retry-all-errors "https://api.$DOMAIN/openapi/public")
+          case $answer in
+            200\ *) ;;
+            404\ text/plain*) echo "::warning::api.$DOMAIN is closed: run infra/setup.sh on the server (infra/README.md)" ;;
+            *) echo "::error::api.$DOMAIN/openapi/public answers $answer"; exit 1 ;;
+          esac

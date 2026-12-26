@@ -9,6 +9,7 @@ import {
   stat,
   symlink,
   utimes,
+  writeFile,
 } from "node:fs/promises";
 
 import { $ } from "bun";
@@ -89,7 +90,7 @@ const quoted = ([name, value]: [string, string]) =>
   `${name}="${value.replaceAll(/["$\\`]/gu, String.raw`\$&`)}"`;
 
 const writeSecret = (path: string, content: string) =>
-  Bun.write(path, content, { mode: 0o600 });
+  writeFile(path, content, { mode: 0o600 });
 
 const proxySecret = async () => {
   const path = `${ENVS}/${stage}.secret`;

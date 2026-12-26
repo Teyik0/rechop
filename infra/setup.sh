@@ -12,8 +12,26 @@ if [ "$(uname -m)" != x86_64 ]; then
   exit 1
 fi
 
+# One deploy or setup at a time. Behind /etc/rechop, which root alone opens: flock needs no right to write,
+# so a preview that could read the file could hold it.
+install -d -m 700 /etc/rechop
+exec 8>/etc/rechop/setup.lock 9>/etc/rechop/deploy.lock
+flock --nonblock 8 || { echo "✗ another setup is running" >&2; exit 1; }
+# Takes the lock once no deploy is open. One that waits for the lock counts too: it came through the tunnel, whose
+# restart would cut it.
+between_deploys() {
+  flock --unlock 9
+  for _ in $(seq 900); do
+    if ! pgrep --uid rechop-deploy >/dev/null 2>&1 && flock --nonblock 9; then return; fi
+    sleep 1
+  done
+  echo "✗ the user rechop-deploy has been busy for 15 minutes" >&2
+  exit 1
+}
+between_deploys
+
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl sudo unattended-upgrades unzip util-linux zstd >/dev/null
+apt-get install -y -qq ca-certificates curl procps sudo unattended-upgrades unzip util-linux zstd >/dev/null
 
 if [ "$(bun --version 2>/dev/null || true)" != "$BUN_VERSION" ] || [ ! -x /usr/local/bin/bun ]; then
   target=bun-linux-x64
@@ -38,7 +56,6 @@ done
 id rechop-deploy >/dev/null 2>&1 || useradd --system --user-group --create-home --shell /bin/sh rechop-deploy
 
 install -d -m 755 /opt/rechop /opt/rechop/infra /opt/rechop/releases /var/lib/rechop
-install -d -m 700 /etc/rechop
 install -m 644 deploy.ts gateway.ts previews.ts /opt/rechop/infra/
 
 # One deploy at a time: two at once would double the memory twice. The archive is received
@@ -55,7 +72,7 @@ case "$* ${SSH_ORIGINAL_COMMAND:-}" in
     timeout 300 head --bytes=1G >"$archive" || { echo "✗ the archive did not arrive within 5 minutes" >&2; exit 1; }
     ;;
 esac
-flock --wait 900 --conflict-exit-code 75 /run/rechop-deploy.lock \
+flock --wait 900 --conflict-exit-code 75 /etc/rechop/deploy.lock \
   /usr/local/bin/bun /opt/rechop/infra/deploy.ts "$@" <"$archive"
 code=$?
 [ "$code" -ne 75 ] || echo "✗ another deploy has run for 15 minutes" >&2
@@ -109,11 +126,68 @@ for scope in production preview; do
   sed "s/SCOPE/$scope/g" systemd/rechop-app@.service >"/etc/systemd/system/rechop-$scope@.service"
   install -m 644 "systemd/rechop-$scope.slice" /etc/systemd/system/
 done
-install -m 644 systemd/rechop-previews.service systemd/rechop-gateway.service systemd/rechop-tunnel.service /etc/systemd/system/
-if [ -n "${TUNNEL_TOKEN:-}" ]; then
-  (umask 077 && printf %s "$TUNNEL_TOKEN" >/etc/rechop/tunnel.token)
-fi
+install -m 644 systemd/rechop-previews.service systemd/rechop-gateway.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --quiet rechop-previews rechop-gateway rechop-tunnel
-systemctl restart rechop-previews rechop-gateway rechop-tunnel
+systemctl enable --quiet rechop-previews rechop-gateway
+# A restart closes the public API for a moment: only for a change, or when this script did not start what runs, since
+# an older one may have.
+gateways() {
+  systemctl show --property=InvocationID --value rechop-previews rechop-gateway
+  cat /usr/local/bin/bun gateway.ts previews.ts systemd/rechop-{gateway,previews}.service | sha256sum
+}
+started=/etc/rechop/gateways.started
+if [ "$(cat "$started" 2>/dev/null || true)" != "$(gateways)" ]; then
+  systemctl restart rechop-previews rechop-gateway
+  gateways >"$started"
+fi
+systemctl start rechop-previews rechop-gateway
+
+answers() {
+  status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 30 --retry-delay 1 --retry-max-time 30 \
+    --retry-all-errors --max-time 5 --unix-socket /run/rechop/gateway/http.sock "http://$2" || true)
+  [ "$status" = "$1" ] || { echo "✗ the gateway answers $status to $2, not $1" >&2; exit 1; }
+}
+answers 404 no-preview.local/ # from previews.ts, so both gateways run
+[ ! -L /var/lib/rechop/production/api-1.sock ] || answers 200 api.local/openapi/public
+
+# A second connector carries the traffic while the first restarts. It runs the new version with the new unit and
+# token: if it cannot connect, the tunnel in service, its unit and its token stay as they are.
+token=/etc/rechop/tunnel.token
+candidate=$token
+if [ -n "${TUNNEL_TOKEN:-}" ]; then
+  candidate=$token.next
+  (umask 077 && printf %s "$TUNNEL_TOKEN" >"$candidate")
+fi
+# A name of its own: one left by a run that stopped half way keeps the traffic until the end, and would accept any token.
+spare=rechop-tunnel-spare-$$
+unit=/run/systemd/system/$spare.service
+if [ -f "$candidate" ]; then
+  sed "s|$token|$candidate|; s/^Restart=.*/Restart=no/" systemd/rechop-tunnel.service >"$unit"
+  systemctl daemon-reload
+  if ! systemctl start "$spare"; then
+    journalctl --unit="$spare" --lines=10 --no-pager --output=cat >&2
+    rm -f "$token.next" "$unit"
+    echo "✗ the new tunnel does not connect, the one in service was left as it is" >&2
+    exit 1
+  fi
+  [ "$candidate" = "$token" ] || mv "$candidate" "$token"
+fi
+install -m 644 systemd/rechop-tunnel.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --quiet rechop-tunnel
+between_deploys
+if ! systemctl restart rechop-tunnel; then
+  echo "✗ rechop-tunnel does not connect: until the next reboot, $spare carries the traffic" >&2
+  exit 1
+fi
+if [ -f "$unit" ]; then
+  between_deploys
+  systemctl stop 'rechop-tunnel-spare-*'
+  rm /run/systemd/system/rechop-tunnel-spare-*.service
+  systemctl daemon-reload
+fi
+if ! systemctl is-active --quiet rechop-tunnel; then
+  echo "no tunnel yet: run this again with TUNNEL_TOKEN"
+  exit
+fi
 echo "✓ server ready: $(bun --version), $(cloudflared --version | cut -d' ' -f3)"
