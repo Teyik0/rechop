@@ -15,11 +15,15 @@ export function AddToCart({
 }) {
   const { prefix, texts } = useShop();
   const [quantity, setQuantity] = useState(1);
-  const [outcome, setOutcome] = useState<
-    { key: string; result: ReturnType<typeof addItem> } | undefined
-  >(undefined);
-  const key = item ? itemKey({ ...item, quantity }) : "";
-  const result = outcome?.key === key ? outcome.result : undefined;
+  const [result, setResult] = useState<ReturnType<typeof addItem> | undefined>(
+    undefined,
+  );
+  const key = item ? `${itemKey({ ...item, quantity })}|${quantity}` : "";
+  const [shownFor, setShownFor] = useState(key);
+  if (shownFor !== key) {
+    setShownFor(key);
+    setResult(undefined);
+  }
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -34,7 +38,7 @@ export function AddToCart({
           disabled={!item || Boolean(blocked)}
           onClick={() => {
             if (item) {
-              setOutcome({ key, result: addItem({ ...item, quantity }) });
+              setResult(addItem({ ...item, quantity }));
             }
           }}
           type="button"
