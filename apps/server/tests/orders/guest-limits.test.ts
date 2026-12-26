@@ -35,7 +35,7 @@ const from = (prefix: string, device: number, storeId = spiceWorldStoreId) =>
     [PROXY_SECRET_HEADER]: PROXY_SECRET,
   });
 
-const newCode = async () => {
+const newCode = async (minSubtotal?: number) => {
   const code = `L${randomLowerString(12).toUpperCase()}`;
   const { error } = await discounts.post({
     translations: named("limite"),
@@ -43,6 +43,7 @@ const newCode = async () => {
     kind: "PERCENT",
     percent: 10,
     appliesTo: "ORDER",
+    ...(minSubtotal && { amounts: [{ currency: "EUR", minSubtotal }] }),
   });
   expect(error).toBeNull();
   return code;
@@ -171,24 +172,35 @@ describe("Guest limits", () => {
   );
 
   test.serial(
-    "pricing a cart again with a good code never uses the attempts up",
+    "a code that exists never uses the attempts up, whether it applies to the cart or not",
     async () => {
-      const [variant, code] = await Promise.all([
+      const [variant, applied, short] = await Promise.all([
         createTestVariant(testDb),
         newCode(),
+        newCode(10_000_000),
       ]);
+      const items = [{ variantId: variant.id, quantity: 1 }];
+      const { max } = LIMITS["discount:user"];
       const guest = from(network(), 1);
-      for (let time = 0; time < LIMITS["discount:user"].max + 3; time += 1) {
+      for (let time = 0; time < max + 3; time += 1) {
         // biome-ignore lint/performance/noAwaitInLoops: a cart is priced again after each change
-        const { error } = await guest.cart.quote.post(
-          {
-            items: [{ variantId: variant.id, quantity: 1 }],
-            discountCode: code,
-          },
+        const { data } = await guest.cart.quote.post(
+          { items, discountCode: time % 2 ? applied : short },
           inFrench,
         );
-        expect(error).toBeNull();
+        expect(data?.discount).toMatchObject({
+          missing: time % 2 ? null : expect.any(Number),
+        });
       }
+      const wrong = await Promise.all(
+        Array.from({ length: max + 1 }, () =>
+          guest.cart.quote.post(
+            { items, discountCode: `X${randomLowerString(12).toUpperCase()}` },
+            inFrench,
+          ),
+        ),
+      );
+      expect(wrong.filter(({ error }) => error)).toHaveLength(1);
     },
   );
 

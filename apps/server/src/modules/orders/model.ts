@@ -241,6 +241,11 @@ export const returnBody = t.ObjectClosed({
 export type returnBody = UnwrapSchema<typeof returnBody>;
 
 export const returnResult = t.ObjectClosed({
+  orderId: t.String({
+    format: "uuid",
+    description:
+      "The order, as the checkout returned it: a page that kept its cart empties it once this same order is PAID.",
+  }),
   orderNumber: t.Integer({
     description: "The number of the order, which a withdrawal asks for.",
   }),

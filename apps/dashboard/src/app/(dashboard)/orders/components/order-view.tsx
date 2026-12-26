@@ -710,7 +710,7 @@ function Buyer({ order: { customer, status } }: { order: Order }) {
       <span className="text-muted-foreground text-xs text-pretty">
         {status === "PENDING"
           ? "Guest, not paid yet: they join your customers once they pay."
-          : "Guest who never paid: their name and email were erased."}
+          : "Guest whose order was cancelled before they paid: their name and email were erased."}
       </span>
     </>
   );

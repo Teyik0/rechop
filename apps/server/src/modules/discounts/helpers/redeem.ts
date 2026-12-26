@@ -220,6 +220,21 @@ async function lockOffers(
   return locked.map(({ id }) => id);
 }
 
+export const isLiveCode = async (tx: Tx, code: string) =>
+  (await tx.$count(
+    discountCodeTable,
+    and(
+      eq(discountCodeTable.code, code),
+      inArray(
+        discountCodeTable.discountId,
+        tx
+          .select({ id: discountTable.id })
+          .from(discountTable)
+          .where(liveAt(sql`clock_timestamp()`)),
+      ),
+    ),
+  )) > 0;
+
 async function readCode(
   tx: Tx,
   query: OfferQuery & { code: string },

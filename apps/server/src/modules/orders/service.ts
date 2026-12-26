@@ -669,6 +669,7 @@ export const orderService = {
       (await overLimit("return:session", sessionId))
     ) {
       return {
+        orderId: id,
         orderNumber: held.number,
         status: held.status,
         deliveryMethod: held.delivery,
@@ -684,6 +685,7 @@ export const orderService = {
     const order = await findOwnOrder(organizationId, { id });
     return order
       ? {
+          orderId: id,
           orderNumber: order.number,
           status: order.status,
           deliveryMethod: order.delivery.method,

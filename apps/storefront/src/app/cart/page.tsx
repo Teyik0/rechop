@@ -21,7 +21,6 @@ import {
   itemKey,
   itemOf,
   keepQuoted,
-  saveGuestCode,
   saveGuestItems,
   withGuestCart,
   withQuantity,
@@ -122,10 +121,9 @@ const quoteGuest = async (
   const { cart } = api.stores({ storeId });
   const { data, error } = await cart.quote.post(guest, { query });
   const refused = codeOf(error?.value);
-  if (!(guest.discountCode && refused?.startsWith("DISCOUNT_"))) {
+  if (!(guest.discountCode && refused === "DISCOUNT_ATTEMPTS_EXCEEDED")) {
     return { data };
   }
-  saveGuestCode(null);
   const { data: without } = await cart.quote.post(
     { ...guest, discountCode: undefined },
     { query },

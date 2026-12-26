@@ -4,7 +4,7 @@ import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { SubmitButton, useAppForm } from "../../../components/form";
 import { PlaceStatus, Week } from "../../../components/opening-hours";
@@ -19,6 +19,7 @@ import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 export function PickupForm({
   guest,
   leaving,
+  onContact,
   onOrder,
   onPick,
   picked,
@@ -28,6 +29,7 @@ export function PickupForm({
 }: {
   guest: Contact | undefined;
   leaving: boolean;
+  onContact: (typed: Contact) => void;
   onOrder: (
     locationId: string,
     contact: Contact,
@@ -51,13 +53,22 @@ export function PickupForm({
       ),
     [signedIn, termsId, uiLocale],
   );
+  const [typed] = useState(guest);
   const form = useAppForm({
     defaultValues: {
-      email: guest?.email ?? "",
-      name: guest?.name ?? "",
+      email: typed?.email ?? "",
+      name: typed?.name ?? "",
       accepted: "",
     },
     validators: { onSubmit: schema },
+    listeners: {
+      onChange: ({ formApi }) => {
+        if (typed) {
+          const { email, name } = formApi.state.values;
+          onContact({ email, name });
+        }
+      },
+    },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value: { email, name } }) => {
       if (picked) {

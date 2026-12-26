@@ -73,7 +73,9 @@ export function Checkout({
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
   const [leaving, setLeaving] = useState(false);
   const [pending, start] = useTransition();
-  const [contact, setContact] = useState<Contact>({ email: "", name: "" });
+  const [contact, setContact] = useState(
+    signedIn ? undefined : { email: "", name: "" },
+  );
   const latest = useRef(0);
   const priced = useRef({ collecting, place, shipped });
   const blocked = pending ? null : blocker(cart);
@@ -100,7 +102,7 @@ export function Checkout({
         setShipped(priced.current.shipped);
         setPlace(priced.current.place);
         setCollecting(priced.current.collecting);
-        setError(cartError());
+        setError(cartError(codeOf(failed.value)));
         return;
       }
       setCart(data);
@@ -231,6 +233,7 @@ export function Checkout({
         {shipped ? (
           <Activity mode={collecting ? "hidden" : "visible"}>
             <AddressForm
+              contact={contact}
               countries={countries}
               country={shipped}
               leaving={leaving}
@@ -248,8 +251,9 @@ export function Checkout({
         ) : null}
         {collecting ? (
           <PickupForm
-            guest={signedIn ? undefined : contact}
+            guest={contact}
             leaving={leaving}
+            onContact={setContact}
             onOrder={(locationId, typed) =>
               order({ delivery: { method: "PICKUP", locationId } }, typed)
             }

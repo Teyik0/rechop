@@ -7,8 +7,8 @@ import {
 
 import { cartTable } from "../../../drizzle/schema";
 import { buyerOf, customerOf, sheetFor } from "../customers/helpers/sheet";
-import { forgiveAttempt, limitAttempts } from "../discounts/helpers/attempts";
-import { readOffers } from "../discounts/helpers/redeem";
+import { countAttempt, limitAttempts } from "../discounts/helpers/attempts";
+import { isLiveCode, readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
 import { OrderNotReplaceable, ShippingAddressRequired } from "../orders/errors";
 import { lastDelivery } from "../orders/helpers/delivery";
@@ -70,9 +70,9 @@ export const cartService = {
       organizationId: string;
       storeId: string;
     }) {
-    const limited = discountCode && (await limitAttempts({ ip }));
-    if (limited) {
-      return limited;
+    const attempt = discountCode ? await countAttempt({ ip }) : undefined;
+    if (attempt instanceof Error) {
+      return attempt;
     }
     const quoted = await withTenant(
       organizationId,
@@ -90,7 +90,7 @@ export const cartService = {
           ).map(({ id }) => id),
         );
         const { guestId } = await guestOf(tx, { replaces, storeId });
-        return await priceItems(
+        const cart = await priceItems(
           tx,
           items
             .filter(({ variantId }) => live.has(variantId))
@@ -102,17 +102,18 @@ export const cartService = {
             holder: { customerId: null, guestId, storeId },
           },
         );
+        const known = discountCode && (await isLiveCode(tx, discountCode));
+        return { cart, known };
       },
       SNAPSHOT,
     );
-    if (
-      discountCode &&
-      !(quoted instanceof Error) &&
-      quoted.promotions.some(({ code }) => code === discountCode)
-    ) {
-      await forgiveAttempt({ ip });
+    if (quoted instanceof Error) {
+      return quoted;
     }
-    return quoted;
+    if (quoted.known) {
+      await attempt?.forgive();
+    }
+    return quoted.cart;
   },
 
   async patch({

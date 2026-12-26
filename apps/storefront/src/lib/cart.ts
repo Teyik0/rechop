@@ -32,8 +32,9 @@ const cartCheck = async () => {
 
 export const guestCart = async (): Promise<quoteBody | undefined> => {
   const kept = stored(KEY);
+  const replaces = stored(ORDER_KEY);
   if (!kept) {
-    return { items: [] };
+    return { items: [], ...(replaces && { replaces }) };
   }
   const check = await cartCheck();
   if (!check) {
@@ -42,7 +43,6 @@ export const guestCart = async (): Promise<quoteBody | undefined> => {
   try {
     const items = JSON.parse(kept);
     const discountCode = stored(CODE_KEY);
-    const replaces = stored(ORDER_KEY);
     const cart = {
       items,
       ...(discountCode && { discountCode }),
@@ -85,8 +85,8 @@ export const saveGuestCode = (code: string | null) => store(CODE_KEY, code);
 export const saveGuestOrder = (orderId: string | null) =>
   store(ORDER_KEY, orderId);
 
-export const closeGuestOrder = () => {
-  if (stored(ORDER_KEY)) {
+export const closeGuestOrder = (orderId: string) => {
+  if (stored(ORDER_KEY) === orderId) {
     saveGuestOrder(null);
     saveGuestCode(null);
     saveGuestItems([]);

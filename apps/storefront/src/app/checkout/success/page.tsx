@@ -20,7 +20,7 @@ export const route = defineRoute("/checkout/success/")
   })
   .loader(async ({ headers, log, query, site }) => {
     if (!query.session_id) {
-      return { orderNumber: null, signedIn: true, text: "PENDING" as const };
+      return NOT_READ;
     }
     const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
@@ -47,10 +47,11 @@ export const route = defineRoute("/checkout/success/")
       log.warn("The returned order could not be read", {
         checkout: { status: returned.error.status },
       });
-      return { orderNumber: null, signedIn: true, text: "PENDING" as const };
+      return NOT_READ;
     }
-    const { deliveryMethod, orderNumber, status } = returned.data;
+    const { deliveryMethod, orderId, orderNumber, status } = returned.data;
     return {
+      orderId,
       orderNumber,
       signedIn: Boolean(session.data),
       text:
@@ -65,13 +66,13 @@ export const route = defineRoute("/checkout/success/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ orderNumber, signedIn, text }) => {
+  .page(({ orderId, orderNumber, signedIn, text }) => {
     const paid = text === "PAID" || text === "COLLECT";
     useEffect(() => {
-      if (paid) {
-        closeGuestOrder();
+      if (paid && orderId) {
+        closeGuestOrder(orderId);
       }
-    }, [paid]);
+    }, [orderId, paid]);
     const { detail, eyebrow, title } = TEXTS[text];
     return (
       <section
@@ -115,6 +116,13 @@ export const route = defineRoute("/checkout/success/")
       </section>
     );
   });
+
+const NOT_READ = {
+  orderId: null,
+  orderNumber: null,
+  signedIn: true,
+  text: "PENDING" as const,
+};
 
 const SignUp = ({ children }: { children?: ReactNode }) => (
   <Link className={textLink} to="/sign-up">

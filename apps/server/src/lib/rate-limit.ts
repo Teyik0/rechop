@@ -17,7 +17,7 @@ export const LIMITS = {
   "image-url:organization": { max: 1000, period: "1 hour" },
 } as const;
 
-export async function overLimit(limit: keyof typeof LIMITS, id = "", uses = 1) {
+export async function countUse(limit: keyof typeof LIMITS, id = "", uses = 1) {
   const { max, period } = LIMITS[limit];
   await db
     .delete(rateLimitTable)
@@ -38,19 +38,36 @@ export async function overLimit(limit: keyof typeof LIMITS, id = "", uses = 1) {
       count: rateLimitTable.count,
       resetAt: rateLimitTable.resetAt,
     });
-  return window && window.count > max ? { max, ...window } : undefined;
+  if (!window) {
+    throw new Error(`The use of ${limit} was not counted`);
+  }
+  return { max, over: window.count > max, ...window };
 }
 
-export async function giveBack(limit: keyof typeof LIMITS, id: string) {
-  await db
+export async function overLimit(limit: keyof typeof LIMITS, id = "", uses = 1) {
+  const { over, ...window } = await countUse(limit, id, uses);
+  return over ? window : undefined;
+}
+
+export async function giveBack(
+  limit: keyof typeof LIMITS,
+  id: string,
+  resetAt: Date,
+) {
+  const counted = and(
+    eq(rateLimitTable.key, `${limit}:${id}`),
+    eq(rateLimitTable.resetAt, resetAt),
+  );
+  const lowered = await db
     .update(rateLimitTable)
     .set({ count: sql`${rateLimitTable.count} - 1` })
-    .where(
-      and(
-        eq(rateLimitTable.key, `${limit}:${id}`),
-        gt(rateLimitTable.count, 1),
-      ),
-    );
+    .where(and(counted, gt(rateLimitTable.count, 1)))
+    .returning({ count: rateLimitTable.count });
+  if (!lowered.length) {
+    await db
+      .delete(rateLimitTable)
+      .where(and(counted, eq(rateLimitTable.count, 1)));
+  }
 }
 
 export async function usedOf(limit: keyof typeof LIMITS, id = "") {

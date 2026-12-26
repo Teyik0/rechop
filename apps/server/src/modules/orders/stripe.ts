@@ -44,6 +44,7 @@ const isStripeLocale = (
 const withSession = (returnUrl: URL) => {
   const page = new URL(returnUrl);
   page.hash = "";
+  page.searchParams.delete("session_id");
   return `${page.href}${page.href.includes("?") ? "&" : "?"}session_id={CHECKOUT_SESSION_ID}`;
 };
 

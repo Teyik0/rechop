@@ -13,7 +13,7 @@ import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
 import { SubmitButton, useAppForm } from "../../../components/form";
@@ -78,6 +78,7 @@ const WITH_REGION = new Set<country>([
 ]);
 
 export function AddressForm({
+  contact,
   countries,
   country: shipped,
   leaving,
@@ -91,6 +92,7 @@ export function AddressForm({
   signedIn,
   termsId,
 }: {
+  contact: Contact | undefined;
   countries: country[];
   country: country;
   leaving: boolean;
@@ -131,8 +133,10 @@ export function AddressForm({
     validators: { onSubmit: schema },
     listeners: {
       onChange: ({ formApi }) => {
-        const { email, name: typedName } = formApi.state.values;
-        onContact({ email, name: typedName });
+        if (contact) {
+          const { email, name: typedName } = formApi.state.values;
+          onContact({ email, name: typedName });
+        }
       },
     },
     onSubmitInvalid: focusFirstError,
@@ -160,6 +164,17 @@ export function AddressForm({
       }
     },
   });
+
+  useEffect(() => {
+    if (!contact) {
+      return;
+    }
+    for (const field of ["email", "name"] as const) {
+      if (form.getFieldValue(field) !== contact[field]) {
+        form.setFieldValue(field, contact[field]);
+      }
+    }
+  }, [contact, form]);
 
   return (
     <form {...submitOnce(form)} className="grid max-w-[560px] gap-5" noValidate>

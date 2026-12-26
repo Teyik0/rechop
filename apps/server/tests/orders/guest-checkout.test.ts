@@ -180,6 +180,7 @@ describe.concurrent("Guest checkout", () => {
     await payOrder(order);
     const { data } = await guest.checkout.return.post({ sessionId });
     expect(data).toEqual({
+      orderId: order.id,
       orderNumber: order.number,
       status: "PAID",
       deliveryMethod: "HOME",
@@ -295,6 +296,10 @@ describe.concurrent("Guest checkout", () => {
         address: ({ host }) => `https://${host}:8443/thanks`,
       },
       {
+        name: "a page held in memory by the store's own shop",
+        address: () => `blob:${new URL(shopPages.returnUrl).origin}/thanks`,
+      },
+      {
         name: "a host that starts like localhost",
         address: () => "http://localhost.pirate.example",
       },
@@ -390,7 +395,7 @@ describe.concurrent("Guest checkout", () => {
       await guestAt(spiceWorldStoreId, {
         origin: "http://localhost:5173",
       }).order({
-        returnUrl: site,
+        returnUrl: `${site}&session_id=cs_test_earlier`,
         cancelUrl: site,
         withdrawalUrl: site,
         email,

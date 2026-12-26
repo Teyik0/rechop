@@ -5,6 +5,7 @@ import { withTenant } from "../db";
 import type { HostStore } from "./index";
 import { storeOfOrigin } from "./index";
 
+const WEB = new Set(["http:", "https:"]);
 const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
 
 export type Home = "served" | "site";
@@ -29,7 +30,7 @@ export async function returnsHome(
 ): Promise<{ home: Home; url: URL } | undefined> {
   const url = URL.parse(address);
   if (
-    !url ||
+    !(url && WEB.has(url.protocol)) ||
     url.username ||
     url.password ||
     (origin && origin !== url.origin)
