@@ -166,6 +166,7 @@ const publicBundle = (
               const {
                 collectionName,
                 cheapestPrice: _cheapest,
+                highestTaxRate: _highest,
                 variants: picks,
                 ...collection
               } = held;

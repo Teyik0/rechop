@@ -5,6 +5,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  collectionProductTable,
   productTable,
   productTranslationTable,
   productVariantTable,
@@ -121,6 +122,10 @@ export async function searchComponents(
       columns: { id: true },
       where: filters.collections,
       with: { translations: nameTexts },
+      extras: {
+        highestTaxRate: ({ id }) =>
+          sql<ProductModel.taxRate | null>`(select max(${productTable.taxRate}) from ${collectionProductTable} inner join ${productTable} on ${productTable.id} = ${collectionProductTable.productId} where ${collectionProductTable.collectionId} = ${id} and ${productTable.status} = 'PUBLISHED' and ${productTable.kind} = 'SINGLE')`,
+      },
       orderBy: { id: "asc" },
       offset,
       limit: MAX_COMPONENT_HITS + 1,
@@ -161,8 +166,9 @@ export async function searchComponents(
       })),
     collections: collections
       .slice(0, MAX_COMPONENT_HITS)
-      .map(({ id, translations }) => ({
+      .map(({ id, translations, highestTaxRate }) => ({
         collectionId: id,
+        highestTaxRate,
         name: textByLocale(translations, "name"),
       })),
     more: [hits, stocks, collections].some(

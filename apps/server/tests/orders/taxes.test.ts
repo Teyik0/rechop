@@ -262,6 +262,64 @@ describe.concurrent("VAT of an order", () => {
     ]);
   });
 
+  test("what the customer picks decides, its surcharge included", async () => {
+    const [dish, juice, wine] = await Promise.all([
+      sell(1000, 1200),
+      sell(550, 300),
+      sell(2000, 600),
+    ]);
+    const menu = await packOf(null, 1500, [
+      { quantity: 1, options: [{ variantId: dish.id }] },
+      {
+        quantity: 1,
+        options: [
+          { variantId: juice.id },
+          { variantId: wine.id, surcharges: priced(300) },
+        ],
+      },
+    ]);
+    const options = "slots" in menu ? (menu.slots[1]?.options ?? []) : [];
+    const picking = (index: number) => [
+      {
+        variantId: menu.id,
+        quantity: 1,
+        selections: [{ optionId: options[index]?.id ?? "", quantity: 1 }],
+      },
+    ];
+    const shop = await openPickup();
+    expect(await shop.collect(picking(0))).toMatchObject({
+      totalAmount: 1500,
+      taxes: [
+        { taxRate: 550, netAmount: 284, taxAmount: 16 },
+        { taxRate: 1000, netAmount: 1091, taxAmount: 109 },
+      ],
+    });
+    expect(await shop.collect(picking(1))).toMatchObject({
+      totalAmount: 1800,
+      taxes: [
+        { taxRate: 1000, netAmount: 909, taxAmount: 91 },
+        { taxRate: 2000, netAmount: 667, taxAmount: 133 },
+      ],
+    });
+  });
+
+  test("free shipping bears none", async () => {
+    const [dish, code] = await Promise.all([
+      sell(1000, 1100),
+      codeOf("FREE_SHIPPING"),
+    ]);
+    const { cart, order } = await buy(
+      [{ variantId: dish.id, quantity: 1 }],
+      delivery,
+      code,
+    );
+    expect(order).toMatchObject({
+      totalAmount: 1100,
+      taxes: [{ taxRate: 1000, netAmount: 1000, taxAmount: 100 }],
+    });
+    expect(cart.taxes).toEqual(order.taxes);
+  });
+
   test("always adds up to the total, whatever the amounts", async () => {
     const amounts = Array.from({ length: 12 }, (_, index) => 101 + index * 137);
     const rates = [210, 550, 1000, 2000] as const;
@@ -440,8 +498,12 @@ describe.concurrent("VAT of an order", () => {
   });
 });
 
-test("sales to the rest of the EU count without VAT, by the year they were paid", async () => {
-  const shop = await soldIn([{ country: "BE" }, { country: "US" }]);
+test("sales to the rest of the EU count without VAT nor what was refunded, by the year they were paid", async () => {
+  const shop = await soldIn([
+    { country: "BE" },
+    { country: "ES" },
+    { country: "US" },
+  ]);
   const mill = await sell(2000, 1000);
   const before = await orders["eu-sales"].get();
   expect(before.data).toMatchObject({ alertAt: 800_000, limit: 1_000_000 });
@@ -455,7 +517,14 @@ test("sales to the rest of the EU count without VAT, by the year they were paid"
     return data.order.id;
   };
   await paidTo({ country: "BE", postalCode: "1000" });
+  await paidTo({ country: "ES", postalCode: "28001" });
+  await paidTo({ country: "ES", postalCode: "35001" });
   await paidTo({ country: "US", postalCode: "10001" });
+  const returned = await paidTo({ country: "BE", postalCode: "1000" });
+  const refund = await orders({ id: returned }).status.patch({
+    status: "REFUNDED",
+  });
+  expect(refund.error).toBeNull();
   await paidTo({ country: "FR", postalCode: "75001" });
   const old = await paidTo({ country: "BE", postalCode: "1000" });
   const paidAt = new Date();
@@ -466,7 +535,7 @@ test("sales to the rest of the EU count without VAT, by the year they were paid"
     .where(eq(orderTable.id, old));
   const after = await orders["eu-sales"].get();
   expect(after.data).toMatchObject({
-    thisYear: (before.data?.thisYear ?? 0) + 1250,
+    thisYear: (before.data?.thisYear ?? 0) + 2500,
     lastYear: (before.data?.lastYear ?? 0) + 1250,
   });
 });

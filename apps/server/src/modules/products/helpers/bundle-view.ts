@@ -175,6 +175,11 @@ const cheapest = (option: LoadedOption): priceMap => {
   return lowest;
 };
 
+const highestRate = (option: LoadedOption) =>
+  eligible(option)
+    .map(({ product }) => product.taxRate ?? DEFAULT_TAX_RATE)
+    .toSorted((a, b) => b - a)[0] ?? null;
+
 function optionView(option: LoadedOption): BundleOption {
   const { id, variant, inventory, collection } = option;
   const surcharges = costingMore(priceMapOf(option.surcharges));
@@ -196,6 +201,7 @@ function optionView(option: LoadedOption): BundleOption {
     collectionId: picked.id,
     collectionName: textByLocale(picked.translations, "name"),
     surcharges,
+    highestTaxRate: highestRate(option),
     cheapestPrice: cheapest(option),
     variants: eligible(option)
       .map(({ variant: one, product }) => pickView(one, product))

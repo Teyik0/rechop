@@ -64,11 +64,11 @@ export interface OptionDraft {
     image: string | null;
     slug: string;
     status: ProductModel.productStatus;
-    taxRate: ProductModel.taxRate;
   };
   stockState: InventoryModel.stockState | null;
   surcharges: Prices;
   target: Target;
+  taxRate: ProductModel.taxRate | null;
 }
 
 export interface SlotDraft {
@@ -195,8 +195,8 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
         image: found.productImage,
         slug: resolveText(found.productSlug, locale),
         status: found.productStatus,
-        taxRate: found.taxRate,
       },
+      taxRate: found.taxRate,
     };
   }
   if (found.kind === "stock") {
@@ -209,6 +209,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
       prices: {},
       surcharges: {},
       stockState: found.stockState,
+      taxRate: null,
     };
   }
   return {
@@ -220,6 +221,39 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
     prices: null,
     surcharges: {},
     stockState: null,
+    taxRate: found.highestTaxRate,
+  };
+}
+
+export interface PackContents {
+  rates: ProductModel.taxRate[];
+  stocks: string[];
+  unpriced: string[];
+}
+
+export function contentsOf(
+  variants: VariantDraft[],
+  lists: PriceList[],
+): PackContents {
+  const held = variants.flatMap(({ prices, slots }) =>
+    slots.flatMap(({ options }) =>
+      options.map((option) => ({ option, sold: soldLists(prices, lists) })),
+    ),
+  );
+  const namesOf = (shown: typeof held) => [
+    ...new Set(shown.map(({ option }) => option.name)),
+  ];
+  return {
+    rates: held.flatMap(({ option }) => option.taxRate ?? []),
+    stocks: namesOf(held.filter(({ option }) => option.kind === "stock")),
+    unpriced: namesOf(
+      held.filter(
+        ({ option: { kind, prices }, sold }) =>
+          kind !== "stock" &&
+          prices !== null &&
+          sold.some((list) => priceIn(prices, list) === undefined),
+      ),
+    ),
   };
 }
 

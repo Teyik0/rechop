@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { collectionRouter } from "@rechop/server/modules/collections";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -22,6 +23,7 @@ import {
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
+const { collections } = treaty(collectionRouter, { headers });
 const visitor = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
@@ -148,6 +150,71 @@ describe.concurrent("VAT rate of a product", () => {
       }),
     );
     expect(rates).toEqual([2000, 1000, null]);
+  });
+
+  it("says the highest rate of what a collection sells, to the merchant alone", async () => {
+    const [dish, water, wine] = await Promise.all([
+      single(1000),
+      single(550),
+      single(2000),
+    ]);
+    const hidden = await patch(wine, { status: "DRAFT" });
+    const tag = randomLowerString(12);
+    const { data: collection } = await collections.post({
+      handle: `drinks-${tag}`,
+      translations: named(`drinks ${tag}`),
+      productIds: [dish.id, water.id, wine.id],
+    });
+    expectDefined(collection);
+    const { data: menu, error } = await api.products.post({
+      kind: "BUNDLE",
+      translations: translated(`menu ${tag}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [
+        {
+          prices: priced(1500),
+          names: named("menu"),
+          slots: [
+            { quantity: 1, options: [{ collectionId: collection.id }] },
+            {
+              quantity: 1,
+              options: [{ variantId: dish.variants[0]?.id ?? "" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expectDefined(menu);
+    const rateOf = async () => {
+      const [found, read] = await Promise.all([
+        api.products.components.get({ query: { ids: [collection.id] } }),
+        api.products({ id: menu.id }).get({ query: { locale: LOCALE } }),
+      ]);
+      return [
+        found.data?.collections[0],
+        read.data?.kind === "BUNDLE"
+          ? read.data.variants[0]?.slots[0]?.options[0]
+          : null,
+      ];
+    };
+    expect(await rateOf()).toMatchObject([
+      { highestTaxRate: 1000 },
+      { highestTaxRate: 1000 },
+    ]);
+    expectDefined(hidden.data);
+    await patch(hidden.data, { status: "PUBLISHED" });
+    expect(await rateOf()).toMatchObject([
+      { highestTaxRate: 2000 },
+      { highestTaxRate: 2000 },
+    ]);
+    const { data: shown } = await visitor
+      .products({ id: menu.id })
+      .get({ query: { locale: LOCALE } });
+    expectDefined(shown);
+    expect(JSON.stringify(shown)).toContain(collection.id);
+    expect(JSON.stringify(shown)).not.toContain("axRate");
   });
 
   it("stays out of what a shop publishes", async () => {

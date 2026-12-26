@@ -57,6 +57,7 @@ import type {
 } from "./pack-draft";
 import {
   apartValue,
+  contentsOf,
   createdVariants,
   namesMissing,
   newVariant,
@@ -235,13 +236,6 @@ function Readiness({
   ];
   return <ReadinessCard checks={checks} />;
 }
-
-const ratesOf = (variants: VariantDraft[]) =>
-  variants.flatMap(({ slots }) =>
-    slots.flatMap(({ options }) =>
-      options.flatMap(({ product }) => product?.taxRate ?? []),
-    ),
-  );
 
 type PackFields = ReturnType<typeof blankFields>;
 
@@ -636,7 +630,7 @@ export function PackEditor({
                   <form.Subscribe selector={(state) => state.values.variants}>
                     {(variants) => (
                       <VatCard
-                        contents={ratesOf(variants)}
+                        contents={contentsOf(variants, lists)}
                         filled={aiFilled.has("taxRate")}
                         onChange={field.handleChange}
                         value={field.state.value}

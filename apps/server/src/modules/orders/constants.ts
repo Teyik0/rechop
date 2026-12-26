@@ -112,6 +112,7 @@ export const MAX_ORDER_NUMBER = 2_147_483_647;
 export const TAX_SCHEMES = ["DOMESTIC", "FRANCHISE", "EXPORT"] as const;
 
 const WHOLE = /^/u;
+export const FRENCH_VAT_AREA = /^(?!97|98[1-9])/u;
 
 export const VAT_AREA: ReadonlyMap<string, RegExp> = new Map([
   ["AT", WHOLE],
@@ -124,7 +125,7 @@ export const VAT_AREA: ReadonlyMap<string, RegExp> = new Map([
   ["EE", WHOLE],
   ["ES", /^(?!35|38|51|52)/u],
   ["FI", /^(?!22)/u],
-  ["FR", /^(?!97|98[1-9])/u],
+  ["FR", FRENCH_VAT_AREA],
   ["GB", /^BT/u],
   ["GR", /^(?!63086|63087)/u],
   ["HR", WHOLE],
@@ -147,8 +148,8 @@ export const VAT_AREA: ReadonlyMap<string, RegExp> = new Map([
 
 export const FRENCH_VAT = ["FR", "MC"];
 
-export const EU_VAT_COUNTRIES = [...VAT_AREA.keys()].filter(
-  (country) => !FRENCH_VAT.includes(country),
+export const EU_VAT_AREA = [...VAT_AREA].filter(
+  ([country]) => !FRENCH_VAT.includes(country),
 );
 
 export const EU_SALES_LIMIT = 1_000_000;

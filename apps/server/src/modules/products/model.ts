@@ -178,6 +178,11 @@ export const taxRate = t.UnionEnum(TAX_RATES, {
 });
 export type taxRate = UnwrapSchema<typeof taxRate>;
 
+export const highestTaxRate = t.Nullable(taxRate, {
+  description:
+    "The highest VAT rate among its published single products, or null when it holds none: a pack with one rate for the whole must take the highest of its items.",
+});
+
 const packTaxRate = t.Nullable(taxRate, {
   description:
     "One VAT rate for the whole pack, 2000 (20 %) by default: the highest rate of its contents, or lower only when what brings it is a mere accessory. null splits the price of the pack over its contents by their own prices, each at its own rate, as for a menu that holds wine.",
@@ -1029,6 +1034,7 @@ const adminCollection = t.ObjectClosed(
   {
     ...collectionFields(translated, adminPick),
     ...adminSurcharge,
+    highestTaxRate,
     cheapestPrice: t.Record(t.String({ format: "uuid" }), t.Integer(), {
       description:
         "The price of the cheapest variant the customer may pick, over the whole collection, by store id; a store missing here prices none of them.",
@@ -1112,7 +1118,7 @@ export const componentsResult = t.ObjectClosed({
     { maxItems: MAX_COMPONENT_HITS },
   ),
   collections: t.Array(
-    t.ObjectClosed({ collectionId: uuid, name: translated }),
+    t.ObjectClosed({ collectionId: uuid, name: translated, highestTaxRate }),
     { maxItems: MAX_COMPONENT_HITS },
   ),
   more: t.Boolean({

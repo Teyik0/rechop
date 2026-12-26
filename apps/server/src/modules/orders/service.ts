@@ -49,7 +49,7 @@ import {
   CHECKOUT_HOLD_MS,
   EU_SALES_ALERT,
   EU_SALES_LIMIT,
-  EU_VAT_COUNTRIES,
+  EU_VAT_AREA,
   PAYMENT_READS,
   STALE_BATCH,
 } from "./constants";
@@ -1339,6 +1339,12 @@ export const orderService = {
     const paidYear = sql`extract(year from ${orderTable.paidAt} at time zone ${zone})`;
     const thisYear = sql`extract(year from ${shopToday})`;
     const country = sql`${orderTable.shippingAddress} ->> 'country'`;
+    const postalCode = sql`${orderTable.shippingAddress} ->> 'postalCode'`;
+    const digits = sql`regexp_replace(${postalCode}, '\\D', '', 'g')`;
+    const inEu = EU_VAT_AREA.map(
+      ([code, { source }]) =>
+        sql`(${country} = ${code} and ${code === "GB" ? sql`upper(trim(${postalCode}))` : digits} ~ ${source})`,
+    );
     const sold = (year: SQL) =>
       sql`coalesce(sum(round((${orderTable.totalAmount} - ${orderTable.taxAmount})::numeric * ${keptAmount} / nullif(${orderTable.totalAmount}, 0))) filter (where ${paidYear} = ${year}), 0)`.mapWith(
         Number,
@@ -1355,8 +1361,7 @@ export const orderService = {
             everPaid,
             eq(orderTable.currency, "EUR"),
             ne(orderTable.taxScheme, "EXPORT"),
-            inArray(country, EU_VAT_COUNTRIES),
-            or(ne(country, "GB"), eq(orderTable.taxScheme, "DOMESTIC")),
+            or(...inEu),
           ),
         ),
     );

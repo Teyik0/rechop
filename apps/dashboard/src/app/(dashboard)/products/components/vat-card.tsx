@@ -5,7 +5,8 @@ import { SelectField } from "@rechop/ui/components/form";
 import { Link } from "@teyik0/furin/link";
 
 import { AiFilled } from "../../../../components/chat";
-import { formatRate } from "../../../../lib/format";
+import { formatList, formatRate } from "../../../../lib/format";
+import type { PackContents } from "./pack-draft";
 
 type Rate = ProductModel.taxRate | null;
 
@@ -33,7 +34,7 @@ export function VatCard({
   value,
   vatExempt,
 }: {
-  contents?: ProductModel.taxRate[];
+  contents?: PackContents;
   filled: boolean;
   onChange: (rate: Rate) => void;
   value: Rate;
@@ -43,7 +44,7 @@ export function VatCard({
     ...TAX_RATES.toReversed(),
     ...(contents ? [null] : []),
   ]);
-  const highest = Math.max(...(contents ?? []));
+  const highest = Math.max(...(contents?.rates ?? []));
   return (
     <Card>
       <CardContent className="grid gap-3">
@@ -69,6 +70,20 @@ export function VatCard({
             This pack holds an item at {formatRate(highest)}. One rate for the
             whole pack must be the highest of its items, unless that item is a
             mere accessory: otherwise, pick By content.
+          </p>
+        ) : null}
+        {value === null && contents?.unpriced.length ? (
+          <p className="text-warning text-sm" role="status">
+            Not sold alone everywhere this pack is:{" "}
+            {formatList(contents.unpriced)}. Without a price to compare, an item
+            takes an average share of the pack. Give it a price alone, or check
+            that share with your accountant.
+          </p>
+        ) : null}
+        {value === null && contents?.stocks.length ? (
+          <p className="text-muted-foreground text-xs">
+            Counts for nothing in the split, unless it costs more to choose:{" "}
+            {formatList(contents.stocks)}.
           </p>
         ) : null}
         {vatExempt ? (
