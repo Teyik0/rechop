@@ -618,7 +618,7 @@ export const orderTable = pgTable(
     storeId: uuid().notNull(),
     number: integer().notNull(),
     status: orderStatus().default("PENDING").notNull(),
-    customerId: uuid().notNull(),
+    customerId: uuid(),
     buyerName: text().notNull(),
     buyerEmail: text().notNull(),
     locale: text().$type<languageCode>().notNull(),
@@ -651,6 +651,8 @@ export const orderTable = pgTable(
     sellerId: uuid(),
     placedBy: text(),
     maxDays: integer(),
+    withdrawalUrl: text(),
+    guestId: uuid(),
   },
   (table) => [
     foreignKey({
@@ -660,6 +662,10 @@ export const orderTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
+    check(
+      "Order_customer_check",
+      sql`${table.customerId} is not null or (${table.guestId} is not null and ${table.status} in ('PENDING', 'CANCELLED'))`,
+    ),
     foreignKey({
       columns: [table.storeId, table.organizationId],
       foreignColumns: [storeTable.id, storeTable.organizationId],
@@ -719,6 +725,9 @@ export const orderTable = pgTable(
     uniqueIndex("Order_storeId_customerId_pending_key")
       .on(table.storeId, table.customerId)
       .where(sql`${table.status} = 'PENDING'`),
+    uniqueIndex("Order_guestId_key")
+      .on(table.guestId)
+      .where(sql`${table.status} <> 'CANCELLED'`),
     index("Order_discountCodeId_idx").on(table.discountCodeId),
     uniqueIndex("Order_id_organizationId_key").on(
       table.id,
@@ -3350,10 +3359,19 @@ export const customerTable = pgTable(
     id: uuid().primaryKey(),
     organizationId: tenant(),
     userId: text(),
+    email: text(),
     createdAt: createdAt(),
   },
   (table) => [
     organizationReference(table, "Customer"),
+    check(
+      "Customer_guest_check",
+      sql`${table.userId} is null or ${table.email} is null`,
+    ),
+    uniqueIndex("Customer_email_organizationId_key").on(
+      table.email,
+      table.organizationId,
+    ),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [userTable.id],

@@ -12,6 +12,7 @@ import {
 import { textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Checkout } from "./components/checkout";
+import { GuestCheckout } from "./components/guest-checkout";
 
 export const route = defineRoute("/checkout/")
   .config({ mode: "ssr" })
@@ -24,21 +25,28 @@ export const route = defineRoute("/checkout/")
       throw error;
     }
     const visitor = visitorHeaders(headers);
+    const country = chosenCountry(store, cookie[COUNTRY_COOKIE]?.value);
     const shop = api.stores({ storeId: store.id });
     const asShopper = { ...visitor, ...shopHeaders(site) };
     const [cart, session, legal] = await Promise.all([
       shop.cart.get({
         headers: asShopper,
-        query: {
-          country: chosenCountry(store, cookie[COUNTRY_COOKIE]?.value),
-          locale,
-        },
+        query: { country, locale },
       }),
       authClient.getSession({ fetchOptions: { headers: visitor } }),
       shop.legal.get({ query: { locale } }),
     ]);
+    if (legal.error) {
+      throw legal.error;
+    }
+    const shown = {
+      countries: countriesOf(store),
+      country,
+      storeId: store.id,
+      termsId: legal.data.terms?.id,
+    };
     if (cart.error?.status === 401) {
-      throw redirect(`/${locale}/sign-in?returnTo=/checkout`);
+      return { ...shown, account: null };
     }
     if (cart.error) {
       throw cart.error;
@@ -46,14 +54,11 @@ export const route = defineRoute("/checkout/")
     if (session.error) {
       throw new Error(session.error.message);
     }
-    if (legal.error) {
-      throw legal.error;
-    }
     if (cart.data.blockedBy) {
       throw redirect(`/${locale}/cart`);
     }
     const last = await shop.orders.get({
-      query: { delivery: "HOME", take: 1 },
+      query: { delivery: "HOME", guest: false, take: 1 },
       headers: asShopper,
     });
     if (last.error) {
@@ -63,12 +68,12 @@ export const route = defineRoute("/checkout/")
     }
     const shipped = last.data?.[0]?.delivery;
     return {
-      cart: cart.data,
-      countries: countriesOf(store),
-      name: session.data?.user.name,
-      saved: shipped?.method === "HOME" ? shipped.address : null,
-      storeId: store.id,
-      termsId: legal.data.terms?.id,
+      ...shown,
+      account: {
+        cart: cart.data,
+        name: session.data?.user.name,
+        saved: shipped?.method === "HOME" ? shipped.address : null,
+      },
     };
   })
   .head(() => ({
@@ -78,35 +83,49 @@ export const route = defineRoute("/checkout/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ cart, countries, locale, name, saved, storeId, termsId }) =>
-    termsId ? (
+  .page(({ account, countries, country, locale, storeId, termsId }) => {
+    if (!termsId) {
+      return <NotReady />;
+    }
+    return account ? (
       <Checkout
         countries={countries}
-        initial={cart}
+        initial={account.cart}
         locale={locale}
-        name={name}
-        saved={saved}
+        name={account.name}
+        saved={account.saved}
+        signedIn
         storeId={storeId}
         termsId={termsId}
       />
     ) : (
-      <section
-        aria-labelledby="titre"
-        className="px-gutter grid gap-6 pt-30 md:pt-36"
-        data-header="ink"
-      >
-        <h1
-          className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em]"
-          id="titre"
-        >
-          {m.checkout_title()}
-        </h1>
-        <p role="alert">{m.cart_error_store_not_ready()}</p>
-        <p>
-          <Link className={textLink} to="/cart">
-            {m.checkout_edit_cart()}
-          </Link>
-        </p>
-      </section>
-    ),
-  );
+      <GuestCheckout
+        countries={countries}
+        locale={locale}
+        remembered={country}
+        storeId={storeId}
+        termsId={termsId}
+      />
+    );
+  });
+
+const NotReady = () => (
+  <section
+    aria-labelledby="titre"
+    className="px-gutter grid gap-6 pt-30 md:pt-36"
+    data-header="ink"
+  >
+    <h1
+      className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em]"
+      id="titre"
+    >
+      {m.checkout_title()}
+    </h1>
+    <p role="alert">{m.cart_error_store_not_ready()}</p>
+    <p>
+      <Link className={textLink} to="/cart">
+        {m.checkout_edit_cart()}
+      </Link>
+    </p>
+  </section>
+);

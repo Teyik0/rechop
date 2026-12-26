@@ -9,13 +9,21 @@ import { Link } from "@teyik0/furin/link";
 import { Activity, useRef, useState, useTransition } from "react";
 
 import { api } from "../../../lib/api";
-import { cartError, codeOf, countOf } from "../../../lib/cart";
+import {
+  cartError,
+  codeOf,
+  countOf,
+  guestCart,
+  itemKey,
+  saveGuestOrder,
+} from "../../../lib/cart";
 import { formatPrice } from "../../../lib/format";
 import { rememberCountry } from "../../../lib/shipping";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { blocker, Totals } from "../../cart/components/summary";
 import { AddressForm } from "./address-form";
+import type { Contact } from "./contact";
 import { PickupForm } from "./pickup-form";
 
 const NOT_CART = [
@@ -24,8 +32,18 @@ const NOT_CART = [
   "PAYMENTS_NOT_READY",
   "STORE_NOT_READY",
   "CHECKOUT_IN_PROGRESS",
+  "CHECKOUT_LIMIT_REACHED",
+  "ORDER_NOT_REPLACEABLE",
   "TERMS_CHANGED",
 ];
+
+const newTerms = (body: unknown) =>
+  typeof body === "object" &&
+  body !== null &&
+  "termsId" in body &&
+  typeof body.termsId === "string"
+    ? body.termsId
+    : undefined;
 
 export function Checkout({
   countries,
@@ -33,6 +51,7 @@ export function Checkout({
   locale,
   name,
   saved,
+  signedIn,
   storeId,
   termsId: shownTermsId,
 }: {
@@ -41,6 +60,7 @@ export function Checkout({
   locale: languageCode;
   name?: string;
   saved: deliveryAddress | null;
+  signedIn: boolean;
   storeId: string;
   termsId: string;
 }) {
@@ -53,6 +73,9 @@ export function Checkout({
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
   const [leaving, setLeaving] = useState(false);
   const [pending, start] = useTransition();
+  const [contact, setContact] = useState(
+    signedIn ? undefined : { email: "", name: "" },
+  );
   const latest = useRef(0);
   const priced = useRef({ collecting, place, shipped });
   const blocked = pending ? null : blocker(cart);
@@ -66,9 +89,12 @@ export function Checkout({
     const read = latest.current;
     setFailure(undefined);
     start(async () => {
-      const { data, error: failed } = await api
-        .stores({ storeId })
-        .cart.get({ query: { ...to, locale } });
+      const shop = api.stores({ storeId });
+      const query = { ...to, locale };
+      const guest = signedIn ? undefined : await guestCart();
+      const { data, error: failed } = guest
+        ? await shop.cart.quote.post(guest, { query })
+        : await shop.cart.get({ query });
       if (read !== latest.current) {
         return;
       }
@@ -76,7 +102,7 @@ export function Checkout({
         setShipped(priced.current.shipped);
         setPlace(priced.current.place);
         setCollecting(priced.current.collecting);
-        setError(cartError());
+        setError(cartError(codeOf(failed.value)));
         return;
       }
       setCart(data);
@@ -108,15 +134,48 @@ export function Checkout({
     price({ delivery: "PICKUP", locationId });
   };
 
+  const refuse = (body: unknown, delivery: checkoutBody["delivery"]) => {
+    const code = codeOf(body);
+    if (code === "PICKUP_NOT_OFFERED" && delivery?.method === "PICKUP") {
+      collectAt(delivery.locationId);
+      return code;
+    }
+    const inForce = newTerms(body);
+    if (inForce) {
+      setTermsId(inForce);
+    }
+    if (code === "ORDER_NOT_REPLACEABLE") {
+      saveGuestOrder(null);
+    }
+    if (code !== "ADDRESS_UNCONFIRMED") {
+      setFailure({
+        error: cartError(code),
+        fix: code !== undefined && !NOT_CART.includes(code),
+      });
+    }
+    return code;
+  };
+
   const order = async (
     sent: Pick<checkoutBody, "addressConfirmed" | "delivery">,
+    typed: Contact,
   ) => {
     setFailure(undefined);
+    const guest = signedIn ? undefined : await guestCart();
+    if (!(signedIn || guest?.items.length)) {
+      setFailure({ error: cartError(guest && "CART_EMPTY"), fix: false });
+      return;
+    }
+    const site = `${window.location.origin}/${locale}`;
     const { data, error: refused } = await api
       .stores({ storeId })
       .checkout.post(
         {
           ...sent,
+          ...(guest && { guest: { ...typed, ...guest } }),
+          returnUrl: `${site}/checkout/success`,
+          cancelUrl: `${site}/cart`,
+          withdrawalUrl: `${site}/withdrawal`,
           termsId,
           expected: {
             total: cart.totalAmount,
@@ -129,21 +188,10 @@ export function Checkout({
         { query: { locale } },
       );
     if (refused) {
-      const code = codeOf(refused.value);
-      if (code === "PICKUP_NOT_OFFERED" && sent.delivery?.method === "PICKUP") {
-        collectAt(sent.delivery.locationId);
-        return code;
-      }
-      if (code === "TERMS_CHANGED" && "termsId" in refused.value) {
-        setTermsId(refused.value.termsId);
-      }
-      if (code !== "ADDRESS_UNCONFIRMED") {
-        setFailure({
-          error: cartError(code),
-          fix: code !== undefined && !NOT_CART.includes(code),
-        });
-      }
-      return code;
+      return refuse(refused.value, sent.delivery);
+    }
+    if (guest) {
+      saveGuestOrder(data.order.id);
     }
     if (!data.checkoutUrl) {
       setFailure({ error: cartError("STRIPE_UNAVAILABLE"), fix: false });
@@ -185,24 +233,29 @@ export function Checkout({
         {shipped ? (
           <Activity mode={collecting ? "hidden" : "visible"}>
             <AddressForm
+              contact={contact}
               countries={countries}
               country={shipped}
               leaving={leaving}
               maxDays={cart.shipping?.maxDays}
               name={name}
+              onContact={setContact}
               onCountry={shipTo}
               onOrder={order}
               pricing={pending || Boolean(blocked)}
               saved={saved}
+              signedIn={signedIn}
               termsId={termsId}
             />
           </Activity>
         ) : null}
         {collecting ? (
           <PickupForm
+            guest={contact}
             leaving={leaving}
-            onOrder={(locationId) =>
-              order({ delivery: { method: "PICKUP", locationId } })
+            onContact={setContact}
+            onOrder={(locationId, typed) =>
+              order({ delivery: { method: "PICKUP", locationId } }, typed)
             }
             onPick={collectAt}
             picked={place}
@@ -228,7 +281,7 @@ export function Checkout({
           {cart.lines.map((line) => (
             <li
               className="grid grid-cols-[minmax(0,1fr)_auto] gap-4"
-              key={line.giftOf ?? line.id ?? line.variantId}
+              key={line.giftOf ?? line.id ?? itemKey(line)}
             >
               <span>
                 {line.productName}

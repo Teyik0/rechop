@@ -61,6 +61,8 @@ const findOptions = {
     stripeCouponId: false as const,
     confirmedEmailAt: false as const,
     sellerId: false as const,
+    withdrawalUrl: false as const,
+    guestId: false as const,
   },
   extras: { shipping: shownShipping, notEmailed: confirmationMissing },
   with: {

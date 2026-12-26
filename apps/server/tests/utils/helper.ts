@@ -371,8 +371,15 @@ export const createMember = async (
   return { cookie, organizationId, user };
 };
 
-type CheckoutBody = Omit<OrderModel.checkoutBody, "termsId"> &
-  Partial<Pick<OrderModel.checkoutBody, "termsId">>;
+type Filled = "cancelUrl" | "returnUrl" | "termsId" | "withdrawalUrl";
+type CheckoutBody = Omit<OrderModel.checkoutBody, Filled> &
+  Partial<Pick<OrderModel.checkoutBody, Filled>>;
+
+export const pagesOf = (site: string) => ({
+  returnUrl: `${site}/checkout/success`,
+  cancelUrl: `${site}/cart`,
+  withdrawalUrl: `${site}/withdrawal`,
+});
 
 type PlacedOrder = CheckoutBody &
   CartModel.itemsBody & { discountCode?: string; locale?: languageCode };
@@ -408,6 +415,7 @@ export const shopperAt = async (
     ) =>
       await asked.post(
         {
+          ...pagesOf(`${shopOrigin}/${options.query.locale}`),
           ...body,
           termsId: termsId ?? (await termsIdOf(storeId, options.query.locale)),
         },
@@ -1497,6 +1505,7 @@ export const stockOf = async (testDb: TestDatabase, variantId: string) => {
 };
 
 export const shopOrigin = "http://localhost:4172";
+export const shopPages = pagesOf(`${shopOrigin}/${LOCALE}`);
 
 const shippingAddress = {
   name: "Test User",
@@ -1640,6 +1649,15 @@ const insertParcel = async (
   return fulfillmentId;
 };
 
+export const sheetOf = ({
+  customerId,
+}: Pick<typeof orderTable.$inferSelect, "customerId">) => {
+  if (!customerId) {
+    throw new Error("The order has no customer sheet");
+  }
+  return customerId;
+};
+
 /** Inserts an order of one variant, without Stripe. */
 export const createTestOrder = async (
   testDb: TestDatabase,
@@ -1712,7 +1730,7 @@ export const createTestOrder = async (
       await holdStock(tx, variant.inventoryId, 1);
       await refreshListing(tx, [variant.productId]);
     }
-    return { ...order, fulfillmentId };
+    return { ...order, customerId: sheetOf(order), fulfillmentId };
   });
 };
 
@@ -1883,7 +1901,7 @@ export const createMerchantOrder = async (
     });
     await holdStock(tx, variant.inventoryId, 1);
     await refreshListing(tx, [variant.productId]);
-    return { ...order, fulfillmentId };
+    return { ...order, customerId: sheetOf(order), fulfillmentId };
   });
 };
 
@@ -2172,7 +2190,7 @@ type Lockable =
 const lockRow = (table: Lockable, id: string) => (tx: TestTx) =>
   tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("update");
 
-const bothWaiting =
+export const bothWaiting =
   ({ db }: TestDatabase) =>
   async (tx: TestTx) => {
     const [session] = await tx.execute<{ pid: number }>(

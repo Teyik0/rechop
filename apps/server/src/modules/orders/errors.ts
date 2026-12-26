@@ -137,9 +137,57 @@ export class CheckoutInProgress extends HTTPError.id(
   "CHECKOUT_IN_PROGRESS",
   "Conflict",
 ) {
-  static readonly constraints = ["23505:Order_storeId_customerId_pending_key"];
+  static readonly constraints = [
+    "23505:Order_storeId_customerId_pending_key",
+    "23505:Order_guestId_key",
+  ];
   override readonly detail =
     "Another checkout of this customer in this store is open or being paid: pay it, or start again once it closes";
+}
+
+export class BuyerRequired extends HTTPError.id(
+  "BUYER_REQUIRED",
+  "Unauthorized",
+) {
+  override readonly detail =
+    "Say who buys: send guest with an email, a name and the items, or sign in on a storefront of this store to order the cart of the account";
+}
+
+export class ReturnUrlNotAllowed extends HTTPError.id(
+  "RETURN_URL_NOT_ALLOWED",
+  "Unprocessable Content",
+) {
+  readonly field: string;
+  readonly host: string | null;
+
+  constructor(field: string, address: string) {
+    const host = URL.parse(address)?.host || null;
+    super(
+      `${field} must be a page of this store: on a domain Rechop serves for it, or on a site the merchant proved for this store (Settings > Stores), over https, and the same site as the page that calls. http://localhost works while you build the site. ${host ? `Refused: ${host}.` : "This is not a full address."}`,
+    );
+    this.field = field;
+    this.host = host;
+  }
+
+  override extension() {
+    return { field: this.field, host: this.host };
+  }
+}
+
+export class CheckoutLimitReached extends HTTPError.id(
+  "CHECKOUT_LIMIT_REACHED",
+  "Too Many Requests",
+) {
+  override readonly detail =
+    "Too many orders were started from this network in the last hour: nothing was ordered. Try again later.";
+}
+
+export class OrderNotReplaceable extends HTTPError.id(
+  "ORDER_NOT_REPLACEABLE",
+  "Conflict",
+) {
+  override readonly detail =
+    "The order sent in replaces, or the one that replaced it since, is paid or belongs to an account: nothing was ordered nor cancelled. Forget its id, and ask the customer before ordering again.";
 }
 
 export class BuyerGone extends HTTPError.id("BUYER_GONE", "Conflict") {

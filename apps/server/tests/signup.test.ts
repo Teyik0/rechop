@@ -38,6 +38,7 @@ import {
   randomLowerString,
   runBlocked,
   shopOrigin,
+  shopPages,
   termsIdOf,
   translated,
   waitFor,
@@ -458,7 +459,7 @@ describe.concurrent("merchant signup", () => {
           { query },
         );
         const paid = await checkout.post(
-          { delivery, termsId: await termsIdOf(storeId) },
+          { ...shopPages, delivery, termsId: await termsIdOf(storeId) },
           { query },
         );
         return [added.error, paid.error];

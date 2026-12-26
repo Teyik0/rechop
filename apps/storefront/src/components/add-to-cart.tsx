@@ -10,7 +10,7 @@ import {
   CART_CHANGE,
   cartError,
   codeOf,
-  guestItems,
+  guestCart,
   itemKey,
   itemOf,
   saveGuestItems,
@@ -86,17 +86,18 @@ async function addAsGuest(
   locale: languageCode,
   storeId: string,
 ): Promise<Refusal> {
-  const guest = await guestItems();
-  if (!guest) {
+  const kept = await guestCart();
+  if (!kept) {
     return { error: cartError() };
   }
+  const { items: guest, replaces } = kept;
   const held = heldOf(guest, item);
   const items = withQuantity(guest, item, held + item.quantity);
   const { cart } = api.stores({ storeId });
   const [{ data, error }, before] = await Promise.all([
-    cart.quote.post({ items }, { query: { locale } }),
+    cart.quote.post({ items, replaces }, { query: { locale } }),
     guest.length
-      ? cart.quote.post({ items: guest }, { query: { locale } })
+      ? cart.quote.post({ items: guest, replaces }, { query: { locale } })
       : undefined,
   ]);
   if (error || before?.error) {

@@ -13,7 +13,6 @@ import WithdrawalReceived, {
 } from "@rechop/emails/src/withdrawal-received";
 import { sender } from "@rechop/server/lib/brand";
 import { deployment, env } from "@rechop/server/lib/env";
-import { originOf } from "@rechop/server/lib/hosts/origins";
 import { log } from "evlog";
 import type { ComponentProps, ReactNode } from "react";
 import { Resend } from "resend";
@@ -27,7 +26,6 @@ import { contractFiles } from "./attachments";
 const resend = new Resend(env.RESEND_API_KEY);
 
 export interface Sender {
-  host: string | null;
   name: string;
   replyTo: string | null;
 }
@@ -87,12 +85,6 @@ const placeOf = ({ address, name }: OrderModel.orderPickup) => ({
   name,
 });
 
-const withdrawalUrl = (
-  { locale, number }: Pick<OrderModel.orderResult, "locale" | "number">,
-  host: string | null,
-) =>
-  host && new URL(`/${locale}/withdrawal?order=${number}`, originOf(host)).href;
-
 export async function sendConfirmed(
   order: OrderModel.orderResult,
   from: Sender,
@@ -128,7 +120,7 @@ export async function sendConfirmed(
           }
           seller={contract.seller ?? null}
           shippingAddress={delivery.method === "HOME" ? delivery.address : null}
-          withdrawalUrl={withdrawalUrl(order, from.host)}
+          withdrawal={contract.withdrawal}
           withTerms={contract.terms !== undefined}
         />
       ),

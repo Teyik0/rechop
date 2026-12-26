@@ -1,13 +1,12 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, eq, getTableColumns, isNull, min, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { log } from "evlog";
 
 import {
   fulfillmentTable,
   orderTable,
-  storeDomainTable,
   storeTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
@@ -23,6 +22,7 @@ import {
   sendShipped,
   sendWithdrawn,
 } from "./order-emails";
+import { withdrawalOf } from "./pages";
 import { find, now } from "./queries";
 import {
   confirmationDue,
@@ -37,12 +37,9 @@ async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
     .select({
       name: storeTable.name,
       replyTo: storeTable.contactEmail,
-      host: min(storeDomainTable.host),
     })
     .from(storeTable)
-    .leftJoin(storeDomainTable, eq(storeDomainTable.storeId, storeTable.id))
-    .where(eq(storeTable.id, storeId))
-    .groupBy(storeTable.id);
+    .where(eq(storeTable.id, storeId));
   return (
     store && {
       ...store,
@@ -97,7 +94,10 @@ export async function notifyConfirmed(
       }),
       SNAPSHOT,
     );
-    if (!(await sendConfirmed(due.order, due.sender, contract))) {
+    const withdrawal = await withdrawalOf(organizationId, due.order);
+    if (
+      !(await sendConfirmed(due.order, due.sender, { ...contract, withdrawal }))
+    ) {
       return false;
     }
     await withTenant(organizationId, (tx) =>

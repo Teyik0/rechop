@@ -76,17 +76,16 @@ export const SHIPPING_LABEL: { [code in languageCode]?: string } = {
 };
 
 interface Notice {
-  privacy: string;
+  links: { privacy: string; terms: string } | null;
   promised: { maxDays?: number; readyHours?: number };
   seller: string;
-  terms: string;
 }
 
 export const LEGAL_NOTICE = {
-  en: ({ privacy, promised, seller, terms }: Notice) =>
-    `Sold by ${seller}. ${promised.maxDays ? `Delivered within ${promised.maxDays} ${promised.maxDays === 1 ? "day" : "days"} at most.` : `Ready to collect within ${promised.readyHours} h.`} By paying, you accept the [terms of sale](${terms}). See also the [privacy policy](${privacy}).`,
-  fr: ({ privacy, promised, seller, terms }: Notice) =>
-    `Vendu par ${seller}. ${promised.maxDays ? `Livraison sous ${promised.maxDays} ${promised.maxDays === 1 ? "jour" : "jours"} au plus.` : `Commande prête à retirer sous ${promised.readyHours} h.`} En payant, vous acceptez les [conditions générales de vente](${terms}). Voir aussi la [politique de confidentialité](${privacy}).`,
+  en: ({ links, promised, seller }: Notice) =>
+    `Sold by ${seller}. ${promised.maxDays ? `Delivered within ${promised.maxDays} ${promised.maxDays === 1 ? "day" : "days"} at most.` : `Ready to collect within ${promised.readyHours} h.`} ${links ? `By paying, you accept the [terms of sale](${links.terms}). See also the [privacy policy](${links.privacy}).` : "By paying, you accept the terms of sale."}`,
+  fr: ({ links, promised, seller }: Notice) =>
+    `Vendu par ${seller}. ${promised.maxDays ? `Livraison sous ${promised.maxDays} ${promised.maxDays === 1 ? "jour" : "jours"} au plus.` : `Commande prête à retirer sous ${promised.readyHours} h.`} ${links ? `En payant, vous acceptez les [conditions générales de vente](${links.terms}). Voir aussi la [politique de confidentialité](${links.privacy}).` : "En payant, vous acceptez les conditions générales de vente."}`,
 };
 
 export const STOCK_CHANGES = {

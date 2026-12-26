@@ -167,6 +167,14 @@ or {
     $call <: not within JsFunctionDeclaration(id = `nextOrderNumber`),
     register_diagnostic(span=$call, message="StoreOrderCounter hands out each store's order numbers: only nextOrderNumber writes it")
   },
+  `$db.$write(customerTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `openCustomer`),
+      JsFunctionDeclaration(id = `openGuest`)
+    },
+    register_diagnostic(span=$call, message="A shopper has one sheet per merchant, an account's or a guest's: only openCustomer and openGuest open one, and the triggers user_adopt and Customer_forget change it")
+  },
   `$db.$write(paymentAccountTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {

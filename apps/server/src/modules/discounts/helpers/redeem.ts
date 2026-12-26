@@ -46,7 +46,8 @@ export interface Offers {
 
 interface OfferQuery {
   code?: string;
-  customerId?: string;
+  customerId?: string | null;
+  guest?: boolean;
   locale: languageCode;
   releasing?: SQL;
   store: StorePricing;
@@ -160,7 +161,10 @@ function usedByCustomer(
   )}`;
 }
 
-async function lockOffers(tx: Tx, { code, releasing, customerId }: OfferQuery) {
+async function lockOffers(
+  tx: Tx,
+  { code, releasing, customerId, guest }: OfferQuery,
+) {
   const locked = await tx
     .select({ id: discountTable.id })
     .from(discountTable)
@@ -206,7 +210,7 @@ async function lockOffers(tx: Tx, { code, releasing, customerId }: OfferQuery) {
       .orderBy(asc(discountCodeTable.id))
       .for("update");
   }
-  if (customerId) {
+  if (customerId && !guest) {
     await tx
       .select({ id: customerTable.id })
       .from(customerTable)
@@ -215,6 +219,21 @@ async function lockOffers(tx: Tx, { code, releasing, customerId }: OfferQuery) {
   }
   return locked.map(({ id }) => id);
 }
+
+export const isLiveCode = async (tx: Tx, code: string) =>
+  (await tx.$count(
+    discountCodeTable,
+    and(
+      eq(discountCodeTable.code, code),
+      inArray(
+        discountCodeTable.discountId,
+        tx
+          .select({ id: discountTable.id })
+          .from(discountTable)
+          .where(liveAt(sql`clock_timestamp()`)),
+      ),
+    ),
+  )) > 0;
 
 async function readCode(
   tx: Tx,
@@ -352,6 +371,7 @@ export async function readOffers(
         liveAt(sql`clock_timestamp()`),
         offeredIn(tx, query.store),
         not(untargeted),
+        query.guest ? eq(discountTable.oncePerCustomer, false) : undefined,
         locked ? inArray(discountTable.id, locked) : undefined,
       ),
     )

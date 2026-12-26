@@ -10,6 +10,7 @@ import { SHOP_TIME_ZONE } from "../model";
 export interface Contract {
   seller: publicSeller | undefined;
   terms: publicText | undefined;
+  withdrawal: { href: string; signedIn: boolean } | null;
 }
 
 const FILES = {
@@ -20,6 +21,7 @@ const FILES = {
     version: (version: number, date: string) =>
       `Version ${version} du ${date}, acceptée`,
     order: (number: number) => `pour la commande #${number}`,
+    online: "Renoncer au contrat en ligne :",
   },
   en: {
     terms: "terms-of-sale.pdf",
@@ -28,17 +30,24 @@ const FILES = {
     version: (version: number, date: string) =>
       `Version ${version} of ${date}, accepted`,
     order: (number: number) => `for order #${number}`,
+    online: "Withdraw from the contract online:",
   },
 };
 
 export async function contractFiles(
   { createdAt, number }: OrderModel.orderResult,
   language: Language,
-  { seller, terms }: Contract,
+  { seller, terms, withdrawal }: Contract,
 ) {
   const texts = FILES[language];
   const placed = texts.order(number);
-  const dated = { createdAt, language };
+  const dated = {
+    createdAt,
+    language,
+    link: withdrawal
+      ? { label: texts.online, url: withdrawal.href }
+      : undefined,
+  };
   const form =
     seller &&
     (await renderPdf({

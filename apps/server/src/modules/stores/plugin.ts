@@ -16,6 +16,13 @@ import {
 import { liveShop } from "./helpers/queries";
 import { storeParams } from "./model";
 
+export async function originRefusal(request: Request, storeId: string) {
+  const origin =
+    delegatedUsers.get(request)?.origin ?? (await requestOrigin(request));
+  const shop = await storeOfOrigin(origin);
+  return shop?.id === storeId ? undefined : new ShopOriginRequired();
+}
+
 export const storePlugin = new Elysia({
   normalize: false,
   name: "store",
@@ -55,12 +62,7 @@ export const storePlugin = new Elysia({
   shopper: {
     params: storeParams,
     async derive({ params, request }) {
-      const origin =
-        delegatedUsers.get(request)?.origin ?? (await requestOrigin(request));
-      const shop = await storeOfOrigin(origin);
-      return shop?.id === params.storeId
-        ? { origin }
-        : new ShopOriginRequired();
+      return (await originRefusal(request, params.storeId)) ?? {};
     },
   },
 });

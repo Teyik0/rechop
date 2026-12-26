@@ -30,6 +30,7 @@ import {
   readStockAt,
   refusal,
 } from "../../orders/helpers/cart";
+import type { Holder } from "../../orders/helpers/holds";
 import { heldBy, replaceable } from "../../orders/helpers/holds";
 import type * as OrderModel from "../../orders/model";
 import type { StorePricing } from "../../price-lists/model";
@@ -262,13 +263,13 @@ export async function readPricedCart(
   const code = await readCode(tx, cart);
   return await priceItems(tx, await readItems(tx, cart), locale, pricing, {
     code,
-    cart,
+    holder: cart,
   });
 }
 
 interface Applied {
-  cart: CartKey;
   code?: string;
+  holder: Holder;
 }
 
 async function readCartOffers(
@@ -281,9 +282,10 @@ async function readCartOffers(
   const query = {
     locale,
     store,
-    customerId: applied?.cart.customerId,
+    customerId: applied?.holder.customerId,
+    guest: applied?.holder.customerId === null,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
-    releasing: applied && replaceable(applied.cart),
+    releasing: applied && replaceable(applied.holder),
   };
   const offers = await readOffers(tx, { ...query, code: applied?.code });
   if (!(offers instanceof Error)) {
@@ -305,7 +307,7 @@ async function readDelivery(
 ) {
   const held =
     applied && items.length
-      ? await heldBy(tx, applied.cart, pricing.stockPoolId)
+      ? await heldBy(tx, applied.holder, pricing.stockPoolId)
       : [];
   const read = await readOffered(tx, items, offers, locale, pricing, held);
   const places = await readPickups(tx, pricing.id);

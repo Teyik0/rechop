@@ -16,6 +16,7 @@ import {
   discountAmountDrift,
   discountUsedDrift,
   fulfillmentDrift,
+  guestSheetDrift,
   levelDrift,
   listingDrift,
   orderDiscountDrift,
@@ -92,6 +93,7 @@ afterAll(async () => {
       cartKey: await cartKeyDrift(testDb),
       orderDiscount: await orderDiscountDrift(testDb),
       orderNumber: await orderNumberDrift(testDb),
+      guestSheet: await guestSheetDrift(testDb),
       storeStock: await storeStockDrift(testDb),
     }).toEqual({
       listing: [],
@@ -108,6 +110,7 @@ afterAll(async () => {
       cartKey: [],
       orderDiscount: [],
       orderNumber: [],
+      guestSheet: [],
       storeStock: [],
     });
   } finally {

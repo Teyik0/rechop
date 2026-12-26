@@ -1,6 +1,8 @@
 import { addressValidation } from "@rechop/server/lib/address-validation";
 import type { Tx } from "@rechop/server/lib/db";
+import { overLimit } from "@rechop/server/lib/rate-limit";
 
+import type { CustomerAt } from "../../customers/helpers/sheet";
 import { lastShippedTo } from "../../customers/helpers/sheet";
 import { pickupAt, pickupRefusal } from "../../locations/helpers/pickup";
 import { lockSelling } from "../../locations/helpers/queries";
@@ -10,9 +12,8 @@ import { countryRefusal, shippedPricing } from "../../stores/helpers/shipping";
 import { AddressNotFound, AddressUnconfirmed } from "../errors";
 import type * as OrderModel from "../model";
 import type { ShippedPricing } from "./cart";
-import type { Holder } from "./holds";
 
-async function lastAddress(tx: Tx, held: Holder) {
+async function lastAddress(tx: Tx, held: CustomerAt) {
   const [order] = await lastShippedTo(tx, held);
   const address = order?.shippingAddress;
   const country = COUNTRIES.find((code) => code === address?.country);
@@ -21,7 +22,7 @@ async function lastAddress(tx: Tx, held: Holder) {
 
 export async function lastDelivery(
   tx: Tx,
-  held: Holder,
+  held: CustomerAt,
 ): Promise<OrderModel.deliveryChoice | undefined> {
   const address = await lastAddress(tx, held);
   return address ? { method: "HOME", address } : undefined;
@@ -40,7 +41,7 @@ export async function addressRefusal(
   to: OrderModel.deliveryChoice,
   confirmed = false,
 ) {
-  if (to.method === "PICKUP") {
+  if (to.method === "PICKUP" || (await overLimit("address-check:platform"))) {
     return;
   }
   const verdict = await addressValidation.check(to.address);

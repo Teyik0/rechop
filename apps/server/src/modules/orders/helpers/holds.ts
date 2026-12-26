@@ -18,16 +18,51 @@ import { payeeColumns } from "./payee";
 import { now } from "./queries";
 
 export interface Holder {
-  customerId: string;
+  customerId: string | null;
+  guestId?: string;
   storeId: string;
 }
 
-export const replaceable = ({ customerId, storeId }: Holder) =>
-  sql`${and(
-    eq(orderTable.customerId, customerId),
+const placedBy = ({ customerId, guestId, storeId }: Holder) => {
+  const byGuest = guestId ? eq(orderTable.guestId, guestId) : sql`false`;
+  return and(
     eq(orderTable.storeId, storeId),
-    eq(orderTable.status, "PENDING"),
-  )}`;
+    customerId ? eq(orderTable.customerId, customerId) : byGuest,
+  );
+};
+
+export const replaceable = (holder: Holder) =>
+  sql`${and(placedBy(holder), eq(orderTable.status, "PENDING"))}`;
+
+export async function guestOf(
+  tx: Tx,
+  { replaces, storeId }: { replaces?: string; storeId: string },
+) {
+  const [named] = replaces
+    ? await tx
+        .select({
+          customerId: orderTable.customerId,
+          guestId: orderTable.guestId,
+        })
+        .from(orderTable)
+        .where(
+          and(eq(orderTable.id, replaces), eq(orderTable.storeId, storeId)),
+        )
+    : [];
+  const guestId = named?.guestId ?? undefined;
+  const [paid] = guestId
+    ? await tx
+        .select({ id: orderTable.id })
+        .from(orderTable)
+        .where(
+          and(
+            placedBy({ customerId: null, guestId, storeId }),
+            inArray(orderTable.status, ["PAID", "REFUNDED"]),
+          ),
+        )
+    : [];
+  return { guestId, spent: Boolean(named?.customerId ?? paid) };
+}
 
 export interface CheckoutStart {
   lastNumber: number;
@@ -47,12 +82,11 @@ export async function checkoutStart(
 }
 
 export const overlapping = (
-  { customerId, storeId }: Holder,
+  holder: Holder,
   { lastNumber, standing }: CheckoutStart,
 ) =>
   sql`${and(
-    eq(orderTable.customerId, customerId),
-    eq(orderTable.storeId, storeId),
+    placedBy(holder),
     ne(orderTable.status, "CANCELLED"),
     or(
       gt(orderTable.number, lastNumber),
@@ -64,6 +98,7 @@ export const heldOrders = (tx: Tx, where: SQL) =>
   tx
     .select({
       id: orderTable.id,
+      number: orderTable.number,
       sessionId: orderTable.stripeSessionId,
       status: orderTable.status,
       delivery: orderTable.delivery,
@@ -83,7 +118,7 @@ export async function unlessOverlapped<T>(
   locking: () => Promise<T>,
 ) {
   const result = await locking();
-  if (!(await hasAccount(tx, holder.customerId))) {
+  if (holder.customerId && !(await hasAccount(tx, holder.customerId))) {
     return new BuyerGone();
   }
   const [newer] = await heldOrders(tx, overlapping(holder, start));
@@ -92,7 +127,7 @@ export async function unlessOverlapped<T>(
 
 export const heldBy = (
   tx: Pick<Tx, "select">,
-  { storeId, customerId }: Holder,
+  holder: Holder,
   stockPoolId: string,
 ) =>
   tx
@@ -111,7 +146,7 @@ export const heldBy = (
     )
     .where(
       and(
-        replaceable({ customerId, storeId }),
+        replaceable(holder),
         inArray(
           fulfillmentTable.locationId,
           tx

@@ -1,10 +1,38 @@
-import { overLimit } from "@rechop/server/lib/rate-limit";
+import { networkOf } from "@rechop/server/lib/network";
+import { countUse, giveBack } from "@rechop/server/lib/rate-limit";
 
 import { DiscountAttemptsExceeded } from "../errors";
 
-export async function limitAttempts(userId: string, ip?: string | null) {
-  const over =
-    (await overLimit("discount:user", userId)) ??
-    (ip ? await overLimit("discount:ip", ip) : undefined);
-  return over && new DiscountAttemptsExceeded();
+interface Guesser {
+  ip?: string | null;
+  userId?: string | null;
+}
+
+export async function countAttempt({ ip, userId }: Guesser) {
+  const guesser = userId ?? (ip ? networkOf(ip) : undefined);
+  const limits = [
+    ["discount:user", guesser],
+    ["discount:ip", ip],
+  ] as const;
+  const counted: Parameters<typeof giveBack>[] = [];
+  for (const [limit, id] of limits) {
+    if (id) {
+      // biome-ignore lint/performance/noAwaitInLoops: an attempt refused by the first limit does not count in the second
+      const { over, resetAt } = await countUse(limit, id);
+      if (over) {
+        return new DiscountAttemptsExceeded();
+      }
+      counted.push([limit, id, resetAt]);
+    }
+  }
+  return {
+    forgive: async () => {
+      await Promise.all(counted.map((use) => giveBack(...use)));
+    },
+  };
+}
+
+export async function limitAttempts(from: Guesser) {
+  const attempt = await countAttempt(from);
+  return attempt instanceof Error ? attempt : undefined;
 }

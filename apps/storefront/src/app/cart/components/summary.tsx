@@ -9,7 +9,13 @@ import { useActionState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
 import { api } from "../../../lib/api";
-import { CART_CHANGE, cartError, codeOf } from "../../../lib/cart";
+import {
+  CART_CHANGE,
+  cartError,
+  codeOf,
+  guestCart,
+  saveGuestCode,
+} from "../../../lib/cart";
 import { countryName, formatPrice } from "../../../lib/format";
 import { btn, field } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
@@ -46,20 +52,11 @@ export function CheckoutLink({
   cart,
   children,
   pending,
-  signedIn,
 }: {
   cart: Cart;
   children: ReactNode;
   pending: boolean;
-  signedIn: boolean;
 }) {
-  if (!signedIn) {
-    return (
-      <Link className={light} to="/sign-in?returnTo=/cart">
-        {children}
-      </Link>
-    );
-  }
   const blocked = Boolean(blocker(cart));
   return blocked || pending ? (
     <button
@@ -111,20 +108,15 @@ export function Summary({
         currency={cart.currency}
         promotions={cart.promotions.filter((promotion) => promotion !== next)}
       />
-      {signedIn ? (
-        <Discount
-          currency={cart.currency}
-          discount={cart.discount}
-          key={cart.discount?.code}
-          locale={locale}
-          outranked={codeOutranked(cart)}
-          storeId={storeId}
-        />
-      ) : (
-        <p className="text-pebble text-[13px]">
-          {m.cart_discount_signed_out()}
-        </p>
-      )}
+      <Discount
+        currency={cart.currency}
+        discount={cart.discount}
+        key={cart.discount?.code}
+        locale={locale}
+        outranked={codeOutranked(cart)}
+        signedIn={signedIn}
+        storeId={storeId}
+      />
       <Collected cart={cart} />
       {countries.length > (cart.shipping ? 1 : 0) ? (
         <div className="grid gap-1.5">
@@ -144,36 +136,40 @@ export function Summary({
         </div>
       ) : null}
       <Totals cart={cart} />
-      {signedIn ? (
-        <div className="grid gap-2.5">
-          {blocked ? (
-            <p className={alert} id="bloque" role="status">
-              {blocked}
-            </p>
-          ) : null}
-          <CheckoutLink cart={cart} pending={pending} signedIn>
-            <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
-            {m.cart_checkout()}
-          </CheckoutLink>
-          <p className="text-pebble text-[13px]">{m.cart_checkout_note()}</p>
-        </div>
-      ) : (
-        <div className="grid gap-2.5">
-          <CheckoutLink cart={cart} pending={pending} signedIn={false}>
-            {m.cart_sign_in_to_order()}
-          </CheckoutLink>
-          <Link
-            className={`${btn} border-soft/40 hover:border-soft border`}
-            to="/sign-up?returnTo=/cart"
-          >
-            {m.cart_create_account()}
-          </Link>
-          <p className="text-pebble text-[13px]">{m.cart_guest_note()}</p>
-        </div>
-      )}
+      <div className="grid gap-2.5">
+        {blocked ? (
+          <p className={alert} id="bloque" role="status">
+            {blocked}
+          </p>
+        ) : null}
+        <CheckoutLink cart={cart} pending={pending}>
+          <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
+          {m.cart_checkout()}
+        </CheckoutLink>
+        <p className="text-pebble text-[13px]">{m.cart_checkout_note()}</p>
+        {signedIn ? null : (
+          <p className="text-pebble text-[13px]">
+            <ParaglideMessage
+              markup={{
+                signIn: accountLink("/sign-in?returnTo=/cart"),
+                signUp: accountLink("/sign-up?returnTo=/cart"),
+              }}
+              message={m.cart_guest_note}
+            />
+          </p>
+        )}
+      </div>
     </aside>
   );
 }
+
+const accountLink =
+  (to: "/sign-in?returnTo=/cart" | "/sign-up?returnTo=/cart") =>
+  ({ children }: { children?: ReactNode }) => (
+    <Link className="text-soft underline underline-offset-3" to={to}>
+      {children}
+    </Link>
+  );
 
 function Collected({ cart }: { cart: Cart }) {
   const places = cart.pickupLocations.filter(({ available }) => available);
@@ -353,35 +349,68 @@ function hintOf(
     : null;
 }
 
+const keepAccountCode = async (
+  storeId: string,
+  locale: languageCode,
+  code: string | null = null,
+) => {
+  const { error } = await api
+    .stores({ storeId })
+    .cart.patch({ discountCode: code }, { query: { locale } });
+  return error ? cartError(codeOf(error.value)) : undefined;
+};
+
+const keepGuestCode = async (
+  storeId: string,
+  locale: languageCode,
+  code?: string,
+) => {
+  if (!code) {
+    return saveGuestCode(null) ? undefined : cartError();
+  }
+  const guest = await guestCart();
+  if (!guest) {
+    return cartError();
+  }
+  const { data, error } = await api
+    .stores({ storeId })
+    .cart.quote.post({ ...guest, discountCode: code }, { query: { locale } });
+  if (error) {
+    return cartError(codeOf(error.value));
+  }
+  const { discount } = data;
+  if (discount?.problem && discount.missing === null && !codeOutranked(data)) {
+    return cartError("DISCOUNT_NOT_APPLICABLE");
+  }
+  return saveGuestCode(code) ? undefined : cartError();
+};
+
 function Discount({
   currency,
   discount,
   locale,
   outranked,
+  signedIn,
   storeId,
 }: {
   currency: Cart["currency"];
   discount: Cart["discount"];
   locale: languageCode;
   outranked: boolean;
+  signedIn: boolean;
   storeId: string;
 }) {
   const [state, submit, pending] = useActionState<
     { draft?: string; error?: string },
     FormData
   >(async (_, form) => {
-    const draft = form.get("code");
-    const { error } = await api
-      .stores({ storeId })
-      .cart.patch(
-        { discountCode: typeof draft === "string" ? draft : null },
-        { query: { locale } },
-      );
+    const typed = form.get("code");
+    const draft = typeof typed === "string" ? typed : undefined;
+    const error = signedIn
+      ? await keepAccountCode(storeId, locale, draft)
+      : await keepGuestCode(storeId, locale, draft);
     if (error) {
-      return {
-        draft: typeof draft === "string" ? draft : undefined,
-        error: cartError(codeOf(error.value)),
-      };
+      return { draft, error };
     }
     window.dispatchEvent(new Event(CART_CHANGE));
     return {};

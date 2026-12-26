@@ -22,6 +22,7 @@ import {
   cartItemSelectionTable,
   cartItemTable,
   collectionProductTable,
+  customerTable,
   discountAmountTable,
   discountCodeTable,
   discountTable,
@@ -44,6 +45,7 @@ import {
   stockPoolTable,
   storeOrderCounterTable,
   storeTable,
+  userTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { FIRST_ORDER_NUMBER } from "../../src/modules/orders/constants";
@@ -686,6 +688,36 @@ export const orderNumberDrift = async ({ db }: Reader) => {
   return rows.map(({ storeId }) => storeId);
 };
 
+export const guestSheetDrift = async ({ db }: Reader) => {
+  const adopted = await db
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .innerJoin(
+      userTable,
+      eq(sql`lower(${userTable.email})`, sql`lower(${customerTable.email})`),
+    )
+    .where(eq(userTable.emailVerified, true));
+  const misplaced = await db
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .leftJoin(orderTable, eq(orderTable.customerId, customerTable.id))
+    .where(
+      and(
+        isNotNull(customerTable.email),
+        or(
+          isNull(orderTable.id),
+          isNull(orderTable.guestId),
+          isNull(orderTable.paidAt),
+          ne(
+            sql`lower(${orderTable.buyerEmail})`,
+            sql`lower(${customerTable.email})`,
+          ),
+        ),
+      ),
+    );
+  return [...adopted, ...misplaced].map(({ id }) => id);
+};
+
 export const cartKeyDrift = async ({ db }: Reader) => {
   const { cartItemId, slotId, optionId, variantId, quantity } =
     cartItemSelectionTable;
@@ -868,6 +900,7 @@ export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   bundleStock: await bundleStockDrift(reader),
   allocation: await allocationDrift(reader),
   orderNumber: await orderNumberDrift(reader),
+  guestSheet: await guestSheetDrift(reader),
   cartKey: await cartKeyDrift(reader),
   storeStock: await storeStockDrift(reader),
   stockPool: await stockPoolDrift(reader),

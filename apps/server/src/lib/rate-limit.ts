@@ -10,13 +10,15 @@ export const LIMITS = {
   "return:session": { max: 10, period: "1 minute" },
   "address:user": { max: 200, period: "1 hour" },
   "address:platform": { max: 5000, period: "24 hours" },
+  "address-check:platform": { max: 2000, period: "24 hours" },
+  "checkout:guest": { max: 20, period: "1 hour" },
   "chat:organization": { max: PLANS.FREE.messages, period: "24 hours" },
   "chat:platform": { max: 1000, period: "24 hours" },
   "withdrawal:ip": { max: 10, period: "1 hour" },
   "image-url:organization": { max: 1000, period: "1 hour" },
 } as const;
 
-export async function overLimit(
+export async function countUse(
   limit: keyof typeof LIMITS,
   id = "",
   uses = 1,
@@ -42,7 +44,36 @@ export async function overLimit(
       count: rateLimitTable.count,
       resetAt: rateLimitTable.resetAt,
     });
-  return window && window.count > max ? { max, ...window } : undefined;
+  if (!window) {
+    throw new Error(`The use of ${limit} was not counted`);
+  }
+  return { max, over: window.count > max, ...window };
+}
+
+export async function overLimit(...counted: Parameters<typeof countUse>) {
+  const { over, ...window } = await countUse(...counted);
+  return over ? window : undefined;
+}
+
+export async function giveBack(
+  limit: keyof typeof LIMITS,
+  id: string,
+  resetAt: Date,
+) {
+  const counted = and(
+    eq(rateLimitTable.key, `${limit}:${id}`),
+    eq(rateLimitTable.resetAt, resetAt),
+  );
+  const lowered = await db
+    .update(rateLimitTable)
+    .set({ count: sql`${rateLimitTable.count} - 1` })
+    .where(and(counted, gt(rateLimitTable.count, 1)))
+    .returning({ count: rateLimitTable.count });
+  if (!lowered.length) {
+    await db
+      .delete(rateLimitTable)
+      .where(and(counted, eq(rateLimitTable.count, 1)));
+  }
 }
 
 export async function usedOf(

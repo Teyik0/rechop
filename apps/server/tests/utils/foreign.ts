@@ -55,5 +55,11 @@ export const foreignProduct = async (
   expectSingle(data);
   const [variant] = data.variants;
   expectDefined(variant);
-  return { cookie, organizationId, product: data, variantId: variant.id };
+  return {
+    cookie,
+    organizationId,
+    product: data,
+    storeId: shop.id,
+    variantId: variant.id,
+  };
 };

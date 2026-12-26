@@ -7,7 +7,9 @@ import {
   CART_CHANGE,
   countOf,
   guestItems,
+  saveGuestCode,
   saveGuestItems,
+  saveGuestOrder,
   withGuestCart,
 } from "../lib/cart";
 import { m } from "../paraglide/messages";
@@ -65,6 +67,8 @@ export function CartLink({
         if (refused) {
           return data.lines;
         }
+        saveGuestCode(null);
+        saveGuestOrder(null);
         saveGuestItems([]);
         return merged.cart.lines;
       });

@@ -19,7 +19,6 @@
   "cart_continue_shopping": "Continue shopping",
   "cart_total": "Total",
   "cart_pay": "Checkout",
-  "cart_sign_in": "Sign in",
   "cart_empty_title": "Nothing in your cart, yet.",
   "cart_empty_description": "Spices, peppers and blends, packed in Paris.",
   "cart_empty_shop": "Explore the collection",
@@ -43,12 +42,9 @@
   "cart_blocked_discount_complete": "Add to your cart or remove the code to continue.",
   "cart_blocked": "This cart can’t be ordered as it is.",
   "cart_summary_title": "Summary",
-  "cart_discount_signed_out": "Promo codes apply once you’re signed in.",
   "cart_checkout": "Proceed to checkout",
   "cart_checkout_note": "Secure payment by Stripe. 14 days to change your mind.",
-  "cart_sign_in_to_order": "Sign in to order",
-  "cart_create_account": "Create an account",
-  "cart_guest_note": "Your items are kept on this device. When you sign in, they join your account’s cart.",
+  "cart_guest_note": "You are ordering without an account. {#signIn}Sign in{/signIn} or {#signUp}create an account{/signUp} to find your cart and your orders on all your devices.",
   "cart_subtotal": "Subtotal",
   "cart_discount": "Discount",
   "cart_shipping": "Shipping",
@@ -141,5 +137,7 @@
   "cart_error_country_not_shipped": "This shop does not ship to this country.",
   "cart_error_order_amount_too_small": "A card payment is at least 1.00. Add an item.",
   "cart_pickup_offered": "Or collect it for free: {places}. You choose at the next step.",
-  "cart_error_pickup_not_offered": "This place no longer offers pickup."
+  "cart_error_pickup_not_offered": "This place no longer offers pickup.",
+  "cart_error_checkout_limit_reached": "Too many orders were started from your network. Try again in an hour, or sign in.",
+  "cart_error_order_not_replaceable": "Your previous order is already paid: its confirmation is on its way by email. To place another one, pay again."
 }

@@ -16,7 +16,7 @@ import {
   storeTable,
 } from "../../../drizzle/schema";
 import { removeOrdered } from "../carts/helpers/ordered";
-import { customerOf } from "../customers/helpers/sheet";
+import { customerOf, knownBuyer, openGuest } from "../customers/helpers/sheet";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
@@ -106,6 +106,7 @@ import {
   notifyWithdrawn,
 } from "./helpers/notify";
 import { nextOrderNumber } from "./helpers/number";
+import { admit } from "./helpers/pages";
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
 import { accountOf, applicationFeeOf, pendingOf } from "./helpers/payee";
 import {
@@ -163,6 +164,7 @@ export const orderService = {
     organizationId,
     storeId,
     buyer: { customerId, name: buyerName, email: buyerEmail },
+    guestId,
     userId,
     ip,
     locale,
@@ -175,23 +177,31 @@ export const orderService = {
     placedBy,
     start,
     termsId,
-  }: Pick<
-    OrderModel.checkoutBody,
-    "addressConfirmed" | "expected" | "termsId"
-  > & {
+    ...sentPages
+  }: Omit<OrderModel.checkoutBody, "delivery" | "guest"> & {
     delivery: OrderModel.deliveryChoice;
     discountCode?: string;
-    buyer: { customerId: string; email: string; name: string };
+    buyer: { customerId: string | null; email: string; name: string };
+    guestId?: string;
     ip?: string | null;
     items: OrderModel.cartItem[];
     locale: languageCode;
     organizationId: string;
-    origin: string;
+    origin: string | null;
     placedBy: string | null;
     storeId: string;
-    userId: string;
+    userId: string | null;
     start: CheckoutStart;
   }) {
+    const pages = await admit({ id: storeId, organizationId }, sentPages, {
+      customerId,
+      ip,
+      origin,
+    });
+    if (pages instanceof Error) {
+      return pages;
+    }
+    const holder = { customerId, guestId, storeId };
     const account = await withTenant(
       organizationId,
       async (tx) => {
@@ -227,31 +237,29 @@ export const orderService = {
       ...item,
       key: String(index),
     }));
-    const readCode = (
+    const readCode = async (
       tx: Tx,
       store: StorePricing,
       releasing?: SQL,
       lock = false,
     ) =>
-      readOffers(
+      await readOffers(
         tx,
         {
           code: discountCode,
           locale,
           store,
-          customerId,
+          customerId:
+            customerId ??
+            (discountCode ? await knownBuyer(tx, buyerEmail) : undefined),
+          guest: customerId === null,
           variantIds: items.map(({ variantId }) => variantId),
           releasing,
         },
         lock,
       );
     const refuse = <Refusal extends Error>(refusal: Refusal) =>
-      this.namingOverlap(
-        refusal,
-        organizationId,
-        { customerId, storeId },
-        start,
-      );
+      this.namingOverlap(refusal, organizationId, holder, start);
     let quoteItems: CartItem[] = lineItems;
     const quoteCart = async () => {
       const quoted = await withTenant(
@@ -269,11 +277,7 @@ export const orderService = {
           if (promised instanceof Error) {
             return promised;
           }
-          const offers = await readCode(
-            tx,
-            pricing,
-            replaceable({ customerId, storeId }),
-          );
+          const offers = await readCode(tx, pricing, replaceable(holder));
           if (offers instanceof Error) {
             return offers;
           }
@@ -285,7 +289,7 @@ export const orderService = {
               offers,
               locale,
               pricing,
-              await heldBy(tx, { storeId, customerId }, pricing.stockPoolId),
+              await heldBy(tx, holder, pricing.stockPoolId),
             ),
             offers,
           );
@@ -309,7 +313,7 @@ export const orderService = {
       }
       return quoted;
     };
-    const limited = discountCode && (await limitAttempts(userId, ip));
+    const limited = discountCode && (await limitAttempts({ ip, userId }));
     if (limited) {
       return await refuse(limited);
     }
@@ -356,13 +360,13 @@ export const orderService = {
       ),
       email: buyerEmail,
       expiresAt,
-      origin,
+      pages,
       locale,
       notice: legalNotice({
         locale,
         promised: quote.promised,
-        origin,
         seller: account.seller,
+        servedAt: pages.servedAt,
       }),
       discount: quote.discountAmount
         ? { name: couponName(quote.promotions), amount: quote.discountAmount }
@@ -378,7 +382,7 @@ export const orderService = {
     try {
       const { closed, inProgress } = await this.closeHolds(
         organizationId,
-        { customerId, storeId },
+        holder,
         start,
       );
       if (inProgress) {
@@ -420,11 +424,8 @@ export const orderService = {
               )
               .orderBy(asc(productVariantTable.id))
               .for("share");
-            const offers = await unlessOverlapped(
-              tx,
-              { customerId, storeId },
-              start,
-              () => readCode(tx, pricing, replaced.releasing, true),
+            const offers = await unlessOverlapped(tx, holder, start, () =>
+              readCode(tx, pricing, replaced.releasing, true),
             );
             if (offers instanceof Error) {
               return offers;
@@ -475,6 +476,7 @@ export const orderService = {
               storeId,
               number: await nextOrderNumber(tx, storeId),
               customerId,
+              guestId,
               buyerName,
               buyerEmail,
               locale,
@@ -494,6 +496,7 @@ export const orderService = {
               termsId,
               sellerId: account.seller.id,
               placedBy,
+              withdrawalUrl: pages.withdrawalUrl.href,
             });
             await insertGiven(tx, orderId, cart.promotions);
             await insertOrderRows(tx, {
@@ -590,27 +593,27 @@ export const orderService = {
     const outcomes = await Promise.all(
       held.map(async ({ id, sessionId, disconnected, ...account }) => {
         if (disconnected) {
-          return { closed: [id], paid: false };
+          return { closed: [id], inProgress: false };
         }
         const payee = { organizationId, ...account };
         try {
           if (await closeStripeCheckout(sessionId, accountOf(payee))) {
-            return { closed: [id], paid: false };
+            return { closed: [id], inProgress: false };
           }
           const session = await checkoutSession(sessionId, accountOf(payee));
           return {
             closed: [],
-            paid: await this.settlePaid(payee, id, session),
+            inProgress: await this.settlePaid(payee, id, session),
           };
         } catch (error) {
           log.warn({ message: "Held order not released", id, error });
-          return { closed: [], paid: false };
+          return { closed: [], inProgress: true };
         }
       }),
     );
     return {
       closed: outcomes.flatMap(({ closed }) => closed),
-      inProgress: outcomes.some(({ paid }) => paid),
+      inProgress: outcomes.some(({ inProgress }) => inProgress),
     };
   },
 
@@ -669,7 +672,12 @@ export const orderService = {
       held.status !== "PENDING" ||
       (await overLimit("return:session", sessionId))
     ) {
-      return { status: held.status, deliveryMethod: held.delivery };
+      return {
+        orderId: id,
+        orderNumber: held.number,
+        status: held.status,
+        deliveryMethod: held.delivery,
+      };
     }
     const payee = { organizationId, paymentAccountId, stripeAccountId };
     try {
@@ -680,7 +688,12 @@ export const orderService = {
     }
     const order = await findOwnOrder(organizationId, { id });
     return order
-      ? { status: order.status, deliveryMethod: order.delivery.method }
+      ? {
+          orderId: id,
+          orderNumber: order.number,
+          status: order.status,
+          deliveryMethod: order.delivery.method,
+        }
       : new OrderNotFound();
   },
 
@@ -848,25 +861,38 @@ export const orderService = {
     const { organizationId } = payee;
     const paid = await withTenant(organizationId, async (tx) => {
       const [order] = await tx
-        .update(orderTable)
-        .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
+        .select({
+          buyerEmail: orderTable.buyerEmail,
+          couponId: orderTable.stripeCouponId,
+          currency: orderTable.currency,
+          storeId: orderTable.storeId,
+          customerId: orderTable.customerId,
+          discountCodeId: orderTable.discountCodeId,
+        })
+        .from(orderTable)
         .where(
           and(
             pendingOf(payee, { id, stripeSessionId }),
             eq(orderTable.totalAmount, amountTotal),
           ),
         )
-        .returning({
-          couponId: orderTable.stripeCouponId,
-          currency: orderTable.currency,
-          storeId: orderTable.storeId,
-          customerId: orderTable.customerId,
-          discountCodeId: orderTable.discountCodeId,
-        });
+        .for("no key update");
       if (!order) {
         return;
       }
-      await removeOrdered(tx, { ...order, orderId: id });
+      const { buyerEmail, customerId, ...cart } = order;
+      await tx
+        .update(orderTable)
+        .set({
+          status: "PAID",
+          stripePaymentIntentId,
+          paidAt: now,
+          customerId: customerId ?? (await openGuest(tx, buyerEmail)),
+        })
+        .where(eq(orderTable.id, id));
+      if (customerId) {
+        await removeOrdered(tx, { ...cart, customerId, orderId: id });
+      }
       return order;
     });
     if (paid) {
@@ -1049,6 +1075,7 @@ export const orderService = {
     storeId,
     userId,
     delivery,
+    guest,
     skip = 0,
     take = 25,
   }: OrderModel.shopperQuery & {
@@ -1067,12 +1094,17 @@ export const orderService = {
           .select({ id: orderTable.id })
           .from(orderTable)
           .where(
-            listFilter({
-              storeId,
-              customerId,
-              delivery,
-              status: ["PAID", "REFUNDED"],
-            }),
+            and(
+              listFilter({
+                storeId,
+                customerId,
+                delivery,
+                status: ["PAID", "REFUNDED"],
+              }),
+              guest === undefined
+                ? undefined
+                : sql`(${orderTable.guestId} is not null) = ${guest}`,
+            ),
           )
           .orderBy(desc(orderTable.createdAt), desc(orderTable.id))
           .offset(skip)

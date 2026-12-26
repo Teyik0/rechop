@@ -42,7 +42,7 @@ interface OrderConfirmedProps {
     vatExempt: boolean;
   } | null;
   shippingAddress: PostalAddress | null;
-  withdrawalUrl: string | null;
+  withdrawal: { href: string; signedIn: boolean } | null;
   withTerms: boolean;
 }
 
@@ -143,6 +143,27 @@ function Lines({ lines }: { lines: Record<string, string | undefined> }) {
   );
 }
 
+function Withdraw({
+  language,
+  withdrawal,
+}: Pick<OrderConfirmedProps, "withdrawal"> & {
+  language: OrderConfirmedProps["brand"]["language"];
+}) {
+  const texts = TEXTS[language];
+  if (!withdrawal) {
+    return <Text className={paragraph}>{texts.online}</Text>;
+  }
+  return (
+    <Text className={paragraph}>
+      {texts.withdraw}{" "}
+      <Link className="text-[#525f7f] underline" href={withdrawal.href}>
+        {texts.withdrawLink}
+      </Link>
+      .{withdrawal.signedIn ? ` ${texts.withdrawHow}` : null}
+    </Text>
+  );
+}
+
 function OrderConfirmed({
   amounts,
   brand,
@@ -153,7 +174,7 @@ function OrderConfirmed({
   pickup,
   seller,
   shippingAddress,
-  withdrawalUrl,
+  withdrawal,
   withTerms,
 }: OrderConfirmedProps) {
   const texts = TEXTS[brand.language];
@@ -229,18 +250,9 @@ function OrderConfirmed({
             }}
           />
           <Text className={paragraph}>
-            {withTerms ? texts.terms : texts.form}{" "}
-            {withdrawalUrl ? null : texts.online}
+            {withTerms ? texts.terms : texts.form}
           </Text>
-          {withdrawalUrl ? (
-            <Text className={paragraph}>
-              {texts.withdraw}{" "}
-              <Link className="text-[#525f7f] underline" href={withdrawalUrl}>
-                {texts.withdrawLink}
-              </Link>
-              . {texts.withdrawHow}
-            </Text>
-          ) : null}
+          <Withdraw language={brand.language} withdrawal={withdrawal} />
         </>
       ) : null}
     </Layout>
@@ -297,7 +309,10 @@ OrderConfirmed.PreviewProps = {
     siren: "000000000",
     vatExempt: true,
   },
-  withdrawalUrl: "https://spice-world.example/fr/withdrawal?order=1001",
+  withdrawal: {
+    href: "https://spice-world.example/fr/withdrawal?order=1001",
+    signedIn: true,
+  },
   withTerms: true,
   shippingAddress: {
     city: "Lyon",

@@ -239,7 +239,10 @@ export const ruleFields = {
   minQuantity: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
   getQuantity: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: 100 }))),
   gift: t.Optional(t.Boolean()),
-  oncePerCustomer: t.Boolean(),
+  oncePerCustomer: t.Boolean({
+    description:
+      "Each customer uses it once, whatever the code. A guest who types a code is checked by their email; an automatic discount with this limit is only offered to customers signed in to an account.",
+  }),
   active: t.Boolean(),
   startsAt: t.Date(),
   endsAt: t.Nullable(t.Date()),

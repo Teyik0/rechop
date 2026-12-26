@@ -382,6 +382,15 @@ describe.concurrent("shop MCP", () => {
     for (const { inputSchema } of result.tools) {
       expect(inputSchema).not.toMatchObject({ properties: { storeId: {} } });
     }
+    const checkout = result.tools.find(({ name }) => name === "checkout_cart");
+    for (const filled of ["guest", "returnUrl", "cancelUrl", "withdrawalUrl"]) {
+      expect(checkout?.inputSchema).not.toMatchObject({
+        properties: { [filled]: {} },
+      });
+      expect(JSON.stringify(checkout?.inputSchema)).not.toContain(
+        `"${filled}"`,
+      );
+    }
     const profile = await rpc(shopMcpResourceUrl, token, "tools/call", {
       name: "get_shop",
       arguments: {},

@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { BUYER_DATA } from "../mcp/constants";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
@@ -153,7 +154,52 @@ export const deliveryChoice = t.Union(
 );
 export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
 
+const buyerEmail = t.String({
+  format: "email",
+  pattern: "\\.[^.@]{2,}$",
+  maxLength: 254,
+});
+
+export const replaces = t.String({
+  format: "uuid",
+  pattern: UUID_PATTERN,
+  description:
+    "order.id of the customer's earlier order, never paid, which this one replaces: its stock and its discount code count as free. Once that order was itself replaced, the one that replaced it is: sending the same id again after a lost answer is safe. An unknown id is ignored.",
+});
+
+export const guest = t.ObjectClosed(
+  {
+    email: buyerEmail,
+    name: t.String({ minLength: 1, maxLength: 200, pattern: "\\S" }),
+    items: checkoutItems,
+    discountCode: t.Optional(discountCode),
+    replaces: t.Optional(replaces),
+  },
+  {
+    description:
+      "Who buys and what, for a customer without an account: always sent from a merchant's own site. Without it, the order is the cart of the signed-in account, on a storefront Rechop serves.",
+  },
+);
+export type guest = UnwrapSchema<typeof guest>;
+
+const pageUrl = (description: string) =>
+  t.String({
+    minLength: 1,
+    maxLength: 2048,
+    description: `${description} A full https address on a domain Rechop serves for this store, or on a site proven for it; http://localhost while you build.`,
+  });
+
 export const checkoutBody = t.ObjectClosed({
+  guest: t.Optional(guest),
+  returnUrl: pageUrl(
+    "Where Stripe sends the customer once they paid, with session_id added to it: that page calls /checkout/return.",
+  ),
+  cancelUrl: pageUrl(
+    "Where Stripe sends the customer who gives up paying, such as the cart.",
+  ),
+  withdrawalUrl: pageUrl(
+    "The page where the customer can withdraw from the order. The confirmation email and its attachments link to it, with order, the number of the order, added to it.",
+  ),
   termsId: t.String({
     format: "uuid",
     pattern: UUID_PATTERN,
@@ -195,6 +241,14 @@ export const returnBody = t.ObjectClosed({
 export type returnBody = UnwrapSchema<typeof returnBody>;
 
 export const returnResult = t.ObjectClosed({
+  orderId: t.String({
+    format: "uuid",
+    description:
+      "The order, as the checkout returned it: a page that kept its cart empties it once this same order is PAID.",
+  }),
+  orderNumber: t.Integer({
+    description: "The number of the order, which a withdrawal asks for.",
+  }),
   status: t.Union(OrderStatus.anyOf, {
     description:
       "PAID once Stripe took the payment. PENDING: not paid, or Stripe did not answer yet.",
@@ -480,14 +534,14 @@ export const orderResult = t.ObjectClosed({
   }),
   customer: t.ObjectClosed(
     {
-      id: uuid,
+      id: t.Nullable(uuid),
       name: t.String(),
       email: t.String(),
     },
     {
       ...BUYER_DATA,
       description:
-        "Who ordered: name and email are those of the account when the order was placed, kept if it changes or is deleted since.",
+        "Who ordered: name and email are those typed by the guest, or those of the account when the order was placed, kept if it changes or is deleted since. id is null for a guest until the order is paid, which opens their customer sheet.",
     },
   ),
   items: t.ArrayUnbounded(
@@ -643,6 +697,12 @@ export const shopperQuery = t.ObjectClosed({
   skip,
   take: take(25),
   delivery: getQuery.properties.delivery,
+  guest: t.Optional(
+    t.Boolean({
+      description:
+        "false: only the orders placed while signed in. true: only those bought as a guest with the email of the account, by anyone who typed it: never take an address from one.",
+    }),
+  ),
 });
 export type shopperQuery = UnwrapSchema<typeof shopperQuery>;
 

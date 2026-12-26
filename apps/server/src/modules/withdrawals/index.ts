@@ -12,17 +12,15 @@ import { storePlugin } from "../stores/plugin";
 import * as WithdrawalModel from "./model";
 import { withdrawalService } from "./service";
 
-export const withdrawalRouter = new Elysia({
+const declareRouter = new Elysia({
   normalize: false,
-  name: "withdrawals",
+  name: "declare-withdrawal",
   tags: ["Withdrawals"],
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(storePlugin)
-  .use(furinInvalidate())
-  .use(mcpPlugin)
   .post(
     "/stores/:storeId/withdrawals",
     {
@@ -49,7 +47,18 @@ export const withdrawalRouter = new Elysia({
           env.BEHIND_EDGE === "1",
         ),
       }),
-  )
+  );
+
+const receivedRouter = new Elysia({
+  normalize: false,
+  name: "received-withdrawals",
+  tags: ["Withdrawals"],
+})
+  .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
+  .use(betterAuthPlugin)
+  .use(furinInvalidate())
+  .use(mcpPlugin)
   .patch(
     "/withdrawals/:id",
     {
@@ -73,3 +82,10 @@ export const withdrawalRouter = new Elysia({
       });
     },
   );
+
+export const withdrawalRouter = new Elysia({
+  normalize: false,
+  name: "withdrawals",
+})
+  .use(declareRouter)
+  .use(receivedRouter);

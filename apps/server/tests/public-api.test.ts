@@ -26,6 +26,7 @@ const PUBLIC_ROUTES = [
   "GET /stores/{storeId}/products/{id}/picks/{optionId}",
   "GET /stores/{storeId}/profile",
   "POST /stores/{storeId}/cart/quote",
+  "POST /stores/{storeId}/checkout",
   "POST /stores/{storeId}/checkout/return",
   "POST /stores/{storeId}/withdrawals",
 ];
@@ -36,7 +37,11 @@ const call = (path: string, init: RequestInit = {}) =>
   app.handle(
     new Request(`http://localhost${path}`, {
       ...init,
-      headers: { origin: SITE, ...init.headers },
+      headers: {
+        origin: SITE,
+        "sec-fetch-site": "cross-site",
+        ...init.headers,
+      },
     }),
   );
 
@@ -117,6 +122,44 @@ describe.concurrent("The public API of a store", () => {
       currency: "EUR",
       subtotalAmount: 2400,
     });
+  });
+
+  test("takes every order and form a browser sends from another site", async () => {
+    const page = "http://localhost:5173/";
+    const quantity = 1;
+    const items = [{ quantity, variantId: Bun.randomUUIDv7() }];
+    const sent: Record<string, unknown> = {
+      "cart/quote": { items },
+      checkout: {
+        returnUrl: page,
+        cancelUrl: page,
+        withdrawalUrl: page,
+        termsId: Bun.randomUUIDv7(),
+        guest: { email: "guest@example.com", name: "Camille", items },
+      },
+      "checkout/return": { sessionId: "cs_test_unknown" },
+      withdrawals: {
+        email: "guest@example.com",
+        name: "Camille",
+        orderNumber: 1,
+      },
+    };
+    expect(
+      Object.keys(sent).map((path) => `POST /stores/{storeId}/${path}`),
+    ).toEqual(PUBLIC_ROUTES.filter((route) => route.startsWith("POST")));
+    const answers = await Promise.all(
+      Object.entries(sent).map(async ([path, body]) => {
+        const response = await send(`${STORE}/${path}?locale=${LOCALE}`, body);
+        const { code = null } = (await response.json()) as { code?: string };
+        return code;
+      }),
+    );
+    expect(answers).toEqual([
+      null,
+      "SHIPPING_ADDRESS_REQUIRED",
+      "ORDER_NOT_FOUND",
+      "WITHDRAWAL_ORDER_NOT_FOUND",
+    ]);
   });
 
   test("lets a site read why it is refused, without keeping the refusal", async () => {

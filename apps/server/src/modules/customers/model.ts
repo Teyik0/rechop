@@ -63,7 +63,8 @@ export const customerResult = t.ObjectClosed({
   id: uuid,
   name: t.Nullable(t.String(), {
     ...BUYER_DATA,
-    description: "Null once the customer deleted their account.",
+    description:
+      "Null for a guest, who bought without an account, and once the customer deleted theirs: only the guest still has an email.",
   }),
   email: t.Nullable(t.String(), BUYER_DATA),
   image: t.Nullable(t.String()),

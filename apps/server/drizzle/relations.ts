@@ -284,7 +284,6 @@ export const relations = defineRelations(tables, (r) => ({
     customer: r.one.customer({
       from: r.order.customerId,
       to: r.customer.id,
-      optional: false,
     }),
     paymentAccount: r.one.paymentAccount({
       from: r.order.paymentAccountId,

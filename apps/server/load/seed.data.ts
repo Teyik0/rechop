@@ -161,6 +161,8 @@ const CART_CHOICE_SHARE = 0.5;
 const NUM_CUSTOMERS = NUM_PRODUCTS;
 const NUM_ORDERS = Math.ceil(NUM_PRODUCTS * 0.6);
 const BUYER_EVERY = 3;
+const GUEST_EVERY = 4;
+const WITHDRAWAL_PAGE = "http://localhost:4172/fr/withdrawal";
 const ORDER_DAYS = 90;
 const HISTORY_DAYS = 400;
 const BEST_SELLERS = 5000;
@@ -1184,6 +1186,40 @@ function withdrawalsOf(
     });
 }
 
+function buyerOf(
+  sheets: Map<string, typeof customerTable.$inferInsert>,
+  customer: Awaited<ReturnType<typeof seedUsers>>[number],
+  order: { createdAt: Date; paidAt: Date | null },
+  guest: boolean,
+) {
+  if (guest && !order.paidAt) {
+    return {
+      customerId: null,
+      buyerName: "",
+      buyerEmail: "",
+      shippingAddress: null,
+    };
+  }
+  const email = guest ? `guest.${customer.email}` : customer.email;
+  const sheet = sheets.get(email) ?? {
+    id: nextId(),
+    ...(guest ? { email } : { userId: customer.id }),
+    createdAt: order.createdAt,
+  };
+  sheets.set(email, {
+    ...sheet,
+    createdAt: new Date(
+      Math.min(order.createdAt.getTime(), sheet.createdAt?.getTime() ?? 0),
+    ),
+  });
+  return {
+    customerId: sheet.id,
+    buyerName: customer.name,
+    buyerEmail: email,
+    shippingAddress: customer.address,
+  };
+}
+
 async function seedOrders(
   tx: Tx,
   customers: Awaited<ReturnType<typeof seedUsers>>,
@@ -1257,17 +1293,13 @@ async function seedOrders(
     const customer = buyers[
       oldEnough + Math.floor(random() * (buyers.length - oldEnough))
     ] as (typeof customers)[number];
-    const sheet = sheets.get(customer.id) ?? {
-      id: nextId(),
-      userId: customer.id,
-      createdAt: order.createdAt,
-    };
-    sheets.set(customer.id, {
-      ...sheet,
-      createdAt: new Date(
-        Math.min(order.createdAt.getTime(), sheet.createdAt?.getTime() ?? 0),
-      ),
-    });
+    const guest = n % GUEST_EVERY === 1;
+    const { shippingAddress, ...buyer } = buyerOf(
+      sheets,
+      customer,
+      order,
+      guest,
+    );
     const id = nextId();
     const total = cart.subtotalAmount + cart.shippingAmount;
     const every = (nth: number) => order.status === "PAID" && n % nth === 0;
@@ -1293,9 +1325,9 @@ async function seedOrders(
       order: {
         ...order,
         id,
-        customerId: sheet.id,
-        buyerName: customer.name,
-        buyerEmail: customer.email,
+        ...buyer,
+        guestId: guest ? id : null,
+        withdrawalUrl: WITHDRAWAL_PAGE,
         locale: LOCALE,
         currency: PRICING.currency,
         stripeSessionId: `cs_seed_${id}`,
@@ -1310,7 +1342,7 @@ async function seedOrders(
                 ...PICKUP,
               },
             }
-          : { shippingAddress: customer.address }),
+          : { shippingAddress }),
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
         totalAmount: total,
