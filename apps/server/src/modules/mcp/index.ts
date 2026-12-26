@@ -31,6 +31,7 @@ import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 import { log } from "evlog";
+import { Value } from "typebox/value";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
 import { t } from "../shared";
@@ -51,9 +52,11 @@ import {
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,
+  openPageInstructions,
   shopMcpInstructions,
 } from "./instructions";
 import * as McpModel from "./model";
+import { pageOf } from "./page";
 import {
   base64Size,
   MAX_PHOTOS_CHARS,
@@ -65,7 +68,13 @@ import {
 import { questionsOf } from "./questions";
 import { createMcpServer } from "./server";
 import type { Audience } from "./tools";
-import { isScopeSatisfied, portable, routeTools } from "./tools";
+import {
+  isScopeSatisfied,
+  keepingOmissions,
+  portable,
+  routeTools,
+} from "./tools";
+import { viewedPhotos, viewPhotos } from "./viewed-photos";
 
 const ping = new TextEncoder().encode(": ping\n\n");
 
@@ -97,12 +106,14 @@ export const chatAgent = (api: AnyElysia) => {
   return ({
     apiKey,
     organizationId,
+    page,
     photos,
     threadId,
     user,
   }: {
     apiKey: string;
     organizationId: string;
+    page?: unknown;
     photos: File[];
     threadId: string;
     user: User;
@@ -110,15 +121,21 @@ export const chatAgent = (api: AnyElysia) => {
     adapter: openaiCompatibleText("deepseek-v4.1-flash", {
       apiKey,
       baseURL: "https://opencode.ai/inference/go/openai/v1",
+      strictFallbackWarning: false,
       defaultHeaders: {
         "user-agent": "rechop/1.0",
         "x-opencode-session": threadId,
       },
     }),
-    systemPrompts: [CHAT_INSTRUCTIONS],
+    systemPrompts: [
+      CHAT_INSTRUCTIONS,
+      ...(Value.Check(McpModel.page, page)
+        ? [openPageInstructions(pageOf(page))]
+        : []),
+    ],
     agentLoopStrategy: maxIterations(MAX_CHAT_TURNS),
     threadId,
-    middleware: [photoLabels],
+    middleware: [photoLabels, viewedPhotos()],
     tools: [
       ...tools.map((tool) =>
         toolDefinition({
@@ -137,6 +154,7 @@ export const chatAgent = (api: AnyElysia) => {
           return text;
         }),
       ),
+      viewPhotos(),
       toolDefinition({
         name: "render_chart",
         description:
@@ -458,6 +476,7 @@ export const aiRouter = (api: AnyElysia) => {
         const options = agent({
           apiKey: env.AI_API_KEY,
           organizationId,
+          page: run.forwardedProps.page,
           photos,
           threadId: run.threadId,
           user,
@@ -475,7 +494,9 @@ export const aiRouter = (api: AnyElysia) => {
                 options.tools,
                 run.tools.map((tool) => ({
                   ...tool,
-                  parameters: portable(tool.parameters) as JSONSchema,
+                  parameters: keepingOmissions(
+                    portable(tool.parameters) as Record<string, unknown>,
+                  ) as JSONSchema,
                 })),
               ),
             }),

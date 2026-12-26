@@ -30,18 +30,11 @@ import {
   focusFirstError,
   submitOnce,
   useAppForm,
-  useSelector,
 } from "@rechop/ui/components/form";
 import { useQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { PlusIcon } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useTransition,
-} from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../../components/chat";
@@ -53,6 +46,7 @@ import type { PhotoOf } from "../../../../../lib/chat-photos";
 import { formatCount } from "../../../../../lib/format";
 import { languageName, useLocales } from "../../../../../lib/locales";
 import { priceGroups } from "../../../../../lib/prices";
+import { useLatest } from "../../../../../lib/use-latest";
 import { photosOf, readyToSend } from "./gallery-draft";
 import { SoldLocationsField } from "./sold-locations-field";
 import type { StoreForm } from "./store-chat-form";
@@ -214,6 +208,11 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
     },
   });
 
+  useLatest(form, saved, loaded, (latest) => {
+    setSaved(latest);
+    form.reset(fieldsOf(latest, live));
+  });
+
   const save = async ({ gallery, ...value }: StoreFields) => {
     if (!store) {
       const { data, error } = await api.stores.post({
@@ -261,17 +260,6 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
     toast.success("Store saved.");
     await refresh();
   };
-
-  const untouched = useSelector(
-    form.store,
-    ({ isDefaultValue }) => isDefaultValue,
-  );
-  useEffect(() => {
-    if (untouched && saved && loaded && loaded.version > saved.version) {
-      setSaved(loaded);
-      form.reset(fieldsOf(loaded, liveCodes.split(",") as languageCode[]));
-    }
-  }, [form, liveCodes, loaded, saved, untouched]);
 
   const toForm = useCallback(
     (fields: Partial<StoreForm>, photoOf: PhotoOf) => ({

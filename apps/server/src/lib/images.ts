@@ -87,6 +87,17 @@ export const utapi = new UTApi({
   fetch: fetchPatiently as unknown as UTFetch,
 });
 
+export const storedImagePattern = () => {
+  try {
+    const { appId } = JSON.parse(
+      Buffer.from(env.UPLOADTHING_TOKEN, "base64").toString(),
+    ) as { appId: string };
+    return `^https://${appId}\\.ufs\\.sh/f/[A-Za-z0-9_-]+$`;
+  } catch {
+    return "^$";
+  }
+};
+
 // Image size configurations for multi-size upload
 const IMAGE_SIZES = {
   large: { quality: 85, width: 1200 },

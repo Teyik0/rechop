@@ -83,6 +83,7 @@ import {
   useShownLanguage,
 } from "../../../../lib/locales";
 import { usePriceLists } from "../../../../lib/prices";
+import { useLatest } from "../../../../lib/use-latest";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
 import type { ProductForm } from "./chat-form";
 import {
@@ -773,6 +774,10 @@ export function ProductEditor({
         });
       }
     },
+  });
+  useLatest(form, saved, product, (loaded) => {
+    setSaved(loaded);
+    form.reset(fields(loaded));
   });
   const productName = () =>
     form.getFieldValue("translations")[locale]?.name ?? "";

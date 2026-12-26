@@ -46,6 +46,7 @@ import {
 } from "../../../../lib/locales";
 import type { PriceList } from "../../../../lib/prices";
 import { usePriceLists } from "../../../../lib/prices";
+import { useLatest } from "../../../../lib/use-latest";
 import { DetailsCard } from "./details-card";
 import type { PackForm } from "./pack-chat-form";
 import { filledFrom, packFormTool, packRecap } from "./pack-chat-form";
@@ -429,6 +430,15 @@ export function PackEditor({
         });
       }
     },
+  });
+
+  useLatest(form, saved, pack, (loaded) => {
+    const index = form.state.values.variants.findIndex(
+      ({ key }) => key === selectedKey,
+    );
+    setSaved(loaded);
+    form.reset(fieldsOf(loaded));
+    setSelectedKey(loaded.variants[Math.max(index, 0)]?.id);
   });
 
   const reloadSaved = async () => {

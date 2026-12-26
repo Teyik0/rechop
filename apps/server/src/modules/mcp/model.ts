@@ -2,7 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { CURRENCIES } from "../price-lists/constants";
 import { t } from "../shared";
-import { MAX_CHAT_PHOTOS, PHOTO_REF } from "./constants";
+import { MAX_CHAT_PHOTOS, MAX_PAGE_CHARS, PHOTO_REF } from "./constants";
 
 export const photoRef = t.String({
   pattern: PHOTO_REF.source,
@@ -14,6 +14,11 @@ export const attachedPhotos = t.Array(photoRef, {
   minItems: 1,
   maxItems: MAX_CHAT_PHOTOS,
   uniqueItems: true,
+});
+
+export const page = t.String({
+  pattern: "^/[\\p{L}\\p{M}\\p{N}/._-]*$",
+  maxLength: MAX_PAGE_CHARS,
 });
 
 export const chart = t.ObjectClosed({
