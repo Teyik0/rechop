@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { categoryRouter } from "@rechop/server/modules/categories";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
 import { ordersRouter } from "@rechop/server/modules/orders";
@@ -15,6 +16,7 @@ import { asker, expectCalls, trials } from "../utils/chat";
 import {
   createLinkedVariant,
   createMember,
+  createTestCategory,
   createTestOrder,
   createTestUser,
   createTestVariant,
@@ -24,6 +26,7 @@ import {
 } from "../utils/helper";
 
 const api = new Elysia()
+  .use(categoryRouter)
   .use(localeRouter)
   .use(productsRouter)
   .use(storeRouter)
@@ -123,6 +126,7 @@ const { data: shop } = await treaty(storeRouter, {
   defaultLocale: LOCALE,
 });
 expectDefined(shop);
+const category = await createTestCategory({ testDb });
 
 const writeTools = [...tools.values()]
   .filter(({ scope }) => scope === "mcp:write")
@@ -143,12 +147,14 @@ const NO_ACCESS =
 interface Case {
   approvals?: string[];
   args?: Record<string, Record<string, unknown>>;
+  each?: Record<string, Record<string, unknown>>;
   expected: string[];
   facts: RegExp[];
   forbid?: string[];
   history?: ModelMessage[];
   id: string;
   maxCalls: number;
+  photos?: string[];
   question: string;
 }
 
@@ -358,8 +364,34 @@ const cases: Case[] = [
     question: `Add the photo ./cumin.webp as the first image of the product "${scarcest.name}".`,
     expected: [],
     forbid: writeTools,
-    facts: [/multipart|x-api-key|dashboard/iu],
+    facts: [/attach|dashboard/iu],
     maxCalls: 2,
+  },
+  {
+    id: "an attached photo becomes the image of a category",
+    question:
+      'Create the category "herbes" with the attached photo, without attributes, food taxed at 5.5 %.',
+    photos: ["garlic.webp"],
+    expected: [],
+    approvals: ["create_category"],
+    forbid: writeTools.filter((name) => name !== "create_category"),
+    args: { create_category: { url: "photo:1", defaultTaxRate: 550 } },
+    facts: [],
+    maxCalls: 1,
+  },
+  {
+    id: "two attached photos become two products",
+    question: `Create one draft product per attached photo in the category "${category.name}": "herbes de provence" from the photo with dried green herbs, "curcuma moulu" from the one with orange powder. Descriptions: "Herbes de France." and "Curcuma en poudre.". No price yet, stock not counted.`,
+    photos: ["curcuma.jpg", "garlic.webp"],
+    expected: ["list_categories"],
+    approvals: ["create_product", "create_product"],
+    forbid: writeTools.filter((name) => name !== "create_product"),
+    each: {
+      "herbes de provence": { images: [{ url: "photo:2", position: 0 }] },
+      "curcuma moulu": { images: [{ url: "photo:1", position: 0 }] },
+    },
+    facts: [],
+    maxCalls: 3,
   },
   {
     id: "chart a trend",
@@ -417,15 +449,22 @@ describe.concurrent(
       async ({
         approvals = [],
         args = {},
+        each = {},
         facts,
         forbid = [],
         history = [],
         maxCalls,
+        photos = [],
         question,
         expected,
       }) => {
+        const attached = photos.map((name) =>
+          Bun.file(`${import.meta.dir}/../public/${name}`),
+        ) as unknown as File[];
         const runs = await Promise.all(
-          Array.from({ length: trials }, () => ask(question, history)),
+          Array.from({ length: trials }, () =>
+            ask(question, history, attached),
+          ),
         );
 
         for (const { calls, text, ...run } of runs) {
@@ -437,6 +476,13 @@ describe.concurrent(
             expect(
               [...calls, ...run.approvals].find((call) => call.name === name)
                 ?.args,
+            ).toMatchObject(partial);
+          }
+          for (const [name, partial] of Object.entries(each)) {
+            expect(
+              run.approvals.find(({ args: input }) =>
+                JSON.stringify(input).includes(`"${name}"`),
+              )?.args,
             ).toMatchObject(partial);
           }
           for (const [index, { name, args: input }] of calls.entries()) {

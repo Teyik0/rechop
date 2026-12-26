@@ -21,6 +21,7 @@ const nodes = (value: unknown): Node[] => {
 const chatTools = chatAgent(api)({
   apiKey: "unused",
   organizationId: "",
+  photos: [],
   threadId: "",
   user: {} as User,
 }).tools.map((tool) => ({
@@ -149,6 +150,32 @@ describe.concurrent("tool schemas", () => {
     );
     expect(patterns.length).toBeGreaterThan(0);
     expect(rejectedByProviderRegexEngine([...new Set(patterns)])).toEqual([]);
+  });
+
+  test("a provider that matches a pattern against the whole text keeps it whole", () => {
+    const patterns = (name: string, property: string) =>
+      nodes(chatTools.find((tool) => tool.name === name)?.schema).flatMap(
+        ({ properties }) => {
+          const { pattern } = ((properties as Node | undefined)?.[property] ??
+            {}) as Node;
+          return typeof pattern === "string" ? [pattern] : [];
+        },
+      );
+    const whole = (pattern: string, text: string) =>
+      new RegExp(`^(?:${pattern})$`, "u").test(text);
+
+    const descriptions = patterns("create_product", "description");
+    const links = patterns("create_product", "url");
+    expect(descriptions).not.toBeEmpty();
+    expect(links).not.toBeEmpty();
+    for (const pattern of descriptions) {
+      expect(whole(pattern, "ground turmeric,\nfor curries")).toBe(true);
+      expect(whole(pattern, " \n")).toBe(false);
+    }
+    for (const pattern of links) {
+      expect(whole(pattern, "https://example.com/turmeric.jpg")).toBe(true);
+      expect(whole(pattern, "http://example.com/turmeric.jpg")).toBe(false);
+    }
   });
 
   test("leaves a Unicode name rule to the route and tells it in the description", () => {

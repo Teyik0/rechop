@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 
 import { env } from "@rechop/server/lib/env";
 import { chatAgent } from "@rechop/server/modules/mcp";
+import { photoLabels } from "@rechop/server/modules/mcp/photos";
 import { portable } from "@rechop/server/modules/mcp/tools";
 import type { ModelMessage } from "@tanstack/ai";
 import { chat } from "@tanstack/ai";
@@ -52,18 +53,41 @@ const asSent = (tool: Agent["tools"][number]) => {
   };
 };
 
+const askedWith = async (question: string, photos: File[]) =>
+  ({
+    role: "user",
+    content: [
+      { type: "text" as const, text: question },
+      ...(await Promise.all(
+        photos.map(async (photo) => ({
+          type: "image" as const,
+          source: {
+            type: "data" as const,
+            value: Buffer.from(await photo.arrayBuffer()).toString("base64"),
+            mimeType: photo.type,
+          },
+        })),
+      )),
+    ],
+  }) as unknown as ModelMessage;
+
 export const asker = (
   api: AnyElysia,
   { organizationId, user }: Awaited<ReturnType<typeof createMember>>,
   clientTools: Agent["tools"] = [],
 ) => {
   const agents = chatAgent(api);
-  return async (question: string, history: ModelMessage[] = []) => {
+  return async (
+    question: string,
+    history: ModelMessage[] = [],
+    photos: File[] = [],
+  ) => {
     const calls: Call[] = [];
     const approvals: { args: unknown; name: string }[] = [];
     const agent = agents({
       apiKey,
       organizationId,
+      photos,
       threadId: crypto.randomUUID(),
       user,
     });
@@ -71,8 +95,9 @@ export const asker = (
       ...agent,
       tools: [...agent.tools, ...clientTools.map(asSent)],
       stream: false,
-      messages: [...history, { role: "user", content: question }],
+      messages: [...history, await askedWith(question, photos)],
       middleware: [
+        photoLabels,
         {
           onAfterToolCall: (_, { toolCall, toolName, result, error }) => {
             calls.push({

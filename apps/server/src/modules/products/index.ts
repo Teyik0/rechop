@@ -5,10 +5,10 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { readFormNull } from "../form-body";
 import { localeQuery } from "../locales/model";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuid, uuidGuard, versionHeaders } from "../shared";
-import { readNullFormRate } from "./helpers/form-body";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
@@ -88,7 +88,7 @@ export const productsRouter = new Elysia({
     {
       member: true,
       body: ProductModel.postBody,
-      transform: readNullFormRate,
+      transform: readFormNull("taxRate"),
       response: {
         201: ProductModel.productResult,
       },
@@ -190,7 +190,7 @@ export const productsRouter = new Elysia({
     {
       member: true,
       body: ProductModel.patchBody,
-      transform: readNullFormRate,
+      transform: readFormNull("taxRate"),
       headers: versionHeaders,
       response: {
         200: ProductModel.productResult,

@@ -72,9 +72,11 @@ const inventory = async (id: string) =>
     ).json()) as InventoryModel.stockResult,
   );
 
-const NON_BLANK = /\S/u;
+const SENTENCE = /\S+ \S+/u;
+const TURMERIC = /curcuma|curry/iu;
 const productForm = () => {
   let draft = stockDraftOf();
+  const attached = new Set<string>();
   return toolDefinition({
     name: productFormTool.name,
     description: productFormTool.description,
@@ -92,13 +94,17 @@ const productForm = () => {
           "",
       );
     }
+    for (const ref of fields.addPhotos ?? []) {
+      attached.add(ref);
+    }
     return {
       filled: Object.keys(fields),
-      form: formRecap(draft, spices.attributes),
+      form: { images: attached.size, ...formRecap(draft, spices.attributes) },
     };
   });
 };
-const ask = (question: string) => asker(api, member, [productForm()])(question);
+const ask = (question: string, photos: File[] = []) =>
+  asker(api, member, [productForm()])(question, [], photos);
 
 const filledForm = (calls: Call[]) => {
   const fill = calls.findLast(({ name }) => name === productFormTool.name);
@@ -339,7 +345,7 @@ describe.concurrent(
             translations: expect.arrayContaining([
               expect.objectContaining({
                 locale: LOCALE,
-                description: expect.stringMatching(NON_BLANK),
+                description: expect.stringMatching(SENTENCE),
               }),
             ]),
             ...(taxRate && { taxRate }),
@@ -353,3 +359,26 @@ describe.concurrent(
     );
   },
 );
+
+test("reads an attached photo and puts it in the form", async () => {
+  const photo = Bun.file(
+    `${import.meta.dir}/../../server/tests/public/curcuma.jpg`,
+  ) as unknown as File;
+  const runs = await Promise.all(
+    Array.from({ length: trials }, () =>
+      ask(
+        `In ${LOCALE}, fill the product form from this photo, in the ${spices.name} category, one variant without attributes at 4.50 €, stock not counted. Choose the name and a short description yourself.`,
+        [photo],
+      ),
+    ),
+  );
+  for (const { approvals, calls } of runs) {
+    expect(approvals).toEqual([]);
+    expectCalls(calls, { expected: [productFormTool.name], maxCalls: 8 });
+    const fills = calls.filter(({ name }) => name === productFormTool.name);
+    expect([
+      ...new Set(fills.flatMap(({ args }) => args.addPhotos ?? [])),
+    ]).toEqual(["photo:1"]);
+    expect(JSON.stringify(fills)).toMatch(TURMERIC);
+  }
+}, 180_000);
