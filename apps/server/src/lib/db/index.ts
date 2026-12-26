@@ -9,6 +9,7 @@ import type { languageCode } from "../../modules/locales/model";
 import type { status } from "../../modules/payments/model";
 import type { sales } from "../../modules/platform/model";
 import type { currency } from "../../modules/price-lists/model";
+import type { plan } from "../../modules/subscriptions/model";
 import { env } from "../env";
 import { instrument } from "./instrumentation";
 import { setTenant } from "./tenant";
@@ -130,7 +131,8 @@ export async function platformMerchants(
     ownerName: string | null;
     ownerEmail: string | null;
     stores: number;
-    hasProduct: boolean;
+    plan: plan;
+    products: number;
     priced: boolean;
     ships: boolean;
     vatExempt: boolean;

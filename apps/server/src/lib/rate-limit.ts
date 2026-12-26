@@ -2,6 +2,7 @@ import { db } from "@rechop/server/lib/db";
 import { and, eq, gt, lte, sql } from "drizzle-orm";
 
 import { rateLimitTable } from "../../drizzle/schema";
+import { PLANS } from "../modules/subscriptions/constants";
 
 export const LIMITS = {
   "discount:user": { max: 10, period: "1 minute" },
@@ -11,14 +12,19 @@ export const LIMITS = {
   "address:platform": { max: 5000, period: "24 hours" },
   "address-check:platform": { max: 2000, period: "24 hours" },
   "checkout:guest": { max: 20, period: "1 hour" },
-  "chat:organization": { max: 100, period: "24 hours" },
+  "chat:organization": { max: PLANS.FREE.messages, period: "24 hours" },
   "chat:platform": { max: 1000, period: "24 hours" },
   "withdrawal:ip": { max: 10, period: "1 hour" },
   "image-url:organization": { max: 1000, period: "1 hour" },
 } as const;
 
-export async function countUse(limit: keyof typeof LIMITS, id = "", uses = 1) {
-  const { max, period } = LIMITS[limit];
+export async function countUse(
+  limit: keyof typeof LIMITS,
+  id = "",
+  uses = 1,
+  max: number = LIMITS[limit].max,
+) {
+  const { period } = LIMITS[limit];
   await db
     .delete(rateLimitTable)
     .where(lte(rateLimitTable.resetAt, sql`now()`));
@@ -30,7 +36,7 @@ export async function countUse(limit: keyof typeof LIMITS, id = "", uses = 1) {
     .onConflictDoUpdate({
       target: rateLimitTable.key,
       set: {
-        count: sql`case when ${ended} then ${uses}::int else ${rateLimitTable.count} + ${uses}::int end`,
+        count: sql`case when ${ended} then ${uses}::int else greatest(${rateLimitTable.count}, least(${rateLimitTable.count}, ${max}::int) + ${uses}::int) end`,
         resetAt: sql`case when ${ended} then ${nextReset} else ${rateLimitTable.resetAt} end`,
       },
     })
@@ -44,8 +50,8 @@ export async function countUse(limit: keyof typeof LIMITS, id = "", uses = 1) {
   return { max, over: window.count > max, ...window };
 }
 
-export async function overLimit(limit: keyof typeof LIMITS, id = "", uses = 1) {
-  const { over, ...window } = await countUse(limit, id, uses);
+export async function overLimit(...counted: Parameters<typeof countUse>) {
+  const { over, ...window } = await countUse(...counted);
   return over ? window : undefined;
 }
 
@@ -70,8 +76,11 @@ export async function giveBack(
   }
 }
 
-export async function usedOf(limit: keyof typeof LIMITS, id = "") {
-  const { max } = LIMITS[limit];
+export async function usedOf(
+  limit: keyof typeof LIMITS,
+  id = "",
+  max: number = LIMITS[limit].max,
+) {
   const [window] = await db
     .select({ count: rateLimitTable.count })
     .from(rateLimitTable)

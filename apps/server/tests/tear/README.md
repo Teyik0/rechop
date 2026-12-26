@@ -26,10 +26,10 @@ see the server's errors.
 
 - `harness.ts`: import it first, statically. It creates the database, releases tear's boot hooks,
   then loads the third-party stubs (storefront purge, address validation, email, Pwned Passwords)
-  and the Stripe and UploadThing mocks, and opens Spice World's Stripe account. Exports `testDb`,
+  and the Stripe and UploadThing mocks, opens Spice World's Stripe account and puts it on Max. Exports `testDb`,
   `stripe` and `spiceWorldStoreId`. The mock refuses a call that names no merchant account.
-- `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()` (with an active
-  Stripe account, whose id is `account`), `newShopper(shop)`, `query` (the locale).
+- `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()` (on Max, with
+  an active Stripe account, whose id is `account`), `newShopper(shop)`, `query` (the locale).
 - `fixtures.ts`: setup for `open` only, which throws on any refusal: `uniqueName`, `newShop`,
   `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart`, `placeOrder`,
   `homeOf` (the merchant's first location), `newLocation`, `sendStock`,

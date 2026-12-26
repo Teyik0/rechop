@@ -9,7 +9,7 @@ import type * as SubscriptionModel from "../model";
 
 export interface SubscriptionState extends Omit<
   SubscriptionModel.subscription,
-  "billed"
+  "billed" | "usage"
 > {
   stripeSubscriptionId: string | null;
 }
@@ -20,7 +20,7 @@ const NONE = {
   periodEnd: null,
   cancelsAt: null,
   nextPlan: null,
-} as const satisfies Omit<SubscriptionModel.subscription, "billed">;
+} as const satisfies Omit<SubscriptionModel.subscription, "billed" | "usage">;
 
 const PAID_STATUSES = new Map<string, SubscriptionModel.status>([
   ["active", "ACTIVE"],
@@ -163,6 +163,7 @@ export async function checkoutUrl(
     line_items: [{ price: await priceOf(plan), quantity: 1 }],
     allowed_payment_method_types: ["card"],
     allow_promotion_codes: true,
+    payment_method_collection: "if_required",
     success_url: settings(),
     cancel_url: settings(),
   });

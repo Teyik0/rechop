@@ -30,7 +30,7 @@ export async function readMerchants(organizationId?: string) {
   const rows = await platformMerchants(recentDays, organizationId);
   return rows.map(({ stripeAccountId, ...row }) => {
     const done: Record<PlatformModel.setupStep, boolean> = {
-      PRODUCT: row.hasProduct,
+      PRODUCT: row.products > 0,
       PRICE: row.priced,
       SHIPPING: row.ships,
       SELLER: row.vatExempt && !isInvented(row.siren) && row.hasTexts,
@@ -50,7 +50,9 @@ export async function readMerchants(organizationId?: string) {
           : { name: row.ownerName ?? "", email: row.ownerEmail },
       state: stateOf(missing, row.sales),
       missing,
+      plan: row.plan,
       stores: row.stores,
+      products: row.products,
       payment: row.paymentStatus && {
         status: row.paymentStatus,
         dueBy: row.paymentDueBy,

@@ -39,6 +39,7 @@ import {
   translated,
   waitFor,
 } from "../utils/helper";
+import { setPlan } from "../utils/stores";
 
 await mockUtapi();
 const image = `${import.meta.dir}/../public/cumin.webp`;
@@ -72,6 +73,7 @@ const figuresOf = (rows: ProductModel.productListItem[]) =>
 
 const openMerchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);
+  await setPlan(testDb, organizationId, "MAX");
   const own = { headers: { cookie } };
   const { products } = treaty(productsRouter, own);
   const { stores } = treaty(storeRouter, own);

@@ -5,6 +5,7 @@ import {
   addDomains,
   removeDomains,
 } from "@rechop/server/modules/stores/helpers/writes";
+import type * as SubscriptionModel from "@rechop/server/modules/subscriptions/model";
 import { and, eq, isNull } from "drizzle-orm";
 
 import {
@@ -12,6 +13,7 @@ import {
   paymentAccountTable,
   storeLocaleTable,
   storeTable,
+  subscriptionTable,
 } from "../../drizzle/schema";
 import type { TestDatabase } from "./db-manager";
 
@@ -120,6 +122,34 @@ export const openTestPayments = async (
     }
     return opened.id;
   });
+
+export const setPlan = async (
+  { db }: Pick<TestDatabase, "db">,
+  organizationId: string,
+  plan: SubscriptionModel.plan,
+) => {
+  const paid = {
+    plan,
+    status: "ACTIVE" as const,
+    stripeSubscriptionId: `sub_test_${organizationId}`,
+    periodEnd: new Date(Date.now() + 30 * 86_400_000),
+  };
+  const state =
+    plan === "FREE"
+      ? { plan, status: "INACTIVE" as const, periodEnd: null }
+      : paid;
+  await db
+    .insert(subscriptionTable)
+    .values({
+      organizationId,
+      stripeCustomerId: `cus_test_${organizationId}`,
+      ...state,
+    })
+    .onConflictDoUpdate({
+      target: subscriptionTable.organizationId,
+      set: state,
+    });
+};
 
 export const acceptedTermsId = async (
   testDb: TestDatabase,

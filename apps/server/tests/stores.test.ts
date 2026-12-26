@@ -5,7 +5,6 @@ import { authIssuer, env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { MAX_STORES } from "@rechop/server/modules/stores/constants";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { SQL } from "bun";
@@ -574,27 +573,6 @@ describe.concurrent("Stores", () => {
       { headers: { "x-version": store.version } },
     );
     expect(renamed).toMatchObject({ name: "Renamed", handle: store.handle });
-  });
-
-  test("caps an organization at its store limit, even when they open at once", async () => {
-    const { cookie } = await createMember(testDb);
-    const theirs = treaty(storeRouter, { headers: { cookie } }).stores;
-    const opened = await Promise.all(
-      Array.from({ length: MAX_STORES + 2 }, (_, index) =>
-        theirs.post({
-          name: `Shop ${index}`,
-          handle: `shop-${randomLowerString(10)}`,
-          locales: [LOCALE],
-          defaultLocale: LOCALE,
-          currency: "EUR",
-        }),
-      ),
-    );
-    expect(
-      opened.flatMap(({ error }) => (error ? [error.value] : [])),
-    ).toMatchObject([{ code: "STORE_LIMIT" }, { code: "STORE_LIMIT" }]);
-    const { data: listed } = await theirs.get();
-    expect(listed).toHaveLength(MAX_STORES);
   });
 
   test("keeps each organization's stores to its members", async () => {

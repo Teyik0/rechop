@@ -17,7 +17,13 @@ import { Link } from "@teyik0/furin/link";
 
 import { ROW_LINK } from "../../../components/row-link";
 import { UserAvatar } from "../../../components/user-avatar";
-import { formatAgo, formatDate, formatPrice } from "../../../lib/format";
+import {
+  formatAgo,
+  formatDate,
+  formatPrice,
+  formatUsed,
+  label,
+} from "../../../lib/format";
 import { STEPS } from "../constants";
 import { SetupBar, StateBadge } from "./merchant-state";
 
@@ -72,6 +78,7 @@ export function MerchantsTable({
             <TableHead className="pl-4">Merchant</TableHead>
             <TableHead className="hidden sm:table-cell">State</TableHead>
             <TableHead className="hidden md:table-cell">Next Step</TableHead>
+            <TableHead className="hidden sm:table-cell">Plan</TableHead>
             <TableHead className="pr-4 text-right md:pr-2">
               Sales<span className="hidden sm:inline">, 30 Days</span>
             </TableHead>
@@ -95,8 +102,18 @@ export function MerchantsTable({
 }
 
 function MerchantRow({ merchant }: { merchant: PlatformModel.merchant }) {
-  const { createdAt, id, lastSaleAt, missing, name, owner, sales, state } =
-    merchant;
+  const {
+    createdAt,
+    id,
+    lastSaleAt,
+    missing,
+    name,
+    owner,
+    plan,
+    products,
+    sales,
+    state,
+  } = merchant;
   return (
     <TableRow className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative">
       <TableCell className="w-full max-w-0 min-w-44 py-2.5 pl-4 sm:min-w-56">
@@ -126,6 +143,12 @@ function MerchantRow({ merchant }: { merchant: PlatformModel.merchant }) {
         <SetupBar className="mb-1.5" missing={missing} />
         <span className={missing.length ? "" : "text-muted-foreground"}>
           {nextStep(missing)}
+        </span>
+      </TableCell>
+      <TableCell className="hidden sm:table-cell">
+        {label(plan)}
+        <span className="text-muted-foreground block text-xs tabular-nums">
+          {formatUsed(products)} {products === 1 ? "product" : "products"}
         </span>
       </TableCell>
       <TableCell className="pr-4 text-right tabular-nums md:pr-2">

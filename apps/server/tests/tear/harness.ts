@@ -6,7 +6,7 @@ import { setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
 import { createTestDatabase } from "../utils/db-manager";
-import { openTestPayments, serveShopHosts } from "../utils/stores";
+import { openTestPayments, serveShopHosts, setPlan } from "../utils/stores";
 
 const mbtEntry = Bun.resolveSync("@anomaly/tear/mbt", import.meta.dir);
 const { releaseBoot } = await import(
@@ -62,6 +62,7 @@ process.on("exit", () => {
 });
 export const spiceWorldStoreId = await serveShopHosts(testDb);
 await openTestPayments(testDb, testDb.shopOrganizationId);
+await setPlan(testDb, testDb.shopOrganizationId, "MAX");
 
 const { mockStripe, mockUtapi } = await import("../utils/helper");
 const { stripeClient } = await import("@rechop/server/lib/stripe");

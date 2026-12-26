@@ -51,6 +51,7 @@ interface Merchant {
   messages?: number;
   name: string;
   owner: string;
+  plan?: "PRO" | "MAX";
   product: string;
   sales?: { every: number; from: number; price: number };
   steps: number;
@@ -67,6 +68,7 @@ const MERCHANTS: Merchant[] = [
     product: "linen tablecloth",
     steps: 6,
     sales: { price: 5300, every: 1, from: 36 },
+    plan: "MAX",
     messages: 4,
   },
   {
@@ -77,6 +79,7 @@ const MERCHANTS: Merchant[] = [
     product: "chestnut honey",
     steps: 6,
     sales: { price: 2400, every: 3, from: 60 },
+    plan: "PRO",
   },
   {
     name: "Atelier Brume",
@@ -102,7 +105,7 @@ const MERCHANTS: Merchant[] = [
     joined: 8,
     product: "ethiopian coffee",
     steps: 4,
-    messages: 31,
+    messages: 17,
   },
   {
     name: "Les Ruches du Lac",
@@ -263,11 +266,13 @@ async function addSales(
   tx: Tx,
   { every, from }: NonNullable<Merchant["sales"]>,
   {
+    plan,
     buyerId,
     locationId,
     product,
     storeId,
   }: {
+    plan: NonNullable<Merchant["plan"]> | "FREE";
     buyerId: string;
     locationId: string;
     product: Awaited<ReturnType<typeof addProduct>>;
@@ -323,7 +328,7 @@ async function addSales(
         subtotalAmount,
         shippingAmount: SHIPPING,
         totalAmount,
-        applicationFeeAmount: applicationFeeOf(totalAmount, "FREE"),
+        applicationFeeAmount: applicationFeeOf(totalAmount, plan),
       },
       parcel: {
         id: parcelId,
@@ -356,11 +361,20 @@ async function addSales(
 }
 
 async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
-  const { handle, messages, name, owner, sales, steps } = merchant;
+  const { handle, messages, name, owner, plan, sales, steps } = merchant;
   const { buyerId, organizationId } = await addTeam(tx, merchant, emailDomain);
   await setTenant(tx, organizationId);
   await tx.execute(sql`set local role rechop_app`);
   await addFirstLocale(tx, LOCALE);
+  if (plan) {
+    await tx.insert(subscriptionTable).values({
+      stripeCustomerId: `cus_seed_${handle}`,
+      stripeSubscriptionId: `sub_seed_${handle}`,
+      plan,
+      status: "ACTIVE",
+      periodEnd: new Date(Date.now() + 20 * DAY),
+    });
+  }
   const store = await createStore(tx, organizationId, {
     name,
     handle,
@@ -426,6 +440,7 @@ async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
   const location = await tx.query.location.findFirst({ columns: { id: true } });
   if (sales && product && location) {
     await addSales(tx, sales, {
+      plan: plan ?? "FREE",
       buyerId,
       locationId: location.id,
       product,

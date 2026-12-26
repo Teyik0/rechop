@@ -18,7 +18,7 @@ import {
   mockUtapi,
   race,
 } from "./utils/helper";
-import { serveLocales } from "./utils/stores";
+import { serveLocales, setPlan } from "./utils/stores";
 
 const ENGLISH = "en" as const;
 
@@ -30,6 +30,7 @@ const anyone = treaty(storeRouter);
 
 const merchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);
+  await setPlan(testDb, organizationId, "MAX");
   const headers = { headers: { cookie } };
   const { locales } = treaty(localeRouter, headers);
   const added = await locales.post({ code: ENGLISH });
