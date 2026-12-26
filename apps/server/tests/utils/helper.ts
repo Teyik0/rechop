@@ -254,10 +254,12 @@ export const mockRemoteImages = async () => {
 };
 
 export const verifyEmail = async ({ db }: TestDatabase, userId: string) => {
-  await db
-    .update(userTable)
-    .set({ emailVerified: true })
-    .where(eq(userTable.id, userId));
+  await db.transaction((tx) =>
+    tx
+      .update(userTable)
+      .set({ emailVerified: true })
+      .where(eq(userTable.id, userId)),
+  );
 };
 
 export const enableTwoFactor = async ({ db }: TestDatabase, userId: string) => {

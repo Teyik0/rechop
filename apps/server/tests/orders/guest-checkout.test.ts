@@ -701,11 +701,13 @@ describe.concurrent("Guest checkout", () => {
             .from(customerTable)
             .where(eq(customerTable.email, email))
             .for("update"),
-        async () =>
-          await testDb.db
-            .update(userTable)
-            .set({ email })
-            .where(eq(userTable.id, shopper.userId)),
+        () =>
+          testDb.db.transaction((tx) =>
+            tx
+              .update(userTable)
+              .set({ email })
+              .where(eq(userTable.id, shopper.userId)),
+          ),
         async (tx) => {
           filled.resolve(
             shopper.cart.patch(
