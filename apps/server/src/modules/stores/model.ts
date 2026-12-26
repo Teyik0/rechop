@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { listResult } from "../legal/model";
 import {
   localeCode,
   localized,
@@ -24,6 +25,8 @@ import {
   ASSORTMENTS,
   CONTACT_EMAIL,
   COUNTRIES,
+  LAUNCH_DOERS,
+  LAUNCH_STEPS,
   MAX_ASSORTMENT_EDITS,
   MAX_CAPTION,
   MAX_DELIVERY_DAYS,
@@ -405,3 +408,27 @@ export const patchBody = t.ObjectClosed({
   gallery: t.Optional(galleryEdits),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;
+
+export const launchStep = t.ObjectClosed({
+  what: t.UnionEnum(LAUNCH_STEPS, {
+    description:
+      "PRODUCT: the store sells a published product. PRICE: one of them has a price in the store's prices. DELIVERY: the store ships to a country, or offers pickup at one of its locations, open in the next 7 days (for a business that charges VAT, a store ships only while all its locations are in mainland France or Monaco, and offers pickup only there; until an owner says which business sells, it counts as exempt, so saving one that charges VAT can bring this step back). SELLER: an owner said which business sells, one Rechop can sell for. TEXTS: the terms of sale and the privacy policy are published in every language the store serves (missingTexts). PAYMENTS: the merchant's Stripe account is active. SITE: one of the merchant's own sites is proven for the store (verify_store_site), or the platform serves the store on a domain.",
+  }),
+  done: t.Boolean(),
+  who: t.UnionEnum(LAUNCH_DOERS, {
+    description:
+      "agent: you can do it with the tools; person: only an owner of the merchant can, on the screen at url.",
+  }),
+  url: t.String({ description: "The dashboard screen of this step." }),
+});
+export type launchStep = UnwrapSchema<typeof launchStep>;
+
+export const launch = t.ObjectClosed({
+  ready: t.Boolean({
+    description:
+      "Every step is done: a customer can pay, in every language the store serves, on its proven sites without an account, or on the domain the platform serves it on. Stock aside: a product sold out is still refused.",
+  }),
+  steps: t.Array(launchStep, { maxItems: LAUNCH_STEPS.length }),
+  missingTexts: listResult.properties.missing,
+});
+export type launch = UnwrapSchema<typeof launch>;

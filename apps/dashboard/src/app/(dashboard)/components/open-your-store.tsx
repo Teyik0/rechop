@@ -1,8 +1,20 @@
-import type * as LegalModel from "@rechop/server/modules/legal/model";
+import { LAUNCH_PLAN } from "@rechop/server/modules/stores/constants";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  MENU_CONTENT,
+  MENU_ITEM,
+} from "@rechop/ui/components/dropdown-menu";
 import { Link } from "@teyik0/furin/link";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useState } from "react";
 
 import { Panel } from "../../../components/panel";
 import { ROW_LINK } from "../../../components/row-link";
@@ -10,43 +22,116 @@ import { formatList } from "../../../lib/format";
 import { languageName } from "../../../lib/locales";
 import { ROW } from "../constants";
 
-export interface setupState {
-  delivers: boolean;
-  hasProduct: boolean;
-  identified: boolean;
-  missingTexts: LegalModel.listResult["missing"];
-  paid: boolean;
-  priced: boolean;
+export interface storeLaunch extends StoreModel.launch {
+  id: string;
+  name: string;
 }
 
-export const setupDone = ({
-  hasProduct,
-  identified,
-  missingTexts,
-  paid,
-  priced,
-  delivers,
-}: setupState) =>
-  hasProduct &&
-  identified &&
-  !missingTexts.length &&
-  paid &&
-  priced &&
-  delivers;
+export interface setupState {
+  several: boolean;
+  unready: storeLaunch[];
+}
+
+type Step = StoreModel.launchStep["what"];
+
+function StepLink({ store, what }: { store: storeLaunch; what: Step }) {
+  switch (what) {
+    case "PRODUCT":
+      return (
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.PRODUCT.screen}>
+          Add a product
+        </Link>
+      );
+    case "PRICE":
+      return (
+        <Link
+          className={ROW_LINK}
+          search={{ storeId: store.id }}
+          to={LAUNCH_PLAN.PRICE.screen}
+        >
+          Price it in this store
+        </Link>
+      );
+    case "DELIVERY":
+      return (
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.DELIVERY.screen}>
+          Ship or offer pickup
+        </Link>
+      );
+    case "SELLER":
+      return (
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.SELLER.screen}>
+          Say who sells
+        </Link>
+      );
+    case "TEXTS":
+      return (
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.TEXTS.screen}>
+          Publish your terms and privacy policy
+        </Link>
+      );
+    case "PAYMENTS":
+      return (
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.PAYMENTS.screen}>
+          Turn on payments
+        </Link>
+      );
+    case "SITE":
+      return (
+        <Link className={ROW_LINK} to={LAUNCH_PLAN.SITE.screen}>
+          Connect your site
+        </Link>
+      );
+    default:
+      return null;
+  }
+}
+
+const hintOf = (what: Step, { missingTexts }: storeLaunch): ReactNode => {
+  switch (what) {
+    case "PRODUCT":
+      return "Publish it with its name, photos and variants.";
+    case "PRICE":
+      return "A product sells here once it has a price in this store.";
+    case "DELIVERY":
+      return (
+        <>
+          One flat rate and one delivery time per country, or order pickup at
+          one of its{" "}
+          <Link className="relative z-10 underline" to="/settings/locations">
+            locations
+          </Link>
+          , open in the next 7 days.
+        </>
+      );
+    case "SELLER":
+      return "Checkout is refused until your stores can show who sells, a business Rechop can sell for.";
+    case "TEXTS":
+      return missingTexts.length
+        ? `Checkout is refused in a language without them. Missing: ${formatList(missingTexts.map(({ kind, locale }) => `${kind === "TERMS" ? "terms" : "privacy"} in ${languageName(locale)}`))}.`
+        : "The same texts serve every store.";
+    case "PAYMENTS":
+      return "Checkout is refused until your Stripe account is active.";
+    case "SITE":
+      return "Add the domain of your own site and prove it is yours: customers then pay from it.";
+    default:
+      return null;
+  }
+};
 
 function Step({
   children,
   done,
   hint,
-  soon = false,
+  who,
 }: {
   children: ReactNode;
-  done?: boolean;
+  done: boolean;
   hint: ReactNode;
-  soon?: boolean;
+  who: StoreModel.launchStep["who"];
 }) {
   return (
-    <li className={`${ROW} py-3 ${soon ? "opacity-60" : ""}`}>
+    <li className={`${ROW} py-3`}>
       <span
         className={`grid size-6 shrink-0 place-items-center rounded-full border ${done ? "bg-primary border-primary text-primary-foreground" : ""}`}
       >
@@ -58,95 +143,69 @@ function Step({
         </span>
         <span className="text-muted-foreground block text-xs">{hint}</span>
       </div>
-      {soon ? (
-        <Badge variant="secondary">Soon</Badge>
-      ) : (
-        <ChevronRightIcon
-          aria-hidden="true"
-          className="text-muted-foreground size-4"
-        />
+      {done || who === "agent" ? null : (
+        <Badge variant="secondary">Owner only</Badge>
       )}
+      <ChevronRightIcon
+        aria-hidden="true"
+        className="text-muted-foreground size-4"
+      />
       <span className="sr-only">{done ? "Done" : "To do"}</span>
     </li>
   );
 }
 
-export function OpenYourStore({
-  hasProduct,
-  identified,
-  missingTexts,
-  paid,
-  priced,
-  delivers,
-}: setupState) {
+function StorePicker({
+  onPick,
+  store,
+  stores,
+}: {
+  onPick: (id: string) => void;
+  store: storeLaunch;
+  stores: storeLaunch[];
+}) {
   return (
-    <Panel title="Open Your Store">
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button className="ml-auto" size="sm" variant="ghost" />}
+      >
+        {stores.length} stores to open
+        <ChevronDownIcon data-icon="inline-end" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={MENU_CONTENT}>
+        <DropdownMenuRadioGroup onValueChange={onPick} value={store.id}>
+          {stores.map(({ id, name }) => (
+            <DropdownMenuRadioItem className={MENU_ITEM} key={id} value={id}>
+              {name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function OpenYourStore({ several, unready }: setupState) {
+  const [picked, pick] = useState(unready[0]?.id);
+  const store = unready.find(({ id }) => id === picked) ?? unready[0];
+  if (!store) {
+    return null;
+  }
+  return (
+    <Panel
+      action={
+        unready.length > 1 ? (
+          <StorePicker onPick={pick} store={store} stores={unready} />
+        ) : null
+      }
+      title={several ? `Open ${store.name}` : "Open Your Store"}
+    >
       <ol className="divide-y">
-        <Step done={hasProduct} hint="Its name, photos and variants.">
-          <Link className={ROW_LINK} to="/products/new">
-            Add a product
-          </Link>
-        </Step>
-        <Step done={priced} hint="Set what it costs in your store.">
-          <Link className={ROW_LINK} to="/products">
-            Price it in your store
-          </Link>
-        </Step>
-        <Step
-          done={delivers}
-          hint="One flat rate and one delivery time per country, or order pickup at one of your locations."
-        >
-          <Link className={ROW_LINK} to="/settings/shipping">
-            Ship or offer pickup
-          </Link>
-        </Step>
-        <Step
-          done={identified}
-          hint="Your stores refuse checkout until they can show who sells."
-        >
-          <Link className={ROW_LINK} to="/settings/legal">
-            Say who sells
-          </Link>
-        </Step>
-        <Step
-          done={!missingTexts.length}
-          hint={
-            missingTexts.length
-              ? `Your stores refuse checkout in a language without them. Missing: ${formatList(missingTexts.map(({ kind, locale }) => `${kind === "TERMS" ? "terms" : "privacy"} in ${languageName(locale)}`))}.`
-              : "The same texts serve every store."
-          }
-        >
-          <Link className={ROW_LINK} to="/settings/legal">
-            Publish your terms and privacy policy
-          </Link>
-        </Step>
-        <Step
-          done={paid}
-          hint="Your stores refuse checkout until your Stripe account is active."
-        >
-          <Link className={ROW_LINK} to="/settings">
-            Turn on payments
-          </Link>
-        </Step>
-        <Step
-          hint={
-            <>
-              Sell on your own site, like{" "}
-              <a
-                className="relative z-10 underline underline-offset-4"
-                href="https://spice-world.rechop.app"
-                rel="noopener"
-                target="_blank"
-              >
-                Spice World
-              </a>
-              .
-            </>
-          }
-          soon
-        >
-          Connect your site
-        </Step>
+        {store.steps.map(({ done, what, who }) => (
+          <Step done={done} hint={hintOf(what, store)} key={what} who={who}>
+            <StepLink store={store} what={what} />
+          </Step>
+        ))}
       </ol>
     </Panel>
   );
