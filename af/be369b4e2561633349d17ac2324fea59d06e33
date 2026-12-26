@@ -1,0 +1,29 @@
+apps/dashboard/src/lib/sign-in.ts
+  s_e835eb0f337e79::t_caf33b3027c618 6,32-40,45,49-50,55-56
+apps/server/src/plugins/social-second-factor.ts
+  s_e835eb0f337e79::t_caf33b3027c618 45
+apps/server/src/plugins/openapi.plugin.ts
+  s_e835eb0f337e79::t_caf33b3027c618 52,54-57,62
+infra/setup.sh
+  s_e835eb0f337e79::t_caf33b3027c618 18-19,157-159,161,163-165,176,179,181-182
+infra/server.test.ts
+  s_e835eb0f337e79::t_caf33b3027c618 529-530,544-548,563,615-616,622-640,644-645
+apps/server/tests/google-two-factor.test.ts
+  s_e835eb0f337e79::t_caf33b3027c618 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afbe369b4e2561633349d17ac2324fea59d06e33",
+  "prompts": {},
+  "sessions": {
+    "s_e835eb0f337e79": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5291dda7-ffc1-4ca8-afde-47a6d30800d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
