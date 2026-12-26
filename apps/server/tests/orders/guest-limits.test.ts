@@ -240,7 +240,10 @@ describe("Guest limits", () => {
         .update(rateLimitTable)
         .set({ count: LIMITS["relay:search"].max })
         .where(
-          eq(rateLimitTable.key, `relay:search:${networkOf(`${prefix}::1`)}`),
+          eq(
+            rateLimitTable.key,
+            `relay:search:${spiceWorldStoreId}:${networkOf(`${prefix}::1`)}`,
+          ),
         )
         .returning({ key: rateLimitTable.key });
       expect(counted).toHaveLength(1);

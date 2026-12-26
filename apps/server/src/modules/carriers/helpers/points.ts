@@ -21,10 +21,10 @@ export interface Searcher {
 
 export async function limitRelay(
   limit: "relay:checkout" | "relay:search",
-  { ip, userId }: Searcher,
+  { ip, storeId, userId }: Pick<RelayShop, "storeId"> & Searcher,
 ) {
   const by = userId ?? (ip && networkOf(ip));
-  const over = by && (await overLimit(limit, by));
+  const over = by && (await overLimit(limit, `${storeId}:${by}`));
   return over ? new RelayLimitReached(over.resetAt) : undefined;
 }
 
@@ -66,7 +66,11 @@ export async function relayTo(
   { network, code, near }: CarrierModel.relayChoice,
   { firstName, lastName, phone }: CarrierModel.recipient,
 ) {
-  const limited = await limitRelay("relay:checkout", { ip, userId });
+  const limited = await limitRelay("relay:checkout", {
+    ip,
+    storeId: shop.storeId,
+    userId,
+  });
   if (limited) {
     return limited;
   }

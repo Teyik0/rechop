@@ -456,7 +456,7 @@ describe.concurrent("Delivery to a relay point", () => {
     const shop = await openRelay();
     await shop.fill();
     await testDb.db.insert(rateLimitTable).values({
-      key: `relay:checkout:${shop.customer.userId}`,
+      key: `relay:checkout:${shop.store.id}:${shop.customer.userId}`,
       count: LIMITS["relay:checkout"].max,
       resetAt: new Date(Date.now() + 3_600_000),
     });

@@ -352,7 +352,7 @@ describe.concurrent("Relay points near a customer", () => {
   test("a customer who searches without end is stopped, and nobody else", async () => {
     const [shop, other] = await Promise.all([openRelayShop(), openRelayShop()]);
     await testDb.db.insert(rateLimitTable).values({
-      key: `relay:search:${shop.userId}`,
+      key: `relay:search:${shop.store.id}:${shop.userId}`,
       count: LIMITS["relay:search"].max,
       resetAt: new Date(Date.now() + 3_600_000),
     });

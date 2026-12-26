@@ -58,8 +58,11 @@ export const carrierService = {
     ...shop
   }: CarrierModel.relayBody & RelayShop & Searcher) {
     return (
-      (await limitRelay("relay:search", { ip, userId })) ??
-      (await pointsNear(shop, near))
+      (await limitRelay("relay:search", {
+        ip,
+        storeId: shop.storeId,
+        userId,
+      })) ?? (await pointsNear(shop, near))
     );
   },
 };
