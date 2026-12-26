@@ -318,6 +318,11 @@ describe.concurrent("a merchant with two stores", () => {
     await setPlan(testDb, organizationId, "MAX");
     const priced = await opened.createStore();
     const reachable = await opened.createStore();
+    expect(await listed(organizationId)).toMatchObject({
+      plan: "MAX",
+      stores: 2,
+      products: 0,
+    });
     const missing = async () => (await listed(organizationId)).missing;
     await testDb.db
       .delete(shippingRateTable)

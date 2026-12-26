@@ -16,6 +16,7 @@ import {
   formatCount,
   formatDate,
   formatPercent,
+  formatUsed,
   formatWholePrice,
   label,
 } from "../../../../lib/format";
@@ -140,7 +141,7 @@ function Usage({
           <div className="grid content-start gap-0.5" key={term}>
             <dt className="text-muted-foreground text-xs">{term}</dt>
             <dd className="font-semibold tabular-nums">
-              {formatCount(used)}{" "}
+              {formatUsed(used)}{" "}
               <span className="text-muted-foreground font-normal">
                 {max === null ? "· no limit" : `of ${formatCount(max)}`}
               </span>

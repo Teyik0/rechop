@@ -26,7 +26,7 @@ export class StoreOwnerRequired extends HTTPError.id(
 
 export class StoreLimit extends HTTPError.id("STORE_LIMIT", "Conflict") {
   static readonly constraints = ["23514:Store_limit_check"];
-  override readonly detail = `Your plan has no store left: Free and Pro include ${PLANS.FREE.stores}, Max up to ${PLANS.MAX.stores}. An owner changes the plan on Settings > Organization. The stores already open keep selling.`;
+  override readonly detail = `Your plan has no store left: Free and Pro include ${PLANS.FREE.stores}, Max up to ${PLANS.MAX.stores}. From Free or Pro, an owner can take Max on Settings > Organization. The stores already open keep selling.`;
 }
 
 export class StoreHandleTaken extends HTTPError.id(

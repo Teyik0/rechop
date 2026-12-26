@@ -15,7 +15,7 @@ const INFO = {
   title: "Rechop: sell on your own website",
   version: "1",
   description:
-    "The public routes of a store: no key and no sign-in, from a browser on any website or from a server. Amounts are in the smallest unit of the store's currency, such as cents. A refused call answers with a problem: code says why, detail explains it.",
+    "The public routes of a store: no key and no sign-in, from a browser on any website or from a server. Amounts are in the smallest unit of the store's currency, such as cents. A refused call answers with a problem: code says why, detail explains it. A GET is kept for a minute. Past 300 calls in 10 seconds from one address, Cloudflare answers 429 for 10 seconds, with a page of its own and no code: a server that builds many pages reads lists rather than products one by one.",
 };
 
 const refused = {

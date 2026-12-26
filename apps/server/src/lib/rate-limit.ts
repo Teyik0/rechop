@@ -34,7 +34,7 @@ export async function overLimit(
     .onConflictDoUpdate({
       target: rateLimitTable.key,
       set: {
-        count: sql`case when ${ended} then ${uses}::int else least(${rateLimitTable.count}, ${max}::int) + ${uses}::int end`,
+        count: sql`case when ${ended} then ${uses}::int else greatest(${rateLimitTable.count}, least(${rateLimitTable.count}, ${max}::int) + ${uses}::int) end`,
         resetAt: sql`case when ${ended} then ${nextReset} else ${rateLimitTable.resetAt} end`,
       },
     })

@@ -19,9 +19,9 @@ import { ROW_LINK } from "../../../components/row-link";
 import { UserAvatar } from "../../../components/user-avatar";
 import {
   formatAgo,
-  formatCount,
   formatDate,
   formatPrice,
+  formatUsed,
   label,
 } from "../../../lib/format";
 import { STEPS } from "../constants";
@@ -148,7 +148,7 @@ function MerchantRow({ merchant }: { merchant: PlatformModel.merchant }) {
       <TableCell className="hidden sm:table-cell">
         {label(plan)}
         <span className="text-muted-foreground block text-xs tabular-nums">
-          {formatCount(products)} {products === 1 ? "product" : "products"}
+          {formatUsed(products)} {products === 1 ? "product" : "products"}
         </span>
       </TableCell>
       <TableCell className="pr-4 text-right tabular-nums md:pr-2">
