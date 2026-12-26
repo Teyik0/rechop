@@ -93,9 +93,9 @@ const hintOf = (what: Step, { missingTexts }: storeLaunch): ReactNode => {
     case "PRICE":
       return "A product sells here once it has a price in this store.";
     case "DELIVERY":
-      return "One flat rate and one delivery time per country, or order pickup at one of its locations.";
+      return "One flat rate and one delivery time per country, or order pickup at one of its locations, open in the next 7 days.";
     case "SELLER":
-      return "Checkout is refused until your stores can show who sells.";
+      return "Checkout is refused until your stores can show who sells, a business Rechop can sell for.";
     case "TEXTS":
       return missingTexts.length
         ? `Checkout is refused in a language without them. Missing: ${formatList(missingTexts.map(({ kind, locale }) => `${kind === "TERMS" ? "terms" : "privacy"} in ${languageName(locale)}`))}.`
@@ -134,7 +134,7 @@ function Step({
         <span className="text-muted-foreground block text-xs">{hint}</span>
       </div>
       {done || who === "agent" ? null : (
-        <Badge variant="secondary">Only you</Badge>
+        <Badge variant="secondary">Owner only</Badge>
       )}
       <ChevronRightIcon
         aria-hidden="true"

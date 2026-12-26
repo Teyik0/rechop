@@ -166,6 +166,25 @@ const newMerchant = async () => {
     });
     expect(live.error).toBeNull();
   };
+  const addPack = async (variantId: string) => {
+    const { data, error } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`plateau ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: [{ storeId: shop.id, amount: 900 }],
+          names: named("duo"),
+          slots: [{ quantity: 2, options: [{ variantId }] }],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    const [variant] = data?.variants ?? [];
+    expectDefined(variant);
+    return variant.id;
+  };
   const sell = async (version: number, seller: Partial<typeof business>) =>
     await testDb.db.insert(sellerTable).values({
       ...business,
@@ -175,6 +194,7 @@ const newMerchant = async () => {
       version,
     });
   return {
+    addPack,
     addProduct,
     cookie,
     editLocation,
@@ -212,6 +232,7 @@ const checkouts = (
     delivery: OrderModel.deliveryChoice,
     locale: "en" | "fr" = LOCALE,
     pages = pagesOf(site),
+    sold = variantId,
   ) => {
     const { error } = await guest.checkout.post(
       {
@@ -221,7 +242,7 @@ const checkouts = (
         guest: {
           email: `guest-${randomLowerString(12)}@example.com`,
           name: "Camille Durand",
-          items: [{ variantId, quantity: 1 }],
+          items: [{ variantId: sold, quantity: 1 }],
         },
       },
       { query: { locale } },
@@ -233,6 +254,45 @@ const checkouts = (
 
 const codeOf = (refusal: unknown) =>
   (refusal as { code?: string } | undefined)?.code ?? "PLACED";
+
+const readyStore = async () => {
+  const merchant = await newMerchant();
+  const { shop } = merchant;
+  const product = await merchant.addProduct();
+  await openPayments(testDb, merchant);
+  await merchant.editLocation({ address: place, hours, pickup });
+  const site = await proveSite({
+    organizationId: merchant.organizationId,
+    storeId: shop.id,
+  });
+  const served = `${shop.handle}.example.com`;
+  await serveDomains(testDb, shop.id, { add: [served] });
+  const online = checkouts(merchant, product.variantId, site.origin);
+  const shopper = await createShopper(testDb);
+  const customer = await shopper.shopAt(originOf(served), shop.id);
+  const refusals = async (
+    delivery?: OrderModel.deliveryChoice,
+    locale: "en" | "fr" = LOCALE,
+    sold = product.variantId,
+  ) => {
+    const to = delivery ?? (await online.collect());
+    const guest = codeOf(
+      await online.asGuest(to, locale, pagesOf(site.origin), sold),
+    );
+    const { error } = await customer.order({
+      items: [{ variantId: sold, quantity: 1 }],
+      delivery: to,
+      locale,
+    });
+    return [guest, codeOf(error?.value)];
+  };
+  const expectLeft = async (steps: Step[], code: string) => {
+    expect(left(await merchant.launch())).toEqual(steps);
+    expect(await refusals()).toEqual([code, code]);
+  };
+  await expectLeft([], "PLACED");
+  return { ...merchant, expectLeft, online, product, refusals };
+};
 
 describe.concurrent("Launch status", () => {
   test("a new store lists every step as left, and a store of another merchant is not found", async () => {
@@ -268,7 +328,7 @@ describe.concurrent("Launch status", () => {
     });
   });
 
-  test("each step left is the refusal of a checkout, with and without an account, and a store that collects only needs no rate", async () => {
+  test("a store that only collects needs no rate, and its site is left until it is proven, with and without an account", async () => {
     const merchant = await newMerchant();
     const { shop } = merchant;
     const product = await merchant.addProduct();
@@ -299,108 +359,146 @@ describe.concurrent("Launch status", () => {
     expect(codeOf(await unproven.asGuest(await unproven.collect()))).toBe(
       "RETURN_URL_NOT_ALLOWED",
     );
+    const elsewhere = await (
+      await createShopper(testDb)
+    ).shopAt(`https://${shop.handle}.example.org`, shop.id);
+    const signedIn = await elsewhere.order({
+      items: [{ variantId: product.variantId, quantity: 1 }],
+      delivery: await unproven.collect(),
+      locale: LOCALE,
+    });
+    expect(codeOf(signedIn.error?.value)).toBe("SHOP_ORIGIN_REQUIRED");
 
     const site = await proveSite({
       organizationId: merchant.organizationId,
       storeId: shop.id,
     });
-    const served = `${shop.handle}.example.com`;
-    await serveDomains(testDb, shop.id, { add: [served] });
-    const ready = await merchant.launch();
-    expect(ready).toMatchObject({ ready: true, missingTexts: [] });
-    const online = checkouts(merchant, product.variantId, site.origin);
-    const shopper = await createShopper(testDb);
-    const customer = await shopper.shopAt(originOf(served), shop.id);
-    const refusals = async (
-      delivery?: OrderModel.deliveryChoice,
-      locale: "en" | "fr" = LOCALE,
-    ) => {
-      const to = delivery ?? (await online.collect());
-      const guest = codeOf(await online.asGuest(to, locale));
-      const { error } = await customer.order({
-        items: [{ variantId: product.variantId, quantity: 1 }],
-        delivery: to,
-        locale,
-      });
-      return [guest, codeOf(error?.value)];
-    };
-    const expectLeft = async (steps: Step[], code: string) => {
-      expect(left(await merchant.launch())).toEqual(steps);
-      expect(await refusals()).toEqual([code, code]);
-    };
-    await expectLeft([], "PLACED");
+    expect(await merchant.launch()).toMatchObject({
+      ready: true,
+      missingTexts: [],
+    });
+    const proven = checkouts(merchant, product.variantId, site.origin);
+    expect(codeOf(await proven.asGuest(await proven.collect()))).toBe("PLACED");
+  });
 
-    await product.edit({ status: "DRAFT" });
-    await expectLeft(["PRODUCT", "PRICE"], "VARIANT_NOT_AVAILABLE");
-    await product.edit({ status: "PUBLISHED" });
-    await expectLeft([], "PLACED");
+  test("PRODUCT left: a draft product, or one the store does not carry", async () => {
+    const store = await readyStore();
+    await store.product.edit({ status: "DRAFT" });
+    await store.expectLeft(["PRODUCT", "PRICE"], "VARIANT_NOT_AVAILABLE");
+    await store.product.edit({ status: "PUBLISHED" });
+    await store.expectLeft([], "PLACED");
+    await store.editStore({ assortment: "SELECTED" });
+    await store.expectLeft(["PRODUCT", "PRICE"], "VARIANT_NOT_AVAILABLE");
+  });
 
-    await merchant.editStore({ assortment: "SELECTED" });
-    await expectLeft(["PRODUCT", "PRICE"], "VARIANT_NOT_AVAILABLE");
-    await merchant.editStore({ assortment: "ALL" });
+  test("PRICE left: a product priced in another store only, until a pack of it is priced here", async () => {
+    const store = await readyStore();
+    const { product, shop } = store;
+    await setPlan(testDb, store.organizationId, "MAX");
+    const other = await createShop(store.cookie);
+    await product.edit({
+      variants: {
+        update: [
+          {
+            id: product.variantId,
+            prices: {
+              create: [{ storeId: other.id, amount: 500 }],
+              delete: [shop.id],
+            },
+          },
+        ],
+      },
+    });
+    await store.expectLeft(["PRICE"], "VARIANT_NOT_AVAILABLE");
+    const pack = await store.addPack(product.variantId);
+    expect(left(await store.launch())).toEqual([]);
+    expect(await store.refusals(undefined, LOCALE, pack)).toEqual([
+      "PLACED",
+      "PLACED",
+    ]);
+  });
 
-    await merchant.editLocation({ pickup: null });
-    await expectLeft(["DELIVERY"], "PICKUP_NOT_OFFERED");
-    expect(await refusals(home())).toEqual([
+  test("DELIVERY left: a pickup place closed for the next 7 days, or no pickup and no rate", async () => {
+    const store = await readyStore();
+    await store.editLocation({
+      hours: {
+        ...hours,
+        week: { ...hours.week, tue: [], wed: [], thu: [], fri: [], sat: [] },
+      },
+    });
+    await store.expectLeft(["DELIVERY"], "PICKUP_TIME_GONE");
+    await store.editLocation({ hours });
+    await store.editLocation({ pickup: null });
+    await store.expectLeft(["DELIVERY"], "PICKUP_NOT_OFFERED");
+    expect(await store.refusals(home())).toEqual([
       "COUNTRY_NOT_SHIPPED",
       "COUNTRY_NOT_SHIPPED",
     ]);
-    await merchant.editStore({
+    await store.editStore({
       shipping: { create: [{ country: "FR", amount: 500, maxDays: 3 }] },
     });
-    expect(left(await merchant.launch())).toEqual([]);
-    expect(await refusals(home())).toEqual(["PLACED", "PLACED"]);
-    await merchant.editLocation({ pickup });
+    expect(left(await store.launch())).toEqual([]);
+    expect(await store.refusals(home())).toEqual(["PLACED", "PLACED"]);
+  });
 
-    await merchant.sell(2, {
+  test("DELIVERY left: a location overseas for a business that charges VAT", async () => {
+    const store = await readyStore();
+    await store.sell(2, {
+      vatExempt: false,
+      vatNumber: `FR44${business.siren}`,
+    });
+    await store.editStore({
+      shipping: { create: [{ country: "FR", amount: 500, maxDays: 3 }] },
+    });
+    await store.expectLeft([], "PLACED");
+    const collected = await store.online.collect();
+    await store.editLocation({
+      address: { ...place, postalCode: "97400", city: "Saint-Denis" },
+    });
+    expect(left(await store.launch())).toEqual(["DELIVERY"]);
+    expect(await store.refusals(home())).toEqual([
+      "SHIPPING_VAT_NOT_COMPUTED",
+      "SHIPPING_VAT_NOT_COMPUTED",
+    ]);
+    expect(await store.refusals(collected)).toEqual([
+      "PICKUP_VAT_NOT_COMPUTED",
+      "PICKUP_VAT_NOT_COMPUTED",
+    ]);
+  });
+
+  test("SELLER left: a business overseas that charges VAT", async () => {
+    const store = await readyStore();
+    await store.sell(2, {
       vatExempt: false,
       vatNumber: `FR44${business.siren}`,
       address: { ...business.address, postalCode: "97400" },
     });
-    expect(left(await merchant.launch())).toEqual(["SELLER"]);
-    expect(await refusals(home())).toEqual([
-      "STORE_NOT_READY",
-      "STORE_NOT_READY",
-    ]);
-    await merchant.sell(3, {
-      vatExempt: false,
-      vatNumber: `FR44${business.siren}`,
-    });
-    await expectLeft([], "PLACED");
-    const collected = await online.collect();
-    await merchant.editLocation({
-      address: { ...place, postalCode: "97400", city: "Saint-Denis" },
-    });
-    expect(left(await merchant.launch())).toEqual(["DELIVERY"]);
-    expect(await refusals(home())).toEqual([
-      "SHIPPING_VAT_NOT_COMPUTED",
-      "SHIPPING_VAT_NOT_COMPUTED",
-    ]);
-    expect(await refusals(collected)).toEqual([
-      "PICKUP_VAT_NOT_COMPUTED",
-      "PICKUP_VAT_NOT_COMPUTED",
-    ]);
-    await merchant.editLocation({ address: place });
+    await store.expectLeft(["SELLER"], "STORE_NOT_READY");
+  });
 
-    await merchant.speakEnglish(product);
-    await merchant.editStore({ locales: { add: ["en"] } });
-    const english = await merchant.launch();
+  test("TEXTS left: a language served without its terms and privacy policy refuses checkout in that language only", async () => {
+    const store = await readyStore();
+    await store.speakEnglish(store.product);
+    await store.editStore({ locales: { add: ["en"] } });
+    const english = await store.launch();
     expect(left(english)).toEqual(["TEXTS"]);
     expect(english.missingTexts).toEqual([
       { kind: "TERMS", locale: "en" },
       { kind: "PRIVACY", locale: "en" },
     ]);
-    expect(await refusals(undefined, "en")).toEqual([
+    expect(await store.refusals(undefined, "en")).toEqual([
       "STORE_NOT_READY",
       "STORE_NOT_READY",
     ]);
-    expect(await refusals()).toEqual(["PLACED", "PLACED"]);
-    await merchant.editStore({ locales: { remove: ["en"] } });
+    expect(await store.refusals()).toEqual(["PLACED", "PLACED"]);
+  });
 
+  test("PAYMENTS left: a Stripe account disconnected", async () => {
+    const store = await readyStore();
     const account = await testDb.db.query.paymentAccount.findFirst({
       columns: { stripeAccountId: true },
       where: {
-        organizationId: merchant.organizationId,
+        organizationId: store.organizationId,
         replacedAt: { isNull: true },
       },
     });
@@ -411,7 +509,7 @@ describe.concurrent("Launch status", () => {
       object: { object: "application", id: "ca_rechop" },
     });
     expect(status).toBe(200);
-    await expectLeft(["PAYMENTS"], "PAYMENTS_NOT_READY");
+    await store.expectLeft(["PAYMENTS"], "PAYMENTS_NOT_READY");
   });
 
   test("each store of a merchant has its own list", async () => {

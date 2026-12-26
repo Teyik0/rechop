@@ -49,8 +49,10 @@ async function delivers(tx: Tx, storeId: string) {
     return true;
   }
   const schemes = await Promise.all(
-    (await readPickups(tx, storeId)).map(({ address, id }) =>
-      taxSchemeOf(tx, storeId, payer, { ...address, pickupId: id }),
+    (await readPickups(tx, storeId)).flatMap(({ address, id, times }) =>
+      times.length > 0
+        ? [taxSchemeOf(tx, storeId, payer, { ...address, pickupId: id })]
+        : [],
     ),
   );
   return schemes.some((scheme) => !(scheme instanceof Error));
