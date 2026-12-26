@@ -1,0 +1,23 @@
+infra/README.md
+  s_e835eb0f337e79::t_4cf7a50f7b5fc5 77
+infra/server.test.ts
+  s_e835eb0f337e79::t_6bd18ef636c20d 622-632
+infra/setup.sh
+  s_e835eb0f337e79::t_81628c8b5ad45d 28,132-139,141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb792c99c228ddad1bde51933b6f86f3195108eb",
+  "prompts": {},
+  "sessions": {
+    "s_e835eb0f337e79": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5291dda7-ffc1-4ca8-afde-47a6d30800d2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
