@@ -1,4 +1,5 @@
 import * as McpModel from "@rechop/server/modules/mcp/model";
+import { pageOf } from "@rechop/server/modules/mcp/page";
 import { Button } from "@rechop/ui/components/button";
 import type { AnyFormApi } from "@rechop/ui/components/form";
 import { useSelector } from "@rechop/ui/components/form";
@@ -10,19 +11,15 @@ import {
 } from "@rechop/ui/components/tooltip";
 import { useIsMobile } from "@rechop/ui/hooks/use-mobile";
 import { standardSchema } from "@rechop/ui/lib/schema";
-import { cn } from "@rechop/ui/lib/utils";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { toolDefinition } from "@tanstack/ai/client";
-import type { AnyClientTool } from "@tanstack/ai/client";
+import type { AnyClientTool, UIMessage } from "@tanstack/ai/client";
 import { Markdown } from "@tanstack/markdown/react";
 import { useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 import type { UnwrapSchema } from "elysia";
 import {
-  CheckIcon,
-  ChevronRightIcon,
   MessageCircleIcon,
-  ShieldAlertIcon,
   SparklesIcon,
   SquarePenIcon,
   XIcon,
@@ -39,13 +36,17 @@ import {
 import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
+import { useDecisions } from "../lib/chat-mode";
 import type { ChatPhoto, PhotoOf } from "../lib/chat-photos";
 import { imagePart, photoFinder, photosOf } from "../lib/chat-photos";
 import { chatStorage, keepChatStored } from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
+import { ToolApprovals } from "./chat-approvals";
 import { ChatChart, markdownComponents } from "./chat-chart";
 import { Composer } from "./chat-composer";
 import { droppedOn, PhotoStrip, usePhotos } from "./chat-photos";
+import type { StepState } from "./chat-steps";
+import { ChatStep } from "./chat-steps";
 
 const ChatContext = createContext<{
   open: boolean;
@@ -120,12 +121,8 @@ const connection = fetchServerSentEvents("/api/chat", {
 });
 const NO_CLEARS: Record<string, string[]> = {};
 
-type Approval = Extract<
-  ReturnType<typeof useChat>["interrupts"][number],
-  { kind: "server-tool-approval" }
->;
-
 const DOCKED_FROM = 1280;
+const PAST_THE_PATH = /[?#]/u;
 
 const normalizeLegacyChartInput = (input: unknown) => {
   if (typeof input !== "object" || input === null || !("unit" in input)) {
@@ -370,6 +367,38 @@ function ChatStarters({
   );
 }
 
+const pageAt = (href: string) => {
+  const [pathname = "/"] = href.split(PAST_THE_PATH);
+  try {
+    return pageOf(decodeURI(pathname));
+  } catch {
+    return pageOf(pathname);
+  }
+};
+
+const stateOf = (
+  { parts }: UIMessage,
+  {
+    approval,
+    id,
+    output,
+  }: { approval?: { approved?: boolean }; id: string; output?: unknown },
+): StepState => {
+  if (approval?.approved === false) {
+    return "rejected";
+  }
+  const failed = parts.some(
+    (part) =>
+      part.type === "tool-result" &&
+      part.toolCallId === id &&
+      part.state === "error",
+  );
+  if (failed) {
+    return "failed";
+  }
+  return output === undefined ? "running" : "done";
+};
+
 export function ChatPanel({ userId }: { userId: string }) {
   const {
     open,
@@ -380,7 +409,9 @@ export function ChatPanel({ userId }: { userId: string }) {
     ask,
     photos: attached,
   } = use(ChatContext);
-  const { refresh } = useRouter();
+  const { currentHref, refresh } = useRouter();
+  const page = pageAt(currentHref);
+  const forwardedProps = useMemo(() => ({ page }), [page]);
   const overlaid = useIsMobile(DOCKED_FROM);
   const {
     messages,
@@ -400,22 +431,16 @@ export function ChatPanel({ userId }: { userId: string }) {
     threadId: userId,
     persistence: chatStorage,
     tools,
+    forwardedProps,
     onFinish: () => refresh(),
   });
   const approvals = interrupts.filter(
     (interrupt) => interrupt.kind === "server-tool-approval",
   );
-  const [decisions, setDecisions] = useState<
-    Record<string, boolean | undefined>
-  >({});
-  const decide = (approval: Approval, approved?: boolean) => {
-    setDecisions((current) => ({ ...current, [approval.id]: approved }));
-    if (approved === undefined) {
-      approval.clearResolution();
-    } else {
-      approval.resolveInterrupt(approved);
-    }
-  };
+  const { decide, decisions, mode, setMode, shown } = useDecisions(approvals, {
+    running: isLoading,
+    userId,
+  });
   const restarts = [...RESTARTS.values()].includes(error?.message ?? "");
   const retry = () => {
     if (restarts) {
@@ -454,7 +479,7 @@ export function ChatPanel({ userId }: { userId: string }) {
 
   const busy = isLoading || isHydrating;
   const held =
-    approvals.length > 0 && !resuming && (asked || heldBy === pending)
+    shown.length > 0 && !resuming && (asked || heldBy === pending)
       ? "Approve or reject the changes above first."
       : undefined;
   const send = (written: string) => {
@@ -566,23 +591,24 @@ export function ChatPanel({ userId }: { userId: string }) {
                       return <ChatChart key={part.id} {...input} />;
                     }
                     if (
-                      approvals.some(({ toolCallId }) => toolCallId === part.id)
+                      shown.some(({ toolCallId }) => toolCallId === part.id)
                     ) {
                       return null;
                     }
                     return (
-                      <ToolCall
+                      <ChatStep
                         key={part.id}
                         name={part.name}
+                        onOpen={() => overlaid && setOpen(false)}
                         output={part.output}
-                        rejected={part.approval?.approved === false}
+                        state={stateOf(message, part)}
                       />
                     );
                   }
                   return null;
                 })}
                 <ToolApprovals
-                  approvals={approvals.filter(({ toolCallId }) =>
+                  approvals={shown.filter(({ toolCallId }) =>
                     message.parts.some(
                       (part) =>
                         part.type === "tool-call" && part.id === toolCallId,
@@ -590,6 +616,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                   )}
                   decide={decide}
                   decisions={decisions}
+                  photos={sent.flat().map(({ src }) => src)}
                   resuming={resuming}
                 />
               </div>
@@ -649,8 +676,10 @@ export function ChatPanel({ userId }: { userId: string }) {
         field={composer}
         from={sentPhotos}
         loading={isLoading}
+        mode={mode}
         onClose={() => setOpen(false)}
         onDraft={setDraft}
+        onMode={setMode}
         onSend={() => {
           if (send(draft)) {
             setDraft("");
@@ -682,226 +711,5 @@ export function ChatPanel({ userId }: { userId: string }) {
     >
       {panel}
     </aside>
-  );
-}
-
-interface Decisions {
-  decide: (approval: Approval, approved?: boolean) => void;
-  decisions: Record<string, boolean | undefined>;
-}
-
-function ToolApprovals({
-  approvals,
-  decide,
-  decisions,
-  resuming,
-}: Decisions & {
-  approvals: Approval[];
-  resuming: boolean;
-}) {
-  const pending = approvals.filter(({ status }) => status === "pending");
-  const resolveAll = (approved: boolean) => {
-    for (const approval of pending) {
-      decide(approval, approved);
-    }
-  };
-  if (approvals.length === 0) {
-    return null;
-  }
-  return (
-    <section
-      aria-label="Changes waiting for approval"
-      className="divide-y rounded-lg border text-xs"
-    >
-      <header className="flex items-center gap-2 px-3 py-2">
-        <ShieldAlertIcon
-          aria-hidden="true"
-          className="text-warning size-3.5 shrink-0"
-        />
-        <span className="mr-auto font-medium">
-          {approvals.length === 1
-            ? "1 change to approve"
-            : `${approvals.length} changes to approve`}
-        </span>
-        {pending.length > 1 ? (
-          <>
-            <Button
-              disabled={resuming}
-              onClick={() => resolveAll(false)}
-              size="xs"
-              variant="outline"
-            >
-              Reject All
-            </Button>
-            <Button
-              disabled={resuming}
-              onClick={() => resolveAll(true)}
-              size="xs"
-            >
-              Approve All
-            </Button>
-          </>
-        ) : null}
-      </header>
-      {approvals.map((approval) => (
-        <ApprovalRow
-          approval={approval}
-          approved={decisions[approval.id]}
-          decide={decide}
-          key={approval.id}
-          opened={
-            approvals.length === 1 || approval.toolName.includes("discount")
-          }
-          resuming={resuming}
-        />
-      ))}
-    </section>
-  );
-}
-
-function ApprovalRow({
-  approval,
-  approved,
-  decide,
-  opened,
-  resuming,
-}: Pick<Decisions, "decide"> & {
-  approval: Approval;
-  approved: boolean | undefined;
-  opened: boolean;
-  resuming: boolean;
-}) {
-  const [open, setOpen] = useState(opened);
-  const fields =
-    typeof approval.originalArgs === "object" && approval.originalArgs !== null
-      ? Object.fromEntries(Object.entries(approval.originalArgs))
-      : {};
-  const subject = [fields.name, fields.code, fields.id].find(
-    (value) => typeof value === "string",
-  );
-  const resolve = (decision: boolean) => decide(approval, decision);
-
-  return (
-    <div className="flex flex-col gap-2 px-3 py-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <button
-          aria-expanded={open}
-          className="hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2"
-          onClick={() => setOpen((value) => !value)}
-          type="button"
-        >
-          <ChevronRightIcon
-            aria-hidden="true"
-            className={cn(
-              "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
-              open && "rotate-90",
-            )}
-          />
-          <span className="shrink-0 font-mono" translate="no">
-            {approval.toolName}
-          </span>
-          {subject ? (
-            <span className="text-muted-foreground truncate">{subject}</span>
-          ) : null}
-        </button>
-        {approval.status === "pending" ? (
-          <>
-            <Button
-              aria-label="Reject"
-              disabled={resuming}
-              onClick={() => resolve(false)}
-              size="icon-xs"
-              title="Reject"
-              variant="ghost"
-            >
-              <XIcon />
-            </Button>
-            <Button
-              aria-label="Approve"
-              disabled={resuming}
-              onClick={() => resolve(true)}
-              size="icon-xs"
-              title="Approve"
-              variant="secondary"
-            >
-              <CheckIcon />
-            </Button>
-          </>
-        ) : (
-          <span
-            className="text-muted-foreground flex shrink-0 items-center gap-1"
-            role="status"
-          >
-            {approval.status === "staged" || approval.status === "error" ? (
-              <>
-                {approval.status === "error" && "Not applied"}
-                {approval.status === "staged" &&
-                  (approved ? "Approved" : "Rejected")}
-                <Button
-                  disabled={resuming}
-                  onClick={() => decide(approval)}
-                  size="xs"
-                  variant="ghost"
-                >
-                  Undo
-                </Button>
-              </>
-            ) : (
-              "Applying…"
-            )}
-          </span>
-        )}
-      </div>
-      {open ? (
-        <pre
-          className="bg-muted max-h-48 overflow-auto rounded-md p-2 font-mono break-words whitespace-pre-wrap"
-          translate="no"
-        >
-          {JSON.stringify(approval.originalArgs, null, 2)}
-        </pre>
-      ) : null}
-      {approval.errors.map(({ message }) => (
-        <p className="text-destructive" key={message} role="alert">
-          {message}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-function ToolCall({
-  name,
-  output,
-  rejected,
-}: {
-  name: string;
-  output: unknown;
-  rejected: boolean;
-}) {
-  const filled =
-    typeof output === "object" &&
-    output !== null &&
-    "filled" in output &&
-    Array.isArray(output.filled)
-      ? output.filled
-      : [];
-  return (
-    <span className="text-muted-foreground inline-flex w-fit flex-wrap items-center gap-x-1.5 rounded-md border px-1.5 py-0.5 font-mono text-xs">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-1.5 rounded-full",
-          output === undefined ? "bg-warning animate-pulse" : "bg-success",
-          rejected && "bg-destructive animate-none",
-        )}
-      />
-      {name}
-      {rejected ? (
-        <span className="text-muted-foreground/70">· rejected</span>
-      ) : null}
-      {filled.length > 0 ? (
-        <span className="text-muted-foreground/70">· {filled.join(", ")}</span>
-      ) : null}
-    </span>
   );
 }

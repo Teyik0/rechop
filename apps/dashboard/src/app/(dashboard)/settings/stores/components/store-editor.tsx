@@ -53,6 +53,7 @@ import type { PhotoOf } from "../../../../../lib/chat-photos";
 import { formatCount } from "../../../../../lib/format";
 import { languageName, useLocales } from "../../../../../lib/locales";
 import { priceGroups } from "../../../../../lib/prices";
+import { useLatest } from "../../../../../lib/use-latest";
 import { photosOf, readyToSend } from "./gallery-draft";
 import { SoldLocationsField } from "./sold-locations-field";
 import type { StoreForm } from "./store-chat-form";
@@ -212,6 +213,11 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
       }
       await save(value);
     },
+  });
+
+  useLatest(form, saved, loaded, (latest) => {
+    setSaved(latest);
+    form.reset(fieldsOf(latest, live));
   });
 
   const save = async ({ gallery, ...value }: StoreFields) => {
