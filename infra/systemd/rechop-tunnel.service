@@ -7,11 +7,14 @@ StartLimitIntervalSec=0
 ConditionPathExists=/etc/rechop/tunnel.token
 
 [Service]
+# cloudflared says when it is connected: a start or a restart returns only then.
+Type=notify
 User=rechop-tunnel
 # The groups that own the sockets it forwards to.
 SupplementaryGroups=rechop-production rechop-gateway
 LoadCredential=token:/etc/rechop/tunnel.token
-ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run --token-file %d/token
+# While it stops, it takes no new request but waits for those in progress: 30 seconds by default.
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --grace-period 10s run --token-file %d/token
 Restart=always
 RestartSec=2
 NoNewPrivileges=yes

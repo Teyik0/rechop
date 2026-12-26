@@ -12,12 +12,16 @@ const REQUIRED = {
   PROXY_SECRET: "a-proxy-secret-used-by-no-server",
 };
 
-const starts = async (NODE_ENV: string, STRIPE_SECRET_KEY: string) => {
+const starts = async (
+  NODE_ENV: string,
+  STRIPE_SECRET_KEY: string,
+  settings: Partial<typeof REQUIRED> = REQUIRED,
+) => {
   const child = Bun.spawn(
     [process.execPath, "--no-env-file", "src/lib/env.ts"],
     {
       cwd: `${import.meta.dir}/..`,
-      env: { ...REQUIRED, NODE_ENV, STRIPE_SECRET_KEY },
+      env: { ...settings, NODE_ENV, STRIPE_SECRET_KEY },
       stderr: "pipe",
     },
   );
@@ -57,5 +61,18 @@ describe.concurrent("Stripe key", () => {
   test("a live key starts in production", async () => {
     expect(await starts("production", "sk_live_env")).toBe("starts");
     expect(await starts("production", "rk_live_env")).toBe("starts");
+  });
+});
+
+describe.concurrent("Google sign-in", () => {
+  const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ...others } = REQUIRED;
+  const withoutGoogle = (nodeEnv: string) =>
+    starts(nodeEnv, "sk_test_env", others);
+
+  test("only a preview starts without its settings", async () => {
+    expect(await withoutGoogle("preview")).toBe("starts");
+    expect(await withoutGoogle("production")).toContain(
+      "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required",
+    );
   });
 });

@@ -100,6 +100,7 @@ import {
   keepOnlySession,
 } from "../modules/organizations/helpers/sign-ins";
 import { loggerPlugin } from "./logger.plugin";
+import { socialSecondFactor } from "./social-second-factor";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
@@ -268,6 +269,7 @@ const platformAdmin = admin({ bannedUserMessage: refuseBlocked });
 const CLOSED_ADMIN_PATHS = Object.values(platformAdmin.endpoints).map(
   ({ path }) => path,
 );
+const secondFactor = twoFactor({ issuer: PLATFORM, allowPasswordless: true });
 
 export const auth = betterAuth({
   appName: PLATFORM,
@@ -284,6 +286,7 @@ export const auth = betterAuth({
     "/api-key/list",
     "/api-key/delete",
     "/delete-user/callback",
+    "/oauth-proxy-callback",
     ...CLOSED_ADMIN_PATHS,
     ...CLOSED_ORGANIZATION_PATHS,
   ],
@@ -567,13 +570,16 @@ export const auth = betterAuth({
       allowDifferentEmails: true,
     },
   },
-  socialProviders: {
-    google: {
-      clientId: env.GOOGLE_CLIENT_ID ?? "",
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-    },
-  },
+  socialProviders: env.GOOGLE_CLIENT_ID
+    ? {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+        },
+      }
+    : {},
   plugins: [
+    socialSecondFactor(secondFactor),
     jwt({ disableSettingJwtHeader: true }),
     mcp({
       loginPage: OAUTH_PAGES.signin,
@@ -640,7 +646,7 @@ export const auth = betterAuth({
         },
       },
     }),
-    twoFactor({ issuer: PLATFORM, allowPasswordless: true }),
+    secondFactor,
     passkey(),
     apiKey({
       references: "organization",
@@ -696,13 +702,14 @@ export const auth = betterAuth({
         }
       },
     }),
-    oAuthProxy({
-      productionURL: env.BETTER_AUTH_PRODUCTION_URL ?? env.BETTER_AUTH_URL,
-      secret: env.OAUTH_PROXY_SECRET,
-    }),
+    oAuthProxy({ productionURL: env.BETTER_AUTH_URL }),
     i18n({
       translations: {
-        en: locales.en,
+        en: {
+          ...locales.en,
+          PROVIDER_NOT_FOUND:
+            "Google sign-in is not available on this site. Use your email instead.",
+        },
         fr: {
           ...locales.fr,
           [BLOCKED]:
@@ -714,6 +721,8 @@ export const auth = betterAuth({
             "Session de vérification expirée. Reconnectez-vous.",
           OTP_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           OTP_HAS_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
+          PROVIDER_NOT_FOUND:
+            "La connexion avec Google n’est pas disponible sur ce site. Utilisez votre e-mail.",
           PASSWORD_COMPROMISED:
             "Ce mot de passe figure dans une fuite de données. Choisissez-en un autre.",
           TOO_MANY_ATTEMPTS: "Trop de tentatives. Demandez un nouveau code.",

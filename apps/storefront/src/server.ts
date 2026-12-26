@@ -24,7 +24,13 @@ const app = new Elysia()
   .all("/api/*", proxy)
   .all("/shop/mcp", proxy)
   .all("/.well-known/*", proxy)
-  .use(oauthPages({ signin: "/sign-in", consent: "/consent" }))
+  .use(
+    oauthPages({
+      signin: "/sign-in",
+      twoFactor: "/sign-in/2fa",
+      consent: "/consent",
+    }),
+  )
   .use(revalidateRoute(env.PROXY_SECRET, revalidateTag))
   .use(
     await furin({

@@ -133,7 +133,17 @@
   },
   {
     "table_name": "verification",
+    "column_name": "identifier",
+    "masking_function": "anon.dummy_uuidv4()"
+  },
+  {
+    "table_name": "verification",
     "column_name": "value",
+    "masking_function": "anon.dummy_uuidv4()"
+  },
+  {
+    "table_name": "VerificationToken",
+    "column_name": "identifier",
     "masking_function": "anon.dummy_uuidv4()"
   },
   {

@@ -16,10 +16,6 @@ const settings = t.Refine(
       format: "uri",
       default: "http://localhost:3001",
     }),
-    // Set on PR previews only: OAuth providers redirect to this registered URL,
-    // which hands the session back to BETTER_AUTH_URL (Better Auth oAuthProxy).
-    BETTER_AUTH_PRODUCTION_URL: t.Optional(t.String({ format: "uri" })),
-    OAUTH_PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     NODE_ENV: t.Union(
       [
         t.Literal("development"),
@@ -36,8 +32,8 @@ const settings = t.Refine(
     STRIPE_CONNECT_WEBHOOK_SECRET: t.String({ minLength: 1 }),
     RESEND_API_KEY: t.String(),
 
-    GOOGLE_CLIENT_ID: t.String({ minLength: 1 }),
-    GOOGLE_CLIENT_SECRET: t.String({ minLength: 1 }),
+    GOOGLE_CLIENT_ID: t.Optional(t.String({ minLength: 1 })),
+    GOOGLE_CLIENT_SECRET: t.Optional(t.String({ minLength: 1 })),
     AXIOM_TOKEN: t.Optional(t.String({ minLength: 1 })),
 
     DASHBOARD_URL: t.String({
@@ -54,8 +50,15 @@ const settings = t.Refine(
   () =>
     "AXIOM_TOKEN and PROXY_SECRET are required in production and preview: without the secret, any request could name the public origin it comes from",
 );
-const envSchema = t.Refine(
+const withGoogle = t.Refine(
   settings,
+  ({ GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, NODE_ENV }) =>
+    NODE_ENV === "preview" || Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET),
+  () =>
+    "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required: only a preview runs without the Google sign-in",
+);
+const envSchema = t.Refine(
+  withGoogle,
   ({ NODE_ENV, STRIPE_SECRET_KEY }) =>
     NODE_ENV === "production" || !isLiveKey(STRIPE_SECRET_KEY),
   () =>
@@ -69,8 +72,6 @@ function validateEnv(): EnvSchema {
     UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
-    BETTER_AUTH_PRODUCTION_URL: process.env.BETTER_AUTH_PRODUCTION_URL,
-    OAUTH_PROXY_SECRET: process.env.OAUTH_PROXY_SECRET,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
