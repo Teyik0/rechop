@@ -22,6 +22,8 @@ import {
   cartItemSelectionTable,
   cartItemTable,
   collectionProductTable,
+  customerLoginTable,
+  customerSessionTable,
   customerTable,
   discountAmountTable,
   discountCodeTable,
@@ -45,7 +47,6 @@ import {
   stockPoolTable,
   storeOrderCounterTable,
   storeTable,
-  userTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { FIRST_ORDER_NUMBER } from "../../src/modules/orders/constants";
@@ -736,34 +737,44 @@ export const orderNumberDrift = async ({ db }: Reader) => {
   return rows.map(({ storeId }) => storeId);
 };
 
-export const guestSheetDrift = async ({ db }: Reader) => {
-  const adopted = await db
-    .select({ id: customerTable.id })
-    .from(customerTable)
-    .innerJoin(
-      userTable,
-      eq(sql`lower(${userTable.email})`, sql`lower(${customerTable.email})`),
-    )
-    .where(eq(userTable.emailVerified, true));
+export const accountDrift = async ({ db }: Reader) => {
   const misplaced = await db
     .select({ id: customerTable.id })
     .from(customerTable)
-    .leftJoin(orderTable, eq(orderTable.customerId, customerTable.id))
+    .innerJoin(orderTable, eq(orderTable.customerId, customerTable.id))
     .where(
       and(
         isNotNull(customerTable.email),
         or(
-          isNull(orderTable.id),
-          isNull(orderTable.guestId),
-          isNull(orderTable.paidAt),
-          ne(
-            sql`lower(${orderTable.buyerEmail})`,
-            sql`lower(${customerTable.email})`,
-          ),
+          and(isNotNull(orderTable.guestId), isNull(orderTable.paidAt)),
+          ne(sql`lower(${orderTable.buyerEmail})`, customerTable.email),
         ),
       ),
     );
-  return [...adopted, ...misplaced].map(({ id }) => id);
+  const unproven = isNull(customerTable.emailVerifiedAt);
+  const entered = await db
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .innerJoin(
+      customerSessionTable,
+      eq(customerSessionTable.customerId, customerTable.id),
+    )
+    .where(unproven);
+  const secured = await db
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .innerJoin(
+      customerLoginTable,
+      eq(customerLoginTable.customerId, customerTable.id),
+    )
+    .where(unproven);
+  const miscased = await db
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .where(ne(customerTable.email, sql`lower(${customerTable.email})`));
+  return [...misplaced, ...entered, ...secured, ...miscased].map(
+    ({ id }) => id,
+  );
 };
 
 export const cartKeyDrift = async ({ db }: Reader) => {
@@ -949,7 +960,7 @@ export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   allocation: await allocationDrift(reader),
   orderNumber: await orderNumberDrift(reader),
   tax: await taxDrift(reader),
-  guestSheet: await guestSheetDrift(reader),
+  account: await accountDrift(reader),
   cartKey: await cartKeyDrift(reader),
   storeStock: await storeStockDrift(reader),
   stockPool: await stockPoolDrift(reader),

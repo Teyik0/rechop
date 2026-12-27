@@ -24,6 +24,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import {
+  CODE_PURPOSES,
+  SESSION_VIAS,
+} from "../src/modules/customer-accounts/constants";
 import { LEGAL_FORMS, LEGAL_TEXT_KINDS } from "../src/modules/legal/constants";
 import type * as LegalModel from "../src/modules/legal/model";
 import type { languageCode } from "../src/modules/locales/model";
@@ -166,6 +170,8 @@ export const productStatus = pgEnum("ProductStatus", [
 ]);
 export const deliveryMethod = pgEnum("DeliveryMethod", ["HOME", "PICKUP"]);
 export const taxScheme = pgEnum("TaxScheme", TAX_SCHEMES);
+export const customerCodePurpose = pgEnum("CustomerCodePurpose", CODE_PURPOSES);
+export const customerSessionVia = pgEnum("CustomerSessionVia", SESSION_VIAS);
 
 export const fulfillmentStatus = pgEnum("FulfillmentStatus", [
   "PENDING",
@@ -2365,6 +2371,7 @@ export const storeSiteTable = pgTable(
     host: text().notNull(),
     organizationId: tenant(),
     verifiedAt: timestamp({ precision: 3, withTimezone: true }),
+    checkedAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -2372,6 +2379,10 @@ export const storeSiteTable = pgTable(
       columns: [table.storeId, table.host],
       name: "StoreSite_pkey",
     }),
+    check(
+      "StoreSite_checked_check",
+      sql`(${table.verifiedAt} is null) = (${table.checkedAt} is null)`,
+    ),
     foreignKey({
       columns: [table.storeId, table.organizationId],
       foreignColumns: [storeTable.id, storeTable.organizationId],
@@ -3407,6 +3418,8 @@ export const customerTable = pgTable(
     organizationId: tenant(),
     userId: text(),
     email: text(),
+    name: text(),
+    emailVerifiedAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -3414,6 +3427,10 @@ export const customerTable = pgTable(
     check(
       "Customer_guest_check",
       sql`${table.userId} is null or ${table.email} is null`,
+    ),
+    check(
+      "Customer_account_check",
+      sql`${table.email} is not null or (${table.name} is null and ${table.emailVerifiedAt} is null)`,
     ),
     uniqueIndex("Customer_email_organizationId_key").on(
       table.email,
@@ -3440,6 +3457,87 @@ export const customerTable = pgTable(
       table.id,
     ),
     index("Customer_userId_idx").on(table.userId),
+    tenantRows(table),
+  ],
+);
+
+export const customerLoginTable = pgTable(
+  "CustomerLogin",
+  {
+    customerId: uuid().primaryKey(),
+    organizationId: tenant(),
+    passwordHash: text().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.customerId, table.organizationId],
+      foreignColumns: [customerTable.id, customerTable.organizationId],
+      name: "CustomerLogin_customerId_fkey",
+    }).onDelete("cascade"),
+    tenantRows(table),
+  ],
+);
+
+export const customerSessionTable = pgTable(
+  "CustomerSession",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    customerId: uuid().notNull(),
+    storeId: uuid().notNull(),
+    origin: text().notNull(),
+    tokenHash: text().notNull(),
+    via: customerSessionVia().notNull(),
+    userAgent: text(),
+    createdAt: createdAt(),
+    lastSeenAt: createdAt(),
+    expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.customerId, table.organizationId],
+      foreignColumns: [customerTable.id, customerTable.organizationId],
+      name: "CustomerSession_customerId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "CustomerSession_storeId_fkey",
+    }).onDelete("cascade"),
+    uniqueIndex("CustomerSession_tokenHash_key").on(table.tokenHash),
+    index("CustomerSession_organizationId_customerId_idx").on(
+      table.organizationId,
+      table.customerId,
+    ),
+    index("CustomerSession_storeId_idx").on(table.storeId),
+    tenantRows(table),
+  ],
+);
+
+export const customerCodeTable = pgTable(
+  "CustomerCode",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    purpose: customerCodePurpose().notNull(),
+    email: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    codeHash: text().notNull(),
+    attempts: integer().default(0).notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+  },
+  (table) => [
+    organizationReference(table, "CustomerCode"),
+    index("CustomerCode_organizationId_email_idx").on(
+      table.organizationId,
+      table.email,
+    ),
+    index("CustomerCode_organizationId_expiresAt_idx").on(
+      table.organizationId,
+      table.expiresAt,
+    ),
     tenantRows(table),
   ],
 );

@@ -28,9 +28,34 @@ export interface ClientOptions {
   apiUrl?: string;
   fetch?: typeof fetch;
   storeId: string;
+  token?: () => string | null | undefined;
 }
 
 export interface Client {
+  account: {
+    get: () => Promise<Answer<"account">>;
+    sendCode: (
+      body: Body<"accountCode">,
+      query?: Query<"accountCode">,
+    ) => Promise<Answer<"accountCode">>;
+    signIn: (body: Body<"accountSession">) => Promise<Answer<"accountSession">>;
+    update: (body: Body<"accountUpdate">) => Promise<Answer<"accountUpdate">>;
+    orders: (
+      query?: Query<"accountOrders">,
+    ) => Promise<Answer<"accountOrders">>;
+    sessions: () => Promise<Answer<"accountSessions">>;
+    closeSession: (id: string) => Promise<Answer<"accountSessionClosed">>;
+    export: () => Promise<Answer<"accountExport">>;
+    delete: (
+      body: Body<"accountDeletion">,
+    ) => Promise<Answer<"accountDeletion">>;
+  };
+  addresses: {
+    suggest: (
+      body: Body<"addressSuggestions">,
+    ) => Promise<Answer<"addressSuggestions">>;
+    read: (body: Body<"addressRead">) => Promise<Answer<"addressRead">>;
+  };
   categories: {
     list: (query: Query<"categories">) => Promise<Answer<"categories">>;
     count: () => Promise<Answer<"categoriesCount">>;
@@ -155,13 +180,46 @@ export const createClient = ({
   storeId,
   apiUrl = API_URL,
   fetch,
+  token,
 }: ClientOptions): Client => {
   const store = treaty<typeof api>(apiUrl, {
     parseDate: false,
     ...(fetch && { fetcher: fetch }),
+    headers: () => {
+      const held = token?.();
+      return held ? { authorization: `Bearer ${held}` } : {};
+    },
   }).stores({ storeId });
   return {
     storeId,
+    account: {
+      get: () => settle("account", () => store.account.get()),
+      sendCode: (body, query = {}) =>
+        settle("accountCode", () => store.account.codes.post(body, { query })),
+      signIn: (body) =>
+        settle("accountSession", () => store.account.sessions.post(body)),
+      update: (body) =>
+        settle("accountUpdate", () => store.account.patch(body)),
+      orders: (query = {}) =>
+        settle("accountOrders", () => store.orders.get({ query })),
+      sessions: () =>
+        settle("accountSessions", () => store.account.sessions.get()),
+      closeSession: (id) =>
+        settle("accountSessionClosed", () =>
+          store.account.sessions({ id }).delete(),
+        ),
+      export: () => settle("accountExport", () => store.account.export.get()),
+      delete: (body) =>
+        settle("accountDeletion", () => store.account.deletion.post(body)),
+    },
+    addresses: {
+      suggest: (body) =>
+        settle("addressSuggestions", () =>
+          store.addresses.suggestions.post(body),
+        ),
+      read: (body) =>
+        settle("addressRead", () => store.addresses.read.post(body)),
+    },
     store: () => settle("profile", () => store.profile.get()),
     locations: () => settle("locations", () => store.locations.get()),
     gallery: (query) => settle("gallery", () => store.gallery.get({ query })),

@@ -53,6 +53,14 @@ export class StoreLocaleNotServed extends HTTPError.id(
   override readonly detail = "This store does not serve this language";
 }
 
+export class OriginNotAllowed extends HTTPError.id(
+  "ORIGIN_NOT_ALLOWED",
+  "Forbidden",
+) {
+  override readonly detail =
+    "A customer signs in from a page of the store only: call this from their browser, on a domain proven for this store or on http://localhost.";
+}
+
 export class ShopOriginRequired extends HTTPError.id(
   "SHOP_ORIGIN_REQUIRED",
   "Forbidden",

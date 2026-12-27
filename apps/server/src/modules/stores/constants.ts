@@ -33,6 +33,7 @@ export const MAX_GALLERY_PHOTOS = 100;
 export const MAX_CAPTION = 200;
 
 export const PROOF_LABEL = "_rechop";
+export const PROOF_DAYS = 7;
 
 const PORT =
   "(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?";

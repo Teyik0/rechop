@@ -5,15 +5,22 @@ import {
 } from "@rechop/server/plugins/auth.plugin";
 import { Elysia } from "elysia";
 
+import { SessionRequired } from "../customer-accounts/errors";
+import {
+  customerOfToken,
+  tokenOf,
+} from "../customer-accounts/helpers/sessions";
 import { localeCode } from "../locales/model";
 import { t } from "../shared";
 import { CATALOG_CACHE } from "./constants";
 import {
+  OriginNotAllowed,
   ShopOriginRequired,
   StoreLocaleNotServed,
   StoreNotFound,
 } from "./errors";
 import { liveShop } from "./helpers/queries";
+import { entryOrigin } from "./helpers/site-proof";
 import { storeParams } from "./model";
 
 export async function originRefusal(request: Request, storeId: string) {
@@ -21,6 +28,18 @@ export async function originRefusal(request: Request, storeId: string) {
     delegatedUsers.get(request)?.origin ?? (await requestOrigin(request));
   const shop = await storeOfOrigin(origin);
   return shop?.id === storeId ? undefined : new ShopOriginRequired();
+}
+
+async function signedIn(request: Request, storeId: string) {
+  const shop = await liveShop(storeId);
+  if (!shop) {
+    return new StoreNotFound();
+  }
+  const token = tokenOf(request);
+  const customer = token
+    ? await customerOfToken(shop, token, request.headers.get("origin"))
+    : undefined;
+  return { customer: customer ?? null, withToken: Boolean(token), shop };
 }
 
 export const storePlugin = new Elysia({
@@ -63,6 +82,49 @@ export const storePlugin = new Elysia({
     params: storeParams,
     async derive({ params, request }) {
       return (await originRefusal(request, params.storeId)) ?? {};
+    },
+  },
+  customer: {
+    params: storeParams,
+    detail: { "x-customer": "required" },
+    async derive({ params, request, set }) {
+      set.headers["cache-control"] = "private, no-store";
+      const found = await signedIn(request, params.storeId);
+      if (found instanceof Error) {
+        return found;
+      }
+      const { customer, shop } = found;
+      return customer ? { customer, shop } : new SessionRequired();
+    },
+  },
+  customerIfAny: {
+    params: storeParams,
+    detail: { "x-customer": "optional" },
+    async derive({ params, request, set }) {
+      const found = await signedIn(request, params.storeId);
+      if (found instanceof Error) {
+        return found;
+      }
+      const { customer, withToken, shop } = found;
+      if (withToken) {
+        set.headers["cache-control"] = "private, no-store";
+      }
+      return customer || !withToken
+        ? { customer, shop }
+        : new SessionRequired();
+    },
+  },
+  ownSite: {
+    params: storeParams,
+    detail: { "x-own-site": true },
+    async derive({ params, request, set }) {
+      set.headers["cache-control"] = "private, no-store";
+      const shop = await liveShop(params.storeId);
+      if (!shop) {
+        return new StoreNotFound();
+      }
+      const origin = await entryOrigin(shop, request.headers.get("origin"));
+      return origin ? { origin, shop } : new OriginNotAllowed();
     },
   },
 });

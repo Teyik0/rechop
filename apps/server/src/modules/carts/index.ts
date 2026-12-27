@@ -154,6 +154,7 @@ const checkoutRouter = new Elysia({
       access: "guest",
       storeLocale: true,
       anySite: true,
+      customerIfAny: true,
       body: OrderModel.checkoutBody,
       response: { 201: OrderModel.checkoutResult },
       mcp: {
@@ -172,7 +173,8 @@ const checkoutRouter = new Elysia({
       },
     },
     async ({
-      body: { guest, ...body },
+      body: { guest, items, discountCode, ...body },
+      customer,
       query,
       request,
       server,
@@ -194,6 +196,14 @@ const checkoutRouter = new Elysia({
       };
       if (guest) {
         return await cartService.checkoutGuest({ ...order, guest });
+      }
+      if (customer) {
+        return await cartService.checkoutCustomer({
+          ...order,
+          customer,
+          items,
+          discountCode,
+        });
       }
       if (!user) {
         return new BuyerRequired();

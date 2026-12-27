@@ -15,8 +15,15 @@ const INFO = {
   title: "Rechop: sell on your own website",
   version: "1",
   description:
-    "The public routes of a store: no key and no sign-in, from a browser on any website or from a server. Amounts are in the smallest unit of the store's currency, such as cents. A refused call answers with a problem: code says why, detail explains it. A GET is kept for a minute. Past 300 calls in 10 seconds from one address, Cloudflare answers 429 for 10 seconds, with a page of its own and no code: a server that builds many pages reads lists rather than products one by one.",
+    "The public routes of a store: no key, from a browser on any website or from a server. Amounts are in the smallest unit of the store's currency, such as cents. A refused call answers with a problem: code says why, detail explains it. A GET is kept for a minute, except what belongs to a customer. A customer has an account at one merchant: signing in answers a token for one store, sent back as Authorization: Bearer by the routes that name it, and never a cookie. Signing in and asking for a code work only from a page of the store, as the browser says in Origin: a site proven for it, or http://localhost. Past 300 calls in 10 seconds from one address, Cloudflare answers 429 for 10 seconds, with a page of its own and no code: a server that builds many pages reads lists rather than products one by one.",
 };
+
+const SESSION = "customerSession";
+const SECURITY = {
+  optional: [{}, { [SESSION]: [] }],
+  required: [{ [SESSION]: [] }],
+};
+const DOCUMENTED = ["x-any-site", "x-customer", "x-own-site"];
 
 const refused = {
   description: "The call was refused.",
@@ -86,9 +93,10 @@ const parametersOf = (route: AnyElysia["routes"][number]) => {
 
 const documentOf = (api: AnyElysia) => {
   const { paths } = toOpenAPISchema(api);
-  const open = api.routes.filter(
-    ({ hooks }) =>
-      (hooks.detail as Record<string, unknown> | undefined)?.["x-any-site"],
+  const open = api.routes.filter(({ hooks }) =>
+    DOCUMENTED.some(
+      (mark) => (hooks.detail as Record<string, unknown> | undefined)?.[mark],
+    ),
   );
   const operations: Record<string, Record<string, unknown>> = {};
   for (const route of open) {
@@ -105,6 +113,7 @@ const documentOf = (api: AnyElysia) => {
         operationId,
         description: detail["x-public-description"] ?? description,
         parameters: parametersOf(route),
+        security: SECURITY[detail["x-customer"] as keyof typeof SECURITY],
         ...(requestBody && {
           requestBody: {
             required: true,
@@ -125,6 +134,16 @@ const documentOf = (api: AnyElysia) => {
     info: INFO,
     servers: [{ url: publicApiUrl }],
     paths: operations,
+    components: {
+      securitySchemes: {
+        [SESSION]: {
+          type: "http",
+          scheme: "bearer",
+          description:
+            "The token of a customer signed in to this store (POST /stores/{storeId}/account/sessions).",
+        },
+      },
+    },
   };
 };
 

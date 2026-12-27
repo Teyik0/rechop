@@ -95,7 +95,13 @@ const paidOrderOf = (
               .select({ id: customerTable.id })
               .from(customerTable)
               .innerJoin(userTable, eq(userTable.id, customerTable.userId))
-              .where(eq(userTable.email, email)),
+              .where(eq(userTable.email, email))
+              .unionAll(
+                tx
+                  .select({ id: customerTable.id })
+                  .from(customerTable)
+                  .where(eq(customerTable.email, email)),
+              ),
           ),
         ),
       ),

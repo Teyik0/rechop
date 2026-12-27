@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { DOH_URL } from "@rechop/server/lib/dns";
+import { customerAccountRouter } from "@rechop/server/modules/customer-accounts";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { storeSiteTable } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
+import { customerEmail } from "./utils/customers";
 import {
   createMember,
   createShop,
@@ -19,6 +21,7 @@ import { serveDomains } from "./utils/stores";
 const PROOF_VALUE = /^rechop-verify=[0-9a-f]{64}$/u;
 const SERVFAIL = 2;
 const NXDOMAIN = 3;
+const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
 const TXT = 16;
 const TXT_CHUNK = 40;
 
@@ -292,6 +295,64 @@ describe.concurrent("Merchant sites", () => {
       value: { code: "DNS_UNAVAILABLE" },
     });
     expect(await rowOf(owner.shop.id, host)).toEqual({ verifiedAt: null });
+  });
+
+  test("reads a proof again a week later, when a customer signs in from the site", async () => {
+    const owner = await merchant();
+    const { shop } = owner;
+    const host = site();
+    const proof = await claim(owner, host);
+    expectDefined(proof);
+    publish(proof);
+    await verify(owner, host);
+    const where = and(
+      eq(storeSiteTable.storeId, shop.id),
+      eq(storeSiteTable.host, host),
+    );
+    const longAgo = new Date(Date.now() - EIGHT_DAYS_MS);
+    const aWeekLater = () =>
+      testDb.db.update(storeSiteTable).set({ checkedAt: longAgo }).where(where);
+    const read = async () => {
+      const [row] = await testDb.db
+        .select({
+          checkedAt: storeSiteTable.checkedAt,
+          verifiedAt: storeSiteTable.verifiedAt,
+        })
+        .from(storeSiteTable)
+        .where(where);
+      return row;
+    };
+    const signIn = () =>
+      treaty(customerAccountRouter, {
+        headers: { origin: `https://${host}` },
+      })
+        .stores({ storeId: shop.id })
+        .account.codes.post({ email: customerEmail() });
+
+    await aWeekLater();
+    expect((await signIn()).status).toBe(201);
+    const stillThere = await read();
+    expect(stillThere?.checkedAt?.getTime()).toBeGreaterThan(longAgo.getTime());
+    expect(stillThere?.verifiedAt).toBeInstanceOf(Date);
+
+    await aWeekLater();
+    unreachable.add(proof.name);
+    expect((await signIn()).status).toBe(201);
+    expect(await read()).toEqual({
+      checkedAt: longAgo,
+      verifiedAt: expect.any(Date),
+    });
+    unreachable.delete(proof.name);
+
+    published.delete(proof.name);
+    const gone = await signIn();
+    expect(gone.error).toMatchObject({
+      status: 403,
+      value: { code: "ORIGIN_NOT_ALLOWED" },
+    });
+    expect(await read()).toEqual({ checkedAt: null, verifiedAt: null });
+    const { data } = await owner.stores({ storeId: shop.id }).get();
+    expect(data?.sites).toEqual([{ host, verified: false, proof }]);
   });
 });
 

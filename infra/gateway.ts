@@ -3,8 +3,8 @@ const PREVIEWS = Bun.env.PREVIEWS_SOCKET ?? "/run/rechop/previews/http.sock";
 const PUBLIC_API = /^api\./u;
 const PUBLIC_PATH = /^\/(?:stores\/|openapi\/public$)/u;
 const APIS = ["api-1", "api-2"] as const;
+const CUSTOMER_TOKEN = /^Bearer rcs_[\w-]{43}$/u;
 const NEVER_FORWARDED = [
-  "authorization",
   "cookie",
   "x-api-key",
   "x-proxy-secret",
@@ -65,6 +65,9 @@ const callApi = async (
 const publicApi = (request: Request) => {
   for (const name of NEVER_FORWARDED) {
     request.headers.delete(name);
+  }
+  if (!CUSTOMER_TOKEN.test(request.headers.get("authorization") ?? "")) {
+    request.headers.delete("authorization");
   }
   return callApi(request);
 };

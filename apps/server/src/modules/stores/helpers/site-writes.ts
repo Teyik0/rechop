@@ -87,7 +87,26 @@ export async function proveSite(tx: Tx, storeId: string, host: string) {
   );
   await tx
     .update(storeSiteTable)
-    .set({ verifiedAt: sql`now()` })
+    .set({ verifiedAt: sql`now()`, checkedAt: sql`now()` })
     .where(claim);
   return released.map((row) => row.storeId);
+}
+
+export async function recheckSite(
+  tx: Tx,
+  { host, storeId }: { host: string; storeId: string },
+  { found, readAt }: { found: boolean; readAt: Date },
+) {
+  await tx
+    .update(storeSiteTable)
+    .set(
+      found ? { checkedAt: sql`now()` } : { verifiedAt: null, checkedAt: null },
+    )
+    .where(
+      and(
+        eq(storeSiteTable.storeId, storeId),
+        eq(storeSiteTable.host, host),
+        eq(storeSiteTable.checkedAt, readAt),
+      ),
+    );
 }

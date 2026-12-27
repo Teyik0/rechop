@@ -82,17 +82,46 @@ if (sessionId) {
 }
 ```
 
+## The customer account
+
+A customer has an account at your store: it is theirs at this merchant only, and opens nothing elsewhere. They sign in with a password or with a 6-digit code sent by email, and a code is also how they sign up.
+
+```ts
+// sign up, or choose a new password: one email, one code
+await rechop.account.sendCode(email, "password");
+await rechop.account.signUp({ email, code, password, name }); // or resetPassword({ email, code, password })
+
+// sign in
+await rechop.account.signIn({ email, password });
+await rechop.account.sendCode(email); // then:
+await rechop.account.signIn({ email, code });
+
+rechop.account.start(); // once per page: reads the session kept by the browser
+rechop.account.subscribe(() => render(rechop.account.get().customer));
+
+const { data: orders } = await rechop.account.orders();
+await rechop.account.update({ name });
+await rechop.account.signOut();
+```
+
+`account.get().customer` is `undefined` until the session was read, `null` when nobody is signed in. The digits are the only thing the customer types: the SDK keeps the id of each code in the tab, and a code only does what its email says (`signIn`, `password` or `deletion`). Every refusal has its sentence in `messageOf`: `INVALID_CREDENTIALS`, `CODE_INVALID`, `PASSWORD_COMPROMISED`, `CODE_LIMIT_REACHED` and `SIGN_IN_LIMIT_REACHED` (both with `error.resetAt`).
+
+The session is a token kept in `localStorage`, sent as `Authorization: Bearer`, never a cookie: it works on any domain, and only from the site it was opened on. It lasts 30 days without a visit, 180 at most. Pass `session: "memory"` to `createRechop` to forget it when the page is left, or your own `{ get, set }`. Signing in and asking for a code must come from the browser, on a page of a site linked to the store in the dashboard, or on `http://localhost`: a server cannot do it (`ORIGIN_NOT_ALLOWED`), so call them from the page, not from your backend.
+
+Once signed in, `checkout.order({ address })` orders with the account: no email to type, and `name` only while the account has none. `account.sessions()` lists the devices signed in and `account.revokeSession(id)` signs one out; `account.export()` gives everything the store holds on the customer; `account.sendCode(email, "deletion")` then `account.delete(code)` deletes the account, whose paid orders the merchant keeps. `account.addresses.suggest()` and `.read()` complete an address while a signed-in customer types it.
+
 ## React
 
 ```tsx
-import { useCart, useCheckout, useQuote } from "@rechop/sdk/react";
+import { useAccount, useCart, useCheckout, useQuote } from "@rechop/sdk/react";
 
+const { customer, signIn, signOut } = useAccount(rechop);
 const cart = useCart(rechop);
 const { quote, pending } = useQuote(rechop, { locale: "fr" });
 const checkout = useCheckout(rechop, { locale: "fr", store, termsId, pages });
 ```
 
-They render on a server without `window` and pick up the cart after hydration.
+They render on a server without `window` and pick up the cart and the customer after hydration.
 
 ## For an agent building the site
 

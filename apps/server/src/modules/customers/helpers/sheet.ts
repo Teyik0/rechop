@@ -49,6 +49,14 @@ export async function hasAccount(tx: Pick<Tx, "select">, customerId: string) {
   return Boolean(sheet?.userId);
 }
 
+export async function isKnown(tx: Pick<Tx, "select">, customerId: string) {
+  const [sheet] = await tx
+    .select({ userId: customerTable.userId, email: customerTable.email })
+    .from(customerTable)
+    .where(eq(customerTable.id, customerId));
+  return Boolean(sheet?.userId ?? sheet?.email);
+}
+
 export async function openCustomer(tx: Tx, userId: string) {
   const held = await heldCustomer(tx, userId);
   if (held) {
@@ -90,20 +98,13 @@ export async function knownBuyer(tx: Pick<Tx, "select">, email: string) {
           eq(customerTable.userId, sql`(${verifiedAccount(tx, email)})`),
         ),
       ),
-    );
+    )
+    .orderBy(sql`${customerTable.email} is null`)
+    .limit(1);
   return sheet?.id;
 }
 
 export async function openGuest(tx: Tx, email: string) {
-  await tx
-    .select({
-      lock: sql`lock_email(${email})::text`,
-    })
-    .from(sql`(values (1)) as one`);
-  const [account] = await verifiedAccount(tx, email).for("key share");
-  if (account) {
-    return await openCustomer(tx, account.id);
-  }
   const [sheet] = await tx
     .insert(customerTable)
     .values({ id: Bun.randomUUIDv7(), email })
@@ -113,6 +114,75 @@ export async function openGuest(tx: Tx, email: string) {
     })
     .returning({ id: customerTable.id });
   return sheet?.id;
+}
+
+const sheetOfEmail = (email: string) =>
+  and(
+    eq(customerTable.organizationId, currentTenant),
+    eq(customerTable.email, email),
+  );
+
+export async function proveCustomer(
+  tx: Tx,
+  { email, name }: { email: string; name?: string },
+) {
+  const [held] = await tx
+    .select({
+      id: customerTable.id,
+      name: customerTable.name,
+      emailVerifiedAt: customerTable.emailVerifiedAt,
+    })
+    .from(customerTable)
+    .where(sheetOfEmail(email))
+    .for("no key update");
+  const proven = {
+    emailVerifiedAt: sql`coalesce(${customerTable.emailVerifiedAt}, now())`,
+    ...(name !== undefined && { name }),
+  };
+  if (held) {
+    await tx
+      .update(customerTable)
+      .set(proven)
+      .where(eq(customerTable.id, held.id));
+    return {
+      id: held.id,
+      name: name ?? held.name,
+      existed: held.emailVerifiedAt !== null,
+    };
+  }
+  const [opened] = await tx
+    .insert(customerTable)
+    .values({
+      id: Bun.randomUUIDv7(),
+      email,
+      name,
+      emailVerifiedAt: sql`now()`,
+    })
+    .onConflictDoUpdate({
+      target: [customerTable.email, customerTable.organizationId],
+      set: proven,
+    })
+    .returning({ id: customerTable.id, name: customerTable.name });
+  if (!opened) {
+    throw new Error("The sheet of a proven email was not opened");
+  }
+  return { ...opened, existed: false };
+}
+
+export async function renameCustomer(tx: Tx, customerId: string, name: string) {
+  await tx
+    .update(customerTable)
+    .set({ name })
+    .where(
+      and(eq(customerTable.id, customerId), isNotNull(customerTable.email)),
+    );
+}
+
+export async function forgetCustomer(tx: Tx, customerId: string) {
+  await tx
+    .update(customerTable)
+    .set({ email: null, name: null, emailVerifiedAt: null })
+    .where(eq(customerTable.id, customerId));
 }
 
 export async function sheetFor(

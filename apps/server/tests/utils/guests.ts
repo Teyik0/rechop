@@ -85,8 +85,13 @@ export const proveSite = async ({
   storeId?: string;
 } = {}) => {
   const host = `site-${randomLowerString(10)}.example.com`;
-  await testDb.db
-    .insert(storeSiteTable)
-    .values({ host, organizationId, storeId, verifiedAt: new Date() });
+  const provenAt = new Date();
+  await testDb.db.insert(storeSiteTable).values({
+    host,
+    organizationId,
+    storeId,
+    verifiedAt: provenAt,
+    checkedAt: provenAt,
+  });
   return { host, origin: `https://${host}`, pages: pagesOf(`https://${host}`) };
 };

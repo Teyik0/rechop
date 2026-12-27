@@ -1130,20 +1130,22 @@ export const orderService = {
   async placedBy({
     organizationId,
     storeId,
-    userId,
     delivery,
     guest,
     skip = 0,
     take = 25,
+    ...buyer
   }: OrderModel.shopperQuery & {
     organizationId: string;
     storeId: string;
-    userId: string;
-  }) {
+  } & ({ customerId: string } | { userId: string })) {
     return await withTenant(
       organizationId,
       async (tx) => {
-        const customerId = await customerOf(tx, userId);
+        const customerId =
+          "customerId" in buyer
+            ? buyer.customerId
+            : await customerOf(tx, buyer.userId);
         if (!customerId) {
           return [];
         }

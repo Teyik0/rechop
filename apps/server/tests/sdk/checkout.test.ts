@@ -16,6 +16,7 @@ import {
 import { orderTable, priceTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { DOUBTFUL_STREET } from "../utils/address-validation";
+import { codeSentTo, customerEmail } from "../utils/customers";
 import { guestEmail } from "../utils/guests";
 import {
   business,
@@ -505,6 +506,54 @@ describe("The SDK's order flow against the API", () => {
       checkout.pickTime(next);
       await checkout.order(buyer);
       expect(left).toHaveLength(1);
+    },
+  );
+
+  test.serial(
+    "a customer signed in orders with their account, once it has a name",
+    async () => {
+      const { buyer, checkout, left, rechop } = await buyAt();
+      const email = customerEmail();
+      await rechop.account.sendCode(email);
+      const { data: signedIn } = await rechop.account.signIn({
+        email,
+        code: codeSentTo(email).value,
+      });
+      expectDefined(signedIn);
+
+      await checkout.order({ address: buyer.address });
+      expect(checkout.get().refusal?.code).toBe("ACCOUNT_NAME_REQUIRED");
+      expect(left).toHaveLength(0);
+
+      const placed = await checkout.order({
+        address: buyer.address,
+        name: "Camille Martin",
+      });
+      expectDefined(placed);
+      expect(left).toHaveLength(1);
+      expect(rechop.account.get().customer?.name).toBe("Camille Martin");
+      expect(rechop.cart.get().replaces).toBeUndefined();
+      const [row] = await testDb.db
+        .select({
+          buyerEmail: orderTable.buyerEmail,
+          buyerName: orderTable.buyerName,
+          customerId: orderTable.customerId,
+          guestId: orderTable.guestId,
+        })
+        .from(orderTable)
+        .where(eq(orderTable.id, placed.order.id));
+      expect(row).toEqual({
+        buyerEmail: email,
+        buyerName: "Camille Martin",
+        customerId: signedIn.customer.id,
+        guestId: null,
+      });
+      await payOrder(placed.order);
+      const { data: orders } = await rechop.account.orders();
+      expect(orders).toMatchObject([{ id: placed.order.id, status: "PAID" }]);
+
+      await rechop.account.signOut();
+      expect(rechop.account.get()).toEqual({ customer: null });
     },
   );
 });

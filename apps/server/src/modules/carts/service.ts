@@ -6,6 +6,8 @@ import {
 } from "@rechop/server/lib/db";
 
 import { cartTable } from "../../../drizzle/schema";
+import { AccountNameRequired } from "../customer-accounts/errors";
+import type { SignedIn } from "../customer-accounts/helpers/sessions";
 import { buyerOf, customerOf, sheetFor } from "../customers/helpers/sheet";
 import { countAttempt, limitAttempts } from "../discounts/helpers/attempts";
 import { isLiveCode, readOffers } from "../discounts/helpers/redeem";
@@ -336,6 +338,52 @@ export const cartService = {
         ...(selections.length && { selections }),
       })),
       discountCode,
+      start,
+    });
+  },
+
+  async checkoutCustomer({
+    organizationId,
+    storeId,
+    customer: { id: customerId, email, name },
+    delivery: sent,
+    items,
+    ...order
+  }: Omit<OrderModel.checkoutBody, "guest"> & {
+    customer: SignedIn;
+    ip?: string | null;
+    locale: languageCode;
+    organizationId: string;
+    origin: string | null;
+    storeId: string;
+  }) {
+    if (!items?.length) {
+      return new CartEmpty();
+    }
+    if (!name) {
+      return new AccountNameRequired();
+    }
+    const cart = { storeId, customerId };
+    const { delivery, start } = await withTenant(
+      organizationId,
+      async (tx) => ({
+        delivery: sent ?? (await lastDelivery(tx, cart)),
+        start: await checkoutStart(tx, cart),
+      }),
+      SNAPSHOT,
+    );
+    if (!delivery) {
+      return new ShippingAddressRequired();
+    }
+    return await orderService.createCheckout({
+      ...order,
+      organizationId,
+      storeId,
+      buyer: { customerId, email, name },
+      userId: customerId,
+      placedBy: null,
+      delivery,
+      items,
       start,
     });
   },

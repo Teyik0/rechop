@@ -159,6 +159,37 @@ describe("gateway", () => {
     expect(Object.keys(headers).filter((name) => name in removed)).toEqual([]);
   });
 
+  test("lets in the session token of a customer, and no other credential", async () => {
+    using _one = await serve("production/api-1");
+    using _two = await serve("production/api-2");
+    const token = `Bearer rcs_${"a-B_9".repeat(9).slice(0, 43)}`;
+    const forwarded = async (authorization: string) => {
+      const response = await call("api", "/stores/1/account", {
+        headers: { authorization, cookie: "session=stolen" },
+      });
+      const { headers } = (await response.json()) as Received;
+      return headers;
+    };
+    const allowed = await forwarded(token);
+    expect(allowed).toMatchObject({ authorization: token });
+    const refused = await Promise.all(
+      [
+        "Bearer an-api-key-of-the-dashboard",
+        "Bearer rcs_short",
+        `${token}x`,
+        `${token}, Bearer other`,
+        `Basic ${token}`,
+        token.toLowerCase().replace("bearer", "bearer "),
+      ].map(forwarded),
+    );
+    for (const headers of [allowed, ...refused]) {
+      expect(headers.cookie).toBeUndefined();
+    }
+    expect(refused.map(({ authorization }) => authorization)).toEqual(
+      refused.map(() => undefined) as never[],
+    );
+  });
+
   test("shares the calls between both processes, and keeps answering with one", async () => {
     using _one = await serve("production/api-1");
     {
