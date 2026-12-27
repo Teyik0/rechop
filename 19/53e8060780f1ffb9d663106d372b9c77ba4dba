@@ -1,0 +1,69 @@
+apps/server/src/modules/customers/helpers/sheet.ts
+  s_50ebb1e8602d7c::t_50341955cca7e9 133,143-166,168-169,172-183
+packages/sdk/src/quote.ts
+  s_50ebb1e8602d7c::t_323c7d4fe9a23c 1
+  s_50ebb1e8602d7c::t_a62502c721b2a8 62-65,137
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_24ae84d98c2c2f 183,194,261,270,281
+  s_50ebb1e8602d7c::t_1e2dda7ddb08a3 155
+  s_50ebb1e8602d7c::t_a62502c721b2a8 153-154,156-157,189,192-193,210-213,215,252-253,256-258,262,269,271-277,284,308
+  s_50ebb1e8602d7c::t_9437ebbcc2ae7b 195
+apps/server/drizzle/20261227105110_customer_accounts/migration.sql
+  s_50ebb1e8602d7c::t_df662f04c45a25 2
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_12ed4e60290331 55-68,80-82,100-108,287,291,308,310,313,324-417
+  s_50ebb1e8602d7c::t_76e9a9e7d0b44c 35-38
+  s_50ebb1e8602d7c::t_3e018c69a5a1f9 418
+AGENTS.md
+  s_50ebb1e8602d7c::t_484c9583c3ef97 36
+apps/server/src/modules/customer-accounts/helpers/limits.ts
+  s_50ebb1e8602d7c::t_33c2189afdf63f 3,70
+apps/server/src/plugins/public-docs.plugin.ts
+  s_50ebb1e8602d7c::t_817acb3bcd95fb 116-120
+apps/server/drizzle/20261227105110_customer_accounts/snapshot.json
+  s_50ebb1e8602d7c::t_df662f04c45a25 503-504
+apps/server/src/modules/customer-accounts/service.ts
+  s_50ebb1e8602d7c::t_827caf798b5af4 271-273
+apps/server/src/modules/orders/index.ts
+  s_50ebb1e8602d7c::t_817acb3bcd95fb 33
+apps/server/tests/customer-accounts.test.ts
+  s_50ebb1e8602d7c::t_52f6cc063383ff 5,7,17,19,36,49,370,374-386,566-656,658-659,662,664-666
+  s_50ebb1e8602d7c::t_24ae84d98c2c2f 657,660-661,663
+  s_50ebb1e8602d7c::t_6fd7286a3dc847 667-668
+apps/server/src/modules/customer-accounts/helpers/sessions.ts
+  s_50ebb1e8602d7c::t_1dedb3f083db31 22
+  s_50ebb1e8602d7c::t_50341955cca7e9 157
+apps/server/tests/public-api.test.ts
+  s_50ebb1e8602d7c::t_b1bf19622014a7 359-361
+apps/server/src/lib/rate-limit.ts
+  s_50ebb1e8602d7c::t_33c2189afdf63f 73-102,108-109,111-120
+apps/server/src/modules/customer-accounts/model.ts
+  s_50ebb1e8602d7c::t_827caf798b5af4 146-152
+apps/server/tests/sites.test.ts
+  s_50ebb1e8602d7c::t_2c35e0a28492cf 11,300,313-333,335-339,372-403
+  s_50ebb1e8602d7c::t_b19b1900de014e 404
+packages/sdk/src/contract.gen.ts
+  s_50ebb1e8602d7c::t_eab7d7a92347c6 29,47,53
+apps/server/src/modules/customer-accounts/constants.ts
+  s_50ebb1e8602d7c::t_323c7d4fe9a23c 4
+packages/sdk/README.md
+  s_50ebb1e8602d7c::t_484c9583c3ef97 113
+apps/server/tests/customer-account-limits.test.ts
+  s_50ebb1e8602d7c::t_846630d3dcd9a8 101-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1953e8060780f1ffb9d663106d372b9c77ba4dba",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
