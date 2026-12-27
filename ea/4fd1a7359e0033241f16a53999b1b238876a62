@@ -1,0 +1,42 @@
+infra/README.md
+  s_50ebb1e8602d7c::t_63eca90ac458cb 131
+packages/sdk/README.md
+  s_50ebb1e8602d7c::t_4e57752a93ff97 107,109
+apps/server/tests/sdk/checkout.test.ts
+  s_50ebb1e8602d7c::t_63eca90ac458cb 19-24,70,77,620-621,623-625,628-637,641-642,648-651
+  s_50ebb1e8602d7c::t_81d19b42e40ff9 690
+  s_50ebb1e8602d7c::t_4e57752a93ff97 161-166,622,626-627,638-640,643-647,652-689
+AGENTS.md
+  s_50ebb1e8602d7c::t_4e57752a93ff97 37
+apps/server/tests/customer-accounts.test.ts
+  s_50ebb1e8602d7c::t_de4459218f82cc 1098
+  s_50ebb1e8602d7c::t_e57b250318b97d 17
+  s_50ebb1e8602d7c::t_89687636ec1fba 1052-1097
+packages/sdk/src/messages.ts
+  s_50ebb1e8602d7c::t_b36dc01f373aa6 15-19,25-26,147-148
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_b36dc01f373aa6 153-154,156,159-160,167-174,341
+  s_50ebb1e8602d7c::t_4e57752a93ff97 155,161-166,184,210,290-292,295
+packages/sdk/src/checkout.ts
+  s_50ebb1e8602d7c::t_45073069e7a4a3 370-390,411-412,414-422
+  s_50ebb1e8602d7c::t_ee5d5277e98e43 391,396-399,423-425,443-444
+  s_50ebb1e8602d7c::t_853aed57894949 1
+  s_50ebb1e8602d7c::t_b36dc01f373aa6 393
+  s_50ebb1e8602d7c::t_4e57752a93ff97 2,401-404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea4fd1a7359e0033241f16a53999b1b238876a62",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": null
+    }
+  }
+}
