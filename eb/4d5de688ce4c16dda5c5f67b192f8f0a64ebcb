@@ -1,0 +1,26 @@
+packages/sdk/contract/compatible.ts
+  s_50ebb1e8602d7c::t_debe4aa5989a37 18-30,44-51,54,93-96,198,204-224,228,233-235
+  s_50ebb1e8602d7c::t_c8096cde007b57 236-237
+AGENTS.md
+  s_50ebb1e8602d7c::t_b05dba8fb14c0d 114
+packages/sdk/tests/compatible.test.ts
+  s_50ebb1e8602d7c::t_b05dba8fb14c0d 1-71
+packages/sdk/README.md
+  s_50ebb1e8602d7c::t_b05dba8fb14c0d 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb4d5de688ce4c16dda5c5f67b192f8f0a64ebcb",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
