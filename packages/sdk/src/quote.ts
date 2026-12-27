@@ -81,11 +81,14 @@ export const watchQuote = (
       return;
     }
     state.set({ cart, pending: true });
-    const { data, error, removed } = await rechop.cart.quote({
-      ...delivery,
-      locale: options.locale,
-    });
+    const query = { ...delivery, locale: options.locale };
+    const priced = await rechop.cart.quote(query);
+    const { error, removed } = priced;
     dropped ||= removed;
+    const { data } =
+      error?.code === "DISCOUNT_ATTEMPTS_EXCEEDED" && cart.discountCode
+        ? await rechop.quote({ ...cart, discountCode: undefined }, query)
+        : priced;
     if (call !== latest) {
       if (dropped && !state.get().pending) {
         state.set({ removed: true });

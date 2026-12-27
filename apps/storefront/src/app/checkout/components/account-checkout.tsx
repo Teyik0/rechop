@@ -121,6 +121,7 @@ export function AccountCheckout({
 
   const order = async (sent: Sent) => {
     setFailure(undefined);
+    setUnconfirmed(false);
     const site = `${window.location.origin}/${locale}`;
     const { data, error: refused } = await api
       .stores({ storeId })
@@ -143,7 +144,6 @@ export function AccountCheckout({
       refuse(refused.value, sent.delivery);
       return;
     }
-    setUnconfirmed(false);
     if (!data.checkoutUrl) {
       setFailure(
         failureOf("STRIPE_UNAVAILABLE", cartError("STRIPE_UNAVAILABLE")),

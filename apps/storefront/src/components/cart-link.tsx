@@ -1,10 +1,12 @@
+import type { CartItem, Rechop } from "@rechop/sdk";
+import { sameItem } from "@rechop/sdk";
 import { useCart } from "@rechop/sdk/react";
 import { getLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { api, rechopOf } from "../lib/api";
-import { CART_CHANGE, countOf } from "../lib/cart";
+import { CART_CHANGE, countOf, withGuestCart } from "../lib/cart";
 import { m } from "../paraglide/messages";
 
 const signedOut = async () => {
@@ -16,8 +18,16 @@ const signedOut = async () => {
   }
 };
 
-const oneAtATime = <T,>(name: string, run: () => Promise<T>): Promise<T> =>
-  "locks" in navigator ? navigator.locks.request(name, run) : run();
+const forgetMerged = (rechop: Rechop, merged: readonly CartItem[]) => {
+  for (const sent of merged) {
+    const kept = rechop.cart.get().items.find((line) => sameItem(line, sent));
+    if (kept) {
+      rechop.cart.setQuantity(kept, kept.quantity - sent.quantity);
+    }
+  }
+  rechop.cart.setCode(undefined);
+  rechop.cart.setReplaces(undefined);
+};
 
 export function CartLink({
   className,
@@ -44,7 +54,7 @@ export function CartLink({
         return;
       }
       const waiting = rechop.cart.count() > 0;
-      const lines = await oneAtATime(`rechop:${storeId}:merge`, async () => {
+      const lines = await withGuestCart(storeId, async () => {
         const { items } = rechop.cart.get();
         if (!(items.length || waiting)) {
           return data.lines;
@@ -60,15 +70,28 @@ export function CartLink({
         if (refused) {
           return data.lines;
         }
-        rechop.cart.clear();
-        rechop.cart.setReplaces(undefined);
+        forgetMerged(rechop, items);
         return merged.cart.lines;
       });
       setAccount(countOf(lines));
     };
+    let queued = false;
+    const stop = rechop.cart.subscribe(() => {
+      if (queued || !rechop.cart.count()) {
+        return;
+      }
+      queued = true;
+      setTimeout(() => {
+        queued = false;
+        sync();
+      });
+    });
     sync();
     window.addEventListener(CART_CHANGE, sync);
-    return () => window.removeEventListener(CART_CHANGE, sync);
+    return () => {
+      stop();
+      window.removeEventListener(CART_CHANGE, sync);
+    };
   }, [rechop, storeId]);
 
   const count = account ?? countOf(guest.items);

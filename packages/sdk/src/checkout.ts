@@ -28,6 +28,7 @@ export interface CheckoutPages {
 }
 
 export interface CheckoutOptions {
+  country?: Country;
   locale: Locale;
   messages?: Partial<Messages>;
   pages: CheckoutPages;
@@ -147,7 +148,7 @@ export const createCheckout = (
   const countries = options.store.shipping.map(({ country }) => country);
   let choice: Choice = {
     method: countries.length ? "HOME" : "PICKUP",
-    country: undefined,
+    country: options.country,
     locationId: undefined,
     at: undefined,
   };
@@ -236,18 +237,52 @@ export const createCheckout = (
       });
     }
   });
-  quoted.subscribe(notify);
-  extra.subscribe(notify);
-
   const choose = (next: Partial<Choice>) => {
     choice = { ...choice, ...next };
     notify();
     quoted.setDelivery(deliveryOf(choice));
   };
 
+  let priced: Choice | undefined;
+  quoted.subscribe(() => {
+    const { failed, pending, quote } = quoted.get();
+    if (pending) {
+      return;
+    }
+    if (quote) {
+      const opening = priced === undefined;
+      priced = choice;
+      if (
+        opening &&
+        choice.method === "HOME" &&
+        !quote.shipping &&
+        quote.pickup
+      ) {
+        choose({ method: "PICKUP", locationId: quote.pickup.id });
+      }
+      return;
+    }
+    if (
+      failed &&
+      priced &&
+      JSON.stringify(deliveryOf(priced)) !== JSON.stringify(deliveryOf(choice))
+    ) {
+      extra.set({ refusal: failed });
+      choose(priced);
+    }
+  });
+  quoted.subscribe(notify);
+  extra.subscribe(notify);
+
+  const chooseAs = (next: Partial<Choice>) => {
+    extra.set({ refusal: undefined });
+    choose(next);
+  };
+
   const refuse = (
     code:
       | LocalCode
+      | "CART_EMPTY"
       | "STORE_NOT_READY"
       | "STRIPE_UNAVAILABLE"
       | "SHIPPING_ADDRESS_REQUIRED",
@@ -303,6 +338,9 @@ export const createCheckout = (
     if (rechop.cart.get() !== cart) {
       quoted.price();
       return;
+    }
+    if (!cart.items.length) {
+      return { refusal: "CART_EMPTY" };
     }
     const { accepted, termsId } = extra.get();
     if (!accepted) {
@@ -370,15 +408,16 @@ export const createCheckout = (
         listeners.delete(listener);
       };
     },
-    ship: (country) => choose({ method: "HOME", ...(country && { country }) }),
+    ship: (country) =>
+      chooseAs({ method: "HOME", ...(country && { country }) }),
     collect: (locationId) =>
-      choose({
+      chooseAs({
         method: "PICKUP",
         locationId:
           locationId ?? choice.locationId ?? firstOpen(quoted.get().quote),
         at: undefined,
       }),
-    pickTime: (at) => choose({ at }),
+    pickTime: (at) => chooseAs({ at }),
     accept: (accepted) => extra.set({ accepted }),
     price: quoted.price,
     order,

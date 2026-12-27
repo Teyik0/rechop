@@ -2,6 +2,14 @@ import type { CartItem } from "@rechop/sdk";
 
 export const CART_CHANGE = "panier";
 
+export const withGuestCart = <T>(
+  storeId: string,
+  run: () => Promise<T>,
+): Promise<T> =>
+  "locks" in navigator
+    ? navigator.locks.request(`rechop:${storeId}:cart`, run)
+    : run();
+
 interface Chosen {
   optionId: string;
   quantity: number;

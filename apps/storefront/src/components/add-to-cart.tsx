@@ -1,5 +1,5 @@
 import type { CartItem } from "@rechop/sdk";
-import { itemKey, sameItem } from "@rechop/sdk";
+import { itemKey, sameItem, withItem } from "@rechop/sdk";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type { publicProductResult } from "@rechop/server/modules/products/model";
 import type { hostResult } from "@rechop/server/modules/stores/model";
@@ -7,7 +7,7 @@ import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
 import { api, rechopOf } from "../lib/api";
-import { CART_CHANGE, codeOf, itemOf } from "../lib/cart";
+import { CART_CHANGE, codeOf, itemOf, withGuestCart } from "../lib/cart";
 import { formatPrice } from "../lib/format";
 import { cartError, stockError } from "../lib/refusals";
 import { solid, textLink } from "../lib/styles";
@@ -78,21 +78,13 @@ async function addAsGuest(
   storeId: string,
 ): Promise<Refusal> {
   const rechop = rechopOf(storeId);
-  const saved = rechop.cart.get();
-  const held = heldOf(saved.items, item);
-  const added = {
-    ...saved,
-    items: held
-      ? saved.items.map((kept) =>
-          sameItem(kept, item)
-            ? { ...kept, quantity: held + item.quantity }
-            : kept,
-        )
-      : [...saved.items, item],
-  };
+  const { items, replaces } = rechop.cart.get();
+  const saved = { items, replaces };
+  const held = heldOf(items, item);
+  const added = withItem(saved, item);
   const [{ data, error }, before] = await Promise.all([
     rechop.quote(added, { locale }),
-    saved.items.length ? rechop.quote(saved, { locale }) : undefined,
+    items.length ? rechop.quote(saved, { locale }) : undefined,
   ]);
   if (error || before?.error) {
     return { error: cartError() };
@@ -161,7 +153,7 @@ export function AddToCart({
     const item = itemOf({ quantity, selections, variantId: variant.id });
     const refusal = cart
       ? await addToAccount(item, locale, storeId)
-      : await addAsGuest(item, locale, storeId);
+      : await withGuestCart(storeId, () => addAsGuest(item, locale, storeId));
     if (refusal?.room) {
       setQuantity(refusal.room);
     }

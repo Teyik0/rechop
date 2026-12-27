@@ -108,6 +108,20 @@ const lineOf = (items: readonly CartItem[], item: CartItem) => {
   return ofVariant.length === 1 ? ofVariant[0] : undefined;
 };
 
+export const withItem = (cart: CartContent, item: CartItem): CartContent => {
+  const kept = cart.items.find((line) => sameItem(line, item));
+  return {
+    ...cart,
+    items: kept
+      ? cart.items.map((line) =>
+          line === kept
+            ? { ...line, quantity: line.quantity + item.quantity }
+            : line,
+        )
+      : [...cart.items, item],
+  };
+};
+
 const unsoldOf = (asked: CartContent, quote: Quote) => {
   const sold = new Set(quote.lines.map(({ variantId }) => variantId));
   return new Set(
@@ -182,19 +196,7 @@ export const createCart = (client: Client): Cart => {
     ) {
       return "full";
     }
-    const written = write((cart) => {
-      const kept = cart.items.find((line) => sameItem(line, item));
-      return {
-        ...cart,
-        items: kept
-          ? cart.items.map((line) =>
-              line === kept
-                ? { ...line, quantity: line.quantity + item.quantity }
-                : line,
-            )
-          : [...cart.items, item],
-      };
-    });
+    const written = write((cart) => withItem(cart, item));
     return written ? "added" : "unsaved";
   };
 

@@ -106,7 +106,10 @@ export function AddressForm({
 }) {
   const signedIn = !contact;
   const [submitted, setSubmitted] = useState<string>();
-  const doubtful = unconfirmed ? submitted : undefined;
+  const [doubtful, setDoubtful] = useState<string>();
+  if (unconfirmed && submitted !== doubtful) {
+    setDoubtful(submitted);
+  }
   const uiLocale = getLocale();
   const schema = useMemo(
     () => addressForm(uiLocale, shipped, signedIn, termsId),

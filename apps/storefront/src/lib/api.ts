@@ -11,8 +11,12 @@ import { createIsomorphicFn } from "@teyik0/furin";
 
 import { env } from "./env";
 
+const callApi = createIsomorphicFn()
+  .server(() => apiFetch(env.API_SOCKETS))
+  .client(() => fetch)();
+
 export const api = createIsomorphicFn()
-  .server(() => createApiClient(env.API_URL, apiFetch(env.API_SOCKETS)))
+  .server(() => createApiClient(env.API_URL, callApi))
   .client(() => createApiClient(`${window.location.origin}/api`))();
 
 export const shopHeaders = createIsomorphicFn()
@@ -25,9 +29,8 @@ export const shopHeaders = createIsomorphicFn()
 const stores = new Map<string, Rechop>();
 
 export const rechopOf = createIsomorphicFn()
-  .server((storeId: string, site?: string) => {
-    const callApi = apiFetch(env.API_SOCKETS);
-    return createRechop({
+  .server((storeId: string, site?: string) =>
+    createRechop({
       storeId,
       apiUrl: env.API_URL,
       fetch: site
@@ -42,8 +45,8 @@ export const rechopOf = createIsomorphicFn()
             { preconnect: fetch.preconnect },
           )
         : callApi,
-    });
-  })
+    }),
+  )
   .client((storeId: string, _site?: string) => {
     const known = stores.get(storeId);
     if (known) {
@@ -57,9 +60,11 @@ export const rechopOf = createIsomorphicFn()
     return made;
   });
 
-const UNAVAILABLE = 503;
+const UNREACHED = new Set(["NETWORK_ERROR", "UNEXPECTED_ANSWER"]);
 
-export const pageError = ({ status, title }: Problem) =>
-  new Response(title, {
-    status: status >= 400 ? status : UNAVAILABLE,
-  });
+export const pageError = (problem: Problem) => {
+  const code = "code" in problem ? problem.code : problem.title;
+  return problem.status >= 400 && !UNREACHED.has(code)
+    ? new Response(problem.detail, { status: problem.status })
+    : new Error(`${code}: ${problem.detail}`);
+};

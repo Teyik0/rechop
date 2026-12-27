@@ -28,6 +28,7 @@ export function GuestCheckout({
 }) {
   const navigate = useNavigate();
   const checkout = useCheckout(rechopOf(storeId), {
+    country: remembered,
     locale,
     store: { shipping: rates },
     termsId,
@@ -38,24 +39,21 @@ export function GuestCheckout({
       withdrawal: `/${locale}/withdrawal`,
     },
   });
-  const { pending, quote, refusal, ship } = checkout;
+  const { failed, pending, quote, refusal, ship } = checkout;
   const [shown, setShown] = useState<Quote>();
   const [contact, setContact] = useState({ email: "", name: "" });
   if (quote && quote !== shown && (shown || !quote.blockedBy)) {
     setShown(quote);
   }
 
+  const gone =
+    !pending &&
+    (shown ? !(quote || failed) : !quote || Boolean(quote.blockedBy));
   useEffect(() => {
-    if (remembered) {
-      ship(remembered);
-    }
-  }, [remembered, ship]);
-
-  useEffect(() => {
-    if (!(pending || shown)) {
+    if (gone) {
       navigate({ to: "/cart", replace: true });
     }
-  }, [navigate, pending, shown]);
+  }, [gone, navigate]);
 
   if (!shown) {
     return (
@@ -80,7 +78,11 @@ export function GuestCheckout({
       collecting={checkout.method === "PICKUP"}
       contact={contact}
       countries={checkout.countries}
-      error={checkout.failed?.message}
+      error={
+        failed && failed.message !== refusal?.message
+          ? failed.message
+          : undefined
+      }
       failure={
         refusal && !INLINE.has(refusal.code ?? "")
           ? failureOf(refusal.code, refusal.message)
