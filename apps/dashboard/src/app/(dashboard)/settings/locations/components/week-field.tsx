@@ -16,8 +16,9 @@ import { Label } from "@rechop/ui/components/label";
 import { Switch } from "@rechop/ui/components/switch";
 import { CopyIcon, PlusIcon, XIcon } from "lucide-react";
 
+import { m } from "../../../../../paraglide/messages";
 import type { Week, Weekday } from "./location-draft";
-import { DAY_NAMES } from "./location-draft";
+import { dayName, dayTitle } from "./location-draft";
 
 type Range = LocationModel.range;
 
@@ -65,7 +66,7 @@ export function RangesInput({
         <div className="flex items-center gap-1.5" key={index}>
           <Input
             aria-invalid={invalid}
-            aria-label={`${label}, opens`}
+            aria-label={m.locations_range_opens({ day: label })}
             className={TIME_INPUT}
             onChange={(e) =>
               onChange(value.with(index, { ...range, opens: e.target.value }))
@@ -78,7 +79,7 @@ export function RangesInput({
           </span>
           <Input
             aria-invalid={invalid}
-            aria-label={`${label}, closes`}
+            aria-label={m.locations_range_closes({ day: label })}
             className={TIME_INPUT}
             onChange={(e) =>
               onChange(
@@ -93,7 +94,11 @@ export function RangesInput({
           />
           {value.length > 1 ? (
             <Button
-              aria-label={`Remove ${range.opens} to ${range.closes}, ${label}`}
+              aria-label={m.locations_range_remove({
+                closes: range.closes,
+                day: label,
+                opens: range.opens,
+              })}
               onClick={() => onChange(value.toSpliced(index, 1))}
               size="icon-sm"
               type="button"
@@ -104,10 +109,10 @@ export function RangesInput({
           ) : null}
           {index === value.length - 1 && value.length < MAX_DAY_RANGES ? (
             <Button
-              aria-label={`Add a time slot, ${label}`}
+              aria-label={m.locations_range_add_to({ day: label })}
               onClick={() => onChange([...value, rangeAfter(value)])}
               size="icon-sm"
-              title="Add a time slot"
+              title={m.locations_range_add()}
               type="button"
               variant="ghost"
             >
@@ -132,10 +137,10 @@ function CopyDay({
       <DropdownMenuTrigger
         render={
           <Button
-            aria-label={`Copy ${DAY_NAMES[day]} to other days`}
+            aria-label={m.locations_copy_day({ day: dayName(day) })}
             className="order-2 ml-auto sm:order-3"
             size="icon-sm"
-            title="Copy to other days"
+            title={m.locations_copy_days()}
             type="button"
             variant="ghost"
           />
@@ -145,10 +150,10 @@ function CopyDay({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onClick={() => onCopy(WEEKDAYS.slice(0, 5))}>
-          Copy to Mon – Fri
+          {m.locations_copy_weekdays()}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onCopy(WEEKDAYS)}>
-          Copy to every day
+          {m.locations_copy_every_day()}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -182,24 +187,24 @@ export function WeekField({
               htmlFor={`week.${day}.open`}
             >
               <Switch
-                aria-label={`Open on ${DAY_NAMES[day]}`}
+                aria-label={m.locations_open_on({ day: dayName(day) })}
                 checked={ranges.length > 0}
                 id={`week.${day}.open`}
                 onCheckedChange={(open) => set(open ? [DEFAULT_RANGE] : [])}
               />
-              {DAY_NAMES[day]}
+              {dayTitle(day)}
             </Label>
             {ranges.length ? (
               <RangesInput
                 className="order-3 basis-full sm:order-2 sm:basis-auto"
                 invalid={Boolean(problem)}
-                label={DAY_NAMES[day]}
+                label={dayTitle(day)}
                 onChange={set}
                 value={ranges}
               />
             ) : (
               <span className="text-muted-foreground flex h-8 items-center text-sm">
-                Closed
+                {m.locations_closed()}
               </span>
             )}
             <CopyDay

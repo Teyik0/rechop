@@ -1,5 +1,7 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { LEGAL_FORMS } from "@rechop/server/modules/legal/constants";
 import * as LegalModel from "@rechop/server/modules/legal/model";
+import { FRENCH_VAT_AREA } from "@rechop/server/modules/orders/constants";
 import { FieldGroup, FieldLegend, FieldSet } from "@rechop/ui/components/field";
 import {
   focusFirstError,
@@ -18,10 +20,12 @@ import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
+import { formatRate } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import {
   CAPITAL,
   CASH_REGISTER_RULE,
-  FORM_LABELS,
+  formLabel,
   VAT_CHOICES,
   VAT_NUMBER,
 } from "../constants";
@@ -30,24 +34,38 @@ import { legalFormTool } from "./legal-chat-form";
 
 const { properties } = LegalModel.identity;
 
+const place = LegalModel.address.properties;
+const mediation = LegalModel.mediator.properties;
+const upTo = (max: number) =>
+  t.With(t.String({ maxLength: max }), {
+    error: () => m.rules_max_characters({ max }),
+  });
+
 const sellerForm = standardSchema(
   t.Object({
-    legalName: properties.legalName,
+    legalName: t.With(properties.legalName, { error: m.rules_legal_name }),
     legalForm: properties.legalForm,
     shareCapital: t.String(),
-    siren: LegalModel.siren,
-    registry: properties.registry,
+    siren: t.With(LegalModel.siren, { error: m.rules_siren }),
+    registry: t.With(properties.registry, { error: m.rules_registry }),
     vat: t.String(),
     vatNumber: t.String(),
     address: t.Object({
-      ...LegalModel.address.properties,
-      line2: t.String({ maxLength: 200, error: "Use up to 200 characters." }),
+      line1: t.With(place.line1, { error: m.rules_street }),
+      line2: upTo(200),
+      postalCode: t.With(place.postalCode, {
+        error: m.rules_french_postal_code,
+      }),
+      city: t.With(place.city, { error: m.rules_city }),
     }),
-    email: properties.email,
-    phone: properties.phone,
-    publisher: properties.publisher,
-    mediator: LegalModel.mediator,
-    packagingId: t.String({ maxLength: 50, error: "Use up to 50 characters." }),
+    email: t.With(properties.email, { error: m.rules_email }),
+    phone: t.With(properties.phone, { error: m.rules_phone }),
+    publisher: t.With(properties.publisher, { error: m.rules_person }),
+    mediator: t.Object({
+      name: t.With(mediation.name, { error: m.rules_mediator }),
+      url: t.With(mediation.url, { error: m.rules_mediator_url }),
+    }),
+    packagingId: upTo(50),
   }),
 );
 
@@ -100,10 +118,17 @@ const bodyOf = ({
   vatNumber: vatNumber.trim() || null,
 });
 
-const forms = LEGAL_FORMS.map((value) => ({
-  label: FORM_LABELS[value],
-  value,
-}));
+const vatNumberProblem = ({ siren, vat, vatNumber }: FormValues) => {
+  if (!(vatNumber || vat === "CHARGED")) {
+    return;
+  }
+  if (!VAT_NUMBER.test(vatNumber)) {
+    return { message: m.rules_vat_number() };
+  }
+  return vatNumber === LegalModel.vatNumberOf(siren)
+    ? undefined
+    : { message: m.rules_vat_number_other() };
+};
 
 export function SellerCard({
   canManage,
@@ -125,7 +150,7 @@ export function SellerCard({
         toastProblem(error.value);
         return;
       }
-      toast.success("Legal identity saved.");
+      toast.success(m.legal_saved());
       await refresh();
     },
   });
@@ -173,29 +198,32 @@ export function SellerCard({
   return (
     <form {...submitOnce(form)} noValidate>
       <SettingsCard
-        description="Who sells in your stores. The law asks every store to show it, so it is public: your stores refuse checkout until it is filled in. One identity for all your stores; for now, only a business established in France can sell."
+        description={m.legal_business_note()}
         footer={
           canManage ? (
             <>
-              <span>Shown on the legal notice of every store.</span>
-              <SubmitButton size="sm">Save</SubmitButton>
+              <span>{m.legal_business_shown()}</span>
+              <SubmitButton size="sm">{m.common_save()}</SubmitButton>
             </>
           ) : (
-            <span>Only owners change the legal identity.</span>
+            <span>{m.legal_business_owner()}</span>
           )
         }
-        title="Your Business"
+        title={m.legal_business()}
       >
         <fieldset className="border-t px-4 py-5" disabled={!canManage}>
           <FieldGroup>
             <FieldSet>
-              <FieldLegend>Identity</FieldLegend>
+              <FieldLegend>{m.legal_identity()}</FieldLegend>
               <FieldGroup>
                 <form.AppField name="legalForm">
                   {(field) => (
                     <field.SelectField
-                      items={forms}
-                      label={label("Legal form", "legalForm")}
+                      items={LEGAL_FORMS.map((value) => ({
+                        label: formLabel(value),
+                        value,
+                      }))}
+                      label={label(m.legal_form(), "legalForm")}
                     />
                   )}
                 </form.AppField>
@@ -203,8 +231,8 @@ export function SellerCard({
                   {(field) => (
                     <field.TextField
                       autoComplete="organization"
-                      description="The registered name, or your first and last name as a sole trader."
-                      label={label("Name of the business", "legalName")}
+                      description={m.legal_name_note()}
+                      label={label(m.legal_name(), "legalName")}
                     />
                   )}
                 </form.AppField>
@@ -220,18 +248,14 @@ export function SellerCard({
                             CAPITAL.test(value)
                               ? undefined
                               : {
-                                  message:
-                                    "Enter the share capital in whole euros.",
+                                  message: m.rules_share_capital(),
                                 },
                         }}
                       >
                         {(field) => (
                           <field.TextField
                             inputMode="numeric"
-                            label={label(
-                              "Share capital, in euros",
-                              "shareCapital",
-                            )}
+                            label={label(m.legal_capital(), "shareCapital")}
                             placeholder="1000"
                           />
                         )}
@@ -244,7 +268,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         inputMode="numeric"
-                        label={label("SIREN", "siren")}
+                        label={label(m.legal_siren(), "siren")}
                         placeholder="123456789"
                       />
                     )}
@@ -252,8 +276,8 @@ export function SellerCard({
                   <form.AppField name="registry">
                     {(field) => (
                       <field.TextField
-                        label={label("Registered at", "registry")}
-                        placeholder="RCS Lyon, or RNE"
+                        label={label(m.legal_registry(), "registry")}
+                        placeholder={m.legal_registry_placeholder()}
                       />
                     )}
                   </form.AppField>
@@ -262,8 +286,8 @@ export function SellerCard({
                   {(field) => (
                     <field.TextField
                       autoComplete="name"
-                      description="The person who answers for what your stores publish: you, or the legal representative."
-                      label={label("Publication director", "publisher")}
+                      description={m.legal_publisher_note()}
+                      label={label(m.legal_publisher(), "publisher")}
                     />
                   )}
                 </form.AppField>
@@ -271,18 +295,21 @@ export function SellerCard({
             </FieldSet>
 
             <FieldSet>
-              <FieldLegend>VAT</FieldLegend>
+              <FieldLegend>{m.legal_vat()}</FieldLegend>
               <FieldGroup>
                 <form.AppField name="vat">
                   {(field) => (
                     <field.SelectField
                       description={
                         field.state.value === "EXEMPT"
-                          ? "A small business charges no VAT until its sales pass a yearly limit, unless it asked to. Your invoices then say “TVA non applicable”. Not sure? Ask your accountant or your tax office."
-                          : "Your prices stay the ones customers pay: Rechop takes the French VAT out of them at checkout, at the rate of each product, and you declare it. A new product starts at the rate of its category, 20 % until you change it. A store with a location outside mainland France cannot ship. Orders already placed do not change."
+                          ? m.legal_vat_no_note()
+                          : m.legal_vat_yes_note({ rate: formatRate(2000) })
                       }
-                      items={VAT_CHOICES}
-                      label={label("Do you charge VAT?", "vat")}
+                      items={VAT_CHOICES.map((choice) => ({
+                        ...choice,
+                        label: choice.label(),
+                      }))}
+                      label={label(m.legal_vat_question(), "vat")}
                     />
                   )}
                 </form.AppField>
@@ -292,23 +319,26 @@ export function SellerCard({
                   {(charged) =>
                     charged ? (
                       <p className="border-warning/40 text-muted-foreground rounded-lg border px-3 py-2 text-sm text-pretty">
-                        <strong className="text-foreground font-medium">
-                          Before your first sale, ask your accountant about the
-                          cash register rule.
-                        </strong>{" "}
-                        A business that charges VAT and records payments from
-                        consumers must hold a certificate or a statement for its
-                        software (article 286, I, 3° bis of the French tax
-                        code), or risk a €7,500 fine. Rechop does not provide
-                        one yet.{" "}
-                        <a
-                          className="underline underline-offset-4"
-                          href={CASH_REGISTER_RULE}
-                          rel="noopener"
-                          target="_blank"
-                        >
-                          Read the rule
-                        </a>
+                        <ParaglideMessage
+                          markup={{
+                            link: ({ children }) => (
+                              <a
+                                className="underline underline-offset-4"
+                                href={CASH_REGISTER_RULE}
+                                rel="noopener"
+                                target="_blank"
+                              >
+                                {children}
+                              </a>
+                            ),
+                            strong: ({ children }) => (
+                              <strong className="text-foreground font-medium">
+                                {children}
+                              </strong>
+                            ),
+                          }}
+                          message={m.legal_register}
+                        />
                       </p>
                     ) : null
                   }
@@ -320,13 +350,8 @@ export function SellerCard({
                     <form.AppField
                       name="vatNumber"
                       validators={{
-                        onSubmit: ({ value }) =>
-                          (charged || value) && !VAT_NUMBER.test(value)
-                            ? {
-                                message:
-                                  "Enter a French VAT number, such as FR40303265045.",
-                              }
-                            : undefined,
+                        onSubmit: ({ fieldApi }) =>
+                          vatNumberProblem(fieldApi.form.state.values),
                       }}
                     >
                       {(field) => (
@@ -334,11 +359,11 @@ export function SellerCard({
                           autoCapitalize="characters"
                           label={label(
                             charged
-                              ? "VAT number"
-                              : "VAT number, if you have one",
+                              ? m.legal_vat_number()
+                              : m.legal_vat_number_optional(),
                             "vatNumber",
                           )}
-                          placeholder="FR40303265045"
+                          placeholder={m.legal_vat_number_placeholder()}
                           spellCheck={false}
                         />
                       )}
@@ -349,14 +374,14 @@ export function SellerCard({
             </FieldSet>
 
             <FieldSet>
-              <FieldLegend>Address and Contact</FieldLegend>
+              <FieldLegend>{m.legal_contact()}</FieldLegend>
               <FieldGroup>
                 <form.AppField name="address.line1">
                   {({ handleBlur, handleChange, name, state }) => (
                     <AddressField
                       autoComplete="address-line1"
                       country="FR"
-                      label={label("Registered address", "address")}
+                      label={label(m.legal_address(), "address")}
                       meta={state.meta}
                       name={name}
                       onBlur={handleBlur}
@@ -369,7 +394,7 @@ export function SellerCard({
                         }))
                       }
                       onValueChange={handleChange}
-                      placeholder="12 rue des Épices"
+                      placeholder={m.legal_address_placeholder()}
                       value={state.value}
                     />
                   )}
@@ -378,17 +403,26 @@ export function SellerCard({
                   {(field) => (
                     <field.TextField
                       autoComplete="address-line2"
-                      label="Building, floor (optional)"
+                      label={m.legal_address_more()}
                     />
                   )}
                 </form.AppField>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <form.AppField name="address.postalCode">
+                  <form.AppField
+                    name="address.postalCode"
+                    validators={{
+                      onSubmit: ({ fieldApi, value }) =>
+                        fieldApi.form.getFieldValue("vat") === "CHARGED" &&
+                        !FRENCH_VAT_AREA.test(value)
+                          ? { message: m.rules_vat_overseas() }
+                          : undefined,
+                    }}
+                  >
                     {(field) => (
                       <field.TextField
                         autoComplete="postal-code"
                         inputMode="numeric"
-                        label="Postal code"
+                        label={m.locations_postal_code()}
                       />
                     )}
                   </form.AppField>
@@ -396,7 +430,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         autoComplete="address-level2"
-                        label="City"
+                        label={m.locations_city()}
                       />
                     )}
                   </form.AppField>
@@ -406,7 +440,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         autoComplete="email"
-                        label={label("Email for customers", "email")}
+                        label={label(m.legal_email(), "email")}
                         type="email"
                       />
                     )}
@@ -415,7 +449,7 @@ export function SellerCard({
                     {(field) => (
                       <field.TextField
                         autoComplete="tel"
-                        label={label("Phone for customers", "phone")}
+                        label={label(m.legal_phone(), "phone")}
                         type="tel"
                       />
                     )}
@@ -425,22 +459,22 @@ export function SellerCard({
             </FieldSet>
 
             <FieldSet>
-              <FieldLegend>Consumer Protection</FieldLegend>
+              <FieldLegend>{m.legal_consumers()}</FieldLegend>
               <FieldGroup>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <form.AppField name="mediator.name">
                     {(field) => (
                       <field.TextField
-                        description="Selling to consumers in France requires joining one."
-                        label={label("Consumer mediator", "mediator")}
+                        description={m.legal_mediator_note()}
+                        label={label(m.legal_mediator(), "mediator")}
                       />
                     )}
                   </form.AppField>
                   <form.AppField name="mediator.url">
                     {(field) => (
                       <field.TextField
-                        label="Website of the mediator"
-                        placeholder="https://"
+                        label={m.legal_mediator_site()}
+                        placeholder={m.legal_mediator_site_placeholder()}
                         type="url"
                       />
                     )}
@@ -449,12 +483,9 @@ export function SellerCard({
                 <form.AppField name="packagingId">
                   {(field) => (
                     <field.TextField
-                      description="The unique identifier your packaging eco-organisation gave you."
-                      label={label(
-                        "Packaging identifier (optional)",
-                        "packagingId",
-                      )}
-                      placeholder="FR123456_01ABCD"
+                      description={m.legal_packaging_note()}
+                      label={label(m.legal_packaging(), "packagingId")}
+                      placeholder={m.legal_packaging_placeholder()}
                     />
                   )}
                 </form.AppField>

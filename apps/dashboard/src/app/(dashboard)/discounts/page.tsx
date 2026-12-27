@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../components/page";
 import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
+import { m } from "../../../paraglide/messages";
 import {
   Discounts,
   discountsQuery,
@@ -35,9 +36,9 @@ export const route = defineRoute("/(dashboard)/discounts/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Discounts — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_discounts()} — Rechop` }] }))
   .page(({ list, query }) => (
-    <Page title="Discounts">
+    <Page title={m.common_nav_discounts()}>
       <Await fallback={<ListSkeleton />} resolve={list}>
         {({ facets, listed }, stale) => (
           <>

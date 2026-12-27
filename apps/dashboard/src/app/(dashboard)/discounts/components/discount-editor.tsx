@@ -87,11 +87,13 @@ import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
 import {
   currencySign,
+  formatAmount,
   formatAmounts,
   formatCount,
   formatDateTime,
   formatList,
   fromShopInput,
+  plural,
   toShopInput,
 } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
@@ -133,42 +135,45 @@ type Target = Found & { role: DiscountModel.targetRole };
 type Codes = DiscountModel.codesBody;
 
 const KINDS = [
-  ["PERCENT", "Percentage", "−x % on eligible items"],
-  ["AMOUNT", "Fixed amount", "split across items"],
-  ["FIXED_PRICE", "Fixed price", "n items for one price"],
-  ["BUY_GET", "Buy X Get Y", "buy some, get some"],
-  ["FREE_SHIPPING", "Free shipping", "shipping set to 0"],
+  ["PERCENT", m.discounts_kind_percent, m.discounts_kind_percent_hint],
+  ["AMOUNT", m.discounts_kind_amount, m.discounts_kind_amount_hint],
+  ["FIXED_PRICE", m.discounts_kind_price, m.discounts_kind_price_hint],
+  ["BUY_GET", m.discounts_kind_buy_get, m.discounts_kind_buy_get_hint],
+  ["FREE_SHIPPING", m.discounts_free_shipping, m.discounts_kind_shipping_hint],
 ] as const;
 
 const SCOPES = [
-  ["all", "All stores", "new ones included"],
-  ["some", "Some stores", "only the ones you pick"],
+  ["all", m.discounts_stores_all, m.discounts_stores_all_hint],
+  ["some", m.discounts_stores_some, m.discounts_stores_some_hint],
 ] as const;
 
 const TRIGGERS = [
-  ["code", "With a code", "customers type it at checkout"],
-  ["automatic", "Automatic", "applies by itself in the cart"],
+  ["code", m.discounts_with_code, m.discounts_with_code_hint],
+  ["automatic", m.discounts_automatic, m.discounts_automatic_hint],
 ] as const;
 
 const ROLES = [
-  ["BUY", "Customer Buys", ""],
+  ["BUY", m.discounts_role_buy, m.discounts_add_target_buy, null],
   [
     "GET",
-    "Customer Gets",
-    "As a gift, its single variant is added to the cart once per order. Otherwise the cheapest eligible items of the cart are taken off.",
+    m.discounts_role_get,
+    m.discounts_add_target_get,
+    m.discounts_role_get_hint,
   ],
 ] as const;
 
 const TARGET_TYPES = [
-  ["product", "Products", "productId"],
-  ["variant", "Variants", "variantId"],
-  ["category", "Categories", "categoryId"],
-  ["collection", "Collections", "collectionId"],
-  ["inventory", "Stocks", "inventoryId"],
+  ["product", m.common_nav_products, "productId"],
+  ["variant", m.discounts_variants, "variantId"],
+  ["category", m.discounts_categories, "categoryId"],
+  ["collection", m.discounts_collections, "collectionId"],
+  ["inventory", m.common_nav_stocks, "inventoryId"],
 ] as const;
 
-const VALUE_PLACEHOLDERS: Partial<Record<DiscountModel.discountKind, string>> =
-  { AMOUNT: "5.00", FIXED_PRICE: "20.00" };
+const VALUE_EXAMPLES: Partial<Record<DiscountModel.discountKind, number>> = {
+  AMOUNT: 500,
+  FIXED_PRICE: 2000,
+};
 
 const shopDayAfter = (days: number) => {
   const day = new Date(`${toShopInput(new Date()).slice(0, 10)}T00:00Z`);
@@ -179,23 +184,23 @@ const shopDayAfter = (days: number) => {
 const DATES = [
   [
     "startsAt",
-    "Starts",
-    "Empty: starts once created.",
+    m.discounts_starts,
+    m.discounts_starts_empty,
     "00:00",
     [
-      ["Now", () => toShopInput(new Date())],
-      ["Tomorrow", () => `${shopDayAfter(1)}T00:00`],
-      ["In a week", () => `${shopDayAfter(7)}T00:00`],
+      [m.discounts_now, () => toShopInput(new Date())],
+      [m.discounts_tomorrow, () => `${shopDayAfter(1)}T00:00`],
+      [m.discounts_in_a_week, () => `${shopDayAfter(7)}T00:00`],
     ],
   ],
   [
     "endsAt",
-    "Ends",
-    "Empty: no end date.",
+    m.discounts_ends,
+    m.discounts_ends_empty,
     "23:59",
     [
-      ["In a week", () => `${shopDayAfter(7)}T23:59`],
-      ["In 30 days", () => `${shopDayAfter(30)}T23:59`],
+      [m.discounts_in_a_week, () => `${shopDayAfter(7)}T23:59`],
+      [m.discounts_in_30_days, () => `${shopDayAfter(30)}T23:59`],
     ],
   ],
 ] as const;
@@ -248,11 +253,11 @@ const fieldsOf = (names: Names, discount?: Discount) => ({
 type Fields = ReturnType<typeof fieldsOf>;
 
 const QUANTITY_LABELS = {
-  PERCENT: "Minimum Eligible Items",
-  AMOUNT: "Minimum Eligible Items",
-  FREE_SHIPPING: "Minimum Eligible Items",
-  FIXED_PRICE: "Items per Group",
-  BUY_GET: "Items Bought",
+  PERCENT: m.discounts_min_items,
+  AMOUNT: m.discounts_min_items,
+  FREE_SHIPPING: m.discounts_min_items,
+  FIXED_PRICE: m.discounts_group_items,
+  BUY_GET: m.discounts_bought_items,
 } as const;
 
 const itemsOnly = ({ kind }: Pick<Fields, "kind">) => kind === "FIXED_PRICE";
@@ -274,7 +279,7 @@ const rolesOf = (scope: ReturnType<typeof scopeOf>) =>
 const quantityError = (value: number | null, least: number) =>
   value !== null && Number.isInteger(value) && value >= least && value <= 100
     ? undefined
-    : `From ${least} to 100 items`;
+    : m.discounts_quantity_range({ least });
 
 function ruleOf(value: Fields, saved?: Discount) {
   const kept = (field: "startsAt" | "endsAt") =>
@@ -323,12 +328,17 @@ function ruleOf(value: Fields, saved?: Discount) {
 
 const reachText = (saved: Discount, targets: Target[]) => {
   if (!sameTargets(saved.targets, targets)) {
-    return "Save to update the eligible variants.";
+    return m.discounts_reach_stale();
   }
   const { variants, products } = saved.reach;
   return products === null
-    ? `Eligible now: more than ${targetCount("variant", DiscountModel.REACH_CAP)}.`
-    : `Eligible now: ${targetCount("variant", variants)} across ${targetCount("product", products)}.`;
+    ? m.discounts_reach_over({
+        variants: targetCount("variant", DiscountModel.REACH_CAP),
+      })
+    : m.discounts_reach({
+        products: targetCount("product", products),
+        variants: targetCount("variant", variants),
+      });
 };
 
 const sameTargets = (a: Target[], b: Target[]) =>
@@ -353,12 +363,17 @@ const scopeText = (value: Fields) => {
     countsText(value.targets.filter((target) => target.role === role));
   if (value.kind === "BUY_GET") {
     const bought =
-      value.appliesTo === "ITEMS" ? of("BUY") || "no item yet" : "any item";
-    return `buying ${bought}, getting ${of("GET") || "no item yet"}`;
+      value.appliesTo === "ITEMS"
+        ? of("BUY") || m.discounts_sum_no_item()
+        : m.discounts_any_item();
+    return m.discounts_sum_buy_get({
+      bought,
+      given: of("GET") || m.discounts_sum_no_item(),
+    });
   }
   return itemsOnly(value) || value.appliesTo === "ITEMS"
-    ? `on ${of("BUY") || "no item yet"}`
-    : "on the whole order";
+    ? m.discounts_sum_on({ items: of("BUY") || m.discounts_sum_no_item() })
+    : m.discounts_sum_whole();
 };
 
 const hasOffer = ({ kind, percent, amounts }: Fields) =>
@@ -369,38 +384,46 @@ const hasOffer = ({ kind, percent, amounts }: Fields) =>
 
 const storesText = (storeIds: string[] | null, stores: Store[]) => {
   if (!storeIds) {
-    return stores.length > 1 ? "in every store" : undefined;
+    return stores.length > 1 ? m.discounts_sum_every_store() : undefined;
   }
   const names = stores
     .filter(({ id }) => storeIds.includes(id))
     .map(({ name }) => name);
-  return names.length ? `only in ${formatList(names)}` : "in no store yet";
+  return names.length
+    ? m.discounts_sum_only_in({ stores: formatList(names) })
+    : m.discounts_sum_no_store();
 };
 
 const combinableText = ({ kind, combinable }: Fields) => {
   if (kind === "FREE_SHIPPING") {
-    return "adds to the other promotions";
+    return m.discounts_sum_adds();
   }
-  return combinable ? "combines with other combinable promotions" : undefined;
+  return combinable ? m.discounts_sum_combines() : undefined;
 };
 
 function summaryOf(value: Fields, stores: Store[]) {
-  const amount = hasOffer(value) ? valueText(value) : "A discount";
+  const amount = hasOffer(value) ? valueText(value) : m.discounts_sum_none();
   const minimums = minimumText(value.amounts);
   return [
     `${amount} ${scopeText(value)}`,
     storesText(value.storeIds, stores),
-    value.automatic ? "automatic" : "with a code",
+    value.automatic ? m.discounts_sum_automatic() : m.discounts_sum_code(),
     value.kind !== "BUY_GET" &&
     value.kind !== "FIXED_PRICE" &&
     value.minQuantity > 1
-      ? `from ${formatCount(value.minQuantity)} eligible items`
+      ? m.discounts_sum_from_items(plural(value.minQuantity))
       : undefined,
-    minimums ? `from ${minimums} of eligible items` : "no minimum",
+    minimums
+      ? m.discounts_sum_minimum({ amount: minimums })
+      : m.discounts_sum_no_minimum(),
     combinableText(value),
-    value.kind === "BUY_GET" && value.gift ? "added as a gift" : undefined,
-    value.oncePerCustomer ? "once per customer" : undefined,
-    value.endsAt ? `until ${value.endsAt.replace("T", " ")}` : "no end date",
+    value.kind === "BUY_GET" && value.gift ? m.discounts_sum_gift() : undefined,
+    value.oncePerCustomer ? m.discounts_once() : undefined,
+    value.endsAt
+      ? m.discounts_sum_until({
+          date: formatDateTime(fromShopInput(value.endsAt)),
+        })
+      : m.discounts_sum_no_end(),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -429,9 +452,9 @@ const DISCOUNT_STARTER = {
 const CHAT_CLEARS = { kind: ["percent"] };
 
 const SEARCH_EMPTY = {
-  searching: "Searching…",
-  failed: "Search failed. Edit the name to retry.",
-  done: "Nothing matches this name.",
+  searching: m.discounts_searching,
+  failed: m.discounts_search_failed,
+  done: m.discounts_search_none,
 };
 
 const codesError = (codes: Codes) => {
@@ -439,30 +462,28 @@ const codesError = (codes: Codes) => {
     codes.usageLimit !== undefined &&
     !(Number.isInteger(codes.usageLimit) && codes.usageLimit >= 1)
   ) {
-    return "Each code takes at least 1 use, or leave it empty for unlimited";
+    return m.discounts_code_uses_wrong();
   }
   if ("code" in codes) {
-    return CODE_PATTERN.test(codes.code)
-      ? undefined
-      : "Use 3 to 32 uppercase letters, digits, - or _";
+    return CODE_PATTERN.test(codes.code) ? undefined : m.discounts_code_wrong();
   }
   if (!(
     Number.isInteger(codes.count) &&
     codes.count >= 1 &&
     codes.count <= 500
   )) {
-    return "Generate 1 to 500 codes";
+    return m.discounts_code_count_wrong();
   }
   if (!(
     Number.isInteger(codes.length) &&
     codes.length >= 6 &&
     codes.length <= 16
   )) {
-    return "The random part takes 6 to 16 characters";
+    return m.discounts_code_length_wrong();
   }
   return PREFIX_PATTERN.test(codes.prefix)
     ? undefined
-    : "The prefix takes up to 16 uppercase letters, digits, - or _";
+    : m.discounts_code_prefix_wrong();
 };
 
 function NumberInput({
@@ -555,7 +576,9 @@ function ShopDateTime({
         {value ? (
           formatDateTime(fromShopInput(value))
         ) : (
-          <span className="text-muted-foreground">Pick a date</span>
+          <span className="text-muted-foreground">
+            {m.discounts_pick_date()}
+          </span>
         )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto flex-row gap-0 p-0">
@@ -563,13 +586,13 @@ function ShopDateTime({
           {presets.map(([name, at]) => (
             <Button
               className="justify-start"
-              key={name}
+              key={name()}
               onClick={() => pick(at())}
               size="sm"
               type="button"
               variant="ghost"
             >
-              {name}
+              {name()}
             </Button>
           ))}
         </div>
@@ -587,10 +610,10 @@ function ShopDateTime({
           />
           <InputGroup>
             <InputGroupAddon>
-              <InputGroupText>Time</InputGroupText>
+              <InputGroupText>{m.discounts_time()}</InputGroupText>
             </InputGroupAddon>
             <InputGroupInput
-              aria-label="Time"
+              aria-label={m.discounts_time()}
               className="tabular-nums dark:scheme-dark [&::-webkit-calendar-picker-indicator]:hidden"
               disabled={!day}
               onChange={(e) =>
@@ -600,7 +623,7 @@ function ShopDateTime({
               value={time}
             />
             <InputGroupAddon align="inline-end">
-              <InputGroupText>Paris</InputGroupText>
+              <InputGroupText>{m.discounts_paris()}</InputGroupText>
             </InputGroupAddon>
           </InputGroup>
           <div className="flex justify-between">
@@ -611,10 +634,10 @@ function ShopDateTime({
               type="button"
               variant="ghost"
             >
-              Clear
+              {m.discounts_clear()}
             </Button>
             <Button onClick={() => setOpen(false)} size="sm" type="button">
-              Done
+              {m.discounts_done()}
             </Button>
           </div>
         </div>
@@ -634,7 +657,7 @@ function CodesFields({
   return (
     <FieldGroup>
       <ToggleGroup
-        aria-label="Codes"
+        aria-label={m.discounts_codes()}
         className="bg-muted grid w-full grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] p-0.5"
         onValueChange={([next]) => {
           if (next === "one" && many) {
@@ -653,8 +676,8 @@ function CodesFields({
         value={[many ? "many" : "one"]}
       >
         {[
-          ["one", "One Code"],
-          ["many", "Generate Unique Codes"],
+          ["one", m.discounts_one_code()],
+          ["many", m.discounts_unique_codes()],
         ].map(([key, text]) => (
           <ToggleGroupItem
             className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
@@ -669,18 +692,22 @@ function CodesFields({
         <>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
             <Field>
-              <FieldLabel htmlFor="codes-count">How Many</FieldLabel>
+              <FieldLabel htmlFor="codes-count">
+                {m.discounts_how_many()}
+              </FieldLabel>
               <NumberInput
                 id="codes-count"
                 max={500}
                 min={1}
                 onChange={(count) => onChange({ ...value, count: count ?? 0 })}
-                suffix="codes"
+                suffix={m.discounts_codes_unit()}
                 value={value.count}
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="codes-prefix">Prefix</FieldLabel>
+              <FieldLabel htmlFor="codes-prefix">
+                {m.discounts_prefix()}
+              </FieldLabel>
               <InputGroup>
                 <InputGroupInput
                   autoComplete="off"
@@ -691,7 +718,7 @@ function CodesFields({
                   onChange={(e) =>
                     onChange({ ...value, prefix: codeText(e.target.value) })
                   }
-                  placeholder="INFLU-"
+                  placeholder={m.discounts_prefix_placeholder()}
                   spellCheck={false}
                   value={value.prefix}
                 />
@@ -700,7 +727,9 @@ function CodesFields({
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
             <Field>
-              <FieldLabel htmlFor="codes-length">Random Part</FieldLabel>
+              <FieldLabel htmlFor="codes-length">
+                {m.discounts_random_part()}
+              </FieldLabel>
               <NumberInput
                 id="codes-length"
                 max={16}
@@ -708,7 +737,7 @@ function CodesFields({
                 onChange={(length) =>
                   onChange({ ...value, length: length ?? 0 })
                 }
-                suffix="chars"
+                suffix={m.discounts_chars_unit()}
                 value={value.length}
               />
             </Field>
@@ -718,7 +747,7 @@ function CodesFields({
             />
           </div>
           <FieldDescription>
-            Preview:{" "}
+            {m.discounts_code_preview()}{" "}
             <code className="bg-muted rounded px-1 font-mono">
               {value.prefix}
               {"7Q2K9MXB".padEnd(16, "4").slice(0, value.length || 0)}
@@ -728,7 +757,7 @@ function CodesFields({
       ) : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
           <Field>
-            <FieldLabel htmlFor="codes-code">Code</FieldLabel>
+            <FieldLabel htmlFor="codes-code">{m.discounts_code()}</FieldLabel>
             <InputGroup>
               <InputGroupInput
                 autoComplete="off"
@@ -739,7 +768,7 @@ function CodesFields({
                 onChange={(e) =>
                   onChange({ ...value, code: codeText(e.target.value) })
                 }
-                placeholder="NOEL10"
+                placeholder={m.discounts_code_placeholder()}
                 spellCheck={false}
                 value={value.code}
               />
@@ -764,13 +793,15 @@ function UsesField({
 }) {
   return (
     <Field>
-      <FieldLabel htmlFor="codes-uses">Uses per Code</FieldLabel>
+      <FieldLabel htmlFor="codes-uses">
+        {m.discounts_uses_per_code()}
+      </FieldLabel>
       <NumberInput
         id="codes-uses"
         min={1}
         onChange={(uses) => onChange(uses ?? undefined)}
-        placeholder="Unlimited"
-        suffix="uses"
+        placeholder={m.discounts_uses_unlimited()}
+        suffix={m.discounts_uses_unit()}
         value={value ?? null}
       />
     </Field>
@@ -806,8 +837,8 @@ function AddCodesDialog({
       onSaved(data);
       toast.success(
         "code" in codes
-          ? `Code ${codes.code} added.`
-          : `${formatCount(codes.count)} codes generated.`,
+          ? m.discounts_code_added({ code: codes.code })
+          : m.discounts_codes_generated(plural(codes.count)),
       );
       if (!("code" in codes)) {
         const known = new Set(discount.codes.map(({ id }) => id));
@@ -828,25 +859,24 @@ function AddCodesDialog({
         render={<Button size="sm" type="button" variant="outline" />}
       >
         <PlusIcon data-icon="inline-start" />
-        Add Codes
+        {m.discounts_add_codes()}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add Codes</DialogTitle>
+          <DialogTitle>{m.discounts_add_codes()}</DialogTitle>
           <DialogDescription>
-            One shared code, or unique random codes for influencers and customer
-            service, downloaded as CSV once created.
+            {m.discounts_add_codes_detail()}
           </DialogDescription>
         </DialogHeader>
         <CodesFields onChange={setCodes} value={codes} />
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" />}>
-            Cancel
+            {m.common_cancel()}
           </DialogClose>
           <Button disabled={pending} onClick={submit} type="button">
             {"code" in codes
-              ? "Add Code"
-              : `Generate ${formatCount(codes.count || 0)}`}
+              ? m.discounts_add_code()
+              : m.discounts_generate({ shown: formatCount(codes.count || 0) })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -893,7 +923,7 @@ function CodesCard({
         return;
       }
       onSaved(data);
-      toast.success(`Code ${code} deleted.`);
+      toast.success(m.discounts_code_deleted({ code }));
     } finally {
       setDeleting(false);
     }
@@ -901,11 +931,8 @@ function CodesCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Codes</CardTitle>
-        <CardDescription>
-          Each code has its own usage limit. A code an order used cannot be
-          deleted.
-        </CardDescription>
+        <CardTitle>{m.discounts_codes()}</CardTitle>
+        <CardDescription>{m.discounts_codes_note()}</CardDescription>
         <CardAction className="flex gap-1">
           {discount.codeCount > 1 ? (
             <Button
@@ -915,7 +942,7 @@ function CodesCard({
               variant="ghost"
             >
               <DownloadIcon data-icon="inline-start" />
-              CSV
+              {m.discounts_csv()}
             </Button>
           ) : null}
           <AddCodesDialog discount={discount} onSaved={onSaved} />
@@ -927,10 +954,10 @@ function CodesCard({
             <Table>
               <TableHeader className="bg-card sticky top-0">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-3">Code</TableHead>
-                  <TableHead>Usage</TableHead>
+                  <TableHead className="pl-3">{m.discounts_code()}</TableHead>
+                  <TableHead>{m.discounts_usage()}</TableHead>
                   <TableHead className="pr-3 text-right">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{m.common_actions()}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -944,7 +971,7 @@ function CodesCard({
                     </TableCell>
                     <TableCell>
                       <UsageMeter
-                        label={`${code} usage`}
+                        label={m.discounts_usage_of({ name: code })}
                         limit={usageLimit}
                         used={used}
                       />
@@ -952,25 +979,27 @@ function CodesCard({
                     <TableCell className="pr-3">
                       <div className="flex justify-end gap-1">
                         <Button
-                          aria-label={`Copy ${code}`}
+                          aria-label={m.common_copy({ value: code })}
                           onClick={async () => {
                             await navigator.clipboard.writeText(code);
-                            toast.success(`${code} copied.`);
+                            toast.success(m.discounts_code_copied({ code }));
                           }}
                           size="icon-sm"
-                          title="Copy"
+                          title={m.settings_copy()}
                           type="button"
                           variant="ghost"
                         >
                           <CopyIcon />
                         </Button>
                         <Button
-                          aria-label={`Delete ${code}`}
+                          aria-label={m.discounts_delete_code({ code })}
                           className="text-muted-foreground hover:text-destructive"
                           disabled={used > 0 || deleting}
                           onClick={() => remove(id, code)}
                           size="icon-sm"
-                          title={used ? "Used by orders" : "Delete"}
+                          title={
+                            used ? m.discounts_code_used() : m.common_delete()
+                          }
                           type="button"
                           variant="ghost"
                         >
@@ -984,15 +1013,16 @@ function CodesCard({
             </Table>
             {discount.codes.length < discount.codeCount ? (
               <p className="text-muted-foreground border-t px-3 py-2 text-xs">
-                Newest {formatCount(discount.codes.length)} of{" "}
-                {formatCount(discount.codeCount)} codes shown. The CSV has them
-                all.
+                {m.discounts_codes_shown({
+                  loaded: formatCount(discount.codes.length),
+                  total: formatCount(discount.codeCount),
+                })}
               </p>
             ) : null}
           </div>
         ) : (
           <p className="text-muted-foreground text-sm">
-            No code: customers cannot use this discount until you add one.
+            {m.discounts_codes_none()}
           </p>
         )}
       </CardContent>
@@ -1013,12 +1043,8 @@ function SavedCodes({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Automatic</CardTitle>
-        <CardDescription>
-          Applies by itself to every cart that meets its rule, without a code.
-          Combinable promotions stack; otherwise the cart keeps the one that
-          takes the most off.
-        </CardDescription>
+        <CardTitle>{m.discounts_automatic()}</CardTitle>
+        <CardDescription>{m.discounts_automatic_note()}</CardDescription>
       </CardHeader>
     </Card>
   );
@@ -1062,8 +1088,8 @@ function TargetPicker({
     setFound({ q: next, items: data, status: "done" });
   };
   const emptyMessage = text.trim()
-    ? SEARCH_EMPTY[found.status]
-    : "Type a name to search.";
+    ? SEARCH_EMPTY[found.status]()
+    : m.discounts_search_hint();
   const items = found.items.filter(
     (item) =>
       !picked.some(({ type, id }) => type === item.type && id === item.id),
@@ -1086,7 +1112,7 @@ function TargetPicker({
     >
       <ComboboxInput
         aria-label={label}
-        placeholder="Search products, variants, categories, collections, stocks…"
+        placeholder={m.discounts_targets_placeholder()}
       />
       <ComboboxContent>
         <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
@@ -1098,7 +1124,7 @@ function TargetPicker({
                   {target.name}
                 </span>
                 <span className="text-muted-foreground truncate text-xs">
-                  {TARGET_TYPES.find(([type]) => type === target.type)?.[1]}
+                  {TARGET_TYPES.find(([type]) => type === target.type)?.[1]()}
                   {target.detail ? ` · ${target.detail}` : ""}
                 </span>
               </span>
@@ -1119,7 +1145,8 @@ function TargetChips({
 }) {
   return (
     <div className="grid gap-3">
-      {TARGET_TYPES.map(([type, title]) => {
+      {TARGET_TYPES.map(([type, titleOf]) => {
+        const title = titleOf();
         const group = value.filter((target) => target.type === type);
         return group.length ? (
           <div className="grid gap-1.5" key={type}>
@@ -1141,7 +1168,9 @@ function TargetChips({
                     </span>
                   ) : null}
                   <Button
-                    aria-label={`Remove ${target.name}`}
+                    aria-label={m.discounts_remove_target({
+                      name: target.name,
+                    })}
                     className="text-muted-foreground hover:text-destructive size-6 rounded-full"
                     onClick={() =>
                       onChange(
@@ -1175,7 +1204,7 @@ function ChoiceGroup<Key extends string>({
 }: {
   label: string;
   onChange: (value: Key) => void;
-  options: readonly (readonly [Key, string, string?])[];
+  options: readonly (readonly [Key, () => string, (() => string)?])[];
   value: Key;
 }) {
   return (
@@ -1197,10 +1226,10 @@ function ChoiceGroup<Key extends string>({
           key={key}
           value={key}
         >
-          <span className="font-medium">{text}</span>
+          <span className="font-medium">{text()}</span>
           {hint ? (
             <span className="text-muted-foreground text-xs font-normal">
-              {hint}
+              {hint()}
             </span>
           ) : null}
         </ToggleGroupItem>
@@ -1214,17 +1243,19 @@ function PerformanceCard({ discount }: { discount: Discount }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Performance</CardTitle>
+        <CardTitle>{m.discounts_performance()}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-sm tabular-nums">
-          <dt className="text-muted-foreground">Orders</dt>
+          <dt className="text-muted-foreground">{m.common_nav_orders()}</dt>
           <dd className="text-right">{formatCount(stats.orders)}</dd>
-          <dt className="text-muted-foreground">Pending checkouts</dt>
+          <dt className="text-muted-foreground">
+            {m.discounts_pending_checkouts()}
+          </dt>
           <dd className="text-right">{formatCount(stats.pending)}</dd>
-          <dt className="text-muted-foreground">Discount given</dt>
+          <dt className="text-muted-foreground">{m.discounts_given()}</dt>
           <dd className="text-right">{formatAmounts(stats.discountGiven)}</dd>
-          <dt className="text-muted-foreground">Revenue</dt>
+          <dt className="text-muted-foreground">{m.discounts_revenue()}</dt>
           <dd className="text-right">{formatAmounts(stats.revenue)}</dd>
         </dl>
         <Link
@@ -1232,7 +1263,7 @@ function PerformanceCard({ discount }: { discount: Discount }) {
           search={{ discountId: discount.id }}
           to="/orders"
         >
-          View orders →
+          {m.discounts_view_orders()}
         </Link>
       </CardContent>
     </Card>
@@ -1245,15 +1276,13 @@ function DeleteCard({ discount }: { discount: Discount }) {
   return (
     <Card className="ring-destructive/25">
       <CardHeader>
-        <CardTitle>Delete Discount</CardTitle>
-        <CardDescription>
-          Possible until an order uses it. Deactivate it afterwards.
-        </CardDescription>
+        <CardTitle>{m.discounts_delete()}</CardTitle>
+        <CardDescription>{m.discounts_delete_note()}</CardDescription>
       </CardHeader>
       <CardContent>
         <ConfirmDelete
-          action="Delete Discount"
-          description="Its codes go with it. Refused once an order used it. This cannot be undone."
+          action={m.discounts_delete()}
+          description={m.discounts_delete_detail()}
           name={inDefault(discount.name)}
           onConfirm={async () => {
             const { error } = await api.discounts({ id: discount.id }).delete();
@@ -1261,7 +1290,7 @@ function DeleteCard({ discount }: { discount: Discount }) {
               toastProblem(error.value);
               return;
             }
-            toast.success("Discount deleted.");
+            toast.success(m.discounts_deleted());
             await navigate({ to: "/discounts", replace: true });
           }}
           size="sm"
@@ -1297,11 +1326,12 @@ const moneyPlaceholder = (
   index: number,
 ) => {
   if (field === "value") {
-    return (index === 0 && VALUE_PLACEHOLDERS[kind]) || "Not offered";
+    const example = index === 0 ? VALUE_EXAMPLES[kind] : undefined;
+    return example ? formatAmount(example) : m.discounts_not_offered();
   }
   return !DiscountModel.hasValue(kind) && limitsCurrencies(amounts)
-    ? "Not offered"
-    : "0.00";
+    ? m.discounts_not_offered()
+    : formatAmount(0);
 };
 
 function MoneyInputs({
@@ -1334,7 +1364,11 @@ function MoneyInputs({
         const id = `${field}-${code}`;
         return (
           <NumberInput
-            aria-label={shown.length > 1 ? `${title} in ${code}` : undefined}
+            aria-label={
+              shown.length > 1
+                ? m.discounts_money_in({ currency: code, title })
+                : undefined
+            }
             id={index === 0 ? field : id}
             invalid={invalid && (wrong ? wrong === code : field === "value")}
             key={code}
@@ -1385,11 +1419,17 @@ function ValueFields({
               <Field data-invalid={money.invalid}>
                 <FieldLabel htmlFor="value">
                   {label(
-                    kind === "FIXED_PRICE" ? "Price per Group" : "Value",
+                    kind === "FIXED_PRICE"
+                      ? m.discounts_group_price_label()
+                      : m.discounts_value(),
                     "amounts",
                   )}
                 </FieldLabel>
-                <MoneyInputs {...money} field="value" title="Value" />
+                <MoneyInputs
+                  {...money}
+                  field="value"
+                  title={m.discounts_value()}
+                />
                 <FieldErrors errors={amounts.state.meta.errors} />
               </Field>
             ) : null}
@@ -1400,14 +1440,16 @@ function ValueFields({
                   onSubmit: ({ value }) =>
                     value !== null && value >= 1 && value <= 100
                       ? undefined
-                      : "From 1 to 100 %",
+                      : m.discounts_percent_range(),
                 }}
               >
                 {(field) => (
                   <Field data-invalid={!field.state.meta.isValid}>
                     <FieldLabel htmlFor="percent">
                       {label(
-                        kind === "BUY_GET" ? "Off the Offered Items" : "Value",
+                        kind === "BUY_GET"
+                          ? m.discounts_percent_offered()
+                          : m.discounts_value(),
                         "percent",
                       )}
                     </FieldLabel>
@@ -1436,7 +1478,7 @@ function ValueFields({
               {(field) => (
                 <Field data-invalid={!field.state.meta.isValid}>
                   <FieldLabel htmlFor="minQuantity">
-                    {label(QUANTITY_LABELS[kind], "minQuantity")}
+                    {label(QUANTITY_LABELS[kind](), "minQuantity")}
                   </FieldLabel>
                   <NumberInput
                     id="minQuantity"
@@ -1444,7 +1486,7 @@ function ValueFields({
                     max={100}
                     min={kind === "FIXED_PRICE" ? 2 : 1}
                     onChange={(next) => field.handleChange(next ?? 0)}
-                    suffix="items"
+                    suffix={m.discounts_items_unit()}
                     value={field.state.value}
                   />
                   <FieldErrors errors={field.state.meta.errors} />
@@ -1461,7 +1503,7 @@ function ValueFields({
                 {(field) => (
                   <Field data-invalid={!field.state.meta.isValid}>
                     <FieldLabel htmlFor="getQuantity">
-                      {label("Items Offered", "getQuantity")}
+                      {label(m.discounts_offered_items(), "getQuantity")}
                     </FieldLabel>
                     <NumberInput
                       id="getQuantity"
@@ -1469,7 +1511,7 @@ function ValueFields({
                       max={100}
                       min={1}
                       onChange={field.handleChange}
-                      suffix="items"
+                      suffix={m.discounts_items_unit()}
                       value={field.state.value}
                     />
                     <FieldErrors errors={field.state.meta.errors} />
@@ -1479,12 +1521,12 @@ function ValueFields({
             ) : null}
             <Field>
               <FieldLabel htmlFor="minSubtotal">
-                {label("Minimum Eligible Subtotal", "amounts")}
+                {label(m.discounts_min_subtotal(), "amounts")}
               </FieldLabel>
               <MoneyInputs
                 {...money}
                 field="minSubtotal"
-                title="Minimum eligible subtotal"
+                title={m.discounts_min_subtotal()}
               />
               {DiscountModel.hasValue(kind) ? null : (
                 <FieldErrors errors={amounts.state.meta.errors} />
@@ -1511,15 +1553,17 @@ function StoresField({
       name="storeIds"
       validators={{
         onSubmit: ({ value }) =>
-          value?.length === 0 ? "Pick at least one store" : undefined,
+          value?.length === 0 ? m.discounts_store_missing() : undefined,
       }}
     >
       {({ state, handleChange }) =>
         stores.length > 1 || state.value ? (
           <Field data-invalid={!state.meta.isValid}>
-            <FieldLabel>{label("Applies In", "storeIds")}</FieldLabel>
+            <FieldLabel>
+              {label(m.discounts_applies_in(), "storeIds")}
+            </FieldLabel>
             <ChoiceGroup
-              label="Applies in"
+              label={m.discounts_applies_in()}
               onChange={(scope) =>
                 handleChange(
                   scope === "all"
@@ -1582,7 +1626,7 @@ async function createDiscount(
     toast.error(problemMessage(error.value));
     return;
   }
-  toast.success("Discount created.");
+  toast.success(m.discounts_created());
   if (codes && "count" in codes) {
     downloadCodes(inDefault(data.name), data.codes);
   }
@@ -1632,7 +1676,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
             formApi.setFieldValue(field, current[field]);
           }
         }
-        toast.success("Discount saved.");
+        toast.success(m.discounts_saved());
         return;
       }
       const data = await createDiscount(value, rule, inDefault);
@@ -1686,7 +1730,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
     >
       <div className="flex flex-wrap items-center gap-3 @3xl/main:col-span-2">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {saved ? inDefault(saved.name) : "New Discount"}
+          {saved ? inDefault(saved.name) : m.discounts_new()}
         </h1>
         {saved ? <StateBadge state={saved.state} /> : null}
       </div>
@@ -1694,11 +1738,8 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
       <div className="grid gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Details</CardTitle>
-            <CardDescription>
-              Customers see the name of an automatic promotion in their cart,
-              and the code of the others.
-            </CardDescription>
+            <CardTitle>{m.discounts_details()}</CardTitle>
+            <CardDescription>{m.discounts_details_note()}</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldGroup>
@@ -1719,14 +1760,14 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                     onSubmit: ({ value }) =>
                       !language.enabled || value?.trim()
                         ? undefined
-                        : "Name the discount",
+                        : m.discounts_name_missing(),
                   }}
                 >
                   {(field) => (
                     <div hidden={language.code !== shown} lang={language.code}>
                       <field.TextField
                         autoComplete="off"
-                        label={label("Name", "name")}
+                        label={label(m.common_name(), "name")}
                         maxLength={100}
                         onChange={(e) =>
                           form.setFieldValue("name", (texts) =>
@@ -1735,7 +1776,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                         }
                         placeholder={
                           language.code === locale
-                            ? "Christmas 2026…"
+                            ? m.discounts_name_placeholder()
                             : form.getFieldValue("name")[locale]
                         }
                         value={field.state.value ?? ""}
@@ -1748,9 +1789,11 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                 <form.Field name="automatic">
                   {(field) => (
                     <Field>
-                      <FieldLabel>{label("Applies", "automatic")}</FieldLabel>
+                      <FieldLabel>
+                        {label(m.discounts_applies(), "automatic")}
+                      </FieldLabel>
                       <ChoiceGroup
-                        label="Applies"
+                        label={m.discounts_applies()}
                         onChange={(trigger) =>
                           field.handleChange(trigger === "automatic")
                         }
@@ -1764,9 +1807,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
               <form.Field name="kind">
                 {(field) => (
                   <Field>
-                    <FieldLabel>{label("Type", "kind")}</FieldLabel>
+                    <FieldLabel>{label(m.discounts_type(), "kind")}</FieldLabel>
                     <ChoiceGroup
-                      label="Type"
+                      label={m.discounts_type()}
                       onChange={(kind) => {
                         field.handleChange(kind);
                         form.setFieldValue(
@@ -1825,10 +1868,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                     >
                       {(field) => (
                         <field.CheckboxField
-                          label={label(
-                            "Add the offered variant to the cart as a gift (a single variant, 100 % off)",
-                            "gift",
-                          )}
+                          label={label(m.discounts_gift(), "gift")}
                         />
                       )}
                     </form.AppField>
@@ -1839,16 +1879,13 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                 {(kind) =>
                   kind === "FREE_SHIPPING" ? (
                     <p className="text-muted-foreground text-sm">
-                      Free shipping always adds to the other promotions.
+                      {m.discounts_shipping_adds()}
                     </p>
                   ) : (
                     <form.AppField name="combinable">
                       {(field) => (
                         <field.CheckboxField
-                          label={label(
-                            "Combines with other combinable promotions",
-                            "combinable",
-                          )}
+                          label={label(m.discounts_combinable(), "combinable")}
                         />
                       )}
                     </form.AppField>
@@ -1862,8 +1899,8 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                       <field.CheckboxField
                         label={label(
                           automatic
-                            ? "Once per customer, only for customers signed in to an account"
-                            : "Once per customer, across every code of this discount",
+                            ? m.discounts_once_automatic()
+                            : m.discounts_once_code(),
                           "oncePerCustomer",
                         )}
                       />
@@ -1878,12 +1915,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center">
-              {label("Applies To", "appliesTo", "targets")}
+              {label(m.discounts_applies_to(), "appliesTo", "targets")}
             </CardTitle>
-            <CardDescription>
-              An item is eligible when it matches any target. A stock reaches
-              every variant that draws from it.
-            </CardDescription>
+            <CardDescription>{m.discounts_targets_note()}</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldGroup>
@@ -1898,21 +1932,23 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                       {(field) => (
                         <ChoiceGroup
                           label={
-                            kind === "BUY_GET" ? "Customer buys" : "Applies to"
+                            kind === "BUY_GET"
+                              ? m.discounts_role_buy()
+                              : m.discounts_applies_to()
                           }
                           onChange={field.handleChange}
                           options={[
                             [
                               "ORDER",
                               kind === "BUY_GET"
-                                ? "Buys any item"
-                                : "Whole order",
+                                ? m.discounts_buys_any
+                                : m.discounts_whole_order,
                             ],
                             [
                               "ITEMS",
                               kind === "BUY_GET"
-                                ? "Buys specific items"
-                                : "Specific items",
+                                ? m.discounts_buys_specific
+                                : m.discounts_specific_items,
                             ],
                           ]}
                           value={field.state.value}
@@ -1932,19 +1968,19 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                           const has = (role: DiscountModel.targetRole) =>
                             value.some((target) => target.role === role);
                           if (scope !== "ITEMS" && !has("GET")) {
-                            return "Add at least one offered item";
+                            return m.discounts_need_offered();
                           }
                           if (scope !== "GET_ONLY" && !has("BUY")) {
                             return scope === "BUY_GET"
-                              ? "Add at least one bought item"
-                              : "Add at least one target";
+                              ? m.discounts_need_bought()
+                              : m.discounts_need_target();
                           }
                         },
                       }}
                     >
                       {(field) => (
                         <Field data-invalid={!field.state.meta.isValid}>
-                          {rolesOf(scope).map(([role, title, hint]) => {
+                          {rolesOf(scope).map(([role, title, addTo, hint]) => {
                             const own = field.state.value.filter(
                               (target) => target.role === role,
                             );
@@ -1954,10 +1990,14 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                             return (
                               <div className="grid gap-3" key={role}>
                                 {scope === "ITEMS" ? null : (
-                                  <FieldLabel>{title}</FieldLabel>
+                                  <FieldLabel>{title()}</FieldLabel>
                                 )}
                                 <TargetPicker
-                                  label={`Add a target to ${title.toLowerCase()}`}
+                                  label={
+                                    scope === "ITEMS"
+                                      ? m.discounts_add_target()
+                                      : addTo()
+                                  }
                                   onPick={(target) =>
                                     field.handleChange([
                                       ...field.state.value,
@@ -1979,7 +2019,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                                   value={own}
                                 />
                                 {hint ? (
-                                  <FieldDescription>{hint}</FieldDescription>
+                                  <FieldDescription>{hint()}</FieldDescription>
                                 ) : null}
                               </div>
                             );
@@ -2013,11 +2053,10 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center">
-                      {label("Codes", "codes")}
+                      {label(m.discounts_codes(), "codes")}
                     </CardTitle>
                     <CardDescription>
-                      What customers type at checkout. Add more codes once the
-                      discount exists.
+                      {m.discounts_codes_new_note()}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -2052,14 +2091,16 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
       <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
         <Card>
           <CardHeader>
-            <CardTitle>Status</CardTitle>
-            <CardDescription>Dates are in Paris time.</CardDescription>
+            <CardTitle>{m.common_status()}</CardTitle>
+            <CardDescription>{m.discounts_dates_note()}</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldGroup>
               <form.AppField name="active">
                 {(field) => (
-                  <field.CheckboxField label={label("Active", "active")} />
+                  <field.CheckboxField
+                    label={label(m.discounts_active(), "active")}
+                  />
                 )}
               </form.AppField>
               {DATES.map(([key, title, empty, defaultTime, presets]) => (
@@ -2072,17 +2113,19 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                         return;
                       }
                       if (Number.isNaN(Date.parse(`${value}Z`))) {
-                        return "Enter a valid date and time";
+                        return m.discounts_date_invalid();
                       }
                       return toShopInput(fromShopInput(value)) === value
                         ? undefined
-                        : "This time does not exist in Paris (clocks go forward)";
+                        : m.discounts_date_skipped();
                     },
                   }}
                 >
                   {(field) => (
                     <Field data-invalid={!field.state.meta.isValid}>
-                      <FieldLabel htmlFor={key}>{label(title, key)}</FieldLabel>
+                      <FieldLabel htmlFor={key}>
+                        {label(title(), key)}
+                      </FieldLabel>
                       <ShopDateTime
                         defaultTime={defaultTime}
                         id={key}
@@ -2092,7 +2135,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                         value={field.state.value}
                       />
                       {field.state.value ? null : (
-                        <FieldDescription>{empty}</FieldDescription>
+                        <FieldDescription>{empty()}</FieldDescription>
                       )}
                       {field.state.meta.isValid ? null : (
                         <FieldDescription className="text-destructive">
@@ -2109,14 +2152,14 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Summary</CardTitle>
+            <CardTitle>{m.discounts_summary()}</CardTitle>
           </CardHeader>
           <CardContent>
             <form.Subscribe selector={(state) => state.values}>
               {(values) => (
                 <div className="grid gap-2">
                   <p className="text-sm leading-relaxed first-letter:uppercase">
-                    {summaryOf(values, stores)}.
+                    {`${summaryOf(values, stores)}.`}
                   </p>
                   <MissingCurrencies
                     discount={{
@@ -2142,7 +2185,10 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
               creating={
                 saved
                   ? undefined
-                  : { action: "Create Discount", title: "New discount" }
+                  : {
+                      action: m.discounts_create(),
+                      title: m.discounts_new_bar(),
+                    }
               }
               onDiscard={isDefault ? undefined : () => form.reset()}
             />

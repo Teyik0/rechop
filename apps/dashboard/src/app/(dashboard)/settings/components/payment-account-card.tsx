@@ -33,6 +33,7 @@ import {
   countryName,
   formatDate,
 } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { ACCOUNT_STATUS } from "../constants";
 import { paymentFormTool } from "./payment-chat-form";
 
@@ -64,7 +65,7 @@ function OpenAccount({ replaces }: { replaces: boolean }) {
         {(field) => (
           <Field className="w-64">
             <FieldLabel htmlFor={field.name}>
-              Country of your business
+              {m.settings_stripe_country()}
               <AiFilled when={aiFilled.has("country")} />
             </FieldLabel>
             <Combobox<StoreModel.country>
@@ -73,9 +74,12 @@ function OpenAccount({ replaces }: { replaces: boolean }) {
               onValueChange={(picked) => field.handleChange(picked)}
               value={field.state.value}
             >
-              <ComboboxInput id={field.name} placeholder="Search countries…" />
+              <ComboboxInput
+                id={field.name}
+                placeholder={m.settings_countries_search()}
+              />
               <ComboboxContent>
-                <ComboboxEmpty>No country found.</ComboboxEmpty>
+                <ComboboxEmpty>{m.settings_country_none()}</ComboboxEmpty>
                 <ComboboxList>
                   {(code: StoreModel.country) => (
                     <ComboboxItem key={code} value={code}>
@@ -85,12 +89,14 @@ function OpenAccount({ replaces }: { replaces: boolean }) {
                 </ComboboxList>
               </ComboboxContent>
             </Combobox>
-            <FieldDescription>It cannot change later.</FieldDescription>
+            <FieldDescription>
+              {m.settings_stripe_country_note()}
+            </FieldDescription>
           </Field>
         )}
       </form.Field>
       <SubmitButton disabled={!chosen}>
-        {replaces ? "Open Another Account" : "Set up with Stripe"}
+        {replaces ? m.settings_stripe_open_other() : m.settings_stripe_open()}
         <ExternalLinkIcon aria-hidden="true" />
       </SubmitButton>
     </form>
@@ -106,8 +112,7 @@ function StripeAction({ account }: { account: PaymentModel.account | null }) {
       disabled={pending}
       onClick={() => startTransition(() => openStripe({}))}
     >
-      {action}
-      <ExternalLinkIcon aria-hidden="true" />
+      {action()} <ExternalLinkIcon aria-hidden="true" />
     </Button>
   ) : (
     <OpenAccount replaces={account !== null} />
@@ -126,29 +131,27 @@ export function PaymentAccountCard({
   return (
     <SettingsCard
       action={
-        status ? <Badge variant={status.tone}>{status.label}</Badge> : null
+        status ? <Badge variant={status.tone}>{status.label()}</Badge> : null
       }
-      description="Customers pay by card on Stripe, straight to your own Stripe account, shared by all your stores. Rechop takes the fee of your plan on each paid order, and Stripe its own fees."
+      description={m.settings_stripe_note()}
       footer={
         account?.dueBy ? (
           <span>
-            Due by {formatDate(account.dueBy)}, before Stripe stops payments.
+            {m.settings_stripe_due({ date: formatDate(account.dueBy) })}
           </span>
         ) : null
       }
-      title="Stripe Account"
+      title={m.settings_stripe()}
     >
       <div className="grid gap-4 border-t px-4 py-4 text-sm">
         <p className="text-pretty">
-          {status
-            ? status.detail
-            : "Your stores refuse checkout until your Stripe account is set up. Stripe asks for your business details, identity and bank account on its own pages."}
+          {status ? status.detail() : m.settings_stripe_none()}
         </p>
         {canManage ? (
           <StripeAction account={account} />
         ) : (
           <p className="text-muted-foreground text-xs">
-            Only owners set up and manage the Stripe account.
+            {m.settings_stripe_owner()}
           </p>
         )}
       </div>

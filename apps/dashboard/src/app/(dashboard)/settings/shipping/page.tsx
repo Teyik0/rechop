@@ -4,6 +4,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { ShippingRates } from "./components/shipping-rates";
 import { LIVE_FREE_SHIPPING } from "./constants";
 
@@ -42,9 +43,12 @@ export const route = defineRoute("/(dashboard)/settings/shipping/")
     })();
     return defer({ rates });
   })
-  .head(() => ({ meta: [{ title: "Shipping — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_shipping()} — Rechop` }] }))
   .page(({ rates }) => (
-    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Shipping">
+    <Page
+      parents={[{ label: m.common_nav_settings(), to: "/settings" }]}
+      title={m.common_nav_shipping()}
+    >
       <Await fallback={<ListSkeleton />} resolve={rates}>
         {({ businessEmail, vatExempt }) => (
           <ShippingRates businessEmail={businessEmail} vatExempt={vatExempt} />

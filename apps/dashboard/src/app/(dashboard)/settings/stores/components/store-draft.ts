@@ -4,6 +4,7 @@ import type * as StoreModel from "@rechop/server/modules/stores/model";
 
 import { formatList } from "../../../../../lib/format";
 import type { PriceList } from "../../../../../lib/prices";
+import { m } from "../../../../../paraglide/messages";
 import type { PhotoDraft } from "./gallery-draft";
 import { galleryEdits } from "./gallery-draft";
 
@@ -80,10 +81,10 @@ export function priceOptions({
         !(store && list.storeIds.includes(store.id)),
     )
     .flatMap(({ id, name }) => [
-      { value: `${SHARE}${id}`, label: `Same prices as ${name}` },
-      { value: `${COPY}${id}`, label: `A copy of the prices of ${name}` },
+      { value: `${SHARE}${id}`, label: m.stores_same_prices({ name }) },
+      { value: `${COPY}${id}`, label: m.stores_copy_prices({ name }) },
     ]);
-  const empty = { value: EMPTY, label: "No prices yet" };
+  const empty = { value: EMPTY, label: m.stores_no_prices() };
   if (!store) {
     return [...others, empty];
   }
@@ -92,14 +93,14 @@ export function priceOptions({
     {
       value: KEPT,
       label: isShared(store)
-        ? `Shared with ${formatList(partners)}`
-        : "Its own prices",
+        ? m.stores_shared_with({ stores: formatList(partners) })
+        : m.stores_own_prices(),
     },
     ...(isShared(store)
       ? [
           {
             value: `${COPY}${store.id}`,
-            label: "Its own prices, starting from a copy of these",
+            label: m.stores_own_prices_copied(),
           },
         ]
       : []),
@@ -111,14 +112,12 @@ export function priceOptions({
 export function priceHint(prices: StoreFields["prices"], store?: SavedStore) {
   const key = priceKey(prices);
   if (key.startsWith(SHARE) || (key === KEPT && store && isShared(store))) {
-    return "A price set in one is set in all of them.";
+    return m.stores_hint_shared();
   }
   if (key.startsWith(COPY)) {
-    return "Changed on their own from then on.";
+    return m.stores_hint_copied();
   }
-  return key === EMPTY
-    ? "It sells nothing until its products are priced."
-    : "Set on each product, apart from the other stores.";
+  return key === EMPTY ? m.stores_hint_empty() : m.stores_hint_own();
 }
 
 export function chosenPrices(
@@ -181,17 +180,13 @@ export const losses = (
   { assortment, prices }: StoreModel.patchBody,
 ) => [
   ...(prices && !isShared(store)
-    ? [
-        `The prices ${store.name} has today are deleted. No other store uses them.`,
-      ]
+    ? [m.stores_loss_prices({ name: store.name })]
     : []),
   ...(prices && priceKey(prices) === EMPTY
-    ? [`${store.name} sells nothing until its products are priced.`]
+    ? [m.stores_loss_unpriced({ name: store.name })]
     : []),
   ...(assortment === "SELECTED"
-    ? [`${store.name} sells nothing until you add products to it on Products.`]
+    ? [m.stores_loss_selected({ name: store.name })]
     : []),
-  ...(assortment === "ALL"
-    ? [`${store.name} sells every product it prices, new ones included.`]
-    : []),
+  ...(assortment === "ALL" ? [m.stores_loss_all({ name: store.name })] : []),
 ];

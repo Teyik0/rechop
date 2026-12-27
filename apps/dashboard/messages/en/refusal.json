@@ -87,5 +87,119 @@
   "refusal_valued_twice": "A variant takes two values of the same attribute.",
   "refusal_variant_count": "A product has at least 1 variant, and no more than its attribute values allow.",
   "refusal_variants_duplicate": "Two variants have the same attribute values.",
-  "refusal_variants_mismatch": "Every variant varies by the same attributes."
+  "refusal_variants_mismatch": "Every variant varies by the same attributes.",
+  "refusal_discount_not_found": "This discount no longer exists.",
+  "refusal_discount_code_not_found": "This code no longer exists. Reload the page.",
+  "refusal_discount_code_taken": "Another code already has this value.",
+  "refusal_discount_in_use": "Orders used this discount: deactivate it instead of deleting it.",
+  "refusal_discount_target_gone": "A target no longer exists. Reload the page.",
+  "refusal_discount_period": "The end must come after the start.",
+  "refusal_discount_gift": "A gift is a variant sold on its own: not one sold only in packs, nor a pack with choices.",
+  "refusal_discount_automatic": "An automatic discount applies without codes.",
+  "refusal_store_not_found": "This store no longer exists. Reload the page.",
+  "refusal_store_owner": "Only an owner creates a store.",
+  "refusal_store_limit": "Your plan has no store left. An owner can choose Max in Settings › Organization. The stores already open keep selling.",
+  "refusal_store_locale_default": "The default language of a store cannot be removed: pick another default first.",
+  "refusal_store_locale_offline": "A store serves only live languages. Reload the page.",
+  "refusal_store_currency": "A store sells in the currency of its prices: pick prices in the same currency.",
+  "refusal_store_last_prices": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} published product is priced in this store alone: price it in another store, or unpublish it, before changing these prices.",
+        "countPlural=other": "{shown} published products are priced in this store alone: price them in another store, or unpublish them, before changing these prices."
+      }
+    }
+  ],
+  "refusal_photo_gone": "A photo of the gallery changed in the meantime. Reload the page.",
+  "refusal_gallery_full": "The gallery is full: remove some photos first.",
+  "refusal_shipping_changed": "The shipping rates changed in the meantime. Reload the page and try again.",
+  "refusal_site_not_allowed": "This domain cannot be used: enter a public domain without a port, outside those of Rechop.",
+  "refusal_site_limit": "This store has reached its limit of websites: remove one first.",
+  "refusal_site_not_found": "This domain no longer exists. Reload the page.",
+  "refusal_site_not_proven": "The TXT record is not visible yet. Check its name and its value at your DNS host, then verify again: a DNS change can take up to an hour to show.",
+  "refusal_site_taken": "Another store proved this domain at the same time: verify again.",
+  "refusal_dns_unavailable": "The DNS could not be read to verify this domain: try again in a minute.",
+  "refusal_location_name_taken": "Another location already has this name. Pick another one.",
+  "refusal_last_location": "Your organization keeps at least one location. Create another one first.",
+  "refusal_last_store_location": "{stores}: first pick another location in Stock from, on the page of the store.",
+  "refusal_location_holds_stock": "Transfer its stock to another location from Stocks, then delete it.",
+  "refusal_location_in_use": "It stays as their record. To stop selling from it, untick its stores in Sold By.",
+  "refusal_location_limit": "Your organization has reached its limit of locations.",
+  "refusal_dates_changed": "A special date changed in the meantime. Reload the page.",
+  "refusal_date_past": "A special date is already over: check the year.",
+  "refusal_date_order": "A special date ends on or after the day it starts.",
+  "refusal_dates_overlap": "Two special dates cover the same day: change or remove one of them.",
+  "refusal_dates_limit": "This location has reached its limit of special dates.",
+  "refusal_pickup_place": "Customers collect orders only at a location with an address and opening hours.",
+  "refusal_hours_missing": "A special date replaces the weekly hours, and this location has none.",
+  "refusal_seller_owner": "Only owners change the legal identity.",
+  "refusal_language_gone": "This language no longer exists. Reload the page.",
+  "refusal_language_taken": "This language already exists.",
+  "refusal_language_default": "The default language stays live. Make another language the default first.",
+  "refusal_language_disabled": "Only a live language can become the default. Take it live first.",
+  "refusal_language_live": "A live language cannot be deleted. Take it offline first.",
+  "refusal_language_ordered": "Orders were placed in this language: it cannot be deleted.",
+  "refusal_language_served": "A store serves this language: take it off every store before taking it offline.",
+  "refusal_language_incomplete": "Translate everything before taking this language live. Missing: {items}.",
+  "refusal_missing_attributes": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} attribute",
+        "countPlural=other": "{shown} attributes"
+      }
+    }
+  ],
+  "refusal_missing_values": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} attribute value",
+        "countPlural=other": "{shown} attribute values"
+      }
+    }
+  ],
+  "refusal_missing_discounts": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} discount",
+        "countPlural=other": "{shown} discounts"
+      }
+    }
+  ],
+  "refusal_missing_pack_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} pack variant",
+        "countPlural=other": "{shown} pack variants"
+      }
+    }
+  ],
+  "refusal_translations_changed": "The translations changed in the meantime. Reload the page.",
+  "refusal_key_not_found": "This API key no longer exists. Reload the page.",
+  "refusal_key_owner": "Only owners manage API keys.",
+  "refusal_organization_owner": "Only owners rename the organization.",
+  "refusal_payment_owner": "Only owners open and manage the Stripe account.",
+  "refusal_payment_country_required": "Pick the country of the business to open its Stripe account.",
+  "refusal_payment_country": "Stripe does not open an account for a business in this country.",
+  "refusal_stripe_unavailable": "Stripe did not answer. Try again.",
+  "refusal_plan_owner": "Only owners change the plan.",
+  "refusal_plan_seller": "Say which business sells on Settings › Legal first: the invoices of the plan name it.",
+  "refusal_address_limit": "Too many address searches. Type the address by hand.",
+  "refusal_address_unavailable": "This address could not be read. Type it by hand, or search again.",
+  "refusal_invitation_not_found": "This invitation no longer works. Reload the page.",
+  "refusal_invitation_not_sent": "The email could not be sent. Send the invitation again.",
+  "refusal_already_member": "This person is already in the team.",
+  "refusal_last_owner": "The team keeps at least one owner. Give this role to someone else first.",
+  "refusal_team_owner": "Only owners manage the team.",
+  "refusal_member_not_found": "This member is no longer in the team. Reload the page.",
+  "refusal_two_factor_required": "Turn on two-factor authentication to manage the team."
 }

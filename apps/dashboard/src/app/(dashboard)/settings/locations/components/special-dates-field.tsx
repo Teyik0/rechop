@@ -20,6 +20,7 @@ import { Switch } from "@rechop/ui/components/switch";
 import { CalendarIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
+import { m } from "../../../../../paraglide/messages";
 import type { PeriodDraft } from "./location-draft";
 import { formatPeriod } from "./opening-status";
 import { RangesInput } from "./week-field";
@@ -73,7 +74,9 @@ function PeriodPicker({
         {value.startsOn ? (
           formatPeriod(value)
         ) : (
-          <span className="text-muted-foreground">Pick the dates</span>
+          <span className="text-muted-foreground">
+            {m.locations_pick_dates()}
+          </span>
         )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-0 p-0">
@@ -102,14 +105,14 @@ function PeriodPicker({
           weekStartsOn={1}
         />
         <div className="text-muted-foreground flex items-center justify-between gap-3 border-t p-2 pl-3 text-xs">
-          {from ? "Now pick the last day." : "Pick the first day."}
+          {from ? m.locations_pick_last() : m.locations_pick_first()}
           <Button
             onClick={() => setOpen(false)}
             size="sm"
             type="button"
             variant="ghost"
           >
-            {from ? "Only this day" : "Done"}
+            {from ? m.locations_only_this_day() : m.locations_done()}
           </Button>
         </div>
       </PopoverContent>
@@ -134,7 +137,9 @@ export function SpecialDatesField({
         <ul className="w-full divide-y">
           {value.map((period, index) => {
             const problem = problemOf(index);
-            const name = period.startsOn ? formatPeriod(period) : "new date";
+            const name = period.startsOn
+              ? formatPeriod(period)
+              : m.locations_date_new();
             const set = (edit: Partial<PeriodDraft>) =>
               onChange(value.with(index, { ...period, ...edit }));
             return (
@@ -151,19 +156,19 @@ export function SpecialDatesField({
                   value={period}
                 />
                 <Input
-                  aria-label={`Note shown to customers, ${name}`}
+                  aria-label={m.locations_note_of({ date: name })}
                   autoComplete="off"
                   className="min-w-40 flex-1"
                   maxLength={MAX_EXCEPTION_LABEL}
                   onChange={(e) => set({ label: e.target.value })}
-                  placeholder="Note, optional: Summer holidays"
+                  placeholder={m.locations_note_placeholder()}
                   value={period.label}
                 />
                 <Button
-                  aria-label={`Remove ${name}`}
+                  aria-label={m.locations_remove_date({ date: name })}
                   onClick={() => onChange(value.toSpliced(index, 1))}
                   size="icon-sm"
-                  title="Remove"
+                  title={m.common_remove()}
                   type="button"
                   variant="ghost"
                 >
@@ -175,14 +180,16 @@ export function SpecialDatesField({
                     htmlFor={`exceptions[${index}].open`}
                   >
                     <Switch
-                      aria-label={`Open on ${name}`}
+                      aria-label={m.locations_open_on({ day: name })}
                       checked={period.ranges.length > 0}
                       id={`exceptions[${index}].open`}
                       onCheckedChange={(open) =>
                         set({ ranges: open ? DEFAULT_RANGES : [] })
                       }
                     />
-                    {period.ranges.length ? "Open" : "Closed"}
+                    {period.ranges.length
+                      ? m.locations_open()
+                      : m.locations_closed()}
                   </Label>
                   {period.ranges.length ? (
                     <RangesInput
@@ -209,7 +216,7 @@ export function SpecialDatesField({
         variant="outline"
       >
         <PlusIcon data-icon="inline-start" />
-        Add Special Date
+        {m.locations_add_date()}
       </Button>
     </div>
   );

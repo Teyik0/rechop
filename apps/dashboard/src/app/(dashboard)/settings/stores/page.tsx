@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../components/page";
 import { RowsSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { StoresTable } from "./components/stores-table";
 
 export const route = defineRoute("/(dashboard)/settings/stores/")
@@ -31,9 +32,12 @@ export const route = defineRoute("/(dashboard)/settings/stores/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Stores — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_stores()} — Rechop` }] }))
   .page(({ list }) => (
-    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Stores">
+    <Page
+      parents={[{ label: m.common_nav_settings(), to: "/settings" }]}
+      title={m.common_nav_stores()}
+    >
       <Await fallback={<RowsSkeleton />} resolve={list}>
         {({ canCreate }) => <StoresTable canCreate={canCreate} />}
       </Await>

@@ -23,12 +23,22 @@ import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
-import { formatDate, languageName } from "../../../../../lib/format";
-import { DRAFT_NOTICE, TERMS_NOTICE } from "../constants";
+import {
+  formatCount,
+  formatDate,
+  languageName,
+} from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import { LegalPreview } from "./legal-preview";
 import { editedText, textFormTool } from "./text-chat-form";
 
-const textForm = standardSchema(t.Object({ text: LegalModel.text }));
+const textForm = standardSchema(
+  t.Object({
+    text: t.With(LegalModel.text, {
+      error: () => m.rules_legal_text({ max: formatCount(MAX_LEGAL_TEXT) }),
+    }),
+  }),
+);
 
 export function TextEditor({
   canManage,
@@ -61,8 +71,7 @@ export function TextEditor({
         toastProblem(
           error.status === 409
             ? {
-                detail:
-                  "Another version was published in the meantime. Copy your text, reload the page, then publish it again.",
+                detail: m.legal_text_outdated(),
               }
             : error.value,
         );
@@ -70,8 +79,8 @@ export function TextEditor({
       }
       toast.success(
         data.version === published?.version
-          ? "Nothing changed: this version is already published."
-          : `Version ${data.version} published.`,
+          ? m.legal_text_unchanged()
+          : m.legal_text_published({ version: data.version }),
       );
       await refresh();
     },
@@ -104,44 +113,54 @@ export function TextEditor({
               type="button"
               variant="outline"
             >
-              {published ? "Start Again from the Draft" : "Reset the Draft"}
+              {published ? m.legal_draft_again() : m.legal_draft_reset()}
             </Button>
           ) : undefined
         }
         description={
           published
-            ? `Version ${published.version}, published ${formatDate(published.createdAt)}. A published version never changes: each order keeps the one its customer accepted.`
-            : "Not published yet."
+            ? m.legal_text_version({
+                date: formatDate(published.createdAt),
+                version: published.version,
+              })
+            : m.legal_text_unpublished()
         }
         footer={
           canManage ? (
             <>
-              <span>Applies at once to every store in this language.</span>
+              <span>{m.legal_text_applies()}</span>
               <SubmitButton size="sm">
-                {published ? "Publish a New Version" : "Publish"}
+                {published ? m.legal_publish_new() : m.legal_publish()}
               </SubmitButton>
             </>
           ) : (
-            <span>Only owners publish the legal texts.</span>
+            <span>{m.legal_text_owner()}</span>
           )
         }
-        title={`${title} in ${languageName(locale)}`}
+        title={m.legal_text_in({ language: languageName(locale), title })}
       >
         <div className="grid gap-4 border-t px-4 py-5">
           <p
             className="border-warning/40 bg-warning/10 rounded-lg border px-3 py-2.5 text-sm text-pretty"
             role="note"
           >
-            {DRAFT_NOTICE}
-            {kind === "TERMS" ? TERMS_NOTICE : null}
-            {draft && draft.language !== locale
-              ? ` There is no draft in ${languageName(locale)}: this one is in ${languageName(draft.language)}, translate it first.`
-              : null}
+            {[
+              m.legal_draft_notice(),
+              kind === "TERMS" ? m.legal_terms_notice() : "",
+              draft && draft.language !== locale
+                ? m.legal_draft_other({
+                    draft: languageName(draft.language),
+                    language: languageName(locale),
+                  })
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </p>
           <Tabs onValueChange={setTab} value={tab}>
             <TabsList>
-              <TabsTrigger value="write">Write</TabsTrigger>
-              <TabsTrigger value="preview">Preview</TabsTrigger>
+              <TabsTrigger value="write">{m.legal_write()}</TabsTrigger>
+              <TabsTrigger value="preview">{m.legal_preview()}</TabsTrigger>
             </TabsList>
             <TabsContent value="write">
               <fieldset disabled={!canManage}>
@@ -149,10 +168,10 @@ export function TextEditor({
                   {(field) => (
                     <field.TextareaField
                       className="max-h-[70dvh] min-h-96 text-sm leading-relaxed"
-                      description="An empty line starts a new paragraph. A line that starts with ## is a heading."
+                      description={m.legal_text_note()}
                       label={
                         <>
-                          Text
+                          {m.legal_text()}
                           <AiFilled when={aiFilled.has("text")} />
                         </>
                       }

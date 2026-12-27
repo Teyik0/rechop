@@ -7,11 +7,7 @@ import {
   WEEKDAYS,
 } from "@rechop/server/modules/locations/constants";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
-import {
-  inOrder,
-  isWorded,
-  WORDED,
-} from "@rechop/server/modules/locations/model";
+import { inOrder, isWorded } from "@rechop/server/modules/locations/model";
 import {
   addDays,
   withIsoDays,
@@ -21,7 +17,8 @@ import { postalCodePattern } from "@rechop/server/modules/stores/constants";
 import * as StoreModel from "@rechop/server/modules/stores/model";
 import { Value } from "typebox/value";
 
-import { formatList } from "../../../../../lib/format";
+import { formatList, weekdayName } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 
 export type Weekday = (typeof WEEKDAYS)[number];
 export type Week = LocationModel.hours["week"];
@@ -60,14 +57,10 @@ export interface LocationDraft {
   week: Week;
 }
 
-export const DAY_NAMES: Record<Weekday, string> = {
-  mon: "Monday",
-  tue: "Tuesday",
-  wed: "Wednesday",
-  thu: "Thursday",
-  fri: "Friday",
-  sat: "Saturday",
-  sun: "Sunday",
+export const dayName = (day: Weekday) => weekdayName(WEEKDAYS.indexOf(day));
+export const dayTitle = (day: Weekday) => {
+  const name = dayName(day);
+  return name.charAt(0).toUpperCase() + name.slice(1);
 };
 
 const USUAL_READY_MINUTES = 60;
@@ -233,25 +226,25 @@ export function editsOf(
 
 const rangesProblem = (ranges: LocationModel.range[]) => {
   if (ranges.some(({ opens, closes }) => !(opens && closes))) {
-    return "Enter an opening and a closing time.";
+    return m.locations_times_missing();
   }
-  return inOrder(ranges)
-    ? undefined
-    : "Each time slot must end after it starts, and start after the one before it ends.";
+  return inOrder(ranges) ? undefined : m.locations_times_order();
 };
 
 const addressProblems = (draft: LocationDraft) => {
   const address = addressOf(draft);
   return address
     ? {
-        "address.line1": address.line1 ? undefined : "Enter the street.",
+        "address.line1": address.line1
+          ? undefined
+          : m.locations_street_missing(),
         "address.postalCode": new RegExp(
           postalCodePattern(address.country),
           "u",
         ).test(address.postalCode)
           ? undefined
-          : "Enter a postal code of this country.",
-        "address.city": address.city ? undefined : "Enter the city.",
+          : m.locations_postal_code_wrong(),
+        "address.city": address.city ? undefined : m.locations_city_missing(),
       }
     : {};
 };
@@ -265,17 +258,20 @@ const pickupProblems = (draft: LocationDraft) => {
   return {
     ...(addressOf(draft)
       ? {}
-      : { "address.line1": "Customers who collect need the address." }),
+      : { "address.line1": m.locations_address_needed() }),
     readyTime:
       WHOLE.test(draft.readyTime.trim()) &&
       readyMinutes >= MIN_READY_MINUTES &&
       readyMinutes <= MAX_READY_MINUTES
         ? undefined
-        : `Enter a whole number, from ${MIN_READY_MINUTES} minutes to ${MAX_READY_DAYS} days.`,
+        : m.locations_ready_wrong({
+            least: MIN_READY_MINUTES,
+            most: MAX_READY_DAYS,
+          }),
     instructions:
       (instructions?.length ?? 0) <= MAX_PICKUP_INSTRUCTIONS
         ? undefined
-        : `Keep it under ${MAX_PICKUP_INSTRUCTIONS} characters.`,
+        : m.locations_instructions_long({ max: MAX_PICKUP_INSTRUCTIONS }),
   };
 };
 
@@ -284,21 +280,21 @@ const periodProblem = (
   others: PeriodDraft[],
 ) => {
   if (!(startsOn && endsOn)) {
-    return "Pick the dates.";
+    return m.locations_dates_missing();
   }
   if (endsOn < startsOn) {
-    return "The last day comes before the first one.";
+    return m.locations_dates_order();
   }
   if (!isWorded(label.trim())) {
-    return WORDED;
+    return m.locations_note_worded();
   }
   if (label.trim().length > MAX_EXCEPTION_LABEL) {
-    return `Keep the note under ${MAX_EXCEPTION_LABEL} characters.`;
+    return m.locations_note_long({ max: MAX_EXCEPTION_LABEL });
   }
   if (
     others.some((other) => other.startsOn <= endsOn && startsOn <= other.endsOn)
   ) {
-    return "Another special date already covers one of these days.";
+    return m.locations_dates_overlap();
   }
   return rangesProblem(ranges);
 };
@@ -306,7 +302,10 @@ const periodProblem = (
 const storesProblem = (draft: LocationDraft, onlyHere: StoreName[]) => {
   const stuck = onlyHere.filter(({ id }) => !draft.stores.includes(id));
   return stuck.length
-    ? `${formatList(stuck.map(({ name }) => name))} ${stuck.length === 1 ? "sells" : "sell"} from this location alone: pick another one in Stock from, on the page of the store, first.`
+    ? m.locations_stores_stuck({
+        count: stuck.length,
+        stores: formatList(stuck.map(({ name }) => name)),
+      })
     : undefined;
 };
 
@@ -320,13 +319,13 @@ export function problemsOf(draft: LocationDraft, onlyHere: StoreName[]) {
     name:
       name && name.length <= MAX_LOCATION_NAME
         ? undefined
-        : `Enter 1 to ${MAX_LOCATION_NAME} characters.`,
+        : m.rules_location_name({ max: MAX_LOCATION_NAME }),
     ...addressProblems(draft),
     ...pickupProblems(draft),
     alertEmail:
       !alertEmail || isEmail(alertEmail)
         ? undefined
-        : "Enter an email address, such as kitchen@example.com.",
+        : m.locations_email_wrong(),
     stores: storesProblem(draft, onlyHere),
   };
   if (draft.shown) {

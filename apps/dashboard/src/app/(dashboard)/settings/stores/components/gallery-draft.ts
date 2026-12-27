@@ -7,6 +7,7 @@ import { standardSchema } from "@rechop/ui/lib/schema";
 import type { Texts } from "../../../../../lib/locales";
 import { hasEdits } from "../../../../../lib/locales";
 import { lightened } from "../../../../../lib/photos";
+import { m } from "../../../../../paraglide/messages";
 import type { ImageDraft } from "../../../products/components/product-images";
 
 export interface PhotoDraft extends ImageDraft {
@@ -108,12 +109,10 @@ export async function readyToSend(photos: PhotoDraft[]) {
   for (const file of files) {
     const result = imageRule.validate(file);
     if ("issues" in result && result.issues) {
-      return new Error(`${file.name}: ${result.issues[0]?.message}`);
+      return new Error(m.stores_photo_refused({ file: file.name }));
     }
   }
   return files.reduce((sum, { size }) => sum + size, 0) > MAX_FILES_BYTES
-    ? new Error(
-        `The new photos weigh more than ${MAX_FILES_BYTES / 1_000_000} MB together: save some of them first, then add the others.`,
-      )
+    ? new Error(m.stores_photos_heavy({ max: MAX_FILES_BYTES / 1_000_000 }))
     : ready;
 }

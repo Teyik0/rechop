@@ -1,0 +1,305 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "discounts_new": "Nouvelle remise",
+  "discounts_search": "Rechercher une remise",
+  "discounts_search_placeholder": "Chercher un nom ou un code…",
+  "discounts_state": "État",
+  "discounts_state_all": "Toutes",
+  "discounts_state_live": "En cours",
+  "discounts_state_scheduled": "Programmée",
+  "discounts_state_ended": "Terminée",
+  "discounts_state_used_up": "Épuisée",
+  "discounts_state_disabled": "Désactivée",
+  "discounts_scheduled_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} programmée",
+        "countPlural=other": "{shown} programmées"
+      }
+    }
+  ],
+  "discounts_redemptions": "Utilisations · 30 jours",
+  "discounts_redemptions_hint": "commandes payées",
+  "discounts_given_30": "Remises accordées · 30 jours",
+  "discounts_share_of_sales": "{share} des ventes",
+  "discounts_ending_soon": "Bientôt terminées",
+  "discounts_ending_soon_hint": "dans les 7 jours",
+  "discounts_column": "Remise",
+  "discounts_value": "Valeur",
+  "discounts_applies_to": "S’applique à",
+  "discounts_usage": "Utilisation",
+  "discounts_period": "Période",
+  "discounts_automatic": "Automatique",
+  "discounts_codes_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} code",
+        "countPlural=other": "{shown} codes"
+      }
+    }
+  ],
+  "discounts_once": "une fois par client",
+  "discounts_no_code": "Sans code",
+  "discounts_usage_of": "Utilisation : {name}",
+  "discounts_unlimited": "illimité",
+  "discounts_none_found": "Aucune remise trouvée",
+  "discounts_none_yet": "Créez une remise pour donner un code à vos clients au moment de payer.",
+  "discounts_bought": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} acheté",
+        "countPlural=other": "{shown} achetés"
+      }
+    }
+  ],
+  "discounts_free": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} offert",
+        "countPlural=other": "{shown} offerts"
+      }
+    }
+  ],
+  "discounts_at": "{shown} à −{percent} %",
+  "discounts_free_shipping": "Livraison offerte",
+  "discounts_group_price": "{shown} pour {price}",
+  "discounts_not_in": "Pas en {currencies}",
+  "discounts_from_day": "À partir du {day}",
+  "discounts_until_day": "Jusqu’au {day}",
+  "discounts_no_end": "Sans fin",
+  "discounts_count_product": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} produit",
+        "countPlural=other": "{shown} produits"
+      }
+    }
+  ],
+  "discounts_count_variant": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variante",
+        "countPlural=other": "{shown} variantes"
+      }
+    }
+  ],
+  "discounts_count_category": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} catégorie",
+        "countPlural=other": "{shown} catégories"
+      }
+    }
+  ],
+  "discounts_count_collection": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} collection",
+        "countPlural=other": "{shown} collections"
+      }
+    }
+  ],
+  "discounts_minimum": "{amount} minimum",
+  "discounts_from_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "à partir de {shown} article",
+        "countPlural=other": "à partir de {shown} articles"
+      }
+    }
+  ],
+  "discounts_whole_order": "Toute la commande",
+  "discounts_buys": "Achète {items}",
+  "discounts_gets": "Reçoit {items}",
+  "discounts_any_item": "n’importe quel article",
+  "discounts_kind_percent": "Pourcentage",
+  "discounts_kind_percent_hint": "−x % sur les articles éligibles",
+  "discounts_kind_amount": "Montant fixe",
+  "discounts_kind_amount_hint": "réparti sur les articles",
+  "discounts_kind_price": "Prix fixe",
+  "discounts_kind_price_hint": "n articles pour un prix",
+  "discounts_kind_buy_get": "X achetés, Y offerts",
+  "discounts_kind_buy_get_hint": "pour l’achat de certains articles",
+  "discounts_kind_shipping_hint": "frais de livraison à 0",
+  "discounts_stores_all": "Toutes les boutiques",
+  "discounts_stores_all_hint": "les nouvelles aussi",
+  "discounts_stores_some": "Certaines boutiques",
+  "discounts_stores_some_hint": "seulement celles que vous choisissez",
+  "discounts_with_code": "Avec un code",
+  "discounts_with_code_hint": "les clients le saisissent au moment de payer",
+  "discounts_automatic_hint": "s’applique seule dans le panier",
+  "discounts_role_buy": "Le client achète",
+  "discounts_role_get": "Le client reçoit",
+  "discounts_role_get_hint": "En cadeau, sa seule variante est ajoutée au panier une fois par commande. Sinon, la remise porte sur les articles éligibles les moins chers du panier.",
+  "discounts_variants": "Variantes",
+  "discounts_categories": "Catégories",
+  "discounts_collections": "Collections",
+  "discounts_starts": "Début",
+  "discounts_starts_empty": "Vide : commence dès sa création.",
+  "discounts_ends": "Fin",
+  "discounts_ends_empty": "Vide : pas de date de fin.",
+  "discounts_now": "Maintenant",
+  "discounts_tomorrow": "Demain",
+  "discounts_in_a_week": "Dans une semaine",
+  "discounts_in_30_days": "Dans 30 jours",
+  "discounts_pick_date": "Choisir une date",
+  "discounts_time": "Heure",
+  "discounts_paris": "Paris",
+  "discounts_clear": "Effacer",
+  "discounts_done": "Terminé",
+  "discounts_date_invalid": "Saisissez une date et une heure valides",
+  "discounts_date_skipped": "Cette heure n’existe pas à Paris (passage à l’heure d’été)",
+  "discounts_dates_note": "Les dates sont à l’heure de Paris.",
+  "discounts_min_items": "Articles éligibles minimum",
+  "discounts_group_items": "Articles par lot",
+  "discounts_bought_items": "Articles achetés",
+  "discounts_offered_items": "Articles offerts",
+  "discounts_items_unit": "articles",
+  "discounts_quantity_range": "De {least} à 100 articles",
+  "discounts_percent_range": "De 1 à 100 %",
+  "discounts_group_price_label": "Prix du lot",
+  "discounts_percent_offered": "Remise sur les articles offerts",
+  "discounts_min_subtotal": "Sous-total éligible minimum",
+  "discounts_money_in": "{title} en {currency}",
+  "discounts_not_offered": "Non proposée",
+  "discounts_amount_least": "Saisissez une valeur d’au moins {amount}",
+  "discounts_minimum_range": "Saisissez un minimum de 0 à {amount}",
+  "discounts_amount_missing": "Saisissez une valeur dans au moins une devise",
+  "discounts_reach_stale": "Enregistrez pour mettre à jour les variantes éligibles.",
+  "discounts_reach_over": "Éligibles aujourd’hui : plus de {variants}.",
+  "discounts_reach": "Éligibles aujourd’hui : {variants}, dans {products}.",
+  "discounts_sum_none": "Une remise",
+  "discounts_sum_no_item": "aucun article pour l’instant",
+  "discounts_sum_buy_get": "à l’achat de {bought}, sur {given}",
+  "discounts_sum_on": "sur {items}",
+  "discounts_sum_whole": "sur toute la commande",
+  "discounts_sum_every_store": "dans toutes les boutiques",
+  "discounts_sum_only_in": "seulement dans {stores}",
+  "discounts_sum_no_store": "dans aucune boutique pour l’instant",
+  "discounts_sum_adds": "s’ajoute aux autres remises",
+  "discounts_sum_combines": "cumulable avec les autres remises cumulables",
+  "discounts_sum_automatic": "automatique",
+  "discounts_sum_code": "avec un code",
+  "discounts_sum_from_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "à partir de {shown} article éligible",
+        "countPlural=other": "à partir de {shown} articles éligibles"
+      }
+    }
+  ],
+  "discounts_sum_minimum": "à partir de {amount} d’articles éligibles",
+  "discounts_sum_no_minimum": "sans minimum",
+  "discounts_sum_gift": "ajouté en cadeau",
+  "discounts_sum_until": "jusqu’au {date}",
+  "discounts_sum_no_end": "sans date de fin",
+  "discounts_code_uses_wrong": "Chaque code sert au moins 1 fois ; laissez vide pour ne pas limiter",
+  "discounts_code_wrong": "Utilisez 3 à 32 lettres majuscules, chiffres, - ou _",
+  "discounts_code_count_wrong": "Générez de 1 à 500 codes",
+  "discounts_code_length_wrong": "La partie aléatoire compte 6 à 16 caractères",
+  "discounts_code_prefix_wrong": "Le préfixe compte au plus 16 lettres majuscules, chiffres, - ou _",
+  "discounts_codes": "Codes",
+  "discounts_one_code": "Un code",
+  "discounts_unique_codes": "Codes uniques",
+  "discounts_how_many": "Combien",
+  "discounts_codes_unit": "codes",
+  "discounts_prefix": "Préfixe",
+  "discounts_random_part": "Partie aléatoire",
+  "discounts_chars_unit": "car.",
+  "discounts_code_preview": "Aperçu :",
+  "discounts_code": "Code",
+  "discounts_uses_per_code": "Utilisations par code",
+  "discounts_uses_unlimited": "Illimité",
+  "discounts_uses_unit": "fois",
+  "discounts_code_added": "Code {code} ajouté.",
+  "discounts_codes_generated": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} code généré.",
+        "countPlural=other": "{shown} codes générés."
+      }
+    }
+  ],
+  "discounts_add_codes": "Ajouter des codes",
+  "discounts_add_codes_detail": "Un code commun, ou des codes aléatoires uniques pour des influenceurs ou le service client, téléchargés en CSV une fois créés.",
+  "discounts_add_code": "Ajouter le code",
+  "discounts_generate": "Générer {shown}",
+  "discounts_code_deleted": "Code {code} supprimé.",
+  "discounts_codes_note": "Chaque code a sa propre limite d’utilisation. Un code utilisé par une commande ne peut pas être supprimé.",
+  "discounts_csv": "CSV",
+  "discounts_code_copied": "{code} copié.",
+  "discounts_code_used": "Utilisé par des commandes",
+  "discounts_delete_code": "Supprimer {code}",
+  "discounts_codes_shown": "Affichage : les {loaded} codes les plus récents sur {total}. Le CSV les contient tous.",
+  "discounts_codes_none": "Aucun code : vos clients ne peuvent pas utiliser cette remise tant que vous n’en ajoutez pas.",
+  "discounts_automatic_note": "S’applique seule à chaque panier qui remplit sa règle, sans code. Les remises cumulables s’additionnent ; sinon, le panier garde la plus avantageuse.",
+  "discounts_codes_new_note": "Ce que vos clients saisissent au moment de payer. Vous pourrez en ajouter d’autres une fois la remise créée.",
+  "discounts_searching": "Recherche…",
+  "discounts_search_failed": "La recherche a échoué. Modifiez le nom pour réessayer.",
+  "discounts_search_none": "Rien ne correspond à ce nom.",
+  "discounts_search_hint": "Saisissez un nom pour chercher.",
+  "discounts_targets_placeholder": "Chercher des produits, variantes, catégories, collections, stocks…",
+  "discounts_add_target": "Ajouter une cible",
+  "discounts_add_target_buy": "Ajouter une cible à ce que le client achète",
+  "discounts_add_target_get": "Ajouter une cible à ce que le client reçoit",
+  "discounts_remove_target": "Retirer {name}",
+  "discounts_targets_note": "Un article est éligible dès qu’il correspond à une cible. Un stock couvre toutes les variantes qui y puisent.",
+  "discounts_buys_any": "N’importe quel article",
+  "discounts_buys_specific": "Des articles précis",
+  "discounts_specific_items": "Des articles précis",
+  "discounts_need_offered": "Ajoutez au moins un article offert",
+  "discounts_need_bought": "Ajoutez au moins un article acheté",
+  "discounts_need_target": "Ajoutez au moins une cible",
+  "discounts_performance": "Résultats",
+  "discounts_pending_checkouts": "Paiements en attente",
+  "discounts_given": "Remises accordées",
+  "discounts_revenue": "Chiffre d’affaires",
+  "discounts_view_orders": "Voir les commandes →",
+  "discounts_delete": "Supprimer la remise",
+  "discounts_delete_note": "Possible tant qu’aucune commande ne l’a utilisée. Ensuite, désactivez-la.",
+  "discounts_delete_detail": "Ses codes partent avec elle. Refusé dès qu’une commande l’a utilisée. C’est définitif.",
+  "discounts_deleted": "Remise supprimée.",
+  "discounts_created": "Remise créée.",
+  "discounts_saved": "Remise enregistrée.",
+  "discounts_details": "Détails",
+  "discounts_details_note": "Vos clients voient le nom d’une remise automatique dans leur panier, et le code des autres.",
+  "discounts_name_missing": "Donnez un nom à la remise",
+  "discounts_name_placeholder": "Noël 2026…",
+  "discounts_applies": "S’applique",
+  "discounts_type": "Type",
+  "discounts_applies_in": "S’applique dans",
+  "discounts_store_missing": "Choisissez au moins une boutique",
+  "discounts_gift": "Ajouter la variante offerte au panier, en cadeau (une seule variante, remise de 100 %)",
+  "discounts_shipping_adds": "La livraison offerte s’ajoute toujours aux autres remises.",
+  "discounts_combinable": "Cumulable avec les autres remises cumulables",
+  "discounts_once_automatic": "Une fois par client, seulement pour les clients connectés à un compte",
+  "discounts_once_code": "Une fois par client, tous codes de cette remise confondus",
+  "discounts_active": "Active",
+  "discounts_summary": "Résumé",
+  "discounts_create": "Créer la remise",
+  "discounts_new_bar": "Nouvelle remise",
+  "discounts_prefix_placeholder": "INFLU-",
+  "discounts_code_placeholder": "NOEL10"
+}

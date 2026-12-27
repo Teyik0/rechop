@@ -2,12 +2,13 @@ import { MAX_MISSED_PICKUPS } from "@rechop/server/modules/locations/constants";
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { Link } from "@teyik0/furin/link";
 
-import { formatPickup } from "../../../../../lib/format";
+import { formatPickup, plural } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 
 type Missed = Pick<LocationModel.locationResult, "missedPickups">;
 
 export const missedCount = ({ missedPickups: { length } }: Missed) =>
-  `${length}${length === MAX_MISSED_PICKUPS ? "+" : ""} ${length === 1 ? "order" : "orders"}`;
+  plural({ count: length, more: length === MAX_MISSED_PICKUPS });
 
 export function MissedPickups({ missedPickups }: Missed) {
   return missedPickups.length ? (
@@ -16,12 +17,9 @@ export function MissedPickups({ missedPickups }: Missed) {
       className="border-warning/40 bg-warning/10 grid gap-2 rounded-xl border px-4 py-3 text-sm"
     >
       <h2 className="font-medium" id="missed-pickups">
-        {missedCount({ missedPickups })} to collect while closed for pickup
+        {m.locations_missed_title(missedCount({ missedPickups }))}
       </h2>
-      <p className="text-pretty">
-        These customers paid and were told these times, so nothing was moved.
-        Open then, or contact them from their order.
-      </p>
+      <p className="text-pretty">{m.locations_missed_detail()}</p>
       <ul className="max-h-64 divide-y overflow-y-auto">
         {missedPickups.map(({ number, orderId, pickupAt, timeZone }) => (
           <li
@@ -33,7 +31,7 @@ export function MissedPickups({ missedPickups }: Missed) {
               params={{ id: orderId }}
               to="/orders/:id"
             >
-              Order #{number}
+              {m.locations_order({ number })}
             </Link>
             <span>{formatPickup(pickupAt, timeZone)}</span>
           </li>

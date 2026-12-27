@@ -19,7 +19,13 @@
       "./messages/{locale}/categories.json",
       "./messages/{locale}/packs.json",
       "./messages/{locale}/stocks.json",
-      "./messages/{locale}/rules.json"
+      "./messages/{locale}/rules.json",
+      "./messages/{locale}/discounts.json",
+      "./messages/{locale}/settings.json",
+      "./messages/{locale}/stores.json",
+      "./messages/{locale}/team.json",
+      "./messages/{locale}/locations.json",
+      "./messages/{locale}/legal.json"
     ]
   }
 }

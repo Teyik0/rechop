@@ -24,6 +24,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { authClient } from "../../../../../lib/api";
+import { m } from "../../../../../paraglide/messages";
 import { RoleField } from "./role-field";
 import { teamError } from "./team-error";
 
@@ -41,7 +42,7 @@ export function InviteDialog({ organizationId }: { organizationId: string }) {
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger render={<Button size="sm" />}>
         <UserPlusIcon data-icon="inline-start" />
-        Invite
+        {m.team_invite()}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <InviteForm
@@ -70,7 +71,7 @@ function InviteForm({
       await refresh();
       return teamError(failure);
     }
-    toast.success(`Invitation sent to ${values.email}.`);
+    toast.success(m.team_invite_sent({ email: values.email }));
     onDone();
     await refresh();
   });
@@ -83,11 +84,8 @@ function InviteForm({
   return (
     <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
-        <DialogTitle>Invite a Teammate</DialogTitle>
-        <DialogDescription>
-          They get a link by email, valid for 7 days, and join with or without
-          an existing account.
-        </DialogDescription>
+        <DialogTitle>{m.team_invite_title()}</DialogTitle>
+        <DialogDescription>{m.team_invite_detail()}</DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <form.AppField
@@ -96,14 +94,14 @@ function InviteForm({
             onSubmit: ({ value }) =>
               EMAIL.test(value.trim())
                 ? undefined
-                : { message: "Enter a valid email address." },
+                : { message: m.team_invite_email_wrong() },
           }}
         >
           {(field) => (
             <field.TextField
               autoComplete="off"
-              label="Email"
-              placeholder="lea@example.com"
+              label={m.team_invite_email()}
+              placeholder={m.team_invite_placeholder()}
               spellCheck={false}
               type="email"
             />
@@ -121,9 +119,9 @@ function InviteForm({
       </FieldGroup>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
-        <SubmitButton>Send Invitation</SubmitButton>
+        <SubmitButton>{m.team_invite_send()}</SubmitButton>
       </DialogFooter>
     </form>
   );

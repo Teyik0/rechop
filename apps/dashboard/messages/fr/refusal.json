@@ -87,5 +87,119 @@
   "refusal_valued_twice": "Une variante prend deux valeurs du même attribut.",
   "refusal_variant_count": "Un produit a au moins une variante, et pas plus que ses valeurs d’attribut ne le permettent.",
   "refusal_variants_duplicate": "Deux variantes ont les mêmes valeurs d’attribut.",
-  "refusal_variants_mismatch": "Toutes les variantes varient par les mêmes attributs."
+  "refusal_variants_mismatch": "Toutes les variantes varient par les mêmes attributs.",
+  "refusal_discount_not_found": "Cette remise n’existe plus.",
+  "refusal_discount_code_not_found": "Ce code n’existe plus. Rechargez la page.",
+  "refusal_discount_code_taken": "Un autre code a déjà cette valeur.",
+  "refusal_discount_in_use": "Des commandes ont utilisé cette remise : désactivez-la au lieu de la supprimer.",
+  "refusal_discount_target_gone": "Une cible n’existe plus. Rechargez la page.",
+  "refusal_discount_period": "La fin doit venir après le début.",
+  "refusal_discount_gift": "Un cadeau est une variante vendue seule : ni une variante vendue uniquement en coffret, ni un coffret à choix.",
+  "refusal_discount_automatic": "Une remise automatique s’applique sans code.",
+  "refusal_store_not_found": "Cette boutique n’existe plus. Rechargez la page.",
+  "refusal_store_owner": "Seul un propriétaire crée une boutique.",
+  "refusal_store_limit": "Votre offre ne comprend pas d’autre boutique. Un propriétaire peut choisir l’offre Max dans Paramètres › Organisation. Les boutiques déjà ouvertes continuent de vendre.",
+  "refusal_store_locale_default": "La langue par défaut d’une boutique ne peut pas être retirée : choisissez-en d’abord une autre.",
+  "refusal_store_locale_offline": "Une boutique ne propose que des langues en ligne. Rechargez la page.",
+  "refusal_store_currency": "Une boutique vend dans la devise de ses prix : choisissez des prix dans la même devise.",
+  "refusal_store_last_prices": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} produit publié n’a de prix que dans cette boutique : donnez-lui un prix dans une autre, ou dépubliez-le, avant de changer ces prix.",
+        "countPlural=other": "{shown} produits publiés n’ont de prix que dans cette boutique : donnez-leur un prix dans une autre, ou dépubliez-les, avant de changer ces prix."
+      }
+    }
+  ],
+  "refusal_photo_gone": "Une photo de la galerie a changé entre-temps. Rechargez la page.",
+  "refusal_gallery_full": "La galerie est pleine : retirez d’abord des photos.",
+  "refusal_shipping_changed": "Les tarifs de livraison ont changé entre-temps. Rechargez la page, puis réessayez.",
+  "refusal_site_not_allowed": "Ce domaine ne peut pas être utilisé : saisissez un domaine public sans port, hors de ceux de Rechop.",
+  "refusal_site_limit": "Cette boutique a atteint son nombre maximum de sites : retirez-en un d’abord.",
+  "refusal_site_not_found": "Ce domaine n’existe plus. Rechargez la page.",
+  "refusal_site_not_proven": "L’enregistrement TXT n’est pas encore visible. Vérifiez son nom et sa valeur chez votre hébergeur DNS, puis réessayez : un changement DNS peut mettre jusqu’à une heure à apparaître.",
+  "refusal_site_taken": "Une autre boutique a vérifié ce domaine au même moment : réessayez.",
+  "refusal_dns_unavailable": "Le DNS n’a pas pu être lu pour vérifier ce domaine : réessayez dans une minute.",
+  "refusal_location_name_taken": "Un autre lieu a déjà ce nom. Choisissez-en un autre.",
+  "refusal_last_location": "Votre organisation garde au moins un lieu. Créez-en d’abord un autre.",
+  "refusal_last_store_location": "{stores} : choisissez d’abord un autre lieu dans « Stock pris dans », sur la page de la boutique.",
+  "refusal_location_holds_stock": "Transférez son stock vers un autre lieu depuis Stocks, puis supprimez-le.",
+  "refusal_location_in_use": "Il reste pour en garder la trace. Pour ne plus y puiser, décochez ses boutiques dans « Vendu par ».",
+  "refusal_location_limit": "Votre organisation a atteint son nombre maximum de lieux.",
+  "refusal_dates_changed": "Une date spéciale a changé entre-temps. Rechargez la page.",
+  "refusal_date_past": "Une date spéciale est déjà passée : vérifiez l’année.",
+  "refusal_date_order": "Une date spéciale finit le jour où elle commence, ou après.",
+  "refusal_dates_overlap": "Deux dates spéciales couvrent le même jour : modifiez ou retirez l’une des deux.",
+  "refusal_dates_limit": "Ce lieu a atteint son nombre maximum de dates spéciales.",
+  "refusal_pickup_place": "Vos clients ne retirent leurs commandes que dans un lieu qui a une adresse et des horaires.",
+  "refusal_hours_missing": "Une date spéciale remplace les horaires de la semaine, et ce lieu n’en a pas.",
+  "refusal_seller_owner": "Seuls les propriétaires modifient l’identité légale.",
+  "refusal_language_gone": "Cette langue n’existe plus. Rechargez la page.",
+  "refusal_language_taken": "Cette langue existe déjà.",
+  "refusal_language_default": "La langue par défaut reste en ligne. Choisissez-en d’abord une autre par défaut.",
+  "refusal_language_disabled": "Seule une langue en ligne peut devenir la langue par défaut. Mettez-la d’abord en ligne.",
+  "refusal_language_live": "Une langue en ligne ne peut pas être supprimée. Mettez-la d’abord hors ligne.",
+  "refusal_language_ordered": "Des commandes ont été passées dans cette langue : elle ne peut pas être supprimée.",
+  "refusal_language_served": "Une boutique propose cette langue : retirez-la de chaque boutique avant de la mettre hors ligne.",
+  "refusal_language_incomplete": "Traduisez tout avant de mettre cette langue en ligne. Il manque : {items}.",
+  "refusal_missing_attributes": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} attribut",
+        "countPlural=other": "{shown} attributs"
+      }
+    }
+  ],
+  "refusal_missing_values": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} valeur d’attribut",
+        "countPlural=other": "{shown} valeurs d’attribut"
+      }
+    }
+  ],
+  "refusal_missing_discounts": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} remise",
+        "countPlural=other": "{shown} remises"
+      }
+    }
+  ],
+  "refusal_missing_pack_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variante de coffret",
+        "countPlural=other": "{shown} variantes de coffret"
+      }
+    }
+  ],
+  "refusal_translations_changed": "Les traductions ont changé entre-temps. Rechargez la page.",
+  "refusal_key_not_found": "Cette clé API n’existe plus. Rechargez la page.",
+  "refusal_key_owner": "Seuls les propriétaires gèrent les clés API.",
+  "refusal_organization_owner": "Seuls les propriétaires renomment l’organisation.",
+  "refusal_payment_owner": "Seuls les propriétaires ouvrent et gèrent le compte Stripe.",
+  "refusal_payment_country_required": "Choisissez le pays de l’entreprise pour ouvrir son compte Stripe.",
+  "refusal_payment_country": "Stripe n’ouvre pas de compte pour une entreprise de ce pays.",
+  "refusal_stripe_unavailable": "Stripe n’a pas répondu. Réessayez.",
+  "refusal_plan_owner": "Seuls les propriétaires changent d’offre.",
+  "refusal_plan_seller": "Indiquez d’abord l’entreprise qui vend dans Paramètres › Juridique : les factures de l’offre portent son nom.",
+  "refusal_address_limit": "Trop de recherches d’adresse. Saisissez l’adresse à la main.",
+  "refusal_address_unavailable": "Cette adresse n’a pas pu être lue. Saisissez-la à la main, ou cherchez à nouveau.",
+  "refusal_invitation_not_found": "Cette invitation ne fonctionne plus. Rechargez la page.",
+  "refusal_invitation_not_sent": "L’e-mail n’a pas pu partir. Renvoyez l’invitation.",
+  "refusal_already_member": "Cette personne fait déjà partie de l’équipe.",
+  "refusal_last_owner": "L’équipe garde au moins un propriétaire. Donnez d’abord ce rôle à quelqu’un d’autre.",
+  "refusal_team_owner": "Seuls les propriétaires gèrent l’équipe.",
+  "refusal_member_not_found": "Ce membre ne fait plus partie de l’équipe. Rechargez la page.",
+  "refusal_two_factor_required": "Activez la double authentification pour gérer l’équipe."
 }

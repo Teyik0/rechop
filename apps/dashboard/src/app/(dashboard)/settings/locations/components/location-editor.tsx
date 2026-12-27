@@ -45,6 +45,7 @@ import { Page } from "../../../../../components/page";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
 import { countriesByName, countryName } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import {
   filledFrom,
   locationFormTool,
@@ -67,9 +68,6 @@ import { SpecialDatesField } from "./special-dates-field";
 import { WeekField } from "./week-field";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
-
-const DELETE_NOTE =
-  "It is refused while the location holds stock, once an order reserved or shipped stock there, or if it is the only location a store sells from. This cannot be undone.";
 
 function Picker<Value extends string>({
   empty,
@@ -119,21 +117,18 @@ function Picker<Value extends string>({
 
 function hoursNote(shown: boolean, { hours }: LocationModel.locationResult) {
   if (shown) {
-    return "Every store that sells from this location shows it on its site.";
+    return m.locations_hours_shown();
   }
   return hours ? (
-    <span className="text-destructive">
-      Saving takes this location off your stores’ sites and deletes its hours
-      and its special dates.
-    </span>
+    <span className="text-destructive">{m.locations_hours_lost()}</span>
   ) : (
-    "Off: no store shows this location to its customers."
+    m.locations_hours_off()
   );
 }
 
 const READY_UNITS = [
-  { label: "Minutes", value: "MINUTES" },
-  { label: "Hours", value: "HOURS" },
+  { label: m.locations_minutes, value: "MINUTES" },
+  { label: m.locations_hours_unit, value: "HOURS" },
 ];
 
 function pickupNote(
@@ -142,22 +137,17 @@ function pickupNote(
 ) {
   if (!shown) {
     return pickup ? (
-      <span className="text-destructive">
-        Saving also stops order pickup, which needs the opening hours. Orders
-        already placed stay to pick up.
-      </span>
+      <span className="text-destructive">{m.locations_pickup_lost()}</span>
     ) : (
-      "Needs the address and the opening hours above."
+      m.locations_pickup_needs()
     );
   }
   if (collects) {
     return stores.length
-      ? "Customers of the stores above can collect their order here for free, when it holds everything they order."
-      : "No store sells from this location yet: pick one in Sold By.";
+      ? m.locations_pickup_on()
+      : m.locations_pickup_no_store();
   }
-  return pickup
-    ? "Off once saved. Orders already placed stay to pick up: this page then lists them."
-    : "Let customers collect their order here for free, instead of having it shipped.";
+  return pickup ? m.locations_pickup_stopping() : m.locations_pickup_offer();
 }
 
 const NO_STORES: StoreModel.storeListItem[] = [];
@@ -211,11 +201,11 @@ export function LocationEditor({
       formApi.reset(draft);
       formApi.reset(current, { keepDefaultValues: true });
       if (data.missedPickups.length) {
-        toast.warning("Location saved.", {
-          description: `${missedCount(data)} to collect while it is closed for pickup, listed at the top of this page.`,
+        toast.warning(m.locations_saved(), {
+          description: m.locations_missed_saved(missedCount(data)),
         });
       } else {
-        toast.success("Location saved.");
+        toast.success(m.locations_saved());
       }
       await refresh();
     },
@@ -266,8 +256,8 @@ export function LocationEditor({
   return (
     <Page
       parents={[
-        { label: "Settings", to: "/settings" },
-        { label: "Locations", to: "/settings/locations" },
+        { label: m.common_nav_settings(), to: "/settings" },
+        { label: m.common_nav_locations(), to: "/settings/locations" },
       ]}
       title={saved.name}
     >
@@ -280,11 +270,8 @@ export function LocationEditor({
           <MissedPickups missedPickups={missedPickups} />
           <Card>
             <CardHeader>
-              <CardTitle>Location</CardTitle>
-              <CardDescription>
-                A warehouse or a shop that holds stock. The address is optional,
-                and customers see it with the opening hours.
-              </CardDescription>
+              <CardTitle>{m.locations_location()}</CardTitle>
+              <CardDescription>{m.locations_details_note()}</CardDescription>
             </CardHeader>
             <CardContent>
               <FieldGroup>
@@ -292,17 +279,17 @@ export function LocationEditor({
                   {(field) => (
                     <field.TextField
                       autoComplete="off"
-                      label={titled("Name", "name")}
+                      label={titled(m.common_name(), "name")}
                     />
                   )}
                 </form.AppField>
                 <form.Field name="address.country">
                   {(field) => (
                     <Picker<StoreModel.country>
-                      empty="No country found."
+                      empty={m.locations_country_none()}
                       id="address.country"
                       items={countriesByName()}
-                      label="Country"
+                      label={m.locations_country()}
                       nameOf={countryName}
                       onChange={field.handleChange}
                       value={field.state.value}
@@ -315,7 +302,7 @@ export function LocationEditor({
                       autoComplete="off"
                       country={country}
                       key={`${country} ${discards}`}
-                      label={titled("Address", "address")}
+                      label={titled(m.locations_address(), "address")}
                       meta={state.meta}
                       name={name}
                       onBlur={handleBlur}
@@ -328,7 +315,7 @@ export function LocationEditor({
                         }))
                       }
                       onValueChange={handleChange}
-                      placeholder="12 rue Mercière"
+                      placeholder={m.locations_address_placeholder()}
                       value={state.value}
                     />
                   )}
@@ -337,19 +324,25 @@ export function LocationEditor({
                   {(field) => (
                     <field.TextField
                       autoComplete="off"
-                      label="Apartment, floor, building"
+                      label={m.locations_address_more()}
                     />
                   )}
                 </form.AppField>
                 <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
                   <form.AppField name="address.postalCode">
                     {(field) => (
-                      <field.TextField autoComplete="off" label="Postal code" />
+                      <field.TextField
+                        autoComplete="off"
+                        label={m.locations_postal_code()}
+                      />
                     )}
                   </form.AppField>
                   <form.AppField name="address.city">
                     {(field) => (
-                      <field.TextField autoComplete="off" label="City" />
+                      <field.TextField
+                        autoComplete="off"
+                        label={m.locations_city()}
+                      />
                     )}
                   </form.AppField>
                 </div>
@@ -369,11 +362,13 @@ export function LocationEditor({
                 <>
                   <Card>
                     <CardHeader>
-                      <CardTitle>{titled("Sold By", "stores")}</CardTitle>
+                      <CardTitle>
+                        {titled(m.locations_sold_by(), "stores")}
+                      </CardTitle>
                       <CardDescription>
                         {values.stores.length
-                          ? "These stores sell what this location holds. It comes last in Stock from for a store you add: change the order on the page of the store."
-                          : "No store sells from it. Pick the stores that sell what it holds."}
+                          ? m.locations_sold_by_note()
+                          : m.locations_sold_by_none()}
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -391,7 +386,9 @@ export function LocationEditor({
                   </Card>
                   <Card>
                     <CardHeader>
-                      <CardTitle>{titled("Opening Hours", "week")}</CardTitle>
+                      <CardTitle>
+                        {titled(m.locations_hours(), "week")}
+                      </CardTitle>
                       <CardDescription>
                         {hoursNote(values.shown, saved)}
                       </CardDescription>
@@ -399,7 +396,7 @@ export function LocationEditor({
                         <form.Field name="shown">
                           {(field) => (
                             <Switch
-                              aria-label="Show opening hours"
+                              aria-label={m.locations_hours_switch()}
                               checked={field.state.value}
                               onCheckedChange={(shown) => {
                                 field.handleChange(shown);
@@ -420,10 +417,10 @@ export function LocationEditor({
                           value={values.week}
                         />
                         <Picker
-                          empty="No time zone found."
+                          empty={m.locations_zone_none()}
                           id="timeZone"
                           items={TIME_ZONES}
-                          label={titled("Time zone", "timeZone")}
+                          label={titled(m.locations_zone(), "timeZone")}
                           nameOf={zoneName}
                           onChange={(timeZone) =>
                             form.setFieldValue("timeZone", timeZone)
@@ -437,12 +434,10 @@ export function LocationEditor({
                     <Card>
                       <CardHeader>
                         <CardTitle>
-                          {titled("Special Dates", "exceptions")}
+                          {titled(m.locations_special_dates(), "exceptions")}
                         </CardTitle>
                         <CardDescription>
-                          Holidays or other hours, instead of the usual week.
-                          Orders to ship stay open while the location is closed,
-                          pickups wait for the next opening.
+                          {m.locations_special_dates_note()}
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
@@ -462,7 +457,7 @@ export function LocationEditor({
                   <Card>
                     <CardHeader>
                       <CardTitle>
-                        {titled("Order Pickup", "collects")}
+                        {titled(m.locations_order_pickup(), "collects")}
                       </CardTitle>
                       <CardDescription>
                         {pickupNote(values, saved)}
@@ -471,7 +466,7 @@ export function LocationEditor({
                         <form.Field name="collects">
                           {(field) => (
                             <Switch
-                              aria-label="Let customers collect their orders"
+                              aria-label={m.locations_pickup_switch()}
                               checked={field.state.value && values.shown}
                               disabled={!values.shown}
                               onCheckedChange={field.handleChange}
@@ -491,15 +486,21 @@ export function LocationEditor({
                                     autoComplete="off"
                                     className="tabular-nums"
                                     inputMode="numeric"
-                                    label={titled("Ready within", "readyTime")}
+                                    label={titled(
+                                      m.locations_ready_within(),
+                                      "readyTime",
+                                    )}
                                   />
                                 )}
                               </form.AppField>
                               <form.AppField name="readyUnit">
                                 {(field) => (
                                   <field.SelectField
-                                    items={READY_UNITS}
-                                    label="Unit"
+                                    items={READY_UNITS.map((unit) => ({
+                                      ...unit,
+                                      label: unit.label(),
+                                    }))}
+                                    label={m.locations_unit()}
                                     onChange={(unit) =>
                                       field.handleChange(unit as ReadyUnit)
                                     }
@@ -508,22 +509,18 @@ export function LocationEditor({
                               </form.AppField>
                             </div>
                             <FieldDescription>
-                              Customers pick a time from there, during your
-                              opening hours. Under a day, it counts from the
-                              opening when you are closed; what cannot be ready
-                              before closing is ready the next time you open, up
-                              to two hours after.
+                              {m.locations_ready_note()}
                             </FieldDescription>
                           </div>
                           <form.AppField name="instructions">
                             {(field) => (
                               <field.TextareaField
-                                description="Optional. Everyone can read it on your site, as written, in every language: leave door codes out."
+                                description={m.locations_instructions_note()}
                                 label={titled(
-                                  "How to collect it",
+                                  m.locations_instructions(),
                                   "instructions",
                                 )}
-                                placeholder="Ring at the blue door, at the end of the courtyard."
+                                placeholder={m.locations_instructions_placeholder()}
                               />
                             )}
                           </form.AppField>
@@ -537,19 +534,17 @@ export function LocationEditor({
           </form.Subscribe>
           <Card>
             <CardHeader>
-              <CardTitle>New Orders</CardTitle>
-              <CardDescription>
-                Tell the people who prepare orders here as soon as one is paid.
-              </CardDescription>
+              <CardTitle>{m.locations_new_orders()}</CardTitle>
+              <CardDescription>{m.locations_new_orders_note()}</CardDescription>
             </CardHeader>
             <CardContent>
               <form.AppField name="alertEmail">
                 {(field) => (
                   <field.TextField
                     autoComplete="off"
-                    description="One email per order to prepare here, with its items and its pickup time. Leave it empty for no email. To hear new orders ring, keep Orders open on the To Prepare tab and turn its sound on."
-                    label={titled("Send new orders to", "alertEmail")}
-                    placeholder="kitchen@your-shop.com"
+                    description={m.locations_alert_note()}
+                    label={titled(m.locations_alert(), "alertEmail")}
+                    placeholder={m.locations_alert_placeholder()}
                     type="email"
                   />
                 )}
@@ -564,7 +559,7 @@ export function LocationEditor({
               values.shown ? (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Customers See</CardTitle>
+                    <CardTitle>{m.locations_customers_see()}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <CustomerView draft={values} now={now} />
@@ -575,13 +570,13 @@ export function LocationEditor({
           </form.Subscribe>
           <Card>
             <CardHeader>
-              <CardTitle>Delete Location</CardTitle>
-              <CardDescription>{DELETE_NOTE}</CardDescription>
+              <CardTitle>{m.locations_delete()}</CardTitle>
+              <CardDescription>{m.locations_delete_note()}</CardDescription>
             </CardHeader>
             <CardContent>
               <ConfirmDelete
-                action="Delete Location"
-                description={DELETE_NOTE}
+                action={m.locations_delete()}
+                description={m.locations_delete_note()}
                 name={saved.name}
                 onConfirm={async () => {
                   const { error } = await place.delete();
@@ -589,7 +584,7 @@ export function LocationEditor({
                     toastRefusal(error.value);
                     return;
                   }
-                  toast.success("Location deleted.");
+                  toast.success(m.locations_deleted());
                   await navigate({ to: "/settings/locations", replace: true });
                 }}
                 size="sm"

@@ -1,9 +1,10 @@
 import { m } from "../paraglide/messages";
-import { formatCount } from "./format";
+import { formatCount, formatList, plural } from "./format";
 
 export interface Problem {
   available?: number;
   code?: string;
+  count?: number;
   detail?: string;
   details?: {
     problems?: Problem[];
@@ -12,11 +13,36 @@ export interface Problem {
   };
   file?: string;
   message?: string;
+  missing?: object;
+  stores?: string[];
   title?: string;
 }
 
+const MISSING: Partial<
+  Record<string, (counted: ReturnType<typeof plural>) => string>
+> = {
+  "attribute values": m.refusal_missing_values,
+  attributes: m.refusal_missing_attributes,
+  categories: m.discounts_count_category,
+  collections: m.discounts_count_collection,
+  discounts: m.refusal_missing_discounts,
+  "pack variants": m.refusal_missing_pack_variants,
+  products: m.discounts_count_product,
+};
+const missingItems = (missing: object) =>
+  formatList(
+    Object.entries(missing).map(
+      ([kind, count]) =>
+        MISSING[kind]?.(plural(count)) ?? `${formatCount(count)} ${kind}`,
+    ),
+  );
+
 export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
+  ADDRESS_LIMIT_REACHED: () => m.refusal_address_limit(),
+  ADDRESS_UNAVAILABLE: () => m.refusal_address_unavailable(),
   ALREADY_MERCHANT: () => m.refusal_already_merchant(),
+  API_KEY_NOT_FOUND: () => m.refusal_key_not_found(),
+  API_KEY_ROLE_REQUIRED: () => m.refusal_key_owner(),
   APP_NOT_FOUND: () => m.refusal_app_not_found(),
   ASSEMBLY_SHORT: ({ available = 0 }) =>
     m.refusal_assembly_short({ available: formatCount(available) }),
@@ -26,6 +52,7 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   ATTRIBUTE_VALUE_IN_USE: () => m.refusal_attribute_value_in_use(),
   ATTRIBUTE_VALUE_LAST_VALUE: () => m.refusal_attribute_last_value(),
   ATTRIBUTE_VALUE_NOT_IN_CATEGORY: () => m.refusal_value_not_in_category(),
+  BILLING_UNAVAILABLE: () => m.refusal_stripe_unavailable(),
   BUNDLE_COLLECTION_NOT_FOUND: () => m.refusal_bundle_component_gone(),
   BUNDLE_COMPONENT_ARCHIVED: () => m.refusal_component_archived(),
   BUNDLE_COMPONENT_NOT_FOUND: () => m.refusal_bundle_component_gone(),
@@ -45,16 +72,57 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   COLLECTION_HANDLE_ALREADY_EXISTS: () => m.refusal_collection_handle_taken(),
   COLLECTION_IN_BUNDLE: () => m.refusal_collection_in_bundle(),
   COLLECTION_NOT_FOUND: () => m.refusal_collection_not_found(),
+  COUNTRY_NOT_SUPPORTED: () => m.refusal_payment_country(),
+  COUNTRY_REQUIRED: () => m.refusal_payment_country_required(),
   CUSTOMER_NOT_FOUND: () => m.refusal_customer_not_found(),
   DATABASE_WRITE_UNAVAILABLE: () => m.refusal_unavailable(),
+  DEFAULT_LOCALE_NOT_SERVED: () => m.refusal_store_locale_default(),
+  DISCOUNT_AUTOMATIC: () => m.refusal_discount_automatic(),
+  DISCOUNT_CODE_ALREADY_EXISTS: () => m.refusal_discount_code_taken(),
+  DISCOUNT_CODE_NOT_FOUND: () => m.refusal_discount_code_not_found(),
+  DISCOUNT_GIFT_INVALID: () => m.refusal_discount_gift(),
+  DISCOUNT_IN_USE: () => m.refusal_discount_in_use(),
+  DISCOUNT_NOT_FOUND: () => m.refusal_discount_not_found(),
+  DISCOUNT_PERIOD_INVALID: () => m.refusal_discount_period(),
+  DISCOUNT_TARGET_NOT_FOUND: () => m.refusal_discount_target_gone(),
+  DNS_UNAVAILABLE: () => m.refusal_dns_unavailable(),
   DUPLICATE_VARIANT_COMBINATION: () => m.refusal_variants_duplicate(),
+  EXCEPTIONS_OVERLAP: () => m.refusal_dates_overlap(),
+  EXCEPTION_DATES: () => m.refusal_date_order(),
+  EXCEPTION_LIMIT: () => m.refusal_dates_limit(),
+  EXCEPTION_NOT_FOUND: () => m.refusal_dates_changed(),
+  EXCEPTION_PAST: () => m.refusal_date_past(),
+  GALLERY_FULL: () => m.refusal_gallery_full(),
+  HOURS_MISSING: () => m.refusal_hours_missing(),
   INSUFFICIENT_STOCK: () => m.refusal_insufficient_stock(),
   INVALID_IMAGE: ({ file = "" }) => m.refusal_image_invalid({ file }),
+  INVALID_PHOTO_POSITIONS: () => m.refusal_photo_gone(),
   INVALID_STATUS_TRANSITION: () => m.refusal_invalid_status_transition(),
   INVALID_STOCK: () => m.refusal_invalid_stock(),
   INVENTORY_NOT_FOUND: () => m.refusal_inventory_not_found(),
+  INVITATION_NOT_FOUND: () => m.refusal_invitation_not_found(),
+  INVITATION_NOT_SENT: () => m.refusal_invitation_not_sent(),
+  LAST_LOCATION: () => m.refusal_last_location(),
+  LAST_OWNER: () => m.refusal_last_owner(),
+  LAST_STORE_LOCATION: ({ stores = [] }) =>
+    m.refusal_last_store_location({ stores: formatList(stores) }),
+  LEGAL_TEXT_LOCALE_UNKNOWN: () => m.refusal_language_gone(),
   LEGAL_TEXT_NOT_FOUND: () => m.refusal_legal_text_not_found(),
+  LOCALE_ALREADY_EXISTS: () => m.refusal_language_taken(),
+  LOCALE_DISABLED: () => m.refusal_language_disabled(),
+  LOCALE_INCOMPLETE: ({ missing = {} }) =>
+    m.refusal_language_incomplete({ items: missingItems(missing) }),
+  LOCALE_IN_USE: () => m.refusal_language_ordered(),
+  LOCALE_IS_DEFAULT: () => m.refusal_language_default(),
+  LOCALE_LIVE: () => m.refusal_language_live(),
+  LOCALE_NOT_FOUND: () => m.refusal_language_gone(),
+  LOCALE_SERVED: () => m.refusal_language_served(),
+  LOCATION_HOLDS_STOCK: () => m.refusal_location_holds_stock(),
+  LOCATION_IN_USE: () => m.refusal_location_in_use(),
+  LOCATION_LIMIT: () => m.refusal_location_limit(),
+  LOCATION_NAME_TAKEN: () => m.refusal_location_name_taken(),
   LOCATION_NOT_FOUND: () => m.refusal_location_not_found(),
+  MEMBER_NOT_FOUND: () => m.refusal_member_not_found(),
   MOVE_VAT_NOT_COMPUTED: () => m.refusal_move_vat_not_computed(),
   NO_PAYMENT_TO_REFUND: () => m.refusal_no_payment_to_refund(),
   ORDER_ALREADY_PAID: () => m.refusal_order_already_paid(),
@@ -63,10 +131,14 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   ORDER_NOT_FOUND: () => m.refusal_order_not_found(),
   ORDER_NOT_PAID: () => m.refusal_order_not_paid(),
   ORDER_REQUIRES_REFUND: () => m.refusal_order_requires_refund(),
+  ORGANIZATION_OWNER_REQUIRED: () => m.refusal_organization_owner(),
   PACK_NOT_ASSEMBLABLE: () => m.refusal_pack_not_assemblable(),
   PACK_READY_LEFT: () => m.refusal_pack_ready_left(),
   PACK_VARIANT_NOT_FOUND: () => m.refusal_pack_variant_not_found(),
   PAYMENT_ACCOUNT_DISCONNECTED: () => m.refusal_payment_account_disconnected(),
+  PAYMENT_ACCOUNT_OWNER_REQUIRED: () => m.refusal_payment_owner(),
+  PHOTO_NOT_FOUND: () => m.refusal_photo_gone(),
+  PICKUP_NEEDS_PLACE: () => m.refusal_pickup_place(),
   PRODUCT_CATEGORY_NOT_FOUND: () => m.refusal_product_category_not_found(),
   PRODUCT_COLLECTION_NOT_FOUND: () => m.refusal_product_collection_not_found(),
   PRODUCT_IMAGE_IN_USE: () => m.refusal_image_in_use(),
@@ -88,8 +160,17 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   REFUND_FAILED: () => m.refusal_refund_failed(),
   REFUND_PENDING: () => m.refusal_refund_pending(),
   SAME_LOCATION: () => m.refusal_same_location(),
+  SELLER_OWNER_REQUIRED: () => m.refusal_seller_owner(),
+  SELLER_REQUIRED: () => m.refusal_plan_seller(),
   SESSION_NOT_FOUND: () => m.refusal_session_not_found(),
   SHARED_PRICE_CONFLICT: () => m.refusal_price_shared(),
+  SHIPPING_CURRENCY_MISMATCH: () => m.refusal_shipping_changed(),
+  SHIPPING_RATE_EXISTS: () => m.refusal_shipping_changed(),
+  SHIPPING_RATE_NOT_FOUND: () => m.refusal_shipping_changed(),
+  SITE_NOT_ALLOWED: () => m.refusal_site_not_allowed(),
+  SITE_NOT_FOUND: () => m.refusal_site_not_found(),
+  SITE_NOT_PROVEN: () => m.refusal_site_not_proven(),
+  SITE_TAKEN: () => m.refusal_site_taken(),
   STOCK_IN_BUNDLE: () => m.refusal_stock_in_bundle(),
   STOCK_IN_USE: () => m.refusal_stock_in_use(),
   STOCK_LIMIT_EXCEEDED: () => m.refusal_stock_limit(),
@@ -97,9 +178,28 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   STOCK_NOT_FOUND: () => m.refusal_stock_gone(),
   STOCK_OWNED_BY_PRODUCT: () => m.refusal_stock_owned(),
   STOCK_RESERVED: () => m.refusal_stock_reserved(),
+  STORE_CURRENCY_MISMATCH: () => m.refusal_store_currency(),
   STORE_HANDLE_RESERVED: () => m.refusal_store_handle_reserved(),
   STORE_HANDLE_TAKEN: () => m.refusal_store_handle_taken(),
+  STORE_LIMIT: () => m.refusal_store_limit(),
+  STORE_LOCALE_IS_DEFAULT: () => m.refusal_store_locale_default(),
+  STORE_LOCALE_OFFLINE: () => m.refusal_store_locale_offline(),
+  STORE_NOT_FOUND: () => m.refusal_store_not_found(),
+  STORE_OWNER_REQUIRED: () => m.refusal_store_owner(),
+  STORE_PRICES_SELL_PUBLISHED: ({ count = 0 }) =>
+    m.refusal_store_last_prices(plural(count)),
+  STORE_SITE_LIMIT: () => m.refusal_site_limit(),
+  STRIPE_ACCOUNT_UNAVAILABLE: () => m.refusal_stripe_unavailable(),
+  SUBSCRIPTION_OWNER_REQUIRED: () => m.refusal_plan_owner(),
+  TRANSLATION_ALREADY_EXISTS: () => m.refusal_translations_changed(),
+  TRANSLATION_LOCALE_NOT_FOUND: () => m.refusal_language_gone(),
+  TRANSLATION_MISSING: () => m.refusal_translations_changed(),
+  TRANSLATION_NOT_FOUND: () => m.refusal_translations_changed(),
+  TRANSLATION_REQUIRED: () => m.refusal_translations_changed(),
+  TWO_FACTOR_SETUP_REQUIRED: () => m.refusal_two_factor_required(),
   UPLOAD_FAILED: () => m.refusal_upload_failed(),
+  USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: () =>
+    m.refusal_already_member(),
   VARIANT_ATTRIBUTES_MISMATCH: () => m.refusal_variants_mismatch(),
   VARIANT_ATTRIBUTE_VALUE_NOT_FOUND: () =>
     m.refusal_attribute_value_not_found(),
@@ -112,4 +212,15 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   VARIANT_SKU_ALREADY_EXISTS: () => m.refusal_sku_taken(),
   VERSION_CONFLICT: () => m.refusal_version_conflict(),
   WITHDRAWAL_NOT_FOUND: () => m.refusal_withdrawal_not_found(),
+  YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION: () => m.refusal_team_owner(),
+  YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: () => m.refusal_team_owner(),
+  YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION: () =>
+    m.refusal_team_owner(),
+  YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE: () =>
+    m.refusal_team_owner(),
+  YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER: () => m.refusal_team_owner(),
+  YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER: () =>
+    m.refusal_last_owner(),
+  YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER: () =>
+    m.refusal_last_owner(),
 };
