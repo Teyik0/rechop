@@ -115,8 +115,8 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
           </Button>
         ) : null}
         <ConfirmDelete
+          action="Delete Domain"
           description={`${site.host} will no longer count as one of ${store.name}'s websites. You can add it again and verify it.`}
-          kind="Domain"
           name={site.host}
           onConfirm={remove}
           size="sm"

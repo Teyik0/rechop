@@ -1250,8 +1250,8 @@ function DeleteCard({ discount }: { discount: Discount }) {
       </CardHeader>
       <CardContent>
         <ConfirmDelete
+          action="Delete Discount"
           description="Its codes go with it. Refused once an order used it. This cannot be undone."
-          kind="Discount"
           name={inDefault(discount.name)}
           onConfirm={async () => {
             const { error } = await api.discounts({ id: discount.id }).delete();
@@ -2132,8 +2132,11 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         {(isDefault) =>
           saved && isDefault ? null : (
             <UnsavedBar
-              creating={!saved}
-              noun="Discount"
+              creating={
+                saved
+                  ? undefined
+                  : { action: "Create Discount", title: "New discount" }
+              }
               onDiscard={isDefault ? undefined : () => form.reset()}
             />
           )

@@ -6,6 +6,7 @@ import { t } from "elysia";
 import { AuthHeading } from "../../../../components/auth-heading";
 import { api, authClient } from "../../../../lib/api";
 import { INVITATION_PATH, signInFailure } from "../../../../lib/sign-in";
+import { m } from "../../../../paraglide/messages";
 import { JoinWithAccount, SwitchAccount } from "./components/join-signed-in";
 import { JoinSignedOut } from "./components/join-signed-out";
 
@@ -36,7 +37,7 @@ export const route = defineRoute("/(login)/invitation/$id/")
   })
   .head(() => ({
     meta: [
-      { title: "Join a Team — Rechop" },
+      { title: `${m.auth_invitation_title()} — Rechop` },
       { name: "referrer", content: "no-referrer" },
     ],
   }))
@@ -45,21 +46,22 @@ export const route = defineRoute("/(login)/invitation/$id/")
       if (!(invitation && proof)) {
         return (
           <>
-            <AuthHeading title="This invitation no longer works">
-              It was already used, cancelled or replaced by a newer one. Ask the
-              person who invited you to send it again.
+            <AuthHeading title={m.auth_invitation_gone()}>
+              {m.auth_invitation_gone_detail()}
             </AuthHeading>
-            {toSignIn}
+            <ToSignIn />
           </>
         );
       }
       if (new Date(invitation.expiresAt) <= new Date()) {
         return (
           <>
-            <AuthHeading title="This invitation has expired">
-              Ask {invitation.inviter} to send a new one.
+            <AuthHeading title={m.auth_invitation_expired()}>
+              {m.auth_invitation_expired_detail({
+                inviter: invitation.inviter,
+              })}
             </AuthHeading>
-            {toSignIn}
+            <ToSignIn />
           </>
         );
       }
@@ -70,9 +72,14 @@ export const route = defineRoute("/(login)/invitation/$id/")
       }
       return (
         <>
-          <AuthHeading title={`Join ${invitation.organization}`}>
-            {invitation.inviter} invited you as{" "}
-            {invitation.role === "owner" ? "an owner" : "a member"}.
+          <AuthHeading
+            title={m.auth_invitation_heading({
+              organization: invitation.organization,
+            })}
+          >
+            {(invitation.role === "owner"
+              ? m.auth_invitation_owner
+              : m.auth_invitation_member)({ inviter: invitation.inviter })}
           </AuthHeading>
           {error && !signedInAs ? (
             <FieldError>{signInFailure(error)}</FieldError>
@@ -91,11 +98,11 @@ export const route = defineRoute("/(login)/invitation/$id/")
     },
   );
 
-const toSignIn = (
+const ToSignIn = () => (
   <Link
     className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
     to="/signin"
   >
-    Go to Sign In
+    {m.auth_invitation_sign_in()}
   </Link>
 );

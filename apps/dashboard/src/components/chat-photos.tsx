@@ -10,13 +10,14 @@ import { useRef, useState } from "react";
 
 import type { ChatPhoto } from "../lib/chat-photos";
 import { attachable } from "../lib/chat-photos";
+import { m } from "../paraglide/messages";
 
 const ACCEPT = PHOTO_TYPES.join(",");
 
 const refusal = (sent: number) =>
   sent >= MAX_CHAT_PHOTOS || MAX_CHAT_PHOTOS - sent < MAX_MESSAGE_PHOTOS
-    ? `A conversation holds up to ${MAX_CHAT_PHOTOS} photos. Start a new one to add others.`
-    : `A message takes up to ${MAX_MESSAGE_PHOTOS} photos.`;
+    ? m.chat_photos_conversation_full({ max: MAX_CHAT_PHOTOS })
+    : m.chat_photos_message_full({ max: MAX_MESSAGE_PHOTOS });
 
 export function usePhotos(sent: number) {
   const [photos, setPhotos] = useState<ChatPhoto[]>([]);
@@ -33,7 +34,7 @@ export function usePhotos(sent: number) {
       return;
     }
     if (images.length < files.length) {
-      setProblem("The assistant reads photos only.");
+      setProblem(m.chat_photos_only());
       return;
     }
     if (photos.length + images.length > room) {
@@ -52,7 +53,9 @@ export function usePhotos(sent: number) {
     ]);
     if (unread.length > 0) {
       setProblem(
-        `${unread.map(({ name }) => name).join(", ")} could not be read. Use a JPEG, PNG or WebP photo.`,
+        m.chat_photos_unread({
+          names: unread.map(({ name }) => name).join(", "),
+        }),
       );
     }
     setReading(false);
@@ -108,11 +111,11 @@ export function PhotoStrip({
   return photos.length > 0 ? (
     <ul className="flex flex-wrap gap-2">
       {photos.map(({ key, src }, index) => {
-        const label = `Photo ${from + index + 1}`;
+        const number = from + index + 1;
         return (
           <li className="relative" key={key}>
             <img
-              alt={label}
+              alt={m.chat_photo({ number })}
               className="bg-muted size-16 rounded-lg border object-cover"
               height={64}
               src={src}
@@ -122,11 +125,11 @@ export function PhotoStrip({
               aria-hidden="true"
               className="bg-background/85 absolute bottom-1 left-1 rounded px-1 text-[0.625rem] leading-4 font-medium"
             >
-              {from + index + 1}
+              {number}
             </span>
             {onRemove ? (
               <Button
-                aria-label={`Remove ${label.toLowerCase()}`}
+                aria-label={m.chat_photo_remove({ number })}
                 className="absolute -top-1.5 -right-1.5 size-6 rounded-full"
                 onClick={() => onRemove(key)}
                 size="icon-xs"
@@ -155,7 +158,7 @@ export function AttachButton({
     <>
       <input
         accept={ACCEPT}
-        aria-label="Photos"
+        aria-label={m.chat_photos()}
         className="hidden"
         multiple
         onChange={(event) => {
@@ -166,11 +169,11 @@ export function AttachButton({
         type="file"
       />
       <InputGroupButton
-        aria-label="Attach photos"
+        aria-label={m.chat_photos_attach()}
         disabled={disabled}
         onClick={() => input.current?.click()}
         size="icon-xs"
-        title="Attach photos"
+        title={m.chat_photos_attach()}
       >
         <ImagePlusIcon />
       </InputGroupButton>

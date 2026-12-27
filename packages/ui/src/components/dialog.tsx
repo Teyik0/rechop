@@ -1,5 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Button } from "@rechop/ui/components/button";
+import { useLabels } from "@rechop/ui/lib/labels";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import * as React from "react";
@@ -44,6 +45,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
 }) {
+  const labels = useLabels();
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -68,7 +70,7 @@ function DialogContent({
             }
           >
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{labels.close}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -94,6 +96,7 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean;
 }) {
+  const labels = useLabels();
   return (
     <div
       className={cn(
@@ -106,7 +109,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
+          {labels.close}
         </DialogPrimitive.Close>
       )}
     </div>
@@ -116,7 +119,7 @@ function DialogFooter({
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-base leading-none font-medium", className)}
+      className={cn("text-base leading-snug font-medium", className)}
       data-slot="dialog-title"
       {...props}
     />

@@ -752,8 +752,9 @@ export function PackEditor({
         {(isDefault) =>
           saved && isDefault ? null : (
             <UnsavedBar
-              creating={!saved}
-              noun="Pack"
+              creating={
+                saved ? undefined : { action: "Create Pack", title: "New pack" }
+              }
               onDiscard={isDefault ? undefined : () => form.reset()}
             />
           )

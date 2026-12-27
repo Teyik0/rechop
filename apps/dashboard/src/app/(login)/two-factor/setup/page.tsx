@@ -7,6 +7,7 @@ import { Toaster } from "../../../../components/toaster";
 import { agentRequestIn } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
 import { isPlatformAdmin } from "../../../../lib/platform";
+import { m } from "../../../../paraglide/messages";
 
 export const route = defineRoute("/(login)/two-factor/setup/")
   .config({ mode: "ssr" })
@@ -38,18 +39,16 @@ export const route = defineRoute("/(login)/two-factor/setup/")
     };
   })
   .head(() => ({
-    meta: [{ title: "Set Up Two-Factor Authentication — Rechop" }],
+    meta: [{ title: `${m.auth_setup_title()} — Rechop` }],
   }))
   .page(({ agent, enabled, hasPassword }) => {
     if (enabled) {
-      return <ContinueToAgent waiting="Two-factor is on" />;
+      return <ContinueToAgent waiting={m.auth_setup_done()} />;
     }
     return (
       <>
-        <AuthHeading title="Protect your account">
-          {agent
-            ? "Your assistant connects once two-factor authentication is on."
-            : "The platform opens once two-factor authentication is on."}
+        <AuthHeading title={m.auth_setup_heading()}>
+          {agent ? m.auth_setup_agent() : m.auth_setup_platform()}
         </AuthHeading>
         <TwoFactorCard enabled={false} hasPassword={hasPassword} />
         <Toaster />

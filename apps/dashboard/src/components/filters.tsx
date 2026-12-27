@@ -32,6 +32,7 @@ import {
 
 import type { Counted } from "../lib/format";
 import { formatCount } from "../lib/format";
+import { m } from "../paraglide/messages";
 
 export type QueryState<Query extends object> = readonly [
   Query,
@@ -154,7 +155,9 @@ export function MenuCount({ value }: { value: Counted | undefined }) {
 export function FilterGroup({ children }: { children: ReactNode }) {
   return (
     <DropdownMenuGroup>
-      <DropdownMenuLabel className={MENU_LABEL}>Filter</DropdownMenuLabel>
+      <DropdownMenuLabel className={MENU_LABEL}>
+        {m.common_filter()}
+      </DropdownMenuLabel>
       {children}
     </DropdownMenuGroup>
   );
@@ -180,7 +183,9 @@ export function SortMenu<Key extends string>({
       </DropdownMenuTrigger>
       <DropdownMenuContent className={MENU_CONTENT}>
         <DropdownMenuGroup>
-          <DropdownMenuLabel className={MENU_LABEL}>Sort</DropdownMenuLabel>
+          <DropdownMenuLabel className={MENU_LABEL}>
+            {m.common_sort()}
+          </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             onValueChange={(value) =>
               onChange({ sortBy: keys.find((key) => key === value) })
@@ -207,10 +212,10 @@ export function SortMenu<Key extends string>({
             value={sortDir}
           >
             <DropdownMenuRadioItem className={MENU_ITEM} value="asc">
-              Ascending
+              {m.common_ascending()}
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem className={MENU_ITEM} value="desc">
-              Descending
+              {m.common_descending()}
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
@@ -258,14 +263,18 @@ export function ColumnHeader<Key extends string>({
         {title}
         {filtered ? (
           <span
-            aria-label="Filtered"
+            aria-label={m.common_filtered()}
             className="bg-primary size-1.5 rounded-full"
             role="img"
           />
         ) : null}
         {sorted ? (
           <SortIcon
-            aria-label={`Sorted ${sortDir === "asc" ? "ascending" : "descending"}`}
+            aria-label={
+              sortDir === "asc"
+                ? m.common_sorted_ascending()
+                : m.common_sorted_descending()
+            }
           />
         ) : (
           <ChevronDownIcon className="opacity-0 transition-opacity group-hover:opacity-50 group-focus-visible:opacity-50 group-data-popup-open:opacity-50" />
@@ -274,7 +283,9 @@ export function ColumnHeader<Key extends string>({
       <DropdownMenuContent align={align} className={MENU_CONTENT}>
         {sorts.length > 0 ? (
           <DropdownMenuGroup>
-            <DropdownMenuLabel className={MENU_LABEL}>Sort</DropdownMenuLabel>
+            <DropdownMenuLabel className={MENU_LABEL}>
+              {m.common_sort()}
+            </DropdownMenuLabel>
             <DropdownMenuRadioGroup
               onValueChange={(value) => {
                 const pick = sorts.find(
@@ -358,7 +369,7 @@ export function ActiveFilters({
             >
               {text}
               <Button
-                aria-label={`Remove ${text}`}
+                aria-label={m.common_filter_remove({ filter: text })}
                 className="size-5 rounded-full"
                 onClick={onRemove}
                 size="icon-xs"
@@ -374,7 +385,7 @@ export function ActiveFilters({
             size="xs"
             variant="link"
           >
-            Clear All
+            {m.common_filters_clear()}
           </Button>
         </>
       ) : null}

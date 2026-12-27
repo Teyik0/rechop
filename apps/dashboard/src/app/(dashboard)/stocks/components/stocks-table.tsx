@@ -362,9 +362,9 @@ function StockForm({
       <DialogFooter>
         {stock && !stock.productId ? (
           <ConfirmDelete
+            action="Delete Stock"
             className="sm:mr-auto"
             description="It is refused while a variant draws from it or a pending order reserves it. This cannot be undone."
-            kind="Stock"
             name={stock.name}
             onConfirm={async () => {
               const { error } = await api

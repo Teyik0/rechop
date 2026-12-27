@@ -9,6 +9,7 @@ import type { RefObject } from "react";
 
 import type { ChatPhoto } from "../lib/chat-photos";
 import { useChatStored } from "../lib/chat-storage";
+import { m } from "../paraglide/messages";
 import { AttachButton, PhotoStrip } from "./chat-photos";
 
 export function Composer({
@@ -61,7 +62,7 @@ export function Composer({
           </InputGroupAddon>
         ) : null}
         <InputGroupTextarea
-          aria-label="Message"
+          aria-label={m.chat_message()}
           className="max-h-40"
           name="message"
           onChange={(event) => onDraft(event.target.value)}
@@ -85,20 +86,18 @@ export function Composer({
               attach([...files]);
             }
           }}
-          placeholder="Ask the assistant…"
+          placeholder={m.chat_placeholder()}
           ref={field}
           value={draft}
         />
         <InputGroupAddon align="block-end">
           <AttachButton disabled={reading} onAttach={attach} />
           <span className="text-muted-foreground text-xs">
-            {stored
-              ? "Stored on this device only"
-              : "Not saved: this device refuses it"}
+            {stored ? m.chat_stored() : m.chat_not_stored()}
           </span>
           {loading ? (
             <InputGroupButton
-              aria-label="Stop"
+              aria-label={m.chat_stop()}
               className="ml-auto"
               onClick={onStop}
               size="icon-xs"
@@ -108,7 +107,7 @@ export function Composer({
             </InputGroupButton>
           ) : (
             <InputGroupButton
-              aria-label="Send"
+              aria-label={m.chat_send()}
               className="ml-auto"
               disabled={reading}
               size="icon-xs"

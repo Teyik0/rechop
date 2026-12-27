@@ -1,3 +1,4 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { FieldError, FieldSeparator } from "@rechop/ui/components/field";
 import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
 import { SignUpForm } from "@rechop/ui/components/sign-up-form";
@@ -8,7 +9,10 @@ import { t } from "elysia";
 import { AuthHeading } from "../../../components/auth-heading";
 import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
+import { pageUrl } from "../../../lib/links";
 import { signInFailure } from "../../../lib/sign-in";
+import { m } from "../../../paraglide/messages";
+import { getLocale } from "../../../paraglide/runtime";
 import { WELCOME_PATH } from "./constants";
 
 export const route = defineRoute("/(login)/signup/")
@@ -17,11 +21,11 @@ export const route = defineRoute("/(login)/signup/")
     query: t.Object({ error: t.Optional(t.String()) }),
   })
   .requestLoader(({ query }) => ({ failure: query.error }))
-  .head(() => ({ meta: [{ title: "Open Your Store — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.auth_signup_title()} — Rechop` }] }))
   .page(({ failure }) => (
     <>
-      <AuthHeading title="Open your store">
-        Create your account, then name your store.
+      <AuthHeading title={m.auth_signup_heading()}>
+        {m.auth_signup_intro()}
       </AuthHeading>
       <Await fallback={null} resolve={failure}>
         {(code) =>
@@ -44,15 +48,14 @@ function SignUp() {
           const page = agentRequest();
           const { error } = await authClient.signIn.social({
             provider: "google",
-            callbackURL: `${window.location.origin}${WELCOME_PATH}${page}`,
-            errorCallbackURL: `${window.location.origin}/signup${page}`,
+            callbackURL: pageUrl(`${WELCOME_PATH}${page}`),
+            errorCallbackURL: pageUrl(`/signup${page}`),
           });
-          return error
-            ? error.message || "Google sign-in failed. Try again."
-            : undefined;
+          return error ? error.message || m.auth_google_failed() : undefined;
         }}
+        locale={getLocale()}
       />
-      <FieldSeparator>Or</FieldSeparator>
+      <FieldSeparator>{m.auth_or()}</FieldSeparator>
       <SignUpForm
         action={async ({ email, name, password }) => {
           const page = agentRequest();
@@ -60,10 +63,10 @@ function SignUp() {
             email,
             name,
             password,
-            callbackURL: `${window.location.origin}${WELCOME_PATH}${page}`,
+            callbackURL: pageUrl(`${WELCOME_PATH}${page}`),
           });
           if (error) {
-            return error.message ?? "Couldn’t create the account. Try again.";
+            return error.message ?? m.auth_signup_failed();
           }
           await navigate(
             `/signup/verification?${new URLSearchParams([
@@ -72,16 +75,23 @@ function SignUp() {
             ])}`,
           );
         }}
-        submitLabel="Create Account"
+        locale={getLocale()}
+        submitLabel={m.auth_signup_submit()}
       />
       <p className="text-muted-foreground text-sm">
-        Already have an account?{" "}
-        <Link
-          className="hover:text-foreground underline underline-offset-4"
-          to={agentLink("/signin")}
-        >
-          Sign in
-        </Link>
+        <ParaglideMessage
+          markup={{
+            link: ({ children }) => (
+              <Link
+                className="hover:text-foreground underline underline-offset-4"
+                to={agentLink("/signin")}
+              >
+                {children}
+              </Link>
+            ),
+          }}
+          message={m.auth_signup_have_account}
+        />
       </p>
     </>
   );

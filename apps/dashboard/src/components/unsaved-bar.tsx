@@ -1,19 +1,19 @@
 import { Button } from "@rechop/ui/components/button";
 import { SubmitButton } from "@rechop/ui/components/form";
 
+import { m } from "../paraglide/messages";
+
 export const ON_DARK =
   "text-background hover:bg-background/15 hover:text-background dark:hover:bg-background/15 aria-expanded:bg-background/15 aria-expanded:text-background";
 
 export function UnsavedBar({
   creating,
-  noun,
   onDiscard,
 }: {
-  creating: boolean;
-  noun: string;
+  creating?: { action: string; title: string };
   onDiscard?: () => void;
 }) {
-  const text = creating ? `New ${noun.toLowerCase()}` : "Unsaved changes";
+  const text = creating?.title ?? m.common_unsaved();
   return (
     <div
       aria-label={text}
@@ -29,14 +29,14 @@ export function UnsavedBar({
           type="button"
           variant="ghost"
         >
-          Discard
+          {m.common_discard()}
         </Button>
       ) : null}
       <SubmitButton
         className="bg-background text-foreground hover:bg-background/90"
         size="sm"
       >
-        {creating ? `Create ${noun}` : "Save"}
+        {creating?.action ?? m.common_save()}
       </SubmitButton>
     </div>
   );

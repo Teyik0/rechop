@@ -21,7 +21,7 @@ import { useFacets } from "./components/use-facets";
 
 export const route = defineRoute("/(dashboard)/products/")
   .config({ mode: "ssr", query: productsQuery })
-  .loader(({ headers: { cookie }, locale: defaultLocale, query }) => {
+  .loader(({ headers: { cookie }, catalogLocale, query }) => {
     const {
       name,
       categories: picked,
@@ -32,7 +32,7 @@ export const route = defineRoute("/(dashboard)/products/")
     } = listQuery(query);
     const list = (async () => {
       const [locale, stores] = await Promise.all([
-        defaultLocale,
+        catalogLocale,
         api.stores.get.live({ headers: { cookie } }),
       ]);
       if (stores.error) {

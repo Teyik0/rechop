@@ -29,7 +29,7 @@ import { api } from "../../../../lib/api";
 import { formatRate, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
 import { STATUSES } from "./products-query";
-import { askRates, RATE_ITEMS } from "./vat-rates";
+import { askRates, rateItems } from "./vat-rates";
 
 type Change = { label: string } & (
   | { status: NonNullable<ProductsQuery["status"]> }
@@ -197,7 +197,7 @@ export function BulkActions({
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-max max-w-80">
           <DropdownMenuGroup>
-            {RATE_ITEMS.map(({ label: text, rate: taxRate }) => (
+            {rateItems().map(({ label: text, rate: taxRate }) => (
               <DropdownMenuItem
                 key={taxRate}
                 onClick={() =>

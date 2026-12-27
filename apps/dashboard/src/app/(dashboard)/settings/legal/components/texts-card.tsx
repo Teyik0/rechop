@@ -5,8 +5,8 @@ import { ChevronRightIcon } from "lucide-react";
 
 import { ROW_LINK } from "../../../../../components/row-link";
 import { SettingsCard } from "../../../../../components/settings-card";
-import { formatDate } from "../../../../../lib/format";
-import { languageName, useLocales } from "../../../../../lib/locales";
+import { formatDate, languageName } from "../../../../../lib/format";
+import { useLocales } from "../../../../../lib/locales";
 import { LEGAL_TEXTS } from "../constants";
 
 export function TextsCard({
@@ -49,8 +49,8 @@ export function TextsCard({
               <div className="grid min-w-0 flex-1 gap-0.5">
                 <Link
                   className={`font-medium ${ROW_LINK}`}
-                  params={{ kind: path, locale: code }}
-                  to="/settings/legal/:kind/:locale"
+                  params={{ kind: path, language: code }}
+                  to="/settings/legal/:kind/:language"
                 >
                   {title}
                   <span className="text-muted-foreground font-normal">

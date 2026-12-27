@@ -197,7 +197,11 @@ const limitChat = async (
           ? `The assistant has carried out ${team.max} approvals and filled forms for your team today, its limit.`
           : `Your team has sent its ${team.max} assistant messages for today.`
       }${MORE_MESSAGES[plan]}`,
-      team.resetAt,
+      {
+        reached: resumes ? "APPROVALS" : "MESSAGES",
+        plan,
+        resetAt: team.resetAt,
+      },
     );
   }
   if (!resumes) {
@@ -208,7 +212,7 @@ const limitChat = async (
     everyone &&
     new ChatLimitReached(
       "The assistant has reached its daily limit for all merchants.",
-      everyone.resetAt,
+      { reached: "PLATFORM", plan, resetAt: everyone.resetAt },
     )
   );
 };

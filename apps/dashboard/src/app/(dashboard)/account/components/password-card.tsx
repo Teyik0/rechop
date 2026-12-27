@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
+import { pageUrl } from "../../../../lib/links";
+import { m } from "../../../../paraglide/messages";
 
 export function PasswordCard({
   email,
@@ -24,35 +26,35 @@ export function PasswordCard({
     startTransition(async () => {
       const { error } = await authClient.requestPasswordReset({
         email,
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: pageUrl("/reset-password"),
       });
       if (error) {
-        toast.error(error.message ?? "Couldn’t send the link.");
+        toast.error(error.message ?? m.account_link_failed());
         return;
       }
-      toast.success(`We emailed ${email} a link.`);
+      toast.success(m.account_link_sent({ email }));
     });
 
   if (!hasPassword) {
     return (
       <SettingsCard
-        description="You sign in without a password. We can email you a link to set one."
+        description={m.account_password_none_hint()}
         footer={
           <>
-            <span>Leaked passwords are refused.</span>
+            <span>{m.account_password_leaked()}</span>
             <Button disabled={pending} onClick={sendLink} size="sm">
-              Email Me a Link
+              {m.account_password_email_link()}
             </Button>
           </>
         }
-        title="Password"
+        title={m.account_password()}
       />
     );
   }
 
   return (
     <SettingsCard
-      description="At least 8 characters. Leaked passwords are refused."
+      description={m.account_password_hint()}
       footer={
         <>
           <Button
@@ -61,7 +63,7 @@ export function PasswordCard({
             onClick={sendLink}
             variant="link"
           >
-            Forgot it? Email me a reset link
+            {m.account_password_forgot()}
           </Button>
           <Button
             disabled={pending || !currentPassword || newPassword.length < 8}
@@ -73,27 +75,27 @@ export function PasswordCard({
                   revokeOtherSessions,
                 });
                 if (error) {
-                  toast.error(
-                    error.message ?? "Couldn’t change your password.",
-                  );
+                  toast.error(error.message ?? m.account_password_failed());
                   return;
                 }
-                toast.success("Password updated.");
+                toast.success(m.account_password_updated());
                 setCurrentPassword("");
                 setNewPassword("");
               })
             }
             size="sm"
           >
-            Update
+            {m.account_password_update()}
           </Button>
         </>
       }
-      title="Password"
+      title={m.account_password()}
     >
       <div className="grid gap-3 px-4 pb-4">
         <div className="grid gap-2">
-          <Label htmlFor="current-password">Current password</Label>
+          <Label htmlFor="current-password">
+            {m.account_password_current()}
+          </Label>
           <Input
             autoComplete="current-password"
             id="current-password"
@@ -103,7 +105,7 @@ export function PasswordCard({
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="new-password">New password</Label>
+          <Label htmlFor="new-password">{m.account_password_new()}</Label>
           <Input
             autoComplete="new-password"
             id="new-password"
@@ -118,7 +120,7 @@ export function PasswordCard({
             checked={revokeOtherSessions}
             onCheckedChange={setRevokeOtherSessions}
           />
-          Sign out of my other sessions
+          {m.account_password_sign_out()}
         </Label>
       </div>
     </SettingsCard>

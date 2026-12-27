@@ -12,6 +12,7 @@ import { useQuery } from "@teyik0/furin/client";
 import { MapPinIcon } from "lucide-react";
 
 import { api } from "../lib/api";
+import { m } from "../paraglide/messages";
 import { FilterGroup } from "./filters";
 
 export function LocationFilter({
@@ -26,13 +27,13 @@ export function LocationFilter({
     return null;
   }
   const picked = locations.find(({ id }) => id === value);
-  const text = value ? "Deleted Location" : "All Locations";
+  const text = value ? m.common_location_deleted() : m.common_locations_all();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <Button
-            aria-label={`Location: ${picked?.name ?? text}`}
+            aria-label={m.common_location({ name: picked?.name ?? text })}
             className="max-w-56"
             variant="outline"
           />
@@ -50,7 +51,7 @@ export function LocationFilter({
             value={value ?? "all"}
           >
             <DropdownMenuRadioItem className={MENU_ITEM} value="all">
-              All Locations
+              {m.common_locations_all()}
             </DropdownMenuRadioItem>
             {locations.map(({ id, name }) => (
               <DropdownMenuRadioItem className={MENU_ITEM} key={id} value={id}>

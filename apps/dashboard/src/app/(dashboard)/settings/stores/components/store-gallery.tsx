@@ -33,8 +33,8 @@ import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
-import { formatCount } from "../../../../../lib/format";
-import { languageName, useLocales } from "../../../../../lib/locales";
+import { formatCount, languageName } from "../../../../../lib/format";
+import { useLocales } from "../../../../../lib/locales";
 import { DraftImage } from "../../../products/components/product-images";
 import type { PhotoDraft } from "./gallery-draft";
 import { hasCaption, withCaption } from "./gallery-draft";

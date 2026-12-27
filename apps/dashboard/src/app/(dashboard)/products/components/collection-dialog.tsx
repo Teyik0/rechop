@@ -195,9 +195,9 @@ function CollectionForm({
       <DialogFooter>
         {collection && onDeleted ? (
           <ConfirmDelete
+            action="Delete Collection"
             className="sm:mr-auto"
             description="Its products stay in the store; only the list is deleted. This cannot be undone."
-            kind="Collection"
             name={inDefault(collection.name)}
             onConfirm={async () => {
               const { error } = await api

@@ -195,6 +195,7 @@ jobs:
         env:
           DATABASE_URL: ${{ env.PR_APP_DATABASE_URL }}
           DASHBOARD_URL: https://dashboard-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
+          FRENCH_UI: "1"
           # Auth is served through the dashboard's /api, without Google, which only knows the production URL.
           BETTER_AUTH_URL: https://dashboard-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
@@ -215,7 +216,7 @@ jobs:
       - name: Check the preview from the Internet
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
-            "https://dashboard-$STAGE.$DOMAIN/signin" "https://spice-world-$STAGE.$DOMAIN/fr" "https://landing-$STAGE.$DOMAIN/fr" \
+            "https://dashboard-$STAGE.$DOMAIN/en/signin" "https://spice-world-$STAGE.$DOMAIN/fr" "https://landing-$STAGE.$DOMAIN/fr" \
             "https://api-$STAGE.$DOMAIN/health"
 
       - name: Comment preview URLs

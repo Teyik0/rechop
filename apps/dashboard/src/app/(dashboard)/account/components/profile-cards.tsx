@@ -1,3 +1,4 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
 import { Input } from "@rechop/ui/components/input";
@@ -10,6 +11,8 @@ import { toast } from "sonner";
 import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
+import { pageUrl } from "../../../../lib/links";
+import { m } from "../../../../paraglide/messages";
 
 export type Account = NonNullable<
   Awaited<ReturnType<typeof authClient.listAccounts>>["data"]
@@ -23,10 +26,10 @@ export function NameCard({ name }: { name: string }) {
   const [pending, startTransition] = useTransition();
   return (
     <SettingsCard
-      description="Shown in the back office."
+      description={m.account_name_hint()}
       footer={
         <>
-          <span>Changes apply right away.</span>
+          <span>{m.account_name_applies()}</span>
           <Button
             disabled={pending || !value.trim() || value.trim() === name}
             onClick={() =>
@@ -35,24 +38,24 @@ export function NameCard({ name }: { name: string }) {
                   name: value.trim(),
                 });
                 if (error) {
-                  toast.error(error.message ?? "Couldn’t save your name.");
+                  toast.error(error.message ?? m.account_name_failed());
                   return;
                 }
-                toast.success("Name saved.");
+                toast.success(m.account_name_saved());
                 await refresh();
               })
             }
             size="sm"
           >
-            Save
+            {m.common_save()}
           </Button>
         </>
       }
-      title="Name"
+      title={m.account_name()}
     >
       <div className="px-4 pb-4">
         <Input
-          aria-label="Name"
+          aria-label={m.account_name()}
           autoComplete="name"
           onChange={(e) => setValue(e.target.value)}
           value={value}
@@ -78,28 +81,28 @@ export function EmailCard({
         verified ? (
           <Badge className={ON}>
             <BadgeCheckIcon />
-            Verified
+            {m.account_email_verified()}
           </Badge>
         ) : (
           <Badge className="bg-warning/10 text-warning dark:bg-warning/20 rounded-md">
-            Unverified
+            {m.account_email_unverified()}
           </Badge>
         )
       }
       description={<span className="break-all">{email}</span>}
       footer={
         <>
-          <span>Confirm from your current inbox.</span>
+          <span>{m.account_email_confirm()}</span>
           <Button
             disabled={pending || !newEmail}
             onClick={() =>
               startTransition(async () => {
                 const { error } = await authClient.changeEmail({
                   newEmail,
-                  callbackURL: `${window.location.origin}/account`,
+                  callbackURL: pageUrl("/account"),
                 });
                 if (error) {
-                  toast.error(error.message ?? "Couldn’t change your email.");
+                  toast.error(error.message ?? m.account_email_failed());
                   return;
                 }
                 setSentTo(newEmail);
@@ -108,18 +111,18 @@ export function EmailCard({
             }
             size="sm"
           >
-            Change
+            {m.account_email_change()}
           </Button>
         </>
       }
-      title="Email"
+      title={m.account_email()}
     >
       <div className="flex flex-col gap-3 px-4 pb-4">
         <Input
-          aria-label="New email"
+          aria-label={m.account_email_new()}
           autoComplete="email"
           onChange={(e) => setNewEmail(e.target.value)}
-          placeholder="New email address"
+          placeholder={m.account_email_placeholder()}
           spellCheck={false}
           type="email"
           value={newEmail}
@@ -131,8 +134,11 @@ export function EmailCard({
           >
             <MailIcon className="text-warning size-4 shrink-0" />
             <span>
-              Open the link sent to <strong>{email}</strong> to approve the
-              change to <strong>{sentTo}</strong>, then verify the new address.
+              <ParaglideMessage
+                inputs={{ email, next: sentTo }}
+                markup={{ b: ({ children }) => <strong>{children}</strong> }}
+                message={m.account_email_sent}
+              />
             </span>
           </p>
         ) : null}
@@ -184,8 +190,8 @@ export function SignInMethodsCard({
   return (
     <SettingsCard
       className="@3xl/main:col-span-2"
-      description="Ways to sign in to this account."
-      title="Sign-in Methods"
+      description={m.account_methods_hint()}
+      title={m.account_methods()}
     >
       <ul className="divide-y border-t">
         <MethodRow
@@ -200,18 +206,18 @@ export function SignInMethodsCard({
                     });
                     if (error) {
                       toast.error(
-                        error.message ?? "Couldn’t disconnect Google.",
+                        error.message ?? m.account_google_disconnect_failed(),
                       );
                       return;
                     }
-                    toast.success("Google disconnected.");
+                    toast.success(m.account_google_disconnected());
                     await refresh();
                   })
                 }
                 size="sm"
                 variant="ghost"
               >
-                Disconnect
+                {m.account_google_disconnect()}
               </Button>
             ) : (
               <Button
@@ -220,17 +226,19 @@ export function SignInMethodsCard({
                   startTransition(async () => {
                     const { error } = await authClient.linkSocial({
                       provider: "google",
-                      callbackURL: `${window.location.origin}/account`,
+                      callbackURL: pageUrl("/account"),
                     });
                     if (error) {
-                      toast.error(error.message ?? "Couldn’t connect Google.");
+                      toast.error(
+                        error.message ?? m.account_google_connect_failed(),
+                      );
                     }
                   })
                 }
                 size="sm"
                 variant="outline"
               >
-                Connect
+                {m.account_google_connect()}
               </Button>
             )
           }
@@ -238,13 +246,15 @@ export function SignInMethodsCard({
           title={
             <>
               Google
-              {google ? <Badge className={ON}>Connected</Badge> : null}
+              {google ? (
+                <Badge className={ON}>{m.account_google_connected()}</Badge>
+              ) : null}
             </>
           }
         >
           {google
-            ? `Connected ${formatDate(google.createdAt)}`
-            : "Sign in with your Google account"}
+            ? m.account_google_since({ date: formatDate(google.createdAt) })
+            : m.account_google_hint()}
         </MethodRow>
         <MethodRow
           action={
@@ -255,48 +265,52 @@ export function SignInMethodsCard({
                   startTransition(async () => {
                     const { error } = await authClient.requestPasswordReset({
                       email,
-                      redirectTo: `${window.location.origin}/reset-password`,
+                      redirectTo: pageUrl("/reset-password"),
                     });
                     if (error) {
-                      toast.error(error.message ?? "Couldn’t send the link.");
+                      toast.error(error.message ?? m.account_link_failed());
                       return;
                     }
-                    toast.success(`We emailed ${email} a link to set one.`);
+                    toast.success(m.account_link_sent_first({ email }));
                   })
                 }
                 size="sm"
                 variant="outline"
               >
-                Set Password
+                {m.account_password_add()}
               </Button>
             )
           }
           icon={<LockIcon className="size-4" />}
           title={
             <>
-              Password
-              {password ? <Badge className={ON}>Set</Badge> : null}
+              {m.account_password()}
+              {password ? (
+                <Badge className={ON}>{m.account_password_set()}</Badge>
+              ) : null}
             </>
           }
         >
           {password
-            ? `Last changed ${formatDate(password.updatedAt)}`
-            : "No password yet"}
+            ? m.account_password_since({ date: formatDate(password.updatedAt) })
+            : m.account_password_none()}
         </MethodRow>
         <MethodRow
           icon={<MailIcon className="size-4" />}
           title={
             <>
-              Email code or link
+              {m.account_email_method()}
               <Badge className="rounded-md" variant="secondary">
-                {twoFactorEnabled ? "Off" : "Available"}
+                {twoFactorEnabled
+                  ? m.account_email_method_off()
+                  : m.account_email_method_on()}
               </Badge>
             </>
           }
         >
           {twoFactorEnabled
-            ? "Turned off while two-factor is on"
-            : "A one-time code or link sent to your inbox"}
+            ? m.account_email_method_off_hint()
+            : m.account_email_method_hint()}
         </MethodRow>
       </ul>
     </SettingsCard>

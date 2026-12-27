@@ -753,10 +753,14 @@ export const auth = betterAuth({
           [BLOCKED]:
             "Ce compte est bloqué. Contactez Rechop pour le débloquer.",
           INVALID_BACKUP_CODE: "Code de secours invalide.",
+          INVITATION_NOT_FOUND:
+            "Ouvrez le lien reçu dans l’e-mail d’invitation pour rejoindre l’équipe.",
           INVALID_CODE: "Code invalide.",
           INVALID_OTP: "Code invalide.",
           INVALID_TWO_FACTOR_COOKIE:
             "Session de vérification expirée. Reconnectez-vous.",
+          MCP_MEMBER_REQUIRED:
+            "L’accès d’un agent demande un membre de l’organisation avec la double authentification.",
           OTP_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           OTP_HAS_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           PROVIDER_NOT_FOUND:
@@ -766,6 +770,8 @@ export const auth = betterAuth({
           TOO_MANY_ATTEMPTS: "Trop de tentatives. Demandez un nouveau code.",
           TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
             "Trop de tentatives. Demandez un nouveau code.",
+          TWO_FACTOR_REQUIRED:
+            "Ce compte utilise la double authentification. Connectez-vous avec votre mot de passe ou une clé d’accès.",
         },
       },
     }),
