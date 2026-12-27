@@ -1,14 +1,12 @@
-import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
-import type { ReactNode } from "react";
 import { useEffect } from "react";
 
 import { api, rechopOf } from "../../../lib/api";
 import { authClient } from "../../../lib/auth";
 import { formatPickup } from "../../../lib/format";
-import { ghost, solid, textLink } from "../../../lib/styles";
+import { ghost, solid } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
 export const route = defineRoute("/checkout/success/")
@@ -66,7 +64,6 @@ export const route = defineRoute("/checkout/success/")
     ],
   }))
   .page(({ orderId, orderNumber, pickup, signedIn, status, storeId, text }) => {
-    const paid = text === "PAID" || text === "COLLECT";
     useEffect(() => {
       if (orderId && storeId) {
         rechopOf(storeId).cart.close({ orderId, status });
@@ -100,14 +97,6 @@ export const route = defineRoute("/checkout/success/")
             </p>
           ) : null}
           <p className="text-ink/80 max-w-[52ch]">{detail()}</p>
-          {paid && !signedIn ? (
-            <p className="text-ink/80 max-w-[52ch]">
-              <ParaglideMessage
-                markup={{ signUp: SignUp }}
-                message={m.checkout_success_account}
-              />
-            </p>
-          ) : null}
           <div className="flex flex-wrap gap-3 pt-2">
             {signedIn ? (
               <Link className={solid} hash="orders" to="/account">
@@ -132,12 +121,6 @@ const NOT_READ = {
   signedIn: true,
   text: "PENDING" as const,
 };
-
-const SignUp = ({ children }: { children?: ReactNode }) => (
-  <Link className={textLink} to="/sign-up">
-    {children}
-  </Link>
-);
 
 const CLOSED = {
   detail: m.checkout_closed_detail,
