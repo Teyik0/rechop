@@ -64,6 +64,7 @@ export interface Client {
   checkout: (
     body: Body<"checkout">,
     query: Query<"checkout">,
+    token?: string | null,
   ) => Promise<Answer<"checkout">>;
   gallery: (query: Query<"gallery">) => Promise<Answer<"gallery">>;
   legal: (query: Query<"legal">) => Promise<Answer<"legal">>;
@@ -186,10 +187,9 @@ export const createClient = ({
     parseDate: false,
     ...(fetch && { fetcher: fetch }),
   }).stores({ storeId });
-  const signed = () => {
-    const held = token?.();
-    return { headers: held ? { authorization: `Bearer ${held}` } : {} };
-  };
+  const signed = (held = token?.()) => ({
+    headers: held ? { authorization: `Bearer ${held}` } : {},
+  });
   return {
     storeId,
     account: {
@@ -253,9 +253,9 @@ export const createClient = ({
       settle("quote", () =>
         store.cart.quote.post(body, { ...signed(), query }),
       ),
-    checkout: (body, query) =>
+    checkout: (body, query, held) =>
       settle("checkout", () =>
-        store.checkout.post(body, { ...signed(), query }),
+        store.checkout.post(body, { ...signed(held), query }),
       ),
     settle: (body) => settle("settle", () => store.checkout.return.post(body)),
     withdraw: (body, query) =>

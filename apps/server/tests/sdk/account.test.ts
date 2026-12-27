@@ -500,6 +500,47 @@ describe("The SDK's customer account against the API", () => {
   );
 
   test.serial(
+    "opens nothing with a sign-in pending when another tab signed out, whether a read of the account or its own answer notices first, the account shown or not yet",
+    async () => {
+      const noticed = async (by: "answer" | "read" | "unread") => {
+        const here = page();
+        const there = page();
+        const { customer, email } = await signedUp(there);
+        if (by !== "unread") {
+          expect((await here.account.refresh())?.id).toBe(customer.id);
+        }
+        const entering = hold("POST /account/sessions");
+        const entered = here.account.signIn({ email, password: PASSWORD });
+        await entering.answered;
+        await there.account.signOut();
+        if (by === "read") {
+          expect(await here.account.refresh()).toBeNull();
+        }
+        entering.release();
+        expect((await entered).error).toBeNull();
+        expect(here.account.get()).toEqual({ customer: null });
+        expect(browser.localStorage.getItem(SESSION)).toBeNull();
+        return { customer, email, here, there };
+      };
+      await noticed("read");
+      await noticed("unread");
+      const { customer, email, here, there } = await noticed("answer");
+
+      const again = await there.account.signIn({ email, password: PASSWORD });
+      expect(again.error).toBeNull();
+      expect((await here.account.refresh())?.id).toBe(customer.id);
+      await there.account.signOut();
+      const later = await here.account.signIn({ email, password: PASSWORD });
+      expect(later.error).toBeNull();
+      expect(here.account.get().customer?.id).toBe(customer.id);
+      expect(browser.localStorage.getItem(SESSION)).toBe(
+        later.data?.token ?? null,
+      );
+      await here.account.signOut();
+    },
+  );
+
+  test.serial(
     "keeps the name just saved when an earlier read of the account answers after it",
     async () => {
       const { rechop } = await signedUp();

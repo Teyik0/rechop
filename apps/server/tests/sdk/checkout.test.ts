@@ -36,9 +36,21 @@ import { edit, openPickup } from "../utils/parcels";
 
 class MemoryStorage {
   readonly #items = new Map<string, string>();
+  #swap: { key: string; reads: number; value: string } | undefined;
 
   getItem(key: string) {
+    if (this.#swap?.key === key) {
+      this.#swap.reads -= 1;
+      if (this.#swap.reads === 0) {
+        this.#items.set(key, this.#swap.value);
+        this.#swap = undefined;
+      }
+    }
     return this.#items.get(key) ?? null;
+  }
+
+  swapAtRead(reads: number, key: string, value: string) {
+    this.#swap = reads > 0 ? { key, reads, value } : undefined;
   }
 
   setItem(key: string, value: string) {
@@ -749,6 +761,58 @@ describe("The SDK's order flow against the API", () => {
       };
       await crossed(true);
       await crossed(false);
+    },
+  );
+
+  test.serial(
+    "an order leaves with the session it was checked with, at whichever read of the session another tab's sign-in lands",
+    async () => {
+      const session = `rechop:${shop.store.id}:session`;
+      const { rechop: earlier } = await buyAt();
+      const email = customerEmail();
+      await earlier.account.sendCode(email, "password");
+      const { data: camille } = await earlier.account.signUp({
+        email,
+        code: codeSentTo(email).value,
+        password: PASSWORD,
+        name: "Camille Martin",
+      });
+      expectDefined(camille);
+      const lea = await visitorOn(origin, shop.store.id).signUp({
+        name: "Léa Durand",
+      });
+      const landing = async (read: number) => {
+        storage.setItem(session, camille.token);
+        const { buyer, checkout, left, rechop } = await buyAt();
+        expect((await rechop.account.refresh())?.id).toBe(camille.customer.id);
+        await until(checkout, ({ pending }) => !pending);
+        storage.swapAtRead(read, session, lea.token);
+        const placed = await checkout.order({ address: buyer.address });
+        storage.swapAtRead(0, session, lea.token);
+        expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
+        if (!placed) {
+          expect(checkout.get().refusal?.code).toBe("ACCOUNT_CHANGED");
+          expect(left).toHaveLength(0);
+          return "refused";
+        }
+        const [row] = await testDb.db
+          .select({ customerId: orderTable.customerId })
+          .from(orderTable)
+          .where(eq(orderTable.id, placed.order.id));
+        expect(row).toEqual({ customerId: camille.customer.id });
+        return "placed";
+      };
+      const outcomes = [
+        await landing(1),
+        await landing(2),
+        await landing(3),
+        await landing(4),
+        await landing(5),
+        await landing(6),
+        await landing(7),
+      ];
+      expect(new Set(outcomes)).toEqual(new Set(["refused", "placed"]));
+      storage.removeItem(session);
     },
   );
 });

@@ -30,9 +30,8 @@ export const createRechop = ({
         ? await signed.quote(body, query)
         : answer;
     },
-    checkout: async (body, query) => {
-      const sent = store.get();
-      const answer = await signed.checkout(body, query);
+    checkout: async (body, query, sent = store.get()) => {
+      const answer = await signed.checkout(body, query, sent);
       lost(answer.error, sent);
       return answer;
     },

@@ -28,8 +28,7 @@ async function proofFound({ name, value }: ReturnType<typeof proofOf>) {
   }
 }
 
-async function stillProven(shop: HostStore, host: string) {
-  const site = { host, storeId: shop.id };
+async function lastRead(shop: HostStore, host: string) {
   const [proven] = await withTenant(shop.organizationId, (tx) =>
     tx
       .select({ checkedAt: storeSiteTable.checkedAt })
@@ -42,25 +41,32 @@ async function stillProven(shop: HostStore, host: string) {
         ),
       ),
   );
-  if (!proven?.checkedAt) {
+  return proven?.checkedAt;
+}
+
+async function stillProven(shop: HostStore, host: string) {
+  const site = { host, storeId: shop.id };
+  const readAt = await lastRead(shop, host);
+  if (!readAt) {
     return false;
   }
-  const readAt = proven.checkedAt;
   const age = Date.now() - readAt.getTime();
   if (age < PROOF_MS) {
     return true;
   }
   const found = await proofFound(proofOf(shop.organizationId, host));
-  if (found === undefined) {
-    if (age < UNREAD_MS) {
-      return true;
-    }
+  if (found === undefined && age >= UNREAD_MS) {
     log.warn({ action: "site_proof_unread", ...site });
     return false;
   }
-  await withTenant(shop.organizationId, (tx) =>
-    recheckSite(tx, site, { found, readAt }),
-  );
+  const written =
+    found !== undefined &&
+    (await withTenant(shop.organizationId, (tx) =>
+      recheckSite(tx, site, { found, readAt }),
+    ));
+  if (!written) {
+    return Boolean(await lastRead(shop, host));
+  }
   if (!found) {
     log.warn({ action: "site_proof_lost", ...site });
   }

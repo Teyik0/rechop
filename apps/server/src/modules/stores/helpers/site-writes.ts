@@ -97,7 +97,7 @@ export async function recheckSite(
   { host, storeId }: { host: string; storeId: string },
   { found, readAt }: { found: boolean; readAt: Date },
 ) {
-  await tx
+  const written = await tx
     .update(storeSiteTable)
     .set(
       found ? { checkedAt: sql`now()` } : { verifiedAt: null, checkedAt: null },
@@ -108,5 +108,7 @@ export async function recheckSite(
         eq(storeSiteTable.host, host),
         eq(storeSiteTable.checkedAt, readAt),
       ),
-    );
+    )
+    .returning({ host: storeSiteTable.host });
+  return written.length > 0;
 }

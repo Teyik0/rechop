@@ -167,13 +167,18 @@ export const hasChanged = (account: Account): boolean => {
   return shown !== undefined && (held?.store.get() || null) !== shown;
 };
 
-export const ordersAs = (account: Account, customerId: string): boolean => {
+export const tokenFor = (
+  account: Account,
+  customerId: string,
+): string | undefined => {
   const held = sessions.get(account);
-  return (
-    held !== undefined &&
-    held.store.get() === held.shown() &&
-    account.get().customer?.id === customerId
-  );
+  const token = held?.store.get();
+  if (!(held && token)) {
+    return;
+  }
+  return token === held.shown() && account.get().customer?.id === customerId
+    ? token
+    : undefined;
 };
 
 export const createAccount = (
@@ -185,12 +190,23 @@ export const createAccount = (
   let reading = 0;
   let leaves = 0;
   let shown: string | null | undefined;
+  let seen: string | null = null;
 
   const leave = () => {
     reading += 1;
     shown = null;
+    seen = null;
     store.set(null);
     state.set(SIGNED_OUT);
+  };
+
+  const emptied = () => {
+    const held = store.get();
+    if ((shown || seen) && !held) {
+      leaves += 1;
+      leave();
+    }
+    seen = held;
   };
 
   const lost: Lost = (problem, sent = store.get()) => {
@@ -218,8 +234,10 @@ export const createAccount = (
   ) => (await tracked(call)).answer;
 
   const enter = async (body: Body<"accountSession">) => {
+    emptied();
     const before = leaves;
     const answer = await client.account.signIn(body);
+    emptied();
     if (answer.data && before === leaves) {
       reading += 1;
       shown = answer.data.token;
@@ -230,6 +248,7 @@ export const createAccount = (
   };
 
   const refresh: Account["refresh"] = async () => {
+    emptied();
     reading += 1;
     const mine = reading;
     const sent = store.get();
@@ -334,9 +353,6 @@ export const createAccount = (
       const followed = sessionKey(client.storeId);
       const follow = (event: StorageEvent) => {
         if (event.key === followed || event.key === null) {
-          if (shown && !store.get()) {
-            leaves += 1;
-          }
           refresh();
         }
       };

@@ -28,6 +28,7 @@ const TXT_CHUNK = 40;
 
 const published = new Map<string, string[]>();
 const unreachable = new Set<string>();
+const slow = new Map<string, { asked: () => void; until: Promise<void> }>();
 
 const answer = (name: string) => {
   if (unreachable.has(name)) {
@@ -49,13 +50,16 @@ const realFetch = globalThis.fetch;
 
 beforeAll(() => {
   globalThis.fetch = Object.assign(
-    (input: Parameters<typeof fetch>[0], init?: BunFetchRequestInit) => {
+    async (input: Parameters<typeof fetch>[0], init?: BunFetchRequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
-      return `${url.origin}${url.pathname}` === DOH_URL
-        ? Promise.resolve(
-            Response.json(answer(url.searchParams.get("name") ?? "")),
-          )
-        : realFetch(input, init);
+      if (`${url.origin}${url.pathname}` !== DOH_URL) {
+        return realFetch(input, init);
+      }
+      const name = url.searchParams.get("name") ?? "";
+      const held = slow.get(name);
+      held?.asked();
+      await held?.until;
+      return Response.json(answer(name));
     },
     realFetch,
   );
@@ -404,6 +408,92 @@ describe.concurrent("Merchant sites", () => {
     });
     expect(kept?.verifiedAt).toBeInstanceOf(Date);
     expect(await read()).toEqual(kept);
+  });
+
+  test("refuses a request whose site was removed while public DNS was read, and lets two that read it at once both pass", async () => {
+    const proven = await provenSite();
+    const { aWeekLater, longAgo, proof, read } = proven;
+    const twice = Promise.withResolvers<void>();
+    const both = Promise.withResolvers<void>();
+    let asked = 0;
+    slow.set(proof.name, {
+      asked: () => {
+        asked += 1;
+        if (asked === 2) {
+          twice.resolve();
+        }
+      },
+      until: both.promise,
+    });
+    await aWeekLater();
+    const together = [askCodeFrom(proven), askCodeFrom(proven)];
+    await twice.promise;
+    both.resolve();
+    const answers = await Promise.all(together);
+    expect(answers.map(({ status }) => status)).toEqual([201, 201]);
+    expect((await read())?.checkedAt?.getTime()).toBeGreaterThan(
+      longAgo.getTime(),
+    );
+
+    const removedMeanwhile = async (dns: "answers" | "fails") => {
+      const gone = dns === "answers" ? proven : await provenSite();
+      const reached = Promise.withResolvers<void>();
+      const answered = Promise.withResolvers<void>();
+      slow.set(gone.proof.name, {
+        asked: reached.resolve,
+        until: answered.promise,
+      });
+      await gone.aWeekLater();
+      const asking = askCodeFrom(gone);
+      await reached.promise;
+      slow.delete(gone.proof.name);
+      const kept = gone.owner.stores({ storeId: gone.shop.id });
+      const { data: claimed } = await kept.get();
+      expectDefined(claimed);
+      const removed = await kept.patch(
+        { sites: { remove: [gone.host] } },
+        { headers: { "x-version": claimed.version } },
+      );
+      expect(removed.data?.sites).toEqual([]);
+      if (dns === "fails") {
+        unreachable.add(gone.proof.name);
+      }
+      answered.resolve();
+      expect((await asking).error).toMatchObject({
+        status: 403,
+        value: { code: "ORIGIN_NOT_ALLOWED" },
+      });
+      expect(await gone.read()).toBeUndefined();
+    };
+    await removedMeanwhile("answers");
+    await removedMeanwhile("fails");
+  });
+
+  test("keeps a request whose own read of public DNS missed a record another request found and renewed meanwhile", async () => {
+    const proven = await provenSite();
+    const { aWeekLater, longAgo, proof, read } = proven;
+    const held = () => {
+      const asked = Promise.withResolvers<void>();
+      const answered = Promise.withResolvers<void>();
+      slow.set(proof.name, { asked: asked.resolve, until: answered.promise });
+      return { asked: asked.promise, answer: answered.resolve };
+    };
+    await aWeekLater();
+    const first = held();
+    const renewing = askCodeFrom(proven);
+    await first.asked;
+    const second = held();
+    const missing = askCodeFrom(proven);
+    await second.asked;
+    slow.delete(proof.name);
+    first.answer();
+    expect((await renewing).status).toBe(201);
+    published.delete(proof.name);
+    second.answer();
+    expect((await missing).status).toBe(201);
+    const kept = await read();
+    expect(kept?.verifiedAt).toBeInstanceOf(Date);
+    expect(kept?.checkedAt?.getTime()).toBeGreaterThan(longAgo.getTime());
   });
 
   test("reads it again for a customer already signed in: their token stops with the proof, never with a DNS failure", async () => {
