@@ -6,11 +6,25 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { log } from "evlog";
 
 import { storeSiteTable } from "../../../../drizzle/schema";
-import { PROOF_DAYS } from "../constants";
+import { DNS_RETRY_MS, PROOF_DAYS } from "../constants";
 import { recheckSite } from "./site-writes";
 import { proofOf } from "./sites";
 
 const PROOF_MS = PROOF_DAYS * 24 * 60 * 60 * 1000;
+const unanswered = new Map<string, number>();
+
+async function proofFound({ name, value }: ReturnType<typeof proofOf>) {
+  if ((unanswered.get(name) ?? 0) > Date.now()) {
+    return;
+  }
+  try {
+    const found = (await txtRecords(name)).includes(value);
+    unanswered.delete(name);
+    return found;
+  } catch {
+    unanswered.set(name, Date.now() + DNS_RETRY_MS);
+  }
+}
 
 async function stillProven(shop: HostStore, host: string) {
   const site = { host, storeId: shop.id };
@@ -33,11 +47,8 @@ async function stillProven(shop: HostStore, host: string) {
   if (Date.now() - readAt.getTime() < PROOF_MS) {
     return true;
   }
-  const proof = proofOf(shop.organizationId, host);
-  let found: boolean;
-  try {
-    found = (await txtRecords(proof.name)).includes(proof.value);
-  } catch {
+  const found = await proofFound(proofOf(shop.organizationId, host));
+  if (found === undefined) {
     return true;
   }
   await withTenant(shop.organizationId, (tx) =>

@@ -135,7 +135,12 @@ export async function customerOfToken(
           isNotNull(customerTable.emailVerifiedAt),
         ),
       );
-    if (found && Date.now() - found.lastSeenAt.getTime() > SEEN_EVERY_MS) {
+    const fromItsPage = !origin || origin === found?.origin;
+    if (
+      found &&
+      fromItsPage &&
+      Date.now() - found.lastSeenAt.getTime() > SEEN_EVERY_MS
+    ) {
       await tx
         .update(customerSessionTable)
         .set({ lastSeenAt: sql`now()` })

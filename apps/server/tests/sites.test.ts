@@ -334,33 +334,32 @@ describe.concurrent("Merchant sites", () => {
     };
   };
 
+  const askCodeFrom = ({
+    host,
+    shop,
+  }: {
+    host: string;
+    shop: { id: string };
+  }) =>
+    treaty(customerAccountRouter, {
+      headers: { origin: `https://${host}` },
+    })
+      .stores({ storeId: shop.id })
+      .account.codes.post({ email: customerEmail() });
+
   test("reads a proof again a week later, when a customer signs in from the site", async () => {
-    const { aWeekLater, host, longAgo, owner, proof, read, shop } =
-      await provenSite();
-    const signIn = () =>
-      treaty(customerAccountRouter, {
-        headers: { origin: `https://${host}` },
-      })
-        .stores({ storeId: shop.id })
-        .account.codes.post({ email: customerEmail() });
+    const proven = await provenSite();
+    const { aWeekLater, host, longAgo, owner, proof, read, shop } = proven;
 
     await aWeekLater();
-    expect((await signIn()).status).toBe(201);
+    expect((await askCodeFrom(proven)).status).toBe(201);
     const stillThere = await read();
     expect(stillThere?.checkedAt?.getTime()).toBeGreaterThan(longAgo.getTime());
     expect(stillThere?.verifiedAt).toBeInstanceOf(Date);
 
     await aWeekLater();
-    unreachable.add(proof.name);
-    expect((await signIn()).status).toBe(201);
-    expect(await read()).toEqual({
-      checkedAt: longAgo,
-      verifiedAt: expect.any(Date),
-    });
-    unreachable.delete(proof.name);
-
     published.delete(proof.name);
-    const gone = await signIn();
+    const gone = await askCodeFrom(proven);
     expect(gone.error).toMatchObject({
       status: 403,
       value: { code: "ORIGIN_NOT_ALLOWED" },
@@ -370,10 +369,27 @@ describe.concurrent("Merchant sites", () => {
     expect(data?.sites).toEqual([{ host, verified: false, proof }]);
   });
 
+  test("keeps a proof while public DNS fails, and asks again only a minute later", async () => {
+    const proven = await provenSite();
+    const { aWeekLater, longAgo, proof, read } = proven;
+    const untouched = { checkedAt: longAgo, verifiedAt: expect.any(Date) };
+    await aWeekLater();
+    unreachable.add(proof.name);
+    expect((await askCodeFrom(proven)).status).toBe(201);
+    expect(await read()).toEqual(untouched);
+
+    unreachable.delete(proof.name);
+    published.delete(proof.name);
+    expect((await askCodeFrom(proven)).status).toBe(201);
+    expect(await read()).toEqual(untouched);
+  });
+
   test("reads it again for a customer already signed in: their token stops with the proof, never with a DNS failure", async () => {
-    const { aWeekLater, host, longAgo, proof, read, shop } = await provenSite();
+    const [{ aWeekLater, host, longAgo, proof, read, shop }, down] =
+      await Promise.all([provenSite(), provenSite()]);
     const visitor = visitorOn(`https://${host}`, shop.id);
-    await visitor.signUp();
+    const kept = visitorOn(`https://${down.host}`, down.shop.id);
+    await Promise.all([visitor.signUp(), kept.signUp()]);
     const relayed = visitorOn(null, shop.id);
     const { token } = await visitor.enterByCode();
     relayed.carry(token);
@@ -384,15 +400,16 @@ describe.concurrent("Merchant sites", () => {
       longAgo.getTime(),
     );
 
-    await aWeekLater();
-    unreachable.add(proof.name);
-    expect((await visitor.orders.get({ query: {} })).status).toBe(200);
-    expect(await read()).toEqual({
-      checkedAt: longAgo,
+    await down.aWeekLater();
+    unreachable.add(down.proof.name);
+    expect((await kept.orders.get({ query: {} })).status).toBe(200);
+    expect(await down.read()).toEqual({
+      checkedAt: down.longAgo,
       verifiedAt: expect.any(Date),
     });
-    unreachable.delete(proof.name);
+    unreachable.delete(down.proof.name);
 
+    await aWeekLater();
     published.delete(proof.name);
     const refused = await visitor.orders.get({ query: {} });
     expect(refused.error).toMatchObject({

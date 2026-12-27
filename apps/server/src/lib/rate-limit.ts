@@ -110,7 +110,7 @@ export async function giveBack(
     .update(rateLimitTable)
     .set({
       count: sql`case when ${last} then 1 else ${rateLimitTable.count} - 1 end`,
-      resetAt: sql`case when ${last} then now() else ${rateLimitTable.resetAt} end`,
+      resetAt: sql`case when ${last} then to_timestamp(0) else ${rateLimitTable.resetAt} end`,
     })
     .where(
       and(
