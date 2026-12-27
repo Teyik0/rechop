@@ -1,0 +1,157 @@
+apps/server/tests/customer-accounts.test.ts
+  s_0f57bffc235108::t_691ea16aab2040 873-914
+apps/server/src/modules/customer-accounts/model.ts
+  s_0f57bffc235108::t_18849cb0d51b55 7,10,15,68-83,99,134-154,158,168-171,227,231-239
+  s_0f57bffc235108::t_3681566d0ce0b0 84-98
+apps/server/drizzle/20261227201052_customer_google/migration.sql
+  s_0f57bffc235108::t_b972935c26b7ae 15-32
+  s_0f57bffc235108::t_4c94242793fa4a 1-14
+apps/server/src/modules/customer-accounts/index.ts
+  s_0f57bffc235108::t_bf7686f13d68e3 12,66,91-136,271-295,301
+apps/server/src/modules/customer-accounts/service.ts
+  s_0f57bffc235108::t_0b86b1fe76872f 4,29
+  s_0f57bffc235108::t_bf7686f13d68e3 34,44,58
+  s_0f57bffc235108::t_56c8f7c544e169 296
+  s_0f57bffc235108::t_ccf86a4454a8c5 27-28,33,35,40,45-57,59-64,68,77,80,86-111,123,135-137,211,213-214,218-220,222-291,293-295,297-383,385,520
+  s_0f57bffc235108::t_5aa0ecffc21101 292
+apps/server/src/plugins/cors.plugin.ts
+  s_0f57bffc235108::t_bf7686f13d68e3 5
+apps/server/tests/customer-account-limits.test.ts
+  s_0f57bffc235108::t_cbbf64ca47c6a7 48-49,312-316
+  s_0f57bffc235108::t_41bcc80bb16e22 329
+  s_0f57bffc235108::t_504e02ff6ec38c 4,6-7,15-16,34-39,264-311,317-328,330-342
+.github/neon/masking-rules.json
+  s_0f57bffc235108::t_b972935c26b7ae 109-118
+packages/sdk/src/messages.ts
+  s_0f57bffc235108::t_0b86b1fe76872f 128
+  s_0f57bffc235108::t_9900f5fb23751a 70-78,198-206,249
+  s_0f57bffc235108::t_12e168abcc5319 46,176
+apps/server/tests/utils/google.ts
+  s_0f57bffc235108::t_7c001f6719e1d2 43-49
+  s_0f57bffc235108::t_30851a760f54c6 14-19,102
+  s_0f57bffc235108::t_86ae227dd630b5 1-13,20-42,50-101,103-146
+packages/sdk/src/account.ts
+  s_0f57bffc235108::t_a09a25b1057bfc 19,45-47,53,58-59,61-70,166-207,216,266-267,324,359-370,379-403,405,428-457,509-512
+  s_0f57bffc235108::t_68dbb2384726d3 217,219-221,355-358,371-378,404
+  s_0f57bffc235108::t_c14fb9e1f5651c 208-215,218,222
+  s_0f57bffc235108::t_9900f5fb23751a 60
+  s_0f57bffc235108::t_41d5a96908d198 223,406
+apps/server/tests/sdk/checkout.test.ts
+  s_0f57bffc235108::t_8d0e03c6c0df5f 90
+apps/server/tests/sdk/quote.test.ts
+  s_0f57bffc235108::t_8d0e03c6c0df5f 55
+packages/sdk/package.json
+  s_0f57bffc235108::t_bdc262de6794c0 3
+packages/sdk/src/client.ts
+  s_0f57bffc235108::t_a09a25b1057bfc 42-46,212-219
+apps/server/src/modules/orders/errors.ts
+  s_0f57bffc235108::t_d637a69b210ddb 210
+apps/server/src/modules/orders/helpers/pages.ts
+  s_0f57bffc235108::t_d637a69b210ddb 10,50,53
+infra/README.md
+  s_0f57bffc235108::t_1b0fd32cdcb088 96,169
+  s_0f57bffc235108::t_b972935c26b7ae 131
+infra/gateway.test.ts
+  s_0f57bffc235108::t_bf33907547bbac 193-232
+apps/server/drizzle/20261227201052_customer_google/snapshot.json
+  s_0f57bffc235108::t_4c94242793fa4a 1-339
+apps/server/src/modules/customer-accounts/helpers/identities.ts
+  s_0f57bffc235108::t_10051c51cc49ba 1-8,10-59,74-92
+  s_0f57bffc235108::t_bf7686f13d68e3 9,60-73
+apps/server/src/modules/customer-accounts/errors.ts
+  s_0f57bffc235108::t_03958125986375 5-9,86-121,129-137,141-148
+  s_0f57bffc235108::t_bf7686f13d68e3 4,122-128
+  s_0f57bffc235108::t_ccf86a4454a8c5 138-140
+  s_0f57bffc235108::t_2957075b878ab2 149
+apps/server/tests/utils/auth-services.ts
+  s_0f57bffc235108::t_86ae227dd630b5 28-31,33-34,36-39,41-47,102-107
+apps/server/src/lib/rate-limit.ts
+  s_0f57bffc235108::t_03958125986375 32-36
+apps/server/tests/sdk/account.test.ts
+  s_0f57bffc235108::t_e28de31d4969e6 138
+  s_0f57bffc235108::t_8d0e03c6c0df5f 44
+packages/sdk/README.md
+  s_0f57bffc235108::t_27bc54b5974e77 87,98,114-133
+apps/server/src/modules/orders/helpers/limit.ts
+  s_0f57bffc235108::t_d637a69b210ddb 6-13
+apps/server/src/modules/customer-accounts/helpers/google.ts
+  s_0f57bffc235108::t_0b86b1fe76872f 154,206
+  s_0f57bffc235108::t_7263fdb340dfb5 1-11,14-18,20-133,135-152,157-159,161-205,207-287
+  s_0f57bffc235108::t_10051c51cc49ba 12-13,19,160
+  s_0f57bffc235108::t_dca102fb1b2d8f 153,155-156
+  s_0f57bffc235108::t_5aa0ecffc21101 134
+packages/sdk/contract/routes.ts
+  s_0f57bffc235108::t_57f719348ad650 41-42
+infra/gateway.ts
+  s_0f57bffc235108::t_90384512d01c61 7-8,67-77,81-83,95
+AGENTS.md
+  s_0f57bffc235108::t_218c9b7fd9b511 35,37-38,117
+apps/server/tests/public-api.test.ts
+  s_0f57bffc235108::t_d7f07594afed6b 151
+  s_0f57bffc235108::t_e28de31d4969e6 16,37,351
+  s_0f57bffc235108::t_4af6db179c6f0c 193
+apps/server/tests/sdk/google.test.ts
+  s_0f57bffc235108::t_e063def811ef3f 29-32,34-35,264
+  s_0f57bffc235108::t_8d0e03c6c0df5f 1-4,6-25,36-263,265-277
+  s_0f57bffc235108::t_0b86b1fe76872f 5
+  s_0f57bffc235108::t_0764a48d5c0db7 26-28,33
+apps/server/src/modules/customer-accounts/helpers/sessions.ts
+  s_0f57bffc235108::t_03958125986375 11,33,109-124,142,184-185,203
+packages/sdk/src/contract.gen.ts
+  s_0f57bffc235108::t_57f719348ad650 11,29-41,51,53-54,71,108,167,184
+packages/emails/src/customer-notice.tsx
+  s_0f57bffc235108::t_0b86b1fe76872f 8
+  s_0f57bffc235108::t_18849cb0d51b55 7,24-29,44-49
+apps/server/src/modules/customer-accounts/constants.ts
+  s_0f57bffc235108::t_10051c51cc49ba 37,39-44
+  s_0f57bffc235108::t_bf7686f13d68e3 34-36
+  s_0f57bffc235108::t_f48cb42a773382 7-8,27-33,45-46
+  s_0f57bffc235108::t_0b86b1fe76872f 38
+apps/server/src/modules/customer-accounts/helpers/secrets.ts
+  s_0f57bffc235108::t_922d84f4cefcd9 4-9,47-59,68-71,77-83
+  s_0f57bffc235108::t_0b86b1fe76872f 73
+  s_0f57bffc235108::t_03958125986375 29-30
+  s_0f57bffc235108::t_10051c51cc49ba 25-28
+  s_0f57bffc235108::t_5aa0ecffc21101 60-67,72,74-76
+  s_0f57bffc235108::t_21d7edda44bd6a 84
+apps/server/src/modules/customer-accounts/helpers/limits.ts
+  s_0f57bffc235108::t_03958125986375 6-10,34-36,66-73
+  s_0f57bffc235108::t_8824e91d2d80ec 74-75
+apps/server/src/modules/customer-accounts/helpers/emails.tsx
+  s_0f57bffc235108::t_bf7686f13d68e3 18,21-26
+  s_0f57bffc235108::t_25c39c62db21d5 27
+apps/server/src/modules/carts/index.ts
+  s_0f57bffc235108::t_d637a69b210ddb 175
+packages/sdk/contract/compatible.ts
+  s_0f57bffc235108::t_57f719348ad650 23-24
+apps/server/drizzle/schema.ts
+  s_0f57bffc235108::t_f48cb42a773382 176-179,3487-3514,3560
+  s_0f57bffc235108::t_4c94242793fa4a 29
+apps/server/src/modules/customer-accounts/helpers/codes.ts
+  s_0f57bffc235108::t_03958125986375 17-22,34,71,89-91
+apps/server/tests/customer-google.test.ts
+  s_0f57bffc235108::t_e73733704dc5ba 1-28,30-36,38-43,45-50,57-119,121-163,165-177,179-194,196-220,224-237,239-261,263-290,292-315,317-340,342-406,408-451,455-520,522-610,615-627,629-678,680-689,691-695,700,702,705-729
+  s_0f57bffc235108::t_445962fb351b1b 37,51-56,164,178,195,262,341,407,628,690,696-699
+  s_0f57bffc235108::t_897339e412ab90 521,679,701,703-704
+  s_0f57bffc235108::t_03cd511517cc3f 44,120
+  s_0f57bffc235108::t_7c001f6719e1d2 29,238,291,316
+  s_0f57bffc235108::t_0b86b1fe76872f 221-223,452-454,611-614
+bun.lock
+  s_0f57bffc235108::t_d91aaca498d239 170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "054530480440ebbee8d55b644e9bda49fc2f3e14",
+  "prompts": {},
+  "sessions": {
+    "s_0f57bffc235108": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "848080a0-cceb-477e-a020-ee30d78665b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
