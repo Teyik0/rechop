@@ -15,7 +15,15 @@ import { log } from "evlog";
 import type { languageCode } from "../../locales/model";
 import type { Sender } from "../../orders/helpers/order-emails";
 import { send } from "../../orders/helpers/order-emails";
+import type { Shop } from "../../stores/helpers/queries";
 import type { CodePurpose } from "../constants";
+
+export const servedIn = (shop: Shop, asked?: languageCode) => {
+  const locale = asked ?? shop.locales.find(({ isDefault }) => isDefault)?.code;
+  return locale && shop.locales.some(({ code }) => code === locale)
+    ? locale
+    : undefined;
+};
 
 const brandOf = (locale: languageCode, { name, replyTo }: Sender): Brand => ({
   contactEmail: replyTo,

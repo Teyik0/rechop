@@ -207,7 +207,7 @@ export class CheckoutLimitReached extends HTTPError.id(
   "Too Many Requests",
 ) {
   override readonly detail =
-    "Too many orders were started from this network in the last hour: nothing was ordered. Try again later.";
+    "Too many orders were started from this network, or with this account, in the last hour: nothing was ordered. Try again later.";
 }
 
 export class OrderNotReplaceable extends HTTPError.id(

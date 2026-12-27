@@ -125,7 +125,7 @@
   "cart_error_order_amount_too_small": "Un paiement par carte est d’au moins 1,00. Ajoutez un article.",
   "cart_pickup_offered": "Ou retrait gratuit : {places}. Vous choisissez à l’étape suivante.",
   "cart_error_pickup_not_offered": "Ce lieu ne propose plus le retrait.",
-  "cart_error_checkout_limit_reached": "Trop de commandes ont été lancées depuis votre réseau. Réessayez dans une heure, ou connectez-vous.",
+  "cart_error_checkout_limit_reached": "Trop de commandes ont été lancées depuis votre réseau ou avec votre compte. Réessayez dans une heure.",
   "cart_error_order_not_replaceable": "Votre commande précédente est déjà payée : vous recevez sa confirmation par e-mail. Pour en passer une autre, payez à nouveau.",
   "cart_blocked_pickup_closed": "Le lieu de retrait est fermé pour les sept jours à venir.",
   "cart_checkout_secure": "Paiement sécurisé par Stripe.",

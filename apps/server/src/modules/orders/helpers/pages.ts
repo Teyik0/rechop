@@ -7,7 +7,7 @@ import { orderTable } from "../../../../drizzle/schema";
 import { hasAccount } from "../../customers/helpers/sheet";
 import { ReturnUrlNotAllowed } from "../errors";
 import type * as OrderModel from "../model";
-import { limitGuests } from "./limit";
+import { limitCheckouts } from "./limit";
 
 export type SitePages = Pick<
   OrderModel.checkoutBody,
@@ -47,10 +47,10 @@ export async function admit(
   }: { customerId: string | null; ip?: string | null; origin: string | null },
 ) {
   const pages = await checkedPages(shop, sent, origin);
-  if (pages instanceof Error || customerId) {
+  if (pages instanceof Error) {
     return pages;
   }
-  return (await limitGuests(shop.id, ip)) ?? pages;
+  return (await limitCheckouts(shop.id, { customerId, ip })) ?? pages;
 }
 
 export async function withdrawalOf(

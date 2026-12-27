@@ -1,0 +1,339 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "49e02dfa-bec7-41f4-a125-3eb7ebc67cae",
+  "prevIds": [
+    "e3fb4aca-baad-43bb-aa5c-6a089da1541f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "CustomerIdentityProvider"
+      ],
+      "writes": [
+        "s|enum|public.CustomerIdentityProvider",
+        "n|enum|public.CustomerIdentityProvider",
+        "e|enum|public.CustomerIdentityProvider",
+        "n|type|public.CustomerIdentityProvider"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIdentity"
+      ],
+      "writes": [
+        "s|tbl|public.CustomerIdentity",
+        "n|tbl|public.CustomerIdentity",
+        "e|tbl|public.CustomerIdentity",
+        "n|rel|public.CustomerIdentity",
+        "n|type|public.CustomerIdentity",
+        "n|rel|public.CustomerIdentity_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.CustomerIdentityProvider"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "CustomerCode",
+        "googleSubject"
+      ],
+      "writes": [
+        "s|col|public.CustomerCode.googleSubject",
+        "n|col|public.CustomerCode.googleSubject",
+        "e|col|public.CustomerCode.googleSubject"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerCode",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CustomerIdentity",
+        "CustomerIdentity_organizationId_provider_subject_key"
+      ],
+      "writes": [
+        "s|idx|public.CustomerIdentity_organizationId_provider_subject_key",
+        "n|idx|public.CustomerIdentity_organizationId_provider_subject_key",
+        "e|idx|public.CustomerIdentity_organizationId_provider_subject_key",
+        "n|rel|public.CustomerIdentity_organizationId_provider_subject_key"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIdentity",
+        "n|sch|public",
+        "n|col|public.CustomerIdentity.organizationId",
+        "n|col|public.CustomerIdentity.provider",
+        "n|col|public.CustomerIdentity.subject"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIdentity"
+      ],
+      "writes": [
+        "s|fk|public.CustomerIdentity.CustomerIdentity_customerId_fkey",
+        "n|fk|public.CustomerIdentity.CustomerIdentity_customerId_fkey",
+        "e|fk|public.CustomerIdentity.CustomerIdentity_customerId_fkey",
+        "n|con|public.CustomerIdentity.CustomerIdentity_customerId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIdentity",
+        "n|sch|public",
+        "n|tbl|public.Customer",
+        "n|sch|public",
+        "n|col|public.CustomerIdentity.customerId",
+        "n|col|public.CustomerIdentity.organizationId",
+        "n|col|public.Customer.id",
+        "n|col|public.Customer.organizationId",
+        "e|uniqueness|public.Customer.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "CustomerIdentity"
+      ],
+      "writes": [
+        "s|pol|public.CustomerIdentity.tenant",
+        "n|pol|public.CustomerIdentity.tenant",
+        "e|pol|public.CustomerIdentity.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.CustomerIdentity",
+        "n|sch|public",
+        "e|rls|public.CustomerIdentity"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CustomerIdentity",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CustomerIdentityProvider",
+        "values": [
+          "google"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerCode",
+        "name": "googleSubject",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "customerId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "provider",
+        "type": "CustomerIdentityProvider",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "subject",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "CustomerIdentity_organizationId_provider_subject_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "provider",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "subject",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "CustomerIdentity_customerId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "customerId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Customer",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "CustomerIdentity_pkey",
+        "columns": [
+          "customerId",
+          "provider"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CustomerIdentity",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"CustomerIdentity\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

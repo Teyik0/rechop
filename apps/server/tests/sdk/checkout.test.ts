@@ -87,7 +87,7 @@ beforeAll(async () => {
   origin = originOf(`${shop.store.handle}.example.com`);
   const window = Object.assign(new EventTarget(), {
     localStorage: storage,
-    location: { href: `${origin}/fr/checkout` },
+    location: new URL(`${origin}/fr/checkout`),
   });
   Object.assign(globalThis, { window, document: {} });
 });

@@ -3,7 +3,11 @@ import type { LIMITS } from "@rechop/server/lib/rate-limit";
 import { admitUse, giveBack, overLimit } from "@rechop/server/lib/rate-limit";
 import { log } from "evlog";
 
-import { CodeLimitReached, SignInLimitReached } from "../errors";
+import {
+  CodeLimitReached,
+  GoogleLimitReached,
+  SignInLimitReached,
+} from "../errors";
 import { emailKey } from "./secrets";
 
 export interface Asker {
@@ -27,6 +31,9 @@ const sends = ({ email, ip, organizationId, storeId }: Asker) => {
     network ? ["account-code:network", `${mailbox}:${network}`] : undefined,
     network ? ["account-code:network-day", `${mailbox}:${network}`] : undefined,
     network ? ["account-code:network-all", network] : undefined,
+    network
+      ? ["account-code:network-address", `${address}:${network}`]
+      : undefined,
     ["account-code:email", mailbox],
     ["account-code:address", address],
     ["account-code:platform", ""],
@@ -54,6 +61,16 @@ export async function limitCodes(
       return new CodeLimitReached(refused.resetAt);
     }
   }
+}
+
+export async function limitGoogle(
+  storeId: string,
+  ip?: string | null,
+): Promise<GoogleLimitReached | undefined> {
+  const refused =
+    ip &&
+    (await overLimit("account-google:store", `${storeId}:${networkOf(ip)}`));
+  return refused ? new GoogleLimitReached(refused.resetAt) : undefined;
 }
 
 export async function countPasswordTry(

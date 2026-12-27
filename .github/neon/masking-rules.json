@@ -107,6 +107,16 @@
     "masking_function": "anon.dummy_uuidv4()"
   },
   {
+    "table_name": "CustomerCode",
+    "column_name": "googleSubject",
+    "masking_value": "NULL"
+  },
+  {
+    "table_name": "CustomerIdentity",
+    "column_name": "subject",
+    "masking_function": "anon.dummy_uuidv4()"
+  },
+  {
     "table_name": "Store",
     "column_name": "contactEmail",
     "masking_value": "NULL"

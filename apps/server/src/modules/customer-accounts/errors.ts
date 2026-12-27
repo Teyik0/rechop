@@ -1,7 +1,12 @@
 import { HTTPError } from "elysia";
 
 import { CHECKOUT_HOLD_MS } from "../orders/constants";
-import { CODE_ATTEMPTS, CODE_MINUTES } from "./constants";
+import type { GoogleFailure } from "./constants";
+import {
+  CODE_ATTEMPTS,
+  CODE_MINUTES,
+  GOOGLE_RETURN_SECONDS,
+} from "./constants";
 
 export class SessionRequired extends HTTPError.id(
   "SESSION_REQUIRED",
@@ -77,6 +82,70 @@ export class SignInLimitReached extends limited(
   (resetAt) =>
     `Too many wrong passwords: the password is closed until ${resetAt}. A code sent by email still signs in.`,
 ) {}
+
+export class GoogleLimitReached extends limited(
+  "GOOGLE_LIMIT_REACHED",
+  (resetAt) =>
+    `Too many sign-ins with Google were started from this network. Retry after ${resetAt}, or sign in with a code sent by email.`,
+) {}
+
+export class GoogleUnavailable extends HTTPError.id(
+  "GOOGLE_UNAVAILABLE",
+  "Service Unavailable",
+) {
+  override readonly detail =
+    "Signing in with Google is not possible right now. A code sent by email still signs in.";
+}
+
+export class GoogleSignInCancelled extends HTTPError.id(
+  "GOOGLE_SIGN_IN_CANCELLED",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "The customer left Google without choosing an account: nobody was signed in.";
+}
+
+export class GoogleEmailUnverified extends HTTPError.id(
+  "GOOGLE_EMAIL_UNVERIFIED",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "Google has not verified the email address of this account, so it opens nothing. A code sent by email still signs in.";
+}
+
+export class SignInExpired extends HTTPError.id(
+  "SIGN_IN_EXPIRED",
+  "Unprocessable Content",
+) {
+  override readonly detail = `This sign-in with Google is no longer valid: it was already used, is older than ${GOOGLE_RETURN_SECONDS} seconds, or was started from another tab, another site or another store. Start it again.`;
+}
+
+export const GOOGLE_REFUSALS = {
+  cancelled: GoogleSignInCancelled,
+  expired: SignInExpired,
+  unavailable: GoogleUnavailable,
+  unverified: GoogleEmailUnverified,
+} satisfies Record<GoogleFailure, unknown>;
+
+export class EmailCodeRequired extends HTTPError.id(
+  "EMAIL_CODE_REQUIRED",
+  "Forbidden",
+) {
+  readonly email: string;
+  readonly codeId: string;
+
+  constructor(email: string, codeId: string) {
+    super(
+      "Google does not manage this email address, so it cannot prove it alone the first time: a code was just sent to it. Sign in with that code (its id is codeId) and Google is linked to the account, then opens it alone.",
+    );
+    this.email = email;
+    this.codeId = codeId;
+  }
+
+  override extension() {
+    return { email: this.email, codeId: this.codeId };
+  }
+}
 
 export class CodeNotSent extends HTTPError.id(
   "CODE_NOT_SENT",

@@ -38,6 +38,8 @@ export interface Routes {
   accountCode: Write<Account["codes"]["post"]>;
   accountDeletion: Write<Account["deletion"]["post"]>;
   accountExport: Read<Account["export"]["get"]>;
+  accountGoogle: Write<Account["google"]["post"]>;
+  accountGoogleUnlinked: Read<Account["google"]["delete"]>;
   accountOrders: Read<Store["orders"]["get"]>;
   accountSession: Write<Account["sessions"]["post"]>;
   accountSessionClosed: Read<ReturnType<Account["sessions"]>["delete"]>;

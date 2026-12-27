@@ -4,12 +4,15 @@ import { LANGUAGE_CODES } from "../locales/model";
 import { buyerEmail, shopperOrder } from "../orders/model";
 import { t, uuid } from "../shared";
 import {
+  CHALLENGE,
   CODE_DIGITS,
   CODE_PURPOSES,
+  IDENTITY_PROVIDERS,
   MAX_NAME_LENGTH,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   SESSION_VIAS,
+  VERIFIER,
 } from "./constants";
 
 const name = t.String({
@@ -62,6 +65,38 @@ export const codeBody = t.ObjectClosed({
 });
 export type codeBody = UnwrapSchema<typeof codeBody>;
 
+export const googleBody = t.ObjectClosed({
+  challenge: t.String({
+    pattern: CHALLENGE,
+    description:
+      "The base64url SHA-256 of a secret the page just drew and keeps in its tab (43 characters). Only the tab that holds the secret can turn what Google returns into a session.",
+  }),
+});
+export type googleBody = UnwrapSchema<typeof googleBody>;
+
+export const googleStarted = t.ObjectClosed({
+  url: t.String({
+    description:
+      "Where to send the customer's tab, within a minute: it leads to Google, which shows the choice of the account.",
+  }),
+});
+
+const ANY_OTHER = { additionalProperties: true };
+
+export const googleStart = t.Object(
+  { attempt: t.Optional(t.String()) },
+  ANY_OTHER,
+);
+
+export const googleCallback = t.Object(
+  {
+    code: t.Optional(t.String()),
+    error: t.Optional(t.String()),
+    state: t.Optional(t.String()),
+  },
+  ANY_OTHER,
+);
+
 export const codeSent = t.ObjectClosed({
   id: t.String({
     ...uuid,
@@ -96,10 +131,31 @@ export const sessionBody = t.Union(
           "Sign up, or choose a new password, with a password code: the account of this email is opened when it has none, takes this password and this name, and its other sessions are closed.",
       },
     ),
+    t.ObjectClosed(
+      {
+        google: t.ObjectClosed({
+          code: t.String({
+            minLength: 1,
+            maxLength: 4000,
+            description:
+              "What the home page of the site received after Google, in the fragment of its address (#rechop_google=). It works once, for a minute.",
+          }),
+          verifier: t.String({
+            pattern: VERIFIER,
+            description:
+              "The secret whose SHA-256 started the sign-in (POST account/google), kept in the tab since.",
+          }),
+        }),
+      },
+      {
+        description:
+          "Sign in with what Google returned. The account of the email Google gives is opened when it has none, and Google is linked to it. An address Google does not manage itself (neither Gmail nor Google Workspace) needs a code the first time (EMAIL_CODE_REQUIRED).",
+      },
+    ),
   ],
   {
     description:
-      "One of three ways in. Nothing in an answer says whether the email already had an account.",
+      "One of four ways in. Nothing in an answer says whether the email already had an account.",
   },
 );
 export type sessionBody = UnwrapSchema<typeof sessionBody>;
@@ -109,6 +165,10 @@ export const customer = t.ObjectClosed({
   email: t.String(),
   name: t.Nullable(t.String()),
   hasPassword: t.Boolean(),
+  google: t.Boolean({
+    description:
+      "true when a Google account is linked: it opens this account alone.",
+  }),
 });
 export type customer = UnwrapSchema<typeof customer>;
 
@@ -164,9 +224,19 @@ export const exported = t.ObjectClosed({
     email: t.String(),
     name: t.Nullable(t.String()),
     hasPassword: t.Boolean(),
+    google: t.Boolean(),
     customerSince: t.Date(),
     emailVerifiedAt: t.Date(),
   }),
+  identities: t.ArrayUnbounded(
+    t.ObjectClosed({
+      provider: t.UnionEnum(IDENTITY_PROVIDERS),
+      subject: t.String({
+        description: "The id of the customer at this provider.",
+      }),
+      linkedAt: t.Date(),
+    }),
+  ),
   sessions: t.ArrayUnbounded(sessionItem),
   orders: t.ArrayUnbounded(
     t.ObjectClosed({

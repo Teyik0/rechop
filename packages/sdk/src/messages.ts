@@ -43,7 +43,7 @@ const fr: Messages = {
   CHECKOUT_IN_PROGRESS:
     "Un paiement est déjà en cours pour cette commande. Terminez-le, ou réessayez dans un instant.",
   CHECKOUT_LIMIT_REACHED:
-    "Trop de commandes ont été lancées depuis votre réseau. Réessayez dans une heure.",
+    "Trop de commandes ont été lancées depuis votre réseau ou avec votre compte. Réessayez dans une heure.",
   CHOICE_INCOMPLETE:
     "Un coffret a changé : retirez-le et choisissez à nouveau.",
   CHOICE_UNAVAILABLE:
@@ -67,6 +67,15 @@ const fr: Messages = {
     "Un paiement avec ce code est déjà en cours. Terminez-le, ou réessayez dans une minute.",
   DISCOUNT_NOT_APPLICABLE: "Ce code ne s’applique pas à ce panier.",
   DISCOUNT_NOT_IN_STORE: "Ce code n’est pas valable dans cette boutique.",
+  EMAIL_CODE_REQUIRED:
+    "Pour relier Google à cette adresse, saisissez le code que nous venons de vous envoyer par e-mail.",
+  GOOGLE_EMAIL_UNVERIFIED:
+    "Google n’a pas vérifié l’adresse e-mail de ce compte. Connectez-vous avec un code reçu par e-mail.",
+  GOOGLE_LIMIT_REACHED:
+    "Trop de connexions avec Google ont été lancées. Connectez-vous avec un code reçu par e-mail, ou réessayez plus tard.",
+  GOOGLE_SIGN_IN_CANCELLED: "La connexion avec Google n’a pas abouti.",
+  GOOGLE_UNAVAILABLE:
+    "La connexion avec Google est indisponible. Connectez-vous avec un code reçu par e-mail.",
   INSUFFICIENT_STOCK:
     "Stock insuffisant pour un article. Vérifiez votre panier.",
   INVALID_CREDENTIALS:
@@ -116,6 +125,7 @@ const fr: Messages = {
     "La boutique ne peut pas expédier pour le moment. Choisissez le retrait sur place, ou réessayez plus tard.",
   SHOP_ORIGIN_REQUIRED:
     "Ce site n’est pas encore relié à la boutique : la commande est refusée.",
+  SIGN_IN_EXPIRED: "Cette connexion a expiré ou a déjà servi. Recommencez.",
   SIGN_IN_LIMIT_REACHED:
     "Trop de mots de passe faux. Connectez-vous avec un code reçu par e-mail, ou réessayez dans une heure.",
   STORE_LOCALE_NOT_SERVED:
@@ -163,7 +173,7 @@ const en: Messages = {
   CHECKOUT_IN_PROGRESS:
     "A payment is already open for this order. Finish it, or try again in a moment.",
   CHECKOUT_LIMIT_REACHED:
-    "Too many orders were started from your network. Try again in an hour.",
+    "Too many orders were started from your network or with your account. Try again in an hour.",
   CHOICE_INCOMPLETE: "A box changed: remove it and choose again.",
   CHOICE_UNAVAILABLE:
     "An item chosen in a box is no longer available: remove it.",
@@ -185,6 +195,15 @@ const en: Messages = {
     "A payment with this code is already open. Finish it, or try again in a minute.",
   DISCOUNT_NOT_APPLICABLE: "This code does not apply to this cart.",
   DISCOUNT_NOT_IN_STORE: "This code is not valid in this store.",
+  EMAIL_CODE_REQUIRED:
+    "To link Google to this address, type the code we just emailed you.",
+  GOOGLE_EMAIL_UNVERIFIED:
+    "Google has not verified the email address of this account. Sign in with a code sent by email.",
+  GOOGLE_LIMIT_REACHED:
+    "Too many sign-ins with Google were started. Sign in with a code sent by email, or try again later.",
+  GOOGLE_SIGN_IN_CANCELLED: "Signing in with Google did not go through.",
+  GOOGLE_UNAVAILABLE:
+    "Signing in with Google is unavailable. Sign in with a code sent by email.",
   INSUFFICIENT_STOCK: "Not enough stock for an item. Check your cart.",
   INVALID_CREDENTIALS:
     "This email and this password do not match. You can also get a code by email.",
@@ -227,6 +246,7 @@ const en: Messages = {
     "The shop cannot ship for now. Choose pickup, or try again later.",
   SHOP_ORIGIN_REQUIRED:
     "This site is not linked to the store yet: the order is refused.",
+  SIGN_IN_EXPIRED: "This sign-in expired or was already used. Start again.",
   SIGN_IN_LIMIT_REACHED:
     "Too many wrong passwords. Sign in with a code sent by email, or try again in an hour.",
   STORE_LOCALE_NOT_SERVED: "This store is not offered in this language.",

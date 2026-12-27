@@ -39,6 +39,11 @@ export interface Client {
       query?: Query<"accountCode">,
     ) => Promise<Answer<"accountCode">>;
     signIn: (body: Body<"accountSession">) => Promise<Answer<"accountSession">>;
+    startGoogle: (
+      body: Body<"accountGoogle">,
+      query?: Query<"accountGoogle">,
+    ) => Promise<Answer<"accountGoogle">>;
+    unlinkGoogle: () => Promise<Answer<"accountGoogleUnlinked">>;
     update: (
       body: Body<"accountUpdate">,
       token?: string | null,
@@ -204,6 +209,14 @@ export const createClient = ({
         settle("accountCode", () => store.account.codes.post(body, { query })),
       signIn: (body) =>
         settle("accountSession", () => store.account.sessions.post(body)),
+      startGoogle: (body, query = {}) =>
+        settle("accountGoogle", () =>
+          store.account.google.post(body, { query }),
+        ),
+      unlinkGoogle: () =>
+        settle("accountGoogleUnlinked", () =>
+          store.account.google.delete(undefined, signed()),
+        ),
       update: (body, held) =>
         settle("accountUpdate", () => store.account.patch(body, signed(held))),
       orders: (query = {}) =>

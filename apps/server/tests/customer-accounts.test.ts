@@ -870,6 +870,48 @@ describe.concurrent("A customer account", () => {
       await expectNoDrift(testDb);
     });
 
+    test("are limited to twenty an hour for an account, which a guest and the other accounts do not share", async () => {
+      const variant = await createTestVariant(testDb, { stock: 10 });
+      const visitor = visitorOn(site.origin);
+      const { customer, email } = await visitor.signUp();
+      const body = {
+        ...site.pages,
+        delivery,
+        termsId: await termsIdOf(spiceWorldStoreId),
+      };
+      const account = { ...body, items: oneOf(variant) };
+      const first = await visitor.checkout.post(account, inFrench);
+      expect(first.status).toBe(201);
+      const counted = await testDb.db
+        .update(rateLimitTable)
+        .set({ count: LIMITS["checkout:customer"].max })
+        .where(eq(rateLimitTable.key, `checkout:customer:${customer.id}`))
+        .returning({ key: rateLimitTable.key });
+      expect(counted).toHaveLength(1);
+
+      const refused = await visitor.checkout.post(account, inFrench);
+      expect(refused.status).toBe(429);
+      expect(refused.error?.value).toMatchObject({
+        code: "CHECKOUT_LIMIT_REACHED",
+      });
+      expectDefined(first.data);
+      expect((await orderRow(first.data.order.id)).status).toBe("PENDING");
+
+      const other = visitorOn(site.origin);
+      await other.signUp();
+      const [theirs, asGuest] = await Promise.all([
+        other.checkout.post(account, inFrench),
+        visitor.checkout.post(
+          {
+            ...body,
+            guest: { email, name: "Camille Durand", items: oneOf(variant) },
+          },
+          inFrench,
+        ),
+      ]);
+      expect([theirs.status, asGuest.status]).toEqual([201, 201]);
+    });
+
     test("are placed with its token: its name, its email, and the earlier unpaid one replaced", async () => {
       const variant = await createTestVariant(testDb);
       const visitor = visitorOn(site.origin);

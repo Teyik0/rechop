@@ -3,12 +3,14 @@ import { shopperIp } from "@rechop/server/lib/shopper-ip";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
 import { loggerPlugin } from "@rechop/server/plugins/logger.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
-import { Elysia } from "elysia";
+import { Elysia, ValidationError } from "elysia";
 
 import * as AddressModel from "../addresses/model";
 import { addressService } from "../addresses/service";
 import { t } from "../shared";
 import { storePlugin } from "../stores/plugin";
+import { GOOGLE_PREFIX } from "./constants";
+import { refusalPage } from "./helpers/google";
 import * as CustomerAccountModel from "./model";
 import { customerAccountService } from "./service";
 
@@ -62,7 +64,7 @@ const accountRouter = new Elysia({
       detail: {
         operationId: "sign_in_customer",
         description:
-          "Sign a customer in and return their session token. Three ways: email and password; email and a signIn code, which also opens the account of an email that had none; email, a password code and a new password, to sign up or to choose another password, which closes the other sessions of the account. A wrong password and an unknown email answer alike (INVALID_CREDENTIALS), and ten wrong passwords for one email close its password for an hour (SIGN_IN_LIMIT_REACHED), not its codes. A wrong, used or old code answers CODE_INVALID. Call it from the customer's browser, on a page of the store.",
+          "Sign a customer in and return their session token. Four ways: email and password; email and a signIn code, which also opens the account of an email that had none; email, a password code and a new password, to sign up or to choose another password, which closes the other sessions of the account and removes a Google account linked to it; what Google returned to the home page of the site, with the secret of the tab that started it (SIGN_IN_EXPIRED once used, after a minute, or from another tab, site or store). A wrong password and an unknown email answer alike (INVALID_CREDENTIALS), and ten wrong passwords for one email close its password for an hour (SIGN_IN_LIMIT_REACHED), not its codes. A wrong, used or old code answers CODE_INVALID. Call it from the customer's browser, on a page of the store.",
       },
     },
     async ({ body, origin, request, server, set, shop }) => {
@@ -86,6 +88,52 @@ const accountRouter = new Elysia({
       }
       return signedIn;
     },
+  )
+  .post(
+    "/google",
+    {
+      ownSite: true,
+      body: CustomerAccountModel.googleBody,
+      query: CustomerAccountModel.codeQuery,
+      response: { 201: CustomerAccountModel.googleStarted },
+      detail: {
+        operationId: "start_google_sign_in",
+        description:
+          "Start a sign-in with Google from a page of the store. The page draws a secret, keeps it in its tab and sends its SHA-256 as challenge; the answer is an address to send the tab to within a minute. Google shows the choice of the account, then the customer lands on the home page of the site that asked, never elsewhere, with #rechop_google= and a code in the fragment of its address: send that code with the secret to POST account/sessions to open the session. No return address is ever sent: only the tab that holds the secret can use the code. GOOGLE_UNAVAILABLE where Google is not offered, as on a preview.",
+      },
+    },
+    async ({ body, origin, query, request, server, set, shop }) => {
+      const started = await customerAccountService.startGoogle({
+        ...body,
+        ...query,
+        origin,
+        shop,
+        ip: shopperIp(
+          request,
+          server,
+          env.PROXY_SECRET,
+          env.BEHIND_EDGE === "1",
+        ),
+      });
+      if (!(started instanceof Error)) {
+        set.status = 201;
+      }
+      return started;
+    },
+  )
+  .delete(
+    "/google",
+    {
+      customer: true,
+      response: { 200: CustomerAccountModel.customer },
+      detail: {
+        operationId: "unlink_google",
+        description:
+          "Remove the Google account linked to the customer's account: it no longer opens it, and the sessions it opened are closed, but the one that asks. A code sent by email always signs in, so nobody is locked out. Removing one that is not linked changes nothing.",
+      },
+    },
+    async ({ customer, shop }) =>
+      await customerAccountService.unlinkGoogle({ customer, shop }),
   )
   .get(
     "/",
@@ -221,9 +269,38 @@ const customerAddressRouter = new Elysia({
       await addressService.read({ ...body, userId: customer.id }),
   );
 
+const googleRouter = new Elysia({
+  normalize: false,
+  name: "customer-google",
+  prefix: GOOGLE_PREFIX,
+})
+  .use(loggerPlugin)
+  .onError(({ error }) =>
+    refusalPage([], error instanceof ValidationError ? 400 : 503),
+  )
+  .get(
+    "/start",
+    { query: CustomerAccountModel.googleStart, detail: { hide: true } },
+    async ({ query, request }) =>
+      await customerAccountService.leaveForGoogle({
+        ...query,
+        cookies: request.headers.get("cookie"),
+      }),
+  )
+  .get(
+    "/callback",
+    { query: CustomerAccountModel.googleCallback, detail: { hide: true } },
+    async ({ query, request }) =>
+      await customerAccountService.returnFromGoogle({
+        ...query,
+        cookies: request.headers.get("cookie"),
+      }),
+  );
+
 export const customerAccountRouter = new Elysia({
   normalize: false,
   name: "customer-accounts",
 })
   .use(accountRouter)
+  .use(googleRouter)
   .use(customerAddressRouter);
