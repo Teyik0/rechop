@@ -1,0 +1,19 @@
+apps/storefront/src/components/cart-link.tsx
+  s_c638a00434e5cc::t_d8ff81319fee98 77-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b53ba7b5c54f802e30f5e5ff9434a3c2c7b10fba",
+  "prompts": {},
+  "sessions": {
+    "s_c638a00434e5cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5acd055-6d70-4896-a646-f169e7cc7f86",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
