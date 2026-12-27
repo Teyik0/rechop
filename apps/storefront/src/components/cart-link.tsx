@@ -19,14 +19,16 @@ const signedOut = async () => {
 };
 
 const forgetMerged = (rechop: Rechop, merged: readonly CartItem[]) => {
-  for (const sent of merged) {
-    const kept = rechop.cart.get().items.find((line) => sameItem(line, sent));
-    if (kept) {
-      rechop.cart.setQuantity(kept, kept.quantity - sent.quantity);
-    }
-  }
-  rechop.cart.setCode(undefined);
+  const left = rechop.cart.get().items.flatMap((line) => {
+    const sent = merged.find((item) => sameItem(item, line));
+    const quantity = line.quantity - (sent?.quantity ?? 0);
+    return quantity > 0 ? [{ ...line, quantity }] : [];
+  });
+  rechop.cart.clear();
   rechop.cart.setReplaces(undefined);
+  for (const line of left) {
+    rechop.cart.add(line);
+  }
 };
 
 export function CartLink({

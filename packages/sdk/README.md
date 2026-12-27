@@ -39,7 +39,7 @@ const { data: quote, removed } = await rechop.cart.quote({ locale: "fr" });
 
 The cart lives in the visitor's `localStorage`, one per store, shared by their tabs. On a server it is always empty and nothing is saved, so two visitors' carts never mix. `quote()` asks the server for the prices and drops the lines no longer sold (`removed`).
 
-`withItem(cart, item)` gives the cart an `add` would make, without saving it: price it with `rechop.quote()` before adding. A code typed too many times from one network in a minute is refused (`DISCOUNT_ATTEMPTS_EXCEEDED`): the price is then given without the code, with the refusal beside it.
+`withItem(cart, item)` gives the cart an `add` would make, without saving it: price it with `rechop.quote()` before adding. A code typed too many times from one network in a minute is refused (`DISCOUNT_ATTEMPTS_EXCEEDED`): the price is then given without the code, with the refusal beside it, and an order sent meanwhile leaves the code out, as priced. `rechop.cart.quote(query, { withoutCode: true })` prices the saved cart that way.
 
 ## The order
 

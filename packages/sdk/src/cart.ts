@@ -13,7 +13,10 @@ export interface Cart {
   close: (order: Pick<Settled, "orderId" | "status">) => boolean;
   count: () => number;
   get: () => CartContent;
-  quote: (query: Query<"quote">) => Promise<Priced>;
+  quote: (
+    query: Query<"quote">,
+    options?: { withoutCode?: boolean },
+  ) => Promise<Priced>;
   setCode: (discountCode: string | undefined) => boolean;
   setQuantity: (item: CartItem, quantity: number) => boolean;
   setReplaces: (orderId: string | undefined) => boolean;
@@ -121,6 +124,11 @@ export const withItem = (cart: CartContent, item: CartItem): CartContent => {
       : [...cart.items, item],
   };
 };
+
+export const withoutCodeOf = ({
+  discountCode: _,
+  ...cart
+}: CartContent): CartContent => cart;
 
 const unsoldOf = (asked: CartContent, quote: Quote) => {
   const sold = new Set(quote.lines.map(({ variantId }) => variantId));
@@ -232,11 +240,17 @@ export const createCart = (client: Client): Cart => {
   const close = ({ orderId, status }: Pick<Settled, "orderId" | "status">) =>
     status === "PAID" && get().replaces === orderId && write(() => EMPTY_CART);
 
-  const quote = async (query: Query<"quote">): Promise<Priced> => {
+  const quote = async (
+    query: Query<"quote">,
+    { withoutCode = false }: { withoutCode?: boolean } = {},
+  ): Promise<Priced> => {
     asking += 1;
     const mine = asking;
     const asked = get();
-    const answer = await client.quote(asked, query);
+    const answer = await client.quote(
+      withoutCode ? withoutCodeOf(asked) : asked,
+      query,
+    );
     if (!answer.data) {
       return { ...answer, removed: false };
     }

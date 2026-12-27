@@ -120,6 +120,7 @@ function GuestBasket({ remembered, ...shop }: Shop) {
   const rechop = rechopOf(shop.storeId);
   const [country, setCountry] = useState(remembered);
   const [error, setError] = useState<string>();
+  const [queued, setQueued] = useState(0);
   const { failed, pending, quote } = useQuote(rechop, {
     locale: shop.locale,
     delivery: country ? { country } : {},
@@ -166,16 +167,21 @@ function GuestBasket({ remembered, ...shop }: Shop) {
         return rechop.cart.setCode(code) ? undefined : cartError();
       }}
       onCountry={setCountry}
-      onQuantity={(line, quantity) =>
-        withGuestCart(shop.storeId, async () =>
-          setError(
-            rechop.cart.setQuantity(itemOf(line), quantity)
-              ? undefined
-              : cartError(),
-          ),
-        )
-      }
-      pending={pending}
+      onQuantity={async (line, quantity) => {
+        setQueued((count) => count + 1);
+        try {
+          await withGuestCart(shop.storeId, async () =>
+            setError(
+              rechop.cart.setQuantity(itemOf(line), quantity)
+                ? undefined
+                : cartError(),
+            ),
+          );
+        } finally {
+          setQueued((count) => count - 1);
+        }
+      }}
+      pending={pending || queued > 0}
     />
   );
 }

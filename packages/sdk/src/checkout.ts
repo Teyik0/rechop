@@ -1,5 +1,5 @@
 import type { CartContent, Quote } from "./cart";
-import { inBrowser } from "./cart";
+import { inBrowser, withoutCodeOf } from "./cart";
 import type { Body, Data, Problem } from "./client";
 import type { Country, Locale } from "./contract.gen";
 import type { LocalCode, Messages } from "./messages";
@@ -244,22 +244,26 @@ export const createCheckout = (
   };
 
   let priced: Choice | undefined;
+  let opened = false;
+  const follow = (quote: Quote) => {
+    if (choice.method === "PICKUP" ? quote.pickup : quote.shipping) {
+      priced = choice;
+    }
+    if (opened) {
+      return;
+    }
+    opened = true;
+    if (choice.method === "HOME" && !quote.shipping && quote.pickup) {
+      choose({ method: "PICKUP", locationId: quote.pickup.id });
+    }
+  };
   quoted.subscribe(() => {
     const { failed, pending, quote } = quoted.get();
     if (pending) {
       return;
     }
     if (quote) {
-      const opening = priced === undefined;
-      priced = choice;
-      if (
-        opening &&
-        choice.method === "HOME" &&
-        !quote.shipping &&
-        quote.pickup
-      ) {
-        choose({ method: "PICKUP", locationId: quote.pickup.id });
-      }
+      follow(quote);
       return;
     }
     if (
@@ -334,7 +338,7 @@ export const createCheckout = (
     if (extra.get().leaving || quoted.get().pending) {
       return;
     }
-    const { cart, quote } = quoted.get();
+    const { cart, failed, quote } = quoted.get();
     if (rechop.cart.get() !== cart) {
       quoted.price();
       return;
@@ -350,7 +354,11 @@ export const createCheckout = (
       return { refusal: "STORE_NOT_READY" };
     }
     const sent = sentOf(choice, quote, countries, typed);
-    return "refusal" in sent ? sent : { ...sent, cart, quote, termsId };
+    const asked =
+      failed?.code === "DISCOUNT_ATTEMPTS_EXCEEDED"
+        ? withoutCodeOf(cart)
+        : cart;
+    return "refusal" in sent ? sent : { ...sent, cart: asked, quote, termsId };
   };
 
   const order = async ({ address: typed, email, name }: Buyer) => {

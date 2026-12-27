@@ -83,10 +83,21 @@ afterAll(async () => {
 const buyAt = async ({
   at = shop,
   country,
+  cutOnce,
   termsId,
-}: { at?: Shop; country?: "FR"; termsId?: string } = {}) => {
+}: {
+  at?: Shop;
+  country?: "FR";
+  cutOnce?: (url: URL) => boolean;
+  termsId?: string;
+} = {}) => {
+  let cut = cutOnce;
   const fromSite: typeof fetch = Object.assign(
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (cut?.(new URL(String(input)))) {
+        cut = undefined;
+        throw new TypeError("Failed to fetch");
+      }
       const headers = new Headers(init?.headers);
       headers.set("origin", origin);
       return await api.handle(new Request(String(input), { ...init, headers }));
@@ -128,7 +139,16 @@ const buyAt = async ({
       .select({ id: orderTable.id, status: orderTable.status })
       .from(orderTable)
       .where(eq(orderTable.buyerEmail, email));
-  return { buyer, checkout, left, opened, ordersOf, rechop, variant };
+  return {
+    buyer,
+    checkout,
+    cutOff: Boolean(cutOnce) && !cut,
+    left,
+    opened,
+    ordersOf,
+    rechop,
+    variant,
+  };
 };
 
 type Checkout = Awaited<ReturnType<typeof buyAt>>["checkout"];
@@ -443,6 +463,17 @@ describe("The SDK's order flow against the API", () => {
       });
       await until(checkout, ({ pending, quote }) => !pending && !!quote);
       expect(checkout.get().quote?.pickup?.id).toBe(own.near.id);
+      const cut = await buyAt({
+        at: own,
+        cutOnce: (url) => url.searchParams.get("delivery") === "PICKUP",
+      });
+      expect(cut.cutOff).toBe(true);
+      await cut.checkout.price();
+      expect(cut.checkout.get()).toMatchObject({
+        method: "PICKUP",
+        locationId: own.near.id,
+        quote: { pickup: { id: own.near.id } },
+      });
     },
   );
 
