@@ -1,0 +1,42 @@
+apps/server/tests/sdk/quote.test.ts
+  s_c638a00434e5cc::t_78ca9dfb76c2fa 8-9,11-17,26-27,45-52,55,60-62,67-70,75-76,86,89-92,94-138,140-176,178-179
+  s_c638a00434e5cc::t_775077619f956e 93
+  s_c638a00434e5cc::t_9517cb2a1cbe94 139,177
+  s_c638a00434e5cc::t_af78442116b6c1 22-25
+apps/storefront/src/app/cart/page.tsx
+  s_c638a00434e5cc::t_815110dec0adaa 170,172-182
+  s_c638a00434e5cc::t_e1583c8c7a5c7e 123,171,183-184
+packages/sdk/README.md
+  s_c638a00434e5cc::t_b798f529eb73fa 42
+packages/sdk/src/quote.ts
+  s_c638a00434e5cc::t_69ebe3b6e8b54e 86-87,89-92
+apps/storefront/src/components/cart-link.tsx
+  s_c638a00434e5cc::t_e1583c8c7a5c7e 22-27,29-31
+packages/sdk/src/cart.ts
+  s_c638a00434e5cc::t_69ebe3b6e8b54e 16-19,128-132,243-246,250-253
+apps/server/tests/sdk/checkout.test.ts
+  s_c638a00434e5cc::t_057aa6345717e1 142-151,470,474
+  s_c638a00434e5cc::t_a975d56c41561f 476
+  s_c638a00434e5cc::t_57b9bfff85429e 86,88-94,97-100,466-469,471-473,475
+packages/sdk/src/checkout.ts
+  s_c638a00434e5cc::t_ca55e23abfc9b6 247,341
+  s_c638a00434e5cc::t_43393581d20cf5 358-361
+  s_c638a00434e5cc::t_815110dec0adaa 248-259,266,357
+  s_c638a00434e5cc::t_20df38da941748 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92afb85f5ac821d3895450ea4b45738ce00ff836",
+  "prompts": {},
+  "sessions": {
+    "s_c638a00434e5cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5acd055-6d70-4896-a646-f169e7cc7f86",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
