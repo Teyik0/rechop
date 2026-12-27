@@ -1,0 +1,55 @@
+apps/dashboard/src/components/chat.tsx
+  s_0ed76d7112fac5::t_611fa920fd0353 79,90,100-104,210,227,482,526,541,553-555,574,582,585,592,720-722,763
+  s_0ed76d7112fac5::t_cd07acf06e6f51 578,809
+apps/dashboard/src/lib/use-draft.ts
+  s_0ed76d7112fac5::t_611fa920fd0353 12,47-51,76-79,99-100
+apps/dashboard/messages/fr/chat.json
+  s_0ed76d7112fac5::t_4d9da7eeec61cc 108,120-121
+  s_0ed76d7112fac5::t_969f8df7f09673 162
+apps/server/tests/mcp/chat-files.test.ts
+  s_0ed76d7112fac5::t_969f8df7f09673 70
+apps/dashboard/src/lib/chat-draft.ts
+  s_0ed76d7112fac5::t_611fa920fd0353 83-85,87-99
+  s_0ed76d7112fac5::t_62c8132eee158b 86
+apps/dashboard/src/lib/pdf.ts
+  s_0ed76d7112fac5::t_91a0af5cd3b571 5,44-56,115-117,120-121,138-143,145-158,160-163,165-174,212,215-220,223-225,230
+  s_0ed76d7112fac5::t_4d9da7eeec61cc 118-119
+  s_0ed76d7112fac5::t_5f4aa383ca1977 122-137,144,159,164
+apps/server/src/modules/mcp/instructions.ts
+  s_0ed76d7112fac5::t_4d9da7eeec61cc 50
+  s_0ed76d7112fac5::t_969f8df7f09673 47
+apps/dashboard/src/components/organization-switcher.tsx
+  s_0ed76d7112fac5::t_611fa920fd0353 21,50,55
+apps/dashboard/src/components/chat-composer.tsx
+  s_0ed76d7112fac5::t_969f8df7f09673 88,105,123
+apps/dashboard/src/lib/chat-outbox.ts
+  s_0ed76d7112fac5::t_611fa920fd0353 12-13,15-23,29,36,43,46-47,49-54,59,64-71,76-87,94-100,106-113,115-116,123-126,128
+  s_0ed76d7112fac5::t_74f9339f0bb111 14,48
+  s_0ed76d7112fac5::t_62c8132eee158b 5
+  s_0ed76d7112fac5::t_969f8df7f09673 92
+AGENTS.md
+  s_0ed76d7112fac5::t_62c8132eee158b 41
+  s_0ed76d7112fac5::t_f6e6e0f3994e1f 39
+apps/dashboard/messages/en/chat.json
+  s_0ed76d7112fac5::t_611fa920fd0353 108
+  s_0ed76d7112fac5::t_969f8df7f09673 162
+  s_0ed76d7112fac5::t_4d9da7eeec61cc 120-121
+apps/server/src/modules/mcp/files.ts
+  s_0ed76d7112fac5::t_4d9da7eeec61cc 77,79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8137829c53c708aa42e3b6b1fb19d2ba67d6a3de",
+  "prompts": {},
+  "sessions": {
+    "s_0ed76d7112fac5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85845e77-ec44-4d2d-a12e-abbb77351e29",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
