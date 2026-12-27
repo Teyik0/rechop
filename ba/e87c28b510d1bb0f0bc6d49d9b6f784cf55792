@@ -1,0 +1,21 @@
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_20c782bfad7191 612-613
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_1e41b384c48f3c 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bae87c28b510d1bb0f0bc6d49d9b6f784cf55792",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
