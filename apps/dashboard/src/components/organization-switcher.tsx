@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { authClient } from "../lib/api";
 import { m } from "../paraglide/messages";
+import { useHoldMessages } from "./chat";
 import { Logo } from "./logo";
 
 export type Organization = NonNullable<
@@ -46,10 +47,12 @@ export function OrganizationSwitcher({
   organizations: Organization[];
 }) {
   const { refresh } = useRouter();
+  const holdMessages = useHoldMessages();
   const [pending, startTransition] = useTransition();
 
   const select = (organizationId: string) =>
     startTransition(async () => {
+      holdMessages();
       const { error } = await authClient.organization.setActive({
         organizationId,
       });

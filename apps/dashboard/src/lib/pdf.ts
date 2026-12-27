@@ -2,6 +2,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import {
   getDocument,
   GlobalWorkerOptions,
+  OPS,
   PasswordException,
   Util,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -40,6 +41,19 @@ const SAME_LINE = 0.5;
 const SAME_WORD = 0.15;
 const SAME_CELL = 1;
 const SCAN_SIDE = 1600;
+const LOGO_SHARE = 0.1;
+const DRAWN_TEXT_PATHS = 50;
+const IMAGES = new Set([
+  OPS.paintImageXObject,
+  OPS.paintInlineImageXObject,
+  OPS.paintImageMaskXObject,
+]);
+const SMALL_IMAGES = new Set([
+  OPS.paintImageXObjectRepeat,
+  OPS.paintInlineImageXObjectGroup,
+  OPS.paintImageMaskXObjectGroup,
+  OPS.paintImageMaskXObjectRepeat,
+]);
 
 interface Piece {
   end: number;
@@ -98,6 +112,66 @@ const textOf = async (page: PDFPageProxy) => {
 const isReadable = (text: string) =>
   (text.match(READABLE)?.length ?? 0) >= MIN_READABLE;
 
+type Matrix = [number, number, number, number, number, number];
+
+const moved = (matrix: Matrix, operation: number, args: unknown): Matrix => {
+  const by = operation === OPS.transform ? args : (args as unknown[])[0];
+  return by ? (Util.transform(matrix, by as Matrix) as Matrix) : matrix;
+};
+
+const between = (low: number, value: number, high: number) =>
+  Math.min(high, Math.max(low, value));
+
+const seenShare = (
+  [a, b, c, d, x, y]: Matrix,
+  [left = 0, bottom = 0, right = 0, top = 0]: number[],
+) => {
+  const xs = [x, x + a, x + c, x + a + c].map((at) => between(left, at, right));
+  const ys = [y, y + b, y + d, y + b + d].map((at) => between(bottom, at, top));
+  return (
+    ((Math.max(...xs) - Math.min(...xs)) *
+      (Math.max(...ys) - Math.min(...ys))) /
+    ((right - left) * (top - bottom))
+  );
+};
+
+const drawnOn = async (page: PDFPageProxy) => {
+  const { argsArray, fnArray } = await page.getOperatorList();
+  const saved: Matrix[] = [];
+  let matrix: Matrix = [1, 0, 0, 1, 0, 0];
+  let images = 0;
+  let paths = 0;
+  let share = 0;
+  for (const [index, operation] of fnArray.entries()) {
+    if (operation === OPS.save || operation === OPS.paintFormXObjectBegin) {
+      saved.push(matrix);
+    }
+    if (
+      operation === OPS.transform ||
+      operation === OPS.paintFormXObjectBegin
+    ) {
+      matrix = moved(matrix, operation, argsArray[index]);
+    }
+    if (operation === OPS.restore || operation === OPS.paintFormXObjectEnd) {
+      matrix = saved.pop() ?? matrix;
+    }
+    if (IMAGES.has(operation)) {
+      share += seenShare(matrix, page.view);
+    }
+    images += IMAGES.has(operation) || SMALL_IMAGES.has(operation) ? 1 : 0;
+    paths += operation === OPS.constructPath ? 1 : 0;
+  }
+  return { images, paths, share };
+};
+
+const holdsMore = async (page: PDFPageProxy, text: string) => {
+  const { images, paths, share } = await drawnOn(page);
+  return (
+    share > LOGO_SHARE ||
+    (!isReadable(text) && (images > 0 || paths > DRAWN_TEXT_PATHS))
+  );
+};
+
 const pictureOf = async (page: PDFPageProxy, name: string) => {
   const { height, width } = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({
@@ -135,21 +209,25 @@ const contentOf = async (
   const texts: string[] = [];
   const unread: number[] = [];
   let bytes = 0;
+  let readable = false;
   for (const number of numbers) {
     // biome-ignore lint/performance/noAwaitInLoops: a long PDF stops at the first page over the limit
-    const text = await textOf(await document.getPage(number));
-    const readable = isReadable(text);
-    if (!readable) {
+    const page = await document.getPage(number);
+    const text = await textOf(page);
+    const pictured = await holdsMore(page, text);
+    page.cleanup();
+    readable ||= isReadable(text) || (Boolean(text) && !pictured);
+    if (pictured) {
       unread.push(number);
     }
-    const page = `[page ${number}${readable ? "" : ", without text: an image the assistant does not see"}]\n${text}`;
-    texts.push(page);
-    bytes += new TextEncoder().encode(page).length;
+    const shown = `[page ${number}${pictured ? ", with an image the assistant does not see" : ""}]\n${text}`;
+    texts.push(shown);
+    bytes += new TextEncoder().encode(shown).length;
     if (bytes > maxBytes) {
       return { type: "heavy" };
     }
   }
-  if (unread.length < numbers.length) {
+  if (readable) {
     return { text: texts.join("\n\n"), type: "text", unread };
   }
   if (numbers.length > maxPictures) {

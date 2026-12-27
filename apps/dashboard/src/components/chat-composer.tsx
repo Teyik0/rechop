@@ -85,6 +85,7 @@ export function Composer({
   problem,
   reading,
   remove,
+  replaces,
 }: {
   attach: (files: File[]) => void;
   draft: Draft;
@@ -101,6 +102,7 @@ export function Composer({
   problem?: string;
   reading: boolean;
   remove: (key: string) => void;
+  replaces: boolean;
 }) {
   const stored = useChatStored();
   return (
@@ -118,7 +120,7 @@ export function Composer({
       ) : null}
       {onCancelEdit ? (
         <p className="text-muted-foreground flex items-center justify-between gap-2 px-2 pb-2 text-xs">
-          {m.chat_editing()}
+          {replaces ? m.chat_editing() : m.chat_editing_after()}
           <Button
             onClick={onCancelEdit}
             size="xs"

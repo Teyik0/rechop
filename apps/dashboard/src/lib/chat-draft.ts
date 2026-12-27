@@ -80,10 +80,20 @@ const appliedIn = ({ parts }: UIMessage) =>
     (part) => part.type === "tool-call" && part.approval?.approved === true,
   );
 
-export const redoable = (messages: readonly UIMessage[]) => {
-  const index = messages.findLastIndex(({ role }) => role === "user");
-  const asked = messages[index];
-  return asked && !messages.slice(index + 1).some(appliedIn)
-    ? asked.id
-    : undefined;
-};
+const askedAt = (messages: readonly UIMessage[]) =>
+  messages.findLastIndex(({ role }) => role === "user");
+
+const hasApplied = (messages: readonly UIMessage[]) =>
+  messages.slice(askedAt(messages) + 1).some(appliedIn);
+
+export const hasAnswer = (messages: readonly UIMessage[]) =>
+  messages
+    .slice(askedAt(messages) + 1)
+    .some(
+      (message) =>
+        Boolean(textOf(message).trim()) ||
+        message.parts.some(({ type }) => type === "tool-call"),
+    );
+
+export const redoable = (messages: readonly UIMessage[]) =>
+  hasApplied(messages) ? undefined : messages[askedAt(messages)]?.id;

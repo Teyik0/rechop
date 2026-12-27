@@ -9,7 +9,7 @@ import { useState } from "react";
 import { m } from "../paraglide/messages";
 import { kindOf, readAll } from "./chat-attachments";
 import type { Draft } from "./chat-draft";
-import { draftOf, EMPTY_DRAFT } from "./chat-draft";
+import { draftOf, EMPTY_DRAFT, redoable } from "./chat-draft";
 import { filesOf, textBytes } from "./chat-files";
 import { photosOf } from "./chat-photos";
 
@@ -44,7 +44,11 @@ export function useDraft(messages: readonly UIMessage[], waiting: Draft[]) {
   };
 
   const attach = async (picked: File[]) => {
-    if (reading || picked.length === 0) {
+    if (picked.length === 0) {
+      return;
+    }
+    if (reading) {
+      setProblem(m.chat_files_wait());
       return;
     }
     if (picked.some((file) => !kindOf(file))) {
@@ -69,7 +73,10 @@ export function useDraft(messages: readonly UIMessage[], waiting: Draft[]) {
       files: [...current.files, ...read.files],
       photos: [...current.photos, ...read.photos],
     }));
-    setProblem(read.problem);
+    setProblem(
+      (refused) =>
+        [read.problem, refused].filter(Boolean).join(" ") || undefined,
+    );
     setReading(false);
   };
 
@@ -89,6 +96,8 @@ export function useDraft(messages: readonly UIMessage[], waiting: Draft[]) {
     load,
     problem,
     reading,
+    replaces:
+      edited && redoable(messages) === edited.id ? edited.id : undefined,
     edit: (message: UIMessage) => {
       setEdited({ id: message.id, previous: draft });
       load(draftOf(message));

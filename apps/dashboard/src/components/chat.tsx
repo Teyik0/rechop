@@ -76,6 +76,7 @@ const ChatContext = createContext<{
   asked: string | null;
   ask: (prompt: string | null) => void;
   photos: RefObject<ChatPhoto[]>;
+  hold: RefObject<() => void>;
 }>({
   open: false,
   setOpen: () => undefined,
@@ -86,6 +87,7 @@ const ChatContext = createContext<{
   asked: null,
   ask: () => undefined,
   photos: { current: [] },
+  hold: { current: () => undefined },
 });
 
 export interface Starter {
@@ -94,6 +96,11 @@ export interface Starter {
 }
 
 export const useAsk = () => use(ChatContext).ask;
+
+export const useHoldMessages = () => {
+  const { hold } = use(ChatContext);
+  return () => hold.current();
+};
 
 const RESTARTS = new Map([
   [413, m.chat_too_long],
@@ -200,6 +207,7 @@ export function ChatProvider({
   const [starters, setStarters] = useState<Starter[]>([]);
   const [asked, setAsked] = useState<string | null>(null);
   const photos = useRef<ChatPhoto[]>([]);
+  const hold = useRef<() => void>(() => undefined);
   const chat = useMemo(
     () => ({
       open,
@@ -216,6 +224,7 @@ export function ChatProvider({
         }
       },
       photos,
+      hold,
     }),
     [open, tools, starters, asked],
   );
@@ -470,6 +479,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     asked,
     ask,
     photos: attached,
+    hold,
   } = use(ChatContext);
   const { currentHref, refresh } = useRouter();
   const page = pageAt(currentHref);
@@ -513,6 +523,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     busy: isLoading || isHydrating || resuming || Boolean(pending),
     failed: Boolean(error),
     messages,
+    reload,
     sendMessage,
     setMessages,
   });
@@ -527,6 +538,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     problem,
     reading,
     remove,
+    replaces,
     reset,
     write,
   } = useDraft(messages, outbox.waiting);
@@ -538,6 +550,9 @@ export function ChatPanel({ userId }: { userId: string }) {
   useEffect(() => {
     attached.current = sent.flat();
   }, [attached, sent]);
+  useEffect(() => {
+    hold.current = outbox.pause;
+  });
   useEffect(() => keepChatStored(userId), [userId]);
   const composer = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -556,24 +571,25 @@ export function ChatPanel({ userId }: { userId: string }) {
     outbox.idle && outbox.waiting.length === 0 && !edited && !reading;
   const redo = quiet ? redoable(messages) : undefined;
   const restart = () => {
-    outbox.pause();
+    outbox.restart();
     cancel();
     clear();
   };
+  const retryable = interruptErrors.some((failure) => failure.retryable);
   const retry = () => {
     if (restarts) {
       restart();
-    } else if (interruptErrors.some(({ retryable }) => retryable)) {
+    } else if (retryable) {
       retryInterrupts();
     } else {
-      reload();
+      outbox.again();
     }
   };
   const submit = () => {
     if (reading || isEmpty(draft)) {
       return;
     }
-    outbox.send(draft, edited?.id);
+    outbox.send(draft, replaces);
     reset();
   };
   const hints = hintsOf({
@@ -701,7 +717,9 @@ export function ChatPanel({ userId }: { userId: string }) {
                 {message === last && !outbox.idle ? null : (
                   <AnswerActions
                     onRetry={
-                      redo && message === last && !error ? reload : undefined
+                      redo && message === last && !error
+                        ? outbox.again
+                        : undefined
                     }
                     text={answerEndingAt(messages, position)}
                   />
@@ -742,7 +760,7 @@ export function ChatPanel({ userId }: { userId: string }) {
           {interruptErrors.length && !error ? (
             <p className="text-destructive" role="alert">
               {interruptErrors.map(({ message }) => message).join(" ")}{" "}
-              {interruptErrors.some(({ retryable }) => retryable) ? (
+              {retryable ? (
                 <button
                   className="font-medium underline disabled:opacity-50"
                   disabled={resuming}
@@ -788,6 +806,7 @@ export function ChatPanel({ userId }: { userId: string }) {
         problem={hints}
         reading={reading}
         remove={remove}
+        replaces={Boolean(replaces)}
       />
     </section>
   );

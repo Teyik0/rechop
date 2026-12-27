@@ -105,6 +105,7 @@
   "chat_files_full": "{name} ne tient pas : une conversation contient {max} de texte de fichiers au plus. Commencez-en une nouvelle.",
   "chat_files_only": "L’assistant lit les photos, les fichiers CSV et les PDF. Enregistrez d’abord un fichier Excel au format CSV.",
   "chat_files_reading": "Lecture du fichier…",
+  "chat_files_wait": "Un fichier était encore en lecture : joignez de nouveau les suivants.",
   "chat_pdf_locked": "{name} est protégé par un mot de passe. Retirez-le, puis joignez de nouveau le fichier.",
   "chat_pdf_pages_unread": [
     {
@@ -116,8 +117,8 @@
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "La page {pages} de {name} est une image, que l’assistant ne voit pas. Joignez-en une photo si elle compte.",
-        "countPlural=other": "Les pages {pages} de {name} sont des images, que l’assistant ne voit pas. Joignez une photo de celles qui comptent."
+        "countPlural=one": "La page {pages} de {name} contient une image, que l’assistant ne voit pas. Joignez-en une photo si elle compte.",
+        "countPlural=other": "Les pages {pages} de {name} contiennent des images, que l’assistant ne voit pas. Joignez une photo de celles qui comptent."
       }
     }
   ],
@@ -158,6 +159,7 @@
   "chat_again": "Répondre de nouveau",
   "chat_edit": "Modifier le message",
   "chat_editing": "Vous modifiez votre dernier message : sa réponse sera remplacée.",
+  "chat_editing_after": "La conversation a continué : ce message partira à la suite, sans rien remplacer.",
   "chat_send_after": "Envoyer après cette réponse",
   "chat_waiting": "Envoyé après cette réponse",
   "chat_waiting_held": "Pas encore envoyé",

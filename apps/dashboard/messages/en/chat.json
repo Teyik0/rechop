@@ -105,6 +105,7 @@
   "chat_files_full": "{name} does not fit: a conversation holds up to {max} of text from files. Start a new one.",
   "chat_files_only": "The assistant reads photos, CSV files and PDFs. Save an Excel file as CSV first.",
   "chat_files_reading": "Reading the file…",
+  "chat_files_wait": "A file was still being read: attach the next ones again.",
   "chat_pdf_locked": "{name} is protected by a password. Remove it, then attach the file again.",
   "chat_pdf_pages_unread": [
     {
@@ -116,8 +117,8 @@
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Page {pages} of {name} is an image, which the assistant does not see. Attach a photo of it if it matters.",
-        "countPlural=other": "Pages {pages} of {name} are images, which the assistant does not see. Attach a photo of those that matter."
+        "countPlural=one": "Page {pages} of {name} has an image, which the assistant does not see. Attach a photo of it if it matters.",
+        "countPlural=other": "Pages {pages} of {name} have images, which the assistant does not see. Attach a photo of those that matter."
       }
     }
   ],
@@ -158,6 +159,7 @@
   "chat_again": "Answer again",
   "chat_edit": "Edit the message",
   "chat_editing": "Editing your last message: its answer will be replaced.",
+  "chat_editing_after": "The conversation has gone on: this message will be sent after it, and replaces nothing.",
   "chat_send_after": "Send after this answer",
   "chat_waiting": "Sent after this answer",
   "chat_waiting_held": "Not sent yet",
