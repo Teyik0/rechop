@@ -191,7 +191,7 @@ const niceCeil = (value: number) => {
 function RevenueChart({ currency, days, previousRevenue }: Series) {
   const total = sum(days.map((day) => day.revenue));
   const top = niceCeil(Math.max(...days.map((day) => day.revenue)));
-  const every = days.length <= 7 ? 1 : Math.round(days.length / 4);
+  const every = days.length <= 7 ? 2 : Math.round(days.length / 4);
   const label = (i: number) => {
     if (i === days.length - 1) {
       return m.home_today();

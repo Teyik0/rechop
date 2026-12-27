@@ -76,7 +76,7 @@
   "home_period": "Période",
   "home_period_days": "{days} j",
   "home_no_store": "Aucune boutique ne vend pour l’instant.",
-  "home_today": "Aujourd’hui",
+  "home_today": "Auj.",
   "home_revenue_versus": "{change} par rapport aux {days} jours précédents",
   "home_revenue_chart": "Chiffre d’affaires par jour sur les {days} derniers jours, {total} au total",
   "home_revenue_daily": "Chiffre d’affaires par jour"
