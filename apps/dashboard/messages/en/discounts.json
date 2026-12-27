@@ -1,0 +1,305 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "discounts_new": "New Discount",
+  "discounts_search": "Search discounts",
+  "discounts_search_placeholder": "Search name or code…",
+  "discounts_state": "State",
+  "discounts_state_all": "All",
+  "discounts_state_live": "Live",
+  "discounts_state_scheduled": "Scheduled",
+  "discounts_state_ended": "Ended",
+  "discounts_state_used_up": "Used up",
+  "discounts_state_disabled": "Disabled",
+  "discounts_scheduled_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} scheduled",
+        "countPlural=other": "{shown} scheduled"
+      }
+    }
+  ],
+  "discounts_redemptions": "Redemptions · 30 Days",
+  "discounts_redemptions_hint": "paid orders",
+  "discounts_given_30": "Discount Given · 30 Days",
+  "discounts_share_of_sales": "{share} of sales",
+  "discounts_ending_soon": "Ending Soon",
+  "discounts_ending_soon_hint": "within 7 days",
+  "discounts_column": "Discount",
+  "discounts_value": "Value",
+  "discounts_applies_to": "Applies To",
+  "discounts_usage": "Usage",
+  "discounts_period": "Period",
+  "discounts_automatic": "Automatic",
+  "discounts_codes_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} code",
+        "countPlural=other": "{shown} codes"
+      }
+    }
+  ],
+  "discounts_once": "once per customer",
+  "discounts_no_code": "No code",
+  "discounts_usage_of": "{name} usage",
+  "discounts_unlimited": "unlimited",
+  "discounts_none_found": "No discounts found",
+  "discounts_none_yet": "Create a discount to give customers a code at checkout.",
+  "discounts_bought": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} bought",
+        "countPlural=other": "{shown} bought"
+      }
+    }
+  ],
+  "discounts_free": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} free",
+        "countPlural=other": "{shown} free"
+      }
+    }
+  ],
+  "discounts_at": "{shown} at −{percent} %",
+  "discounts_free_shipping": "Free shipping",
+  "discounts_group_price": "{shown} for {price}",
+  "discounts_not_in": "Not in {currencies}",
+  "discounts_from_day": "From {day}",
+  "discounts_until_day": "Until {day}",
+  "discounts_no_end": "No end",
+  "discounts_count_product": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} product",
+        "countPlural=other": "{shown} products"
+      }
+    }
+  ],
+  "discounts_count_variant": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variant",
+        "countPlural=other": "{shown} variants"
+      }
+    }
+  ],
+  "discounts_count_category": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} category",
+        "countPlural=other": "{shown} categories"
+      }
+    }
+  ],
+  "discounts_count_collection": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} collection",
+        "countPlural=other": "{shown} collections"
+      }
+    }
+  ],
+  "discounts_minimum": "min {amount}",
+  "discounts_from_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "from {shown} item",
+        "countPlural=other": "from {shown} items"
+      }
+    }
+  ],
+  "discounts_whole_order": "Whole order",
+  "discounts_buys": "Buys {items}",
+  "discounts_gets": "Gets {items}",
+  "discounts_any_item": "any item",
+  "discounts_kind_percent": "Percentage",
+  "discounts_kind_percent_hint": "−x % on eligible items",
+  "discounts_kind_amount": "Fixed amount",
+  "discounts_kind_amount_hint": "split across items",
+  "discounts_kind_price": "Fixed price",
+  "discounts_kind_price_hint": "n items for one price",
+  "discounts_kind_buy_get": "Buy X Get Y",
+  "discounts_kind_buy_get_hint": "buy some, get some",
+  "discounts_kind_shipping_hint": "shipping set to 0",
+  "discounts_stores_all": "All stores",
+  "discounts_stores_all_hint": "new ones included",
+  "discounts_stores_some": "Some stores",
+  "discounts_stores_some_hint": "only the ones you pick",
+  "discounts_with_code": "With a code",
+  "discounts_with_code_hint": "customers type it at checkout",
+  "discounts_automatic_hint": "applies by itself in the cart",
+  "discounts_role_buy": "Customer Buys",
+  "discounts_role_get": "Customer Gets",
+  "discounts_role_get_hint": "As a gift, its single variant is added to the cart once per order. Otherwise the cheapest eligible items of the cart are taken off.",
+  "discounts_variants": "Variants",
+  "discounts_categories": "Categories",
+  "discounts_collections": "Collections",
+  "discounts_starts": "Starts",
+  "discounts_starts_empty": "Empty: starts once created.",
+  "discounts_ends": "Ends",
+  "discounts_ends_empty": "Empty: no end date.",
+  "discounts_now": "Now",
+  "discounts_tomorrow": "Tomorrow",
+  "discounts_in_a_week": "In a week",
+  "discounts_in_30_days": "In 30 days",
+  "discounts_pick_date": "Pick a date",
+  "discounts_time": "Time",
+  "discounts_paris": "Paris",
+  "discounts_clear": "Clear",
+  "discounts_done": "Done",
+  "discounts_date_invalid": "Enter a valid date and time",
+  "discounts_date_skipped": "This time does not exist in Paris (clocks go forward)",
+  "discounts_dates_note": "Dates are in Paris time.",
+  "discounts_min_items": "Minimum Eligible Items",
+  "discounts_group_items": "Items per Group",
+  "discounts_bought_items": "Items Bought",
+  "discounts_offered_items": "Items Offered",
+  "discounts_items_unit": "items",
+  "discounts_quantity_range": "From {least} to 100 items",
+  "discounts_percent_range": "From 1 to 100 %",
+  "discounts_group_price_label": "Price per Group",
+  "discounts_percent_offered": "Off the Offered Items",
+  "discounts_min_subtotal": "Minimum Eligible Subtotal",
+  "discounts_money_in": "{title} in {currency}",
+  "discounts_not_offered": "Not offered",
+  "discounts_amount_least": "Enter a value of at least {amount}",
+  "discounts_minimum_range": "Enter a minimum from 0 to {amount}",
+  "discounts_amount_missing": "Enter a value in at least one currency",
+  "discounts_reach_stale": "Save to update the eligible variants.",
+  "discounts_reach_over": "Eligible now: more than {variants}.",
+  "discounts_reach": "Eligible now: {variants} across {products}.",
+  "discounts_sum_none": "A discount",
+  "discounts_sum_no_item": "no item yet",
+  "discounts_sum_buy_get": "buying {bought}, getting {given}",
+  "discounts_sum_on": "on {items}",
+  "discounts_sum_whole": "on the whole order",
+  "discounts_sum_every_store": "in every store",
+  "discounts_sum_only_in": "only in {stores}",
+  "discounts_sum_no_store": "in no store yet",
+  "discounts_sum_adds": "adds to the other promotions",
+  "discounts_sum_combines": "combines with other combinable promotions",
+  "discounts_sum_automatic": "automatic",
+  "discounts_sum_code": "with a code",
+  "discounts_sum_from_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "from {shown} eligible item",
+        "countPlural=other": "from {shown} eligible items"
+      }
+    }
+  ],
+  "discounts_sum_minimum": "from {amount} of eligible items",
+  "discounts_sum_no_minimum": "no minimum",
+  "discounts_sum_gift": "added as a gift",
+  "discounts_sum_until": "until {date}",
+  "discounts_sum_no_end": "no end date",
+  "discounts_code_uses_wrong": "Each code takes at least 1 use, or leave it empty for unlimited",
+  "discounts_code_wrong": "Use 3 to 32 uppercase letters, digits, - or _",
+  "discounts_code_count_wrong": "Generate 1 to 500 codes",
+  "discounts_code_length_wrong": "The random part takes 6 to 16 characters",
+  "discounts_code_prefix_wrong": "The prefix takes up to 16 uppercase letters, digits, - or _",
+  "discounts_codes": "Codes",
+  "discounts_one_code": "One Code",
+  "discounts_unique_codes": "Generate Unique Codes",
+  "discounts_how_many": "How Many",
+  "discounts_codes_unit": "codes",
+  "discounts_prefix": "Prefix",
+  "discounts_random_part": "Random Part",
+  "discounts_chars_unit": "chars",
+  "discounts_code_preview": "Preview:",
+  "discounts_code": "Code",
+  "discounts_uses_per_code": "Uses per Code",
+  "discounts_uses_unlimited": "Unlimited",
+  "discounts_uses_unit": "uses",
+  "discounts_code_added": "Code {code} added.",
+  "discounts_codes_generated": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} code generated.",
+        "countPlural=other": "{shown} codes generated."
+      }
+    }
+  ],
+  "discounts_add_codes": "Add Codes",
+  "discounts_add_codes_detail": "One shared code, or unique random codes for influencers and customer service, downloaded as CSV once created.",
+  "discounts_add_code": "Add Code",
+  "discounts_generate": "Generate {shown}",
+  "discounts_code_deleted": "Code {code} deleted.",
+  "discounts_codes_note": "Each code has its own usage limit. A code an order used cannot be deleted.",
+  "discounts_csv": "CSV",
+  "discounts_code_copied": "{code} copied.",
+  "discounts_code_used": "Used by orders",
+  "discounts_delete_code": "Delete {code}",
+  "discounts_codes_shown": "Newest {loaded} of {total} codes shown. The CSV has them all.",
+  "discounts_codes_none": "No code: customers cannot use this discount until you add one.",
+  "discounts_automatic_note": "Applies by itself to every cart that meets its rule, without a code. Combinable promotions stack; otherwise the cart keeps the one that takes the most off.",
+  "discounts_codes_new_note": "What customers type at checkout. Add more codes once the discount exists.",
+  "discounts_searching": "Searching…",
+  "discounts_search_failed": "Search failed. Edit the name to retry.",
+  "discounts_search_none": "Nothing matches this name.",
+  "discounts_search_hint": "Type a name to search.",
+  "discounts_targets_placeholder": "Search products, variants, categories, collections, stocks…",
+  "discounts_add_target": "Add a target",
+  "discounts_add_target_buy": "Add a target to what the customer buys",
+  "discounts_add_target_get": "Add a target to what the customer gets",
+  "discounts_remove_target": "Remove {name}",
+  "discounts_targets_note": "An item is eligible when it matches any target. A stock reaches every variant that draws from it.",
+  "discounts_buys_any": "Buys any item",
+  "discounts_buys_specific": "Buys specific items",
+  "discounts_specific_items": "Specific items",
+  "discounts_need_offered": "Add at least one offered item",
+  "discounts_need_bought": "Add at least one bought item",
+  "discounts_need_target": "Add at least one target",
+  "discounts_performance": "Performance",
+  "discounts_pending_checkouts": "Pending checkouts",
+  "discounts_given": "Discount given",
+  "discounts_revenue": "Revenue",
+  "discounts_view_orders": "View orders →",
+  "discounts_delete": "Delete Discount",
+  "discounts_delete_note": "Possible until an order uses it. Deactivate it afterwards.",
+  "discounts_delete_detail": "Its codes go with it. Refused once an order used it. This cannot be undone.",
+  "discounts_deleted": "Discount deleted.",
+  "discounts_created": "Discount created.",
+  "discounts_saved": "Discount saved.",
+  "discounts_details": "Details",
+  "discounts_details_note": "Customers see the name of an automatic promotion in their cart, and the code of the others.",
+  "discounts_name_missing": "Name the discount",
+  "discounts_name_placeholder": "Christmas 2026…",
+  "discounts_applies": "Applies",
+  "discounts_type": "Type",
+  "discounts_applies_in": "Applies In",
+  "discounts_store_missing": "Pick at least one store",
+  "discounts_gift": "Add the offered variant to the cart as a gift (a single variant, 100 % off)",
+  "discounts_shipping_adds": "Free shipping always adds to the other promotions.",
+  "discounts_combinable": "Combines with other combinable promotions",
+  "discounts_once_automatic": "Once per customer, only for customers signed in to an account",
+  "discounts_once_code": "Once per customer, across every code of this discount",
+  "discounts_active": "Active",
+  "discounts_summary": "Summary",
+  "discounts_create": "Create Discount",
+  "discounts_new_bar": "New discount",
+  "discounts_prefix_placeholder": "INFLU-",
+  "discounts_code_placeholder": "NOEL10"
+}

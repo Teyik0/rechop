@@ -33,11 +33,14 @@ import {
   formatAmounts,
   formatCount,
   formatList,
+  formatPercent,
   formatPrice,
   formatShopDay,
+  plural,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import { useStores } from "../../../../lib/stores";
+import { m } from "../../../../paraglide/messages";
 import type { DraftAmount } from "./amounts";
 import { minimumText, missingCurrencies } from "./amounts";
 
@@ -74,11 +77,22 @@ export const valueText = ({
   );
   switch (kind) {
     case "BUY_GET":
-      return `${formatCount(minQuantity)} bought, ${formatCount(getQuantity ?? 1)} ${percent === 100 ? "free" : `at −${percent} %`}`;
+      return [
+        m.discounts_bought(plural(minQuantity)),
+        percent === 100
+          ? m.discounts_free(plural(getQuantity ?? 1))
+          : m.discounts_at({
+              percent: percent ?? 0,
+              shown: formatCount(getQuantity ?? 1),
+            }),
+      ].join(", ");
     case "FREE_SHIPPING":
-      return "Free shipping";
+      return m.discounts_free_shipping();
     case "FIXED_PRICE":
-      return `${formatCount(minQuantity)} for ${values.join(" / ")}`;
+      return m.discounts_group_price({
+        price: values.join(" / "),
+        shown: formatCount(minQuantity),
+      });
     case "AMOUNT":
       return values.map((value) => `−${value}`).join(" / ");
     default:
@@ -94,7 +108,7 @@ export function MissingCurrencies({
   const missing = missingCurrencies(discount, useStores());
   return missing.length ? (
     <span className="text-warning text-xs font-normal">
-      Not in {missing.join(", ")}
+      {m.discounts_not_in({ currencies: missing.join(", ") })}
     </span>
   ) : null;
 }
@@ -103,20 +117,25 @@ export const periodText = ({ startsAt, endsAt, state }: Discount) => {
   if (state === "scheduled") {
     return endsAt
       ? `${formatShopDay(startsAt)} → ${formatShopDay(endsAt)}`
-      : `From ${formatShopDay(startsAt)}`;
+      : m.discounts_from_day({ day: formatShopDay(startsAt) });
   }
-  return endsAt ? `Until ${formatShopDay(endsAt)}` : "No end";
+  return endsAt
+    ? m.discounts_until_day({ day: formatShopDay(endsAt) })
+    : m.discounts_no_end();
 };
 
 export const STATES = {
-  live: { label: "Live", dot: "bg-success" },
-  scheduled: { label: "Scheduled", dot: "bg-primary" },
-  ended: { label: "Ended", dot: "bg-muted-foreground" },
-  used_up: { label: "Used up", dot: "bg-destructive" },
-  disabled: { label: "Disabled", dot: "bg-muted-foreground/50" },
+  live: { label: m.discounts_state_live, dot: "bg-success" },
+  scheduled: { label: m.discounts_state_scheduled, dot: "bg-primary" },
+  ended: { label: m.discounts_state_ended, dot: "bg-muted-foreground" },
+  used_up: { label: m.discounts_state_used_up, dot: "bg-destructive" },
+  disabled: {
+    label: m.discounts_state_disabled,
+    dot: "bg-muted-foreground/50",
+  },
 } as const satisfies Record<
   DiscountModel.discountState,
-  { label: string; dot: string }
+  { label: () => string; dot: string }
 >;
 
 export function StateBadge({ state }: Pick<Discount, "state">) {
@@ -126,7 +145,7 @@ export function StateBadge({ state }: Pick<Discount, "state">) {
         aria-hidden="true"
         className={`size-1.5 rounded-full ${STATES[state].dot}`}
       />
-      {STATES[state].label}
+      {STATES[state].label()}
     </span>
   );
 }
@@ -145,7 +164,7 @@ export function UsageMeter({
       <span>
         {formatCount(used)}{" "}
         <span className="text-muted-foreground text-xs">
-          / {limit === null ? "unlimited" : formatCount(limit)}
+          / {limit === null ? m.discounts_unlimited() : formatCount(limit)}
         </span>
       </span>
       {limit === null ? null : (
@@ -161,21 +180,21 @@ export function UsageMeter({
   );
 }
 
-const TARGET_NAMES = {
-  product: ["product", "products"],
-  variant: ["variant", "variants"],
-  category: ["category", "categories"],
-  collection: ["collection", "collections"],
-  inventory: ["stock", "stocks"],
+const TARGET_COUNTS = {
+  product: m.discounts_count_product,
+  variant: m.discounts_count_variant,
+  category: m.discounts_count_category,
+  collection: m.discounts_count_collection,
+  inventory: m.common_stocks,
 } as const satisfies Record<
   DiscountModel.targetType,
-  readonly [string, string]
+  (inputs: ReturnType<typeof plural>) => string
 >;
 
 export const targetCount = (type: DiscountModel.targetType, count: number) =>
-  `${formatCount(count)} ${TARGET_NAMES[type][count === 1 ? 0 : 1]}`;
+  TARGET_COUNTS[type](plural(count));
 
-const ROLE_NAMES = { BUY: "Buys", GET: "Gets" } as const;
+const ROLE_ITEMS = { BUY: m.discounts_buys, GET: m.discounts_gets } as const;
 
 const shareOfSales = ({
   discountGiven,
@@ -184,7 +203,9 @@ const shareOfSales = ({
   const [given, ...others] = discountGiven;
   const sold = revenue.find(({ currency }) => currency === given?.currency);
   return given && sold && sold.amount + given.amount > 0 && !others.length
-    ? `${((given.amount / (sold.amount + given.amount)) * 100).toFixed(1)} % of sales`
+    ? m.discounts_share_of_sales({
+        share: formatPercent(given.amount / (sold.amount + given.amount)),
+      })
     : undefined;
 };
 
@@ -192,9 +213,9 @@ function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
   const stores = useStores();
   const minimums = minimumText(discount.amounts);
   const limits = [
-    minimums && `min ${minimums}`,
+    minimums && m.discounts_minimum({ amount: minimums }),
     discount.kind !== "BUY_GET" && discount.minQuantity > 1
-      ? `from ${formatCount(discount.minQuantity)} items`
+      ? m.discounts_from_items(plural(discount.minQuantity))
       : "",
     discount.storeIds &&
       formatList(
@@ -211,7 +232,7 @@ function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
   if (discount.appliesTo === "ORDER" && discount.kind !== "BUY_GET") {
     return (
       <div className="grid">
-        Whole order
+        {m.discounts_whole_order()}
         {minimum}
       </div>
     );
@@ -232,7 +253,9 @@ function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
             if (!roles) {
               return counts;
             }
-            return `${ROLE_NAMES[role]} ${counts || "any item"}`;
+            return ROLE_ITEMS[role]({
+              items: counts || m.discounts_any_item(),
+            });
           })
           .filter(Boolean)
           .join(roles ? " → " : " · ")}
@@ -253,24 +276,24 @@ export function DiscountStats({ facets }: { facets: DiscountModel.facets }) {
     <Stats
       items={[
         {
-          label: "Live",
+          label: m.discounts_state_live(),
           value: formatCount(facets.state.live),
-          hint: `${formatCount(facets.state.scheduled)} scheduled`,
+          hint: m.discounts_scheduled_count(plural(facets.state.scheduled)),
         },
         {
-          label: "Redemptions · 30 Days",
+          label: m.discounts_redemptions(),
           value: formatCount(facets.redemptions),
-          hint: "paid orders",
+          hint: m.discounts_redemptions_hint(),
         },
         {
-          label: "Discount Given · 30 Days",
+          label: m.discounts_given_30(),
           value: formatAmounts(facets.discountGiven),
           hint: shareOfSales(facets),
         },
         {
-          label: "Ending Soon",
+          label: m.discounts_ending_soon(),
           value: formatCount(facets.endingSoon),
-          hint: "within 7 days",
+          hint: m.discounts_ending_soon_hint(),
           tone: facets.endingSoon ? "warning" : undefined,
         },
       ]}
@@ -308,15 +331,15 @@ export function Discounts({
     <>
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
-          aria-label="Search discounts"
+          aria-label={m.discounts_search()}
           maxLength={100}
           name="search"
           onSearch={(q) => update({ q })}
-          placeholder="Search name or code…"
+          placeholder={m.discounts_search_placeholder()}
           value={current.q}
         />
         <ToggleGroup
-          aria-label="State"
+          aria-label={m.discounts_state()}
           className="bg-muted flex-wrap p-0.5"
           onValueChange={([value]) => {
             if (value) {
@@ -332,7 +355,9 @@ export function Discounts({
               key={value}
               value={value}
             >
-              {value === "all" ? "All" : STATES[value].label}
+              {value === "all"
+                ? m.discounts_state_all()
+                : STATES[value].label()}
               <span className="text-muted-foreground text-xs tabular-nums">
                 {formatCount(facets.state[value])}
               </span>
@@ -346,7 +371,7 @@ export function Discounts({
           size="sm"
         >
           <PlusIcon data-icon="inline-start" />
-          New Discount
+          {m.discounts_new()}
         </Button>
       </div>
       {discounts.length || error ? (
@@ -358,14 +383,18 @@ export function Discounts({
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-4">Discount</TableHead>
-                  <TableHead>Value</TableHead>
+                  <TableHead className="pl-4">{m.discounts_column()}</TableHead>
+                  <TableHead>{m.discounts_value()}</TableHead>
                   <TableHead className="hidden md:table-cell">
-                    Applies To
+                    {m.discounts_applies_to()}
                   </TableHead>
-                  <TableHead className="hidden sm:table-cell">Usage</TableHead>
-                  <TableHead className="hidden lg:table-cell">Period</TableHead>
-                  <TableHead className="pr-4">Status</TableHead>
+                  <TableHead className="hidden sm:table-cell">
+                    {m.discounts_usage()}
+                  </TableHead>
+                  <TableHead className="hidden lg:table-cell">
+                    {m.discounts_period()}
+                  </TableHead>
+                  <TableHead className="pr-4">{m.common_status()}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -381,7 +410,7 @@ export function Discounts({
                           {inDefault(discount.name)}
                         </Link>
                         <span className="text-muted-foreground truncate text-xs">
-                          {discount.automatic ? "Automatic" : null}
+                          {discount.automatic ? m.discounts_automatic() : null}
                           {!discount.automatic &&
                           discount.codes.count === 1 &&
                           discount.codes.first ? (
@@ -391,9 +420,11 @@ export function Discounts({
                           ) : null}
                           {discount.automatic || discount.codes.count === 1
                             ? null
-                            : `${formatCount(discount.codes.count)} codes`}
+                            : m.discounts_codes_count(
+                                plural(discount.codes.count),
+                              )}
                           {discount.oncePerCustomer
-                            ? " · once per customer"
+                            ? ` · ${m.discounts_once()}`
                             : ""}
                         </span>
                       </div>
@@ -410,11 +441,13 @@ export function Discounts({
                     <TableCell className="hidden sm:table-cell">
                       {discount.automatic ? (
                         <span className="text-muted-foreground text-xs">
-                          No code
+                          {m.discounts_no_code()}
                         </span>
                       ) : (
                         <UsageMeter
-                          label={`${inDefault(discount.name)} usage`}
+                          label={m.discounts_usage_of({
+                            name: inDefault(discount.name),
+                          })}
                           limit={discount.codes.limit}
                           used={discount.codes.used}
                         />
@@ -443,11 +476,11 @@ export function Discounts({
       ) : (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyTitle>No discounts found</EmptyTitle>
+            <EmptyTitle>{m.discounts_none_found()}</EmptyTitle>
             <EmptyDescription>
               {listed.q || listed.state
-                ? "Try another search, or clear the filters."
-                : "Create a discount to give customers a code at checkout."}
+                ? m.common_no_match()
+                : m.discounts_none_yet()}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

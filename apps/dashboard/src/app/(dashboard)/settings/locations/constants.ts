@@ -1,26 +1,10 @@
-export const LOCATION_REFUSALS = {
-  LOCATION_NAME_TAKEN: [
-    "This name is taken",
-    "Another location already has this name. Pick another one.",
-  ],
-  LAST_LOCATION: [
-    "This is your only location",
-    "Your organization keeps at least one location. Create another one first.",
-  ],
-  LAST_STORE_LOCATION: [
-    "A store sells from this location alone",
-    "Give it another location first, in Stock from on its page.",
-  ],
-  LOCATION_HOLDS_STOCK: [
-    "This location still holds stock",
-    "Transfer its stock to another location from Stocks, then delete it.",
-  ],
-  LOCATION_IN_USE: [
-    "Orders reserved or shipped stock here",
-    "It stays as their record. To stop selling from it, untick its stores in Sold By.",
-  ],
-  LOCATION_LIMIT: [
-    "No room for another location",
-    "Your organization has reached its limit of locations.",
-  ],
-} as const;
+import { m } from "../../../../paraglide/messages";
+
+export const LOCATION_TITLES: Partial<Record<string, () => string>> = {
+  LAST_LOCATION: m.locations_last,
+  LAST_STORE_LOCATION: m.locations_last_store,
+  LOCATION_HOLDS_STOCK: m.locations_holds_stock,
+  LOCATION_IN_USE: m.locations_in_use,
+  LOCATION_LIMIT: m.locations_limit,
+  LOCATION_NAME_TAKEN: m.locations_name_taken,
+};

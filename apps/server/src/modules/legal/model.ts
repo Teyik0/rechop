@@ -105,8 +105,10 @@ const passesLuhn = (digits: string) =>
     10 ===
   0;
 
-const vatKey = (digits: string) =>
-  String((12 + 3 * (Number(digits) % 97)) % 97).padStart(2, "0");
+export const vatNumberOf = (digits: string) => {
+  const key = (12 + 3 * (Number(digits) % 97)) % 97;
+  return `FR${String(key).padStart(2, "0")}${digits}`;
+};
 
 const NO_SIREN =
   "This SIREN does not exist: check its 9 digits, without spaces.";
@@ -254,7 +256,7 @@ const problemOf = ({
   if (!(vatExempt || FRENCH_VAT_AREA.test(postalCode))) {
     return "Rechop computes the VAT of mainland France only: a business overseas that charges VAT cannot sell with it yet.";
   }
-  return vatNumber && vatNumber !== `FR${vatKey(number)}${number}`
+  return vatNumber && vatNumber !== vatNumberOf(number)
     ? "This VAT number is not the one of this SIREN."
     : "";
 };

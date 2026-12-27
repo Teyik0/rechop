@@ -8,6 +8,7 @@ import type { currency } from "@rechop/server/modules/price-lists/model";
 
 import { formatPrice } from "../../../../lib/format";
 import type { Store } from "../../../../lib/stores";
+import { m } from "../../../../paraglide/messages";
 
 export interface DraftAmount {
   currency: currency;
@@ -96,10 +97,10 @@ export const amountBreak = (
   { currency: code, value, minSubtotal }: DraftAmount,
 ) => {
   if (hasValue(kind) && !(value && value >= 1 && value <= MAX_PRICE)) {
-    return `Enter a value of at least ${formatPrice(1, code)}`;
+    return m.discounts_amount_least({ amount: formatPrice(1, code) });
   }
   return minSubtotal !== null && !(minSubtotal >= 0 && minSubtotal <= MAX_PRICE)
-    ? `Enter a minimum from 0 to ${formatPrice(MAX_PRICE, code)}`
+    ? m.discounts_minimum_range({ amount: formatPrice(MAX_PRICE, code) })
     : undefined;
 };
 
@@ -108,7 +109,7 @@ export const amountsError = (
   amounts: DraftAmount[],
 ) =>
   hasValue(kind) && !amounts.length
-    ? "Enter a value in at least one currency"
+    ? m.discounts_amount_missing()
     : amounts.map((amount) => amountBreak(kind, amount)).find(Boolean);
 
 export const minimumText = (amounts: DraftAmount[]) =>

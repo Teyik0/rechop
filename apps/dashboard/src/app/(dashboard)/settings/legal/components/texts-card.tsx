@@ -7,7 +7,22 @@ import { ROW_LINK } from "../../../../../components/row-link";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { formatDate, languageName } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
-import { LEGAL_TEXTS } from "../constants";
+import { m } from "../../../../../paraglide/messages";
+import { LEGAL_TEXTS, titleOf } from "../constants";
+
+const stateOf = (
+  outdated: boolean,
+  published?: LegalModel.listResult["texts"][number],
+) => {
+  if (!published) {
+    return m.legal_text_row_draft();
+  }
+  const shown = {
+    date: formatDate(published.createdAt),
+    version: published.version,
+  };
+  return outdated ? m.legal_text_row_outdated(shown) : m.legal_text_row(shown);
+};
 
 export function TextsCard({
   identityAt,
@@ -16,7 +31,7 @@ export function TextsCard({
 }: LegalModel.listResult & { identityAt: Date | undefined }) {
   const { locales } = useLocales();
   const rows = locales.flatMap(({ code }) =>
-    LEGAL_TEXTS.map(({ kind, path, title }) => {
+    LEGAL_TEXTS.map(({ kind, path }) => {
       const isIt = (one: Pick<LegalModel.publishBody, "kind" | "locale">) =>
         one.kind === kind && one.locale === code;
       const published = texts.find(isIt);
@@ -30,15 +45,12 @@ export function TextsCard({
         ),
         path,
         published,
-        title,
+        title: titleOf(kind),
       };
     }),
   );
   return (
-    <SettingsCard
-      description="What a customer accepts before they pay, and what you do with their data. The same texts serve every store. A store refuses checkout in a language while one of its texts is missing."
-      title="Terms and Privacy"
-    >
+    <SettingsCard description={m.legal_texts_note()} title={m.legal_texts()}>
       <ul className="divide-y border-t">
         {rows.map(
           ({ code, missing: needed, outdated, path, published, title }) => (
@@ -59,15 +71,17 @@ export function TextsCard({
                   </span>
                 </Link>
                 <span className="text-muted-foreground text-xs">
-                  {published
-                    ? `Version ${published.version}, published ${formatDate(published.createdAt)}${outdated ? ", before your current legal identity: publish it again if it names the old one, or says otherwise about VAT" : ""}`
-                    : "Start from a draft filled in with your business"}
+                  {stateOf(outdated, published)}
                 </span>
               </div>
-              {needed ? <Badge variant="destructive">Missing</Badge> : null}
-              {outdated ? <Badge variant="secondary">To Check</Badge> : null}
+              {needed ? (
+                <Badge variant="destructive">{m.legal_missing()}</Badge>
+              ) : null}
+              {outdated ? (
+                <Badge variant="secondary">{m.legal_to_check()}</Badge>
+              ) : null}
               {needed || published ? null : (
-                <Badge variant="secondary">Not published</Badge>
+                <Badge variant="secondary">{m.legal_not_published()}</Badge>
               )}
               <ChevronRightIcon
                 aria-hidden="true"

@@ -27,7 +27,8 @@ import type { Organization } from "../../../../../components/organization-switch
 import { SettingsCard } from "../../../../../components/settings-card";
 import { UserAvatar } from "../../../../../components/user-avatar";
 import { authClient } from "../../../../../lib/api";
-import { formatAgo, formatList } from "../../../../../lib/format";
+import { formatAgo, formatList, plural } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import { roleLabel, ROLES } from "../constants";
 import { InviteDialog } from "./invite-dialog";
 import { toastTeamError } from "./team-error";
@@ -63,7 +64,9 @@ export function MembersCard({
         return;
       }
       toast.success(
-        `${member.name} is now ${role === "owner" ? "an owner" : "a member"}.`,
+        role === "owner"
+          ? m.team_role_now_owner({ name: member.name })
+          : m.team_role_now_member({ name: member.name }),
       );
       await refresh();
     });
@@ -88,7 +91,7 @@ export function MembersCard({
         return;
       }
       setLeaving(null);
-      toast.success(`${member.name} no longer has access.`);
+      toast.success(m.team_access_removed({ name: member.name }));
       await refresh();
     });
 
@@ -97,8 +100,11 @@ export function MembersCard({
       action={
         canManage ? <InviteDialog organizationId={organization.id} /> : null
       }
-      description={`Who has access to ${organization.name}.${canManage ? "" : " Only owners invite, remove or change roles."}`}
-      title="Members"
+      description={[
+        m.team_members_note({ organization: organization.name }),
+        canManage ? "" : m.team_members_owner(),
+      ].join(" ")}
+      title={m.team_members()}
     >
       <ul className="divide-y border-t">
         {members.map((member) => (
@@ -125,21 +131,25 @@ export function MembersCard({
               <AlertDialogHeader>
                 <AlertDialogTitle>
                   {leaving.userId === me.id
-                    ? `Leave ${organization.name}?`
-                    : `Remove ${leaving.name}?`}
+                    ? m.team_leave_title({ organization: organization.name })
+                    : m.team_remove_title({ name: leaving.name })}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {consequences(leaving, apiKeys, leaving.userId === me.id)}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+                <AlertDialogCancel disabled={pending}>
+                  {m.common_cancel()}
+                </AlertDialogCancel>
                 <AlertDialogAction
                   disabled={pending}
                   onClick={() => remove(leaving)}
                   variant="destructive"
                 >
-                  {leaving.userId === me.id ? "Leave" : "Remove"}
+                  {leaving.userId === me.id
+                    ? m.team_leave()
+                    : m.common_remove()}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </>
@@ -178,12 +188,12 @@ function MemberRow({
           <span className="truncate">{member.name}</span>
           {mine ? (
             <Badge className="rounded-md" variant="secondary">
-              You
+              {m.team_you()}
             </Badge>
           ) : null}
           {member.twoFactorEnabled ? null : (
             <Badge className="rounded-md" variant="destructive">
-              Two-factor not set up
+              {m.team_no_two_factor()}
             </Badge>
           )}
         </span>
@@ -195,8 +205,7 @@ function MemberRow({
         </span>
         {mine && lastOwner ? (
           <span className="text-muted-foreground text-xs">
-            You are the only owner. Make someone else an owner before you leave
-            or change your role.
+            {m.team_last_owner()}
           </span>
         ) : null}
       </div>
@@ -213,13 +222,17 @@ function MemberRow({
       )}
       {mine || canManage ? (
         <Button
-          aria-label={mine ? "Leave the team" : `Remove ${member.name}`}
+          aria-label={
+            mine
+              ? m.team_leave_team()
+              : m.team_remove_name({ name: member.name })
+          }
           disabled={pending || lastOwner}
           onClick={onLeave}
           size="sm"
           variant="outline"
         >
-          {mine ? "Leave" : "Remove"}
+          {mine ? m.team_leave() : m.common_remove()}
         </Button>
       ) : null}
     </li>
@@ -240,7 +253,7 @@ function RoleMenu({
       <DropdownMenuTrigger
         render={
           <Button
-            aria-label={`Role of ${member.name}`}
+            aria-label={m.team_role_of({ name: member.name })}
             disabled={disabled}
             size="sm"
             variant="outline"
@@ -260,9 +273,9 @@ function RoleMenu({
           {ROLES.map(({ description, label, value }) => (
             <DropdownMenuRadioItem key={value} value={value}>
               <span className="grid gap-0.5">
-                <span className="font-medium">{label}</span>
+                <span className="font-medium">{label()}</span>
                 <span className="text-muted-foreground text-xs text-pretty">
-                  {description}
+                  {description()}
                 </span>
               </span>
             </DropdownMenuRadioItem>
@@ -275,11 +288,11 @@ function RoleMenu({
 
 const activity = ({ lastActiveAt, twoFactorEnabled }: Member) => {
   if (!twoFactorEnabled) {
-    return "No access until then";
+    return m.team_no_access();
   }
   return lastActiveAt
-    ? `Signed in ${formatAgo(lastActiveAt)}`
-    : "Never signed in";
+    ? m.team_signed_in({ ago: formatAgo(lastActiveAt) })
+    : m.team_never_signed_in();
 };
 
 const consequences = (
@@ -290,17 +303,15 @@ const consequences = (
   const created = apiKeys.filter(
     ({ createdBy }) => createdBy?.id === member.userId,
   );
-  const names = formatList(created.map(({ name }) => name ?? "Unnamed"));
-  const who = mine ? "you" : "they";
+  const names = formatList(
+    created.map(({ name }) => name ?? m.team_key_unnamed()),
+  );
+  const keys = { ...plural(created.length), names };
   return [
-    mine
-      ? "You lose access immediately, and your connected agents too."
-      : `${member.name} loses access immediately, and their connected agents too.`,
+    mine ? m.team_leave_detail() : m.team_remove_detail({ name: member.name }),
     created.length > 0 &&
-      `${created.length === 1 ? `The API key ${who} created stops` : `The ${created.length} API keys ${who} created stop`} working: ${names}.`,
-    !mine &&
-      created.length < apiKeys.length &&
-      "The other API keys keep working: roll the ones they know.",
+      (mine ? m.team_leave_keys(keys) : m.team_remove_keys(keys)),
+    !mine && created.length < apiKeys.length && m.team_other_keys(),
   ]
     .filter(Boolean)
     .join(" ");

@@ -4,6 +4,7 @@ import { Checkbox } from "@rechop/ui/components/checkbox";
 import { Field, FieldError } from "@rechop/ui/components/field";
 
 import { formatList } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import { soldAfter } from "./location-draft";
 
 const soldOut = (
@@ -63,7 +64,7 @@ export function SoldByField({
             <span className="truncate">{store.name}</span>
             {store.locations.every((id) => id === location.id) ? (
               <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
-                Only location
+                {m.locations_only_location()}
               </span>
             ) : null}
           </label>
@@ -71,7 +72,9 @@ export function SoldByField({
       </div>
       <p className="text-warning text-sm empty:hidden" role="status">
         {emptied.length
-          ? `${formatList(emptied.map(({ name }) => name))} will sell only from locations without stock: every product that counts its stock will show as sold out.`
+          ? m.locations_emptied({
+              stores: formatList(emptied.map(({ name }) => name)),
+            })
           : null}
       </p>
       <FieldError errors={problem ? [{ message: problem }] : []} />

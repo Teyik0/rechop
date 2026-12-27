@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { authClient } from "../../../../../lib/api";
 import { formatDate } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
+import { roleLabel } from "../constants";
 import { toastTeamError } from "./team-error";
 
 type Invitation = OrganizationModel.teamInvitation;
@@ -32,9 +34,7 @@ export function InvitationsCard({
       if (error) {
         toastTeamError(error);
       } else {
-        toast.success(
-          `New link sent to ${email}. The old one stopped working.`,
-        );
+        toast.success(m.team_invitation_resent({ email }));
       }
       await refresh();
     });
@@ -48,18 +48,18 @@ export function InvitationsCard({
         toastTeamError(error);
         return;
       }
-      toast.success(`The link sent to ${email} stopped working.`);
+      toast.success(m.team_invitation_stopped({ email }));
       await refresh();
     });
 
   return (
     <SettingsCard
-      description="Sent by email. A link works once, for the address it was sent to."
-      title="Invitations"
+      description={m.team_invitations_note()}
+      title={m.team_invitations()}
     >
       {invitations.length === 0 ? (
         <p className="text-muted-foreground border-t px-4 py-3 text-sm">
-          No pending invitation.
+          {m.team_invitations_none()}
         </p>
       ) : (
         <ul className="divide-y border-t">
@@ -77,30 +77,37 @@ export function InvitationsCard({
                   className="text-muted-foreground text-xs"
                   suppressHydrationWarning
                 >
-                  {invitation.role === "owner" ? "Owner" : "Member"} ·{" "}
+                  {roleLabel(invitation.role)} ·{" "}
                   {new Date(invitation.expiresAt) <= new Date()
-                    ? "Expired"
-                    : "Expires"}{" "}
-                  {formatDate(invitation.expiresAt)}
+                    ? m.team_invitation_expired({
+                        date: formatDate(invitation.expiresAt),
+                      })
+                    : m.team_invitation_expires({
+                        date: formatDate(invitation.expiresAt),
+                      })}
                 </span>
               </div>
               <Button
-                aria-label={`Resend the invitation to ${invitation.email}`}
+                aria-label={m.team_invitation_resend_to({
+                  email: invitation.email,
+                })}
                 disabled={pending}
                 onClick={() => resend(invitation)}
                 size="sm"
                 variant="outline"
               >
-                Resend
+                {m.team_invitation_resend()}
               </Button>
               <Button
-                aria-label={`Cancel the invitation to ${invitation.email}`}
+                aria-label={m.team_invitation_cancel_to({
+                  email: invitation.email,
+                })}
                 disabled={pending}
                 onClick={() => cancel(invitation)}
                 size="sm"
                 variant="outline"
               >
-                Cancel
+                {m.common_cancel()}
               </Button>
             </li>
           ))}

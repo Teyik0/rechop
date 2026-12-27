@@ -8,6 +8,7 @@ import {
 } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { useRouter } from "@teyik0/furin/link";
+import { t } from "elysia";
 import { useCallback } from "react";
 import { toast } from "sonner";
 
@@ -15,7 +16,16 @@ import { AiFilled, useChatForm } from "../../../../components/chat";
 import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { organizationFormTool } from "./organization-chat-form";
+
+const renameForm = standardSchema(
+  t.Object({
+    name: t.With(OrganizationModel.renameBody.properties.name, {
+      error: () => m.rules_organization_name({ max: MAX_STORE_NAME }),
+    }),
+  }),
+);
 
 export function OrganizationNameCard({
   canManage,
@@ -27,7 +37,7 @@ export function OrganizationNameCard({
   const { refresh } = useRouter();
   const form = useAppForm({
     defaultValues: { name },
-    validators: { onSubmit: standardSchema(OrganizationModel.renameBody) },
+    validators: { onSubmit: renameForm },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
       const { data, error } = await api.organization.patch(value);
@@ -36,7 +46,7 @@ export function OrganizationNameCard({
         return;
       }
       form.reset(data);
-      toast.success("Organization renamed.");
+      toast.success(m.settings_organization_renamed());
       await refresh();
     },
   });
@@ -50,18 +60,18 @@ export function OrganizationNameCard({
   return (
     <form {...submitOnce(form)} noValidate>
       <SettingsCard
-        description="Your team’s name, at the top of the sidebar and in invitations. Customers never see it: they see the name of each store, set on Stores."
+        description={m.settings_organization_note()}
         footer={
           canManage ? (
             <>
-              <span>Your stores keep their own names.</span>
-              <SubmitButton size="sm">Save</SubmitButton>
+              <span>{m.settings_organization_kept()}</span>
+              <SubmitButton size="sm">{m.common_save()}</SubmitButton>
             </>
           ) : (
-            <span>Only owners rename the organization.</span>
+            <span>{m.settings_organization_owner()}</span>
           )
         }
-        title="Organization Name"
+        title={m.settings_organization_name()}
       >
         <fieldset className="border-t px-4 py-4" disabled={!canManage}>
           <form.AppField name="name">
@@ -70,7 +80,7 @@ export function OrganizationNameCard({
                 autoComplete="organization"
                 label={
                   <>
-                    Name
+                    {m.common_name()}
                     <AiFilled when={aiFilled.has("name")} />
                   </>
                 }

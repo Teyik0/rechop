@@ -3,6 +3,7 @@ import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { DiscountEditor } from "../components/discount-editor";
 
 export const route = defineRoute("/(dashboard)/discounts/$id/")
@@ -24,7 +25,10 @@ export const route = defineRoute("/(dashboard)/discounts/$id/")
     meta: [{ title: `${name} — Rechop` }],
   }))
   .page(({ discount, name }) => (
-    <Page parents={[{ label: "Discounts", to: "/discounts" }]} title={name}>
+    <Page
+      parents={[{ label: m.common_nav_discounts(), to: "/discounts" }]}
+      title={name}
+    >
       <DiscountEditor discount={discount} key={discount.id} />
     </Page>
   ));

@@ -1,3 +1,4 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { MAX_LOCATION_NAME } from "@rechop/server/modules/locations/constants";
 import { CURRENCIES } from "@rechop/server/modules/price-lists/constants";
@@ -43,10 +44,11 @@ import { toastProblem } from "../../../../../components/toaster";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
 import type { PhotoOf } from "../../../../../lib/chat-photos";
-import { formatCount, languageName } from "../../../../../lib/format";
+import { languageName, plural } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
 import { priceGroups } from "../../../../../lib/prices";
 import { useLatest } from "../../../../../lib/use-latest";
+import { m } from "../../../../../paraglide/messages";
 import { photosOf, readyToSend } from "./gallery-draft";
 import { SoldLocationsField } from "./sold-locations-field";
 import type { StoreForm } from "./store-chat-form";
@@ -71,13 +73,13 @@ import { StoreGallery } from "./store-gallery";
 const CURRENCY_ITEMS = CURRENCIES.map((code) => ({ label: code, value: code }));
 
 const ASSORTMENT_ITEMS = [
-  { label: "Every product it prices", value: "ALL" },
-  { label: "Only the products I add", value: "SELECTED" },
+  { label: m.stores_assortment_all, value: "ALL" },
+  { label: m.stores_assortment_selected, value: "SELECTED" },
 ];
 
 const ASSORTMENT_HINTS = {
-  ALL: "New products included. Remove some from it on Products.",
-  SELECTED: "It sells nothing until you add products to it on Products.",
+  ALL: m.stores_assortment_all_hint,
+  SELECTED: m.stores_assortment_selected_hint,
 };
 
 const assortmentHint = (
@@ -85,8 +87,8 @@ const assortmentHint = (
   store?: SavedStore,
 ) =>
   assortment === "SELECTED" && store?.assortment === "SELECTED"
-    ? "Add or remove some on Products."
-    : ASSORTMENT_HINTS[assortment];
+    ? m.stores_assortment_kept_hint()
+    : ASSORTMENT_HINTS[assortment]();
 
 const inOrder = (codes: languageCode[], live: languageCode[]) =>
   live.filter((code) => codes.includes(code));
@@ -109,17 +111,14 @@ const fieldsOf = (store: OpenStore, live: languageCode[]): StoreFields => ({
 function StoreFacts({ store }: { store: SavedStore }) {
   const countries = store.shipping.length;
   const facts = [
-    ["Handle", store.handle],
-    ["Currency", store.currency],
+    [m.common_handle(), store.handle],
+    [m.stores_currency(), store.currency],
   ];
   return (
     <Card>
       <CardHeader>
-        <CardTitle>About</CardTitle>
-        <CardDescription>
-          The handle is permanent. Ask the assistant to change the currency: it
-          empties the prices, and every shipping rate has to be set again.
-        </CardDescription>
+        <CardTitle>{m.stores_about()}</CardTitle>
+        <CardDescription>{m.stores_about_note()}</CardDescription>
       </CardHeader>
       <CardContent>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
@@ -129,15 +128,15 @@ function StoreFacts({ store }: { store: SavedStore }) {
               <dd className="break-all">{value}</dd>
             </div>
           ))}
-          <dt className="text-muted-foreground">Ships to</dt>
+          <dt className="text-muted-foreground">{m.stores_ships_to_fact()}</dt>
           <dd>
             <Link
               className="underline underline-offset-4"
               to="/settings/shipping"
             >
               {countries
-                ? `${formatCount(countries)} ${countries === 1 ? "country" : "countries"}`
-                : "Nowhere yet, add a rate"}
+                ? m.stores_countries(plural(countries))
+                : m.stores_ships_nowhere()}
             </Link>
           </dd>
         </dl>
@@ -223,9 +222,9 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
         toastProblem(error.value);
         return;
       }
-      toast.success(`${data.name} created. Add its shipping rates next.`, {
+      toast.success(m.stores_created({ name: data.name }), {
         description: value.newLocation
-          ? `${value.newLocation} is empty: move stock there on Stocks, and add its address and hours on Settings > Locations.`
+          ? m.stores_created_location({ location: value.newLocation })
           : undefined,
       });
       await navigate({ to: "/settings/stores", replace: true });
@@ -257,7 +256,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
     }
     setSaved(data);
     form.reset(fieldsOf(data, live));
-    toast.success("Store saved.");
+    toast.success(m.stores_saved());
     await refresh();
   };
 
@@ -309,17 +308,15 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
       noValidate
     >
       <h1 className="text-2xl font-semibold tracking-tight">
-        {store ? store.name : "New Store"}
+        {store ? store.name : m.stores_new()}
       </h1>
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(busy) => (
           <fieldset className="contents" disabled={busy || saving}>
             <Card>
               <CardHeader>
-                <CardTitle>Details</CardTitle>
-                <CardDescription>
-                  Customers read the name in the store and in its emails.
-                </CardDescription>
+                <CardTitle>{m.stores_details()}</CardTitle>
+                <CardDescription>{m.stores_details_note()}</CardDescription>
               </CardHeader>
               <CardContent>
                 <FieldGroup>
@@ -327,7 +324,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                     aiFilled={aiFilled}
                     fields={{ name: "name", handle: "handle" }}
                     form={form}
-                    placeholder="Épices Suisse"
+                    placeholder={m.stores_name_placeholder()}
                     withHandle={!store}
                   />
                 </FieldGroup>
@@ -336,13 +333,21 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
 
             <Card>
               <CardHeader>
-                <CardTitle>Languages</CardTitle>
+                <CardTitle>{m.stores_languages()}</CardTitle>
                 <CardDescription>
-                  Only live languages can be served. Add or translate one on{" "}
-                  <Link className="underline underline-offset-4" to="/settings">
-                    Organization
-                  </Link>
-                  .
+                  <ParaglideMessage
+                    markup={{
+                      link: ({ children }) => (
+                        <Link
+                          className="underline underline-offset-4"
+                          to="/settings"
+                        >
+                          {children}
+                        </Link>
+                      ),
+                    }}
+                    message={m.stores_languages_note}
+                  />
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -353,12 +358,14 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                       onSubmit: ({ value }) =>
                         value.length
                           ? undefined
-                          : { message: "Pick at least one language." },
+                          : { message: m.stores_language_missing() },
                     }}
                   >
                     {({ state }) => (
                       <Field data-invalid={!state.meta.isValid}>
-                        <FieldLabel>{label("Served in", "locales")}</FieldLabel>
+                        <FieldLabel>
+                          {label(m.stores_served_in(), "locales")}
+                        </FieldLabel>
                         <div className="flex flex-wrap gap-x-5 gap-y-2">
                           {live.map((code) => (
                             <label
@@ -386,12 +393,15 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                         <form.AppField name="defaultLocale">
                           {(field) => (
                             <field.SelectField
-                              description="Shown first to a customer."
+                              description={m.stores_default_language_hint()}
                               items={served.map((code) => ({
                                 label: languageName(code),
                                 value: code,
                               }))}
-                              label={label("Default language", "defaultLocale")}
+                              label={label(
+                                m.stores_default_language(),
+                                "defaultLocale",
+                              )}
                             />
                           )}
                         </form.AppField>
@@ -404,11 +414,8 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
 
             <Card>
               <CardHeader>
-                <CardTitle>What It Sells</CardTitle>
-                <CardDescription>
-                  Your stores share one catalog. Each has its own orders and
-                  carts.
-                </CardDescription>
+                <CardTitle>{m.stores_sells()}</CardTitle>
+                <CardDescription>{m.stores_sells_note()}</CardDescription>
               </CardHeader>
               <CardContent>
                 <FieldGroup>
@@ -417,7 +424,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                       {(field) => (
                         <field.SelectField
                           items={CURRENCY_ITEMS}
-                          label={label("Currency", "currency")}
+                          label={label(m.stores_currency(), "currency")}
                           onChange={(code) => {
                             const currency = code as StoreFields["currency"];
                             field.handleChange(currency);
@@ -443,7 +450,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                               prices: field.state.value,
                               store,
                             })}
-                            label={label("Prices", "prices")}
+                            label={label(m.stores_prices(), "prices")}
                             onChange={(key) =>
                               field.handleChange(pricesOfKey(key))
                             }
@@ -457,8 +464,11 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                     {(field) => (
                       <field.SelectField
                         description={assortmentHint(field.state.value, store)}
-                        items={ASSORTMENT_ITEMS}
-                        label={label("Products", "assortment")}
+                        items={ASSORTMENT_ITEMS.map((item) => ({
+                          ...item,
+                          label: item.label(),
+                        }))}
+                        label={label(m.stores_products(), "assortment")}
                       />
                     )}
                   </form.AppField>
@@ -474,14 +484,14 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                             fieldApi.form.getFieldValue("newLocation") !==
                               undefined
                               ? undefined
-                              : { message: "Pick a location, or add one." },
+                              : { message: m.stores_location_missing() },
                         }}
                       >
                         {({ handleChange, state }) => (
                           <SoldLocationsField
                             after={added === undefined ? 0 : 1}
                             errors={state.meta.errors}
-                            label={label("Stock from", "locations")}
+                            label={label(m.stores_stock_from(), "locations")}
                             locations={locations}
                             onChange={handleChange}
                             sold={state.value}
@@ -497,7 +507,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                         onSubmit: ({ value }) =>
                           value === undefined || value.trim()
                             ? undefined
-                            : { message: "Name the new location." },
+                            : { message: m.stores_new_location_missing() },
                       }}
                     >
                       {(field) =>
@@ -510,13 +520,16 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                             variant="outline"
                           >
                             <PlusIcon data-icon="inline-start" />
-                            New Location
+                            {m.stores_new_location()}
                           </Button>
                         ) : (
                           <field.TextField
                             autoComplete="off"
-                            description="Created with the store, and the first it sells from. It holds nothing until you move stock there."
-                            label={label("New location", "newLocation")}
+                            description={m.stores_new_location_hint()}
+                            label={label(
+                              m.stores_new_location_label(),
+                              "newLocation",
+                            )}
                             labelEnd={
                               <Button
                                 onClick={() => field.handleChange(undefined)}
@@ -524,11 +537,11 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                                 type="button"
                                 variant="ghost"
                               >
-                                Remove
+                                {m.common_remove()}
                               </Button>
                             }
                             maxLength={MAX_LOCATION_NAME}
-                            placeholder="Geneva shop…"
+                            placeholder={m.stores_new_location_placeholder()}
                           />
                         )
                       }
@@ -545,7 +558,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                     disabled={busy || saving}
                     onChange={handleChange}
                     photos={state.value}
-                    title={label("Gallery", "gallery")}
+                    title={label(m.stores_gallery(), "gallery")}
                   />
                 )}
               </form.Field>
@@ -563,7 +576,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
               creating={
                 store
                   ? undefined
-                  : { action: "Create Store", title: "New store" }
+                  : { action: m.stores_create(), title: m.stores_new_bar() }
               }
               onDiscard={isDefault ? undefined : () => form.reset()}
             />
@@ -581,13 +594,13 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Save These Changes?</AlertDialogTitle>
+            <AlertDialogTitle>{m.stores_confirm()}</AlertDialogTitle>
             <AlertDialogDescription>
               {asked?.lost.join(" ")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{m.common_cancel()}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (asked) {
@@ -597,7 +610,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
               }}
               variant="destructive"
             >
-              Save Store
+              {m.stores_confirm_save()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

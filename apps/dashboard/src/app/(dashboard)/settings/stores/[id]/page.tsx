@@ -3,6 +3,7 @@ import { t } from "elysia";
 
 import { Page } from "../../../../../components/page";
 import { api } from "../../../../../lib/api";
+import { m } from "../../../../../paraglide/messages";
 import { StoreEditor } from "../components/store-editor";
 
 export const route = defineRoute("/(dashboard)/settings/stores/$id/")
@@ -35,8 +36,8 @@ export const route = defineRoute("/(dashboard)/settings/stores/$id/")
   .page(({ store }) => (
     <Page
       parents={[
-        { label: "Settings", to: "/settings" },
-        { label: "Stores", to: "/settings/stores" },
+        { label: m.common_nav_settings(), to: "/settings" },
+        { label: m.common_nav_stores(), to: "/settings/stores" },
       ]}
       title={store.name}
     >

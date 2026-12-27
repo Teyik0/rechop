@@ -45,7 +45,7 @@ export function Payments({
         </Fact>
         <Fact term="Stripe account">
           {status ? (
-            <Badge variant={status.tone}>{status.label}</Badge>
+            <Badge variant={status.tone}>{status.label()}</Badge>
           ) : (
             "Not opened"
           )}

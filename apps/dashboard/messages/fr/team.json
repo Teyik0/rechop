@@ -1,0 +1,119 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "team_member": "Membre",
+  "team_member_note": "Gère les boutiques : commandes, remboursements, produits, prix, stock.",
+  "team_owner": "Propriétaire",
+  "team_owner_note": "Crée aussi des boutiques, gère l’équipe et les clés API, et peut retirer d’autres propriétaires.",
+  "team_access_read": "Lecture seule",
+  "team_access_write": "Lecture et écriture",
+  "team_key_rolled": "Clé API renouvelée.",
+  "team_key_deleted": "Clé API supprimée.",
+  "team_key_copy_failed": "Copie impossible. Sélectionnez la clé pour la copier.",
+  "team_keys": "Clés API",
+  "team_keys_note": "Permet à un agent doté d’un terminal, comme Claude Code, d’appeler l’API en votre nom, pour {organization}. Une clé en lecture seule ne fait que consulter ; une clé en lecture et écriture peut aussi envoyer des images, et créer ou modifier des produits et des catégories. Une clé est supprimée quand son auteur quitte l’équipe.",
+  "team_keys_owner": "Seuls les propriétaires créent, renouvellent ou suppriment des clés.",
+  "team_key_access": "Accès",
+  "team_key_expires_after": "Expire après",
+  "team_key_expires_after_days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Expire après {shown} jour",
+        "countPlural=other": "Expire après {shown} jours"
+      }
+    }
+  ],
+  "team_key_days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} jour",
+        "countPlural=other": "{shown} jours"
+      }
+    }
+  ],
+  "team_key_name": "Nom de la clé",
+  "team_key_create": "Créer la clé",
+  "team_key_copy_now": "Copiez cette clé maintenant. Elle ne sera plus affichée.",
+  "team_key_copied": "Copiée",
+  "team_key_copy": "Copier la clé",
+  "team_key_copied_next": "Copiée. Ajoutez-la à l’environnement de votre agent.",
+  "team_key_next": "Ajoutez-la à l’environnement de votre agent.",
+  "team_keys_none": "Aucune clé API pour l’instant.",
+  "team_key_created": "Créée le {date}",
+  "team_key_created_by": "Créée le {date} par {name}",
+  "team_key_expires": "Expire le {date}",
+  "team_key_used": "Dernière utilisation le {date}",
+  "team_key_actions": "Actions pour {name}",
+  "team_key_roll": "Renouveler",
+  "team_key_roll_title": "Renouveler {name} ?",
+  "team_key_roll_detail": "Une nouvelle valeur remplace aussitôt l’actuelle. Les agents qui utilisent l’actuelle perdent l’accès jusqu’à ce que vous leur donniez la nouvelle.",
+  "team_key_delete_detail": "Les agents qui l’utilisent perdront aussitôt l’accès.",
+  "team_key_roll_action": "Renouveler la clé",
+  "team_key_delete_action": "Supprimer la clé",
+  "team_invitation_resent": "Nouveau lien envoyé à {email}. L’ancien ne fonctionne plus.",
+  "team_invitation_stopped": "Le lien envoyé à {email} ne fonctionne plus.",
+  "team_invitations": "Invitations",
+  "team_invitations_note": "Envoyées par e-mail. Un lien sert une seule fois, pour l’adresse qui l’a reçu.",
+  "team_invitations_none": "Aucune invitation en attente.",
+  "team_invitation_expired": "Expirée le {date}",
+  "team_invitation_expires": "Expire le {date}",
+  "team_invitation_resend": "Renvoyer",
+  "team_invitation_resend_to": "Renvoyer l’invitation à {email}",
+  "team_invitation_cancel_to": "Annuler l’invitation envoyée à {email}",
+  "team_invite": "Inviter",
+  "team_invite_sent": "Invitation envoyée à {email}.",
+  "team_invite_title": "Inviter un coéquipier",
+  "team_invite_detail": "Cette personne reçoit un lien par e-mail, valable 7 jours, et rejoint l’équipe avec ou sans compte existant.",
+  "team_invite_email": "E-mail",
+  "team_invite_placeholder": "lea@exemple.fr",
+  "team_invite_email_wrong": "Saisissez une adresse e-mail valide.",
+  "team_invite_send": "Envoyer l’invitation",
+  "team_role": "Rôle",
+  "team_role_now_owner": "{name} a maintenant le rôle Propriétaire.",
+  "team_role_now_member": "{name} a maintenant le rôle Membre.",
+  "team_access_removed": "{name} n’a plus accès.",
+  "team_members": "Membres",
+  "team_members_note": "Qui a accès à {organization}.",
+  "team_members_owner": "Seuls les propriétaires invitent, retirent ou changent les rôles.",
+  "team_leave_title": "Quitter {organization} ?",
+  "team_remove_title": "Retirer {name} ?",
+  "team_leave": "Quitter",
+  "team_leave_team": "Quitter l’équipe",
+  "team_remove_name": "Retirer {name}",
+  "team_you": "Vous",
+  "team_no_two_factor": "Double authentification non activée",
+  "team_last_owner": "Vous êtes seul propriétaire. Donnez ce rôle à quelqu’un d’autre avant de partir ou de changer de rôle.",
+  "team_role_of": "Rôle : {name}",
+  "team_no_access": "Aucun accès d’ici là",
+  "team_signed_in": "Dernière connexion : {ago}",
+  "team_never_signed_in": "Jamais connecté",
+  "team_leave_detail": "Vous perdez l’accès aussitôt, et vos agents connectés aussi.",
+  "team_remove_detail": "{name} perd l’accès aussitôt, et ses agents connectés aussi.",
+  "team_leave_keys": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "La clé API que vous avez créée ne fonctionne plus : {names}.",
+        "countPlural=other": "Les {shown} clés API que vous avez créées ne fonctionnent plus : {names}."
+      }
+    }
+  ],
+  "team_remove_keys": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "La clé API créée par cette personne ne fonctionne plus : {names}.",
+        "countPlural=other": "Les {shown} clés API créées par cette personne ne fonctionnent plus : {names}."
+      }
+    }
+  ],
+  "team_key_unnamed": "Sans nom",
+  "team_other_keys": "Les autres clés API fonctionnent toujours : renouvelez celles que cette personne connaît.",
+  "team_changed": "L’équipe a changé entre-temps. Rechargez la page, puis réessayez.",
+  "team_key_placeholder": "Claude Code…"
+}

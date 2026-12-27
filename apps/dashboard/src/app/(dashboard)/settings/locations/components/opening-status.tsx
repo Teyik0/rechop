@@ -8,10 +8,12 @@ import {
 import { Fragment } from "react";
 
 import { formatDay } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import type { LocationDraft } from "./location-draft";
-import { addressOf, DAY_NAMES } from "./location-draft";
+import { addressOf, dayTitle } from "./location-draft";
 
-const timeOf = (time: string) => (time === "24:00" ? "midnight" : time);
+const timeOf = (time: string) =>
+  time === "24:00" ? m.locations_midnight() : time;
 
 const Ranges = ({ ranges }: { ranges: LocationModel.range[] }) =>
   ranges.length
@@ -23,7 +25,7 @@ const Ranges = ({ ranges }: { ranges: LocationModel.range[] }) =>
           </span>
         </Fragment>
       ))
-    : "Closed";
+    : m.locations_closed();
 
 export const formatPeriod = ({
   endsOn,
@@ -41,22 +43,24 @@ function statusOf(place: Place, now: Date) {
   if (state.open) {
     return {
       open: true,
-      text: state.closes ? `Open until ${timeOf(state.closes)}` : "Open",
+      text: state.closes
+        ? m.locations_open_until({ time: timeOf(state.closes) })
+        : m.locations_open(),
     };
   }
   if (!state.next) {
-    return { open: false, text: "Closed" };
+    return { open: false, text: m.locations_closed() };
   }
   const { ahead, at, on } = state.next;
   if (ahead === 0) {
-    return { open: false, text: `Closed, opens at ${at}` };
+    return { open: false, text: m.locations_opens_at({ time: at }) };
   }
   return {
     open: false,
     text:
       ahead === 1
-        ? `Closed, opens tomorrow at ${at}`
-        : `Closed until ${formatDay(on)}, ${at}`,
+        ? m.locations_opens_tomorrow({ time: at })
+        : m.locations_closed_until({ day: formatDay(on), time: at }),
   };
 }
 
@@ -68,7 +72,7 @@ export function OpeningStatus({
   place: Place;
 }) {
   if (!now) {
-    return <span className="invisible">Closed</span>;
+    return <span className="invisible">{m.locations_closed()}</span>;
   }
   const { open, text } = statusOf(place, now);
   return (
@@ -105,7 +109,9 @@ export function CustomerView({
   return (
     <div className="grid gap-3 text-sm">
       <div className="grid gap-0.5">
-        <span className="font-medium">{draft.name || "Location"}</span>
+        <span className="font-medium">
+          {draft.name || m.locations_location()}
+        </span>
         {address ? (
           <span className="text-muted-foreground">
             {[
@@ -121,8 +127,9 @@ export function CustomerView({
         {reason ? <span>{reason}</span> : null}
         {draft.collects ? (
           <span>
-            Free pickup, ready within {draft.readyTime}{" "}
-            {draft.readyUnit === "HOURS" ? "h" : "min"}
+            {draft.readyUnit === "HOURS"
+              ? m.locations_pickup_hours({ shown: draft.readyTime })
+              : m.locations_pickup_minutes({ shown: draft.readyTime })}
           </span>
         ) : null}
       </div>
@@ -131,8 +138,8 @@ export function CustomerView({
           <div className="contents" key={from}>
             <dt className="text-muted-foreground">
               {from === to
-                ? DAY_NAMES[from]
-                : `${DAY_NAMES[from].slice(0, 3)} – ${DAY_NAMES[to].slice(0, 3)}`}
+                ? dayTitle(from)
+                : `${dayTitle(from).slice(0, 3)} – ${dayTitle(to).slice(0, 3)}`}
             </dt>
             <dd>
               <Ranges ranges={ranges} />
@@ -145,7 +152,9 @@ export function CustomerView({
           {coming.map((period) => (
             <div key={period.id}>
               <dt className="text-muted-foreground">
-                {period.startsOn ? formatPeriod(period) : "New date"}
+                {period.startsOn
+                  ? formatPeriod(period)
+                  : m.locations_new_date()}
               </dt>
               <dd className="wrap-anywhere">
                 <Ranges ranges={period.ranges} />

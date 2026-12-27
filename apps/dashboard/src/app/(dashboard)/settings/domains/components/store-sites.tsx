@@ -19,6 +19,7 @@ import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
 import { formatList } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 
 type Store = StoreModel.storeListItem;
 type Site = StoreModel.storeSite;
@@ -35,14 +36,22 @@ const hostOf = (typed: string) =>
     .split(PATH)[0]
     ?.replace(FINAL_DOT, "") ?? "";
 
-function CopyValue({ label, value }: { label: string; value: string }) {
+function CopyValue({
+  copyLabel,
+  label,
+  value,
+}: {
+  copyLabel: string;
+  label: string;
+  value: string;
+}) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
     } catch {
-      toast.error("Couldn’t copy. Select the value to copy it.");
+      toast.error(m.settings_copy_failed());
     }
   };
   return (
@@ -51,10 +60,10 @@ function CopyValue({ label, value }: { label: string; value: string }) {
       <div className="bg-muted flex items-center gap-2 rounded-md px-2 py-1.5">
         <code className="min-w-0 flex-1 text-xs break-all">{value}</code>
         <Button
-          aria-label={`Copy the ${label.toLowerCase()}`}
+          aria-label={copyLabel}
           onClick={copy}
           size="icon-xs"
-          title="Copy"
+          title={m.settings_copy()}
           type="button"
           variant="ghost"
         >
@@ -77,7 +86,7 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
         toastProblem(error.value);
         return;
       }
-      toast.success(`${site.host} is proven.`);
+      toast.success(m.settings_site_verified({ host: site.host }));
     });
   const remove = async () => {
     const { error } = await api
@@ -90,7 +99,7 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
       toastProblem(error.value);
       return;
     }
-    toast.success(`${site.host} removed.`);
+    toast.success(m.settings_site_removed({ host: site.host }));
   };
   return (
     <li className="grid gap-3 px-4 py-3">
@@ -99,9 +108,9 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
           {site.host}
         </span>
         {site.verified ? (
-          <Badge variant="secondary">Proven</Badge>
+          <Badge variant="secondary">{m.settings_site_proven()}</Badge>
         ) : (
-          <Badge variant="outline">Waiting for DNS</Badge>
+          <Badge variant="outline">{m.settings_site_waiting()}</Badge>
         )}
         {site.proof ? (
           <Button
@@ -111,12 +120,15 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
             type="button"
             variant="outline"
           >
-            {verifying ? "Verifying…" : "Verify"}
+            {verifying ? m.settings_site_verifying() : m.settings_site_verify()}
           </Button>
         ) : null}
         <ConfirmDelete
-          action="Delete Domain"
-          description={`${site.host} will no longer count as one of ${store.name}'s websites. You can add it again and verify it.`}
+          action={m.settings_site_delete()}
+          description={m.settings_site_delete_detail({
+            host: site.host,
+            store: store.name,
+          })}
           name={site.host}
           onConfirm={remove}
           size="sm"
@@ -126,11 +138,18 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
       {site.proof ? (
         <div className="grid gap-2 rounded-lg border p-3">
           <p className="text-muted-foreground text-xs text-pretty">
-            Add this TXT record at the DNS host of {site.host}, then verify. A
-            DNS change can take up to an hour to show.
+            {m.settings_site_proof({ host: site.host })}
           </p>
-          <CopyValue label="Name" value={site.proof.name} />
-          <CopyValue label="Value" value={site.proof.value} />
+          <CopyValue
+            copyLabel={m.settings_site_copy_name()}
+            label={m.settings_site_name()}
+            value={site.proof.name}
+          />
+          <CopyValue
+            copyLabel={m.settings_site_copy_value()}
+            label={m.settings_site_value()}
+            value={site.proof.value}
+          />
         </div>
       ) : null}
     </li>
@@ -153,7 +172,7 @@ function AddSite({ store }: { store: Store }) {
         return;
       }
       formApi.reset();
-      toast.success(`${host} added: add its TXT record, then verify it.`);
+      toast.success(m.settings_site_added({ host }));
     },
   });
   return (
@@ -166,9 +185,7 @@ function AddSite({ store }: { store: Store }) {
         name="host"
         validators={{
           onSubmit: ({ value }) =>
-            hostOf(value).includes(".")
-              ? undefined
-              : "Enter a domain, such as shop.example.com",
+            hostOf(value).includes(".") ? undefined : m.settings_site_missing(),
         }}
       >
         {(field) => {
@@ -176,14 +193,14 @@ function AddSite({ store }: { store: Store }) {
           return (
             <Field className="min-w-0 flex-1" data-invalid={invalid}>
               <FieldLabel className="sr-only" htmlFor={`site-${store.id}`}>
-                Domain
+                {m.settings_site_domain()}
               </FieldLabel>
               <Input
                 aria-invalid={invalid}
                 autoComplete="off"
                 id={`site-${store.id}`}
                 onChange={(event) => field.handleChange(event.target.value)}
-                placeholder="shop.example.com"
+                placeholder={m.settings_site_placeholder()}
                 spellCheck={false}
                 value={field.state.value}
               />
@@ -196,7 +213,7 @@ function AddSite({ store }: { store: Store }) {
           );
         }}
       </form.Field>
-      <SubmitButton size="default">Add Domain</SubmitButton>
+      <SubmitButton size="default">{m.settings_site_add()}</SubmitButton>
     </form>
   );
 }
@@ -204,13 +221,18 @@ function AddSite({ store }: { store: Store }) {
 function StoreCard({ alone, store }: { alone: boolean; store: Store }) {
   return (
     <SettingsCard
-      description={`The websites where you will sell ${store.name}'s products, up to ${MAX_STORE_SITES}.`}
+      description={m.settings_sites_note({
+        max: MAX_STORE_SITES,
+        store: store.name,
+      })}
       footer={
         store.domains.length ? (
-          <span>Served by Rechop on {formatList(store.domains)}</span>
+          <span>
+            {m.settings_sites_served({ hosts: formatList(store.domains) })}
+          </span>
         ) : null
       }
-      title={alone ? "Your Websites" : store.name}
+      title={alone ? m.settings_sites_yours() : store.name}
     >
       {store.sites.length ? (
         <ul className="divide-y border-t">
@@ -229,9 +251,7 @@ export function StoreSites() {
   return (
     <>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-        Any website can show your products and prices. To let one sell, and take
-        your customers back after they pay, prove that you hold its domain with
-        a DNS record.
+        {m.settings_sites_intro()}
       </p>
       <div className="grid max-w-3xl gap-4">
         {stores.map((store) => (

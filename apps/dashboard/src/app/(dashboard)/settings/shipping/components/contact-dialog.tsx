@@ -18,14 +18,24 @@ import {
   useAppForm,
 } from "@rechop/ui/components/form";
 import { standardSchema } from "@rechop/ui/lib/schema";
+import { t } from "elysia";
 import type { ReactElement } from "react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
+import { m } from "../../../../../paraglide/messages";
 
 type Store = StoreModel.storeListItem;
+
+const contactForm = standardSchema(
+  t.Object({
+    contactEmail: t.With(StoreModel.emailAddress, {
+      error: () => m.rules_contact_email(),
+    }),
+  }),
+);
 
 export function ContactDialog({
   store,
@@ -63,13 +73,13 @@ function ContactForm({
       return;
     }
     toast.success(
-      contactEmail ? "Reply address saved." : "Reply address removed.",
+      contactEmail ? m.settings_reply_saved() : m.settings_reply_removed(),
     );
     onDone();
   };
   const form = useAppForm({
     defaultValues: { contactEmail: store.contactEmail ?? "" },
-    validators: { onSubmit: standardSchema(StoreModel.contactForm) },
+    validators: { onSubmit: contactForm },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => await save(value.contactEmail),
   });
@@ -81,21 +91,16 @@ function ContactForm({
   return (
     <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
-        <DialogTitle>Reply Address</DialogTitle>
-        <DialogDescription>
-          Order emails leave from noreply@rechop.app. This is where your
-          customers’ replies go, and it shows at the bottom of each order email.
-          Without one, they go to the email of your business on Settings ›
-          Legal.
-        </DialogDescription>
+        <DialogTitle>{m.settings_reply_title()}</DialogTitle>
+        <DialogDescription>{m.settings_reply_detail()}</DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <form.AppField name="contactEmail">
           {(field) => (
             <field.TextField
               autoComplete="email"
-              label="Email"
-              placeholder="hello@your-shop.com"
+              label={m.settings_reply_email()}
+              placeholder={m.settings_reply_placeholder()}
               type="email"
             />
           )}
@@ -110,13 +115,15 @@ function ContactForm({
             type="button"
             variant="ghost"
           >
-            Remove
+            {m.common_remove()}
           </Button>
         ) : null}
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
-        <SubmitButton disabled={removing}>Save Address</SubmitButton>
+        <SubmitButton disabled={removing}>
+          {m.settings_reply_save()}
+        </SubmitButton>
       </DialogFooter>
     </form>
   );

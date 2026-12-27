@@ -39,12 +39,13 @@ import { toast } from "sonner";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
-import { formatDate } from "../../../../../lib/format";
+import { formatDate, plural } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import { scopeLabels } from "../../../account/components/apps-card";
 
 const ACCESS = [
-  { value: "mcp:read", label: "Read only" },
-  { value: "mcp:write", label: "Read & write" },
+  { value: "mcp:read", label: m.team_access_read },
+  { value: "mcp:write", label: m.team_access_write },
 ] as const;
 
 const EXPIRIES = [7, 30, 90] as const;
@@ -52,6 +53,24 @@ const EXPIRIES = [7, 30, 90] as const;
 const SEGMENTED = "bg-muted rounded-lg p-0.5";
 const SEGMENT =
   "data-pressed:bg-background h-7 rounded-md! px-2.5 text-xs data-pressed:shadow-sm";
+
+const historyOf = ({
+  createdAt,
+  createdBy,
+  expiresAt,
+  lastRequest,
+}: OrganizationModel.apiKeyItem) => {
+  const date = formatDate(createdAt);
+  return [
+    createdBy
+      ? m.team_key_created_by({ date, name: createdBy.name })
+      : m.team_key_created({ date }),
+    expiresAt && m.team_key_expires({ date: formatDate(expiresAt) }),
+    lastRequest && m.team_key_used({ date: formatDate(lastRequest) }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 export function ApiKeysCard({
   apiKeys,
@@ -76,6 +95,8 @@ export function ApiKeysCard({
     apiKey: OrganizationModel.apiKeyItem;
   } | null>(null);
 
+  const confirmedName = confirming?.apiKey.name ?? m.team_key_unnamed();
+
   const show = (key: string) => {
     setCreated(key);
     setCopied(false);
@@ -92,7 +113,7 @@ export function ApiKeysCard({
       }
       show(data.key);
       setConfirming(null);
-      toast.success("API key rolled.");
+      toast.success(m.team_key_rolled());
       await refresh();
     });
 
@@ -107,7 +128,7 @@ export function ApiKeysCard({
       }
       setCreated(undefined);
       setConfirming(null);
-      toast.success("API key deleted.");
+      toast.success(m.team_key_deleted());
       await refresh();
     });
 
@@ -132,18 +153,21 @@ export function ApiKeysCard({
       await navigator.clipboard.writeText(`RECHOP_API_KEY=${key}`);
       setCopied(true);
     } catch {
-      toast.error("Couldn’t copy. Select the key to copy it.");
+      toast.error(m.team_key_copy_failed());
     }
   };
 
   return (
     <SettingsCard
-      description={`Lets an agent with a shell, such as Claude Code, call the API for ${organizationName} as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories. A key is deleted when its creator leaves the team.${canManage ? "" : " Only owners can create, roll or delete keys."}`}
+      description={[
+        m.team_keys_note({ organization: organizationName }),
+        canManage ? "" : m.team_keys_owner(),
+      ].join(" ")}
       footer={
         canManage ? (
           <>
             <ToggleGroup
-              aria-label="Access"
+              aria-label={m.team_key_access()}
               className={SEGMENTED}
               onValueChange={([next]) => {
                 const scope = ACCESS.find((option) => option.value === next);
@@ -161,12 +185,12 @@ export function ApiKeysCard({
                   key={option.value}
                   value={option.value}
                 >
-                  {option.label}
+                  {option.label()}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
             <ToggleGroup
-              aria-label="Expires after"
+              aria-label={m.team_key_expires_after()}
               className={SEGMENTED}
               onValueChange={([next]) => {
                 const days = EXPIRIES.find((option) => String(option) === next);
@@ -180,17 +204,17 @@ export function ApiKeysCard({
             >
               {EXPIRIES.map((days) => (
                 <ToggleGroupItem
-                  aria-label={`Expires after ${days} days`}
+                  aria-label={m.team_key_expires_after_days(plural(days))}
                   className={SEGMENT}
                   key={days}
                   value={String(days)}
                 >
-                  {days} days
+                  {m.team_key_days(plural(days))}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
             <Input
-              aria-label="Key name"
+              aria-label={m.team_key_name()}
               autoComplete="off"
               className="h-8 w-40 flex-1"
               maxLength={32}
@@ -199,7 +223,7 @@ export function ApiKeysCard({
               onKeyDown={(e) =>
                 e.key === "Enter" && name.trim() && !pending ? create() : null
               }
-              placeholder="Claude Code…"
+              placeholder={m.team_key_placeholder()}
               value={name}
             />
             <Button
@@ -207,18 +231,16 @@ export function ApiKeysCard({
               onClick={create}
               size="sm"
             >
-              Create Key
+              {m.team_key_create()}
             </Button>
           </>
         ) : null
       }
-      title="API Keys"
+      title={m.team_keys()}
     >
       {created ? (
         <div className="border-success/30 bg-success/5 mx-4 mb-4 grid min-w-0 grid-cols-1 gap-2 rounded-lg border p-3">
-          <p className="text-sm font-medium">
-            Copy this key now. It won’t be shown again.
-          </p>
+          <p className="text-sm font-medium">{m.team_key_copy_now()}</p>
           <div className="bg-background flex items-center gap-2 rounded-md border py-1 pr-1 pl-2.5">
             <TerminalIcon
               aria-hidden="true"
@@ -228,10 +250,10 @@ export function ApiKeysCard({
               className="min-w-0 flex-1 truncate font-mono text-xs"
               translate="no"
             >
-              RECHOP_API_KEY={created}
+              {`RECHOP_API_KEY=${created}`}
             </code>
             <Button
-              aria-label={copied ? "Copied" : "Copy key"}
+              aria-label={copied ? m.team_key_copied() : m.team_key_copy()}
               onClick={() => copy(created)}
               size="icon-sm"
               variant="ghost"
@@ -240,15 +262,13 @@ export function ApiKeysCard({
             </Button>
           </div>
           <p aria-live="polite" className="text-muted-foreground text-xs">
-            {copied
-              ? "Copied. Add it to your agent’s environment."
-              : "Add it to your agent’s environment."}
+            {copied ? m.team_key_copied_next() : m.team_key_next()}
           </p>
         </div>
       ) : null}
       {apiKeys.length === 0 ? (
         <p className="text-muted-foreground border-t px-4 py-3 text-sm">
-          No API key yet.
+          {m.team_keys_none()}
         </p>
       ) : (
         <ul className="divide-y border-t">
@@ -277,14 +297,7 @@ export function ApiKeysCard({
                     className="text-muted-foreground text-xs"
                     suppressHydrationWarning
                   >
-                    Created {formatDate(apiKey.createdAt)}
-                    {apiKey.createdBy ? ` by ${apiKey.createdBy.name}` : null}
-                    {apiKey.expiresAt
-                      ? ` · Expires ${formatDate(apiKey.expiresAt)}`
-                      : null}
-                    {apiKey.lastRequest
-                      ? ` · Last used ${formatDate(apiKey.lastRequest)}`
-                      : null}
+                    {historyOf(apiKey)}
                   </span>
                 </span>
               </div>
@@ -293,7 +306,9 @@ export function ApiKeysCard({
                   <DropdownMenuTrigger
                     render={
                       <Button
-                        aria-label={`Actions for ${apiKey.name}`}
+                        aria-label={m.team_key_actions({
+                          name: apiKey.name ?? m.team_key_unnamed(),
+                        })}
                         disabled={pending}
                         size="icon-sm"
                         variant="ghost"
@@ -311,7 +326,7 @@ export function ApiKeysCard({
                       onClick={() => setConfirming({ action: "roll", apiKey })}
                     >
                       <RefreshCwIcon />
-                      Roll
+                      {m.team_key_roll()}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -321,7 +336,7 @@ export function ApiKeysCard({
                       variant="destructive"
                     >
                       <Trash2Icon />
-                      Delete
+                      {m.common_delete()}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -338,17 +353,18 @@ export function ApiKeysCard({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirming?.action === "roll" ? "Roll" : "Delete"}{" "}
-              {confirming?.apiKey.name}?
+              {confirming?.action === "roll"
+                ? m.team_key_roll_title({ name: confirmedName })
+                : m.common_delete_title({ name: confirmedName })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming?.action === "roll"
-                ? "A new value replaces the current one right away. Agents using the current value lose access until you give them the new one."
-                : "Agents using it will lose access immediately."}
+                ? m.team_key_roll_detail()
+                : m.team_key_delete_detail()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{m.common_cancel()}</AlertDialogCancel>
             <AlertDialogAction
               disabled={pending}
               onClick={() =>
@@ -358,7 +374,9 @@ export function ApiKeysCard({
               }
               variant="destructive"
             >
-              {confirming?.action === "roll" ? "Roll Key" : "Delete Key"}
+              {confirming?.action === "roll"
+                ? m.team_key_roll_action()
+                : m.team_key_delete_action()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

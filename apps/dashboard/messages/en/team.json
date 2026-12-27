@@ -1,0 +1,119 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "team_member": "Member",
+  "team_member_note": "Runs the stores: orders, refunds, products, prices, stock.",
+  "team_owner": "Owner",
+  "team_owner_note": "Also creates stores, manages the team and the API keys, and can remove other owners.",
+  "team_access_read": "Read only",
+  "team_access_write": "Read & write",
+  "team_key_rolled": "API key rolled.",
+  "team_key_deleted": "API key deleted.",
+  "team_key_copy_failed": "Couldn’t copy. Select the key to copy it.",
+  "team_keys": "API Keys",
+  "team_keys_note": "Lets an agent with a shell, such as Claude Code, call the API for {organization} as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories. A key is deleted when its creator leaves the team.",
+  "team_keys_owner": "Only owners can create, roll or delete keys.",
+  "team_key_access": "Access",
+  "team_key_expires_after": "Expires after",
+  "team_key_expires_after_days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Expires after {shown} day",
+        "countPlural=other": "Expires after {shown} days"
+      }
+    }
+  ],
+  "team_key_days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} day",
+        "countPlural=other": "{shown} days"
+      }
+    }
+  ],
+  "team_key_name": "Key name",
+  "team_key_create": "Create Key",
+  "team_key_copy_now": "Copy this key now. It won’t be shown again.",
+  "team_key_copied": "Copied",
+  "team_key_copy": "Copy key",
+  "team_key_copied_next": "Copied. Add it to your agent’s environment.",
+  "team_key_next": "Add it to your agent’s environment.",
+  "team_keys_none": "No API key yet.",
+  "team_key_created": "Created {date}",
+  "team_key_created_by": "Created {date} by {name}",
+  "team_key_expires": "Expires {date}",
+  "team_key_used": "Last used {date}",
+  "team_key_actions": "Actions for {name}",
+  "team_key_roll": "Roll",
+  "team_key_roll_title": "Roll {name}?",
+  "team_key_roll_detail": "A new value replaces the current one right away. Agents using the current value lose access until you give them the new one.",
+  "team_key_delete_detail": "Agents using it will lose access immediately.",
+  "team_key_roll_action": "Roll Key",
+  "team_key_delete_action": "Delete Key",
+  "team_invitation_resent": "New link sent to {email}. The old one stopped working.",
+  "team_invitation_stopped": "The link sent to {email} stopped working.",
+  "team_invitations": "Invitations",
+  "team_invitations_note": "Sent by email. A link works once, for the address it was sent to.",
+  "team_invitations_none": "No pending invitation.",
+  "team_invitation_expired": "Expired {date}",
+  "team_invitation_expires": "Expires {date}",
+  "team_invitation_resend": "Resend",
+  "team_invitation_resend_to": "Resend the invitation to {email}",
+  "team_invitation_cancel_to": "Cancel the invitation to {email}",
+  "team_invite": "Invite",
+  "team_invite_sent": "Invitation sent to {email}.",
+  "team_invite_title": "Invite a Teammate",
+  "team_invite_detail": "They get a link by email, valid for 7 days, and join with or without an existing account.",
+  "team_invite_email": "Email",
+  "team_invite_placeholder": "lea@example.com",
+  "team_invite_email_wrong": "Enter a valid email address.",
+  "team_invite_send": "Send Invitation",
+  "team_role": "Role",
+  "team_role_now_owner": "{name} is now an owner.",
+  "team_role_now_member": "{name} is now a member.",
+  "team_access_removed": "{name} no longer has access.",
+  "team_members": "Members",
+  "team_members_note": "Who has access to {organization}.",
+  "team_members_owner": "Only owners invite, remove or change roles.",
+  "team_leave_title": "Leave {organization}?",
+  "team_remove_title": "Remove {name}?",
+  "team_leave": "Leave",
+  "team_leave_team": "Leave the team",
+  "team_remove_name": "Remove {name}",
+  "team_you": "You",
+  "team_no_two_factor": "Two-factor not set up",
+  "team_last_owner": "You are the only owner. Make someone else an owner before you leave or change your role.",
+  "team_role_of": "Role of {name}",
+  "team_no_access": "No access until then",
+  "team_signed_in": "Signed in {ago}",
+  "team_never_signed_in": "Never signed in",
+  "team_leave_detail": "You lose access immediately, and your connected agents too.",
+  "team_remove_detail": "{name} loses access immediately, and their connected agents too.",
+  "team_leave_keys": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The API key you created stops working: {names}.",
+        "countPlural=other": "The {shown} API keys you created stop working: {names}."
+      }
+    }
+  ],
+  "team_remove_keys": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The API key they created stops working: {names}.",
+        "countPlural=other": "The {shown} API keys they created stop working: {names}."
+      }
+    }
+  ],
+  "team_key_unnamed": "Unnamed",
+  "team_other_keys": "The other API keys keep working: roll the ones they know.",
+  "team_changed": "The team changed in the meantime. Reload the page and try again.",
+  "team_key_placeholder": "Claude Code…"
+}

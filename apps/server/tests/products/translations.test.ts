@@ -194,6 +194,7 @@ describe.concurrent("Product translations", () => {
       value: {
         code: "LOCALE_INCOMPLETE",
         detail: expect.stringMatching(MISSING_CATALOG),
+        missing: { products: expect.any(Number) },
       },
     });
     expect(
