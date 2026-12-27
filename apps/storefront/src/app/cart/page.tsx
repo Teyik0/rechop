@@ -10,7 +10,13 @@ import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 
 import { api, rechopOf, shopHeaders } from "../../lib/api";
-import { CART_CHANGE, codeOf, countOf, itemOf } from "../../lib/cart";
+import {
+  CART_CHANGE,
+  codeOf,
+  countOf,
+  itemOf,
+  withGuestCart,
+} from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { cartError, sentences } from "../../lib/refusals";
 import {
@@ -161,10 +167,12 @@ function GuestBasket({ remembered, ...shop }: Shop) {
       }}
       onCountry={setCountry}
       onQuantity={(line, quantity) =>
-        setError(
-          rechop.cart.setQuantity(itemOf(line), quantity)
-            ? undefined
-            : cartError(),
+        withGuestCart(shop.storeId, async () =>
+          setError(
+            rechop.cart.setQuantity(itemOf(line), quantity)
+              ? undefined
+              : cartError(),
+          ),
         )
       }
       pending={pending}
