@@ -1,7 +1,7 @@
 export const CODE_PURPOSES = ["signIn", "password", "deletion"] as const;
 export type CodePurpose = (typeof CODE_PURPOSES)[number];
 
-export const SESSION_VIAS = ["password", "code"] as const;
+export const SESSION_VIAS = ["password", "code", "google"] as const;
 export type SessionVia = (typeof SESSION_VIAS)[number];
 
 export const TOKEN_PREFIX = "rcs_";

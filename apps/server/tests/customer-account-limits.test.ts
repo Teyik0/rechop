@@ -98,6 +98,37 @@ describe.concurrent("Customer account limits", () => {
     expect([answered(401), answered(429)]).toEqual([max, max]);
   });
 
+  test("right passwords sent all at once leave nothing counted, the ones refused meanwhile neither", async () => {
+    const visitor = from(network());
+    const { email } = await visitor.signUp();
+    const { max } = LIMITS["account-password:email"];
+    const entered = await Promise.all(
+      Array.from({ length: max * 2 }, () =>
+        from(network()).account.sessions.post({ email, password: PASSWORD }),
+      ),
+    );
+    expect(Object.keys(statusesOf(entered)).toSorted()).toEqual(
+      expect.arrayContaining(["201"]),
+    );
+    expect(
+      entered.filter(({ status }) => ![201, 429].includes(status)),
+    ).toEqual([]);
+    const guesses = await Promise.all(
+      Array.from({ length: max }, (_, guess) =>
+        from(network()).account.sessions.post({
+          email,
+          password: `${PASSWORD} ${guess}`,
+        }),
+      ),
+    );
+    expect(statusesOf(guesses)).toEqual({ 401: max });
+    const next = await visitor.account.sessions.post({
+      email,
+      password: PASSWORD,
+    });
+    expect(next.status).toBe(429);
+  });
+
   test("a network gets thirty wrong passwords an hour in a store, and closes no account beyond", async () => {
     const prefix = network();
     const { email } = await from(network()).signUp();

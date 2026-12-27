@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { deployment } from "@rechop/server/lib/env";
+import { LIMITS } from "@rechop/server/lib/rate-limit";
 import { MAX_SESSIONS } from "@rechop/server/modules/customer-accounts/constants";
+import { emailKey } from "@rechop/server/modules/customer-accounts/helpers/secrets";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { eq } from "drizzle-orm";
@@ -12,7 +14,9 @@ import {
   customerLoginTable,
   customerSessionTable,
   customerTable,
+  rateLimitTable,
   storeSiteTable,
+  storeTable,
 } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import { COMPROMISED_PASSWORD, sentEmails } from "./utils/auth-services";
@@ -29,6 +33,7 @@ import {
 import { foreignProduct } from "./utils/foreign";
 import { guestAt, inFrench, orderRow, proveSite } from "./utils/guests";
 import {
+  bothWaiting,
   createSessionCookie,
   createShop,
   createTestVariant,
@@ -41,6 +46,7 @@ import {
   openPayments,
   payOrder,
   race,
+  runBlocked,
   shopOrigin,
   termsIdOf,
 } from "./utils/helper";
@@ -361,13 +367,23 @@ describe.concurrent("A customer account", () => {
     const other = sessions?.find(({ current }) => !current);
     expectDefined(other);
     const closed = await laptop.account.sessions({ id: other.id }).delete();
-    expect(closed.data).toEqual({ id: other.id });
+    expect(closed.data).toEqual({ id: other.id, current: false });
     expect((await phone.account.get()).status).toBe(401);
     const missing = await laptop.account.sessions({ id: other.id }).delete();
     expect(missing.status).toBe(404);
-    expect(
-      (await laptop.account.sessions({ id: "current" }).delete()).status,
-    ).toBe(200);
+    const own = sessions?.find(({ current }) => current);
+    expectDefined(own);
+    const tablet = visitorOn(site.origin);
+    const { data: again } = await tablet.account.sessions.post({
+      email,
+      password: PASSWORD,
+    });
+    tablet.carry(again?.token);
+    const byName = await tablet.account.sessions({ id: "current" }).delete();
+    expect(byName.data).toEqual({ id: expect.any(String), current: true });
+    expect((await tablet.account.get()).status).toBe(401);
+    const byId = await laptop.account.sessions({ id: own.id }).delete();
+    expect(byId.data).toEqual({ id: own.id, current: true });
     const out = await laptop.account.get();
     expect(out.status).toBe(401);
     expect(out.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
@@ -544,6 +560,109 @@ describe.concurrent("A customer account", () => {
           sessions: 0,
           codes: 0,
         });
+      },
+    );
+
+    test.serial(
+      "two sign-ups of a new email at once open one account, and the second tells its mailbox that the password changed",
+      async () => {
+        const first = visitorOn(site.origin);
+        const second = visitorOn(site.origin);
+        const email = customerEmail();
+        const one = await first.askCode(email, "password");
+        const two = await second.askCode(email, "password");
+        const before = sentEmails.filter(({ to }) => to.includes(email)).length;
+        const both = await race(
+          testDb,
+          storeTable,
+          spiceWorldStoreId,
+          () =>
+            first.account.sessions.post({
+              email,
+              code: one,
+              password: PASSWORD,
+              name: "Camille Durand",
+            }),
+          () =>
+            second.account.sessions.post({
+              email,
+              code: two,
+              password: `${PASSWORD} bis`,
+              name: "Camille Durand",
+            }),
+        );
+        expect(both.map(({ status }) => status)).toEqual([201, 201]);
+        const [sheet, ...others] = await sheetsOf(email);
+        expectDefined(sheet);
+        expect(others).toEqual([]);
+        expect(await heldOn(sheet.id, "")).toMatchObject({
+          logins: 1,
+          sessions: 1,
+        });
+        await Bun.sleep(50);
+        const told = sentEmails
+          .filter(({ to }) => to.includes(email))
+          .slice(before);
+        expect(told.map(({ subject }) => subject)).toEqual([
+          "Spice World - Votre mot de passe a changé",
+        ]);
+      },
+    );
+
+    test.serial(
+      "a right password given back while a wrong one is counted leaves the wrong one alone counted",
+      async () => {
+        const visitor = visitorOn(site.origin);
+        const { customer, email } = await visitor.signUp();
+        const { max } = LIMITS["account-password:email"];
+        const counter = `account-password:email:${testDb.shopOrganizationId}:${emailKey(email)}`;
+        const guess = (tried: number) =>
+          visitorOn(site.origin).account.sessions.post({
+            email,
+            password: `${PASSWORD} ${tried}`,
+          });
+        const counted = Promise.withResolvers<void>();
+        const wrongOne =
+          Promise.withResolvers<Awaited<ReturnType<typeof guess>>>();
+        const right = await runBlocked(
+          testDb,
+          (tx) =>
+            tx
+              .select({ id: customerTable.id })
+              .from(customerTable)
+              .where(eq(customerTable.id, customer.id))
+              .for("update"),
+          () => visitor.account.sessions.post({ email, password: PASSWORD }),
+          async () => {
+            wrongOne.resolve(
+              runBlocked(
+                testDb,
+                (tx) =>
+                  tx
+                    .select({ key: rateLimitTable.key })
+                    .from(rateLimitTable)
+                    .where(eq(rateLimitTable.key, counter))
+                    .for("update"),
+                () => guess(0),
+                async (tx) => {
+                  counted.resolve();
+                  await bothWaiting(testDb)(tx);
+                },
+              ),
+            );
+            await counted.promise;
+          },
+        );
+        expect(right.status).toBe(201);
+        expect((await wrongOne.promise).status).toBe(401);
+        const others: number[] = [];
+        for (let tried = 1; tried < max; tried += 1) {
+          // biome-ignore lint/performance/noAwaitInLoops: each try follows the one before
+          const { status } = await guess(tried);
+          others.push(status);
+        }
+        expect(others).toEqual(Array.from({ length: max - 1 }, () => 401));
+        expect((await guess(max)).status).toBe(429);
       },
     );
 

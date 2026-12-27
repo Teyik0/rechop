@@ -1,7 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { withTenant } from "@rechop/server/lib/db";
 import type { HostStore } from "@rechop/server/lib/hosts";
-import { returnsHome } from "@rechop/server/lib/hosts/return-url";
 import {
   and,
   desc,
@@ -20,6 +19,7 @@ import {
   customerTable,
 } from "../../../../drizzle/schema";
 import type { Shop } from "../../stores/helpers/queries";
+import { entryOrigin } from "../../stores/helpers/site-proof";
 import type { SessionVia } from "../constants";
 import {
   BEARER_TOKEN,
@@ -154,7 +154,7 @@ export async function customerOfToken(
   if (!session?.email || (origin && origin !== session.origin)) {
     return;
   }
-  if (!(await returnsHome(shop, session.origin, null))) {
+  if (!(await entryOrigin(shop, session.origin))) {
     return;
   }
   const { email, hasPassword: password, id, name, sessionId } = session;

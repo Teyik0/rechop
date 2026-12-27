@@ -130,10 +130,7 @@ export async function holdSheet(tx: Tx, email: string) {
     .for("no key update");
 }
 
-export async function proveCustomer(
-  tx: Tx,
-  { email, name }: { email: string; name?: string },
-) {
+async function heldSheet(tx: Tx, email: string) {
   const [held] = await tx
     .select({
       id: customerTable.id,
@@ -143,38 +140,47 @@ export async function proveCustomer(
     .from(customerTable)
     .where(sheetOfEmail(email))
     .for("no key update");
-  const proven = {
-    emailVerifiedAt: sql`coalesce(${customerTable.emailVerifiedAt}, now())`,
-    ...(name !== undefined && { name }),
-  };
-  if (held) {
-    await tx
-      .update(customerTable)
-      .set(proven)
-      .where(eq(customerTable.id, held.id));
-    return {
-      id: held.id,
-      name: name ?? held.name,
-      existed: held.emailVerifiedAt !== null,
-    };
+  return held;
+}
+
+export async function proveCustomer(
+  tx: Tx,
+  { email, name }: { email: string; name?: string },
+) {
+  const found = await heldSheet(tx, email);
+  if (!found) {
+    const [opened] = await tx
+      .insert(customerTable)
+      .values({
+        id: Bun.randomUUIDv7(),
+        email,
+        name,
+        emailVerifiedAt: sql`now()`,
+      })
+      .onConflictDoNothing({
+        target: [customerTable.email, customerTable.organizationId],
+      })
+      .returning({ id: customerTable.id, name: customerTable.name });
+    if (opened) {
+      return { ...opened, existed: false };
+    }
   }
-  const [opened] = await tx
-    .insert(customerTable)
-    .values({
-      id: Bun.randomUUIDv7(),
-      email,
-      name,
-      emailVerifiedAt: sql`now()`,
-    })
-    .onConflictDoUpdate({
-      target: [customerTable.email, customerTable.organizationId],
-      set: proven,
-    })
-    .returning({ id: customerTable.id, name: customerTable.name });
-  if (!opened) {
+  const held = found ?? (await heldSheet(tx, email));
+  if (!held) {
     throw new Error("The sheet of a proven email was not opened");
   }
-  return { ...opened, existed: false };
+  await tx
+    .update(customerTable)
+    .set({
+      emailVerifiedAt: sql`coalesce(${customerTable.emailVerifiedAt}, now())`,
+      ...(name !== undefined && { name }),
+    })
+    .where(eq(customerTable.id, held.id));
+  return {
+    id: held.id,
+    name: name ?? held.name,
+    existed: held.emailVerifiedAt !== null,
+  };
 }
 
 export async function renameCustomer(tx: Tx, customerId: string, name: string) {

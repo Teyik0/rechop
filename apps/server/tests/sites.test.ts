@@ -8,7 +8,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 
 import { storeSiteTable } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
-import { customerEmail } from "./utils/customers";
+import { customerEmail, visitorOn } from "./utils/customers";
 import {
   createMember,
   createShop,
@@ -297,7 +297,7 @@ describe.concurrent("Merchant sites", () => {
     expect(await rowOf(owner.shop.id, host)).toEqual({ verifiedAt: null });
   });
 
-  test("reads a proof again a week later, when a customer signs in from the site", async () => {
+  const provenSite = async () => {
     const owner = await merchant();
     const { shop } = owner;
     const host = site();
@@ -310,18 +310,33 @@ describe.concurrent("Merchant sites", () => {
       eq(storeSiteTable.host, host),
     );
     const longAgo = new Date(Date.now() - EIGHT_DAYS_MS);
-    const aWeekLater = () =>
-      testDb.db.update(storeSiteTable).set({ checkedAt: longAgo }).where(where);
-    const read = async () => {
-      const [row] = await testDb.db
-        .select({
-          checkedAt: storeSiteTable.checkedAt,
-          verifiedAt: storeSiteTable.verifiedAt,
-        })
-        .from(storeSiteTable)
-        .where(where);
-      return row;
+    return {
+      host,
+      longAgo,
+      owner,
+      proof,
+      shop,
+      aWeekLater: () =>
+        testDb.db
+          .update(storeSiteTable)
+          .set({ checkedAt: longAgo })
+          .where(where),
+      read: async () => {
+        const [row] = await testDb.db
+          .select({
+            checkedAt: storeSiteTable.checkedAt,
+            verifiedAt: storeSiteTable.verifiedAt,
+          })
+          .from(storeSiteTable)
+          .where(where);
+        return row;
+      },
     };
+  };
+
+  test("reads a proof again a week later, when a customer signs in from the site", async () => {
+    const { aWeekLater, host, longAgo, owner, proof, read, shop } =
+      await provenSite();
     const signIn = () =>
       treaty(customerAccountRouter, {
         headers: { origin: `https://${host}` },
@@ -353,6 +368,39 @@ describe.concurrent("Merchant sites", () => {
     expect(await read()).toEqual({ checkedAt: null, verifiedAt: null });
     const { data } = await owner.stores({ storeId: shop.id }).get();
     expect(data?.sites).toEqual([{ host, verified: false, proof }]);
+  });
+
+  test("reads it again for a customer already signed in: their token stops with the proof, never with a DNS failure", async () => {
+    const { aWeekLater, host, longAgo, proof, read, shop } = await provenSite();
+    const visitor = visitorOn(`https://${host}`, shop.id);
+    await visitor.signUp();
+    const relayed = visitorOn(null, shop.id);
+    const { token } = await visitor.enterByCode();
+    relayed.carry(token);
+
+    await aWeekLater();
+    expect((await visitor.account.get()).status).toBe(200);
+    expect((await read())?.checkedAt?.getTime()).toBeGreaterThan(
+      longAgo.getTime(),
+    );
+
+    await aWeekLater();
+    unreachable.add(proof.name);
+    expect((await visitor.orders.get({ query: {} })).status).toBe(200);
+    expect(await read()).toEqual({
+      checkedAt: longAgo,
+      verifiedAt: expect.any(Date),
+    });
+    unreachable.delete(proof.name);
+
+    published.delete(proof.name);
+    const refused = await visitor.orders.get({ query: {} });
+    expect(refused.error).toMatchObject({
+      status: 401,
+      value: { code: "SESSION_REQUIRED" },
+    });
+    expect(await read()).toEqual({ checkedAt: null, verifiedAt: null });
+    expect((await relayed.account.get()).status).toBe(401);
   });
 });
 

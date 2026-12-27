@@ -143,7 +143,13 @@ export const sessionParams = t.Object({
 });
 export type sessionParams = UnwrapSchema<typeof sessionParams>;
 
-export const closed = t.ObjectClosed({ id: uuid });
+export const closed = t.ObjectClosed({
+  id: uuid,
+  current: t.Boolean({
+    description:
+      "true when the session closed is the one that asked: its token no longer works.",
+  }),
+});
 
 export const deletionBody = t.ObjectClosed({ code: typedCode });
 export type deletionBody = UnwrapSchema<typeof deletionBody>;

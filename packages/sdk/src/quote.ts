@@ -1,3 +1,4 @@
+import { hasSession } from "./account";
 import type { CartContent, Quote } from "./cart";
 import { EMPTY_CART } from "./cart";
 import type { Problem, Query } from "./client";
@@ -58,7 +59,10 @@ export const INITIAL_QUOTE: QuoteState = Object.freeze({
 
 const buyerOf = ({ account }: Rechop) => {
   const { customer } = account.get();
-  return customer === undefined ? undefined : (customer?.id ?? null);
+  if (customer === undefined) {
+    return hasSession(account) ? undefined : null;
+  }
+  return customer?.id ?? null;
 };
 
 export const watchQuote = (
@@ -130,8 +134,7 @@ export const watchQuote = (
       let buyer = buyerOf(rechop);
       const stopAccount = rechop.account.subscribe(() => {
         const next = buyerOf(rechop);
-        const changed =
-          next !== buyer && !(buyer === undefined && next === null);
+        const changed = next !== buyer;
         buyer = next;
         if (changed) {
           price();

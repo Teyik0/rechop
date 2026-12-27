@@ -113,7 +113,11 @@ const documentOf = (api: AnyElysia) => {
         operationId,
         description: detail["x-public-description"] ?? description,
         parameters: parametersOf(route),
-        security: SECURITY[detail["x-customer"] as keyof typeof SECURITY],
+        security:
+          SECURITY[
+            (detail["x-public-customer"] ??
+              detail["x-customer"]) as keyof typeof SECURITY
+          ],
         ...(requestBody && {
           requestBody: {
             required: true,

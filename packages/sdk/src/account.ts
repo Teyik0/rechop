@@ -150,6 +150,11 @@ export type Lost = (
   sentToken?: string | null,
 ) => boolean;
 
+const sessions = new WeakMap<Account, SessionStore>();
+
+export const hasSession = (account: Account): boolean =>
+  Boolean(sessions.get(account)?.get());
+
 export const createAccount = (
   client: Client,
   store: SessionStore,
@@ -175,14 +180,18 @@ export const createAccount = (
     return refused;
   };
 
-  const kept = async <Kept extends { error: Problem | null }>(
+  const tracked = async <Kept extends { error: Problem | null }>(
     call: () => Promise<Kept>,
   ) => {
     const sent = store.get();
     const answer = await call();
     lost(answer.error, sent);
-    return answer;
+    return { answer, mine: store.get() === sent };
   };
+
+  const kept = async <Kept extends { error: Problem | null }>(
+    call: () => Promise<Kept>,
+  ) => (await tracked(call)).answer;
 
   const enter = async (body: Body<"accountSession">) => {
     const answer = await client.account.signIn(body);
@@ -195,15 +204,15 @@ export const createAccount = (
   };
 
   const refresh: Account["refresh"] = async () => {
-    if (!store.get()) {
-      state.set(SIGNED_OUT);
-      return null;
-    }
     reading += 1;
     const mine = reading;
     const sent = store.get();
+    if (!sent) {
+      state.set(SIGNED_OUT);
+      return null;
+    }
     const { data, error } = await client.account.get();
-    if (mine !== reading) {
+    if (mine !== reading || store.get() !== sent) {
       return state.get().customer ?? null;
     }
     if (data) {
@@ -240,28 +249,39 @@ export const createAccount = (
     resetPassword: ({ code, email, password }) =>
       enter({ email, code: codes.of(email, "password", code), password }),
     signOut: async () => {
-      if (store.get()) {
+      const sent = store.get();
+      if (sent) {
         await client.account.closeSession("current");
       }
-      leave();
+      if (store.get() === sent) {
+        leave();
+      }
     },
     update: async (body) => {
-      const answer = await kept(() => client.account.update(body));
-      if (answer.data) {
+      const { answer, mine } = await tracked(() => client.account.update(body));
+      if (answer.data && mine) {
         state.set({ customer: answer.data });
       }
       return answer;
     },
     orders: (query) => kept(() => client.account.orders(query)),
     sessions: () => kept(() => client.account.sessions()),
-    revokeSession: (id) => kept(() => client.account.closeSession(id)),
+    revokeSession: async (id) => {
+      const { answer, mine } = await tracked(() =>
+        client.account.closeSession(id),
+      );
+      if (answer.data?.current && mine) {
+        leave();
+      }
+      return answer;
+    },
     export: () => kept(() => client.account.export()),
     delete: async (code) => {
       const email = state.get().customer?.email ?? "";
-      const answer = await kept(() =>
+      const { answer, mine } = await tracked(() =>
         client.account.delete({ code: codes.of(email, "deletion", code) }),
       );
-      if (answer.data) {
+      if (answer.data && mine) {
         leave();
       }
       return answer;
@@ -285,5 +305,6 @@ export const createAccount = (
       return () => window.removeEventListener("storage", follow);
     },
   };
+  sessions.set(account, store);
   return { account, lost };
 };

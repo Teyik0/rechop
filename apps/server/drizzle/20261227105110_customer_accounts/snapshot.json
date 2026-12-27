@@ -500,7 +500,8 @@
         "name": "CustomerSessionVia",
         "values": [
           "password",
-          "code"
+          "code",
+          "google"
         ],
         "entityType": "enums"
       }

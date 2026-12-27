@@ -32,7 +32,10 @@ class MemoryStorage {
 const SESSION = `rechop:${spiceWorldStoreId}:session`;
 const FIRST_DIGITS = /^(?<head>\d{3})/u;
 const site = await proveSite();
-let browser: { localStorage: MemoryStorage; sessionStorage: MemoryStorage };
+let browser: EventTarget & {
+  localStorage: MemoryStorage;
+  sessionStorage: MemoryStorage;
+};
 
 beforeAll(() => {
   browser = Object.assign(new EventTarget(), {
@@ -49,7 +52,20 @@ afterAll(() => {
 });
 
 const sent: { path: string; signed: boolean }[] = [];
-const held: { orders?: Promise<void> } = {};
+const held = new Map<string, { answered: () => void; until: Promise<void> }>();
+
+const hold = (call: string) => {
+  const gate = Promise.withResolvers<void>();
+  const answered = Promise.withResolvers<void>();
+  held.set(call, { answered: answered.resolve, until: gate.promise });
+  return {
+    answered: answered.promise,
+    release: () => {
+      held.delete(call);
+      gate.resolve();
+    },
+  };
+};
 
 const fromSite: typeof fetch = Object.assign(
   async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -61,9 +77,9 @@ const fromSite: typeof fetch = Object.assign(
     const answer = await api.handle(
       new Request(String(input), { ...init, headers }),
     );
-    if (path === "/orders") {
-      await held.orders;
-    }
+    const kept = held.get(`${init?.method ?? "GET"} ${path}`);
+    kept?.answered();
+    await kept?.until;
     return answer;
   },
   { preconnect: fetch.preconnect },
@@ -80,6 +96,15 @@ const page = (session?: "memory" | SessionStore) =>
 const unknownItems = () => [{ variantId: Bun.randomUUIDv7(), quantity: 1 }];
 
 const DEAD_TOKEN = "rcs_".padEnd(47, "x");
+
+const quotes = () => sent.filter(({ path }) => path === "/cart/quote");
+
+const priced = (watch: ReturnType<typeof watchQuote>, count: number) =>
+  waitFor(() => {
+    expect(quotes()).toHaveLength(count);
+    expect(watch.get().pending).toBe(false);
+    return Promise.resolve();
+  });
 
 const signedUp = async (rechop = page("memory")) => {
   const email = customerEmail();
@@ -259,13 +284,11 @@ describe("The SDK's customer account against the API", () => {
       expectDefined(other);
       await laptop.account.revokeSession(other.id);
 
-      const gate = Promise.withResolvers<void>();
-      held.orders = gate.promise;
+      const gate = hold("GET /orders");
       const late = phone.account.orders();
       const again = await phone.account.signIn({ email, password: PASSWORD });
       expect(again.error).toBeNull();
-      held.orders = undefined;
-      gate.resolve();
+      gate.release();
       expect((await late).error).toMatchObject({ code: "SESSION_REQUIRED" });
       expect(phone.account.get().customer?.email).toBe(email);
       expect((await phone.account.orders()).data).toEqual([]);
@@ -282,19 +305,12 @@ describe("The SDK's customer account against the API", () => {
       const watch = watchQuote(rechop, { locale: "fr" });
       sent.length = 0;
       const stop = watch.start();
-      const quotes = () => sent.filter(({ path }) => path === "/cart/quote");
-      const priced = (count: number) =>
-        waitFor(() => {
-          expect(quotes()).toHaveLength(count);
-          expect(watch.get().pending).toBe(false);
-          return Promise.resolve();
-        });
-      await priced(1);
+      await priced(watch, 1);
       await signedUp(rechop);
-      await priced(2);
+      await priced(watch, 2);
       await rechop.account.update({ name: "Camille Durand" });
       await rechop.account.signOut();
-      await priced(3);
+      await priced(watch, 3);
       expect(quotes().map(({ signed }) => signed)).toEqual([
         false,
         true,
@@ -302,6 +318,101 @@ describe("The SDK's customer account against the API", () => {
       ]);
       stop();
       rechop.cart.clear();
+    },
+  );
+
+  test.serial(
+    "prices the cart again when a customer signs out before their account was read",
+    async () => {
+      const variant = await createTestVariant(testDb);
+      const saved: { token: string | null } = { token: null };
+      const session: SessionStore = {
+        get: () => saved.token,
+        set: (token) => {
+          saved.token = token;
+        },
+      };
+      await signedUp(page(session));
+      const rechop = page(session);
+      expect(rechop.account.get()).toEqual({ customer: undefined });
+      rechop.cart.clear();
+      rechop.cart.add({ variantId: variant.id, quantity: 1 });
+      const watch = watchQuote(rechop, { locale: "fr" });
+      sent.length = 0;
+      const stop = watch.start();
+      await priced(watch, 1);
+      await rechop.account.signOut();
+      await priced(watch, 2);
+      expect(quotes().map(({ signed }) => signed)).toEqual([true, false]);
+      stop();
+      rechop.cart.clear();
+    },
+  );
+
+  test.serial(
+    "stays signed out when another tab signs out while the account is being read",
+    async () => {
+      const here = page();
+      const there = page();
+      await signedUp(there);
+      const reading = hold("GET /account");
+      const stop = here.account.start();
+      await reading.answered;
+      await there.account.signOut();
+      browser.dispatchEvent(
+        Object.assign(new Event("storage"), { key: SESSION }),
+      );
+      expect(here.account.get()).toEqual({ customer: null });
+      reading.release();
+      await Bun.sleep(20);
+      expect(here.account.get()).toEqual({ customer: null });
+      stop();
+    },
+  );
+
+  test.serial(
+    "ignores the late answer of a call sent before the customer signed out, or in again",
+    async () => {
+      const { email, rechop } = await signedUp();
+      const renaming = hold("PATCH /account");
+      const renamed = rechop.account.update({ name: "Camille Durand" });
+      await renaming.answered;
+      await rechop.account.signOut();
+      renaming.release();
+      expect((await renamed).data?.name).toBe("Camille Durand");
+      expect(rechop.account.get()).toEqual({ customer: null });
+
+      await rechop.account.signIn({ email, password: PASSWORD });
+      const closing = hold("DELETE /account/sessions/current");
+      const leaving = rechop.account.signOut();
+      await closing.answered;
+      const again = await rechop.account.signIn({ email, password: PASSWORD });
+      expect(again.error).toBeNull();
+      closing.release();
+      await leaving;
+      expect(rechop.account.get().customer?.email).toBe(email);
+      expect((await rechop.account.orders()).error).toBeNull();
+    },
+  );
+
+  test.serial(
+    "is signed out at once when it closes the session it is on, by its id or as current",
+    async () => {
+      const { email, rechop } = await signedUp();
+      const { data: sessions } = await rechop.account.sessions();
+      const own = sessions?.find(({ current }) => current);
+      expectDefined(own);
+      const closed = await rechop.account.revokeSession(own.id);
+      expect(closed.data).toEqual({ id: own.id, current: true });
+      expect(rechop.account.get()).toEqual({ customer: null });
+
+      await rechop.account.signIn({ email, password: PASSWORD });
+      const named = await rechop.account.revokeSession("current");
+      expect(named.data?.current).toBe(true);
+      expect(rechop.account.get()).toEqual({ customer: null });
+      sent.length = 0;
+      await rechop.account.orders();
+      expect(sent).toEqual([{ path: "/orders", signed: false }]);
     },
   );
 

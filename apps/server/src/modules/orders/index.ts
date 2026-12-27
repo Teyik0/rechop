@@ -30,6 +30,7 @@ export const storeOrdersRouter = new Elysia({
       response: { 200: OrderModel.shopperOrders },
       detail: {
         operationId: "list_account_orders",
+        "x-public-customer": "required",
         description:
           "The orders a signed-in customer paid in this store, the latest first, those bought with their email before they had an account included (guest: true): each says where it stands, what it holds and whether it is still withdrawable.",
       },

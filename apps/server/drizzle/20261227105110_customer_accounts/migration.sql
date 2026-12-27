@@ -1,5 +1,5 @@
 CREATE TYPE "CustomerCodePurpose" AS ENUM('signIn', 'password', 'deletion');--> statement-breakpoint
-CREATE TYPE "CustomerSessionVia" AS ENUM('password', 'code');--> statement-breakpoint
+CREATE TYPE "CustomerSessionVia" AS ENUM('password', 'code', 'google');--> statement-breakpoint
 CREATE TABLE "CustomerCode" (
 	"id" uuid PRIMARY KEY,
 	"organizationId" text DEFAULT nullif(current_setting('app.organization_id', true), '') NOT NULL,

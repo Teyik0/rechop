@@ -268,7 +268,9 @@ export const customerAccountService = {
         id: id === "current" ? customer.sessionId : id,
       }),
     );
-    return closed ?? new SessionNotFound();
+    return closed
+      ? { ...closed, current: closed.id === customer.sessionId }
+      : new SessionNotFound();
   },
 
   async export({ customer, shop }: { customer: SignedIn; shop: Shop }) {

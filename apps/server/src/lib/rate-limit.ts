@@ -70,25 +70,54 @@ export async function overLimit(...counted: Parameters<typeof countUse>) {
   return over ? window : undefined;
 }
 
+export async function admitUse(limit: keyof typeof LIMITS, id: string) {
+  const { max, period } = LIMITS[limit];
+  const key = `${limit}:${id}`;
+  await db
+    .delete(rateLimitTable)
+    .where(lte(rateLimitTable.resetAt, sql`now()`));
+  const ended = sql`${rateLimitTable.resetAt} <= now()`;
+  const nextReset = sql`now() + ${period}::interval`;
+  const [admitted] = await db
+    .insert(rateLimitTable)
+    .values({ key, count: 1, resetAt: nextReset })
+    .onConflictDoUpdate({
+      target: rateLimitTable.key,
+      set: {
+        count: sql`case when ${ended} then 1 else ${rateLimitTable.count} + 1 end`,
+        resetAt: sql`case when ${ended} then ${nextReset} else ${rateLimitTable.resetAt} end`,
+      },
+      setWhere: sql`${ended} or ${rateLimitTable.count} < ${max}::int`,
+    })
+    .returning({ resetAt: rateLimitTable.resetAt });
+  if (admitted) {
+    return { over: false, resetAt: admitted.resetAt };
+  }
+  const [full] = await db
+    .select({ resetAt: rateLimitTable.resetAt })
+    .from(rateLimitTable)
+    .where(eq(rateLimitTable.key, key));
+  return { over: true, resetAt: full?.resetAt ?? new Date() };
+}
+
 export async function giveBack(
   limit: keyof typeof LIMITS,
   id: string,
   resetAt: Date,
 ) {
-  const counted = and(
-    eq(rateLimitTable.key, `${limit}:${id}`),
-    eq(rateLimitTable.resetAt, resetAt),
-  );
-  const lowered = await db
+  const last = sql`${rateLimitTable.count} <= 1`;
+  await db
     .update(rateLimitTable)
-    .set({ count: sql`${rateLimitTable.count} - 1` })
-    .where(and(counted, gt(rateLimitTable.count, 1)))
-    .returning({ count: rateLimitTable.count });
-  if (!lowered.length) {
-    await db
-      .delete(rateLimitTable)
-      .where(and(counted, eq(rateLimitTable.count, 1)));
-  }
+    .set({
+      count: sql`case when ${last} then 1 else ${rateLimitTable.count} - 1 end`,
+      resetAt: sql`case when ${last} then now() else ${rateLimitTable.resetAt} end`,
+    })
+    .where(
+      and(
+        eq(rateLimitTable.key, `${limit}:${id}`),
+        eq(rateLimitTable.resetAt, resetAt),
+      ),
+    );
 }
 
 export async function usedOf(

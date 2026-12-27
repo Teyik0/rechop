@@ -1,6 +1,6 @@
 import { networkOf } from "@rechop/server/lib/network";
 import type { LIMITS } from "@rechop/server/lib/rate-limit";
-import { countUse, giveBack, overLimit } from "@rechop/server/lib/rate-limit";
+import { admitUse, giveBack, overLimit } from "@rechop/server/lib/rate-limit";
 import { log } from "evlog";
 
 import { CodeLimitReached, SignInLimitReached } from "../errors";
@@ -67,7 +67,7 @@ export async function countPasswordTry(
   };
   for (const [limit, id] of failures(asker)) {
     // biome-ignore lint/performance/noAwaitInLoops: a try refused by one limit does not count in the next
-    const { over, resetAt } = await countUse(limit, id);
+    const { over, resetAt } = await admitUse(limit, id);
     if (over) {
       await forgive();
       return new SignInLimitReached(resetAt);
