@@ -32,35 +32,42 @@ import { PackageCheckIcon, PackageOpenIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { toastProblem } from "../../../../components/toaster";
+import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, formatStock } from "../../../../lib/format";
+import { formatCount, formatStock, plural } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { StockLocationField } from "./stock-location";
 
 type Ingredient = InventoryModel.assemblyStock;
 
 const MODES = {
   assemble: {
-    verb: "Assemble",
-    busy: "Assembling…",
-    done: "assembled",
+    verb: m.packs_assemble,
+    counted: m.packs_assemble_count,
+    busy: m.packs_assembling,
+    done: m.packs_assembled,
+    mostOnce: m.packs_assemble_most_once,
+    mostNow: m.packs_assemble_most_now,
+    range: m.packs_assemble_range,
     icon: PackageCheckIcon,
     sign: 1,
-    moved: "Uses",
-    intro:
-      "Take the items out of their stocks now. Orders take ready-made packs first, then assemble the rest from the items.",
-    note: "Units reserved by orders stay untouched. Take packs apart to put their items back.",
+    moved: m.packs_assemble_uses,
+    intro: m.packs_assemble_hint,
+    note: m.packs_assemble_note,
   },
   disassemble: {
-    verb: "Take apart",
-    busy: "Taking apart…",
-    done: "taken apart",
+    verb: m.packs_apart_verb,
+    counted: m.packs_apart_count,
+    busy: m.packs_taking_apart,
+    done: m.packs_taken_apart,
+    mostOnce: m.packs_apart_most_once,
+    mostNow: m.packs_apart_most_now,
+    range: m.packs_apart_range,
     icon: PackageOpenIcon,
     sign: -1,
-    moved: "Returns",
-    intro:
-      "Put the items of ready-made packs back into their stocks, as the pack is made now.",
-    note: "Ready-made packs held by orders stay in the pack’s stock.",
+    moved: m.packs_apart_returns,
+    intro: m.packs_apart_hint,
+    note: m.packs_apart_note,
   },
 } as const;
 
@@ -75,9 +82,9 @@ const leftTone = (left: number, { perPack, lowStockAt }: Ingredient) => {
 
 const ownerOf = ({ name, productName }: Ingredient) => {
   if (!productName) {
-    return "Shared stock";
+    return m.packs_stock_shared();
   }
-  return productName === name ? "Product stock" : productName;
+  return productName === name ? m.packs_stock_product() : productName;
 };
 
 export function AssembleDialog({
@@ -109,7 +116,7 @@ export function AssembleDialog({
         }
       >
         <Icon data-icon="inline-start" />
-        {verb}…
+        {verb()}…
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         {open ? (
@@ -148,9 +155,9 @@ function AssembleForm({
   if (error) {
     return (
       <DialogHeader>
-        <DialogTitle>Couldn’t read this pack</DialogTitle>
+        <DialogTitle>{m.packs_recipe_failed()}</DialogTitle>
         <DialogDescription>
-          {error.value.detail ?? error.value.title}
+          {problemLines(error.value).join("\n")}
         </DialogDescription>
       </DialogHeader>
     );
@@ -158,7 +165,9 @@ function AssembleForm({
   if (!recipe) {
     return (
       <div aria-busy="true" className="grid gap-4">
-        <DialogTitle className="sr-only">Loading the pack</DialogTitle>
+        <DialogTitle className="sr-only">
+          {m.packs_recipe_loading()}
+        </DialogTitle>
         <Skeleton className="h-9" />
         <Skeleton className="h-9 w-1/2" />
         <Skeleton className="h-40" />
@@ -204,13 +213,21 @@ function RecipeForm({
   const most = Math.min(possible, MAX_ASSEMBLY);
   const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= most;
   const tooMany = Number.isInteger(quantity) && quantity > most;
-  const quantityProblem = tooMany
-    ? `Only ${formatCount(most)} can be ${text.done} ${most < possible ? "at once" : "now"}.`
-    : problem;
+  const excess =
+    most < possible
+      ? text.mostOnce({ most: formatCount(most) })
+      : text.mostNow(plural(most));
+  const quantityProblem = tooMany ? excess : problem;
   const packs = valid ? quantity : 0;
+  const label = () => {
+    if (busy) {
+      return text.busy();
+    }
+    return valid ? text.counted({ count: formatCount(quantity) }) : text.verb();
+  };
   const submit = async () => {
     if (!valid) {
-      setProblem(`${text.verb} from 1 to ${formatCount(most)}.`);
+      setProblem(text.range({ most: formatCount(most) }));
       return;
     }
     setBusy(true);
@@ -226,7 +243,7 @@ function RecipeForm({
         return;
       }
       toast.success(
-        `${formatCount(quantity)} ${quantity === 1 ? "pack" : "packs"} ${text.done}: ${formatCount(stock.quantity)} ready.`,
+        text.done({ ...plural(quantity), ready: formatCount(stock.quantity) }),
       );
       if (shown.current) {
         onDone();
@@ -248,22 +265,24 @@ function RecipeForm({
     >
       <DialogHeader>
         <DialogTitle>
-          {text.verb} <span className="first-letter:uppercase">{name}</span>
+          {text.verb()} <span className="first-letter:uppercase">{name}</span>
         </DialogTitle>
-        <DialogDescription>{text.intro}</DialogDescription>
+        <DialogDescription>{text.intro()}</DialogDescription>
       </DialogHeader>
 
       <StockLocationField
-        description="Packs are assembled and taken apart within one location."
+        description={m.packs_location_hint()}
         disabled={busy}
-        label="Location"
+        label={m.common_location_one()}
         onChange={onLocation}
         value={recipe.locationId}
       />
 
       <div className="grid gap-4 sm:grid-cols-[9rem_1fr] sm:items-start">
         <Field data-invalid={Boolean(quantityProblem) || undefined}>
-          <FieldLabel htmlFor="assemble-quantity">Quantity</FieldLabel>
+          <FieldLabel htmlFor="assemble-quantity">
+            {m.common_quantity()}
+          </FieldLabel>
           <Input
             aria-invalid={Boolean(quantityProblem) || undefined}
             id="assemble-quantity"
@@ -277,7 +296,9 @@ function RecipeForm({
             type="number"
             value={Number.isNaN(quantity) ? "" : quantity}
           />
-          <FieldDescription>{formatCount(possible)} possible</FieldDescription>
+          <FieldDescription>
+            {m.packs_possible(plural(possible))}
+          </FieldDescription>
           {quantityProblem ? <FieldError>{quantityProblem}</FieldError> : null}
         </Field>
         <ReadyCount added={text.sign * packs} ready={ready} />
@@ -285,20 +306,18 @@ function RecipeForm({
 
       <RecipeTable
         change={-text.sign * packs}
-        moved={text.moved}
+        moved={text.moved()}
         stocks={recipe.stocks}
       />
 
-      <p className="text-muted-foreground text-sm">{text.note}</p>
+      <p className="text-muted-foreground text-sm">{text.note()}</p>
 
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
         <Button disabled={busy} type="submit">
-          {busy
-            ? text.busy
-            : `${text.verb} ${valid ? formatCount(quantity) : ""}`.trim()}
+          {label()}
         </Button>
       </DialogFooter>
     </form>
@@ -308,7 +327,9 @@ function RecipeForm({
 function ReadyCount({ added, ready }: { added: number; ready: number }) {
   return (
     <div className="bg-muted/50 grid gap-1 rounded-lg border px-4 py-3">
-      <span className="text-muted-foreground text-sm">Ready-made</span>
+      <span className="text-muted-foreground text-sm">
+        {m.packs_ready_made()}
+      </span>
       <span className="text-2xl font-semibold tabular-nums">
         {formatCount(ready)}
         {added ? (
@@ -319,7 +340,7 @@ function ReadyCount({ added, ready }: { added: number; ready: number }) {
         ) : null}
       </span>
       <span className="text-muted-foreground text-xs">
-        Kept in the pack’s own stock.
+        {m.packs_ready_kept()}
       </span>
     </div>
   );
@@ -339,10 +360,12 @@ function RecipeTable({
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead>Stock</TableHead>
-            <TableHead className="text-right">Per pack</TableHead>
+            <TableHead>{m.common_stock()}</TableHead>
+            <TableHead className="text-right">
+              {m.packs_per_pack_short()}
+            </TableHead>
             <TableHead className="text-right">{moved}</TableHead>
-            <TableHead className="text-right">Left after</TableHead>
+            <TableHead className="text-right">{m.packs_left_after()}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

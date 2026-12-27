@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { LocationsTable } from "./components/locations-table";
 
 export const route = defineRoute("/(dashboard)/settings/locations/")
@@ -23,9 +24,12 @@ export const route = defineRoute("/(dashboard)/settings/locations/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Locations — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_locations()} — Rechop` }] }))
   .page(({ list }) => (
-    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Locations">
+    <Page
+      parents={[{ label: m.common_nav_settings(), to: "/settings" }]}
+      title={m.common_nav_locations()}
+    >
       <Await fallback={<ListSkeleton />} resolve={list}>
         {() => <LocationsTable />}
       </Await>

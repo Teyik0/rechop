@@ -24,23 +24,25 @@ import {
   SearchInput,
   Shortcut,
 } from "../../../../components/filters";
-import { formatCount, label } from "../../../../lib/format";
+import { formatCount, plural } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import type { ListedCategory } from "./category-order";
 import { CategoryOrderDialog } from "./category-order";
 import type { ProductsQuery } from "./products-query";
-import { useProductsQuery } from "./products-query";
+import { STATUS, useProductsQuery } from "./products-query";
 
 const KINDS = [
-  ["ALL", "All", undefined],
-  ["SINGLE", "Products", "SINGLE"],
-  ["BUNDLE", "Packs", "BUNDLE"],
+  ["ALL", m.common_all, undefined],
+  ["SINGLE", m.common_nav_products, "SINGLE"],
+  ["BUNDLE", m.products_packs, "BUNDLE"],
 ] as const;
 
 const STOCK_LABELS = {
-  low: "Low",
-  out: "Out of Stock",
-  untracked: "Not Tracked",
-} as const satisfies Record<NonNullable<ProductsQuery["stock"]>, string>;
+  low: m.common_low,
+  out: m.common_out_of_stock,
+  untracked: m.products_untracked,
+} satisfies Record<NonNullable<ProductsQuery["stock"]>, () => string>;
+
 function StorePicker({
   store,
   stores,
@@ -53,7 +55,7 @@ function StorePicker({
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         <StoreIcon data-icon="inline-start" />
-        Prices and Stock in {store.name}
+        {m.products_prices_in({ store: store.name })}
       </DropdownMenuTrigger>
       <DropdownMenuContent className={MENU_CONTENT}>
         <FilterGroup>
@@ -90,23 +92,23 @@ export function ProductsToolbar({
   const [ordering, setOrdering] = useState(false);
   const assorted = store && query.assortment;
   const alerts = [
-    ["low", "low on stock", "text-warning"],
-    ["out", "out of stock", "text-destructive"],
+    ["low", m.products_low_count, "text-warning"],
+    ["out", m.products_out_count, "text-destructive"],
   ] as const;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
-          aria-label="Search products"
+          aria-label={m.products_search()}
           className="sm:w-64"
           name="search"
           onSearch={(name) => update({ name })}
-          placeholder="Search products…"
+          placeholder={m.products_search_placeholder()}
           value={query.name}
         />
         <ToggleGroup
-          aria-label="Kind"
+          aria-label={m.products_kind()}
           className="bg-muted p-0.5"
           onValueChange={([value]) => {
             if (value) {
@@ -122,7 +124,8 @@ export function ProductsToolbar({
               key={kind}
               value={kind}
             >
-              {text}
+              {" "}
+              {text()}
               <span className="text-muted-foreground text-xs tabular-nums">
                 {facets ? formatCount(facets.kind[kind]) : null}
               </span>
@@ -139,13 +142,13 @@ export function ProductsToolbar({
             render={<Link to="/products/new" />}
           >
             <PlusIcon data-icon="inline-start" />
-            New Product
+            {m.products_new()}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button
-                  aria-label="More product actions"
+                  aria-label={m.products_more_actions()}
                   className="border-primary-foreground/25 rounded-l-none border-l"
                   size="icon"
                 />
@@ -158,9 +161,9 @@ export function ProductsToolbar({
                 className="grid gap-0.5"
                 render={<Link search={{ kind: "BUNDLE" }} to="/products/new" />}
               >
-                <span className="font-medium">New Pack</span>
+                <span className="font-medium">{m.products_new_pack()}</span>
                 <span className="text-muted-foreground text-xs">
-                  Several variants sold together
+                  {m.products_new_pack_hint()}
                 </span>
               </DropdownMenuItem>
               {categories.length > 1 ? (
@@ -168,9 +171,9 @@ export function ProductsToolbar({
                   className="grid gap-0.5"
                   onClick={() => setOrdering(true)}
                 >
-                  <span className="font-medium">Reorder Categories</span>
+                  <span className="font-medium">{m.products_reorder()}</span>
                   <span className="text-muted-foreground text-xs">
-                    The order customers see them in
+                    {m.products_reorder_hint()}
                   </span>
                 </DropdownMenuItem>
               ) : null}
@@ -190,7 +193,7 @@ export function ProductsToolbar({
             ? [
                 {
                   key: "name",
-                  text: `Search: “${query.name}”`,
+                  text: m.common_search_chip({ text: query.name }),
                   onRemove: () => update({ name: undefined }),
                 },
               ]
@@ -199,14 +202,19 @@ export function ProductsToolbar({
             ? [
                 {
                   key: "status",
-                  text: `Status: ${label(query.status)}`,
+                  text: m.products_chip_status({
+                    status: STATUS[query.status](),
+                  }),
                   onRemove: () => update({ status: undefined }),
                 },
               ]
             : []),
           ...(query.categories ?? []).map((category) => ({
             key: category,
-            text: `Category: ${categories.find(({ id }) => id === category)?.name ?? category}`,
+            text: m.products_chip_category({
+              category:
+                categories.find(({ id }) => id === category)?.name ?? category,
+            }),
             onRemove: () => {
               const next = query.categories?.filter((c) => c !== category);
               update({ categories: next?.length ? next : undefined });
@@ -216,7 +224,9 @@ export function ProductsToolbar({
             ? [
                 {
                   key: "stock",
-                  text: `Stock: ${STOCK_LABELS[query.stock]}`,
+                  text: m.products_chip_stock({
+                    stock: STOCK_LABELS[query.stock](),
+                  }),
                   onRemove: () => update({ stock: undefined }),
                 },
               ]
@@ -225,7 +235,9 @@ export function ProductsToolbar({
             ? [
                 {
                   key: "assortment",
-                  text: `${assorted === "in" ? "In" : "Not in"} ${store.name}`,
+                  text: (assorted === "in"
+                    ? m.products_in_named
+                    : m.products_out_named)({ store: store.name }),
                   onRemove: () => update({ assortment: undefined }),
                 },
               ]
@@ -245,15 +257,12 @@ export function ProductsToolbar({
         {facets ? (
           <>
             <span className="tabular-nums">
-              {formatCount(facets.status[query.status ?? "ALL"])}
-            </span>{" "}
-            products
+              {m.products_count(plural(facets.status[query.status ?? "ALL"]))}
+            </span>
             {facets.preparing ? (
               <span role="status">
                 {" · "}
-                {stalled
-                  ? "Couldn’t recount low and out of stock. Retrying…"
-                  : "Recounting low and out of stock…"}
+                {stalled ? m.products_recount_stalled() : m.products_recount()}
               </span>
             ) : null}
             {alerts.map(([stock, text, tone]) =>
@@ -269,14 +278,14 @@ export function ProductsToolbar({
                       })
                     }
                   >
-                    {formatCount(facets.stock[stock])} {text}
+                    {text({ shown: formatCount(facets.stock[stock]) })}
                   </Shortcut>
                 </span>
               ) : null,
             )}
           </>
         ) : (
-          "Products"
+          m.common_nav_products()
         )}
       </ActiveFilters>
     </div>

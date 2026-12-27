@@ -83,15 +83,20 @@ import {
 import { LoadMore } from "../../../../components/load-more";
 import { LocationFilter } from "../../../../components/location-filter";
 import { Stats } from "../../../../components/stats";
-import { toastProblem } from "../../../../components/toaster";
+import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
   formatCount,
   formatStock,
-  label,
+  plural,
   stockAlert,
 } from "../../../../lib/format";
-import { DIMENSIONS, StockInput } from "../../products/components/stock";
+import { m } from "../../../../paraglide/messages";
+import {
+  DIMENSION,
+  DIMENSIONS,
+  StockInput,
+} from "../../products/components/stock";
 
 type Stock = InventoryModel.inventoryResult;
 
@@ -133,6 +138,9 @@ export const pageQuery = (query: StocksQuery, index = 0) => ({
 
 const stockBody = t.Object({
   ...t.Required(t.Omit(InventoryModel.postBody, ["locationId"])).properties,
+  name: t.With(InventoryModel.postBody.properties.name, {
+    error: () => m.rules_stock_name(),
+  }),
   locationId: t.String(),
 });
 const moved = t.Object({
@@ -142,19 +150,19 @@ const counted = t.Object({ amount: InventoryModel.stockAmount });
 
 const STATE = {
   out: {
-    label: "Out",
+    label: m.common_out,
     text: "text-destructive",
     bar: "[&::-moz-meter-bar]:bg-destructive [&::-webkit-meter-optimum-value]:bg-destructive",
     edge: "before:bg-destructive",
   },
   low: {
-    label: "Low",
+    label: m.common_low,
     text: "text-warning",
     bar: "[&::-moz-meter-bar]:bg-warning [&::-webkit-meter-optimum-value]:bg-warning",
     edge: "before:bg-warning",
   },
   in: {
-    label: "",
+    label: null,
     text: "",
     bar: "[&::-moz-meter-bar]:bg-success [&::-webkit-meter-optimum-value]:bg-success",
     edge: "before:bg-transparent",
@@ -171,21 +179,21 @@ const DIMENSION_ICONS = {
 
 const MOVES = {
   receive: {
-    label: "Receive",
-    field: "Quantity Received",
-    done: "Delivery received.",
+    label: m.stocks_receive,
+    field: m.stocks_receive_field,
+    done: m.stocks_received,
     sign: 1,
   },
   count: {
-    label: "Count",
-    field: "Quantity on the Shelf",
-    done: "Count saved.",
+    label: m.stocks_count,
+    field: m.stocks_count_field,
+    done: m.stocks_counted,
     sign: 0,
   },
   writeOff: {
-    label: "Write Off",
-    field: "Quantity Lost",
-    done: "Write-off saved.",
+    label: m.stocks_write_off,
+    field: m.stocks_write_off_field,
+    done: m.stocks_written_off,
     sign: -1,
   },
 } as const;
@@ -247,7 +255,7 @@ function StockForm({
           toastProblem(error.value);
           return;
         }
-        toast.success("Stock created.");
+        toast.success(m.stocks_created());
         onDone();
         return;
       }
@@ -266,7 +274,7 @@ function StockForm({
         toastProblem(error.value);
         return;
       }
-      toast.success("Stock saved.");
+      toast.success(m.stocks_saved());
       onDone();
     },
   });
@@ -275,12 +283,12 @@ function StockForm({
     <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle className="first-letter:uppercase">
-          {stock ? stock.name : "New Shared Stock"}
+          {stock ? stock.name : m.stocks_new()}
         </DialogTitle>
         <DialogDescription>
           {stock?.productName
-            ? `A stock of ${stock.productName}: its variants and amounts per sale are set from the product.`
-            : "A stock no product owns, like sachets or jars: link it to the variants that use it from their product, under Custom stock."}
+            ? m.stocks_owned_hint({ product: stock.productName })
+            : m.stocks_shared_hint()}
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>
@@ -288,8 +296,8 @@ function StockForm({
           {(field) => (
             <field.TextField
               autoComplete="off"
-              label="Name"
-              placeholder="Sachet 50 g…"
+              label={m.common_name()}
+              placeholder={m.stocks_name_placeholder()}
             />
           )}
         </form.AppField>
@@ -305,12 +313,12 @@ function StockForm({
           >
             {() => (
               <SelectField
-                description="What the stock counts. It cannot change afterwards."
+                description={m.stocks_dimension_hint()}
                 items={DIMENSIONS.map((dimension) => ({
-                  label: label(dimension),
+                  label: DIMENSION[dimension](),
                   value: dimension,
                 }))}
-                label="Counted By"
+                label={m.products_counted_by()}
               />
             )}
           </form.AppField>
@@ -319,12 +327,12 @@ function StockForm({
           <form.AppField name="locationId">
             {() => (
               <SelectField
-                description="Where the quantity in stock is now."
+                description={m.stocks_location_hint()}
                 items={locations.map((location) => ({
                   label: location.name,
                   value: location.id,
                 }))}
-                label="Location"
+                label={m.common_location_one()}
               />
             )}
           </form.AppField>
@@ -340,13 +348,19 @@ function StockForm({
                   {(field) => (
                     <Field>
                       <FieldLabel htmlFor={field.name}>
-                        {key === "quantity" ? "In Stock" : "Low Stock At"}
+                        {key === "quantity"
+                          ? m.common_in_stock()
+                          : m.products_low_at()}
                       </FieldLabel>
                       <StockInput
                         aria-invalid={!field.state.meta.isValid}
                         dimension={dimension}
                         id={field.name}
-                        label={key === "quantity" ? "In stock" : "Low stock at"}
+                        label={
+                          key === "quantity"
+                            ? m.common_in_stock()
+                            : m.products_low_at()
+                        }
                         name={field.name}
                         onChange={field.handleChange}
                         value={field.state.value}
@@ -362,9 +376,9 @@ function StockForm({
       <DialogFooter>
         {stock && !stock.productId ? (
           <ConfirmDelete
-            action="Delete Stock"
+            action={m.stocks_delete()}
             className="sm:mr-auto"
-            description="It is refused while a variant draws from it or a pending order reserves it. This cannot be undone."
+            description={m.stocks_delete_hint()}
             name={stock.name}
             onConfirm={async () => {
               const { error } = await api
@@ -374,15 +388,17 @@ function StockForm({
                 toastProblem(error.value);
                 return;
               }
-              toast.success("Stock deleted.");
+              toast.success(m.stocks_deleted());
               onDone();
             }}
           />
         ) : null}
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
-        <SubmitButton>{stock ? "Save Stock" : "Create Stock"}</SubmitButton>
+        <SubmitButton>
+          {stock ? m.stocks_save() : m.stocks_create()}
+        </SubmitButton>
       </DialogFooter>
     </form>
   );
@@ -401,7 +417,7 @@ export function Restock({
       <PopoverTrigger
         render={
           <Button
-            aria-label={`Adjust ${stock.name}`}
+            aria-label={m.stocks_adjust_named({ name: stock.name })}
             size="sm"
             type="button"
             variant="outline"
@@ -409,7 +425,7 @@ export function Restock({
         }
       >
         <SlidersHorizontalIcon data-icon="inline-start" />
-        <span className="hidden sm:inline">Adjust</span>
+        <span className="hidden sm:inline">{m.stocks_adjust()}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-3 p-3">
         <RestockAt
@@ -448,11 +464,11 @@ function RestockAt({
 function RestockProblem({
   problem,
 }: {
-  problem: { detail?: string; title: string };
+  problem: Parameters<typeof problemLines>[0];
 }) {
   return (
     <p className="text-destructive text-sm">
-      {problem.detail ?? problem.title}
+      {problemLines(problem).join("\n")}
     </p>
   );
 }
@@ -529,7 +545,7 @@ function RestockForm({
         toastProblem(error.value);
         return;
       }
-      toast.success(MOVES[move].done);
+      toast.success(MOVES[move].done());
       onDone();
     },
   });
@@ -542,7 +558,7 @@ function RestockForm({
         </PopoverTitle>
       </PopoverHeader>
       <ToggleGroup
-        aria-label="Movement"
+        aria-label={m.stocks_movement()}
         className="bg-muted grid w-full grid-cols-3 p-0.5"
         onValueChange={([next]) => {
           if (next) {
@@ -558,10 +574,11 @@ function RestockForm({
             key={key}
             value={key}
           >
-            {text}
+            {" "}
+            {text()}{" "}
           </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        ))}{" "}
+      </ToggleGroup>{" "}
       {levels ? (
         <form.AppField name="locationId">
           {() => (
@@ -570,7 +587,7 @@ function RestockForm({
                 label: level.locationName,
                 value: level.locationId,
               }))}
-              label="Location"
+              label={m.common_location_one()}
             />
           )}
         </form.AppField>
@@ -578,12 +595,12 @@ function RestockForm({
       <form.Field name="amount">
         {(field) => (
           <Field>
-            <FieldLabel htmlFor={field.name}>{MOVES[move].field}</FieldLabel>
+            <FieldLabel htmlFor={field.name}>{MOVES[move].field()}</FieldLabel>
             <StockInput
               aria-invalid={!field.state.meta.isValid}
               dimension={stock.dimension}
               id={field.name}
-              label={MOVES[move].field}
+              label={MOVES[move].field()}
               name={field.name}
               onChange={field.handleChange}
               value={field.state.value}
@@ -616,7 +633,7 @@ function RestockForm({
                     className={`font-semibold ${next < 0 ? "text-destructive" : ""}`}
                   >
                     {next < 0
-                      ? "Not enough stock"
+                      ? m.stocks_not_enough()
                       : formatStock(next, stock.dimension)}
                   </span>
                 </p>
@@ -626,7 +643,7 @@ function RestockForm({
                   className="bg-muted grid gap-1 rounded-md px-2.5 py-2 tabular-nums"
                 >
                   <p className="text-muted-foreground flex justify-between gap-2 text-xs">
-                    Reserved by orders to ship
+                    {m.stocks_reserved_by_orders()}
                     <span>{formatStock(held.reserved, stock.dimension)}</span>
                   </p>
                   <p className="flex items-center justify-between gap-2">
@@ -641,8 +658,10 @@ function RestockForm({
                       className={`font-semibold ${next < 0 ? "text-destructive" : ""}`}
                     >
                       {next < 0
-                        ? "Below what orders reserve"
-                        : `${formatStock(next, stock.dimension)} available`}
+                        ? m.stocks_below_reserved()
+                        : m.stocks_left_available({
+                            quantity: formatStock(next, stock.dimension),
+                          })}
                     </span>
                   </p>
                 </div>
@@ -654,10 +673,10 @@ function RestockForm({
                   type="button"
                   variant="ghost"
                 >
-                  Cancel
+                  {m.common_cancel()}
                 </Button>
                 <SubmitButton disabled={next < 0} size="sm">
-                  {MOVES[move].label}
+                  {MOVES[move].label()}
                 </SubmitButton>
               </div>
             </>
@@ -669,7 +688,7 @@ function RestockForm({
 }
 
 function Reserved({ located, stock }: { located: boolean; stock: Stock }) {
-  const text = `· ${formatStock(stock.reserved, stock.dimension)} reserved`;
+  const text = `· ${m.stocks_reserved_quantity({ quantity: formatStock(stock.reserved, stock.dimension) })}`;
   return located ? (
     <span className="text-muted-foreground text-xs font-normal">{text}</span>
   ) : (
@@ -700,7 +719,7 @@ function StockLevel({ located, stock }: { located: boolean; stock: Stock }) {
         >
           {state.label ? (
             <span className="rounded bg-current/12 px-1.5 text-[11px] leading-5 uppercase">
-              {state.label}
+              {state.label()}
             </span>
           ) : null}
           {quantity}
@@ -716,7 +735,7 @@ function StockLevel({ located, stock }: { located: boolean; stock: Stock }) {
       </div>
       <div className="relative">
         <meter
-          aria-label={`${stock.name} level`}
+          aria-label={m.products_stock_of({ name: stock.name })}
           aria-valuetext={quantity}
           className={`bg-muted [&::-webkit-meter-bar]:bg-muted block h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-none [&::-webkit-meter-bar]:h-1.5 [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-none ${state.bar}`}
           max={max}
@@ -735,7 +754,7 @@ function StockLevel({ located, stock }: { located: boolean; stock: Stock }) {
 
 function UsedBy({ query, stock }: { query: StocksQuery; stock: Stock }) {
   const { products, variants } = stock.usedBy;
-  const detail = `${formatCount(variants)} ${variants === 1 ? "variant" : "variants"}${stock.selling ? "" : " · not selling"}`;
+  const detail = `${m.products_variants_count(plural(variants))}${stock.selling ? "" : ` · ${m.stocks_not_selling()}`}`;
   if (stock.productSlug && products === 1) {
     return (
       <Link
@@ -753,9 +772,9 @@ function UsedBy({ query, stock }: { query: StocksQuery; stock: Stock }) {
   if (!variants) {
     return (
       <div className="grid">
-        <span className="text-warning">Unused</span>
+        <span className="text-warning">{m.stocks_unused()}</span>
         <span className="text-muted-foreground truncate text-xs first-letter:uppercase">
-          {stock.productName ?? "Shared"}
+          {stock.productName ?? m.stocks_shared_one()}
         </span>
       </div>
     );
@@ -769,22 +788,21 @@ function UsedBy({ query, stock }: { query: StocksQuery; stock: Stock }) {
       to="/stocks"
     >
       <span className="truncate font-medium tabular-nums first-letter:uppercase">
-        {stock.productName ??
-          `${formatCount(products)} ${products === 1 ? "product" : "products"}`}
+        {stock.productName ?? m.products_count(plural(products))}
       </span>
       <span className="text-muted-foreground text-xs">
         {stock.productId
-          ? `+${formatCount(others)} other ${others === 1 ? "product" : "products"} · ${detail}`
-          : `Shared · ${detail}`}
+          ? `${m.stocks_others(plural(others))} · ${detail}`
+          : `${m.stocks_shared_one()} · ${detail}`}
       </span>
     </Link>
   );
 }
 
 const STATES = [
-  ["all", "All", "text-muted-foreground"],
-  ["out", "Out", "text-destructive"],
-  ["low", "Low", "text-warning"],
+  ["all", m.common_all, "text-muted-foreground"],
+  ["out", m.common_out, "text-destructive"],
+  ["low", m.common_low, "text-warning"],
 ] as const;
 
 function Overview({ facets }: { facets: InventoryModel.facets }) {
@@ -794,25 +812,27 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
     <Stats
       items={[
         {
-          label: "Stocks",
+          label: m.common_nav_stocks(),
           value: formatCount(all),
-          hint: `${formatCount(all - out - low)} in stock`,
+          hint: m.stocks_in_stock_count({
+            count: formatCount(all - out - low),
+          }),
         },
         {
-          label: "Need Restock",
+          label: m.stocks_restock(),
           value: formatCount(restock.out + restock.low),
-          hint: `${formatCount(restock.out)} out · selling only`,
+          hint: m.stocks_restock_hint({ count: formatCount(restock.out) }),
           tone: restock.out ? "destructive" : undefined,
         },
         {
-          label: "Reserved Stocks",
+          label: m.stocks_reserved_stocks(),
           value: formatCount(facets.reserved),
-          hint: `${formatCount(facets.openOrders)} open ${facets.openOrders === 1 ? "order" : "orders"}`,
+          hint: m.stocks_open_orders(plural(facets.openOrders)),
         },
         {
-          label: "Unused",
+          label: m.stocks_unused_stat(),
           value: formatCount(facets.unused),
-          hint: "shared, drawn by none",
+          hint: m.stocks_unused_stat_hint(),
         },
       ]}
     />
@@ -821,20 +841,22 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
 
 type StockSort = SortOption<NonNullable<StocksQuery["sortBy"]>>;
 const NAME_SORTS: StockSort[] = [["name", "asc", "A → Z"]];
-const LEVEL_SORTS: StockSort[] = [["level", "asc", "Lowest First"]];
+const levelSorts = (): StockSort[] => [
+  ["level", "asc", m.common_sort_lowest()],
+];
 
 const ownersOf = (facets: InventoryModel.facets) =>
   [
-    ["all", "All", facets.owner.shared + facets.owner.product],
-    ["shared", "Shared", facets.owner.shared],
-    ["product", "Products", facets.owner.product],
+    ["all", m.common_all(), facets.owner.shared + facets.owner.product],
+    ["shared", m.stocks_shared(), facets.owner.shared],
+    ["product", m.common_nav_products(), facets.owner.product],
   ] as const;
 
 const salesOf = (facets: InventoryModel.facets) =>
   [
-    ["all", "All", facets.sale.selling + facets.sale.idle],
-    ["selling", "Selling", facets.sale.selling],
-    ["idle", "Not selling", facets.sale.idle],
+    ["all", m.common_all(), facets.sale.selling + facets.sale.idle],
+    ["selling", m.stocks_selling(), facets.sale.selling],
+    ["idle", m.stocks_idle(), facets.sale.idle],
   ] as const;
 
 const saleOf = (value: string) =>
@@ -864,7 +886,7 @@ function LevelFilter({ facets, state: [current, update] }: StocksState) {
             key={value}
             value={value}
           >
-            {text}
+            {text()}
             <MenuCount value={facets.state[value]} />
           </DropdownMenuRadioItem>
         ))}
@@ -902,26 +924,24 @@ function EmptyText({
 }) {
   const { data: locations } = useQuery(api.locations.get.live());
   if (locationId && locations?.every(({ id }) => id !== locationId)) {
-    return "This location no longer exists. Pick another one, or show all locations.";
+    return m.stocks_location_gone();
   }
   if (name || state || owner || sale) {
-    return "Try another search, or clear the filters.";
+    return m.common_no_match();
   }
-  return locationId
-    ? "This location holds no stock. Show all locations to receive or transfer some into it."
-    : "Stocks appear here once a product has variants, or when you create a shared one.";
+  return locationId ? m.stocks_location_empty() : m.stocks_empty();
 }
 
 function Toolbar({ facets, state: [current, update] }: StocksState) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SearchInput
-        aria-label="Search stocks"
+        aria-label={m.stocks_search()}
         className="sm:w-64"
         maxLength={100}
         name="search"
         onSearch={(name) => update({ name })}
-        placeholder="Search stocks…"
+        placeholder={m.stocks_search_placeholder()}
         value={current.name}
       />
       <LocationFilter
@@ -929,7 +949,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
         value={current.locationId}
       />
       <ToggleGroup
-        aria-label="Level"
+        aria-label={m.stocks_level()}
         className="bg-muted p-0.5"
         onValueChange={([value]) => {
           if (value) {
@@ -945,7 +965,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
             key={value}
             value={value}
           >
-            {text}
+            {text()}
             <span className={`text-xs tabular-nums ${tone}`}>
               {formatCount(facets.state[value])}
             </span>
@@ -953,7 +973,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
         ))}
       </ToggleGroup>
       <ToggleGroup
-        aria-label="Owner"
+        aria-label={m.stocks_owner()}
         className="bg-muted p-0.5"
         onValueChange={([value]) => {
           if (value) {
@@ -977,7 +997,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
         ))}
       </ToggleGroup>
       <ToggleGroup
-        aria-label="Sale"
+        aria-label={m.stocks_sale()}
         className="bg-muted p-0.5"
         onValueChange={([value]) => {
           if (value) {
@@ -1005,7 +1025,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
         trigger={
           <Button className="sm:ml-auto" size="sm" type="button">
             <PlusIcon data-icon="inline-start" />
-            New Shared Stock
+            {m.stocks_new()}
           </Button>
         }
       />
@@ -1052,13 +1072,13 @@ export function StocksTable({
                     <ColumnHeader
                       {...sorting}
                       sorts={NAME_SORTS}
-                      title="Stock"
+                      title={m.common_stock()}
                     />
                   </TableHead>
                   <TableHead className="hidden md:table-cell">
                     <ColumnHeader
                       filtered={Boolean(current.owner)}
-                      title="Used By"
+                      title={m.stocks_used_by()}
                     >
                       <OwnerFilter facets={facets} state={state} />
                     </ColumnHeader>
@@ -1067,14 +1087,14 @@ export function StocksTable({
                     <ColumnHeader
                       filtered={Boolean(current.state)}
                       {...sorting}
-                      sorts={LEVEL_SORTS}
-                      title="Level"
+                      sorts={levelSorts()}
+                      title={m.stocks_level()}
                     >
                       <LevelFilter facets={facets} state={state} />
                     </ColumnHeader>
                   </TableHead>
                   <TableHead className="pr-4 text-right">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{m.common_actions()}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -1110,7 +1130,7 @@ export function StocksTable({
                               {stock.name}
                             </Link>
                             <span className="text-muted-foreground text-xs">
-                              {label(stock.dimension)}
+                              {DIMENSION[stock.dimension]()}
                             </span>
                           </div>
                         </div>
@@ -1143,9 +1163,11 @@ export function StocksTable({
                             stock={stock}
                             trigger={
                               <Button
-                                aria-label={`Edit ${stock.name}`}
+                                aria-label={m.common_edit_name({
+                                  name: stock.name,
+                                })}
                                 size="icon-sm"
-                                title="Edit"
+                                title={m.common_edit()}
                                 type="button"
                                 variant="ghost"
                               >
@@ -1173,7 +1195,7 @@ export function StocksTable({
       ) : (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyTitle>No stocks found</EmptyTitle>
+            <EmptyTitle>{m.stocks_none_found()}</EmptyTitle>
             <EmptyDescription>
               <EmptyText listed={listed} />
             </EmptyDescription>

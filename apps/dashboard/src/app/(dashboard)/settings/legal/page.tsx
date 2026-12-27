@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { SellerCard } from "./components/seller-card";
 import { TextsCard } from "./components/texts-card";
 
@@ -32,9 +33,12 @@ export const route = defineRoute("/(dashboard)/settings/legal/")
     })();
     return defer({ legal });
   })
-  .head(() => ({ meta: [{ title: "Legal — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_legal()} — Rechop` }] }))
   .page(({ legal, organization }) => (
-    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Legal">
+    <Page
+      parents={[{ label: m.common_nav_settings(), to: "/settings" }]}
+      title={m.common_nav_legal()}
+    >
       <div className="grid max-w-3xl gap-4">
         <Await fallback={<ListSkeleton />} resolve={legal}>
           {({ canManage, seller, texts }) => (

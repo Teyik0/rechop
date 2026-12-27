@@ -2,6 +2,7 @@ import { defineRoute } from "@teyik0/furin";
 
 import { Toaster } from "../../components/toaster";
 import { authClient } from "../../lib/api";
+import { localized } from "../../lib/links";
 import { HasDashboardContext, isPlatformAdmin } from "../../lib/platform";
 
 export const route = defineRoute("/platform")
@@ -16,13 +17,13 @@ export const route = defineRoute("/platform")
       authClient.organization.list({ fetchOptions }),
     ]);
     if (!session) {
-      throw redirect("/signin");
+      throw redirect(localized("/signin"));
     }
     if (!isPlatformAdmin(session.user)) {
-      throw redirect("/");
+      throw redirect(localized("/"));
     }
     if (!session.user.twoFactorEnabled) {
-      throw redirect("/two-factor/setup");
+      throw redirect(localized("/two-factor/setup"));
     }
     return { hasDashboard: organizations?.length !== 0 };
   })

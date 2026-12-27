@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { StoreSites } from "./components/store-sites";
 
 export const route = defineRoute("/(dashboard)/settings/domains/")
@@ -19,9 +20,12 @@ export const route = defineRoute("/(dashboard)/settings/domains/")
     })();
     return defer({ sites });
   })
-  .head(() => ({ meta: [{ title: "Domains — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_domains()} — Rechop` }] }))
   .page(({ sites }) => (
-    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Domains">
+    <Page
+      parents={[{ label: m.common_nav_settings(), to: "/settings" }]}
+      title={m.common_nav_domains()}
+    >
       <Await fallback={<ListSkeleton />} resolve={sites}>
         {() => <StoreSites />}
       </Await>

@@ -33,8 +33,9 @@ import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
-import { formatCount, languageName } from "../../../../../lib/format";
+import { formatCount, languageName, plural } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
+import { m } from "../../../../../paraglide/messages";
 import { DraftImage } from "../../../products/components/product-images";
 import type { PhotoDraft } from "./gallery-draft";
 import { hasCaption, withCaption } from "./gallery-draft";
@@ -48,36 +49,41 @@ const SENSORS = [
   }),
 ];
 
-const announcements = Accessibility.configure({
-  screenReaderInstructions: {
-    draggable:
-      "Select the photo to write its caption, move it earlier or later, or remove it.",
-  },
-  announcements: {
-    dragstart: ({ operation: { source } }: DragStartEvent) =>
-      isSortable(source) ? `Picked up photo ${source.index + 1}.` : undefined,
-    dragover: ({ operation: { source } }: DragOverEvent) =>
-      isSortable(source)
-        ? `Photo moved to position ${source.index + 1}.`
-        : undefined,
-    dragend: ({ canceled, operation: { source } }: DragEndEvent) => {
-      if (!isSortable(source)) {
-        return;
-      }
-      return canceled
-        ? `Move cancelled: photo back to position ${source.initialIndex + 1}.`
-        : `Photo dropped at position ${source.index + 1}.`;
+const announcements = () =>
+  Accessibility.configure({
+    screenReaderInstructions: {
+      draggable: m.stores_drag_help(),
     },
-  },
-});
+    announcements: {
+      dragstart: ({ operation: { source } }: DragStartEvent) =>
+        isSortable(source)
+          ? m.stores_drag_start({ position: source.index + 1 })
+          : undefined,
+      dragover: ({ operation: { source } }: DragOverEvent) =>
+        isSortable(source)
+          ? m.stores_drag_over({ position: source.index + 1 })
+          : undefined,
+      dragend: ({ canceled, operation: { source } }: DragEndEvent) => {
+        if (!isSortable(source)) {
+          return;
+        }
+        return canceled
+          ? m.stores_drag_cancelled({ position: source.initialIndex + 1 })
+          : m.stores_drag_end({ position: source.index + 1 });
+      },
+    },
+  });
 
 const summary = (photos: PhotoDraft[]) => {
   const silent = photos.filter((photo) => !hasCaption(photo)).length;
-  const count = `${formatCount(photos.length)} of ${MAX_GALLERY_PHOTOS} photos.`;
+  const count = m.stores_photos_count({
+    max: MAX_GALLERY_PHOTOS,
+    shown: formatCount(photos.length),
+  });
   if (!silent) {
     return photos.length ? count : "";
   }
-  return `${count} ${formatCount(silent)} ${silent === 1 ? "photo has" : "photos have"} no caption: screen readers skip ${silent === 1 ? "it" : "them"}.`;
+  return `${count} ${m.stores_photos_silent(plural(silent))}`;
 };
 
 export function StoreGallery({
@@ -92,6 +98,7 @@ export function StoreGallery({
   title: ReactNode;
 }) {
   const { inDefault, locales } = useLocales();
+  const [spoken] = useState(announcements);
   const [picked, setPicked] = useState<string>();
   const [said, setSaid] = useState("");
   const id = useId();
@@ -101,11 +108,11 @@ export function StoreGallery({
   const add = (files: File[]) => {
     const wrong = files.find(({ type }) => !type.startsWith("image/"));
     if (wrong) {
-      toast.error(`${wrong.name} is not a photo.`);
+      toast.error(m.stores_photo_wrong({ file: wrong.name }));
       return;
     }
     if (photos.length + files.length > MAX_GALLERY_PHOTOS) {
-      toast.error(`A gallery holds at most ${MAX_GALLERY_PHOTOS} photos.`);
+      toast.error(m.stores_photos_max({ max: MAX_GALLERY_PHOTOS }));
       return;
     }
     onChange([
@@ -119,17 +126,14 @@ export function StoreGallery({
   };
   const move = (to: number) => {
     onChange(arrayMove(photos, index, to));
-    setSaid(`Photo moved to position ${to + 1}.`);
+    setSaid(m.stores_drag_over({ position: to + 1 }));
   };
 
   return (
     <Card className="overflow-visible">
       <CardHeader>
         <CardTitle className="flex items-center">{title}</CardTitle>
-        <CardDescription>
-          Photos the website of this store can show. Drag to reorder, click one
-          to write its caption.
-        </CardDescription>
+        <CardDescription>{m.stores_gallery_note()}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         <DragDropProvider
@@ -138,7 +142,7 @@ export function StoreGallery({
               onChange(arrayMove(photos, source.initialIndex, source.index));
             }
           }}
-          plugins={(defaults) => [...defaults, announcements]}
+          plugins={(defaults) => [...defaults, spoken]}
           sensors={SENSORS}
         >
           <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5">
@@ -162,10 +166,10 @@ export function StoreGallery({
               <li className="relative">
                 <label className="border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground has-focus-visible:ring-ring/50 flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
                   <ImagePlusIcon className="size-5" />
-                  Add photos
+                  {m.stores_add_photos()}
                   <input
                     accept="image/jpeg,image/png,image/webp"
-                    aria-label="Add photos"
+                    aria-label={m.stores_add_photos()}
                     className="absolute inset-0 cursor-pointer opacity-0"
                     multiple
                     name="photos"
@@ -183,7 +187,7 @@ export function StoreGallery({
 
         {shown ? (
           <div
-            aria-label={`Photo ${index + 1}`}
+            aria-label={m.stores_photo({ position: index + 1 })}
             className="bg-popover sticky bottom-20 z-10 grid max-h-[50vh] gap-4 overflow-y-auto rounded-lg border p-4 shadow-lg"
             role="group"
           >
@@ -191,8 +195,8 @@ export function StoreGallery({
               <Field key={code}>
                 <FieldLabel htmlFor={`${id}-${code}`}>
                   {locales.length > 1
-                    ? `Caption, ${languageName(code)}`
-                    : "Caption"}
+                    ? m.stores_caption_in({ language: languageName(code) })
+                    : m.stores_caption()}
                 </FieldLabel>
                 <Input
                   autoComplete="off"
@@ -228,7 +232,7 @@ export function StoreGallery({
                 variant="outline"
               >
                 <ArrowLeftIcon data-icon="inline-start" />
-                Move Earlier
+                {m.stores_move_earlier()}
               </Button>
               <Button
                 disabled={index === photos.length - 1}
@@ -238,21 +242,21 @@ export function StoreGallery({
                 variant="outline"
               >
                 <ArrowRightIcon data-icon="inline-start" />
-                Move Later
+                {m.stores_move_later()}
               </Button>
               <Button
                 className="text-destructive ml-auto"
                 onClick={() => {
                   onChange(photos.filter(({ key }) => key !== shown.key));
                   setPicked(undefined);
-                  setSaid(`Photo ${index + 1} removed.`);
+                  setSaid(m.stores_photo_removed({ position: index + 1 }));
                 }}
                 size="sm"
                 type="button"
                 variant="ghost"
               >
                 <Trash2Icon data-icon="inline-start" />
-                Remove
+                {m.common_remove()}
               </Button>
             </div>
           </div>
@@ -299,7 +303,10 @@ function PhotoTile({
       ref={ref}
     >
       <button
-        aria-label={`Photo ${index + 1}: ${caption ?? "no caption"}`}
+        aria-label={m.stores_photo_captioned({
+          caption: caption ?? m.stores_no_caption_said(),
+          position: index + 1,
+        })}
         aria-pressed={picked}
         className={cn(
           "focus-visible:ring-ring/50 block size-full touch-manipulation outline-none focus-visible:ring-3 focus-visible:ring-inset",
@@ -320,7 +327,7 @@ function PhotoTile({
           className="pointer-events-none absolute bottom-1.5 left-1.5"
           variant="secondary"
         >
-          No caption
+          {m.stores_no_caption()}
         </Badge>
       )}
     </li>

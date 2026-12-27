@@ -53,7 +53,6 @@ import { pageOf } from "../lib/links";
 import { isPlatformAdmin } from "../lib/platform";
 import { signOut } from "../lib/sign-out";
 import { m } from "../paraglide/messages";
-import type { Locale } from "../paraglide/runtime";
 import { LanguageMenu } from "./language-menu";
 import type { Organization } from "./organization-switcher";
 import { OrganizationSwitcher } from "./organization-switcher";
@@ -120,12 +119,10 @@ function NavItem({
 }
 
 export function AppSidebar({
-  languages,
   organization,
   organizations,
   user,
 }: {
-  languages: readonly Locale[];
   organization: Organization;
   organizations: Organization[];
   user: (typeof authClient.$Infer.Session)["user"];
@@ -200,7 +197,7 @@ export function AppSidebar({
                 className="min-w-56"
                 side={isMobile ? "top" : "right"}
               >
-                <LanguageMenu languages={languages} />
+                <LanguageMenu />
                 <DropdownMenuGroup>
                   <DropdownMenuItem
                     render={

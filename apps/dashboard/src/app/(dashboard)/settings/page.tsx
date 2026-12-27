@@ -4,6 +4,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../components/page";
 import { SettingsCard } from "../../../components/settings-card";
 import { api } from "../../../lib/api";
+import { m } from "../../../paraglide/messages";
 import { LanguagesCard } from "./components/languages-card";
 import { OrganizationNameCard } from "./components/organization-name-card";
 import { PaymentAccountCard } from "./components/payment-account-card";
@@ -57,15 +58,17 @@ export const route = defineRoute("/(dashboard)/settings/")
     })();
     return defer({ canManage, payments, plan });
   })
-  .head(() => ({ meta: [{ title: "Organization — Rechop" }] }))
+  .head(() => ({
+    meta: [{ title: `${m.common_nav_organization()} — Rechop` }],
+  }))
   .page(({ canManage, organization, payments, plan }) => (
-    <Page title="Organization">
+    <Page title={m.common_nav_organization()}>
       <div className="grid max-w-3xl gap-4">
         <Await
           errorElement={
             <SettingsCard
-              description="We couldn’t load it. Reload the page to try again."
-              title="Organization Name"
+              description={m.settings_load_failed()}
+              title={m.settings_organization_name()}
             />
           }
           fallback={<Skeleton className="h-48 rounded-xl" />}
@@ -82,8 +85,8 @@ export const route = defineRoute("/(dashboard)/settings/")
         <Await
           errorElement={
             <SettingsCard
-              description="We couldn’t load it. Reload the page to try again."
-              title="Plan"
+              description={m.settings_load_failed()}
+              title={m.settings_plan()}
             />
           }
           fallback={<Skeleton className="h-72 rounded-xl" />}
@@ -94,8 +97,8 @@ export const route = defineRoute("/(dashboard)/settings/")
         <Await
           errorElement={
             <SettingsCard
-              description="We couldn’t load it. Reload the page to try again."
-              title="Stripe Account"
+              description={m.settings_load_failed()}
+              title={m.settings_stripe()}
             />
           }
           fallback={<Skeleton className="h-44 rounded-xl" />}

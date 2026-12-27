@@ -7,8 +7,9 @@ import { t } from "elysia";
 
 import { Page } from "../../../../../../components/page";
 import { api } from "../../../../../../lib/api";
+import { m } from "../../../../../../paraglide/messages";
 import { TextEditor } from "../../components/text-editor";
-import { LEGAL_TEXTS } from "../../constants";
+import { LEGAL_TEXTS, titleOf } from "../../constants";
 
 export const route = defineRoute("/(dashboard)/settings/legal/$kind/$language/")
   .config({
@@ -21,7 +22,7 @@ export const route = defineRoute("/(dashboard)/settings/legal/$kind/$language/")
     if (!edited) {
       notFound();
     }
-    const { kind, title } = edited;
+    const { kind } = edited;
     const [seller, list, team] = await Promise.all([
       api.seller.get({ headers }),
       api["legal-texts"].get({ headers }),
@@ -51,45 +52,42 @@ export const route = defineRoute("/(dashboard)/settings/legal/$kind/$language/")
       kind,
       language,
       published: published?.data ?? null,
-      title,
     };
   })
-  .head(({ title }) => ({ meta: [{ title: `${title} — Rechop` }] }))
-  .page(
-    ({ canManage, draft, kind, language, organization, published, title }) => (
-      <Page
-        parents={[
-          { label: "Settings", to: "/settings" },
-          { label: "Legal", to: "/settings/legal" },
-        ]}
-        title={title}
-      >
-        <div className="grid max-w-3xl gap-4">
-          {draft ? null : (
-            <p className="text-sm text-pretty">
-              Say who sells first: the draft names your business.{" "}
-              <Button
-                nativeButton={false}
-                render={<Link to="/settings/legal" />}
-                size="sm"
-                variant="outline"
-              >
-                Fill In Your Business
-              </Button>
-            </p>
-          )}
-          {draft || published ? (
-            <TextEditor
-              canManage={canManage}
-              draft={draft}
-              key={`${organization.id}:${kind}:${language}:${published?.version ?? 0}`}
-              kind={kind}
-              locale={language}
-              published={published}
-              title={title}
-            />
-          ) : null}
-        </div>
-      </Page>
-    ),
-  );
+  .head(({ kind }) => ({ meta: [{ title: `${titleOf(kind)} — Rechop` }] }))
+  .page(({ canManage, draft, kind, language, organization, published }) => (
+    <Page
+      parents={[
+        { label: m.common_nav_settings(), to: "/settings" },
+        { label: m.common_nav_legal(), to: "/settings/legal" },
+      ]}
+      title={titleOf(kind)}
+    >
+      <div className="grid max-w-3xl gap-4">
+        {draft ? null : (
+          <p className="text-sm text-pretty">
+            {m.legal_seller_first()}{" "}
+            <Button
+              nativeButton={false}
+              render={<Link to="/settings/legal" />}
+              size="sm"
+              variant="outline"
+            >
+              {m.legal_seller_fill()}
+            </Button>
+          </p>
+        )}
+        {draft || published ? (
+          <TextEditor
+            canManage={canManage}
+            draft={draft}
+            key={`${organization.id}:${kind}:${language}:${published?.version ?? 0}`}
+            kind={kind}
+            locale={language}
+            published={published}
+            title={titleOf(kind)}
+          />
+        ) : null}
+      </div>
+    </Page>
+  ));

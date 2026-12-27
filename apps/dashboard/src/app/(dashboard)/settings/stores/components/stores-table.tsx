@@ -15,11 +15,8 @@ import { PlusIcon } from "lucide-react";
 import { ShipsNowhere } from "../../../../../components/pickup";
 import { ROW_LINK } from "../../../../../components/row-link";
 import { api } from "../../../../../lib/api";
-import {
-  formatCount,
-  formatList,
-  languageName,
-} from "../../../../../lib/format";
+import { formatList, languageName, plural } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 
 function Shipping({ store }: { store: StoreModel.storeListItem }) {
   const { shipping } = store;
@@ -27,8 +24,7 @@ function Shipping({ store }: { store: StoreModel.storeListItem }) {
     <Link className="relative z-10" to="/settings/shipping">
       {shipping.length ? (
         <span className="hover:underline">
-          {formatCount(shipping.length)}{" "}
-          {shipping.length === 1 ? "country" : "countries"}
+          {m.stores_countries(plural(shipping.length))}
         </span>
       ) : (
         <ShipsNowhere store={store} />
@@ -44,9 +40,9 @@ export function StoresTable({ canCreate }: { canCreate: boolean }) {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-          Your stores share one catalog, and each has its own prices, languages,
-          orders and carts.
-          {canCreate ? null : " Only an owner creates a store."}
+          {[m.stores_intro(), canCreate ? "" : m.stores_intro_owner()].join(
+            " ",
+          )}
         </p>
         {canCreate ? (
           <Button
@@ -56,7 +52,7 @@ export function StoresTable({ canCreate }: { canCreate: boolean }) {
             size="sm"
           >
             <PlusIcon data-icon="inline-start" />
-            New Store
+            {m.stores_new()}
           </Button>
         ) : null}
       </div>
@@ -64,11 +60,15 @@ export function StoresTable({ canCreate }: { canCreate: boolean }) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-4">Store</TableHead>
-              <TableHead>Prices</TableHead>
-              <TableHead className="hidden md:table-cell">Languages</TableHead>
-              <TableHead className="hidden md:table-cell">Products</TableHead>
-              <TableHead className="pr-4">Ships To</TableHead>
+              <TableHead className="pl-4">{m.stores_store()}</TableHead>
+              <TableHead>{m.stores_prices()}</TableHead>
+              <TableHead className="hidden md:table-cell">
+                {m.stores_languages()}
+              </TableHead>
+              <TableHead className="hidden md:table-cell">
+                {m.common_nav_products()}
+              </TableHead>
+              <TableHead className="pr-4">{m.stores_ships_to()}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -93,8 +93,14 @@ export function StoresTable({ canCreate }: { canCreate: boolean }) {
                     <span>{store.currency}</span>
                     <span className="text-muted-foreground truncate text-xs">
                       {store.sharesPricesWith.length
-                        ? `Shared with ${formatList(store.sharesPricesWith.flatMap((id) => names.get(id) ?? []))}`
-                        : "Its own"}
+                        ? m.stores_shared_with({
+                            stores: formatList(
+                              store.sharesPricesWith.flatMap(
+                                (id) => names.get(id) ?? [],
+                              ),
+                            ),
+                          })
+                        : m.stores_own_prices_short()}
                     </span>
                   </div>
                 </TableCell>
@@ -104,7 +110,9 @@ export function StoresTable({ canCreate }: { canCreate: boolean }) {
                   )}
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
-                  {store.assortment === "ALL" ? "All" : "Selected"}
+                  {store.assortment === "ALL"
+                    ? m.stores_products_all()
+                    : m.stores_products_selected()}
                 </TableCell>
                 <TableCell className="pr-4">
                   <Shipping store={store} />

@@ -70,6 +70,8 @@ export class LocaleIncomplete extends HTTPError.id(
   "LOCALE_INCOMPLETE",
   "Conflict",
 ) {
+  readonly missing: Record<string, number>;
+
   constructor(missing: Record<string, number>) {
     super(
       `Translate everything before enabling this language. Missing: ${Object.entries(
@@ -78,6 +80,11 @@ export class LocaleIncomplete extends HTTPError.id(
         .map(([kind, count]) => `${count} ${kind}`)
         .join(", ")}.`,
     );
+    this.missing = missing;
+  }
+
+  override extension() {
+    return { missing: this.missing };
   }
 }
 

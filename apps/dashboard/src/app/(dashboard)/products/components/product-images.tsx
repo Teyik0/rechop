@@ -28,6 +28,7 @@ import { toast } from "sonner";
 
 import { AiFilled } from "../../../../components/chat";
 import { hasEdits } from "../../../../lib/locales";
+import { m } from "../../../../paraglide/messages";
 import { announcing } from "./announcements";
 
 export interface ImageDraft {
@@ -102,8 +103,9 @@ export function variantImageEdits(
 const imageRule = standardSchema(imageFile)["~standard"];
 function rejection(file: File) {
   const result = imageRule.validate(file);
-  const message = "issues" in result ? result.issues?.[0]?.message : undefined;
-  return message ? `${file.name}: ${message}` : undefined;
+  return "issues" in result
+    ? m.products_image_refused({ file: file.name })
+    : undefined;
 }
 
 export function useObjectUrl(file?: File) {
@@ -119,7 +121,7 @@ export function useObjectUrl(file?: File) {
   return file ? url : undefined;
 }
 
-const announcements = announcing("Image", ", the cover");
+const announcements = announcing("image");
 
 export const imagesProblem = (
   images: ImageDraft[],
@@ -129,10 +131,10 @@ export const imagesProblem = (
     images.reduce((sum, { file }) => sum + (file?.size ?? 0), 0) >
     MAX_FILES_BYTES
   ) {
-    return `The new images weigh more than ${MAX_FILES_BYTES / 1_000_000} MB together: save some of them first, then add the others.`;
+    return m.products_images_heavy({ max: MAX_FILES_BYTES / 1_000_000 });
   }
   return status === "PUBLISHED" && images.length === 0
-    ? "Add an image to publish, or keep it as a draft."
+    ? m.products_images_publish()
     : undefined;
 };
 
@@ -178,11 +180,13 @@ export function ImagesCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center">
-          Images
-          <AiFilled when={filled} />
+          {m.common_images()} <AiFilled when={filled} />
         </CardTitle>
         <CardDescription>
-          Up to {ProductModel.MAX_IMAGES_PER_PRODUCT}. {description}
+          {m.products_images_hint({
+            hint: description,
+            max: ProductModel.MAX_IMAGES_PER_PRODUCT,
+          })}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -220,7 +224,7 @@ export function ProductImages({
     if (errors.length || files.length > room) {
       toast.error(
         errors[0] ??
-          `A product has at most ${ProductModel.MAX_IMAGES_PER_PRODUCT} images.`,
+          m.products_images_full({ max: ProductModel.MAX_IMAGES_PER_PRODUCT }),
       );
       return;
     }
@@ -274,11 +278,11 @@ export function ProductImages({
           <li className="relative">
             <label className="border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
               <ImagePlusIcon className="size-5" />
-              Add images
+              {m.products_images_add()}
               <input
                 accept="image/jpeg,image/png,image/webp"
                 aria-invalid={invalid}
-                aria-label="Add images"
+                aria-label={m.products_images_add()}
                 className="absolute inset-0 cursor-pointer opacity-0"
                 multiple
                 name="images"
@@ -321,7 +325,11 @@ function ImageTile({
 
   return (
     <li
-      aria-label={`Image ${index + 1}${index ? "" : ", cover"}`}
+      aria-label={
+        index
+          ? m.products_image_number({ number: index + 1 })
+          : m.products_image_cover()
+      }
       className={cn(
         "group bg-muted focus-visible:ring-ring/50 relative aspect-square touch-manipulation overflow-hidden rounded-lg border outline-none first:col-span-2 first:row-span-2 focus-visible:ring-3",
         disabled ? "cursor-default" : "cursor-grab",
@@ -333,15 +341,17 @@ function ImageTile({
         className="pointer-events-none size-full object-cover select-none"
         draft={draft}
       />
-      {index ? null : <Badge className="absolute top-2 left-2">Cover</Badge>}
+      {index ? null : (
+        <Badge className="absolute top-2 left-2">{m.products_cover()}</Badge>
+      )}
       <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         {index ? (
           <Button
-            aria-label="Set as cover"
+            aria-label={m.products_cover_set()}
             className={ACTION}
             onClick={onCover}
             size="icon"
-            title="Set as cover"
+            title={m.products_cover_set()}
             type="button"
             variant="ghost"
           >
@@ -355,12 +365,12 @@ function ImageTile({
               ACTION,
               "has-focus-visible:ring-ring/50 cursor-pointer has-focus-visible:ring-3",
             )}
-            title="Replace"
+            title={m.products_replace_short()}
           >
             <RefreshCwIcon />
             <input
               accept="image/jpeg,image/png,image/webp"
-              aria-label="Replace image"
+              aria-label={m.products_replace_image()}
               className="sr-only"
               onChange={(e) => {
                 const [file] = e.target.files ?? [];
@@ -374,11 +384,13 @@ function ImageTile({
           </label>
         )}
         <Button
-          aria-label={linked ? "Take off this variant" : "Remove image"}
+          aria-label={
+            linked ? m.products_take_off() : m.products_remove_image()
+          }
           className={cn(ACTION, linked ? undefined : "text-destructive")}
           onClick={onRemove}
           size="icon"
-          title={linked ? "Take off this variant" : "Remove"}
+          title={linked ? m.products_take_off() : m.common_remove()}
           type="button"
           variant="ghost"
         >

@@ -3,6 +3,7 @@ import { cn } from "@rechop/ui/lib/utils";
 import type { ComponentProps } from "react";
 import { useState } from "react";
 
+import { formatAmount } from "../../../../lib/format";
 import type { PriceList, Prices } from "../../../../lib/prices";
 import {
   listLabel,
@@ -10,6 +11,7 @@ import {
   validAmount,
   withPrice,
 } from "../../../../lib/prices";
+import { m } from "../../../../paraglide/messages";
 
 export function PriceInput({
   className,
@@ -39,7 +41,7 @@ export function PriceInput({
         setTyped(e.target.value);
         onChange(Math.round(e.target.valueAsNumber * 100));
       }}
-      placeholder="0.00"
+      placeholder={formatAmount(0)}
       step={0.01}
       type="number"
       value={typed ?? (Number.isNaN(value) ? "" : (value / 100).toFixed(2))}
@@ -74,7 +76,7 @@ export function PriceInputs({
             aria-invalid={
               invalid && !Number.isNaN(cents) && !validAmount(cents)
             }
-            aria-label={`${name} price in ${listLabel(list)}`}
+            aria-label={m.products_price_in({ name, store: listLabel(list) })}
             className="w-24"
             disabled={disabled}
             id={`${path}.prices.${list.id}`}

@@ -56,7 +56,7 @@ export const MAX_SLOT_QUANTITY = 100;
 export const MAX_SLOT_OPTIONS = 20;
 export const MAX_PICKABLE_VARIANTS = 100;
 export const INLINE_PICKS = 12;
-const MAX_DESCRIPTION = 5000;
+export const MAX_DESCRIPTION = 5000;
 
 const productName = t.String({
   ...nameRule("(?!new['.-]*$)"),

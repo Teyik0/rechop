@@ -11,6 +11,7 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { formatList } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 
 const swapped = (sold: string[], index: number, by: -1 | 1) => {
   const moved = [...sold];
@@ -71,14 +72,14 @@ export function SoldLocationsField({
                 <span className="truncate">{name}</span>
                 {holdsStock ? null : (
                   <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
-                    Empty
+                    {m.stores_location_empty()}
                   </span>
                 )}
               </label>
               {chosen.length > 1 && index >= 0 ? (
                 <span className="ml-auto flex shrink-0 gap-0.5">
                   <Button
-                    aria-label={`Move ${name} up`}
+                    aria-label={m.stores_move_up({ name })}
                     className="aria-disabled:opacity-50"
                     disabled={index === 0}
                     focusableWhenDisabled
@@ -90,7 +91,7 @@ export function SoldLocationsField({
                     <ArrowUpIcon />
                   </Button>
                   <Button
-                    aria-label={`Move ${name} down`}
+                    aria-label={m.stores_move_down({ name })}
                     className="aria-disabled:opacity-50"
                     disabled={index === ids.length - 1}
                     focusableWhenDisabled
@@ -108,13 +109,14 @@ export function SoldLocationsField({
         })}
       </div>
       {ordered ? (
-        <FieldDescription>
-          An order leaves from the first location that holds all of it.
-        </FieldDescription>
+        <FieldDescription>{m.stores_order_note()}</FieldDescription>
       ) : null}
       <p className="text-warning text-sm empty:hidden" role="status">
         {empty
-          ? `${formatList(chosen.map(({ name }) => name))} ${chosen.length === 1 ? "holds" : "hold"} no stock: every product that counts its stock will show as sold out.`
+          ? m.stores_locations_empty({
+              count: chosen.length,
+              names: formatList(chosen.map(({ name }) => name)),
+            })
           : null}
       </p>
       <FieldError errors={errors} />

@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { ApiKeysCard } from "./components/api-keys-card";
 import { InvitationsCard } from "./components/invitations-card";
 import { MembersCard } from "./components/members-card";
@@ -21,9 +22,12 @@ export const route = defineRoute("/(dashboard)/settings/team/")
     })();
     return defer({ team });
   })
-  .head(() => ({ meta: [{ title: "Team — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_team()} — Rechop` }] }))
   .page(({ organization, team }) => (
-    <Page parents={[{ label: "Settings", to: "/settings" }]} title="Team">
+    <Page
+      parents={[{ label: m.common_nav_settings(), to: "/settings" }]}
+      title={m.common_nav_team()}
+    >
       <Await fallback={<ListSkeleton />} resolve={team}>
         {({ apiKeys, invitations, me, members }) => (
           <div className="grid max-w-4xl gap-4">

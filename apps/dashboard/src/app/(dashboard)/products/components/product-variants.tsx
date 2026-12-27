@@ -56,10 +56,12 @@ import {
   formatList,
   formatStock,
   label,
+  plural,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import type { PriceList } from "../../../../lib/prices";
 import { usePriceLists, validAmount } from "../../../../lib/prices";
+import { m } from "../../../../paraglide/messages";
 import { soldInPack, unsoldText } from "./pack-only";
 import { PriceHeads, PriceInputs } from "./price-inputs";
 import type { ImageDraft } from "./product-images";
@@ -68,6 +70,7 @@ import type { Product } from "./product-view";
 import type { Layout, Stock, StockDraft } from "./stock";
 import {
   availableOf,
+  DIMENSION,
   DIMENSIONS,
   hasValueOf,
   initialShape,
@@ -90,29 +93,26 @@ type Row = StockDraft["variants"][number];
 type Attribute = Product["category"]["attributes"][number];
 
 const LAYOUT_TEXT = {
-  VARIANT: "Each variant counts its own units, like the sizes of a shirt.",
-  SHARED:
-    "Every variant takes an amount from one stock, like sachets of a spice sold by weight.",
-  ATTRIBUTE:
-    "Variants with the same value take an amount from the same stock, like the sachets of one origin.",
-  CUSTOM:
-    "Each variant draws from the stocks you link: several for a kit, another product’s for a bundle, none to sell without counting.",
-} as const satisfies Record<Layout, string>;
+  VARIANT: m.products_text_variant,
+  SHARED: m.products_text_shared,
+  ATTRIBUTE: m.products_text_attribute,
+  CUSTOM: m.products_text_custom,
+} satisfies Record<Layout, () => string>;
 
 export const layoutText = (draft: StockDraft) =>
-  isUntracked(draft)
-    ? "No stock is counted: every variant is always available."
-    : LAYOUT_TEXT[draft.layout];
+  isUntracked(draft) ? m.products_text_none() : LAYOUT_TEXT[draft.layout]();
 
-const perAttribute = (name = "attribute") =>
-  `Per ${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+const perAttribute = (name?: string) =>
+  name === undefined
+    ? m.products_per_attribute_any()
+    : m.products_per_attribute({ attribute: name });
 
 const layoutTitle = ({ attributeId, layout }: StockDraft, shape: Attribute[]) =>
   ({
-    VARIANT: "Per Variant",
-    SHARED: "Shared",
+    VARIANT: m.products_per_variant(),
+    SHARED: m.products_shared(),
     ATTRIBUTE: perAttribute(shape.find(({ id }) => id === attributeId)?.name),
-    CUSTOM: "Custom",
+    CUSTOM: m.products_custom(),
   })[layout];
 
 const UNTRACKED = "UNTRACKED";
@@ -125,9 +125,14 @@ export const replacedText = (product: Product | undefined, draft: StockDraft) =>
     ),
   );
 
+const availableText = (available: number | null) =>
+  available !== null && Number.isFinite(available)
+    ? m.products_available_count(plural(available))
+    : countOf(available);
+
 const countOf = (available: number | null) => {
   if (available === null) {
-    return "Not tracked";
+    return m.common_not_tracked();
   }
   return Number.isFinite(available) ? formatCount(available) : "—";
 };
@@ -319,14 +324,16 @@ function OwnStockCells({
       dimension="COUNT"
       id={`${path}.${key}`}
       key={key}
-      label={`${name} ${key === "quantity" ? "in stock" : "low stock at"}`}
+      label={(key === "quantity"
+        ? m.products_in_stock_of
+        : m.products_low_stock_of)({ name })}
       onChange={(n) => onChange({ [key]: n })}
       value={stock?.[key] ?? Number.NaN}
     />
   ));
 }
 
-const stockName = (stock?: Stock) => stock?.name || "Unnamed stock";
+const stockName = (stock?: Stock) => stock?.name || m.products_stock_unnamed();
 
 const shortName = (stock: Stock | undefined, productName: string) =>
   stock?.owned && stock.name.startsWith(`${productName} · `)
@@ -377,8 +384,11 @@ function DrawsFrom({
         </span>
       </ComboboxTrigger>
       <ComboboxContent align="end" className="w-96">
-        <ComboboxInput placeholder="Search stocks…" showTrigger={false} />
-        <ComboboxEmpty>No stock matches this name.</ComboboxEmpty>
+        <ComboboxInput
+          placeholder={m.products_stock_search()}
+          showTrigger={false}
+        />
+        <ComboboxEmpty>{m.products_stock_no_match()}</ComboboxEmpty>
         <ComboboxList>
           {(stock: Stock) => (
             <ComboboxItem key={stock.key} value={stock}>
@@ -389,8 +399,8 @@ function DrawsFrom({
                 <span className="text-muted-foreground truncate text-xs">
                   {formatStock(stock.quantity, stock.dimension)} ·{" "}
                   {stock.owned
-                    ? "this product"
-                    : (stock.productName ?? "shared")}
+                    ? m.products_stock_this()
+                    : (stock.productName ?? m.products_stock_shared())}
                 </span>
               </span>
             </ComboboxItem>
@@ -441,14 +451,18 @@ function LinkCells({
               dimension={stock?.dimension ?? "COUNT"}
               id={`${path}.links[${i}].quantityPerUnit`}
               key={stock?.dimension}
-              label={`${name} per sale${custom ? ` of ${stock?.name || "stock"}` : ""}`}
+              label={
+                custom
+                  ? m.products_per_sale_from({ name, stock: stockName(stock) })
+                  : m.products_per_sale_of({ name })
+              }
               onChange={(quantityPerUnit) => setLink(i, { quantityPerUnit })}
               value={link.quantityPerUnit}
             />
             {custom ? (
               <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
                 <DrawsFrom
-                  label={`${name} stock ${i + 1}`}
+                  label={m.products_stock_number_of({ name, number: i + 1 })}
                   onChange={(picked) =>
                     setLink(i, {
                       stock: picked.key,
@@ -462,12 +476,15 @@ function LinkCells({
                   value={stock}
                 />
                 <Button
-                  aria-label={`Unlink ${stock?.name || "stock"} from ${name}`}
+                  aria-label={m.products_stock_unlink({
+                    name,
+                    stock: stockName(stock),
+                  })}
                   onClick={() =>
                     onChange(row.links.filter((_, other) => other !== i))
                   }
                   size="icon-sm"
-                  title="Unlink"
+                  title={m.products_unlink()}
                   type="button"
                   variant="ghost"
                 >
@@ -486,8 +503,8 @@ function LinkCells({
         <div className="text-muted-foreground col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
           <span>
             {row.links.length
-              ? `${countOf(availableOf(row, stocks))} available`
-              : "Not tracked: always available"}
+              ? availableText(availableOf(row, stocks))
+              : m.products_always_available()}
           </span>
           {free[0] ? (
             <Button
@@ -502,7 +519,7 @@ function LinkCells({
               variant="ghost"
             >
               <PlusIcon data-icon="inline-start" />
-              Draw From a Stock
+              {m.products_draw_from()}
             </Button>
           ) : null}
         </div>
@@ -602,7 +619,9 @@ function VariantRow({
   stocks: Stock[];
   taken: string[][];
 }) {
-  const name = saved ? variantName(saved) : `New variant ${index + 1}`;
+  const name = saved
+    ? variantName(saved)
+    : m.products_new_variant_title({ number: index + 1 });
   const path = `stock.variants[${index}]`;
   const { deleted } = row;
   return (
@@ -630,7 +649,7 @@ function VariantRow({
           />
           {saved ? (
             <span className="text-muted-foreground truncate text-xs">
-              Was {name}
+              {m.products_was({ name })}
             </span>
           ) : null}
         </div>
@@ -639,7 +658,7 @@ function VariantRow({
           <span className={deleted ? "line-through" : undefined}>{name}</span>
           {deleted ? (
             <span className="text-destructive ml-2 text-xs">
-              Deleted on save
+              {m.products_deleted_on_save()}
             </span>
           ) : null}
         </span>
@@ -665,11 +684,15 @@ function VariantRow({
         stocks={stocks}
       />
       <Button
-        aria-label={deleted ? `Keep ${name}` : `Delete ${name}`}
+        aria-label={
+          deleted
+            ? m.products_keep_named({ name })
+            : m.products_delete_named({ name })
+        }
         disabled={last}
         onClick={onToggle}
         size="icon-sm"
-        title={deleted ? "Keep" : "Delete"}
+        title={deleted ? m.products_keep() : m.common_delete()}
         type="button"
         variant="ghost"
       >
@@ -692,9 +715,9 @@ function UnpricedNote({
   const { locale } = useLocales();
   const packed = soldInPack(saved?.bundles ?? []);
   const Icon = packed ? PackageIcon : CircleAlertIcon;
-  let text = `${name} has no price: set one, or put it in a published pack once saved.`;
+  let text = m.products_variant_unpriced({ name });
   if (packed) {
-    text = `${name} has no price: customers buy it only inside packs.`;
+    text = m.products_variant_pack_only({ name });
   } else if (saved) {
     text = unsoldText(name, saved.bundles, locale);
   }
@@ -745,7 +768,7 @@ function VariantAttributes({
   }
   return (
     <Field>
-      <FieldLabel id="variant-attributes">Vary By</FieldLabel>
+      <FieldLabel id="variant-attributes">{m.products_vary_by()}</FieldLabel>
       <ToggleGroup
         aria-labelledby="variant-attributes"
         className="flex-wrap"
@@ -767,9 +790,7 @@ function VariantAttributes({
         ))}
       </ToggleGroup>
       <FieldDescription>
-        {relabels
-          ? "Saving renames the existing variants. Paid orders keep the name they were sold under; a variant in a pending checkout keeps its values until the order is paid or cancelled."
-          : "Every variant takes one value for each attribute picked here, so customers choose them the same way."}
+        {relabels ? m.products_vary_relabels() : m.products_vary_hint()}
       </FieldDescription>
     </Field>
   );
@@ -781,12 +802,12 @@ const fullText = (
   rows: number,
 ) => {
   if (!category.attributes.length) {
-    return `${label(category.name)} has no attributes: its products have a single variant.`;
+    return m.products_vary_no_attributes({ category: label(category.name) });
   }
   if (shape.length) {
-    return `Every combination of ${names(shape)} has its variant.`;
+    return m.products_vary_complete({ attributes: names(shape) });
   }
-  return rows > 1 ? null : "Pick what the variants vary by to add more.";
+  return rows > 1 ? null : m.products_vary_pick();
 };
 
 const shapeOf = (
@@ -891,16 +912,15 @@ const missingText = (
   shape: Attribute[],
 ) => {
   if (!shape.length) {
-    return rows > 1
-      ? "Pick what the variants vary by, or keep a single variant: without an attribute they cannot be told apart."
-      : null;
+    return rows > 1 ? m.products_vary_missing() : null;
   }
   if (count) {
-    return `Pick ${names(shape)} for ${count === 1 ? "1 variant" : `${count} variants`}: every variant varies by the same attributes.`;
+    return m.products_vary_values({
+      ...plural(count),
+      attributes: names(shape),
+    });
   }
-  return duplicates
-    ? `${duplicates === 1 ? "1 variant has" : `${duplicates} variants have`} the same values as another: change a value or delete one.`
-    : null;
+  return duplicates ? m.products_vary_duplicates(plural(duplicates)) : null;
 };
 
 function MissingValues({
@@ -956,18 +976,18 @@ export function StockLayoutMenu({
     value.variants.some((row) => !row.deleted && hasValueOf(row)(attribute)),
   );
   const options = [
-    ["VARIANT", "Per Variant"],
-    ["SHARED", "Shared"],
+    ["VARIANT", m.products_per_variant()],
+    ["SHARED", m.products_shared()],
     ...shape.map(({ id, name }) => [`ATTRIBUTE:${id}`, perAttribute(name)]),
-    ["CUSTOM", "Custom"],
-    [UNTRACKED, "Not tracked"],
+    ["CUSTOM", m.products_custom()],
+    [UNTRACKED, m.common_not_tracked()],
   ] as [string, string][];
   const none = isUntracked(value);
   return (
     <StockMenu
-      aria-label="Stock tracking"
+      aria-label={m.products_tracking()}
       className="w-auto min-w-36 justify-between font-normal"
-      label="Stock Tracking"
+      label={m.products_tracking()}
       onChange={(next) => {
         if (next === UNTRACKED) {
           onChange(untracked(value));
@@ -996,7 +1016,7 @@ export function StockLayoutMenu({
       size="sm"
       value={menuValue(value, none)}
     >
-      {none ? "Not tracked" : layoutTitle(value, attributes)}
+      {none ? m.common_not_tracked() : layoutTitle(value, attributes)}
     </StockMenu>
   );
 }
@@ -1013,17 +1033,20 @@ function DimensionMenu({
   return (
     <StockMenu
       id={id}
-      label="Counted By"
+      label={m.products_counted_by()}
       onChange={(next) => {
         const dimension = DIMENSIONS.find((d) => d === next);
         if (dimension && dimension !== value) {
           onChange(dimension);
         }
       }}
-      options={DIMENSIONS.map((dimension) => [dimension, label(dimension)])}
+      options={DIMENSIONS.map((dimension) => [
+        dimension,
+        DIMENSION[dimension](),
+      ])}
       value={value}
     >
-      {label(value)}
+      {DIMENSION[value]()}
     </StockMenu>
   );
 }
@@ -1119,10 +1142,10 @@ function ExistingStocks({
   };
   const loadable = !searching && list.query === name && list.more;
   const emptyText =
-    (searching && "Searching stocks…") ||
-    (loadable && "None in the stocks loaded so far.") ||
-    (name && "No other stock matches this name.") ||
-    "No other stock yet: create shared ones under Stocks.";
+    (searching && m.products_stocks_searching()) ||
+    (loadable && m.products_stocks_none_loaded()) ||
+    (name && m.products_stocks_no_other_match()) ||
+    m.products_stocks_no_other();
   return (
     <Combobox
       filter={null}
@@ -1147,9 +1170,9 @@ function ExistingStocks({
       value={null}
     >
       <ComboboxInput
-        aria-label="Link an existing stock"
+        aria-label={m.products_stock_link()}
         className="w-64"
-        placeholder="Link existing stock…"
+        placeholder={m.products_stock_link_placeholder()}
       />
       <ComboboxContent className="flex flex-col">
         <ComboboxEmpty>{emptyText}</ComboboxEmpty>
@@ -1172,7 +1195,7 @@ function ExistingStocks({
               <span className="grid min-w-0">
                 <span className="truncate">{stock.name}</span>
                 <span className="text-muted-foreground truncate text-xs">
-                  {stock.productName ?? "Shared"} ·{" "}
+                  {stock.productName ?? m.products_shared()} ·{" "}
                   {formatStock(stock.quantity, stock.dimension)}
                 </span>
               </span>
@@ -1188,7 +1211,7 @@ function ExistingStocks({
               type="button"
               variant="ghost"
             >
-              Load More Stocks
+              {m.products_stocks_more()}
             </Button>
           </div>
         ) : null}
@@ -1219,20 +1242,20 @@ function StockName({
     return (
       <Input
         aria-invalid={invalid}
-        aria-label={`${name} name`}
+        aria-label={m.products_stock_name_of({ name })}
         autoComplete="off"
         id={`${path}.name`}
         maxLength={100}
         name={`${path}.name`}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Lot, sachet…"
+        placeholder={m.products_stock_name_placeholder()}
         value={stock.name}
       />
     );
   }
   const owner = stock.productName
-    ? `Stock of ${stock.productName}`
-    : "Shared stock";
+    ? m.products_stock_of_product({ product: stock.productName })
+    : m.products_stock_shared_title();
   return (
     <span className="grid min-w-0 text-sm">
       <span className="truncate first-letter:uppercase">{stock.name}</span>
@@ -1259,8 +1282,11 @@ function StockAmounts({
   if (!stock.owned) {
     return (
       <span className="text-muted-foreground col-span-2 text-sm tabular-nums">
-        {formatStock(stock.quantity, stock.dimension)} in stock, managed{" "}
-        {stock.productName ? "on its product" : "under Stocks"}
+        {(stock.productName
+          ? m.products_stock_managed_product
+          : m.products_stock_managed_stocks)({
+          quantity: formatStock(stock.quantity, stock.dimension),
+        })}
       </span>
     );
   }
@@ -1270,7 +1296,9 @@ function StockAmounts({
       dimension={stock.dimension}
       id={`${path}.${key}`}
       key={`${stock.dimension}:${key}`}
-      label={`${name} ${key === "quantity" ? "in stock" : "low stock at"}`}
+      label={(key === "quantity"
+        ? m.products_in_stock_of
+        : m.products_low_stock_of)({ name })}
       onChange={(n) => onChange({ [key]: n })}
       value={stock[key]}
     />
@@ -1293,10 +1321,10 @@ function StockAction({
   if (saved && stock.released) {
     return (
       <Button
-        aria-label={`Keep ${name} on this product`}
+        aria-label={m.products_stock_keep_named({ name })}
         onClick={() => onChange({ ...saved, released: false })}
         size="icon-sm"
-        title="Keep on this product"
+        title={m.products_stock_keep()}
         type="button"
         variant="ghost"
       >
@@ -1310,9 +1338,9 @@ function StockAction({
         <DropdownMenuTrigger
           render={
             <Button
-              aria-label={`${name} actions`}
+              aria-label={m.products_actions_of({ name })}
               size="icon-sm"
-              title="Actions"
+              title={m.common_actions()}
               type="button"
               variant="ghost"
             />
@@ -1326,7 +1354,7 @@ function StockAction({
             onClick={() => onChange(releasedStock(saved))}
           >
             <PackageOpenIcon />
-            Move to Shared Stocks
+            {m.products_stock_release()}
           </DropdownMenuItem>
           <DropdownMenuItem
             className={MENU_ITEM}
@@ -1334,16 +1362,19 @@ function StockAction({
             variant="destructive"
           >
             <Trash2Icon />
-            Delete
+            {m.common_delete()}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
   }
-  const removal = stock.owned ? "Delete" : "Unlink";
+  const removal = stock.owned ? m.common_delete() : m.products_unlink();
+  const removalOf = stock.owned
+    ? m.products_delete_named
+    : m.products_unlink_named;
   return (
     <Button
-      aria-label={`${removal} ${name}`}
+      aria-label={removalOf({ name })}
       onClick={onRemove}
       size="icon-sm"
       title={removal}
@@ -1359,15 +1390,15 @@ function StockNote({ stock, unused }: { stock: Stock; unused: boolean }) {
   if (stock.released) {
     return (
       <p aria-live="polite" className="text-warning text-xs">
-        Moves to Shared Stocks on save: its quantity is then managed under
-        Stocks.
+        {m.products_stock_released()}
       </p>
     );
   }
   return unused ? (
     <p aria-live="polite" className="text-warning text-xs">
-      No variant draws from it: it is {stock.owned ? "deleted" : "unlinked"} on
-      save.
+      {stock.owned
+        ? m.products_stock_unused_deleted()
+        : m.products_stock_unused_unlinked()}
     </p>
   ) : null;
 }
@@ -1394,7 +1425,7 @@ function StockRow({
   unused: boolean;
 }) {
   const path = `stock.stocks[${index}]`;
-  const name = stock.name || `Stock ${index + 1}`;
+  const name = stock.name || m.products_stock_number({ number: index + 1 });
   const editable = custom && stock.owned;
   const flagged: Invalid = unused ? () => false : invalid;
   return (
@@ -1416,7 +1447,7 @@ function StockRow({
           />
         ) : (
           <span className="text-muted-foreground text-sm">
-            {custom ? label(stock.dimension) : ""}
+            {custom ? DIMENSION[stock.dimension]() : ""}
           </span>
         )}
         <StockAmounts
@@ -1463,16 +1494,16 @@ function StockRows({
   return (
     <div className="-mx-1 overflow-x-auto px-1">
       <div
-        aria-label="Stocks"
+        aria-label={m.common_nav_stocks()}
         className="grid min-w-[40rem] gap-2"
         role="group"
       >
         <div className={`${STOCK_COLS} text-muted-foreground text-xs`}>
-          <span>Stock</span>
-          <span>{custom ? "Counted By" : ""}</span>
-          <span>In Stock</span>
-          <span>Low Stock At</span>
-          <span className="sr-only">Actions</span>
+          <span>{m.common_stock()}</span>
+          <span>{custom ? m.products_counted_by() : ""}</span>
+          <span>{m.common_in_stock()}</span>
+          <span>{m.products_low_at()}</span>
+          <span className="sr-only">{m.common_actions()}</span>
         </div>
         {value.stocks.map((stock, i) => (
           <StockRow
@@ -1557,7 +1588,7 @@ function Stocks({
       <div className="grid gap-4 @md/field-group:grid-cols-2 @2xl/field-group:grid-cols-4">
         <Field>
           <FieldLabel htmlFor={`stock.stocks[${poolIndex}].name`}>
-            Name
+            {m.common_name()}
           </FieldLabel>
           <Input
             aria-invalid={invalid((pool?.name.trim() ?? "").length, PER_UNIT)}
@@ -1571,7 +1602,9 @@ function Stocks({
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="stock.dimension">Counted By</FieldLabel>
+          <FieldLabel htmlFor="stock.dimension">
+            {m.products_counted_by()}
+          </FieldLabel>
           <DimensionMenu
             id="stock.dimension"
             onChange={(dimension) =>
@@ -1591,13 +1624,15 @@ function Stocks({
         {(["quantity", "lowStockAt"] as const).map((key) => (
           <Field key={`${value.dimension}:${key}`}>
             <FieldLabel htmlFor={`stock.stocks[${poolIndex}].${key}`}>
-              {key === "quantity" ? "In Stock" : "Low Stock At"}
+              {key === "quantity" ? m.common_in_stock() : m.products_low_at()}
             </FieldLabel>
             <StockInput
               aria-invalid={invalid(pool?.[key] ?? Number.NaN)}
               dimension={value.dimension}
               id={`stock.stocks[${poolIndex}].${key}`}
-              label={key === "quantity" ? "In stock" : "Low stock at"}
+              label={
+                key === "quantity" ? m.common_in_stock() : m.products_low_at()
+              }
               onChange={(n) => setStock(pool?.key ?? "", { [key]: n })}
               value={pool?.[key] ?? Number.NaN}
             />
@@ -1610,7 +1645,9 @@ function Stocks({
     <div className="grid gap-4">
       {custom ? null : (
         <Field className="sm:max-w-48">
-          <FieldLabel htmlFor="stock.dimension">Counted By</FieldLabel>
+          <FieldLabel htmlFor="stock.dimension">
+            {m.products_counted_by()}
+          </FieldLabel>
           <DimensionMenu
             id="stock.dimension"
             onChange={(dimension) =>
@@ -1649,9 +1686,7 @@ function Stocks({
         />
       ) : (
         <p className="text-muted-foreground text-sm">
-          {custom
-            ? "No stock yet: add one, or link one that exists."
-            : "Pick the value of each variant below: each value gets its stock."}
+          {custom ? m.products_stocks_none() : m.products_stocks_per_value()}
         </p>
       )}
       {custom ? (
@@ -1665,7 +1700,7 @@ function Stocks({
             variant="outline"
           >
             <PlusIcon data-icon="inline-start" />
-            Add Stock
+            {m.products_stock_add()}
           </Button>
           <ExistingStocks
             onPick={(stock) =>
@@ -1681,11 +1716,11 @@ function Stocks({
 }
 
 const HEADS = {
-  VARIANT: ["In Stock", "Low Stock At"],
-  SHARED: ["Per Sale", "Available"],
-  ATTRIBUTE: ["Per Sale", "Available"],
-  CUSTOM: ["Per Sale", "Draws From"],
-} as const satisfies Record<Layout, readonly [string, string]>;
+  VARIANT: [m.common_in_stock, m.products_low_at],
+  SHARED: [m.products_per_sale, m.common_available],
+  ATTRIBUTE: [m.products_per_sale, m.common_available],
+  CUSTOM: [m.products_per_sale, m.products_draws_from],
+} satisfies Record<Layout, [() => string, () => string]>;
 
 export function ProductVariants({
   category,
@@ -1753,8 +1788,7 @@ export function ProductVariants({
           aria-live="polite"
           className="bg-warning/10 text-warning rounded-lg px-3 py-2 text-sm text-pretty"
         >
-          Saving deletes {replaced}; the variants draw from the stocks below
-          instead. It is refused while pending orders reserve a deleted stock.
+          {m.products_replaces({ stocks: replaced })}
         </p>
       ) : null}
 
@@ -1778,22 +1812,24 @@ export function ProductVariants({
 
       <div className="-mx-2 overflow-x-auto px-2">
         <div
-          aria-label="Variants"
+          aria-label={m.products_variants()}
           className="grid min-w-[42rem] gap-2"
           role="group"
         >
           <div className={`${cols} text-muted-foreground text-xs`}>
-            <span className="col-start-2">Variant</span>
+            <span className="col-start-2">{m.products_variant()}</span>
             <PriceHeads lists={lists} />
-            <span>{third}</span>
+            <span>{third()}</span>
             <span
               className={
-                fourth === "Available" ? "justify-end text-right" : undefined
+                fourth === m.common_available
+                  ? "justify-end text-right"
+                  : undefined
               }
             >
-              {fourth}
+              {fourth()}
             </span>
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">{m.common_actions()}</span>
           </div>
           {value.variants.map((row, i) => (
             <VariantRow
@@ -1839,10 +1875,7 @@ export function ProductVariants({
       />
       {showErrors && incomplete(value) ? (
         <p className="text-destructive text-sm" role="alert">
-          Fill in the highlighted fields to save: every variant needs a price in
-          at least one store, every stock a name and an amount, and every amount
-          per sale is at least 1, in whole base units (pieces, mg, ml, mm, mm²),
-          none negative.
+          {m.products_variants_incomplete()}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
@@ -1860,13 +1893,12 @@ export function ProductVariants({
             variant="outline"
           >
             <PlusIcon data-icon="inline-start" />
-            Add Variant
+            {m.products_variant_add()}
           </Button>
         )}
         {categoryChanged ? (
           <span className="text-muted-foreground text-sm">
-            Each variant needs a distinct combination of values from{" "}
-            {category.name}.
+            {m.products_variants_category_changed({ category: category.name })}
           </span>
         ) : null}
       </div>

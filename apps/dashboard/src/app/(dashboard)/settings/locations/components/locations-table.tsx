@@ -1,3 +1,4 @@
+import { MAX_LOCATION_NAME } from "@rechop/server/modules/locations/constants";
 import * as LocationModel from "@rechop/server/modules/locations/model";
 import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
 import { Button } from "@rechop/ui/components/button";
@@ -30,6 +31,7 @@ import { useMinute } from "@rechop/ui/hooks/use-minute";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { useQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
+import { t } from "elysia";
 import { MapPinIcon, PlusIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { useRef, useState } from "react";
@@ -38,11 +40,20 @@ import { toast } from "sonner";
 import { ROW_LINK } from "../../../../../components/row-link";
 import { api } from "../../../../../lib/api";
 import { formatDate, formatList } from "../../../../../lib/format";
+import { m } from "../../../../../paraglide/messages";
 import { toastRefusal } from "./location-refusals";
 import { missedCount } from "./missed-pickups";
 import { OpeningStatus } from "./opening-status";
 
 type Location = LocationModel.locationResult;
+
+const locationForm = standardSchema(
+  t.Object({
+    name: t.With(LocationModel.postBody.properties.name, {
+      error: () => m.rules_location_name({ max: MAX_LOCATION_NAME }),
+    }),
+  }),
+);
 
 export function LocationDialog({ trigger }: { trigger: ReactElement }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +72,7 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
   const shown = useRef<HTMLFormElement>(null);
   const form = useAppForm({
     defaultValues: { name: "" },
-    validators: { onSubmit: standardSchema(LocationModel.postBody) },
+    validators: { onSubmit: locationForm },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
       const { data, error } = await api.locations.post(value);
@@ -69,9 +80,8 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
         toastRefusal(error.value);
         return;
       }
-      toast.success("Location created.", {
-        description:
-          "No store sells from it yet: pick the ones that do in Sold By.",
+      toast.success(m.locations_created(), {
+        description: m.locations_created_note(),
       });
       if (shown.current) {
         onDone();
@@ -86,28 +96,25 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
   return (
     <form {...submitOnce(form)} className="grid gap-6" noValidate ref={shown}>
       <DialogHeader>
-        <DialogTitle>New Location</DialogTitle>
-        <DialogDescription>
-          A warehouse or a shop that holds stock. You then pick the stores that
-          sell what it holds.
-        </DialogDescription>
+        <DialogTitle>{m.locations_new()}</DialogTitle>
+        <DialogDescription>{m.locations_new_note()}</DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <form.AppField name="name">
           {(field) => (
             <field.TextField
               autoComplete="off"
-              label="Name"
-              placeholder="Lyon warehouse…"
+              label={m.common_name()}
+              placeholder={m.locations_name_placeholder()}
             />
           )}
         </form.AppField>
       </FieldGroup>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
-        <SubmitButton>Create Location</SubmitButton>
+        <SubmitButton>{m.locations_create()}</SubmitButton>
       </DialogFooter>
     </form>
   );
@@ -121,7 +128,7 @@ function SoldBy({
   stores: Location["stores"];
 }) {
   if (!stores.length) {
-    return <span className="text-warning">No store</span>;
+    return <span className="text-warning">{m.locations_no_store()}</span>;
   }
   const sellers = formatList(stores.flatMap((id) => names.get(id) ?? []));
   return (
@@ -140,14 +147,13 @@ export function LocationsTable() {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-          Where your stock is kept. Each store sells what its locations hold,
-          and tries to ship each order from as few of them as it can.
+          {m.locations_intro()}
         </p>
         <LocationDialog
           trigger={
             <Button className="sm:ml-auto" size="sm" type="button">
               <PlusIcon data-icon="inline-start" />
-              New Location
+              {m.locations_new()}
             </Button>
           }
         />
@@ -156,10 +162,12 @@ export function LocationsTable() {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-4">Location</TableHead>
-              <TableHead>Sold By</TableHead>
-              <TableHead>Opening Hours</TableHead>
-              <TableHead className="hidden pr-4 sm:table-cell">Added</TableHead>
+              <TableHead className="pl-4">{m.locations_location()}</TableHead>
+              <TableHead>{m.locations_sold_by()}</TableHead>
+              <TableHead>{m.locations_hours()}</TableHead>
+              <TableHead className="hidden pr-4 sm:table-cell">
+                {m.locations_added()}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -182,25 +190,25 @@ export function LocationsTable() {
                         {index === 0 ? (
                           <span
                             className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium"
-                            title="Stock counted without picking a location goes here"
+                            title={m.locations_default_note()}
                           >
-                            Default
+                            {m.locations_default()}
                           </span>
                         ) : null}
                         {location.pickup ? (
                           <span
                             className="text-success shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium"
-                            title="Customers can collect their orders here"
+                            title={m.locations_pickup_note()}
                           >
-                            Pickup
+                            {m.locations_pickup()}
                           </span>
                         ) : null}
                         {location.missedPickups.length ? (
                           <span
                             className="text-warning shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium"
-                            title="Paid orders customers come to collect while this location is closed for pickup"
+                            title={m.locations_missed_note()}
                           >
-                            {missedCount(location)} while closed
+                            {m.locations_missed(missedCount(location))}
                           </span>
                         ) : null}
                       </span>
@@ -220,7 +228,9 @@ export function LocationsTable() {
                       })}
                     />
                   ) : (
-                    <span className="text-muted-foreground">Not shown</span>
+                    <span className="text-muted-foreground">
+                      {m.locations_not_shown()}
+                    </span>
                   )}
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden pr-4 tabular-nums sm:table-cell">

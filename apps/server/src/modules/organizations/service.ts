@@ -1,5 +1,5 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
-import { PLATFORM } from "@rechop/emails/src/_components/brand";
+import { languageOf, PLATFORM } from "@rechop/emails/src/_components/brand";
 import { catchConstraints, db, storeHandleFree } from "@rechop/server/lib/db";
 import { setTenant } from "@rechop/server/lib/db/tenant";
 import { API_KEY_PREFIX, auth } from "@rechop/server/plugins/auth.plugin";
@@ -88,7 +88,7 @@ export const organizationService = {
       return opened;
     }
     await fillShelves(opened.organizationId);
-    await sendWelcome(user.email, name);
+    await sendWelcome(user.email, name, languageOf(locale));
     return status("Created", opened);
   },
 

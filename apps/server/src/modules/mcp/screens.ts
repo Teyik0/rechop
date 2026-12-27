@@ -1,0 +1,78 @@
+import type { Language } from "@rechop/emails/src/_components/brand";
+
+export const FRENCH_LABELS = {
+  Dashboard: "Accueil",
+  Orders: "Commandes",
+  "To Prepare": "À préparer",
+  "To Ship": "À expédier",
+  "To Pick Up": "À retirer",
+  Shipped: "Expédiées",
+  Payment: "Paiement",
+  Withdrawals: "Rétractations",
+  Withdrawal: "Rétractation",
+  Refund: "Rembourser",
+  "Mark as Handled": "Marquer comme traitée",
+  "Mark as Ready": "Marquer comme prêt",
+  "Mark as Picked Up": "Marquer comme retiré",
+  "Change Location": "Changer de lieu",
+  "Send Again": "Renvoyer",
+  "Customer Not Emailed": "Client non prévenu",
+  "Location Not Emailed": "Lieu non prévenu",
+  "Turn Sound On": "Activer le son",
+  Guest: "Invité",
+  "Deleted account": "Compte supprimé",
+  Products: "Produits",
+  Packs: "Coffrets",
+  Categories: "Catégories",
+  Collections: "Collections",
+  "New Product": "Nouveau produit",
+  "New Pack": "Nouveau coffret",
+  Perishable: "Périssable",
+  "Mark as Perishable": "Marquer comme périssable",
+  "Ask AI": "Demander à l’IA",
+  Assemble: "Assembler",
+  Stocks: "Stocks",
+  "Low Stock": "Stock faible",
+  "Out of Stock": "En rupture",
+  Transfer: "Transférer",
+  Discounts: "Remises",
+  "New Discount": "Nouvelle remise",
+  "Free shipping": "Livraison offerte",
+  Customers: "Clients",
+  Settings: "Paramètres",
+  Organization: "Organisation",
+  "See Plans": "Voir les offres",
+  Stores: "Boutiques",
+  "Stock from": "Stock pris dans",
+  Gallery: "Galerie",
+  Team: "Équipe",
+  "API Keys": "Clés API",
+  Legal: "Juridique",
+  Locations: "Lieux de stock",
+  "Show opening hours": "Afficher les horaires d’ouverture",
+  "Special Dates": "Dates spéciales",
+  "Order Pickup": "Retrait des commandes",
+  "Send new orders to": "Envoyer les nouvelles commandes à",
+  "Sold By": "Vendu par",
+  Shipping: "Livraison",
+  Domains: "Domaines",
+  Account: "Compte",
+  "Interface Language": "Langue de l’interface",
+  Draft: "Brouillon",
+  Published: "Publié",
+  Archived: "Archivé",
+};
+
+const OF_THE_INTERFACE = {
+  en: "The dashboard of this user is in English: whatever language you answer in, write the names of its screens, tabs, buttons and fields in English, exactly as this guide does.",
+  fr: `The dashboard of this user is in French: whatever language you answer in, write the names of its screens, tabs, buttons and fields in French, as the user reads them, never as this guide does. ${Object.entries(
+    FRENCH_LABELS,
+  )
+    .map(([english, french]) => `${english}: « ${french} »`)
+    .join(
+      "; ",
+    )}. Home is « ${FRENCH_LABELS.Dashboard} », and Settings > Legal is « ${FRENCH_LABELS.Settings} > ${FRENCH_LABELS.Legal} ». For a label missing from this list, describe where it is instead of inventing its French name.`,
+} satisfies Record<Language, string>;
+
+export const interfaceInstructions = (language: Language) =>
+  OF_THE_INTERFACE[language];

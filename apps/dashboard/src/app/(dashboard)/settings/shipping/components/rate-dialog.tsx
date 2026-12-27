@@ -53,10 +53,12 @@ import {
   countriesByName,
   countryName,
   currencySign,
+  formatAmount,
   formatList,
   formatPrice,
 } from "../../../../../lib/format";
 import { validAmount } from "../../../../../lib/prices";
+import { m } from "../../../../../paraglide/messages";
 
 type Store = StoreModel.storeListItem;
 interface Group {
@@ -92,7 +94,7 @@ const save = async (store: Store, shipping: StoreModel.shippingEdits) => {
     toastProblem(error.value);
     return false;
   }
-  toast.success("Shipping rates saved.");
+  toast.success(m.settings_rates_saved());
   return true;
 };
 
@@ -149,11 +151,13 @@ function Countries({
           aria-invalid={invalid}
           autoComplete="off"
           id="countries"
-          placeholder={value.length ? undefined : "Search a country…"}
+          placeholder={
+            value.length ? undefined : m.settings_rate_country_search()
+          }
         />
       </ComboboxChips>
       <ComboboxContent anchor={anchor}>
-        <ComboboxEmpty>No country found.</ComboboxEmpty>
+        <ComboboxEmpty>{m.settings_country_none()}</ComboboxEmpty>
         <ComboboxList>
           {(country: StoreModel.country) => {
             const amount = held.get(country);
@@ -206,18 +210,17 @@ function RateForm({
   return (
     <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
-        <DialogTitle>{group ? "Edit Rate" : "Add Countries"}</DialogTitle>
-        <DialogDescription>
-          One flat rate for all of these countries, paid once per order whatever
-          its weight or its number of parcels. 0 ships for free.
-        </DialogDescription>
+        <DialogTitle>
+          {group ? m.settings_rate_edit() : m.settings_rates_add()}
+        </DialogTitle>
+        <DialogDescription>{m.settings_rate_detail()}</DialogDescription>
       </DialogHeader>
       <FieldGroup>
         <form.Field
           name="countries"
           validators={{
             onSubmit: ({ value }) =>
-              value.length ? undefined : "Pick at least one country",
+              value.length ? undefined : m.settings_rate_country_missing(),
           }}
         >
           {(field) => {
@@ -229,7 +232,9 @@ function RateForm({
             );
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="countries">Countries</FieldLabel>
+                <FieldLabel htmlFor="countries">
+                  {m.settings_rate_countries()}
+                </FieldLabel>
                 <Countries
                   invalid={invalid}
                   onChange={field.handleChange}
@@ -238,8 +243,9 @@ function RateForm({
                 />
                 {moved.length ? (
                   <FieldDescription>
-                    Replaces the current rate of{" "}
-                    {formatList(moved.map(countryName))}.
+                    {m.settings_rate_replaces({
+                      countries: formatList(moved.map(countryName)),
+                    })}
                   </FieldDescription>
                 ) : null}
                 <FieldError
@@ -257,14 +263,14 @@ function RateForm({
             onSubmit: ({ value }) =>
               validAmount(Math.round(value * 100))
                 ? undefined
-                : "Enter a price, or 0 to ship for free",
+                : m.settings_rate_missing(),
           }}
         >
           {(field) => {
             const invalid = !field.state.meta.isValid;
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="amount">Rate</FieldLabel>
+                <FieldLabel htmlFor="amount">{m.settings_rate()}</FieldLabel>
                 <InputGroup>
                   <InputGroupInput
                     aria-invalid={invalid}
@@ -276,7 +282,7 @@ function RateForm({
                     onChange={(event) =>
                       field.handleChange(event.target.valueAsNumber)
                     }
-                    placeholder="4.90"
+                    placeholder={formatAmount(490)}
                     step={0.01}
                     type="number"
                     value={
@@ -304,14 +310,16 @@ function RateForm({
             onSubmit: ({ value }) =>
               Value.Check(StoreModel.maxDays, value)
                 ? undefined
-                : `Enter a number of days, from 1 to ${MAX_DELIVERY_DAYS}`,
+                : m.settings_rate_days_wrong({ max: MAX_DELIVERY_DAYS }),
           }}
         >
           {(field) => {
             const invalid = !field.state.meta.isValid;
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="maxDays">Delivered within</FieldLabel>
+                <FieldLabel htmlFor="maxDays">
+                  {m.settings_rate_within()}
+                </FieldLabel>
                 <InputGroup>
                   <InputGroupInput
                     aria-invalid={invalid}
@@ -332,12 +340,11 @@ function RateForm({
                     }
                   />
                   <InputGroupAddon align="inline-end">
-                    <InputGroupText>days</InputGroupText>
+                    <InputGroupText>{m.settings_days_unit()}</InputGroupText>
                   </InputGroupAddon>
                 </InputGroup>
                 <FieldDescription>
-                  The longest a delivery takes, in calendar days from the order.
-                  Customers read it before they pay, and it binds you.
+                  {m.settings_rate_days_note()}
                 </FieldDescription>
                 <FieldError
                   errors={field.state.meta.errors.map((message) => ({
@@ -352,10 +359,13 @@ function RateForm({
       <DialogFooter>
         {group ? (
           <ConfirmDelete
-            action="Delete Rate"
+            action={m.settings_rate_delete()}
             className="sm:mr-auto"
-            description={`${store.name} stops shipping to ${formatList(group.countries.map(countryName))}. Orders already placed are kept.`}
-            name="this rate"
+            description={m.settings_rate_delete_detail({
+              countries: formatList(group.countries.map(countryName)),
+              store: store.name,
+            })}
+            name={m.settings_rate_this()}
             onConfirm={async () => {
               if (await save(store, { delete: group.countries })) {
                 onDone();
@@ -364,9 +374,11 @@ function RateForm({
           />
         ) : null}
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
-        <SubmitButton>{group ? "Save Rate" : "Add Countries"}</SubmitButton>
+        <SubmitButton>
+          {group ? m.settings_rate_save() : m.settings_rates_add()}
+        </SubmitButton>
       </DialogFooter>
     </form>
   );

@@ -46,6 +46,7 @@ import { chatStorage, keepChatStored } from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
 import { withoutLocale } from "../lib/links";
 import { m } from "../paraglide/messages";
+import { getLocale } from "../paraglide/runtime";
 import { ToolApprovals } from "./chat-approvals";
 import { ChatChart, markdownComponents } from "./chat-chart";
 import { Composer } from "./chat-composer";
@@ -75,9 +76,9 @@ const ChatContext = createContext<{
   photos: { current: [] },
 });
 
-interface Starter {
-  label: string;
-  prompt: string;
+export interface Starter {
+  label: () => string;
+  prompt: () => string;
 }
 
 export const useAsk = () => use(ChatContext).ask;
@@ -374,12 +375,11 @@ function ChatStarters({
       {starters.map(({ label, prompt }) => (
         <Button
           className="h-auto justify-start py-2 text-left whitespace-normal"
-          key={label}
-          onClick={() => onStart(prompt)}
+          key={label()}
+          onClick={() => onStart(prompt())}
           variant="outline"
         >
-          <SparklesIcon className="text-primary" />
-          {label}
+          <SparklesIcon className="text-primary" /> {label()}{" "}
         </Button>
       ))}
       {SUGGESTIONS.map((suggestion) => suggestion()).map((question) => (
@@ -440,7 +440,8 @@ export function ChatPanel({ userId }: { userId: string }) {
   } = use(ChatContext);
   const { currentHref, refresh } = useRouter();
   const page = pageAt(currentHref);
-  const forwardedProps = useMemo(() => ({ page }), [page]);
+  const language = getLocale();
+  const forwardedProps = useMemo(() => ({ language, page }), [language, page]);
   const overlaid = useIsMobile(DOCKED_FROM);
   const {
     messages,

@@ -8,6 +8,7 @@ import { defineRoute } from "@teyik0/furin";
 
 import { agentRequestIn } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
+import { localized } from "../../../lib/links";
 import { m } from "../../../paraglide/messages";
 import { OpenStore } from "./components/open-store";
 import { COUNTRY_CURRENCIES } from "./constants";
@@ -27,10 +28,10 @@ export const route = defineRoute("/(login)/welcome/")
       ]);
     const agent = agentRequestIn(new URL(request.url).search);
     if (!session) {
-      throw redirect(`/signin${agent}`);
+      throw redirect(localized(`/signin${agent}`));
     }
     if (organizations?.length) {
-      throw redirect(agent ? `/select-organization${agent}` : "/");
+      throw redirect(localized(agent ? `/select-organization${agent}` : "/"));
     }
     const tags = (headers["accept-language"] ?? "")
       .split(",")

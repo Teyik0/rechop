@@ -3,6 +3,8 @@ import { defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../../components/page";
 import { PlanLimit } from "../../../../../components/plan-limit";
 import { api } from "../../../../../lib/api";
+import { localized } from "../../../../../lib/links";
+import { m } from "../../../../../paraglide/messages";
 import { StoreEditor } from "../components/store-editor";
 
 export const route = defineRoute("/(dashboard)/settings/stores/new/")
@@ -27,7 +29,7 @@ export const route = defineRoute("/(dashboard)/settings/stores/new/")
       throw subscription.error;
     }
     if (team.data.me.role !== "owner") {
-      throw redirect("/settings/stores");
+      throw redirect(localized("/settings/stores"));
     }
     return {
       locations: locations.data,
@@ -35,14 +37,14 @@ export const route = defineRoute("/(dashboard)/settings/stores/new/")
       subscription: subscription.data,
     };
   })
-  .head(() => ({ meta: [{ title: "New Store — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.stores_new()} — Rechop` }] }))
   .page(({ subscription }) => (
     <Page
       parents={[
-        { label: "Settings", to: "/settings" },
-        { label: "Stores", to: "/settings/stores" },
+        { label: m.common_nav_settings(), to: "/settings" },
+        { label: m.common_nav_stores(), to: "/settings/stores" },
       ]}
-      title="New Store"
+      title={m.stores_new()}
     >
       <PlanLimit of="stores" subscription={subscription}>
         <StoreEditor />

@@ -1,3 +1,4 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import {
   PAID_PLANS,
   PLANS,
@@ -19,21 +20,25 @@ import {
   formatUsed,
   formatWholePrice,
   label,
+  plural,
 } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 const feeOf = (plan: SubscriptionModel.plan) => PLANS[plan].feeBps / 10_000;
 
 const feeText = (plan: SubscriptionModel.plan) =>
   feeOf(plan) === 0
-    ? "Rechop takes nothing on your orders"
-    : `Rechop takes ${formatPercent(feeOf(plan))} of each paid order`;
+    ? m.settings_plan_no_fee()
+    : m.settings_plan_fee({ fee: formatPercent(feeOf(plan)) });
 
 const included = (plan: SubscriptionModel.paidPlan) => {
   const { messages, products, stores } = PLANS[plan];
   return [
-    stores === 1 ? "1 store" : `Up to ${stores} stores`,
-    products === null ? "Products without a limit" : `${products} products`,
-    `${messages} assistant messages a day`,
+    m.settings_plan_stores(plural(stores)),
+    products === null
+      ? m.settings_plan_products_all()
+      : m.settings_plan_products(plural(products)),
+    m.settings_plan_messages({ shown: formatCount(messages) }),
   ];
 };
 
@@ -49,9 +54,13 @@ const worthFrom = (
 
 const WORTH = {
   PRO: () =>
-    `Costs less than Free from about ${formatWholePrice(worthFrom("PRO", "FREE"), "EUR")} of sales a month.`,
+    m.settings_plan_worth_free({
+      sales: formatWholePrice(worthFrom("PRO", "FREE"), "EUR"),
+    }),
   MAX: () =>
-    `Costs less than Pro from about ${formatWholePrice(worthFrom("MAX", "PRO"), "EUR")} of sales a month.`,
+    m.settings_plan_worth_pro({
+      sales: formatWholePrice(worthFrom("MAX", "PRO"), "EUR"),
+    }),
 } satisfies Record<SubscriptionModel.paidPlan, () => string>;
 
 async function openStripe(body: SubscriptionModel.linkBody) {
@@ -101,23 +110,23 @@ function PaidPlans({ canPay }: { canPay: boolean }) {
                 {formatWholePrice(PLANS[plan].monthly, "EUR")}
               </span>{" "}
               <span className="text-muted-foreground text-xs">
-                a month, excl. tax
+                {m.settings_plan_monthly()}
               </span>
             </p>
           </div>
           <div className="grid gap-1">
-            <p>{feeText(plan)}.</p>
+            <p>{`${feeText(plan)}.`}</p>
             {included(plan).map((line) => (
-              <p key={line}>{line}.</p>
+              <p key={line}>{`${line}.`}</p>
             ))}
             <p className="text-muted-foreground text-xs text-pretty">
               {WORTH[plan]()}
             </p>
           </div>
           {canPay ? (
-            <StripeButton
-              body={{ plan }}
-            >{`Choose ${label(plan)}`}</StripeButton>
+            <StripeButton body={{ plan }}>
+              {m.settings_plan_choose({ plan: label(plan) })}
+            </StripeButton>
           ) : null}
         </li>
       ))}
@@ -129,9 +138,9 @@ function Usage({
   usage: { messages, products, stores },
 }: Pick<SubscriptionModel.subscription, "usage">) {
   const items = [
-    { label: "Stores", ...stores },
-    { label: "Products", ...products },
-    { label: "Assistant messages, 24 hours", ...messages },
+    { label: m.settings_plan_stores_used(), ...stores },
+    { label: m.settings_plan_products_used(), ...products },
+    { label: m.settings_plan_messages_used(), ...messages },
   ];
   const over =
     stores.used > stores.max ||
@@ -145,18 +154,15 @@ function Usage({
             <dd className="font-semibold tabular-nums">
               {formatUsed(used)}{" "}
               <span className="text-muted-foreground font-normal">
-                {max === null ? "· no limit" : `of ${formatCount(max)}`}
+                {max === null
+                  ? m.settings_plan_no_limit()
+                  : m.settings_plan_of({ max: formatCount(max) })}
               </span>
             </dd>
           </div>
         ))}
       </dl>
-      {over ? (
-        <p className="text-pretty">
-          You have more than your plan includes. Everything stays and keeps
-          selling, but you cannot add more.
-        </p>
-      ) : null}
+      {over ? <p className="text-pretty">{m.settings_plan_over()}</p> : null}
     </div>
   );
 }
@@ -169,29 +175,43 @@ function statusOf({
   status,
 }: SubscriptionModel.subscription) {
   if (status === "PAST_DUE") {
-    return `The last payment failed. Change your card on Stripe: it tries again for two weeks, then ${label(plan)} ends and you are back on Free.`;
+    return m.settings_plan_past_due({ plan: label(plan) });
   }
   if (cancelsAt) {
-    return `${label(plan)} is cancelled. You keep it until ${formatDate(cancelsAt)}, then you are back on Free.`;
+    return m.settings_plan_cancelled({
+      date: formatDate(cancelsAt),
+      plan: label(plan),
+    });
   }
   if (nextPlan && periodEnd) {
-    return `You keep ${label(plan)} until ${formatDate(periodEnd)}, then you move to ${label(nextPlan)}.`;
+    return m.settings_plan_next({
+      date: formatDate(periodEnd),
+      next: label(nextPlan),
+      plan: label(plan),
+    });
   }
   return periodEnd
-    ? `Renews on ${formatDate(periodEnd)}. What you pay and your invoices are on Stripe.`
+    ? m.settings_plan_renews({ date: formatDate(periodEnd) })
     : null;
 }
 
-function badgeOf({ cancelsAt, status }: SubscriptionModel.subscription) {
+function badgeOf({ cancelsAt, plan, status }: SubscriptionModel.subscription) {
+  const name = plan === "FREE" ? m.settings_plan_free_badge() : label(plan);
   if (status === "PAST_DUE") {
-    return { variant: "destructive", note: " · Payment failed" } as const;
+    return {
+      variant: "destructive",
+      text: m.settings_plan_failed_badge({ plan: name }),
+    } as const;
   }
   if (cancelsAt) {
-    return { variant: "secondary", note: " · Cancelled" } as const;
+    return {
+      variant: "secondary",
+      text: m.settings_plan_cancelled_badge({ plan: name }),
+    } as const;
   }
   return {
     variant: status === "ACTIVE" ? "default" : "outline",
-    note: "",
+    text: name,
   } as const;
 }
 
@@ -204,21 +224,24 @@ function OwnerNote({
 }) {
   if (!canManage) {
     return (
-      <p className="text-muted-foreground text-xs">
-        Only owners change the plan.
-      </p>
+      <p className="text-muted-foreground text-xs">{m.settings_plan_owner()}</p>
     );
   }
   return hasSeller ? null : (
     <p className="text-muted-foreground text-xs">
-      Your invoices name your business:{" "}
-      <Link
-        className="text-foreground underline underline-offset-4"
-        to="/settings/legal"
-      >
-        fill it in on Legal
-      </Link>{" "}
-      to choose a plan.
+      <ParaglideMessage
+        markup={{
+          link: ({ children }) => (
+            <Link
+              className="text-foreground underline underline-offset-4"
+              to="/settings/legal"
+            >
+              {children}
+            </Link>
+          ),
+        }}
+        message={m.settings_plan_seller}
+      />
     </p>
   );
 }
@@ -238,14 +261,9 @@ export function PlanCard({
 
   return (
     <SettingsCard
-      action={
-        <Badge variant={badge.variant}>
-          {label(plan)}
-          {badge.note}
-        </Badge>
-      }
-      description={`${feeText(plan)}, on every store you have. Stripe takes its own fees.`}
-      title="Plan"
+      action={<Badge variant={badge.variant}>{badge.text}</Badge>}
+      description={m.settings_plan_note({ fee: feeText(plan) })}
+      title={m.settings_plan()}
     >
       <div className="grid gap-4 border-t px-4 py-4 text-sm">
         <Usage usage={subscription.usage} />
@@ -257,7 +275,7 @@ export function PlanCard({
         <OwnerNote canManage={canManage} hasSeller={hasSeller} />
         {canManage && billed ? (
           <StripeButton body={{}} variant="outline">
-            {paid ? "Manage Plan and Invoices" : "Past Invoices"}
+            {paid ? m.settings_plan_manage() : m.settings_plan_invoices()}
           </StripeButton>
         ) : null}
       </div>

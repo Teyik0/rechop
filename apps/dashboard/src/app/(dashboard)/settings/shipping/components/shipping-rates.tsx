@@ -1,3 +1,4 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { paysFrenchVat } from "@rechop/server/modules/orders/vat-area";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
@@ -13,8 +14,10 @@ import {
   countryName,
   formatList,
   formatPrice,
+  plural,
 } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
+import { m } from "../../../../../paraglide/messages";
 import { LIVE_FREE_SHIPPING } from "../constants";
 import { ContactDialog } from "./contact-dialog";
 import { RateDialog } from "./rate-dialog";
@@ -66,12 +69,12 @@ function FreeShipping({
   if (!offers.length) {
     return (
       <>
-        <span>No automatic free shipping</span>
+        <span>{m.settings_free_none()}</span>
         <Link
           className="text-foreground underline underline-offset-4"
           to="/discounts/new"
         >
-          Create a discount
+          {m.settings_free_create()}
         </Link>
       </>
     );
@@ -81,8 +84,10 @@ function FreeShipping({
       {offers.map(({ discount, minSubtotal }) => (
         <li key={discount.id}>
           {minSubtotal
-            ? `Free from ${formatPrice(minSubtotal, store.currency)}`
-            : "Free without a minimum"}
+            ? m.settings_free_from({
+                amount: formatPrice(minSubtotal, store.currency),
+              })
+            : m.settings_free_always()}
           {" · "}
           <Link
             className="text-foreground underline underline-offset-4"
@@ -100,13 +105,11 @@ function FreeShipping({
 const replyAddress = (contactEmail: string | null, business: string | null) =>
   contactEmail ??
   (business
-    ? `${business}, the email of your business on Settings › Legal.`
-    : "None: a customer who replies to an order email reaches nobody.");
+    ? m.settings_reply_business({ email: business })
+    : m.settings_reply_none());
 
 const nowhereNote = (collects: boolean) =>
-  collects
-    ? "This store sells only to customers who collect their order, until it ships to a country."
-    : "This store sells nothing until it ships to a country, or a location it sells from offers order pickup.";
+  collects ? m.settings_rates_none_collect() : m.settings_rates_none();
 
 function StoreRates({
   alone,
@@ -141,7 +144,7 @@ function StoreRates({
             trigger={
               <Button size="sm" type="button" variant="outline">
                 <PlusIcon data-icon="inline-start" />
-                Add Countries
+                {m.settings_rates_add()}
               </Button>
             }
           />
@@ -149,11 +152,11 @@ function StoreRates({
       }
       description={
         groups.length
-          ? `Paid once per order, in ${store.currency}.`
+          ? m.settings_rates_note({ currency: store.currency })
           : nowhereNote(collects)
       }
       footer={<FreeShipping discounts={discounts} store={store} />}
-      title={alone ? "Rates" : store.name}
+      title={alone ? m.settings_rates() : store.name}
     >
       {groups.length ? (
         <ul className="divide-y border-t">
@@ -165,20 +168,24 @@ function StoreRates({
               <span className="grid min-w-0 flex-1 gap-0.5 text-sm text-pretty">
                 {formatList(countries.map(countryName))}
                 <span className="text-muted-foreground text-xs">
-                  Delivered within {maxDays} {maxDays === 1 ? "day" : "days"}
+                  {m.settings_rate_days(plural(maxDays))}
                 </span>
               </span>
               <span className="text-sm font-medium tabular-nums">
-                {amount ? formatPrice(amount, store.currency) : "Free"}
+                {amount
+                  ? formatPrice(amount, store.currency)
+                  : m.settings_rate_free()}
               </span>
               <RateDialog
                 group={{ amount, countries, maxDays }}
                 store={store}
                 trigger={
                   <Button
-                    aria-label={`Edit the rate of ${formatList(countries.map(countryName))}`}
+                    aria-label={m.settings_rate_edit_of({
+                      countries: formatList(countries.map(countryName)),
+                    })}
                     size="icon-sm"
-                    title="Edit"
+                    title={m.common_edit()}
                     type="button"
                     variant="ghost"
                   >
@@ -195,17 +202,20 @@ function StoreRates({
           className="text-warning border-t px-4 py-3 text-sm text-pretty"
           role="status"
         >
-          Nothing ships for now: your business charges VAT, and this store sells
-          the stock of {formatList(overseas.map(({ name }) => name))}, outside
-          mainland France and Monaco, whose VAT Rechop does not compute. Take it
-          out of the store in{" "}
-          <Link
-            className="underline underline-offset-4"
-            to="/settings/locations"
-          >
-            Settings › Locations
-          </Link>{" "}
-          to ship again.
+          <ParaglideMessage
+            inputs={{ locations: formatList(overseas.map(({ name }) => name)) }}
+            markup={{
+              link: ({ children }) => (
+                <Link
+                  className="underline underline-offset-4"
+                  to="/settings/locations"
+                >
+                  {children}
+                </Link>
+              ),
+            }}
+            message={m.settings_rates_overseas}
+          />
         </p>
       ) : null}
       {store.shipping.some(({ country }) => country === "GB") ? (
@@ -213,14 +223,12 @@ function StoreRates({
           className="text-warning border-t px-4 py-3 text-sm text-pretty"
           role="status"
         >
-          United Kingdom: for a parcel worth £135 or less, British VAT is due
-          from your first sale, and you must register there to pay it. Rechop
-          does not compute it. Ask your accountant, or take this country off.
+          {m.settings_rates_uk()}
         </p>
       ) : null}
       <div className="flex items-center gap-4 border-t px-4 py-3">
         <p className="grid min-w-0 flex-1 gap-0.5 text-sm">
-          <span className="font-medium">Reply address</span>
+          <span className="font-medium">{m.settings_reply()}</span>
           <span className="text-muted-foreground text-pretty wrap-anywhere">
             {replyAddress(store.contactEmail, businessEmail)}
           </span>
@@ -230,9 +238,9 @@ function StoreRates({
           trigger={
             store.contactEmail ? (
               <Button
-                aria-label="Edit the reply address"
+                aria-label={m.settings_reply_edit()}
                 size="icon-sm"
-                title="Edit"
+                title={m.common_edit()}
                 type="button"
                 variant="ghost"
               >
@@ -240,7 +248,7 @@ function StoreRates({
               </Button>
             ) : (
               <Button size="sm" type="button" variant="outline">
-                Add
+                {m.settings_reply_add()}
               </Button>
             )
           }
@@ -264,9 +272,9 @@ export function ShippingRates({
   return (
     <>
       <p className="text-muted-foreground max-w-prose text-sm text-pretty">
-        Where {stores.length > 1 ? "each store ships" : "your store ships"}, and
-        what a customer pays for it, and the longest it takes. Customers read it
-        before they pay. You cannot ship to a country without a rate.
+        {stores.length > 1
+          ? m.settings_rates_intro_many()
+          : m.settings_rates_intro_one()}
       </p>
       <div className="grid max-w-3xl gap-4">
         {stores.map((store) => (

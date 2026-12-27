@@ -7,7 +7,8 @@ import { Page } from "../../../components/page";
 import { ListSkeleton, StatsSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
-import { formatCount } from "../../../lib/format";
+import { formatCount, formatWholePercent, plural } from "../../../lib/format";
+import { m } from "../../../paraglide/messages";
 import { QuickEditProvider } from "./components/product-quick-edit";
 import type { ProductsQuery } from "./components/products-query";
 import {
@@ -86,11 +87,11 @@ export const route = defineRoute("/(dashboard)/products/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Products — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_products()} — Rechop` }] }))
   .page(({ list, query }) => (
     <ProductsQueryProvider query={query}>
       <QuickEditProvider>
-        <Page title="Products">
+        <Page title={m.common_nav_products()}>
           <Await fallback={<ListSkeleton />} resolve={list}>
             {(loaded, stale) => <ProductsList {...loaded} stale={stale} />}
           </Await>
@@ -147,16 +148,21 @@ function ProductsList({
 
 const shareOf = (part: ProductModel.counted, all: ProductModel.counted) =>
   all.count && !all.more
-    ? `${Math.round((part.count / all.count) * 100)}%`
+    ? formatWholePercent(part.count / all.count)
     : undefined;
 
-const STATS = ["Products", "Drafts", "Low Stock", "Out of Stock"] as const;
+const STATS = [
+  m.common_nav_products,
+  m.products_drafts,
+  m.common_low_stock,
+  m.common_out_of_stock,
+];
 
 function statsOf(
   facets: ProductModel.facets | undefined,
 ): ComponentProps<typeof Stats>["items"] {
   if (!facets) {
-    return STATS.map((label) => ({ label, value: "—" }));
+    return STATS.map((label) => ({ label: label(), value: "—" }));
   }
   const { all, published, draft, low, out } = facets.stats;
   const stockOf = (
@@ -164,7 +170,7 @@ function statsOf(
     tone: "warning" | "destructive",
   ): Omit<ComponentProps<typeof Stats>["items"][number], "label"> =>
     facets.preparing
-      ? { value: "—", hint: "recounting" }
+      ? { value: "—", hint: m.products_recounting() }
       : {
           value: formatCount(found),
           hint: shareOf(found, all),
@@ -172,12 +178,12 @@ function statsOf(
         };
   return [
     {
-      label: "Products",
+      label: m.common_nav_products(),
       value: formatCount(all),
-      hint: `${formatCount(published)} published`,
+      hint: m.products_published_count(plural(published)),
     },
-    { label: "Drafts", value: formatCount(draft) },
-    { label: "Low Stock", ...stockOf(low, "warning") },
-    { label: "Out of Stock", ...stockOf(out, "destructive") },
+    { label: m.products_drafts(), value: formatCount(draft) },
+    { label: m.common_low_stock(), ...stockOf(low, "warning") },
+    { label: m.common_out_of_stock(), ...stockOf(out, "destructive") },
   ];
 }

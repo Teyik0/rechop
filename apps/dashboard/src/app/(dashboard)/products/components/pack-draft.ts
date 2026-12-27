@@ -5,8 +5,9 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { variantSku } from "@rechop/server/modules/products/model";
 import { catalogName } from "@rechop/server/modules/shared";
 import { standardSchema } from "@rechop/ui/lib/schema";
+import { t } from "elysia";
 
-import { formatList, formatRate } from "../../../../lib/format";
+import { formatList, formatRate, languageName } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";
 import type { PriceList, Prices } from "../../../../lib/prices";
@@ -19,6 +20,7 @@ import {
   pricesValid,
   validAmount,
 } from "../../../../lib/prices";
+import { m } from "../../../../paraglide/messages";
 import type { ImageDraft } from "./product-images";
 import {
   newVariantImages,
@@ -205,7 +207,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
       kind: "stock",
       target: { inventoryId: found.inventoryId },
       name: found.name,
-      detail: "Stock, not sold apart",
+      detail: null,
       prices: {},
       surcharges: {},
       stockState: found.stockState,
@@ -217,7 +219,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
     kind: "collection",
     target: { collectionId: found.collectionId },
     name: resolveText(found.name, locale),
-    detail: "Any product of this collection",
+    detail: null,
     prices: null,
     surcharges: {},
     stockState: null,
@@ -397,8 +399,12 @@ export const createdVariants = (
 
 export type FieldErrors = Record<string, { message: string }>;
 
-const variantName = standardSchema(catalogName)["~standard"];
-const skuRule = standardSchema(variantSku)["~standard"];
+const variantName = standardSchema(
+  t.With(catalogName, { error: () => m.rules_name() }),
+)["~standard"];
+const skuRule = standardSchema(
+  t.With(variantSku, { error: () => m.rules_sku() }),
+)["~standard"];
 
 const firstIssue = (
   result: { issues?: readonly { message: string }[] } | Promise<unknown>,
@@ -424,7 +430,10 @@ function surchargesProblem(
     for (const option of slot.options) {
       const missing = uncharged(slot, option, sold);
       if (missing.length) {
-        return `Set the extra for ${option.name} in ${formatList(missing.map(listLabel))} too: 0 where it is included.`;
+        return m.packs_extra_missing({
+          option: option.name,
+          stores: formatList(missing.map(listLabel)),
+        });
       }
       if (!isChoice(slot)) {
         continue;
@@ -433,13 +442,16 @@ function surchargesProblem(
         (list) => amountsIn(option.surcharges, list).size > 1,
       );
       if (twoAmounts) {
-        return `Set one extra for ${option.name} in ${listLabel(twoAmounts)}: these stores share their prices.`;
+        return m.packs_extra_two({
+          option: option.name,
+          store: listLabel(twoAmounts),
+        });
       }
       const amounts = sold.flatMap(
         (list) => priceIn(option.surcharges, list) ?? [],
       );
       if (!amounts.every(validAmount)) {
-        return `The extra for ${option.name} is out of range.`;
+        return m.packs_extra_range({ option: option.name });
       }
     }
   }
@@ -458,28 +470,28 @@ function variantFieldErrors(
     const seen = taken.has(`${code}:${name}`);
     taken.add(`${code}:${name}`);
     if (!name) {
-      return [`name.${code}`, `Name this variant in ${code.toUpperCase()}.`];
+      return [
+        `name.${code}`,
+        m.packs_name_missing({ language: languageName(code) }),
+      ];
     }
     return [
       `name.${code}`,
-      nameProblem(name) ?? (seen ? "Another variant has this name." : ""),
+      nameProblem(name) ?? (seen ? m.packs_name_taken() : ""),
     ];
   });
   const sku = draft.sku.trim();
   return [
     ...names,
-    [
-      "prices",
-      pricesValid(draft.prices) ? "" : "Set a price in at least one store.",
-    ],
-    ["slots", draft.slots.length ? "" : "Add an item to this variant."],
+    ["prices", pricesValid(draft.prices) ? "" : m.packs_price_missing()],
+    ["slots", draft.slots.length ? "" : m.packs_items_missing()],
     ["surcharges", surchargesProblem(draft, lists)],
     [
       "sku",
       (sku && skuProblem(sku)) ||
         (!sku &&
           saved.some(({ id, sku: kept }) => id === draft.id && kept) &&
-          "A saved SKU can be changed but not cleared.") ||
+          m.packs_sku_kept()) ||
         "",
     ],
   ];

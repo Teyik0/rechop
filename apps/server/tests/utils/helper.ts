@@ -355,6 +355,17 @@ const joinOrganization = async (
   return id;
 };
 
+export const speakEnglish = async (cookie: string) => {
+  const { localeRouter } = await import("@rechop/server/modules/locales");
+  const { locales } = treaty(localeRouter, { headers: { cookie } });
+  await locales.post({ code: "en" });
+  const { data } = await locales({ code: "en" }).patch({
+    enabled: true,
+    isDefault: true,
+  });
+  expect(data).toEqual({ code: "en", enabled: true, isDefault: true });
+};
+
 export const createMember = async (
   testDb: TestDatabase,
   organization: "shop" | "own" = "own",

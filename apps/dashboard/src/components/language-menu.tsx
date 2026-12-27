@@ -10,24 +10,21 @@ import { CheckIcon } from "lucide-react";
 import { pageOf } from "../lib/links";
 import { m } from "../paraglide/messages";
 import type { Locale } from "../paraglide/runtime";
-import { getLocale } from "../paraglide/runtime";
+import { getLocale, locales } from "../paraglide/runtime";
 
 const NAMES = { en: "English", fr: "Français" } satisfies Record<
   Locale,
   string
 >;
 
-export function LanguageMenu({ languages }: { languages: readonly Locale[] }) {
+export function LanguageMenu() {
   const { currentHref, search } = useRouter();
   const current = getLocale();
-  if (languages.length < 2) {
-    return null;
-  }
   return (
     <>
       <DropdownMenuGroup>
         <DropdownMenuLabel>{m.common_interface_language()}</DropdownMenuLabel>
-        {languages.map((code) => (
+        {locales.map((code) => (
           <DropdownMenuItem
             key={code}
             render={

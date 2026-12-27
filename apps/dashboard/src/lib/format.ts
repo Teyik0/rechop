@@ -86,12 +86,22 @@ export const customerName = ({
   );
 };
 
+const plainAmount = perLocale(
+  (tag) => new Intl.NumberFormat(tag, { minimumFractionDigits: 2 }),
+);
+export const formatAmount = (cents: number) =>
+  plainAmount().format(cents / 100);
+
 export const formatPercent = (ratio: number) => share().format(ratio);
 const alternatives = perLocale(
   (tag) => new Intl.ListFormat(tag, { type: "disjunction" }),
 );
 export const formatAlternatives = (items: string[]) =>
   alternatives().format(items);
+const wholeShare = perLocale(
+  (tag) => new Intl.NumberFormat(tag, { style: "percent" }),
+);
+export const formatWholePercent = (ratio: number) => wholeShare().format(ratio);
 const list = perLocale((tag) => new Intl.ListFormat(tag));
 export const formatList = (items: string[]) => list().format(items);
 

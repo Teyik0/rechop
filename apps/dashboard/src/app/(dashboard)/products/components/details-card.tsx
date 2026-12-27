@@ -16,6 +16,7 @@ import { AiFilled } from "../../../../components/chat";
 import { typedName } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import { useLocales } from "../../../../lib/locales";
+import { m } from "../../../../paraglide/messages";
 
 type Text = ProductModel.productTranslation;
 
@@ -44,6 +45,8 @@ export const DetailsCard = withFieldGroup({
     onText,
   }) {
     const { locales } = useLocales();
+    const nameHint =
+      noun === "pack" ? m.products_name_hint_pack : m.products_name_hint;
     const label = (text: string) => (
       <>
         {text}
@@ -53,8 +56,8 @@ export const DetailsCard = withFieldGroup({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Details</CardTitle>
-          <CardDescription>What customers read in the store.</CardDescription>
+          <CardTitle>{m.products_details()}</CardTitle>
+          <CardDescription>{m.products_details_hint()}</CardDescription>
           <CardAction>{languageSwitch}</CardAction>
         </CardHeader>
         <CardContent>
@@ -72,10 +75,10 @@ export const DetailsCard = withFieldGroup({
                       autoComplete="off"
                       description={
                         language.enabled
-                          ? `Lowercase. The ${noun} URL follows the name.`
-                          : "Optional until this language goes live."
+                          ? nameHint()
+                          : m.products_language_optional()
                       }
-                      label={label("Name")}
+                      label={label(m.common_name())}
                       onChange={(event) =>
                         onText(
                           language.code,
@@ -93,7 +96,7 @@ export const DetailsCard = withFieldGroup({
                   {(field) => (
                     <field.TextareaField
                       className="min-h-40"
-                      label={label("Description")}
+                      label={label(m.common_description())}
                       onChange={(event) =>
                         onText(language.code, "description", event.target.value)
                       }

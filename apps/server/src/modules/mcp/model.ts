@@ -21,6 +21,8 @@ export const page = t.String({
   maxLength: MAX_PAGE_CHARS,
 });
 
+export const interfaceLanguage = t.UnionEnum(["en", "fr"]);
+
 export const chatLimit = t.UnionEnum(["MESSAGES", "APPROVALS", "PLATFORM"]);
 export type chatLimit = UnwrapSchema<typeof chatLimit>;
 
