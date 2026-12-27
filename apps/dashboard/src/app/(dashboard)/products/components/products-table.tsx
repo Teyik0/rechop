@@ -43,13 +43,19 @@ import {
   formatAgo,
   formatPrice,
   formatTotalStock,
-  label,
+  plural,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
+import { m } from "../../../../paraglide/messages";
 import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
 import type { ProductsQuery } from "./products-query";
-import { listQuery, STATUSES, useProductsQuery } from "./products-query";
+import {
+  listQuery,
+  STATUS,
+  STATUSES,
+  useProductsQuery,
+} from "./products-query";
 
 export const PAGE_SIZE = 25;
 const NONE = new Set<string>();
@@ -92,8 +98,8 @@ function Price({
 }
 
 const STOCK_ALERT = {
-  out: ["text-destructive", "Out"],
-  low: ["text-warning", "Low"],
+  out: ["text-destructive", m.common_out],
+  low: ["text-warning", m.common_low],
 } as const;
 
 function Stock({
@@ -112,12 +118,12 @@ function Stock({
     >
       {alert ? (
         <span className="rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
-          {alert[1]}
+          {alert[1]()}
         </span>
       ) : null}
       {stockState === null ? (
         <span className="bg-muted text-muted-foreground rounded px-1.5 text-[11px] leading-5 font-medium">
-          Not sold here
+          {m.products_not_sold_here()}
         </span>
       ) : null}
       {formatTotalStock(totalStock, stockDimension, stockCount)}
@@ -125,11 +131,10 @@ function Stock({
   );
 }
 
-const plural = (count: number, noun: string) =>
-  `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 const variantsText = ({ variantCount }: ProductModel.productListItem) =>
-  variantCount ? plural(variantCount, "variant") : "No variants";
+  variantCount
+    ? m.products_variants_count(plural(variantCount))
+    : m.products_no_variants();
 
 export function CategoryFilter({
   categories,
@@ -168,7 +173,7 @@ export function CategoryFilter({
             className={MENU_ITEM}
             onClick={() => update({ categories: undefined })}
           >
-            Clear categories
+            {m.products_clear_categories()}
           </DropdownMenuItem>
         </>
       ) : null}
@@ -181,19 +186,19 @@ const NAME_SORTS: ProductSort[] = [
   ["name", "asc", "A → Z"],
   ["name", "desc", "Z → A"],
 ];
-const PRICE_SORTS: ProductSort[] = [
-  ["priceMin", "asc", "Lowest First"],
-  ["priceMax", "desc", "Highest First"],
+const priceSorts = (): ProductSort[] => [
+  ["priceMin", "asc", m.common_sort_lowest()],
+  ["priceMax", "desc", m.common_sort_highest()],
 ];
-const UPDATED_SORTS: ProductSort[] = [
-  ["updatedAt", "desc", "Newest First"],
-  ["updatedAt", "asc", "Oldest First"],
-  ["createdAt", "desc", "Newest Created First"],
-  ["createdAt", "asc", "Oldest Created First"],
+const updatedSorts = (): ProductSort[] => [
+  ["updatedAt", "desc", m.common_sort_newest()],
+  ["updatedAt", "asc", m.common_sort_oldest()],
+  ["createdAt", "desc", m.products_sort_created_newest()],
+  ["createdAt", "asc", m.products_sort_created_oldest()],
 ];
-const STOCK_SORTS: ProductSort[] = [
-  ["stock", "asc", "Out First"],
-  ["stock", "desc", "In Stock First"],
+const stockSorts = (): ProductSort[] => [
+  ["stock", "asc", m.products_sort_out()],
+  ["stock", "desc", m.products_sort_in()],
 ];
 
 export function ProductsTable({
@@ -267,7 +272,7 @@ export function ProductsTable({
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10 pl-3">
                 <Checkbox
-                  aria-label={`Select ${products.length} loaded products`}
+                  aria-label={m.products_select_all(plural(products.length))}
                   checked={allSelected}
                   disabled={products.length === 0}
                   indeterminate={selected.size > 0 && !allSelected}
@@ -279,10 +284,17 @@ export function ProductsTable({
                 />
               </TableHead>
               <TableHead>
-                <ColumnHeader {...sorting} sorts={NAME_SORTS} title="Product" />
+                <ColumnHeader
+                  {...sorting}
+                  sorts={NAME_SORTS}
+                  title={m.common_product()}
+                />
               </TableHead>
               <TableHead>
-                <ColumnHeader filtered={Boolean(current.status)} title="Status">
+                <ColumnHeader
+                  filtered={Boolean(current.status)}
+                  title={m.common_status()}
+                >
                   <FilterGroup>
                     <DropdownMenuRadioGroup
                       onValueChange={(value) =>
@@ -296,7 +308,9 @@ export function ProductsTable({
                           key={status}
                           value={status}
                         >
-                          {label(status)}
+                          {status === "ALL"
+                            ? m.products_status_all()
+                            : STATUS[status]()}
                           <MenuCount value={facets?.status[status]} />
                         </DropdownMenuRadioItem>
                       ))}
@@ -307,7 +321,7 @@ export function ProductsTable({
               <TableHead className="hidden md:table-cell">
                 <ColumnHeader
                   filtered={Boolean(current.categories)}
-                  title="Category"
+                  title={m.products_category()}
                 >
                   <CategoryFilter
                     categories={categories}
@@ -320,7 +334,7 @@ export function ProductsTable({
                   <TableHead className="hidden sm:table-cell">
                     <ColumnHeader
                       filtered={Boolean(current.assortment)}
-                      title="In Store"
+                      title={m.products_in_store()}
                     >
                       <FilterGroup>
                         <DropdownMenuRadioGroup
@@ -337,19 +351,19 @@ export function ProductsTable({
                             className={MENU_ITEM}
                             value="any"
                           >
-                            Any Product
+                            {m.products_any()}
                           </DropdownMenuRadioItem>
                           <DropdownMenuRadioItem
                             className={MENU_ITEM}
                             value="in"
                           >
-                            In {store.name}
+                            {m.products_in_named({ store: store.name })}
                           </DropdownMenuRadioItem>
                           <DropdownMenuRadioItem
                             className={MENU_ITEM}
                             value="out"
                           >
-                            Not in {store.name}
+                            {m.products_out_named({ store: store.name })}
                           </DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
                       </FilterGroup>
@@ -359,8 +373,8 @@ export function ProductsTable({
                     <ColumnHeader
                       align="end"
                       {...sorting}
-                      sorts={PRICE_SORTS}
-                      title="Price"
+                      sorts={priceSorts()}
+                      title={m.products_price()}
                     />
                   </TableHead>
                 </>
@@ -370,8 +384,8 @@ export function ProductsTable({
                   align="end"
                   filtered={Boolean(current.stock)}
                   {...sorting}
-                  sorts={STOCK_SORTS}
-                  title="Stock"
+                  sorts={stockSorts()}
+                  title={m.common_stock()}
                 >
                   <FilterGroup>
                     <DropdownMenuRadioGroup
@@ -383,21 +397,21 @@ export function ProductsTable({
                       value={current.stock ?? "any"}
                     >
                       <DropdownMenuRadioItem className={MENU_ITEM} value="any">
-                        Any Stock
+                        {m.products_any_stock()}
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem className={MENU_ITEM} value="low">
-                        Low Stock
+                        {m.common_low_stock()}
                         <MenuCount value={alerts?.low} />
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem className={MENU_ITEM} value="out">
-                        Out of Stock
+                        {m.common_out_of_stock()}
                         <MenuCount value={alerts?.out} />
                       </DropdownMenuRadioItem>
                       <DropdownMenuRadioItem
                         className={MENU_ITEM}
                         value="untracked"
                       >
-                        Not Tracked
+                        {m.products_untracked()}
                         <MenuCount value={facets?.stock.untracked} />
                       </DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
@@ -407,12 +421,12 @@ export function ProductsTable({
               <TableHead className="hidden lg:table-cell">
                 <ColumnHeader
                   {...sorting}
-                  sorts={UPDATED_SORTS}
-                  title="Updated"
+                  sorts={updatedSorts()}
+                  title={m.products_updated()}
                 />
               </TableHead>
               <TableHead className="w-12 pr-3">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{m.common_actions()}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -422,10 +436,8 @@ export function ProductsTable({
                 <TableCell colSpan={store ? 9 : 7}>
                   <Empty>
                     <EmptyHeader>
-                      <EmptyTitle>No products found</EmptyTitle>
-                      <EmptyDescription>
-                        Try another search, or clear the filters.
-                      </EmptyDescription>
+                      <EmptyTitle>{m.products_none_found()}</EmptyTitle>
+                      <EmptyDescription>{m.common_no_match()}</EmptyDescription>
                     </EmptyHeader>
                   </Empty>
                 </TableCell>
@@ -442,7 +454,7 @@ export function ProductsTable({
               >
                 <TableCell className="pl-3">
                   <Checkbox
-                    aria-label={`Select ${product.name}`}
+                    aria-label={m.products_select({ name: product.name })}
                     checked={selected.has(product.id)}
                     className="relative z-10"
                     onCheckedChange={(checked) => {
@@ -486,14 +498,14 @@ export function ProductsTable({
                 </TableCell>
                 <TableCell>
                   <Badge className={STATUS_BADGE[product.status]}>
-                    {label(product.status)}
+                    {STATUS[product.status]()}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden md:table-cell">
                   {product.kind === "BUNDLE" ? (
                     <Badge variant="outline">
                       <PackageIcon data-icon="inline-start" />
-                      Pack
+                      {m.products_pack()}
                     </Badge>
                   ) : (
                     ((product.categoryId &&
@@ -505,10 +517,12 @@ export function ProductsTable({
                   <>
                     <TableCell className="hidden sm:table-cell">
                       {product.carried ? (
-                        <Badge variant="outline">In store</Badge>
+                        <Badge variant="outline">
+                          {m.products_in_store_badge()}
+                        </Badge>
                       ) : (
                         <Badge className="bg-muted text-muted-foreground">
-                          Not in store
+                          {m.products_out_store_badge()}
                         </Badge>
                       )}
                     </TableCell>
@@ -516,10 +530,12 @@ export function ProductsTable({
                       {product.carried && product.priceMin === null ? (
                         <Badge
                           className="border-warning/40 text-warning"
-                          title={`${store.name} prices none of the variants sold alone: it does not sell this product.`}
+                          title={m.products_no_price_hint({
+                            store: store.name,
+                          })}
                           variant="outline"
                         >
-                          No price
+                          {m.products_no_price()}
                         </Badge>
                       ) : (
                         <Price {...product} currency={store.currency} />
@@ -540,7 +556,7 @@ export function ProductsTable({
                 </TableCell>
                 <TableCell className="pr-3">
                   <Button
-                    aria-label={`Quick edit ${product.name}`}
+                    aria-label={m.products_quick_edit({ name: product.name })}
                     className="relative z-10 opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                     onClick={() => quickEdit.edit(product.id)}
                     size="icon-sm"

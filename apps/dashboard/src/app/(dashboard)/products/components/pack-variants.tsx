@@ -44,11 +44,13 @@ import { useRef, useState } from "react";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
+  formatAmount,
   formatCount,
   formatList,
   formatPercent,
   formatPrice,
-  label,
+  languageName,
+  plural,
   typedName,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
@@ -60,6 +62,7 @@ import {
   usePriceLists,
   withPrice,
 } from "../../../../lib/prices";
+import { m } from "../../../../paraglide/messages";
 import { AssembleDialog } from "./pack-assembly";
 import type {
   Found,
@@ -81,6 +84,7 @@ import {
 } from "./pack-draft";
 import { PriceInput } from "./price-inputs";
 import type { ImageDraft } from "./product-images";
+import { STATUS } from "./products-query";
 import { STOCK_STATE } from "./stock";
 import { VariantImages } from "./variant-images";
 
@@ -94,19 +98,23 @@ const FOUND = {
     name: resolveText(found.productName, locale),
     label: found.label && resolveText(found.label, locale),
     detail:
-      [found.sku, found.productStatus === "DRAFT" ? "Draft" : null]
+      [found.sku, found.productStatus === "DRAFT" ? m.packs_draft() : null]
         .filter(Boolean)
-        .join(" · ") || "Variant",
+        .join(" · ") || m.packs_variant(),
     end: [
       ...formatPrices(found.prices, lists),
-      found.available === null ? "untracked" : formatCount(found.available),
+      found.available === null
+        ? m.packs_untracked()
+        : formatCount(found.available),
     ].join(" · "),
   }),
   stock: (found: Extract<Found, { kind: "stock" }>, locale: languageCode) => ({
     key: targetKey({ inventoryId: found.inventoryId }),
     name: found.name,
     label: null,
-    detail: `Stock · ${found.owner ? resolveText(found.owner, locale) : "Shared"}`,
+    detail: found.owner
+      ? m.packs_found_stock({ owner: resolveText(found.owner, locale) })
+      : m.packs_found_shared(),
     end: formatCount(found.available),
   }),
   collection: (
@@ -116,7 +124,7 @@ const FOUND = {
     key: targetKey({ collectionId: found.collectionId }),
     name: resolveText(found.name, locale),
     label: null,
-    detail: "Collection: the customer picks",
+    detail: m.packs_found_collection(),
     end: null,
   }),
 };
@@ -151,9 +159,9 @@ const NOTHING_FOUND = {
 };
 
 const SEARCH_EMPTY = {
-  searching: "Searching…",
-  failed: "Search failed. Edit the text to retry.",
-  done: "Nothing matches.",
+  searching: m.packs_searching,
+  failed: m.packs_search_failed,
+  done: m.packs_search_none,
 };
 
 function ComponentPicker({
@@ -242,13 +250,11 @@ function ComponentPicker({
     >
       <ComboboxInput
         aria-label={text}
-        placeholder={
-          placeholder ?? "Search variants, SKUs, stocks, collections…"
-        }
+        placeholder={placeholder ?? m.packs_search_placeholder()}
       />
       <ComboboxContent>
         <ComboboxEmpty>
-          {query.trim() ? SEARCH_EMPTY[found.status] : "Type a name or SKU."}
+          {query.trim() ? SEARCH_EMPTY[found.status]() : m.packs_search_type()}
         </ComboboxEmpty>
         <ComboboxList>
           {(item: Found) => {
@@ -288,7 +294,9 @@ function ComponentPicker({
             type="button"
             variant="ghost"
           >
-            {found.status === "searching" ? "Searching…" : "Show more"}
+            {found.status === "searching"
+              ? m.packs_searching()
+              : m.packs_search_more()}
           </Button>
         ) : null}
       </ComboboxContent>
@@ -326,7 +334,14 @@ function OptionIcon({ option }: { option: OptionDraft }) {
   );
 }
 
+const KIND_DETAIL = {
+  variant: () => null,
+  stock: m.packs_option_stock,
+  collection: m.packs_option_collection,
+} satisfies Record<OptionDraft["kind"], () => string | null>;
+
 function OptionName({ option }: { option: OptionDraft }) {
+  const detail = option.detail ?? KIND_DETAIL[option.kind]();
   return (
     <span className="grid min-w-0">
       <span className="flex min-w-0 items-center gap-1.5">
@@ -344,21 +359,19 @@ function OptionName({ option }: { option: OptionDraft }) {
           </span>
         )}
         {option.kind === "stock" ? (
-          <Badge variant="secondary">Stock</Badge>
+          <Badge variant="secondary">{m.common_stock()}</Badge>
         ) : null}
         {option.kind === "collection" ? (
-          <Badge variant="secondary">Collection</Badge>
+          <Badge variant="secondary">{m.packs_collection()}</Badge>
         ) : null}
         {option.product && option.product.status !== "PUBLISHED" ? (
           <Badge className="bg-warning/10 text-warning dark:bg-warning/20">
-            {label(option.product.status)}
+            {STATUS[option.product.status]()}
           </Badge>
         ) : null}
       </span>
-      {option.detail ? (
-        <span className="text-muted-foreground truncate text-xs">
-          {option.detail}
-        </span>
+      {detail ? (
+        <span className="text-muted-foreground truncate text-xs">{detail}</span>
       ) : null}
     </span>
   );
@@ -368,7 +381,7 @@ function StockCell({ options }: { options: OptionDraft[] }) {
   const states = options.map(({ stockState }) => stockState);
   if (states.includes(null)) {
     return (
-      <span className="text-muted-foreground text-xs">Depends on the pick</span>
+      <span className="text-muted-foreground text-xs">{m.packs_depends()}</span>
     );
   }
   let state = states[0] ?? "in";
@@ -379,7 +392,7 @@ function StockCell({ options }: { options: OptionDraft[] }) {
     }
   }
   const [tone, text] = STOCK_STATE[state];
-  return <span className={`text-xs ${tone}`}>{text}</span>;
+  return <span className={`text-xs ${tone}`}>{text()}</span>;
 }
 
 function Stepper({
@@ -398,7 +411,7 @@ function Stepper({
       role="group"
     >
       <Button
-        aria-label={`Fewer ${text}`}
+        aria-label={m.packs_fewer({ what: text })}
         disabled={value <= 1}
         onClick={() => onChange(value - 1)}
         size="icon-sm"
@@ -409,7 +422,7 @@ function Stepper({
       </Button>
       <span className="min-w-7 text-center text-sm tabular-nums">{value}</span>
       <Button
-        aria-label={`More ${text}`}
+        aria-label={m.packs_more({ what: text })}
         disabled={value >= ProductModel.MAX_SLOT_QUANTITY}
         onClick={() => onChange(value + 1)}
         size="icon-sm"
@@ -424,10 +437,12 @@ function Stepper({
 
 const extraLabel = (list: PriceList, sold: PriceList[]) => {
   if (sold.length === 1) {
-    return "Extra";
+    return m.packs_extra();
   }
   const alike = sold.filter(({ currency }) => currency === list.currency);
-  return `Extra · ${alike.length === 1 ? list.currency : list.name}`;
+  return m.packs_extra_in({
+    store: alike.length === 1 ? list.currency : list.name,
+  });
 };
 
 function OptionExtras({
@@ -451,7 +466,9 @@ function OptionExtras({
             title={listLabel(list)}
           >
             {extraLabel(list, sold)}
-            <span className="sr-only"> for {option.name}</span>
+            <span className="sr-only">
+              {m.packs_extra_for({ name: option.name })}
+            </span>
           </FieldLabel>
           <PriceInput
             aria-invalid={missing.includes(list)}
@@ -460,7 +477,7 @@ function OptionExtras({
             onChange={(cents) =>
               onChange(withPrice(option.surcharges, list, cents))
             }
-            placeholder="+0.00"
+            placeholder={`+${formatAmount(0)}`}
             value={priceIn(option.surcharges, list) ?? Number.NaN}
           />
         </Field>
@@ -489,7 +506,9 @@ function SlotRow({
   const choice = isChoice(slot);
   const [adding, setAdding] = useState(false);
   const [first] = slot.options;
-  const name = choice ? `slot ${index + 1}` : (first?.name ?? "item");
+  const name = choice
+    ? m.packs_slot({ number: index + 1 })
+    : (first?.name ?? m.packs_item());
   const lists = usePriceLists();
   const apart = new Set(
     lists.flatMap((list) => {
@@ -503,7 +522,9 @@ function SlotRow({
       <TableCell className="min-w-48 py-3 align-top whitespace-normal">
         {choice ? (
           <span className="text-muted-foreground mb-2 block h-4 text-xs font-medium">
-            Customer picks {slot.quantity === 1 ? "one" : slot.quantity} of
+            {slot.quantity === 1
+              ? m.packs_customer_picks_one()
+              : m.packs_customer_picks({ count: slot.quantity })}
           </span>
         ) : null}
         <ul className="grid gap-2">
@@ -514,7 +535,10 @@ function SlotRow({
                 <OptionName option={option} />
                 {choice ? (
                   <Button
-                    aria-label={`Remove ${option.name} from ${name}`}
+                    aria-label={m.packs_option_remove({
+                      option: option.name,
+                      slot: name,
+                    })}
                     className="ml-auto shrink-0"
                     disabled={slot.options.length === 1}
                     onClick={() =>
@@ -555,12 +579,12 @@ function SlotRow({
         (choice || adding) ? (
           <div className="mt-2 max-w-80">
             <ComponentPicker
-              label={`Add a choice to ${name}`}
+              label={m.packs_choice_add_to({ slot: name })}
               onPick={(option) => {
                 setAdding(false);
                 onChange({ ...slot, options: [...slot.options, option] });
               }}
-              placeholder="Add a choice…"
+              placeholder={m.packs_choice_add()}
               taken={
                 new Set(slot.options.map(({ target }) => targetKey(target)))
               }
@@ -576,14 +600,14 @@ function SlotRow({
             variant="ghost"
           >
             <PlusIcon data-icon="inline-start" />
-            Let the customer choose
+            {m.packs_choice_let()}
           </Button>
         )}
       </TableCell>
       <TableCell className="py-3 align-top">
         <div className={line}>
           <Stepper
-            label={`${name} per pack`}
+            label={m.packs_per_pack_of({ name })}
             onChange={(quantity) => onChange({ ...slot, quantity })}
             value={slot.quantity}
           />
@@ -597,7 +621,7 @@ function SlotRow({
             ) : (
               <span className="text-muted-foreground">
                 {lists.every((list) => notSoldApart(slot, list.id))
-                  ? "Not sold apart"
+                  ? m.packs_not_apart()
                   : "—"}
               </span>
             )}
@@ -608,7 +632,7 @@ function SlotRow({
       <TableCell className="py-3 pr-3 align-top">
         <div className={cn(line, "justify-end gap-0.5")}>
           <Button
-            aria-label={`Move ${name} up`}
+            aria-label={m.packs_up({ name })}
             disabled={!moves.up}
             onClick={() => onMove(-1)}
             size="icon-sm"
@@ -618,7 +642,7 @@ function SlotRow({
             <ArrowUpIcon />
           </Button>
           <Button
-            aria-label={`Move ${name} down`}
+            aria-label={m.packs_down({ name })}
             disabled={!moves.down}
             onClick={() => onMove(1)}
             size="icon-sm"
@@ -628,7 +652,7 @@ function SlotRow({
             <ArrowDownIcon />
           </Button>
           <Button
-            aria-label={`Remove ${name}`}
+            aria-label={m.packs_remove({ name })}
             onClick={onRemove}
             size="icon-sm"
             type="button"
@@ -668,16 +692,19 @@ function ListSummary({
   ).length;
   const stats = [
     [
-      "Bought apart",
+      m.packs_apart(),
       value === null ? "—" : money(value),
       "",
-      unsold
-        ? `${formatCount(unsold)} ${unsold === 1 ? "item has no price of its" : "items have no price of their"} own`
-        : null,
+      unsold ? m.packs_apart_missing(plural(unsold)) : null,
     ],
-    ["Pack price", price === undefined ? "Not sold" : money(price), "", null],
     [
-      "Customer saves",
+      m.packs_price(),
+      price === undefined ? m.packs_not_sold() : money(price),
+      "",
+      null,
+    ],
+    [
+      m.packs_saves(),
       saving === null
         ? "—"
         : `${money(saving)}${value ? ` · ${formatPercent(saving / value)}` : ""}`,
@@ -735,9 +762,11 @@ function Summary({ variant }: { variant: VariantDraft }) {
 const readyLead = (ready: number, available: number) => {
   const more = available - ready;
   if (!ready) {
-    return `${formatCount(more)} can be assembled now.`;
+    return m.packs_ready_none(plural(more));
   }
-  return `${formatCount(ready)} ready-made, ${more ? `${formatCount(more)} more` : "none more"} can be assembled now.`;
+  return more
+    ? m.packs_ready_more({ ready: formatCount(ready), more: formatCount(more) })
+    : m.packs_ready_only({ ready: formatCount(ready) });
 };
 
 function AssembleNote({
@@ -757,25 +786,24 @@ function AssembleNote({
   const names = formatList(
     limiting.map(({ name, detail }) => (detail ? `${name} (${detail})` : name)),
   );
-  let text =
-    "Selling a pack reserves each item, so single sales and packs share the same stock.";
-  let lead = "Its stock follows its contents.";
+  let text: string = m.packs_reserve_hint();
+  let lead = m.packs_stock_follows();
   let tone = "bg-muted/60";
   if (variant.slots.some(isChoice)) {
-    lead = "Its stock depends on the customer’s picks.";
+    lead = m.packs_stock_picks();
   } else if (!saved) {
-    text = `${text} Save the pack to assemble some ahead.`;
+    text = `${text} ${m.packs_save_first()}`;
   } else if (saved.available !== null) {
     lead = readyLead(saved.ready ?? 0, saved.available);
   }
   if (saved?.stockState === "out") {
-    lead = "Out of stock: it can’t be assembled now.";
+    lead = m.packs_stock_out();
     tone = "bg-destructive/10 text-destructive";
   } else if (saved?.stockState === "low") {
     tone = "bg-warning/10";
   }
   if (limiting.length) {
-    text = `${names} ${limiting.length === 1 ? "limits" : "limit"} it. ${text}`;
+    text = `${m.packs_limited({ names })} ${text}`;
   }
   const assemblable = saved && !saved.choice && saved.available !== null;
   const ready = saved?.ready ?? 0;
@@ -835,7 +863,7 @@ function VariantFields({
   return (
     <div className="grid gap-3 sm:grid-cols-[max-content_minmax(0,2fr)_minmax(0,1fr)]">
       <Field className="w-auto">
-        <FieldLabel>Images</FieldLabel>
+        <FieldLabel>{m.common_images()}</FieldLabel>
         <div>
           <VariantImages
             images={images}
@@ -848,7 +876,7 @@ function VariantFields({
       </Field>
       <Field data-invalid={Boolean(nameError)}>
         <FieldLabel htmlFor={`${variant.key}-name`}>
-          Variant name ({shown.toUpperCase()})
+          {m.packs_variant_name({ language: languageName(shown) })}
         </FieldLabel>
         <Input
           aria-invalid={Boolean(nameError)}
@@ -862,7 +890,9 @@ function VariantFields({
             })
           }
           placeholder={
-            shown === locale ? "e.g. small box" : variant.names[locale]
+            shown === locale
+              ? m.packs_variant_name_placeholder()
+              : variant.names[locale]
           }
           spellCheck={false}
           value={variant.names[shown] ?? ""}
@@ -870,14 +900,14 @@ function VariantFields({
         <FieldError>{nameError}</FieldError>
       </Field>
       <Field data-invalid={Boolean(errorOf("sku"))}>
-        <FieldLabel htmlFor={`${variant.key}-sku`}>SKU</FieldLabel>
+        <FieldLabel htmlFor={`${variant.key}-sku`}>{m.packs_sku()}</FieldLabel>
         <Input
           aria-invalid={Boolean(errorOf("sku"))}
           autoComplete="off"
           id={`${variant.key}-sku`}
           name={fieldOf("sku")}
           onChange={(e) => onChange({ sku: e.target.value })}
-          placeholder="Optional"
+          placeholder={m.packs_optional()}
           spellCheck={false}
           value={variant.sku}
         />
@@ -887,7 +917,7 @@ function VariantFields({
         className="sm:col-span-3"
         data-invalid={Boolean(errorOf("prices"))}
       >
-        <FieldLabel>Pack price</FieldLabel>
+        <FieldLabel>{m.packs_price()}</FieldLabel>
         <div className="flex flex-wrap gap-3">
           {lists.map((list, index) => (
             <div className="grid gap-1" key={list.id}>
@@ -907,7 +937,7 @@ function VariantFields({
                     prices: withPrice(variant.prices, list, cents),
                   })
                 }
-                placeholder="Not sold"
+                placeholder={m.packs_not_sold()}
                 value={priceIn(variant.prices, list) ?? Number.NaN}
               />
             </div>
@@ -962,7 +992,8 @@ export function PackVariants({
   const setSlots = (slots: SlotDraft[]) => update({ slots });
   const sold = selected ? chargedLists(selected, lists) : null;
   const nameOf = (variant: VariantDraft, index: number) =>
-    variant.names[locale]?.trim() || `variant ${index + 1}`;
+    variant.names[locale]?.trim() ||
+    m.packs_variant_number({ number: index + 1 });
   const add = () => {
     const created = newVariant();
     onChange([...value, created]);
@@ -976,7 +1007,7 @@ export function PackVariants({
     >
       <div className="flex flex-wrap items-end justify-between gap-2 border-b">
         <TabsList
-          aria-label="Pack variants"
+          aria-label={m.packs_variants_list()}
           className="h-auto flex-wrap justify-start p-0"
           variant="line"
         >
@@ -996,7 +1027,7 @@ export function PackVariants({
               ) : null}
               {failed(index) ? (
                 <span className="bg-destructive inline-block size-1.5 rounded-full">
-                  <span className="sr-only">, needs fixing</span>
+                  <span className="sr-only">{m.packs_needs_fixing()}</span>
                 </span>
               ) : null}
             </TabsTrigger>
@@ -1010,7 +1041,7 @@ export function PackVariants({
           variant="outline"
         >
           <PlusIcon data-icon="inline-start" />
-          Add Variant
+          {m.products_variant_add()}
         </Button>
       </div>
 
@@ -1032,11 +1063,13 @@ export function PackVariants({
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead>Item</TableHead>
-                    <TableHead>Qty per pack</TableHead>
-                    <TableHead className="text-right">Bought apart</TableHead>
+                    <TableHead>{m.packs_item_title()}</TableHead>
+                    <TableHead>{m.packs_per_pack()}</TableHead>
+                    <TableHead className="text-right">
+                      {m.packs_apart()}
+                    </TableHead>
                     <TableHead className="w-28 pr-3">
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{m.common_actions()}</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1082,8 +1115,7 @@ export function PackVariants({
               id={fieldOf("slots")}
               tabIndex={-1}
             >
-              {errorOf("slots") ??
-                "No items yet. Search the variants, stocks or collections this pack holds."}
+              {errorOf("slots") ?? m.packs_no_items()}
             </p>
           )}
 
@@ -1100,7 +1132,7 @@ export function PackVariants({
           {selected.slots.length < ProductModel.MAX_BUNDLE_SLOTS ? (
             <div className="max-w-md">
               <ComponentPicker
-                label="Add an item"
+                label={m.packs_item_add()}
                 onPick={(option) =>
                   setSlots([
                     ...selected.slots,
@@ -1144,15 +1176,15 @@ export function PackVariants({
                 variant="destructive"
               >
                 <Trash2Icon data-icon="inline-start" />
-                Remove {nameOf(selected, value.indexOf(selected))}
+                {m.packs_remove({
+                  name: nameOf(selected, value.indexOf(selected)),
+                })}
               </Button>
             </div>
           ) : null}
         </TabsContent>
       ) : (
-        <p className="text-muted-foreground text-sm">
-          Add a variant to choose what the pack holds.
-        </p>
+        <p className="text-muted-foreground text-sm">{m.packs_no_variants()}</p>
       )}
     </Tabs>
   );

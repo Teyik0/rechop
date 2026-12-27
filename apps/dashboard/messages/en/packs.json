@@ -1,0 +1,243 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "packs_from": "From {price}",
+  "packs_now": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} available now",
+        "countPlural=other": "{shown} available now"
+      }
+    }
+  ],
+  "packs_now_up_to": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Up to {shown} available now",
+        "countPlural=other": "Up to {shown} available now"
+      }
+    }
+  ],
+  "packs_updated": "Updated {ago}",
+  "packs_stock_cannot": "Can’t be assembled now",
+  "packs_stock_can": "Can be assembled",
+  "packs_check_cover_hint": "Shown in listings and at the top of the pack page",
+  "packs_check_items": "Items",
+  "packs_check_items_publish": "Publish {names} before the pack",
+  "packs_check_items_ok": "Every item is published",
+  "packs_check_price_hint": "Below what the items cost bought apart",
+  "packs_check_names": "Variant names",
+  "packs_check_names_missing": "Missing in {languages}",
+  "packs_check_names_ok": "Named in every live language",
+  "packs_packs_only": "This editor saves packs, not single products.",
+  "packs_saved": "Pack saved.",
+  "packs_created": "Pack created.",
+  "packs_deleted": "Pack deleted.",
+  "packs_name_placeholder": "e.g. discovery box",
+  "packs_images_hint": "For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in what the pack holds.",
+  "packs_variants": "Pack Variants",
+  "packs_variants_hint": "Each variant is a set of items, fixed or for the customer to choose. Its stock follows its contents.",
+  "packs_status_hint": "A pack goes live only once every item in it is published.",
+  "packs_hint": "Packs have no category: shoppers find them through collections. Each item keeps its own page and stock.",
+  "packs_delete": "Delete Pack",
+  "packs_delete_hint": "Past orders keep their lines. Items and their stock stay untouched.",
+  "packs_this": "This pack",
+  "packs_create": "Create Pack",
+  "packs_creating": "New pack",
+  "packs_variant": "Variant",
+  "packs_draft": "Draft",
+  "packs_untracked": "untracked",
+  "packs_found_stock": "Stock · {owner}",
+  "packs_found_shared": "Stock · Shared",
+  "packs_found_collection": "Collection: the customer picks",
+  "packs_searching": "Searching…",
+  "packs_search_failed": "Search failed. Edit the text to retry.",
+  "packs_search_none": "Nothing matches.",
+  "packs_search_placeholder": "Search variants, SKUs, stocks, collections…",
+  "packs_search_type": "Type a name or SKU.",
+  "packs_search_more": "Show more",
+  "packs_collection": "Collection",
+  "packs_depends": "Depends on the pick",
+  "packs_fewer": "Fewer {what}",
+  "packs_more": "More {what}",
+  "packs_extra": "Extra",
+  "packs_extra_in": "Extra · {store}",
+  "packs_slot": "slot {number}",
+  "packs_item": "item",
+  "packs_option_remove": "Remove {option} from {slot}",
+  "packs_choice_add_to": "Add a choice to {slot}",
+  "packs_choice_add": "Add a choice…",
+  "packs_choice_let": "Let the customer choose",
+  "packs_per_pack_of": "{name} per pack",
+  "packs_not_apart": "Not sold apart",
+  "packs_up": "Move {name} up",
+  "packs_down": "Move {name} down",
+  "packs_remove": "Remove {name}",
+  "packs_apart": "Bought apart",
+  "packs_apart_missing": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} item has no price of its own",
+        "countPlural=other": "{shown} items have no price of their own"
+      }
+    }
+  ],
+  "packs_price": "Pack price",
+  "packs_not_sold": "Not sold",
+  "packs_saves": "Customer saves",
+  "packs_ready_none": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} can be assembled now.",
+        "countPlural=other": "{shown} can be assembled now."
+      }
+    }
+  ],
+  "packs_ready_more": "{ready} ready-made, {more} more can be assembled now.",
+  "packs_ready_only": "{ready} ready-made, none more can be assembled now.",
+  "packs_reserve_hint": "Selling a pack reserves each item, so single sales and packs share the same stock.",
+  "packs_save_first": "Save the pack to assemble some ahead.",
+  "packs_stock_follows": "Its stock follows its contents.",
+  "packs_stock_picks": "Its stock depends on the customer’s picks.",
+  "packs_stock_out": "Out of stock: it can’t be assembled now.",
+  "packs_limited": "What limits it: {names}.",
+  "packs_variant_name": "Variant name ({language})",
+  "packs_variant_name_placeholder": "e.g. small box",
+  "packs_sku": "SKU",
+  "packs_optional": "Optional",
+  "packs_variant_number": "variant {number}",
+  "packs_needs_fixing": ", needs fixing",
+  "packs_per_pack": "Qty per pack",
+  "packs_no_items": "No items yet. Search the variants, stocks or collections this pack holds.",
+  "packs_item_title": "Item",
+  "packs_item_add": "Add an item",
+  "packs_no_variants": "Add a variant to choose what the pack holds.",
+  "packs_in_pack_deleted_title": "{name} can’t be deleted",
+  "packs_in_pack_archived_title": "{name} can’t be archived",
+  "packs_in_pack_unpublished_title": "{name} can’t be unpublished",
+  "packs_in_pack_saved_title": "{name} can’t be saved",
+  "packs_in_pack_delete": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "It’s in {shown} pack, whatever its status. Take it out of its items, then try again.",
+        "countPlural=other": "It’s in {shown} packs, whatever their status. Take it out of their items, then try again."
+      }
+    }
+  ],
+  "packs_in_pack_hide": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "It’s in {shown} pack. Remove it from it, or archive or unpublish the pack first, then try again.",
+        "countPlural=other": "It’s in {shown} packs. Remove it from them, or archive or unpublish the packs first, then try again."
+      }
+    }
+  ],
+  "packs_unpublished_title": "{name} can’t be published yet",
+  "packs_unpublished": "A published pack holds only published products. Publish these first, or keep the pack as a draft.",
+  "packs_archived_title": "{name} holds archived products",
+  "packs_archived": "A pack never holds an archived product. Unarchive these, or take them out of the pack.",
+  "packs_stock_used_title": "A pack uses this stock",
+  "packs_stock_used": "Take it out of the packs that hold it, then try again.",
+  "packs_collection_used_title": "A pack offers this collection",
+  "packs_collection_used": "Take it out of the pack slots that offer it, then try again.",
+  "packs_assemble": "Assemble",
+  "packs_assemble_count": "Assemble {count}",
+  "packs_assembling": "Assembling…",
+  "packs_assemble_uses": "Uses",
+  "packs_assemble_hint": "Take the items out of their stocks now. Orders take ready-made packs first, then assemble the rest from the items.",
+  "packs_assemble_note": "Units reserved by orders stay untouched. Take packs apart to put their items back.",
+  "packs_assembled": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} pack assembled: {ready} ready.",
+        "countPlural=other": "{shown} packs assembled: {ready} ready."
+      }
+    }
+  ],
+  "packs_assemble_most_once": "Only {most} can be assembled at once.",
+  "packs_assemble_most_now": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Only {shown} can be assembled now.",
+        "countPlural=other": "Only {shown} can be assembled now."
+      }
+    }
+  ],
+  "packs_assemble_range": "Assemble from 1 to {most}.",
+  "packs_apart_verb": "Take apart",
+  "packs_apart_count": "Take apart {count}",
+  "packs_taking_apart": "Taking apart…",
+  "packs_apart_returns": "Returns",
+  "packs_apart_hint": "Put the items of ready-made packs back into their stocks, as the pack is made now.",
+  "packs_apart_note": "Ready-made packs held by orders stay in the pack’s stock.",
+  "packs_taken_apart": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} pack taken apart: {ready} ready.",
+        "countPlural=other": "{shown} packs taken apart: {ready} ready."
+      }
+    }
+  ],
+  "packs_apart_most_once": "Only {most} can be taken apart at once.",
+  "packs_apart_most_now": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Only {shown} can be taken apart now.",
+        "countPlural=other": "Only {shown} can be taken apart now."
+      }
+    }
+  ],
+  "packs_apart_range": "Take apart from 1 to {most}.",
+  "packs_stock_shared": "Shared stock",
+  "packs_stock_product": "Product stock",
+  "packs_recipe_failed": "Couldn’t read this pack",
+  "packs_recipe_loading": "Loading the pack",
+  "packs_location_hint": "Packs are assembled and taken apart within one location.",
+  "packs_ready_made": "Ready-made",
+  "packs_ready_kept": "Kept in the pack’s own stock.",
+  "packs_per_pack_short": "Per pack",
+  "packs_left_after": "Left after",
+  "packs_option_stock": "Stock, not sold apart",
+  "packs_option_collection": "Any product of this collection",
+  "packs_extra_missing": "Set the extra for {option} in {stores} too: 0 where it is included.",
+  "packs_extra_two": "Set one extra for {option} in {store}: these stores share their prices.",
+  "packs_extra_range": "The extra for {option} is out of range.",
+  "packs_name_missing": "Name this variant in {language}.",
+  "packs_name_taken": "Another variant has this name.",
+  "packs_price_missing": "Set a price in at least one store.",
+  "packs_items_missing": "Add an item to this variant.",
+  "packs_sku_kept": "A saved SKU can be changed but not cleared.",
+  "packs_customer_picks_one": "Customer picks one of",
+  "packs_customer_picks": "Customer picks {count} of",
+  "packs_possible": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} possible",
+        "countPlural=other": "{shown} possible"
+      }
+    }
+  ],
+  "packs_extra_for": " for {name}",
+  "packs_variants_list": "Pack variants"
+}

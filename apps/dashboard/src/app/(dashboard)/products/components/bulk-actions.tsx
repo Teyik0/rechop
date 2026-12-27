@@ -23,12 +23,13 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { useAsk } from "../../../../components/chat";
-import { toastProblem } from "../../../../components/toaster";
+import { problemLines, toastProblem } from "../../../../components/toaster";
 import { ON_DARK } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
-import { formatRate, label } from "../../../../lib/format";
+import { formatRate, plural } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import type { ProductsQuery } from "./products-query";
-import { STATUSES } from "./products-query";
+import { STATUS, STATUSES } from "./products-query";
 import { askRates, rateItems } from "./vat-rates";
 
 type Change = { label: string } & (
@@ -44,18 +45,16 @@ function announceAssortment(
 ) {
   const moved = products.filter((product) => product.carried !== carried);
   const unpriced = moved.filter(({ priceMin }) => priceMin === null).length;
-  const count = `${moved.length} ${moved.length === 1 ? "product" : "products"}`;
+
   if (!moved.length) {
-    toast.info(
-      `Every selected product is already ${carried ? "in" : "out of"} the store.`,
-    );
+    toast.info(carried ? m.products_already_in() : m.products_already_out());
   } else if (carried && unpriced) {
     toast.warning(
-      `${count} added to the store. ${unpriced} of them have no price in it, so it does not sell them yet.`,
+      `${m.products_added(plural(moved.length))} ${m.products_added_unpriced(plural(unpriced))}`,
     );
   } else {
     toast.success(
-      `${count} ${carried ? "added to" : "removed from"} the store.`,
+      (carried ? m.products_added : m.products_removed)(plural(moved.length)),
     );
   }
 }
@@ -127,47 +126,47 @@ export function BulkActions({
       if (error) {
         if ("details" in error.value) {
           const { products: rejected } = error.value.details;
-          toast.error(
-            `No product was updated: ${rejected.length} need a fix first.`,
-            {
-              description: (
-                <ul className="list-disc pl-4">
-                  {rejected.map((problem) => (
-                    <li key={problem.id}>
-                      {problem.name ?? "Unknown product"}: {problem.detail}
-                    </li>
-                  ))}
-                </ul>
-              ),
-            },
-          );
+          toast.error(m.products_bulk_refused(plural(rejected.length)), {
+            description: (
+              <ul className="list-disc pl-4">
+                {rejected.map((problem) => (
+                  <li key={problem.id}>
+                    {m.products_bulk_problem({
+                      name: problem.name ?? m.products_unknown(),
+                      problem: problemLines(problem).join(" "),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            ),
+          });
           return;
         }
         toastProblem(error.value);
         return;
       }
-      toast.success(`${data.count} products updated.`);
+      toast.success(m.products_updated_count(plural(data.count)));
       onDone();
     });
 
   return (
     <div
-      aria-label="Bulk actions"
+      aria-label={m.products_bulk()}
       className="bg-foreground text-background fixed inset-x-0 bottom-6 z-20 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-1 overflow-x-auto rounded-xl p-1.5 pl-4 shadow-lg"
       role="toolbar"
     >
       <span className="mr-2 text-sm font-medium whitespace-nowrap tabular-nums">
-        {products.length} selected
+        {m.products_selected(plural(products.length))}
         <span className="text-background/60 font-normal">
           {" "}
-          · loaded rows only
+          · {m.products_loaded_only()}
         </span>
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={<Button className={ON_DARK} size="sm" variant="ghost" />}
         >
-          Set Status
+          {m.products_set_status()}
           <ChevronDownIcon data-icon="inline-end" />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
@@ -177,12 +176,14 @@ export function BulkActions({
                 key={status}
                 onClick={() =>
                   setChange({
-                    label: `Status → ${status.toLowerCase()}`,
+                    label: m.products_change_status({
+                      status: STATUS[status](),
+                    }),
                     status,
                   })
                 }
               >
-                {label(status)}
+                {STATUS[status]()}
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>
@@ -192,7 +193,7 @@ export function BulkActions({
         <DropdownMenuTrigger
           render={<Button className={ON_DARK} size="sm" variant="ghost" />}
         >
-          Set VAT
+          {m.products_set_vat()}
           <ChevronDownIcon data-icon="inline-end" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-max max-w-80">
@@ -201,7 +202,10 @@ export function BulkActions({
               <DropdownMenuItem
                 key={taxRate}
                 onClick={() =>
-                  setChange({ label: `VAT → ${formatRate(taxRate)}`, taxRate })
+                  setChange({
+                    label: m.products_change_vat({ rate: formatRate(taxRate) }),
+                    taxRate,
+                  })
                 }
               >
                 {text}
@@ -212,7 +216,7 @@ export function BulkActions({
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={() => ask(askRates(products))}>
               <SparklesIcon />
-              Ask AI for the right rates
+              {m.products_ask_rates()}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -221,7 +225,7 @@ export function BulkActions({
         <DropdownMenuTrigger
           render={<Button className={ON_DARK} size="sm" variant="ghost" />}
         >
-          Perishable
+          {m.products_perishable()}
           <ChevronDownIcon data-icon="inline-end" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-max max-w-72">
@@ -229,22 +233,22 @@ export function BulkActions({
             <DropdownMenuItem
               onClick={() =>
                 setChange({
-                  label: "Perishable: customers cannot withdraw from it",
+                  label: m.products_change_perishable(),
                   perishable: true,
                 })
               }
             >
-              Mark as Perishable
+              {m.products_mark_perishable()}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() =>
                 setChange({
-                  label: "Not perishable: customers can withdraw from it",
+                  label: m.products_change_not_perishable(),
                   perishable: false,
                 })
               }
             >
-              Mark as Not Perishable
+              {m.products_mark_not_perishable()}
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -254,27 +258,30 @@ export function BulkActions({
           <DropdownMenuTrigger
             render={<Button className={ON_DARK} size="sm" variant="ghost" />}
           >
-            Store
+            {m.products_store()}
             <ChevronDownIcon data-icon="inline-end" />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-max max-w-72">
             <DropdownMenuGroup>
               <DropdownMenuItem
                 onClick={() =>
-                  setChange({ label: `Add to ${store.name}`, carried: true })
+                  setChange({
+                    label: m.products_add_to({ store: store.name }),
+                    carried: true,
+                  })
                 }
               >
-                Add to {store.name}
+                {m.products_add_to({ store: store.name })}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() =>
                   setChange({
-                    label: `Remove from ${store.name}`,
+                    label: m.products_remove_from({ store: store.name }),
                     carried: false,
                   })
                 }
               >
-                Remove from {store.name}
+                {m.products_remove_from({ store: store.name })}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>
@@ -282,7 +289,7 @@ export function BulkActions({
       ) : null}
       <span className="bg-background/25 mx-1 h-5 w-px" />
       <Button
-        aria-label="Clear selection"
+        aria-label={m.products_clear_selection()}
         className={ON_DARK}
         onClick={onDone}
         size="icon-sm"
@@ -297,16 +304,18 @@ export function BulkActions({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Update {products.length} products?
+              {m.products_update_title(plural(products.length))}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {change?.label}. This applies to every selected product at once.
+              {m.products_update_hint({ change: change?.label ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={pending}>
+              {m.common_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction disabled={pending} onClick={apply}>
-              Update Products
+              {m.products_update()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

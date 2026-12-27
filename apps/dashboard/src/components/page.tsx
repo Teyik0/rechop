@@ -32,11 +32,11 @@ export function Page({
       <header className="bg-background/85 sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b px-4 backdrop-blur-sm md:rounded-t-xl">
         <SidebarTrigger className="-ml-1" />
         <Separator className="my-3.5" orientation="vertical" />
-        <Breadcrumb>
-          <BreadcrumbList>
+        <Breadcrumb className="min-w-0">
+          <BreadcrumbList className="flex-nowrap">
             {parents.map(({ label, to }) => (
               <Fragment key={to}>
-                <BreadcrumbItem>
+                <BreadcrumbItem className="whitespace-nowrap">
                   <BreadcrumbLink render={<Link to={to} />}>
                     {label}
                   </BreadcrumbLink>
@@ -44,8 +44,10 @@ export function Page({
                 <BreadcrumbSeparator>/</BreadcrumbSeparator>
               </Fragment>
             ))}
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium">{title}</BreadcrumbPage>
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbPage className="truncate font-medium">
+                {title}
+              </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>

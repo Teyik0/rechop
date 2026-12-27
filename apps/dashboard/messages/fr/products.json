@@ -1,0 +1,507 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "products_drafts": "Brouillons",
+  "products_published_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} publié",
+        "countPlural=other": "{shown} publiés"
+      }
+    }
+  ],
+  "products_recounting": "recalcul en cours",
+  "products_status_all": "Tous",
+  "products_status_draft": "Brouillon",
+  "products_status_published": "Publié",
+  "products_status_archived": "Archivé",
+  "products_not_sold_here": "Non vendu ici",
+  "products_variants_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variante",
+        "countPlural=other": "{shown} variantes"
+      }
+    }
+  ],
+  "products_no_variants": "Aucune variante",
+  "products_clear_categories": "Effacer les catégories",
+  "products_sort_created_newest": "Création : du plus récent au plus ancien",
+  "products_sort_created_oldest": "Création : du plus ancien au plus récent",
+  "products_sort_out": "En rupture d’abord",
+  "products_sort_in": "En stock d’abord",
+  "products_select_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Sélectionner {shown} produit chargé",
+        "countPlural=other": "Sélectionner {shown} produits chargés"
+      }
+    }
+  ],
+  "products_select": "Sélectionner {name}",
+  "products_category": "Catégorie",
+  "products_in_store": "En boutique",
+  "products_in_store_badge": "En boutique",
+  "products_out_store_badge": "Hors boutique",
+  "products_any": "Tous les produits",
+  "products_in_named": "Dans {store}",
+  "products_out_named": "Pas dans {store}",
+  "products_price": "Prix",
+  "products_any_stock": "Tous les stocks",
+  "products_untracked": "Non suivi",
+  "products_updated": "Modifié",
+  "products_none_found": "Aucun produit trouvé",
+  "products_pack": "Coffret",
+  "products_packs": "Coffrets",
+  "products_no_price": "Sans prix",
+  "products_no_price_hint": "{store} ne donne de prix à aucune des variantes vendues seules : ce produit n’y est pas vendu.",
+  "products_quick_edit": "Modification rapide de {name}",
+  "products_prices_in": "Prix et stock dans {store}",
+  "products_search": "Rechercher un produit",
+  "products_search_placeholder": "Rechercher un produit…",
+  "products_kind": "Type",
+  "products_new": "Nouveau produit",
+  "products_more_actions": "Autres actions sur les produits",
+  "products_new_pack": "Nouveau coffret",
+  "products_new_pack_hint": "Plusieurs variantes vendues ensemble",
+  "products_reorder": "Réordonner les catégories",
+  "products_reorder_hint": "L’ordre dans lequel les clients les voient",
+  "products_chip_status": "Statut : {status}",
+  "products_chip_category": "Catégorie : {category}",
+  "products_chip_stock": "Stock : {stock}",
+  "products_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} produit",
+        "countPlural=other": "{shown} produits"
+      }
+    }
+  ],
+  "products_recount_stalled": "Impossible de recompter les stocks faibles et les ruptures. Nouvel essai…",
+  "products_recount": "Recalcul des stocks faibles et des ruptures…",
+  "products_low_count": "{shown} en stock faible",
+  "products_out_count": "{shown} en rupture",
+  "products_already_in": "Tous les produits sélectionnés sont déjà dans la boutique.",
+  "products_already_out": "Aucun des produits sélectionnés n’est dans la boutique.",
+  "products_added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} produit ajouté à la boutique.",
+        "countPlural=other": "{shown} produits ajoutés à la boutique."
+      }
+    }
+  ],
+  "products_removed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} produit retiré de la boutique.",
+        "countPlural=other": "{shown} produits retirés de la boutique."
+      }
+    }
+  ],
+  "products_added_unpriced": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} n’y a pas de prix : la boutique ne le vend pas encore.",
+        "countPlural=other": "{shown} n’y ont pas de prix : la boutique ne les vend pas encore."
+      }
+    }
+  ],
+  "products_bulk_refused": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Aucun produit n’a été modifié : {shown} est à corriger d’abord.",
+        "countPlural=other": "Aucun produit n’a été modifié : {shown} sont à corriger d’abord."
+      }
+    }
+  ],
+  "products_bulk_problem": "{name} : {problem}",
+  "products_unknown": "Produit inconnu",
+  "products_updated_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} produit modifié.",
+        "countPlural=other": "{shown} produits modifiés."
+      }
+    }
+  ],
+  "products_bulk": "Actions groupées",
+  "products_selected": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} sélectionné",
+        "countPlural=other": "{shown} sélectionnés"
+      }
+    }
+  ],
+  "products_loaded_only": "lignes chargées seulement",
+  "products_set_status": "Changer le statut",
+  "products_set_vat": "Changer la TVA",
+  "products_change_status": "Statut → {status}",
+  "products_change_vat": "TVA → {rate}",
+  "products_ask_rates": "Demander les bons taux à l’IA",
+  "products_perishable": "Périssable",
+  "products_change_perishable": "Périssable : les clients ne peuvent pas se rétracter",
+  "products_mark_perishable": "Marquer comme périssable",
+  "products_change_not_perishable": "Non périssable : les clients peuvent se rétracter",
+  "products_mark_not_perishable": "Marquer comme non périssable",
+  "products_store": "Boutique",
+  "products_add_to": "Ajouter à {store}",
+  "products_remove_from": "Retirer de {store}",
+  "products_clear_selection": "Effacer la sélection",
+  "products_update_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Modifier {shown} produit ?",
+        "countPlural=other": "Modifier {shown} produits ?"
+      }
+    }
+  ],
+  "products_update_hint": "{change}. S’applique en une fois à tous les produits sélectionnés.",
+  "products_update": "Modifier les produits",
+  "products_discard_title": "Abandonner les modifications ?",
+  "products_discard_hint": "Vos modifications de ce produit seront perdues.",
+  "products_discard": "Abandonner",
+  "products_load_failed": "Impossible de charger ce produit",
+  "products_loading": "Chargement du produit",
+  "products_default_variant": "Par défaut",
+  "products_fix_fields": "Corrigez les champs signalés.",
+  "products_stock_location": "Lieu de stock",
+  "products_stock_location_hint": "Les quantités sont les totaux de vos lieux : ce que vous ajoutez ou retirez s’applique à celui-ci.",
+  "products_in_stock_of": "{name} : en stock",
+  "products_low_stock_of": "{name} : seuil d’alerte",
+  "products_stock_of": "Stock de {name}",
+  "products_variant": "Variante",
+  "products_variants": "Variantes",
+  "products_stale": "Quelqu’un d’autre a enregistré ce produit pendant que vous le modifiiez : l’enregistrement sera refusé. Fermez-le puis rouvrez-le pour charger sa version.",
+  "products_open": "Ouvrir le produit",
+  "products_save_changes": "Enregistrer",
+  "products_quick_pack": "Un coffret : changez son contenu, ses prix et ses textes dans l’éditeur de coffret.",
+  "products_available_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} disponible",
+        "countPlural=other": "{shown} disponibles"
+      }
+    }
+  ],
+  "products_open_pack": "Ouvrir l’éditeur de coffret",
+  "products_price_in": "Prix de {name} dans {store}",
+  "products_drag_picked": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Image {position} saisie.",
+        "what=category": "Catégorie {position} saisie."
+      }
+    }
+  ],
+  "products_drag_moved": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Image déplacée en position {position}.",
+        "what=category": "Catégorie déplacée en position {position}."
+      }
+    }
+  ],
+  "products_drag_cancelled": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Déplacement annulé : l’image revient en position {position}.",
+        "what=category": "Déplacement annulé : la catégorie revient en position {position}."
+      }
+    }
+  ],
+  "products_drag_dropped": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Image déposée en position {position}.",
+        "what=category": "Catégorie déposée en position {position}."
+      }
+    }
+  ],
+  "products_drag_dropped_cover": "Image déposée en position 1, la couverture.",
+  "products_rate_2000": "Alcool, confiseries, la plupart des biens",
+  "products_rate_1000": "Plats à consommer tout de suite",
+  "products_rate_550": "Aliments qui se conservent, boissons fermées",
+  "products_rate_210": "Aliments vendus en Corse",
+  "products_rate_2000_hint": "Alcool, confiseries, chocolat au lait et la plupart des biens.",
+  "products_rate_1000_hint": "Plats à consommer tout de suite, et boissons sans alcool servies au verre.",
+  "products_rate_550_hint": "Aliments qui se conservent, et boissons sans alcool en bouteille ou en canette.",
+  "products_rate_210_hint": "Taux réduit de la Corse sur les aliments.",
+  "products_by_content": "Selon le contenu · Menu avec vin",
+  "products_by_content_hint": "Le prix se répartit entre les articles selon leur prix seul, chacun à son taux. Pour un menu avec vin, ou un lot de produits que vous vendez aussi séparément.",
+  "products_vat_rate": "Taux de TVA",
+  "products_ask_ai": "Demander à l’IA",
+  "products_ask_ai_hint": "L’assistant propose un taux d’après le nom et la description",
+  "products_ask_ai_unnamed": "Donnez-lui d’abord un nom",
+  "products_vat_category": "La catégorie {category} propose {rate} : ce produit a son propre taux.",
+  "products_vat_use": "Utiliser {rate}",
+  "products_vat_below": "Ce coffret contient un article à {rate}. Un taux unique pour tout le coffret doit être le plus élevé de ses articles, sauf si cet article n’est qu’un accessoire. Sinon, choisissez « Selon le contenu ».",
+  "products_vat_unpriced": "Non vendus seuls partout où ce coffret l’est : {items}. Sans prix de comparaison, un article prend une part moyenne du coffret. Donnez-lui un prix seul, ou vérifiez cette part avec votre comptable.",
+  "products_vat_collections": "Un produit de {items} sans prix seul prend aussi une part moyenne.",
+  "products_vat_stocks": "Ne compte pas dans la répartition, sauf si son choix coûte plus cher : {items}.",
+  "products_vat_exempt": "Votre entreprise ne facture pas de TVA, comme indiqué dans {#link}Paramètres › Juridique{/link} : ce taux n’est pas appliqué.",
+  "products_ask_rate_product": "Quel taux de TVA convient au produit « {name} » ?",
+  "products_ask_rate_pack": "Quel taux de TVA convient au coffret « {name} » ?",
+  "products_ask_rate_description": "Description : {text}",
+  "products_ask_rate_category": "Catégorie : {category}",
+  "products_ask_rate_end": "Mets-le dans le formulaire et dis-moi pourquoi, ou demande-moi si cela ne suffit pas pour le savoir.",
+  "products_ask_rate_holds": "Il contient : {items}",
+  "products_ask_rate_holds_mixed": "Il contient : {items}, donc des articles à des taux différents",
+  "products_ask_rates_start": "Quel taux de TVA convient à chacun de ces produits ?",
+  "products_ask_rates_product": "- {name}, actuellement {rate} (id {id}, version {version}) : {text}",
+  "products_ask_rates_pack": "- {name} (coffret), actuellement {rate} (id {id}, version {version}) : {text}",
+  "products_ask_rates_by_content": "selon le contenu",
+  "products_ask_rates_end": "Donne le bon taux et la raison pour chacun, puis change seulement ceux qui diffèrent, en une fois. Laisse de côté et nomme ceux pour lesquels tu ne sais pas.",
+  "products_details": "Détails",
+  "products_details_hint": "Ce que les clients lisent dans la boutique.",
+  "products_name_hint": "En minuscules. L’adresse web du produit suit le nom.",
+  "products_name_hint_pack": "En minuscules. L’adresse web du coffret suit le nom.",
+  "products_language_optional": "Facultatif tant que cette langue n’est pas en ligne.",
+  "products_status_draft_hint": "Masqué de la boutique.",
+  "products_status_published_hint": "Visible dans la boutique.",
+  "products_status_archived_hint": "Masqué, gardé pour les commandes passées.",
+  "products_layout_none": "stock non suivi",
+  "products_layout_variant": "un stock par variante",
+  "products_layout_shared": "stock partagé",
+  "products_layout_attribute": "un stock par valeur",
+  "products_layout_custom": "stock personnalisé",
+  "products_required": "Obligatoire",
+  "products_characters": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} caractère",
+        "countPlural=other": "{shown} caractères"
+      }
+    }
+  ],
+  "products_characters_left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "encore {shown} caractère pour arriver à {min}",
+        "countPlural=other": "encore {shown} caractères pour arriver à {min}"
+      }
+    }
+  ],
+  "products_category_hint": "Elle fixe les attributs que ses variantes peuvent prendre.",
+  "products_category_changed_hint": "Ses variantes prennent les valeurs de cette catégorie : choisissez-les plus bas.",
+  "products_pack_only": "En coffret seulement",
+  "products_pack_only_hint": "Vendu seulement dans des coffrets : aucune boutique ne lui donne de prix seul",
+  "products_price_range": "Prix",
+  "products_total_stock": "Stock total · Tous les lieux",
+  "products_availability": "Disponibilité · Tous les lieux",
+  "products_sold_out_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variante en rupture",
+        "countPlural=other": "{shown} variantes en rupture"
+      }
+    }
+  ],
+  "products_new_variant": "nouvelle variante {number}",
+  "products_new_variant_title": "Nouvelle variante {number}",
+  "products_check_prices": "Prix",
+  "products_check_prices_packs": "Les variantes sans prix se vendent en coffret",
+  "products_check_prices_ok": "Chaque variante en a un dans au moins une boutique",
+  "products_check_prices_missing": "{names} n’ont de prix dans aucune boutique et ne sont dans aucun coffret publié : personne ne peut les acheter.",
+  "products_check_cover": "Image de couverture",
+  "products_check_cover_hint": "Affichée dans les listes et la recherche",
+  "products_check_first_save": "Vérifié au premier enregistrement",
+  "products_readiness": "Prêt à vendre",
+  "products_readiness_done": "Points vérifiés : {done} sur {total}",
+  "products_done": "Fait",
+  "products_todo": "À faire",
+  "products_unnamed_pack": "coffret sans nom",
+  "products_in_packs": "Dans des coffrets",
+  "products_in_packs_hint": "Vendre un de ces coffrets puise dans le stock de ce produit.",
+  "products_every_variant": "Toutes les variantes",
+  "products_singles_only": "Cet éditeur enregistre des produits seuls, pas des coffrets.",
+  "products_saved": "Produit enregistré.",
+  "products_created": "Produit créé.",
+  "products_images_hint": "{max} au maximum. {hint}",
+  "products_images_order": "Glissez pour réordonner : la première est la couverture, affichée dans les listes et la recherche.",
+  "products_this": "Ce produit",
+  "products_create": "Créer le produit",
+  "products_creating": "Nouveau produit",
+  "products_category_first": "Choisissez d’abord une catégorie : elle fixe les attributs de vos variantes.",
+  "products_withdrawal": "Rétractation",
+  "products_perishable_hint": "Pour ce qui s’abîme vite, comme un plat cuisiné. Les clients ne peuvent pas se rétracter : le panier et l’e-mail de confirmation le disent.",
+  "products_delete": "Supprimer le produit",
+  "products_delete_hint": "Ses variantes et ses images partent avec lui. Cette action est définitive.",
+  "products_replace_title": "Remplacer le stock ?",
+  "products_replace_hint": "L’enregistrement supprime {stocks} ; les variantes puisent alors dans les nouveaux stocks. Il est refusé tant qu’un stock supprimé est réservé par des commandes non expédiées ; les commandes expédiées gardent ce qu’elles ont pris.",
+  "products_replace": "Remplacer le stock",
+  "products_images_heavy": "Les nouvelles images dépassent {max} Mo à elles toutes : enregistrez-en d’abord une partie, puis ajoutez les autres.",
+  "products_images_publish": "Ajoutez une image pour publier, ou gardez-le en brouillon.",
+  "products_images_full": "Un produit a {max} images au maximum.",
+  "products_image_refused": "{file} : utilisez une image JPEG, PNG ou WebP de 7 Mo maximum.",
+  "products_images_add": "Ajouter des images",
+  "products_image_number": "Image {number}",
+  "products_image_cover": "Image 1, couverture",
+  "products_cover": "Couverture",
+  "products_cover_set": "Mettre en couverture",
+  "products_replace_image": "Remplacer l’image",
+  "products_replace_short": "Remplacer",
+  "products_remove_image": "Retirer l’image",
+  "products_take_off": "Retirer de cette variante",
+  "products_images_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} image",
+        "countPlural=other": "{shown} images"
+      }
+    }
+  ],
+  "products_images_own_none": "affiche les images du produit",
+  "products_images_of_count": "Images de {name} : {images}",
+  "products_images_title": "Images : {images}",
+  "products_images_of": "Images de {name}",
+  "products_images_variant_order": "Glissez pour réordonner : la première est la couverture de cette variante.",
+  "products_images_variant_none": "Cette variante affiche les images du produit. Choisissez ou ajoutez les siennes pour les remplacer.",
+  "products_images_others": "Autres images du produit",
+  "products_image_show": "Afficher l’image {number} sur {name}",
+  "products_text_variant": "Chaque variante compte ses propres unités, comme les tailles d’une chemise.",
+  "products_text_shared": "Toutes les variantes puisent dans un même stock, comme les sachets d’une épice vendue au poids.",
+  "products_text_attribute": "Les variantes de même valeur puisent dans le même stock, comme les sachets d’une même origine.",
+  "products_text_custom": "Chaque variante puise dans les stocks que vous liez : plusieurs pour un kit, celui d’un autre produit pour un lot, aucun pour vendre sans compter.",
+  "products_text_none": "Aucun stock n’est compté : chaque variante est toujours disponible.",
+  "products_per_attribute": "Par {attribute}",
+  "products_per_attribute_any": "Par attribut",
+  "products_per_variant": "Par variante",
+  "products_shared": "Partagé",
+  "products_custom": "Personnalisé",
+  "products_stock_unnamed": "Stock sans nom",
+  "products_stock_search": "Rechercher un stock…",
+  "products_stock_no_match": "Aucun stock ne porte ce nom.",
+  "products_stock_this": "ce produit",
+  "products_stock_shared": "partagé",
+  "products_per_sale_of": "{name} : quantité par vente",
+  "products_per_sale_from": "{name} : quantité de {stock} par vente",
+  "products_stock_number_of": "{name}, stock {number}",
+  "products_stock_unlink": "Délier {stock} de {name}",
+  "products_unlink": "Délier",
+  "products_unlink_named": "Délier {name}",
+  "products_always_available": "Non suivi : toujours disponible",
+  "products_draw_from": "Puiser dans un stock",
+  "products_was": "Avant : {name}",
+  "products_deleted_on_save": "Supprimée à l’enregistrement",
+  "products_keep": "Garder",
+  "products_keep_named": "Garder {name}",
+  "products_delete_named": "Supprimer {name}",
+  "products_variant_unpriced": "{name} n’a pas de prix : donnez-lui-en un, ou mettez-la dans un coffret publié après l’enregistrement.",
+  "products_variant_pack_only": "{name} n’a pas de prix : les clients l’achètent seulement en coffret.",
+  "products_unsold": "{name} n’a de prix dans aucune boutique et n’est dans aucun coffret publié : personne ne peut l’acheter. Mettez-la dans un coffret publié, ou donnez-lui un prix.",
+  "products_unsold_draft": "{name} n’a de prix dans aucune boutique et n’est dans aucun coffret publié : personne ne peut l’acheter. Publiez le coffret en brouillon {pack}, ou donnez-lui un prix.",
+  "products_unsold_drafts": "{name} n’a de prix dans aucune boutique et n’est dans aucun coffret publié : personne ne peut l’acheter. Publiez un des coffrets en brouillon {packs}, ou donnez-lui un prix.",
+  "products_vary_by": "Varient par",
+  "products_vary_relabels": "L’enregistrement renomme les variantes existantes. Les commandes payées gardent le nom sous lequel elles ont été vendues ; une variante dans un paiement en attente garde ses valeurs jusqu’à ce que la commande soit payée ou annulée.",
+  "products_vary_hint": "Chaque variante prend une valeur de chaque attribut choisi ici : les clients les choisissent tous de la même façon.",
+  "products_vary_no_attributes": "{category} n’a pas d’attribut : ses produits ont une seule variante.",
+  "products_vary_complete": "Chaque combinaison de {attributes} a sa variante.",
+  "products_vary_pick": "Choisissez ce qui distingue les variantes pour en ajouter.",
+  "products_vary_missing": "Choisissez ce qui distingue les variantes, ou n’en gardez qu’une : sans attribut, rien ne les distingue.",
+  "products_vary_values": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Choisissez {attributes} pour {shown} variante : toutes les variantes varient par les mêmes attributs.",
+        "countPlural=other": "Choisissez {attributes} pour {shown} variantes : toutes les variantes varient par les mêmes attributs."
+      }
+    }
+  ],
+  "products_vary_duplicates": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variante a les mêmes valeurs qu’une autre : changez une valeur ou supprimez-en une.",
+        "countPlural=other": "{shown} variantes ont les mêmes valeurs qu’une autre : changez une valeur ou supprimez-en."
+      }
+    }
+  ],
+  "products_tracking": "Suivi du stock",
+  "products_counted_by": "Compté en",
+  "products_stocks_searching": "Recherche…",
+  "products_stocks_none_loaded": "Aucun parmi les stocks déjà chargés.",
+  "products_stocks_no_other_match": "Aucun autre stock ne porte ce nom.",
+  "products_stocks_no_other": "Pas encore d’autre stock : créez-en des partagés dans Stocks.",
+  "products_stock_link": "Lier un stock existant",
+  "products_stock_link_placeholder": "Lier un stock existant…",
+  "products_stocks_more": "Charger plus de stocks",
+  "products_stock_name_placeholder": "Lot, sachet…",
+  "products_stock_of_product": "Stock de {product}",
+  "products_stock_shared_title": "Stock partagé",
+  "products_stock_managed_product": "{quantity} en stock, géré sur son produit",
+  "products_stock_managed_stocks": "{quantity} en stock, géré dans Stocks",
+  "products_stock_keep_named": "Garder {name} sur ce produit",
+  "products_stock_keep": "Garder sur ce produit",
+  "products_actions_of": "Actions sur {name}",
+  "products_stock_release": "Passer en stock partagé",
+  "products_stock_released": "Devient un stock partagé à l’enregistrement : sa quantité se gère ensuite dans Stocks.",
+  "products_stock_number": "Stock {number}",
+  "products_low_at": "Seuil d’alerte",
+  "products_stocks_none": "Pas encore de stock : ajoutez-en un, ou liez-en un existant.",
+  "products_stocks_per_value": "Choisissez plus bas la valeur de chaque variante : chaque valeur a son stock.",
+  "products_stock_add": "Ajouter un stock",
+  "products_per_sale": "Par vente",
+  "products_draws_from": "Puise dans",
+  "products_replaces": "L’enregistrement supprime {stocks} ; les variantes puisent alors dans les stocks ci-dessous. Il est refusé tant que des commandes en attente réservent un stock supprimé.",
+  "products_variants_incomplete": "Remplissez les champs signalés pour enregistrer : chaque variante a un prix dans au moins une boutique, chaque stock un nom et une quantité, et chaque quantité par vente vaut au moins 1, en unités de base entières (pièces, mg, ml, mm, mm²), sans valeur négative.",
+  "products_variant_add": "Ajouter une variante",
+  "products_variants_category_changed": "Chaque variante demande une combinaison différente de valeurs de {category}.",
+  "products_dimension_count": "Pièces",
+  "products_dimension_mass": "Poids",
+  "products_dimension_volume": "Volume",
+  "products_dimension_length": "Longueur",
+  "products_dimension_area": "Surface",
+  "products_unit_of": "Unité : {name}",
+  "products_state_in": "En stock",
+  "products_state_low": "Stock faible",
+  "products_state_out": "En rupture",
+  "products_deleted": "Produit supprimé.",
+  "products_stock_unused_deleted": "Aucune variante n’y puise : il sera supprimé à l’enregistrement.",
+  "products_stock_unused_unlinked": "Aucune variante n’y puise : il sera délié à l’enregistrement.",
+  "products_variants_stock": "Variantes et stock",
+  "products_quick_saved": "{name} : modifications enregistrées.",
+  "products_stock_name_of": "Nom de {name}"
+}

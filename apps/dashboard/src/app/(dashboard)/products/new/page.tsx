@@ -6,6 +6,7 @@ import { Page } from "../../../../components/page";
 import { PlanLimit } from "../../../../components/plan-limit";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { PackEditor } from "../components/pack-editor";
 import { ProductEditor } from "../components/product-editor";
 
@@ -48,12 +49,14 @@ export const route = defineRoute("/(dashboard)/products/new/")
     return defer({ options, pack });
   })
   .head(({ pack }) => ({
-    meta: [{ title: `New ${pack ? "Pack" : "Product"} — Rechop` }],
+    meta: [
+      { title: `${pack ? m.products_new_pack() : m.products_new()} — Rechop` },
+    ],
   }))
   .page(({ options, pack }) => (
     <Page
-      parents={[{ label: "Products", to: "/products" }]}
-      title={pack ? "New Pack" : "New Product"}
+      parents={[{ label: m.common_nav_products(), to: "/products" }]}
+      title={pack ? m.products_new_pack() : m.products_new()}
     >
       <Await fallback={<EditorSkeleton />} key={String(pack)} resolve={options}>
         {({ categories, collections, subscription, vatExempt }) => (

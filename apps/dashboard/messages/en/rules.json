@@ -1,0 +1,11 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "rules_name": "Use 2 to 100 lowercase letters, digits, hyphens, dots and straight apostrophes ('), with single spaces between words. Each word starts with a letter or a digit.",
+  "rules_product_name": "Use 2 to 100 lowercase letters, digits, hyphens, dots and straight apostrophes ('), with single spaces between words. Each word starts with a letter or a digit. A product cannot be named new.",
+  "rules_description": "Write a description, up to {max} characters.",
+  "rules_sku": "Use 3 characters or more.",
+  "rules_collection_handle": "Use lowercase letters, digits and inner hyphens, up to 64 characters.",
+  "rules_collection_name": "Enter a name, up to 120 characters.",
+  "rules_stock_name": "Enter a name, up to 100 characters.",
+  "rules_attribute_names": "Attribute names must be unique within a category, in each language"
+}

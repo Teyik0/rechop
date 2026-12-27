@@ -21,6 +21,7 @@ import { Value } from "typebox/value";
 import { unitsOf } from "../../../../lib/format";
 import type { Prices } from "../../../../lib/prices";
 import { changedPrices, priceEntries } from "../../../../lib/prices";
+import { m } from "../../../../paraglide/messages";
 import type { ImageDraft } from "./product-images";
 import {
   draftsOf,
@@ -31,12 +32,12 @@ import {
 import type { Product } from "./product-view";
 
 export const STOCK_STATE = {
-  in: ["text-muted-foreground", "In stock"],
-  low: ["text-warning", "Low stock"],
-  out: ["text-destructive", "Out of stock"],
+  in: ["text-muted-foreground", m.products_state_in],
+  low: ["text-warning", m.products_state_low],
+  out: ["text-destructive", m.products_state_out],
 } as const satisfies Record<
   InventoryModel.stockState,
-  readonly [string, string]
+  readonly [string, () => string]
 >;
 
 type Attribute = Product["category"]["attributes"][number];
@@ -45,6 +46,14 @@ type Update = NonNullable<ProductModel.variantOperations["update"]>[number];
 export const DIMENSIONS = InventoryModel.stockDimension.anyOf.map(
   (d) => d.const,
 );
+
+export const DIMENSION = {
+  COUNT: m.products_dimension_count,
+  MASS: m.products_dimension_mass,
+  VOLUME: m.products_dimension_volume,
+  LENGTH: m.products_dimension_length,
+  AREA: m.products_dimension_area,
+} satisfies Record<InventoryModel.stockDimension, () => string>;
 
 export const LAYOUTS = ["VARIANT", "SHARED", "ATTRIBUTE", "CUSTOM"] as const;
 export type Layout = (typeof LAYOUTS)[number];
@@ -756,7 +765,7 @@ export function StockInput({
           <DropdownMenuTrigger
             render={
               <Button
-                aria-label={`${label} unit`}
+                aria-label={m.products_unit_of({ name: label })}
                 className="text-muted-foreground min-w-12 shrink-0 justify-center gap-0.5 rounded-l-none border-l-0 px-1.5 text-sm font-normal"
                 type="button"
                 variant="outline"

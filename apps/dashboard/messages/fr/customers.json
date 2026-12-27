@@ -19,8 +19,8 @@
   "customers_spent_in": "Dépensé en {currency}",
   "customers_search": "Rechercher un client",
   "customers_search_placeholder": "Nom ou e-mail…",
-  "customers_chip_orders": "Commandes : {orders}",
-  "customers_chip_since": "Client depuis : {period}",
+  "customers_chip_orders": "Commandes : {orders}",
+  "customers_chip_since": "Client depuis : {period}",
   "customers_count": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

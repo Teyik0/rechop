@@ -32,10 +32,10 @@ import type { PhotoOf } from "../../../../lib/chat-photos";
 import { withAttached } from "../../../../lib/chat-photos";
 import {
   formatAgo,
-  formatCount,
   formatList,
   formatPrice,
-  label,
+  languageName,
+  plural,
 } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
@@ -47,6 +47,7 @@ import {
 import type { PriceList } from "../../../../lib/prices";
 import { usePriceLists } from "../../../../lib/prices";
 import { useLatest } from "../../../../lib/use-latest";
+import { m } from "../../../../paraglide/messages";
 import { DetailsCard } from "./details-card";
 import type { PackForm } from "./pack-chat-form";
 import { filledFrom, packFormTool, packRecap } from "./pack-chat-form";
@@ -87,13 +88,15 @@ import {
   ImagesCard,
   imagesProblem,
 } from "./product-images";
+import { productText } from "./product-view";
+import { STATUS } from "./products-query";
 import { STATUS_BADGE } from "./products-table";
 import { VatCard } from "./vat-card";
 import { askRate, heldText, packRateTool } from "./vat-rates";
 
 const VARIANT_FIELD = /^variants\[(?<index>\d+)\]\./u;
 const textsSchema = standardSchema(
-  t.Object({ translations: localized(ProductModel.productTranslation) }),
+  t.Object({ translations: localized(productText) }),
 )["~standard"];
 
 type Translations = Texts<ProductModel.productTranslation>;
@@ -116,7 +119,11 @@ function PackHeader({ pack }: { pack: PackDetails }) {
       fromPrice[list.id] === undefined ? [] : [fromPrice[list.id] as number],
     );
     return prices.length
-      ? [`From ${formatPrice(Math.min(...prices), list.currency)}`]
+      ? [
+          m.packs_from({
+            price: formatPrice(Math.min(...prices), list.currency),
+          }),
+        ]
       : [];
   });
   const counts = pack.variants.map(({ available, choice }) =>
@@ -125,13 +132,12 @@ function PackHeader({ pack }: { pack: PackDetails }) {
   const assemblable = counts.includes(null)
     ? null
     : Math.max(...(counts as number[]));
+  const now = pack.variants.length > 1 ? m.packs_now_up_to : m.packs_now;
   const facts = [
     ...new Set(from),
-    `${pack.variants.length} variant${pack.variants.length === 1 ? "" : "s"}`,
-    assemblable === null
-      ? null
-      : `${pack.variants.length > 1 ? "Up to " : ""}${formatCount(assemblable)} available now`,
-    `Updated ${formatAgo(pack.updatedAt)}`,
+    m.products_variants_count(plural(pack.variants.length)),
+    assemblable === null ? null : now(plural(assemblable)),
+    m.packs_updated({ ago: formatAgo(pack.updatedAt) }),
   ].filter(Boolean);
   return (
     <div className="flex items-center gap-4 @3xl/main:col-span-2">
@@ -144,17 +150,17 @@ function PackHeader({ pack }: { pack: PackDetails }) {
           width={64}
         />
       ) : null}
-      <div className="grid min-w-0 gap-1">
+      <div className="grid min-w-0 grid-cols-1 gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="truncate text-2xl font-semibold tracking-tight first-letter:uppercase">
+          <h1 className="max-w-full truncate text-2xl font-semibold tracking-tight first-letter:uppercase">
             {pack.name}
           </h1>
           <Badge>
             <PackageIcon data-icon="inline-start" />
-            Pack
+            {m.products_pack()}
           </Badge>
           <Badge className={STATUS_BADGE[pack.status]}>
-            {label(pack.status)}
+            {STATUS[pack.status]()}
           </Badge>
         </div>
         <p className="text-muted-foreground flex flex-wrap gap-x-4 text-sm">
@@ -172,11 +178,11 @@ function PackHeader({ pack }: { pack: PackDetails }) {
 
 const stockDetail = (pack?: PackDetails) => {
   if (!pack) {
-    return "Checked on first save";
+    return m.products_check_first_save();
   }
   return pack.stockState === "out"
-    ? "Can’t be assembled now"
-    : "Can be assembled";
+    ? m.packs_stock_cannot()
+    : m.packs_stock_can();
 };
 
 function Readiness({
@@ -205,38 +211,42 @@ function Readiness({
   const checks = [
     ...textChecks({ name, description }),
     {
-      label: "Cover image",
+      label: m.products_check_cover(),
       ok: values.images.length > 0,
-      detail: "Shown in listings and at the top of the pack page",
+      detail: m.packs_check_cover_hint(),
     },
     {
-      label: "Items",
+      label: m.packs_check_items(),
       ok: options.length > 0 && unpublished.length === 0,
       detail: unpublished.length
-        ? `Publish ${formatList(unpublished.map((option) => option.name))} before the pack`
-        : "Every item is published",
+        ? m.packs_check_items_publish({
+            names: formatList(unpublished.map((option) => option.name)),
+          })
+        : m.packs_check_items_ok(),
     },
     {
-      label: "Price",
+      label: m.products_price(),
       ok: values.variants.every((variant) =>
         Object.entries(variant.prices).every(([storeId, price]) => {
           const value = apartValue(variant, storeId);
           return value === null || price < value;
         }),
       ),
-      detail: "Below what the items cost bought apart",
+      detail: m.packs_check_price_hint(),
     },
     {
-      label: "Stock",
+      label: m.common_stock(),
       ok: pack ? pack.stockState !== "out" : false,
       detail: stockDetail(pack),
     },
     {
-      label: "Variant names",
+      label: m.packs_check_names(),
       ok: missing.length === 0,
       detail: missing.length
-        ? `Missing in ${missing.map((code) => code.toUpperCase()).join(", ")}`
-        : "Named in every live language",
+        ? m.packs_check_names_missing({
+            languages: formatList(missing.map(languageName)),
+          })
+        : m.packs_check_names_ok(),
     },
   ];
   return <ReadinessCard checks={checks} />;
@@ -413,7 +423,7 @@ export function PackEditor({
         return;
       }
       if (data.kind !== "BUNDLE") {
-        toast.error("This editor saves packs, not single products.");
+        toast.error(m.packs_packs_only());
         return;
       }
       const view = packView(data, locale);
@@ -421,7 +431,7 @@ export function PackEditor({
       setSaved(view);
       formApi.reset(fieldsOf(view));
       setSelectedKey(view.variants[Math.max(index, 0)]?.id);
-      toast.success(saved ? "Pack saved." : "Pack created.");
+      toast.success(saved ? m.packs_saved() : m.packs_created());
       if (view.slug !== saved?.slug) {
         await navigate({
           to: "/products/:slug",
@@ -496,7 +506,7 @@ export function PackEditor({
               query: { ids },
             });
             if (error) {
-              throw new Error(problemMessage(error.value));
+              throw new Error(error.value.detail ?? error.value.title);
             }
             return data;
           },
@@ -556,7 +566,7 @@ export function PackEditor({
         <PackHeader pack={saved} />
       ) : (
         <h1 className="text-2xl font-semibold tracking-tight @3xl/main:col-span-2">
-          New Pack
+          {m.products_new_pack()}
         </h1>
       )}
 
@@ -584,7 +594,9 @@ export function PackEditor({
                   if (code !== locale) {
                     return form.getFieldValue("translations")[locale]?.[key];
                   }
-                  return key === "name" ? "e.g. discovery box" : undefined;
+                  return key === "name"
+                    ? m.packs_name_placeholder()
+                    : undefined;
                 }}
                 shown={shown}
               />
@@ -592,7 +604,7 @@ export function PackEditor({
               <form.Field name="images">
                 {(field) => (
                   <ImagesCard
-                    description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
+                    description={m.packs_images_hint()}
                     disabled={busy}
                     error={messagesOf({ images: field.state.meta }).images}
                     filled={aiFilled.has("images")}
@@ -605,13 +617,10 @@ export function PackEditor({
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
-                    Pack Variants
+                    {m.packs_variants()}
                     <AiFilled when={aiFilled.has("variants")} />
                   </CardTitle>
-                  <CardDescription>
-                    Each variant is a set of items, fixed or for the customer to
-                    choose. Its stock follows its contents.
-                  </CardDescription>
+                  <CardDescription>{m.packs_variants_hint()}</CardDescription>
                   <CardAction>{languageSwitch}</CardAction>
                 </CardHeader>
                 <CardContent>
@@ -650,7 +659,7 @@ export function PackEditor({
                 {(field) => (
                   <StatusCard
                     filled={aiFilled.has("status")}
-                    hint="A pack goes live only once every item in it is published."
+                    hint={m.packs_status_hint()}
                     onChange={field.handleChange}
                     value={field.state.value}
                   />
@@ -659,11 +668,8 @@ export function PackEditor({
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Pack</CardTitle>
-                  <CardDescription>
-                    Packs have no category: shoppers find them through
-                    collections. Each item keeps its own page and stock.
-                  </CardDescription>
+                  <CardTitle>{m.products_pack()}</CardTitle>
+                  <CardDescription>{m.packs_hint()}</CardDescription>
                 </CardHeader>
               </Card>
 
@@ -739,11 +745,10 @@ export function PackEditor({
 
               {saved ? (
                 <DeleteProductCard
-                  description="Past orders keep their lines. Items and their stock stay untouched."
-                  noun="Pack"
                   onConflict={(problem) =>
                     setConflict(conflictOf(problem, linkOf, "deleted"))
                   }
+                  pack
                   product={saved}
                 />
               ) : null}
@@ -755,7 +760,7 @@ export function PackEditor({
       <PackConflictDialog
         conflict={conflict}
         onClose={() => setConflict(null)}
-        subject={saved?.name ?? "This pack"}
+        subject={saved?.name ?? m.packs_this()}
       />
 
       <form.Subscribe selector={(state) => state.isDefaultValue}>
@@ -763,7 +768,9 @@ export function PackEditor({
           saved && isDefault ? null : (
             <UnsavedBar
               creating={
-                saved ? undefined : { action: "Create Pack", title: "New pack" }
+                saved
+                  ? undefined
+                  : { action: m.packs_create(), title: m.packs_creating() }
               }
               onDiscard={isDefault ? undefined : () => form.reset()}
             />

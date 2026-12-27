@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { createContext, use } from "react";
 
 import { useQueryState } from "../../../../components/filters";
+import { m } from "../../../../paraglide/messages";
 
 export const productsQuery = t.Object(
   {
@@ -41,6 +42,12 @@ export const listQuery = ({
 });
 
 export const STATUSES = ProductModel.productStatus.anyOf.map((s) => s.const);
+
+export const STATUS = {
+  DRAFT: m.products_status_draft,
+  PUBLISHED: m.products_status_published,
+  ARCHIVED: m.products_status_archived,
+} satisfies Record<ProductModel.productStatus, () => string>;
 
 function useOptimisticQuery(query: ProductsQuery) {
   const navigate = useNavigate();

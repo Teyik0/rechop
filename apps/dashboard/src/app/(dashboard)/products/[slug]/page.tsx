@@ -7,6 +7,7 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { packView } from "../components/pack-draft";
 import { PackEditor } from "../components/pack-editor";
 import { ProductEditor } from "../components/product-editor";
@@ -108,7 +109,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
   }))
   .page(({ options, product }) => (
     <Page
-      parents={[{ label: "Products", to: "/products" }]}
+      parents={[{ label: m.common_nav_products(), to: "/products" }]}
       title={product.name}
     >
       <Await fallback={<EditorSkeleton />} key={product.id} resolve={options}>

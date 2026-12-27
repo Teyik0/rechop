@@ -16,6 +16,8 @@
         "src/app/(dashboard)/account/**/*.tsx",
         "src/app/(dashboard)/customers/**/*.tsx",
         "src/app/(dashboard)/orders/**/*.tsx",
+        "src/app/(dashboard)/products/**/*.tsx",
+        "src/app/(dashboard)/stocks/**/*.tsx",
       ],
       "plugins": ["../../lint/translated-ui.grit"],
       "linter": {
@@ -38,6 +40,9 @@
                   "×",
                   "−",
                   "└",
+                  "→",
+                  "–",
+                  "/products/",
                 ],
               },
             },

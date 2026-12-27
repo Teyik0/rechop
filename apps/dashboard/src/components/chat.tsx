@@ -75,9 +75,9 @@ const ChatContext = createContext<{
   photos: { current: [] },
 });
 
-interface Starter {
-  label: string;
-  prompt: string;
+export interface Starter {
+  label: () => string;
+  prompt: () => string;
 }
 
 export const useAsk = () => use(ChatContext).ask;
@@ -374,12 +374,11 @@ function ChatStarters({
       {starters.map(({ label, prompt }) => (
         <Button
           className="h-auto justify-start py-2 text-left whitespace-normal"
-          key={label}
-          onClick={() => onStart(prompt)}
+          key={label()}
+          onClick={() => onStart(prompt())}
           variant="outline"
         >
-          <SparklesIcon className="text-primary" />
-          {label}
+          <SparklesIcon className="text-primary" /> {label()}{" "}
         </Button>
       ))}
       {SUGGESTIONS.map((suggestion) => suggestion()).map((question) => (
