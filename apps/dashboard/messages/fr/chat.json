@@ -159,6 +159,7 @@
   "chat_again": "Répondre de nouveau",
   "chat_edit": "Modifier le message",
   "chat_editing": "Vous modifiez votre dernier message : sa réponse sera remplacée.",
+  "chat_editing_waiting": "Vous modifiez un message pas encore envoyé : il garde sa place.",
   "chat_editing_after": "La conversation a continué : ce message partira à la suite, sans rien remplacer.",
   "chat_send_after": "Envoyer après cette réponse",
   "chat_waiting": "Envoyé après cette réponse",

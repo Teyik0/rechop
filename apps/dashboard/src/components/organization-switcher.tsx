@@ -50,9 +50,9 @@ export function OrganizationSwitcher({
   const holdMessages = useHoldMessages();
   const [pending, startTransition] = useTransition();
 
-  const select = (organizationId: string) =>
+  const select = (organizationId: string) => {
+    holdMessages();
     startTransition(async () => {
-      holdMessages();
       const { error } = await authClient.organization.setActive({
         organizationId,
       });
@@ -62,6 +62,7 @@ export function OrganizationSwitcher({
       }
       await refresh();
     });
+  };
 
   return (
     <SidebarMenu>

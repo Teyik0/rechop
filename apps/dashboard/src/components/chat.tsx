@@ -41,6 +41,7 @@ import { Value } from "typebox/value";
 
 import {
   answerEndingAt,
+  draftOf,
   EMPTY_DRAFT,
   isCrowded,
   isEmpty,
@@ -457,6 +458,13 @@ const stateOf = (
 const isAnswering = (last?: UIMessage) =>
   last?.role !== "user" && last?.parts.at(-1)?.type === "text";
 
+const editingLabel = (waiting?: string, replaces?: string) => {
+  if (waiting) {
+    return m.chat_editing_waiting();
+  }
+  return replaces ? m.chat_editing() : m.chat_editing_after();
+};
+
 const hintsOf = ({
   crowded,
   problem,
@@ -470,7 +478,13 @@ const hintsOf = ({
     .filter(Boolean)
     .join(" ") || undefined;
 
-export function ChatPanel({ userId }: { userId: string }) {
+export function ChatPanel({
+  organizationId,
+  userId,
+}: {
+  organizationId: string;
+  userId: string;
+}) {
   const {
     open,
     setOpen,
@@ -523,18 +537,18 @@ export function ChatPanel({ userId }: { userId: string }) {
     busy: isLoading || isHydrating || resuming || Boolean(pending),
     failed: Boolean(error),
     messages,
+    organizationId,
     reload,
     sendMessage,
     setMessages,
   });
   const {
     attach,
-    cancel,
+    cancel: leaveEdit,
     draft,
     edit,
     edited,
     from,
-    load,
     problem,
     reading,
     remove,
@@ -570,6 +584,10 @@ export function ChatPanel({ userId }: { userId: string }) {
   const quiet =
     outbox.idle && outbox.waiting.length === 0 && !edited && !reading;
   const redo = quiet ? redoable(messages) : undefined;
+  const cancel = () => {
+    leaveEdit();
+    outbox.edit(undefined);
+  };
   const restart = () => {
     outbox.restart();
     cancel();
@@ -589,7 +607,11 @@ export function ChatPanel({ userId }: { userId: string }) {
     if (reading || isEmpty(draft)) {
       return;
     }
-    outbox.send(draft, replaces);
+    if (outbox.editing) {
+      outbox.rewrite(draft);
+    } else {
+      outbox.send(draft, replaces);
+    }
     reset();
   };
   const hints = hintsOf({
@@ -650,7 +672,7 @@ export function ChatPanel({ userId }: { userId: string }) {
                 onEdit={
                   redo === message.id
                     ? () => {
-                        edit(message);
+                        edit(message.id, draftOf(message));
                         composer.current?.focus();
                       }
                     : undefined
@@ -776,11 +798,11 @@ export function ChatPanel({ userId }: { userId: string }) {
       </div>
 
       <WaitingMessages
-        editable={isEmpty(draft) && !edited && !reading}
+        editable={!(edited || reading)}
         held={outbox.held}
         onEdit={(message) => {
-          outbox.remove(message.key);
-          load(message);
+          outbox.edit(message.key);
+          edit(message.key, message);
           composer.current?.focus();
         }}
         onRelease={outbox.release}
@@ -790,6 +812,7 @@ export function ChatPanel({ userId }: { userId: string }) {
       <Composer
         attach={attach}
         draft={draft}
+        editing={editingLabel(outbox.editing, replaces)}
         field={composer}
         from={from}
         loading={isLoading}
@@ -806,7 +829,6 @@ export function ChatPanel({ userId }: { userId: string }) {
         problem={hints}
         reading={reading}
         remove={remove}
-        replaces={Boolean(replaces)}
       />
     </section>
   );

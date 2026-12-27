@@ -6,6 +6,7 @@ import { hasAnswer, messageOf, redoable } from "./chat-draft";
 
 export interface Outgoing extends Draft {
   key: string;
+  organizationId: string;
   replaces?: string;
 }
 
@@ -16,16 +17,11 @@ interface Replaced {
 
 const keepWaiting = (event: BeforeUnloadEvent) => event.preventDefault();
 
-const outgoing = (draft: Draft, replaces?: string): Outgoing => ({
-  ...draft,
-  key: crypto.randomUUID(),
-  replaces,
-});
-
 export function useOutbox({
   busy,
   failed,
   messages,
+  organizationId,
   reload,
   sendMessage,
   setMessages,
@@ -33,33 +29,39 @@ export function useOutbox({
   busy: boolean;
   failed: boolean;
   messages: readonly UIMessage[];
+  organizationId: string;
   reload: () => Promise<unknown>;
   sendMessage: (message: ReturnType<typeof messageOf>) => Promise<unknown>;
   setMessages: (messages: UIMessage[]) => void;
 }) {
-  const [waiting, setWaiting] = useState<Outgoing[]>([]);
+  const [queued, setQueued] = useState<Outgoing[]>([]);
+  const [editing, setEditing] = useState<string>();
   const [paused, setPaused] = useState(false);
   const [delivering, setDelivering] = useState(false);
   const [replaced, setReplaced] = useState<Replaced | null>(null);
   const idle = !(busy || delivering);
+  const own = (message: Outgoing) => message.organizationId === organizationId;
+  const waiting = queued.filter(own);
+  const [first] = waiting;
+  const blocked = first !== undefined && first.key === editing;
 
   const restore = ({ message, messages: previous }: Replaced) => {
     setReplaced(null);
     setMessages([...previous]);
     if (message) {
-      setWaiting((current) => [message, ...current]);
+      setQueued((current) => [message, ...current]);
       setPaused(true);
     }
   };
 
-  const deliver = async ([next, ...rest]: Outgoing[]) => {
+  const deliver = async (next?: Outgoing) => {
     if (!next) {
       return;
     }
     const redone = next.replaces && redoable(messages) === next.replaces;
     setPaused(false);
     setDelivering(true);
-    setWaiting(rest);
+    setQueued((current) => current.filter(({ key }) => key !== next.key));
     try {
       if (redone) {
         setReplaced({ message: next, messages });
@@ -78,6 +80,14 @@ export function useOutbox({
     setDelivering(false);
   };
 
+  const submit = (updated: Outgoing[], now: boolean) => {
+    setPaused(false);
+    setQueued(updated);
+    if (now) {
+      deliver(updated.find(own));
+    }
+  };
+
   const again = async () => {
     setDelivering(true);
     setReplaced({ messages });
@@ -89,7 +99,7 @@ export function useOutbox({
     setDelivering(false);
   };
 
-  const leaving = idle && !(failed || paused || replaced) && waiting.length > 0;
+  const leaving = idle && !(failed || paused || replaced || blocked);
   useEffect(() => {
     if (idle && replaced) {
       if (hasAnswer(messages)) {
@@ -99,11 +109,11 @@ export function useOutbox({
       }
     }
     if (leaving) {
-      deliver(waiting);
+      deliver(first);
     }
   });
 
-  const holding = waiting.length > 0;
+  const holding = queued.length > 0;
   useEffect(() => {
     if (holding) {
       window.addEventListener("beforeunload", keepWaiting);
@@ -113,25 +123,37 @@ export function useOutbox({
 
   return {
     again,
-    held: idle && (failed || paused) && holding,
+    editing,
+    held: idle && (failed || paused) && waiting.length > 0,
     idle,
     waiting,
+    edit: setEditing,
     pause: () => setPaused(true),
-    release: () => deliver(waiting),
+    release: () => deliver(first),
     remove: (removed: string) =>
-      setWaiting((current) => current.filter(({ key }) => key !== removed)),
+      setQueued((current) => current.filter(({ key }) => key !== removed)),
     restart: () => {
       setPaused(true);
       setReplaced(null);
     },
-    send: (draft: Draft, replaces?: string) => {
-      const next = outgoing(draft, replaces);
-      if (idle) {
-        deliver([...waiting, next]);
-      } else {
-        setPaused(false);
-        setWaiting([...waiting, next]);
-      }
+    rewrite: (draft: Draft) => {
+      setEditing(undefined);
+      submit(
+        queued.map((message) =>
+          message.key === editing
+            ? { ...message, ...draft, organizationId }
+            : message,
+        ),
+        idle,
+      );
     },
+    send: (draft: Draft, replaces?: string) =>
+      submit(
+        [
+          ...queued,
+          { ...draft, key: crypto.randomUUID(), organizationId, replaces },
+        ],
+        idle && !blocked,
+      ),
   };
 }

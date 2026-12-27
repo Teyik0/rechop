@@ -36,7 +36,13 @@ export function WaitingMessages({
       <p className="text-muted-foreground flex items-center justify-between gap-2">
         {held ? m.chat_waiting_held() : m.chat_waiting()}
         {held ? (
-          <Button onClick={onRelease} size="xs" type="button" variant="outline">
+          <Button
+            disabled={!editable}
+            onClick={onRelease}
+            size="xs"
+            type="button"
+            variant="outline"
+          >
             {m.chat_send()}
           </Button>
         ) : null}
@@ -61,6 +67,7 @@ export function WaitingMessages({
               </Button>
               <Button
                 aria-label={m.chat_waiting_remove()}
+                disabled={!editable}
                 onClick={() => onRemove(message.key)}
                 size="icon-xs"
                 type="button"

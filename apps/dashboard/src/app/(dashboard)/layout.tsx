@@ -113,7 +113,10 @@ export const route = defineRoute("/(dashboard)")
                   >
                     {children}
                   </SidebarInset>
-                  <ChatPanel userId={user.id} />
+                  <ChatPanel
+                    organizationId={organization.id}
+                    userId={user.id}
+                  />
                   <Toaster />
                 </ChatProvider>
               </SidebarProvider>

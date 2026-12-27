@@ -4,13 +4,14 @@ import {
   MAX_MESSAGE_PHOTOS,
 } from "@rechop/server/modules/mcp/constants";
 import type { UIMessage } from "@tanstack/ai/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { m } from "../paraglide/messages";
 import { kindOf, readAll } from "./chat-attachments";
 import type { Draft } from "./chat-draft";
-import { draftOf, EMPTY_DRAFT, redoable } from "./chat-draft";
+import { EMPTY_DRAFT, redoable } from "./chat-draft";
 import { filesOf, textBytes } from "./chat-files";
+import type { Outgoing } from "./chat-outbox";
 import { photosOf } from "./chat-photos";
 
 const noRoom = (sent: number) =>
@@ -18,27 +19,39 @@ const noRoom = (sent: number) =>
     ? m.chat_photos_conversation_full({ max: MAX_CHAT_PHOTOS })
     : m.chat_photos_message_full({ max: MAX_MESSAGE_PHOTOS });
 
-export function useDraft(messages: readonly UIMessage[], waiting: Draft[]) {
+const countPhotos = (drafts: Pick<Draft, "photos">[]) =>
+  drafts.flatMap(({ photos }) => photos).length;
+
+export function useDraft(messages: readonly UIMessage[], waiting: Outgoing[]) {
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [edited, setEdited] = useState<{ id: string; previous: Draft } | null>(
     null,
   );
   const [problem, setProblem] = useState<string>();
   const [reading, setReading] = useState(false);
-  const editedAt = messages.findIndex(({ id }) => id === edited?.id);
-  const ahead = [
-    ...(editedAt === -1 ? messages : messages.slice(0, editedAt)).map(
-      (message) => ({ files: filesOf(message), photos: photosOf(message) }),
-    ),
+  const drafted = useRef(0);
+  const kept = [
+    ...messages.map((message) => ({
+      files: filesOf(message),
+      key: message.id,
+      photos: photosOf(message),
+    })),
     ...waiting,
   ];
-  const from = ahead.flatMap(({ photos }) => photos).length;
+  const editedAt = kept.findIndex(({ key }) => key === edited?.id);
+  const from = countPhotos(editedAt === -1 ? kept : kept.slice(0, editedAt));
+  const others = [
+    ...kept.filter(({ key }) => key !== edited?.id),
+    edited?.previous ?? EMPTY_DRAFT,
+  ];
+  const elsewhere = countPhotos(others);
   const room = Math.min(
     MAX_MESSAGE_PHOTOS,
-    Math.max(0, MAX_CHAT_PHOTOS - from),
+    Math.max(0, MAX_CHAT_PHOTOS - elsewhere),
   );
 
   const load = (loaded: Draft) => {
+    drafted.current += 1;
     setDraft(loaded);
     setProblem(undefined);
   };
@@ -58,16 +71,21 @@ export function useDraft(messages: readonly UIMessage[], waiting: Draft[]) {
     const images = picked.filter((file) => kindOf(file) === "photo").length;
     const photosLeft = room - draft.photos.length - images;
     if (images > 0 && photosLeft < 0) {
-      setProblem(noRoom(from));
+      setProblem(noRoom(elsewhere));
       return;
     }
     setProblem(undefined);
     setReading(true);
-    const held = [...ahead, draft].flatMap(({ files }) => files);
+    const reader = drafted.current;
+    const held = [...others, draft].flatMap(({ files }) => files);
     const read = await readAll(picked, {
       bytes: MAX_CHAT_FILES_BYTES - textBytes(held),
       photos: Math.max(0, photosLeft),
     });
+    setReading(false);
+    if (reader !== drafted.current) {
+      return;
+    }
     setDraft((current) => ({
       ...current,
       files: [...current.files, ...read.files],
@@ -77,7 +95,6 @@ export function useDraft(messages: readonly UIMessage[], waiting: Draft[]) {
       (refused) =>
         [read.problem, refused].filter(Boolean).join(" ") || undefined,
     );
-    setReading(false);
   };
 
   const cancel = () => {
@@ -93,14 +110,13 @@ export function useDraft(messages: readonly UIMessage[], waiting: Draft[]) {
     draft,
     edited,
     from,
-    load,
     problem,
     reading,
     replaces:
       edited && redoable(messages) === edited.id ? edited.id : undefined,
-    edit: (message: UIMessage) => {
-      setEdited({ id: message.id, previous: draft });
-      load(draftOf(message));
+    edit: (id: string, loaded: Draft) => {
+      setEdited({ id, previous: draft });
+      load(loaded);
     },
     remove: (removed: string) => {
       setProblem(undefined);
