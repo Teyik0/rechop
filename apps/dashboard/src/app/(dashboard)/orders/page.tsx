@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps } from "react";
 
-import type { QueryState } from "../../../components/filters";
+import type { Chip, QueryState } from "../../../components/filters";
 import {
   ActiveFilters,
   ColumnHeader,
@@ -64,7 +64,9 @@ import {
   formatAmounts,
   formatAverages,
   formatCount,
+  plural,
 } from "../../../lib/format";
+import { m } from "../../../paraglide/messages";
 import { OrderRow } from "./components/order-row";
 import { countOf, OrderBadges, ShippingState } from "./components/order-status";
 import { ParcelsList } from "./components/parcels-list";
@@ -75,18 +77,18 @@ import type { OrderPages } from "./components/use-order-pages";
 import { useOrderPages } from "./components/use-order-pages";
 import {
   ALL_LOCATIONS,
-  DATE_SORTS,
-  DUE_SORTS,
+  dateSorts,
+  dueSorts,
   LOCATION_COOKIE,
   NUMBER_SIGN,
   PERIOD_KEYS,
   PERIODS,
-  SORTS,
+  sorts,
   STATUS,
   STATUSES,
   TAB,
   TABS,
-  TOTAL_SORTS,
+  totalSorts,
 } from "./constants";
 import type { Tab } from "./constants";
 import type { OrdersQuery } from "./query";
@@ -159,9 +161,9 @@ export const route = defineRoute("/(dashboard)/orders/")
       return defer({ list });
     },
   )
-  .head(() => ({ meta: [{ title: "Orders — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_orders()} — Rechop` }] }))
   .page(({ list, query }) => (
-    <Page title="Orders">
+    <Page title={m.common_nav_orders()}>
       <Orders list={list} query={query} />
     </Page>
   ));
@@ -211,29 +213,36 @@ function statsOf(
   );
   return [
     {
-      label: "Revenue · 30 Days",
+      label: m.common_revenue_30(),
       value: formatAmounts(facets.revenue),
       ...(only && !others.length && changeOf(only.amount, before?.amount ?? 0)),
     },
     {
-      label: "Average Order · 30 Days",
+      label: m.orders_average_30(),
       value: formatAverages(facets.revenue),
-      hint: `${formatCount(facets.paidOrders)} paid`,
+      hint: m.orders_paid_count(plural(facets.paidOrders)),
     },
     {
-      label: "To Prepare",
+      label: m.orders_to_prepare(),
       value: formatCount(facets.toPrepare),
       ...(facets.lateToPrepare
-        ? { hint: `${formatCount(facets.lateToPrepare)} late`, tone: "warning" }
-        : { hint: oldest ? `oldest ${formatAgo(oldest)}` : undefined }),
+        ? {
+            hint: m.orders_late({ count: formatCount(facets.lateToPrepare) }),
+            tone: "warning",
+          }
+        : {
+            hint: oldest
+              ? m.orders_oldest({ ago: formatAgo(oldest) })
+              : undefined,
+          }),
     },
     {
-      label: "To Ship",
+      label: m.orders_to_ship(),
       value: formatCount(facets.toShip),
       hint: [
-        `${formatCount(facets.inTransit)} in transit`,
+        m.orders_in_transit({ count: formatCount(facets.inTransit) }),
         ...(facets.toPickUp
-          ? [`${formatCount(facets.toPickUp)} to pick up`]
+          ? [m.orders_ready_to_pick_up({ count: formatCount(facets.toPickUp) })]
           : []),
       ].join(" · "),
     },
@@ -335,8 +344,7 @@ function OrdersView({
       </div>
       {live ? null : (
         <p className="text-warning text-sm" role="alert">
-          Rechop does not answer: new orders neither show nor ring. Check the
-          connection, then reload the page if this stays.
+          {m.orders_offline()}
         </p>
       )}
       {shown.shipping ? null : <Stats items={statsOf(facets)} />}
@@ -375,18 +383,14 @@ function SoundButton({ soundOn }: { soundOn: boolean }) {
   return (
     <Button
       onClick={soundOn ? turnSoundOff : turnSoundOn}
-      title={
-        soundOn
-          ? "Each new order to prepare rings"
-          : "Ring at each new order to prepare"
-      }
+      title={soundOn ? m.orders_sound_off_hint() : m.orders_sound_on_hint()}
       variant="outline"
     >
       <Icon
         className={soundOn ? "text-success" : "text-warning"}
         data-icon="inline-start"
       />
-      {soundOn ? "Turn Sound Off" : "Turn Sound On"}
+      {soundOn ? m.orders_sound_off() : m.orders_sound_on()}
     </Button>
   );
 }
@@ -412,7 +416,7 @@ function StepTabs({ facets, state: [current, update] }: OrdersState) {
   );
   return (
     <ToggleGroup
-      aria-label="Step"
+      aria-label={m.orders_step()}
       className="bg-muted max-w-full self-start overflow-x-auto p-0.5"
       onValueChange={([value = selected]) =>
         update({
@@ -429,7 +433,7 @@ function StepTabs({ facets, state: [current, update] }: OrdersState) {
           key={tab}
           value={tab}
         >
-          {tab === "ALL" ? "All" : TAB[tab]}
+          {tab === "ALL" ? m.orders_tab_all() : TAB[tab]({ what: "orders" })}
           <span className="text-muted-foreground text-xs tabular-nums">
             {formatCount(tab === "ALL" ? all : countAt(facets, tab))}
           </span>
@@ -452,7 +456,7 @@ function StatusFilter({ facets, state: [current, update] }: OrdersState) {
             update({ status: toggled(shown, status, checked) })
           }
         >
-          {STATUS[status]}
+          {STATUS[status]()}
           <MenuCount value={facets.status[status]} />
         </DropdownMenuCheckboxItem>
       ))}
@@ -472,7 +476,7 @@ function PeriodFilter({
         value={current.period ?? "any"}
       >
         <DropdownMenuRadioItem className={MENU_ITEM} value="any">
-          Any Time
+          {m.common_any_time()}
         </DropdownMenuRadioItem>
         {PERIOD_KEYS.map((period) => (
           <DropdownMenuRadioItem
@@ -480,7 +484,7 @@ function PeriodFilter({
             key={period}
             value={period}
           >
-            {PERIODS[period]}
+            {PERIODS[period]()}
           </DropdownMenuRadioItem>
         ))}
       </DropdownMenuRadioGroup>
@@ -502,6 +506,45 @@ const remember = async (locationId: string | undefined) => {
   });
 };
 
+const nameChips = (
+  names: FilterNames,
+  [current, update]: OrdersState["state"],
+): Chip[] => [
+  ...(current.customerId
+    ? [
+        {
+          key: "customerId",
+          text: names.customer
+            ? m.orders_chip_customer({ name: names.customer })
+            : m.orders_chip_customer_unknown(),
+          onRemove: () => update({ customerId: undefined }),
+        },
+      ]
+    : []),
+  ...(current.inventoryId
+    ? [
+        {
+          key: "inventoryId",
+          text: names.stock
+            ? m.orders_chip_stock({ name: names.stock })
+            : m.orders_chip_stock_deleted(),
+          onRemove: () => update({ inventoryId: undefined }),
+        },
+      ]
+    : []),
+  ...(current.discountId
+    ? [
+        {
+          key: "discountId",
+          text: names.discount
+            ? m.orders_chip_discount({ name: names.discount })
+            : m.orders_chip_discount_deleted(),
+          onRemove: () => update({ discountId: undefined }),
+        },
+      ]
+    : []),
+];
+
 function OrdersToolbar({
   facets,
   names,
@@ -518,12 +561,12 @@ function OrdersToolbar({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
-          aria-label="Search orders"
+          aria-label={m.orders_search()}
           maxLength={100}
           name="q"
           normalize={toQ}
           onSearch={(q) => update({ q })}
-          placeholder="Order number, email or name…"
+          placeholder={m.orders_search_placeholder()}
           value={current.q}
         />
         <LocationFilter
@@ -538,7 +581,7 @@ function OrdersToolbar({
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="outline" />}>
               <CreditCardIcon data-icon="inline-start" />
-              Payment
+              {m.orders_payment()}
               {current.status ? (
                 <span className="tabular-nums">· {current.status.length}</span>
               ) : null}
@@ -551,7 +594,7 @@ function OrdersToolbar({
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
             <CalendarIcon data-icon="inline-start" />
-            {current.period ? PERIODS[current.period] : "Any Time"}
+            {current.period ? PERIODS[current.period]() : m.common_any_time()}
           </DropdownMenuTrigger>
           <DropdownMenuContent className={MENU_CONTENT}>
             <PeriodFilter state={state} />
@@ -577,7 +620,7 @@ function OrdersToolbar({
             variant="outline"
           >
             <Undo2Icon data-icon="inline-start" />
-            Withdrawals
+            {m.orders_withdrawals()}
             <span className="tabular-nums">
               · {formatCount(facets.withdrawals)}
             </span>
@@ -588,51 +631,25 @@ function OrdersToolbar({
             onChange={update}
             sortBy={current.sortBy ?? "createdAt"}
             sortDir={current.sortDir ?? "desc"}
-            sorts={SORTS}
+            sorts={sorts()}
           />
         )}
       </div>
       <ActiveFilters
         chips={[
-          ...(current.customerId
-            ? [
-                {
-                  key: "customerId",
-                  text: `Customer: ${names.customer ?? "not found"}`,
-                  onRemove: () => update({ customerId: undefined }),
-                },
-              ]
-            : []),
-          ...(current.inventoryId
-            ? [
-                {
-                  key: "inventoryId",
-                  text: `Stock: ${names.stock ?? "deleted"}`,
-                  onRemove: () => update({ inventoryId: undefined }),
-                },
-              ]
-            : []),
-          ...(current.discountId
-            ? [
-                {
-                  key: "discountId",
-                  text: `Discount: ${names.discount ?? "deleted"}`,
-                  onRemove: () => update({ discountId: undefined }),
-                },
-              ]
-            : []),
+          ...nameChips(names, state),
           ...(current.q
             ? [
                 {
                   key: "q",
-                  text: `Search: “${current.q}”`,
+                  text: m.common_search_chip({ text: current.q }),
                   onRemove: () => update({ q: undefined }),
                 },
               ]
             : []),
           ...(current.status ?? []).map((status) => ({
             key: status,
-            text: `Payment: ${STATUS[status]}`,
+            text: m.orders_chip_payment({ status: STATUS[status]() }),
             onRemove: () =>
               update({ status: toggled(current.status, status, false) }),
           })),
@@ -640,7 +657,9 @@ function OrdersToolbar({
             ? [
                 {
                   key: "period",
-                  text: `Period: ${PERIODS[current.period]}`,
+                  text: m.orders_chip_period({
+                    period: PERIODS[current.period](),
+                  }),
                   onRemove: () => update({ period: undefined }),
                 },
               ]
@@ -649,7 +668,7 @@ function OrdersToolbar({
             ? [
                 {
                   key: "withdrawal",
-                  text: "Withdrawal to refund",
+                  text: m.orders_chip_withdrawal(),
                   onRemove: () => update({ withdrawal: undefined }),
                 },
               ]
@@ -667,8 +686,7 @@ function OrdersToolbar({
           })
         }
       >
-        <span className="tabular-nums">{formatCount(total)}</span>{" "}
-        {total === 1 ? "order" : "orders"}
+        <span className="tabular-nums">{m.orders_count(plural(total))}</span>
       </ActiveFilters>
     </div>
   );
@@ -701,11 +719,9 @@ function OrdersTable({
     return (
       <Empty className="border">
         <EmptyHeader>
-          <EmptyTitle>No orders found</EmptyTitle>
+          <EmptyTitle>{m.orders_none_found()}</EmptyTitle>
           <EmptyDescription>
-            {filtered
-              ? "Try another search, or clear the filters."
-              : "Orders appear here once customers pay."}
+            {filtered ? m.common_no_match() : m.orders_none_yet()}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -725,35 +741,41 @@ function OrdersTable({
                 <ColumnHeader
                   {...sorting}
                   filtered={Boolean(current.period)}
-                  sorts={DATE_SORTS}
-                  title="Order"
+                  sorts={dateSorts()}
+                  title={m.orders_column_order()}
                 >
                   <PeriodFilter state={state} />
                 </ColumnHeader>
               </TableHead>
-              <TableHead>Customer</TableHead>
-              <TableHead className="hidden md:table-cell">Items</TableHead>
+              <TableHead>{m.orders_column_customer()}</TableHead>
+              <TableHead className="hidden md:table-cell">
+                {m.orders_items()}
+              </TableHead>
               <TableHead>
                 {shown.shipping ? (
-                  "Payment"
+                  m.orders_payment()
                 ) : (
                   <ColumnHeader
                     filtered={Boolean(current.status)}
-                    title="Payment"
+                    title={m.orders_payment()}
                   >
                     <StatusFilter facets={facets} state={state} />
                   </ColumnHeader>
                 )}
               </TableHead>
               <TableHead className="hidden sm:table-cell">
-                <ColumnHeader {...sorting} sorts={DUE_SORTS} title="Shipping" />
+                <ColumnHeader
+                  {...sorting}
+                  sorts={dueSorts()}
+                  title={m.orders_column_shipping()}
+                />
               </TableHead>
               <TableHead className="pr-4 text-right">
                 <ColumnHeader
                   align="end"
                   {...sorting}
-                  sorts={TOTAL_SORTS}
-                  title="Total"
+                  sorts={totalSorts()}
+                  title={m.common_total()}
                 />
               </TableHead>
             </TableRow>
@@ -805,7 +827,7 @@ function Thumbnails({ items }: { items: OrderModel.orderResult["items"] }) {
           ),
         )}
       <span className="text-muted-foreground ml-2 text-xs tabular-nums">
-        {units === 1 ? "1 unit" : `${formatCount(units)} units`}
+        {m.orders_units(plural(units))}
       </span>
     </div>
   );

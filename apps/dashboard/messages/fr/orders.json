@@ -1,0 +1,315 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "orders_number": "Commande #{number}",
+  "orders_status_pending": "En attente de paiement",
+  "orders_status_paid": "Payée",
+  "orders_status_not_paid": "Non payée",
+  "orders_status_refunded": "Remboursée",
+  "orders_status_cancelled": "Annulée",
+  "orders_to_prepare": "À préparer",
+  "orders_to_ship": "À expédier",
+  "orders_to_pick_up": "À retirer",
+  "orders_shipped": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=parcel": "Expédié",
+        "what=order": "Expédiée",
+        "what=orders": "Expédiées"
+      }
+    }
+  ],
+  "orders_delivered": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=parcel": "Livré",
+        "what=order": "Livrée",
+        "what=orders": "Livrées"
+      }
+    }
+  ],
+  "orders_picked_up": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=parcel": "Retiré",
+        "what=order": "Retirée",
+        "what=orders": "Retirées"
+      }
+    }
+  ],
+  "orders_parcel_cancelled": "Annulé",
+  "orders_tab_all": "Toutes",
+  "orders_step": "Étape",
+  "orders_nothing_to_prepare": "Rien à préparer",
+  "orders_nothing_to_ship": "Rien à expédier",
+  "orders_nothing_to_pick_up": "Rien à retirer",
+  "orders_nothing_shipped": "Rien en transit",
+  "orders_nothing_filtered": "Aucune commande à cette étape ne correspond aux filtres.",
+  "orders_nothing_yet": "Les commandes payées s’affichent ici quand un colis arrive à cette étape.",
+  "orders_period_1d": "Dernières 24 heures",
+  "orders_period_7d": "7 derniers jours",
+  "orders_period_90d": "90 derniers jours",
+  "orders_period_365d": "12 derniers mois",
+  "orders_sort_date": "Date",
+  "orders_sort_due": "Échéance",
+  "orders_sort_urgent": "Plus urgentes d’abord",
+  "orders_sort_not_urgent": "Moins urgentes d’abord",
+  "orders_average_30": "Panier moyen · 30 jours",
+  "orders_paid_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} payée",
+        "countPlural=other": "{shown} payées"
+      }
+    }
+  ],
+  "orders_late": "{count} en retard",
+  "orders_oldest": "la plus ancienne : {ago}",
+  "orders_in_transit": "{count} en transit",
+  "orders_ready_to_pick_up": "{count} à retirer",
+  "orders_offline": "Rechop ne répond pas : les nouvelles commandes ne s’affichent pas et ne sonnent pas. Vérifiez la connexion, puis rechargez la page si ce message reste.",
+  "orders_sound_off": "Couper le son",
+  "orders_sound_on": "Activer le son",
+  "orders_sound_off_hint": "Chaque nouvelle commande à préparer sonne",
+  "orders_sound_on_hint": "Sonner à chaque nouvelle commande à préparer",
+  "orders_search": "Rechercher une commande",
+  "orders_search_placeholder": "Numéro, e-mail ou nom…",
+  "orders_payment": "Paiement",
+  "orders_withdrawals": "Rétractations",
+  "orders_withdrawal": "Rétractation",
+  "orders_chip_customer": "Client : {name}",
+  "orders_chip_customer_unknown": "Client : introuvable",
+  "orders_chip_stock": "Stock : {name}",
+  "orders_chip_stock_deleted": "Stock : supprimé",
+  "orders_chip_discount": "Remise : {name}",
+  "orders_chip_discount_deleted": "Remise : supprimée",
+  "orders_chip_payment": "Paiement : {status}",
+  "orders_chip_period": "Période : {period}",
+  "orders_chip_withdrawal": "Rétractation à rembourser",
+  "orders_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} commande",
+        "countPlural=other": "{shown} commandes"
+      }
+    }
+  ],
+  "orders_none_found": "Aucune commande trouvée",
+  "orders_none_yet": "Les commandes s’affichent ici dès que vos clients paient.",
+  "orders_column_order": "Commande",
+  "orders_column_customer": "Client",
+  "orders_column_shipping": "Livraison",
+  "orders_items": "Articles",
+  "orders_units": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} unité",
+        "countPlural=other": "{shown} unités"
+      }
+    }
+  ],
+  "orders_lines": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} ligne",
+        "countPlural=other": "{shown} lignes"
+      }
+    }
+  ],
+  "orders_kept": "{amount} conservés",
+  "orders_paid_at": "Payée {#time}{when}{/time}",
+  "orders_paid_on": "Payée le {#time}{when}{/time}",
+  "orders_parcels": "Colis",
+  "orders_parcel": "Colis",
+  "orders_parcel_of": "Colis {part} sur {total}",
+  "orders_parcel_count": "{count} colis",
+  "orders_once_paid": "Après le paiement",
+  "orders_part": "Partie",
+  "orders_pickup": "Retrait",
+  "orders_pickup_at": "Retrait {when}",
+  "orders_pickup_for": "pour {name}",
+  "orders_no_address": "Aucune adresse",
+  "orders_terms": "Conditions acceptées par le client",
+  "orders_terms_agent": "Passée par un agent IA que le client a associé à son compte.",
+  "orders_terms_title": "Conditions acceptées",
+  "orders_terms_version": "Version {version} en {language}, publiée le {date}.",
+  "orders_badge_withdrawal_due": "Rétractation · Rembourser d’ici le {date}",
+  "orders_badge_disputed": "Contestée",
+  "orders_badge_dispute_lost": "Litige perdu",
+  "orders_badge_refund_due": "Remboursement dû",
+  "orders_badge_partly_refunded": "Remboursée en partie",
+  "orders_badge_not_emailed": "Client non prévenu",
+  "orders_badge_not_alerted": "Lieu non prévenu",
+  "orders_unsent": "E-mail non envoyé : {emails}. Renvoyez-le, ou écrivez au client.",
+  "orders_unsent_confirmation": "la confirmation",
+  "orders_unsent_ready": "la commande est prête",
+  "orders_unsent_tracking": "le numéro de suivi",
+  "orders_unsent_tracking_part": "le numéro de suivi du colis {part}",
+  "orders_unsent_receipt": "l’accusé de réception de la rétractation, pour {email}",
+  "orders_unalerted": "E-mail de nouvelle commande non envoyé à : {places}.",
+  "orders_send_again": "Renvoyer",
+  "orders_emails_sent": "E-mails à jour.",
+  "orders_refunded_meanwhile": "Cette commande a été remboursée entre-temps.",
+  "orders_cancel": "Annuler la commande",
+  "orders_cancel_title": "Annuler la commande #{number} ?",
+  "orders_cancel_hint": "La page de paiement Stripe se ferme et le stock réservé est remis en vente.",
+  "orders_cancelled": "Commande #{number} annulée.",
+  "orders_refund": "Rembourser",
+  "orders_refund_title": "Rembourser la commande #{number} ?",
+  "orders_refund_hint": "Stripe rembourse {amount} à {name}. Les colis pas encore expédiés sont annulés et leurs articles remis en vente. Cette action est définitive.",
+  "orders_refund_hint_pickup": "Stripe rembourse {amount} à {name}. Si la commande n’a pas encore été retirée, ses articles sont remis en vente. Cette action est définitive.",
+  "orders_refunded": "Commande #{number} remboursée.",
+  "orders_keep": "Garder la commande",
+  "orders_ship_to": "Adresse de livraison",
+  "orders_collected_by": "Retrait par le client",
+  "orders_promised": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Livraison promise sous {count} jour après la commande.",
+        "countPlural=other": "Livraison promise sous {count} jours après la commande."
+      }
+    }
+  ],
+  "orders_payment_awaited": "En attente du paiement sur Stripe.",
+  "orders_payment_none": "Aucun paiement Stripe.",
+  "orders_fee_pending": "Commission Rechop de {amount}, prélevée par Stripe après le paiement.",
+  "orders_fee_paid": "Commission Rechop de {amount}, prélevée par Stripe sur le paiement.",
+  "orders_fee_refunded": "Commission Rechop de {amount}, conservée lors du remboursement.",
+  "orders_note_disputed": "Le client conteste ce paiement auprès de sa banque. Répondez depuis votre Dashboard Stripe : Stripe refuse un remboursement une fois que la banque a repris le paiement.",
+  "orders_note_refund_due": "Le client n’a pas encore reçu {amount}. Suivez le remboursement dans votre Dashboard Stripe, ou remboursez-le autrement s’il a échoué.",
+  "orders_note_partial": "Pour un remboursement partiel, ouvrez le paiement dans votre Dashboard Stripe : cette commande se met à jour.",
+  "orders_progress": "Avancement de la commande",
+  "orders_progress_next": "Prochaine étape",
+  "orders_progress_prepared": "Préparée",
+  "orders_progress_ready": "Prête",
+  "orders_progress_paid_late": "Payée trop tard",
+  "orders_progress_paid_late_refunded": "Payée trop tard, remboursée",
+  "orders_progress_of": "{done} sur {total}",
+  "orders_vat": "TVA {rate}",
+  "orders_vat_including": "Dont TVA {rate}, sur {amount} HT",
+  "orders_vat_export": "Sans TVA : livraison hors du territoire fiscal de l’UE. Gardez la preuve de l’expédition.",
+  "orders_vat_exempt": "TVA non applicable, article 293 B du code général des impôts.",
+  "orders_pack_contents": "Dans ce coffret",
+  "orders_pack_contents_list": "Dans ce coffret : {items}",
+  "orders_item": "Article",
+  "orders_quantity": "Quantité",
+  "orders_unit_price": "Prix unitaire",
+  "orders_pack_share": "Part du coffret",
+  "orders_pack_share_hint": "Part du total de la ligne du coffret : elle sert aux remboursements et à la TVA par article",
+  "orders_gift": "Offert",
+  "orders_perishable": "Périssable",
+  "orders_variant_deleted": "Variante supprimée",
+  "orders_product_deleted": "Produit supprimé",
+  "orders_subtotal": "Sous-total",
+  "orders_discount": "Remise · {names}",
+  "orders_free_shipping": "Livraison offerte",
+  "orders_refunded_amount": "Remboursé",
+  "orders_lost_amount": "Perdu dans un litige",
+  "orders_guest_unpaid": "Invité, pas encore payé : cette personne rejoindra vos clients après le paiement.",
+  "orders_guest_erased": "Invité dont la commande a été annulée avant le paiement : son nom et son e-mail ont été effacés.",
+  "orders_withdrawal_hint": "Envoyée depuis le formulaire public de la boutique, avec le numéro et l’e-mail de cette commande. À vous de décider si elle s’applique.",
+  "orders_withdrawal_refund_by": "À rembourser d’ici le {date}, 14 jours après sa réception.",
+  "orders_withdrawal_items_paid": "Le client a payé {amount} pour ces articles, remises déduites : remboursez cette somme depuis le paiement dans votre Dashboard Stripe, puis marquez la rétractation comme traitée.",
+  "orders_withdrawal_whole": "Le bouton Rembourser rend ce qui reste, {amount}.",
+  "orders_withdrawal_whole_shipping": "Le bouton Rembourser rend ce qui reste, {amount}, livraison comprise ({shipping}) : une rétractation sur toute la commande la rembourse aussi.",
+  "orders_withdrawal_left": "Les articles sont déjà partis, au moins en partie. Sauf si vous avez proposé de les récupérer, vous pouvez attendre leur retour, ou la preuve que le client les a renvoyés si elle arrive avant.",
+  "orders_withdrawal_refunded": "{amount} déjà remboursés.",
+  "orders_withdrawal_handled": "Traitée le {date}",
+  "orders_withdrawal_closed": "Close : il ne reste rien à rembourser.",
+  "orders_withdrawal_everything": "Toute la commande",
+  "orders_withdrawal_mark": "Marquer comme traitée",
+  "orders_withdrawal_reopen": "Rouvrir",
+  "orders_move": "Changer de lieu",
+  "orders_move_title": "Changer de lieu · #{number}",
+  "orders_move_ready_hint": "Ce colis est prêt. Ce que vous déplacez retourne dans le stock du lieu actuel ({place}) et devra être préparé de nouveau au nouveau lieu.",
+  "orders_move_hint": "Le nouveau lieu réserve le stock et prépare le colis. {place} récupère le sien.",
+  "orders_move_to": "Nouveau lieu",
+  "orders_move_to_placeholder": "Choisissez un lieu",
+  "orders_move_items": "Articles à déplacer",
+  "orders_move_unknown": "le nouveau lieu",
+  "orders_move_lost": "La connexion a été coupée avant la réponse. Rechargez la commande pour voir si le colis a changé de lieu.",
+  "orders_moved": "Commande #{number} à préparer ici : {place}.",
+  "orders_move_short": "{place} n’a pas assez de stock. Rien n’a été déplacé.",
+  "orders_move_short_stock": "{needed} requis, {available} disponible",
+  "orders_move_joins": "{place} prépare déjà un colis de cette commande : ces articles le rejoignent.",
+  "orders_move_submit": "Déplacer le colis",
+  "orders_move_submit_some": "Déplacer {some} articles sur {total}",
+  "orders_tracking": "Numéro de suivi",
+  "orders_tracking_hint": "Le numéro de suivi du transporteur",
+  "orders_at_cancelled": "Annulé le {#time}{when}{/time}",
+  "orders_at_picked_up": "Retiré le {#time}{when}{/time}",
+  "orders_at_delivered": "Livré le {#time}{when}{/time}",
+  "orders_at_shipped": "Expédié le {#time}{when}{/time}",
+  "orders_at_ready": "Prêt le {#time}{when}{/time}",
+  "orders_mark_ready": "Marquer comme prêt",
+  "orders_mark_picked_up": "Marquer comme retiré",
+  "orders_mark_delivered": "Marquer comme livré",
+  "orders_ship": "Expédier",
+  "orders_done_ready": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "La commande #{number} est prête à expédier.",
+        "what=parcel": "Le colis {part} de la commande #{number} est prêt à expédier."
+      }
+    }
+  ],
+  "orders_done_ready_pickup": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "La commande #{number} est prête. Le client reçoit un e-mail.",
+        "what=parcel": "Le colis {part} de la commande #{number} est prêt. Le client reçoit un e-mail."
+      }
+    }
+  ],
+  "orders_done_picked_up": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Commande #{number} retirée.",
+        "what=parcel": "Colis {part} de la commande #{number} retiré."
+      }
+    }
+  ],
+  "orders_done_shipped": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Commande #{number} expédiée. Le client reçoit un e-mail.",
+        "what=parcel": "Colis {part} de la commande #{number} expédié. Le client reçoit un e-mail."
+      }
+    }
+  ],
+  "orders_done_delivered": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Commande #{number} livrée.",
+        "what=parcel": "Colis {part} de la commande #{number} livré."
+      }
+    }
+  ],
+  "orders_changed": "La commande #{number} a changé depuis que vous l’avez ouverte. Rien n’a été fait.",
+  "orders_new_order": "Nouvelle commande à préparer."
+}

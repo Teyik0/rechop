@@ -1,0 +1,58 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "customers_with_paid": "With Paid Orders",
+  "customers_without_paid": "No Paid Orders",
+  "customers_no_paid_yet": "No Paid Order Yet",
+  "customers_joined_30": "+{count} in 30 days",
+  "customers_since": "Customer Since",
+  "customers_since_date": "Customer since {date}",
+  "customers_last_order": "Last Order",
+  "customers_total_spent": "Total Spent",
+  "customers_paid_orders": "Paid Orders",
+  "customers_average_order": "Average Order",
+  "customers_name": "Name",
+  "customers_sort_recent": "Most Recent",
+  "customers_sort_not_recent": "Least Recent",
+  "customers_any": "Any",
+  "customers_with": "With",
+  "customers_none": "None",
+  "customers_spent_in": "Spent in {currency}",
+  "customers_search": "Search customers",
+  "customers_search_placeholder": "Search name or email…",
+  "customers_chip_orders": "Orders: {orders}",
+  "customers_chip_since": "Customer Since: {period}",
+  "customers_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} customer",
+        "countPlural=other": "{shown} customers"
+      }
+    }
+  ],
+  "customers_new_30": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} new in 30 days",
+        "countPlural=other": "{shown} new in 30 days"
+      }
+    }
+  ],
+  "customers_none_found": "No customers found",
+  "customers_account_deleted": "The customer deleted their account.",
+  "customers_unpaid": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} unpaid",
+        "countPlural=other": "{shown} unpaid"
+      }
+    }
+  ],
+  "customers_no_orders": "No orders yet.",
+  "customers_date": "Date"
+}

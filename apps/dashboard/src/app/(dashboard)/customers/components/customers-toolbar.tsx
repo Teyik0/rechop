@@ -22,7 +22,8 @@ import {
   Shortcut,
   SortMenu,
 } from "../../../../components/filters";
-import { formatCount } from "../../../../lib/format";
+import { plural } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 export const customersQuery = t.Omit(CustomerModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
@@ -31,17 +32,18 @@ export type CustomersQuery = UnwrapSchema<typeof customersQuery>;
 type Currency = NonNullable<CustomersQuery["currency"]>;
 
 const ORDERS = {
-  with: "With Paid Orders",
-  without: "No Paid Orders",
-} satisfies Record<NonNullable<CustomersQuery["orders"]>, string>;
+  with: m.customers_with_paid,
+  without: m.customers_without_paid,
+} satisfies Record<NonNullable<CustomersQuery["orders"]>, () => string>;
 
-const SORTS = {
-  createdAt: "Customer Since",
-  lastOrderAt: "Last Order",
-  totalSpent: "Total Spent",
-  ordersCount: "Paid Orders",
-  name: "Name",
-} satisfies Record<NonNullable<CustomersQuery["sortBy"]>, string>;
+const sorts = () =>
+  ({
+    createdAt: m.customers_since(),
+    lastOrderAt: m.customers_last_order(),
+    totalSpent: m.customers_total_spent(),
+    ordersCount: m.customers_paid_orders(),
+    name: m.customers_name(),
+  }) satisfies Record<NonNullable<CustomersQuery["sortBy"]>, string>;
 
 export interface CustomersState {
   facets: CustomerModel.facets;
@@ -73,7 +75,7 @@ export function OrdersFilter({
         value={current.orders ?? "any"}
       >
         <DropdownMenuRadioItem className={MENU_ITEM} value="any">
-          Any
+          {m.customers_any()}
         </DropdownMenuRadioItem>
         {(["with", "without"] as const).map((orders) => (
           <DropdownMenuRadioItem
@@ -81,7 +83,7 @@ export function OrdersFilter({
             key={orders}
             value={orders}
           >
-            {ORDERS[orders]}
+            {ORDERS[orders]()}
             <MenuCount value={facets.orders[orders]} />
           </DropdownMenuRadioItem>
         ))}
@@ -103,10 +105,10 @@ export function JoinedFilter({
         value={current.joined ?? "any"}
       >
         <DropdownMenuRadioItem className={MENU_ITEM} value="any">
-          Any Time
+          {m.common_any_time()}
         </DropdownMenuRadioItem>
         <DropdownMenuRadioItem className={MENU_ITEM} value="30d">
-          Last 30 Days
+          {m.common_last_30_days()}
           <MenuCount value={facets.joined} />
         </DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
@@ -126,7 +128,7 @@ function CurrencyPicker({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="outline" />}>
-        Spent in {currency}
+        {m.customers_spent_in({ currency })}
       </DropdownMenuTrigger>
       <DropdownMenuContent className={MENU_CONTENT}>
         <FilterGroup>
@@ -164,18 +166,23 @@ export function CustomersToolbar({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
-          aria-label="Search customers"
+          aria-label={m.customers_search()}
           name="search"
           onSearch={(search) => update({ search })}
-          placeholder="Search name or email…"
+          placeholder={m.customers_search_placeholder()}
           value={current.search}
         />
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
             <ListFilterIcon data-icon="inline-start" />
-            Orders
+            {m.common_nav_orders()}
             {current.orders ? (
-              <span>· {current.orders === "with" ? "With" : "None"}</span>
+              <span>
+                ·{" "}
+                {current.orders === "with"
+                  ? m.customers_with()
+                  : m.customers_none()}
+              </span>
             ) : null}
           </DropdownMenuTrigger>
           <DropdownMenuContent className={MENU_CONTENT}>
@@ -186,7 +193,7 @@ export function CustomersToolbar({
           onChange={update}
           sortBy={current.sortBy ?? "createdAt"}
           sortDir={current.sortDir ?? "desc"}
-          sorts={SORTS}
+          sorts={sorts()}
         />
         {currency && currencies.length > 1 ? (
           <CurrencyPicker
@@ -202,7 +209,7 @@ export function CustomersToolbar({
             ? [
                 {
                   key: "search",
-                  text: `Search: “${current.search}”`,
+                  text: m.common_search_chip({ text: current.search }),
                   onRemove: () => update({ search: undefined }),
                 },
               ]
@@ -211,7 +218,9 @@ export function CustomersToolbar({
             ? [
                 {
                   key: "orders",
-                  text: `Orders: ${ORDERS[current.orders]}`,
+                  text: m.customers_chip_orders({
+                    orders: ORDERS[current.orders](),
+                  }),
                   onRemove: () => update({ orders: undefined }),
                 },
               ]
@@ -220,7 +229,9 @@ export function CustomersToolbar({
             ? [
                 {
                   key: "joined",
-                  text: "Customer Since: Last 30 Days",
+                  text: m.customers_chip_since({
+                    period: m.common_last_30_days(),
+                  }),
                   onRemove: () => update({ joined: undefined }),
                 },
               ]
@@ -231,9 +242,8 @@ export function CustomersToolbar({
         }
       >
         <span className="tabular-nums">
-          {formatCount(customersCount(facets, current))}
-        </span>{" "}
-        customers
+          {m.customers_count(plural(customersCount(facets, current)))}
+        </span>
         {facets.joined ? (
           <>
             {" · "}
@@ -243,7 +253,7 @@ export function CustomersToolbar({
                 update({ joined: current.joined ? undefined : "30d" })
               }
             >
-              {formatCount(facets.joined)} new in 30 days
+              {m.customers_new_30(plural(facets.joined))}
             </Shortcut>
           </>
         ) : null}

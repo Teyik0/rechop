@@ -11,6 +11,7 @@ import { useState, useTransition } from "react";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatDate, languageName } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { LegalPreview } from "../../settings/legal/components/legal-preview";
 
 export function AcceptedTerms({
@@ -41,21 +42,24 @@ export function AcceptedTerms({
         onClick={show}
         type="button"
       >
-        Terms the customer accepted
+        {m.orders_terms()}
       </button>
       {byAgent ? (
         <p className="text-muted-foreground mt-2 text-xs">
-          Placed by an AI agent the customer connected to their account.
+          {m.orders_terms_agent()}
         </p>
       ) : null}
       {terms ? (
         <Dialog onOpenChange={setOpen} open={open}>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Accepted Terms</DialogTitle>
+              <DialogTitle>{m.orders_terms_title()}</DialogTitle>
               <DialogDescription>
-                Version {terms.version} in {languageName(terms.locale)},
-                published {formatDate(terms.createdAt)}.
+                {m.orders_terms_version({
+                  date: formatDate(terms.createdAt),
+                  language: languageName(terms.locale),
+                  version: terms.version,
+                })}
               </DialogDescription>
             </DialogHeader>
             <LegalPreview text={terms.text} />

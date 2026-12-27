@@ -122,5 +122,17 @@
     }
   ],
   "common_stock_needed": "a variant needs {quantity}",
-  "common_stock_alert": "alert at {quantity}"
+  "common_stock_alert": "alert at {quantity}",
+  "common_any_time": "Any Time",
+  "common_last_30_days": "Last 30 Days",
+  "common_revenue_30": "Revenue · 30 Days",
+  "common_total": "Total",
+  "common_search_chip": "Search: “{text}”",
+  "common_no_match": "Try another search, or clear the filters.",
+  "common_sort_newest": "Newest First",
+  "common_sort_oldest": "Oldest First",
+  "common_sort_highest": "Highest First",
+  "common_sort_lowest": "Lowest First",
+  "common_sort_most": "Most First",
+  "common_sort_fewest": "Fewest First"
 }

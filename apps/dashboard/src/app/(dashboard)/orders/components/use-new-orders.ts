@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import type { OrdersQuery } from "../query";
 import { facetsOf, locationOf } from "../query";
 import { ring, useSoundOn } from "./sound";
@@ -63,7 +64,7 @@ export function useNewOrders({
       if (seen) {
         if (hasNew(seen, counts)) {
           ring();
-          toast.info("New order to prepare.");
+          toast.info(m.orders_new_order());
         }
         outdated ||= JSON.stringify(seen) !== JSON.stringify(counts);
       }

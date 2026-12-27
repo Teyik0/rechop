@@ -17,6 +17,7 @@ import {
   formatPrice,
   formatShopDay,
 } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { hasLeft, keptOf } from "./order-status";
 
 type Order = OrderModel.orderResult;
@@ -44,22 +45,40 @@ const paidFor = (lines: ReturnType<typeof linesOf>) =>
     0,
   );
 
+const wholeNote = (order: Order) => {
+  const amount = formatPrice(keptOf(order), order.currency);
+  return order.shippingAmount
+    ? m.orders_withdrawal_whole_shipping({
+        amount,
+        shipping: formatPrice(order.shippingAmount, order.currency),
+      })
+    : m.orders_withdrawal_whole({ amount });
+};
+
 const notesOf = (order: Order, withdrawal: withdrawalResult) =>
   [
-    `Refund by ${formatShopDay(withdrawal.refundBy)}, 14 days after you received it.`,
+    m.orders_withdrawal_refund_by({
+      date: formatShopDay(withdrawal.refundBy),
+    }),
     withdrawal.items.length
-      ? `The customer paid ${formatPrice(paidFor(linesOf(order, withdrawal)), order.currency)} for these items, discounts taken off: refund it from the payment in your Stripe Dashboard, then mark it as handled.`
-      : `Refund pays back what is left, ${formatPrice(keptOf(order), order.currency)}${order.shippingAmount ? `, shipping included (${formatPrice(order.shippingAmount, order.currency)}): a withdrawal from the whole order gives it back too.` : "."}`,
-    hasLeft(order) &&
-      "The goods already left, at least in part. Unless you offered to collect the goods, you can wait until they are back or the customer proves they sent them, whichever comes first.",
+      ? m.orders_withdrawal_items_paid({
+          amount: formatPrice(
+            paidFor(linesOf(order, withdrawal)),
+            order.currency,
+          ),
+        })
+      : wholeNote(order),
+    hasLeft(order) && m.orders_withdrawal_left(),
     order.refundedAmount > 0 &&
-      `${formatPrice(order.refundedAmount, order.currency)} refunded so far.`,
+      m.orders_withdrawal_refunded({
+        amount: formatPrice(order.refundedAmount, order.currency),
+      }),
   ].filter((note) => typeof note === "string");
 
 const outcomeOf = ({ handledAt }: withdrawalResult) =>
   handledAt
-    ? `Handled on ${formatShopDay(handledAt)}.`
-    : "Closed: nothing is left to refund.";
+    ? m.orders_withdrawal_handled({ date: formatShopDay(handledAt) })
+    : m.orders_withdrawal_closed();
 
 export function OrderWithdrawals({
   onChange,
@@ -79,11 +98,8 @@ export function OrderWithdrawals({
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle>Withdrawal</CardTitle>
-        <CardDescription>
-          Sent from the store’s public form, with the number and the email of
-          this order. You decide whether it applies.
-        </CardDescription>
+        <CardTitle>{m.orders_withdrawal()}</CardTitle>
+        <CardDescription>{m.orders_withdrawal_hint()}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col divide-y">
         {order.withdrawals.map((withdrawal) => {
@@ -110,16 +126,17 @@ export function OrderWithdrawals({
                         <li key={line}>
                           {withdrawn} × {productName}
                           {variantName ? ` · ${variantName}` : ""}
-                          {giftOf ? " · Gift" : ""}
+                          {giftOf ? ` · ${m.orders_gift()}` : ""}
                           {children.length ? (
                             <span className="text-muted-foreground block text-xs">
-                              In this pack:{" "}
-                              {children
-                                .map(
-                                  (child) =>
-                                    `${child.quantity / quantity} × ${child.productName}${child.variantName ? ` · ${child.variantName}` : ""}`,
-                                )
-                                .join(", ")}
+                              {m.orders_pack_contents_list({
+                                items: children
+                                  .map(
+                                    (child) =>
+                                      `${child.quantity / quantity} × ${child.productName}${child.variantName ? ` · ${child.variantName}` : ""}`,
+                                  )
+                                  .join(", "),
+                              })}
                             </span>
                           ) : null}
                         </li>
@@ -127,7 +144,7 @@ export function OrderWithdrawals({
                     )}
                   </ul>
                 ) : (
-                  <p>The whole order</p>
+                  <p>{m.orders_withdrawal_everything()}</p>
                 )}
                 <p className="text-muted-foreground text-xs">
                   {name} · {email} ·{" "}
@@ -155,7 +172,9 @@ export function OrderWithdrawals({
                   size="sm"
                   variant="outline"
                 >
-                  {open ? "Mark as Handled" : "Open Again"}
+                  {open
+                    ? m.orders_withdrawal_mark()
+                    : m.orders_withdrawal_reopen()}
                 </Button>
               ) : null}
             </section>

@@ -4,13 +4,14 @@ import { toast } from "sonner";
 
 import { UserAvatar } from "../../../../components/user-avatar";
 import { customerName, formatDate } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 const copy = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard.");
+    toast.success(m.common_copied());
   } catch {
-    toast.error("Couldn’t copy to the clipboard.");
+    toast.error(m.common_copy_failed());
   }
 };
 
@@ -29,7 +30,7 @@ export function CustomerHeader({
         <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           {customer.email ? (
             <button
-              aria-label={`Copy ${customer.email}`}
+              aria-label={m.common_copy({ value: customer.email })}
               className="hover:text-foreground inline-flex items-center gap-1.5"
               onClick={() => copy(customer.email ?? "")}
               type="button"
@@ -39,11 +40,11 @@ export function CustomerHeader({
               <CopyIcon className="size-3" />
             </button>
           ) : (
-            <span>The customer deleted their account.</span>
+            <span>{m.customers_account_deleted()}</span>
           )}
           <span className="inline-flex items-center gap-1.5">
             <CalendarIcon className="size-3.5" />
-            Customer since {formatDate(customer.createdAt)}
+            {m.customers_since_date({ date: formatDate(customer.createdAt) })}
           </span>
         </div>
       </div>

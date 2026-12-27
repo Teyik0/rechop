@@ -7,5 +7,21 @@
   "refusal_app_not_found": "Cette application n’a plus accès. Rechargez la page.",
   "refusal_session_not_found": "Cette session est déjà fermée. Rechargez la page.",
   "refusal_store_handle_taken": "Une autre boutique utilise déjà cet identifiant.",
-  "refusal_store_handle_reserved": "Cet identifiant est réservé."
+  "refusal_store_handle_reserved": "Cet identifiant est réservé.",
+  "refusal_customer_not_found": "Ce client n’existe plus.",
+  "refusal_invalid_status_transition": "Le statut de cette commande a changé entre-temps. Rechargez la page.",
+  "refusal_legal_text_not_found": "Ce texte n’existe plus.",
+  "refusal_location_not_found": "Ce lieu n’existe plus. Rechargez la page.",
+  "refusal_move_vat_not_computed": "La TVA de cette commande est celle d’un envoi depuis la France métropolitaine ou Monaco : elle ne peut pas partir d’un lieu situé ailleurs. Choisissez un autre lieu, ou remboursez la commande.",
+  "refusal_no_payment_to_refund": "Cette commande n’a pas de paiement Stripe à rembourser.",
+  "refusal_order_already_paid": "Le client vient de payer cette commande : elle ne peut plus être annulée.",
+  "refusal_order_disputed": "Le client conteste ce paiement auprès de sa banque, Stripe refuse donc de le rembourser. Suivez le litige dans votre Dashboard Stripe.",
+  "refusal_order_email_not_sent": "Un e-mail de cette commande n’a pas pu partir. Réessayez plus tard, ou écrivez au client.",
+  "refusal_order_not_found": "Cette commande n’existe plus.",
+  "refusal_order_not_paid": "Seule une commande payée se prépare et s’expédie : celle-ci est impayée, annulée ou remboursée.",
+  "refusal_order_requires_refund": "Cette commande est payée : remboursez-la au lieu de l’annuler.",
+  "refusal_refund_failed": "Stripe n’a pas pu créer le remboursement. Réessayez plus tard.",
+  "refusal_refund_pending": "Stripe traite le remboursement : la commande passera à « Remboursée » dès que Stripe le confirmera.",
+  "refusal_withdrawal_not_found": "Cette rétractation n’existe plus.",
+  "refusal_payment_account_disconnected": "Le compte Stripe de cette commande ne donne plus accès à Rechop. Remboursez-la depuis votre Dashboard Stripe, ou via le support de Stripe si le compte est fermé."
 }

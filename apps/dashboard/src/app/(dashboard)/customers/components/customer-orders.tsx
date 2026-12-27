@@ -12,7 +12,13 @@ import { Link } from "@teyik0/furin/link";
 import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
-import { formatCount, formatDate, formatPrice } from "../../../../lib/format";
+import {
+  formatCount,
+  formatDate,
+  formatPrice,
+  plural,
+} from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import {
   OrderBadges,
   ShippingState,
@@ -48,7 +54,7 @@ export function CustomerOrders({
     <section className="flex flex-col gap-3">
       <div className="bg-card overflow-hidden rounded-xl border">
         <h2 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
-          Orders
+          {m.common_nav_orders()}
           <span className="text-muted-foreground text-xs font-normal tabular-nums">
             {formatCount(total)}
           </span>
@@ -58,24 +64,28 @@ export function CustomerOrders({
               search={{ customerId, status: UNPAID_STATUSES }}
               to="/orders"
             >
-              {formatCount(unpaid)} unpaid
+              {m.customers_unpaid(plural(unpaid))}
             </Link>
           ) : null}
         </h2>
         {orders.length === 0 && !infinite.error ? (
           <p className="text-muted-foreground px-4 py-10 text-center text-sm">
-            No orders yet.
+            {m.customers_no_orders()}
           </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-4">Order</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Payment</TableHead>
-                <TableHead>Shipping</TableHead>
-                <TableHead className="text-right">Items</TableHead>
-                <TableHead className="pr-4 text-right">Total</TableHead>
+                <TableHead className="pl-4">
+                  {m.orders_column_order()}
+                </TableHead>
+                <TableHead>{m.customers_date()}</TableHead>
+                <TableHead>{m.orders_payment()}</TableHead>
+                <TableHead>{m.orders_column_shipping()}</TableHead>
+                <TableHead className="text-right">{m.orders_items()}</TableHead>
+                <TableHead className="pr-4 text-right">
+                  {m.common_total()}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

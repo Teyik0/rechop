@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { ROW_LINK } from "../../../../components/row-link";
 import { customerName, formatAgo, formatPrice } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { keptOf } from "./order-status";
 
 export function OrderRow({
@@ -47,7 +48,9 @@ export function OrderRow({
         {formatPrice(order.totalAmount, order.currency)}
         {order.status === "PAID" && keptOf(order) < order.totalAmount ? (
           <span className="text-muted-foreground block text-xs font-normal">
-            {formatPrice(keptOf(order), order.currency)} kept
+            {m.orders_kept({
+              amount: formatPrice(keptOf(order), order.currency),
+            })}
           </span>
         ) : null}
       </TableCell>

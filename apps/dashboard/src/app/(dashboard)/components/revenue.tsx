@@ -21,9 +21,12 @@ import {
   formatCount,
   formatDate,
   formatDay,
+  formatPercent,
   formatPrice,
   formatPriceShort,
+  plural,
 } from "../../../lib/format";
+import { m } from "../../../paraglide/messages";
 
 export type Period = OrderModel.revenueQuery["period"];
 export type revenueByPeriod = Record<Period, OrderModel.revenue>;
@@ -67,31 +70,38 @@ export function Kpis({
     <Stats
       items={[
         {
-          label: "Revenue · 30 Days",
+          label: m.common_revenue_30(),
           value: formatAmounts(totals.filter(({ amount }) => amount)),
           ...(single && changeOf(single.amount, single.previousRevenue)),
           trend: single?.recent.map((day) => day.revenue),
         },
         {
-          label: "Paid Orders · 30 Days",
+          label: m.home_paid_orders_30(),
           value: formatCount(orders),
           hint: single?.orders
-            ? `${formatPrice(Math.round(single.amount / single.orders), single.currency)} avg`
+            ? m.home_average({
+                amount: formatPrice(
+                  Math.round(single.amount / single.orders),
+                  single.currency,
+                ),
+              })
             : undefined,
           trend: (only?.recent ?? []).map((_, i) =>
             sum(totals.map(({ recent }) => recent[i]?.orders ?? 0)),
           ),
         },
         {
-          label: "New Customers · 30 Days",
+          label: m.home_new_customers_30(),
           value: formatCount(customers.joined),
-          hint: `${formatCount(customers.all)} total`,
+          hint: m.home_total({ count: formatCount(customers.all) }),
         },
         {
-          label: "Customers Who Ordered",
+          label: m.home_ordered(),
           value: formatCount(customers.orders.with),
           hint: customers.all
-            ? `${Math.round((customers.orders.with / customers.all) * 100)} % of customers`
+            ? m.home_ordered_share({
+                share: formatPercent(customers.orders.with / customers.all),
+              })
             : undefined,
         },
       ]}
@@ -110,11 +120,11 @@ export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
       action={
         <>
           <span className="text-muted-foreground hidden text-xs sm:inline">
-            Paid orders
+            {m.home_revenue_paid()}
           </span>
           {currencies.length > 1 ? (
             <ToggleGroup
-              aria-label="Currency"
+              aria-label={m.home_currency()}
               className="bg-muted p-0.5"
               onValueChange={([value]) => {
                 const next = currencies.find(
@@ -139,7 +149,7 @@ export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
             </ToggleGroup>
           ) : null}
           <ToggleGroup
-            aria-label="Period"
+            aria-label={m.home_period()}
             className="bg-muted ml-auto p-0.5"
             onValueChange={([value]) => {
               const next = PERIODS.find((p) => p === value);
@@ -152,22 +162,22 @@ export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
           >
             {PERIODS.map((p) => (
               <ToggleGroupItem
-                className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-6 px-2 text-xs uppercase aria-pressed:shadow-xs"
+                className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-6 px-2 text-xs aria-pressed:shadow-xs"
                 key={p}
                 value={p}
               >
-                {p}
+                {m.home_period_days({ days: OrderModel.REVENUE_DAYS[p] })}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </>
       }
-      title="Revenue"
+      title={m.home_revenue()}
     >
       {shown ? (
         <RevenueChart {...shown} />
       ) : (
-        <p className="text-muted-foreground p-4 text-sm">No store sells yet.</p>
+        <p className="text-muted-foreground p-4 text-sm">{m.home_no_store()}</p>
       )}
     </Panel>
   );
@@ -184,7 +194,7 @@ function RevenueChart({ currency, days, previousRevenue }: Series) {
   const every = days.length <= 7 ? 1 : Math.round(days.length / 4);
   const label = (i: number) => {
     if (i === days.length - 1) {
-      return "Today";
+      return m.home_today();
     }
     return i % every === 0 && i < days.length - every / 2
       ? formatDay(days[i]?.date ?? "")
@@ -207,8 +217,10 @@ function RevenueChart({ currency, days, previousRevenue }: Series) {
           <span
             className={`text-xs ${total < previousRevenue ? "text-destructive" : "text-success"}`}
           >
-            {signed(total - previousRevenue, currency)} vs previous{" "}
-            {days.length} days
+            {m.home_revenue_versus({
+              change: signed(total - previousRevenue, currency),
+              days: days.length,
+            })}
           </span>
         ) : null}
       </p>
@@ -229,7 +241,10 @@ function RevenueChart({ currency, days, previousRevenue }: Series) {
           <span className="absolute right-0 bottom-0 translate-y-1/2">0</span>
         </div>
         <div
-          aria-label={`Daily revenue over the last ${days.length} days, ${formatPrice(total, currency)} in total`}
+          aria-label={m.home_revenue_chart({
+            days: days.length,
+            total: formatPrice(total, currency),
+          })}
           className={`flex h-56 items-end border-b bg-[linear-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[100%_50%] [&:hover>*>*]:opacity-40 [&>*:hover>*]:opacity-100! ${days.length > 30 ? "gap-px" : "gap-1"}`}
           role="img"
         >
@@ -248,7 +263,7 @@ function RevenueChart({ currency, days, previousRevenue }: Series) {
                 <span className="opacity-70">{formatDate(date)}</span>
                 <span className="font-semibold tabular-nums">
                   {formatPrice(revenue, currency)} ·{" "}
-                  {orders === 1 ? "1 order" : `${formatCount(orders)} orders`}
+                  {m.orders_count(plural(orders))}
                 </span>
               </TooltipContent>
             </Tooltip>
@@ -256,15 +271,13 @@ function RevenueChart({ currency, days, previousRevenue }: Series) {
         </div>
         <div className="sr-only">
           <table>
-            <caption>Daily revenue</caption>
+            <caption>{m.home_revenue_daily()}</caption>
             <tbody>
               {days.map(({ date, revenue, orders }) => (
                 <tr key={formatDate(date)}>
                   <th scope="row">{formatDate(date)}</th>
                   <td>{formatPrice(revenue, currency)}</td>
-                  <td>
-                    {orders === 1 ? "1 order" : `${formatCount(orders)} orders`}
-                  </td>
+                  <td>{m.orders_count(plural(orders))}</td>
                 </tr>
               ))}
             </tbody>
@@ -275,7 +288,10 @@ function RevenueChart({ currency, days, previousRevenue }: Series) {
           className={`text-muted-foreground col-start-2 mt-1.5 flex text-[11px] whitespace-nowrap ${days.length > 30 ? "gap-px" : "gap-1"}`}
         >
           {days.map(({ date }, i) => (
-            <span className={`flex flex-1 ${align(i)}`} key={formatDate(date)}>
+            <span
+              className={`flex min-w-0 flex-1 ${align(i)}`}
+              key={formatDate(date)}
+            >
               {label(i)}
             </span>
           ))}

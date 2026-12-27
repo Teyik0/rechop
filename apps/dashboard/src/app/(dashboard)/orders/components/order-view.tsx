@@ -29,12 +29,13 @@ import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
   customerName,
-  formatCount,
   formatDateTime,
   formatList,
   formatPrice,
   formatRate,
+  plural,
 } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { FEE_NOTE, SHIPPING_STATUSES } from "../constants";
 import { AcceptedTerms } from "./accepted-terms";
 import { Parcels } from "./order-parcels";
@@ -48,6 +49,7 @@ import {
   unsentEmails,
 } from "./order-status";
 import { DeliveredTo } from "./shipping-address";
+import { Timed } from "./timed";
 import { useOrder } from "./use-order";
 import { OrderWithdrawals } from "./withdrawals";
 
@@ -71,16 +73,16 @@ function UnsentEmails({
     <div className="mt-1 flex flex-col items-start gap-2">
       {unsent.length ? (
         <p className="text-warning text-xs text-pretty">
-          Not emailed: {formatList(unsent)}. Send it again, or write to them.
+          {m.orders_unsent({ emails: formatList(unsent) })}
         </p>
       ) : null}
       {places.length ? (
         <p className="text-warning text-xs text-pretty">
-          {formatList(places)} not emailed about this new order.
+          {m.orders_unalerted({ places: formatList(places) })}
         </p>
       ) : null}
       <Button disabled={pending} onClick={onSend} size="sm" variant="outline">
-        Send Again
+        {m.orders_send_again()}
       </Button>
     </div>
   );
@@ -125,9 +127,9 @@ export function OrderView({ initial }: { initial: Order }) {
       }
       setOrder(data);
       if (data.status === order.status) {
-        toast.success("Emails up to date.");
+        toast.success(m.orders_emails_sent());
       } else {
-        toast.info("This order was refunded meanwhile.");
+        toast.info(m.orders_refunded_meanwhile());
       }
     });
 
@@ -145,13 +147,11 @@ export function OrderView({ initial }: { initial: Order }) {
           <p className="text-muted-foreground text-sm">
             {order.paidAt ? (
               <>
-                Paid{" "}
-                <time
-                  dateTime={new Date(order.paidAt).toISOString()}
-                  suppressHydrationWarning
-                >
-                  {formatDateTime(order.paidAt)}
-                </time>{" "}
+                <Timed
+                  at={order.paidAt}
+                  message={m.orders_paid_on}
+                  when={formatDateTime(order.paidAt)}
+                />{" "}
                 ·{" "}
               </>
             ) : null}
@@ -163,24 +163,35 @@ export function OrderView({ initial }: { initial: Order }) {
         <div className="flex flex-wrap gap-2">
           {next.includes("CANCELLED") ? (
             <Confirm
-              action="Cancel order"
-              description="The Stripe checkout closes and the reserved stock goes back on sale."
+              action={m.orders_cancel()}
+              description={m.orders_cancel_hint()}
               disabled={pending}
               onConfirm={() =>
-                updateStatus("CANCELLED", `Order #${order.number} cancelled.`)
+                updateStatus(
+                  "CANCELLED",
+                  m.orders_cancelled({ number: order.number }),
+                )
               }
-              title={`Cancel order #${order.number}?`}
+              title={m.orders_cancel_title({ number: order.number })}
             />
           ) : null}
           {next.includes("REFUNDED") && keptOf(order) ? (
             <Confirm
-              action="Refund"
-              description={`Stripe refunds ${formatPrice(keptOf(order), order.currency)} to ${customerName(order.customer)}. ${order.delivery.method === "PICKUP" ? "If the order is not picked up yet, its items go back on sale." : "Parcels not shipped yet are cancelled and their items go back on sale."} This can’t be undone.`}
+              action={m.orders_refund()}
+              description={(order.delivery.method === "PICKUP"
+                ? m.orders_refund_hint_pickup
+                : m.orders_refund_hint)({
+                amount: formatPrice(keptOf(order), order.currency),
+                name: customerName(order.customer),
+              })}
               disabled={pending}
               onConfirm={() =>
-                updateStatus("REFUNDED", `Order #${order.number} refunded.`)
+                updateStatus(
+                  "REFUNDED",
+                  m.orders_refunded({ number: order.number }),
+                )
               }
-              title={`Refund order #${order.number}?`}
+              title={m.orders_refund_title({ number: order.number })}
             />
           ) : null}
         </div>
@@ -218,7 +229,7 @@ export function OrderView({ initial }: { initial: Order }) {
         <aside className="flex flex-col gap-4">
           <Card size="sm">
             <CardHeader>
-              <CardTitle>Customer</CardTitle>
+              <CardTitle>{m.orders_column_customer()}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-1">
               <Buyer order={order} />
@@ -244,16 +255,15 @@ export function OrderView({ initial }: { initial: Order }) {
             <CardHeader>
               <CardTitle>
                 {order.delivery.method === "PICKUP"
-                  ? "Collected By Customer"
-                  : "Ship To"}
+                  ? m.orders_collected_by()
+                  : m.orders_ship_to()}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <DeliveredTo order={order} />
               {order.maxDays ? (
                 <p className="text-muted-foreground mt-2 text-xs">
-                  Promised within {order.maxDays}{" "}
-                  {order.maxDays === 1 ? "day" : "days"} of the order.
+                  {m.orders_promised({ count: order.maxDays })}
                 </p>
               ) : null}
             </CardContent>
@@ -261,7 +271,7 @@ export function OrderView({ initial }: { initial: Order }) {
 
           <Card size="sm">
             <CardHeader>
-              <CardTitle>Payment</CardTitle>
+              <CardTitle>{m.orders_payment()}</CardTitle>
             </CardHeader>
             <CardContent>
               {order.stripePaymentIntentId ? (
@@ -279,16 +289,19 @@ export function OrderView({ initial }: { initial: Order }) {
               ) : (
                 <span className="text-muted-foreground">
                   {order.status === "PENDING"
-                    ? "Awaiting payment on Stripe."
-                    : "No Stripe payment."}
+                    ? m.orders_payment_awaited()
+                    : m.orders_payment_none()}
                 </span>
               )}
               <PaymentNotes order={order} />
               {order.status === "CANCELLED" ? null : (
                 <p className="text-muted-foreground mt-2 text-xs tabular-nums">
-                  Rechop fee{" "}
-                  {formatPrice(order.applicationFeeAmount, order.currency)}
-                  {FEE_NOTE[order.status]}
+                  {FEE_NOTE[order.status]({
+                    amount: formatPrice(
+                      order.applicationFeeAmount,
+                      order.currency,
+                    ),
+                  })}
                 </p>
               )}
               {order.termsId ? (
@@ -304,14 +317,15 @@ export function OrderView({ initial }: { initial: Order }) {
 
 function PaymentNotes({ order }: { order: Order }) {
   const notes = [
-    order.disputed &&
-      "The customer contests this payment with their bank. Answer from your Stripe Dashboard: Stripe refuses a refund once the bank has taken the payment back.",
+    order.disputed && m.orders_note_disputed(),
     refundDue(order) &&
-      `${formatPrice(keptOf(order), order.currency)} did not reach the customer yet. Follow the refund in your Stripe Dashboard, or pay them back another way if it failed.`,
+      m.orders_note_refund_due({
+        amount: formatPrice(keptOf(order), order.currency),
+      }),
     order.status === "PAID" &&
       order.stripePaymentIntentId &&
       !order.disputed &&
-      "To refund a part of it, open the payment in your Stripe Dashboard: this order follows.",
+      m.orders_note_partial(),
   ].filter(Boolean);
   return notes.map((note) => (
     <p className="text-muted-foreground mt-2 text-xs" key={note as string}>
@@ -330,13 +344,17 @@ const STEP = {
 
 const PARCEL_STEPS = {
   HOME: [
-    { name: "Prepared", status: "PREPARED", date: "preparedAt" },
-    { name: "Shipped", status: "SHIPPED", date: "shippedAt" },
-    { name: "Delivered", status: "DELIVERED", date: "deliveredAt" },
+    {
+      name: m.orders_progress_prepared,
+      status: "PREPARED",
+      date: "preparedAt",
+    },
+    { name: m.orders_shipped, status: "SHIPPED", date: "shippedAt" },
+    { name: m.orders_delivered, status: "DELIVERED", date: "deliveredAt" },
   ],
   PICKUP: [
-    { name: "Ready", status: "PREPARED", date: "preparedAt" },
-    { name: "Picked Up", status: "DELIVERED", date: "deliveredAt" },
+    { name: m.orders_progress_ready, status: "PREPARED", date: "preparedAt" },
+    { name: m.orders_picked_up, status: "DELIVERED", date: "deliveredAt" },
   ],
 } as const;
 
@@ -358,9 +376,13 @@ const stepsOf = (order: Order): Step[] => {
   const parcelSteps = PARCEL_STEPS[order.delivery.method];
   if (order.status === "PENDING") {
     return [
-      { name: "Awaiting Payment", at: order.createdAt, state: "current" },
+      {
+        name: m.orders_status_pending(),
+        at: order.createdAt,
+        state: "current",
+      },
       ...parcelSteps.map(({ name }): Step => ({
-        name,
+        name: name({ what: "order" }),
         at: null,
         state: "todo",
       })),
@@ -369,17 +391,27 @@ const stepsOf = (order: Order): Step[] => {
   if (order.status === "CANCELLED") {
     return paidLate(order)
       ? [
-          { name: "Cancelled", at: order.closedAt, state: "closed" },
+          {
+            name: m.orders_status_cancelled(),
+            at: order.closedAt,
+            state: "closed",
+          },
           {
             name:
               order.refundedAmount === order.totalAmount
-                ? "Paid Late, Refunded"
-                : "Paid Late",
+                ? m.orders_progress_paid_late_refunded()
+                : m.orders_progress_paid_late(),
             at: order.paidAt,
             state: "refunded",
           },
         ]
-      : [{ name: "Not Paid", at: order.closedAt, state: "closed" }];
+      : [
+          {
+            name: m.orders_status_not_paid(),
+            at: order.closedAt,
+            state: "closed",
+          },
+        ];
   }
   const refunded = order.status === "REFUNDED";
   const parcels = order.fulfillments.filter(
@@ -395,16 +427,18 @@ const stepsOf = (order: Order): Step[] => {
       const done = parcels.length > 0 && there.length === parcels.length;
       const dates = there.flatMap((parcel) => parcel[date] ?? []);
       return {
-        name,
+        name: name({ what: "order" }),
         done,
         at: done && dates.length ? latest(dates) : null,
-        hint: there.length ? `${there.length} of ${parcels.length}` : undefined,
+        hint: there.length
+          ? m.orders_progress_of({ done: there.length, total: parcels.length })
+          : undefined,
       };
     })
     .filter(({ done }) => done || !refunded);
   const current = reached.findIndex(({ done }) => !done);
   return [
-    { name: "Paid", at: order.paidAt, state: "done" },
+    { name: m.orders_status_paid(), at: order.paidAt, state: "done" },
     ...reached.map(({ done, ...step }, index): Step => {
       if (done) {
         return { ...step, state: "done" };
@@ -416,8 +450,8 @@ const stepsOf = (order: Order): Step[] => {
           {
             name:
               order.lostAmount && !order.refundedAmount
-                ? "Dispute Lost"
-                : "Refunded",
+                ? m.orders_badge_dispute_lost()
+                : m.orders_status_refunded(),
             at: order.closedAt,
             state: "refunded",
           } as const,
@@ -430,7 +464,7 @@ function Progress({ order }: { order: Order }) {
   const steps = stepsOf(order);
   return (
     <ol
-      aria-label="Order progress"
+      aria-label={m.orders_progress()}
       className="bg-card grid rounded-xl border p-4"
       style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
     >
@@ -470,7 +504,7 @@ function Progress({ order }: { order: Order }) {
                 {formatDateTime(at)}
               </time>
             ) : (
-              (hint ?? (state === "current" ? "Next step" : "—"))
+              (hint ?? (state === "current" ? m.orders_progress_next() : "—"))
             )}
           </span>
         </li>
@@ -482,7 +516,7 @@ function Progress({ order }: { order: Order }) {
 function Rate({ taxRate }: { taxRate: number | null }) {
   return taxRate ? (
     <span className="text-muted-foreground block text-xs whitespace-nowrap">
-      VAT {formatRate(taxRate)}
+      {m.orders_vat({ rate: formatRate(taxRate) })}
     </span>
   ) : null;
 }
@@ -497,14 +531,14 @@ function PackContents({
   return (
     <table className="mt-2 ml-15 w-[calc(100%-3.75rem)] text-xs tabular-nums">
       <caption className="text-muted-foreground mb-1 text-left font-medium">
-        In this pack
+        {m.orders_pack_contents()}
       </caption>
       <thead className="sr-only">
         <tr>
-          <th scope="col">Item</th>
-          <th scope="col">Quantity</th>
-          <th scope="col">Unit price</th>
-          <th scope="col">Share of the pack</th>
+          <th scope="col">{m.orders_item()}</th>
+          <th scope="col">{m.orders_quantity()}</th>
+          <th scope="col">{m.orders_unit_price()}</th>
+          <th scope="col">{m.orders_pack_share()}</th>
         </tr>
       </thead>
       <tbody>
@@ -539,7 +573,7 @@ function PackContents({
             </td>
             <td
               className="text-foreground pl-2 text-right"
-              title="Share of the pack line’s total: refunds and VAT per item read it"
+              title={m.orders_pack_share_hint()}
             >
               {formatPrice(child.allocatedAmount, currency)}
               <Rate taxRate={child.taxRate} />
@@ -552,9 +586,8 @@ function PackContents({
 }
 
 const NO_VAT = {
-  EXPORT:
-    "No VAT: delivered outside the VAT area of the EU. Keep the proof that it left.",
-  FRANCHISE: "No VAT: article 293 B of the French tax code.",
+  EXPORT: m.orders_vat_export,
+  FRANCHISE: m.orders_vat_exempt,
 };
 
 function Vat({ order: { currency, taxes, taxScheme } }: { order: Order }) {
@@ -562,14 +595,16 @@ function Vat({ order: { currency, taxes, taxScheme } }: { order: Order }) {
     taxes.map(({ netAmount, taxAmount, taxRate }) => (
       <div className="contents" key={taxRate}>
         <dt className="text-muted-foreground">
-          Including {formatRate(taxRate)} VAT, on{" "}
-          {formatPrice(netAmount, currency)}
+          {m.orders_vat_including({
+            amount: formatPrice(netAmount, currency),
+            rate: formatRate(taxRate),
+          })}
         </dt>
         <dd className="text-right">{formatPrice(taxAmount, currency)}</dd>
       </div>
     ))
   ) : (
-    <dd className="text-muted-foreground col-span-2">{NO_VAT[taxScheme]}</dd>
+    <dd className="text-muted-foreground col-span-2">{NO_VAT[taxScheme]()}</dd>
   );
 }
 
@@ -579,13 +614,19 @@ const TAG =
 function ItemTags({ item }: { item: OrderModel.orderResult["items"][number] }) {
   return (
     <>
-      {item.giftOf ? <span className={`text-success ${TAG}`}>Gift</span> : null}
+      {item.giftOf ? (
+        <span className={`text-success ${TAG}`}>{m.orders_gift()}</span>
+      ) : null}
       {item.perishable ? (
-        <span className={`text-muted-foreground ${TAG}`}>Perishable</span>
+        <span className={`text-muted-foreground ${TAG}`}>
+          {m.orders_perishable()}
+        </span>
       ) : null}
       {item.productId && item.variantId ? null : (
         <span className={`text-muted-foreground ${TAG}`}>
-          {item.productId ? "Variant deleted" : "Product deleted"}
+          {item.productId
+            ? m.orders_variant_deleted()
+            : m.orders_product_deleted()}
         </span>
       )}
     </>
@@ -595,26 +636,35 @@ function ItemTags({ item }: { item: OrderModel.orderResult["items"][number] }) {
 function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
-    ["Subtotal", formatPrice(order.subtotalAmount, order.currency)],
+    [m.orders_subtotal(), formatPrice(order.subtotalAmount, order.currency)],
     ...(order.discountAmount || order.discounts.length
       ? [
           [
-            `Discount · ${[...order.discounts.map(({ name }) => name), order.discountCode].filter(Boolean).join(" · ")}`,
+            m.orders_discount({
+              names: [
+                ...order.discounts.map(({ name }) => name),
+                order.discountCode,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            }),
             order.discountAmount
               ? `−${formatPrice(order.discountAmount, order.currency)}`
-              : "Free shipping",
+              : m.orders_free_shipping(),
           ] as const,
         ]
       : []),
     [
-      order.delivery.method === "PICKUP" ? "Pickup" : "Shipping",
+      order.delivery.method === "PICKUP"
+        ? m.orders_pickup()
+        : m.orders_column_shipping(),
       formatPrice(order.shippingAmount, order.currency),
     ],
   ] as const;
   const returned = (
     [
-      ["Refunded", order.refundedAmount],
-      ["Lost in a dispute", order.lostAmount],
+      [m.orders_refunded_amount(), order.refundedAmount],
+      [m.orders_lost_amount(), order.lostAmount],
     ] as const
   ).flatMap(([name, amount]) =>
     amount ? [[name, `−${formatPrice(amount, order.currency)}`] as const] : [],
@@ -622,10 +672,10 @@ function Items({ order }: { order: Order }) {
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="border-b py-3">
-        <CardTitle>Items</CardTitle>
+        <CardTitle>{m.orders_items()}</CardTitle>
         <CardAction className="text-muted-foreground text-xs tabular-nums">
-          {formatCount(units)} {units === 1 ? "unit" : "units"} ·{" "}
-          {order.items.length} {order.items.length === 1 ? "line" : "lines"}
+          {m.orders_units(plural(units))} ·{" "}
+          {m.orders_lines(plural(order.items.length))}
         </CardAction>
       </CardHeader>
       <ul className="divide-y">
@@ -702,7 +752,7 @@ function Items({ order }: { order: Order }) {
           </div>
         ))}
         <dt className="mt-1.5 border-t border-dashed pt-2.5 font-semibold">
-          Total
+          {m.common_total()}
         </dt>
         <dd className="mt-1.5 border-t border-dashed pt-2.5 text-right text-base font-semibold">
           {formatPrice(order.totalAmount, order.currency)}
@@ -746,7 +796,7 @@ function Confirm({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep Order</AlertDialogCancel>
+          <AlertDialogCancel>{m.orders_keep()}</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
               setOpen(false);
@@ -776,8 +826,8 @@ function Buyer({ order: { customer, status } }: { order: Order }) {
       <span className="truncate font-medium">{customerName(customer)}</span>
       <span className="text-muted-foreground text-xs text-pretty">
         {status === "PENDING"
-          ? "Guest, not paid yet: they join your customers once they pay."
-          : "Guest whose order was cancelled before they paid: their name and email were erased."}
+          ? m.orders_guest_unpaid()
+          : m.orders_guest_erased()}
       </span>
     </>
   );

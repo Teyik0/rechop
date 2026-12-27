@@ -1,0 +1,58 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "customers_with_paid": "Avec commande payée",
+  "customers_without_paid": "Sans commande payée",
+  "customers_no_paid_yet": "Aucune commande payée",
+  "customers_joined_30": "+{count} en 30 jours",
+  "customers_since": "Client depuis",
+  "customers_since_date": "Client depuis le {date}",
+  "customers_last_order": "Dernière commande",
+  "customers_total_spent": "Total dépensé",
+  "customers_paid_orders": "Commandes payées",
+  "customers_average_order": "Panier moyen",
+  "customers_name": "Nom",
+  "customers_sort_recent": "Plus récente",
+  "customers_sort_not_recent": "Moins récente",
+  "customers_any": "Tous",
+  "customers_with": "Avec",
+  "customers_none": "Sans",
+  "customers_spent_in": "Dépensé en {currency}",
+  "customers_search": "Rechercher un client",
+  "customers_search_placeholder": "Nom ou e-mail…",
+  "customers_chip_orders": "Commandes : {orders}",
+  "customers_chip_since": "Client depuis : {period}",
+  "customers_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} client",
+        "countPlural=other": "{shown} clients"
+      }
+    }
+  ],
+  "customers_new_30": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} nouveau en 30 jours",
+        "countPlural=other": "{shown} nouveaux en 30 jours"
+      }
+    }
+  ],
+  "customers_none_found": "Aucun client trouvé",
+  "customers_account_deleted": "Ce client a supprimé son compte.",
+  "customers_unpaid": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} non payée",
+        "countPlural=other": "{shown} non payées"
+      }
+    }
+  ],
+  "customers_no_orders": "Pas encore de commande.",
+  "customers_date": "Date"
+}

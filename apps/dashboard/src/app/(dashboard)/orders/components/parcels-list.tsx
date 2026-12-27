@@ -15,6 +15,7 @@ import { RowsSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
 import { formatAgo } from "../../../../lib/format";
 import { useStores } from "../../../../lib/stores";
+import { m } from "../../../../paraglide/messages";
 import type { Step } from "../constants";
 import { NOTHING_AT } from "../constants";
 import type { OrdersQuery } from "../query";
@@ -22,6 +23,7 @@ import { listOf } from "../query";
 import { AlertBadges, isLate, ParcelState } from "./order-status";
 import { ParcelBody } from "./parcel-body";
 import { DeliveredTo } from "./shipping-address";
+import { Timed } from "./timed";
 import { useOrder } from "./use-order";
 import type { OrderPages } from "./use-order-pages";
 
@@ -86,12 +88,12 @@ export function ParcelsList({
             <Empty className="border">
               <EmptyHeader>
                 <EmptyTitle>
-                  {NOTHING_AT[query.delivery === "PICKUP" ? "PICKUP" : step]}
+                  {NOTHING_AT[query.delivery === "PICKUP" ? "PICKUP" : step]()}
                 </EmptyTitle>
                 <EmptyDescription>
                   {filtered
-                    ? "No order at this step matches the filters."
-                    : "Paid orders appear here when a parcel reaches this step."}
+                    ? m.orders_nothing_filtered()
+                    : m.orders_nothing_yet()}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -172,7 +174,7 @@ function OrderParcels({
 
   return (
     <li
-      aria-label={`Order #${order.number}`}
+      aria-label={m.orders_number({ number: order.number })}
       className="focus-visible:bg-primary/5 grid gap-x-6 gap-y-3 px-4 py-4 text-sm outline-none @2xl/main:grid-cols-[8rem_11rem_minmax(0,1fr)]"
       ref={row}
       tabIndex={-1}
@@ -190,13 +192,11 @@ function OrderParcels({
           <p
             className={`text-xs ${late ? "text-warning" : "text-muted-foreground"}`}
           >
-            Paid{" "}
-            <time
-              dateTime={new Date(order.paidAt).toISOString()}
-              suppressHydrationWarning
-            >
-              {formatAgo(order.paidAt)}
-            </time>
+            <Timed
+              at={order.paidAt}
+              message={m.orders_paid_at}
+              when={formatAgo(order.paidAt)}
+            />
           </p>
         ) : null}
         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
@@ -211,7 +211,10 @@ function OrderParcels({
               <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-xs">
                 {several ? (
                   <span className="text-foreground font-medium">
-                    Parcel {place} of {order.fulfillments.length}
+                    {m.orders_parcel_of({
+                      part: place,
+                      total: order.fulfillments.length,
+                    })}
                   </span>
                 ) : null}
                 {!locationId && locations.length > 1 ? (

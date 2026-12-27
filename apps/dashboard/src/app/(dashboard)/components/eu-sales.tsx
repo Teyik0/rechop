@@ -2,6 +2,7 @@ import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { TriangleAlertIcon } from "lucide-react";
 
 import { formatPrice } from "../../../lib/format";
+import { m } from "../../../paraglide/messages";
 
 export function EuSales({
   alertAt,
@@ -15,7 +16,7 @@ export function EuSales({
   }
   return (
     <section
-      aria-label="Sales to other EU countries"
+      aria-label={m.home_eu()}
       className="bg-card flex gap-3 rounded-xl border p-4 text-sm"
     >
       <TriangleAlertIcon
@@ -24,15 +25,12 @@ export function EuSales({
       />
       <div className="grid gap-1">
         <h2 className="font-semibold">
-          {formatPrice(sold, "EUR")} sold to other EU countries{" "}
-          {sold === thisYear ? "this year" : "last year"}
+          {(sold === thisYear ? m.home_eu_this_year : m.home_eu_last_year)({
+            amount: formatPrice(sold, "EUR"),
+          })}
         </h2>
         <p className="text-muted-foreground max-w-prose text-pretty">
-          Above {formatPrice(limit, "EUR")} a year without VAT, all these
-          countries and all your sales channels together, you owe the VAT of
-          each customer’s country, declared at the European one-stop shop (OSS).
-          Rechop does not compute it. Ask your accountant, or stop shipping
-          there in Settings › Shipping.
+          {m.home_eu_hint({ limit: formatPrice(limit, "EUR") })}
         </p>
       </div>
     </section>

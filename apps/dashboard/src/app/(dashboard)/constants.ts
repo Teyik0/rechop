@@ -1,6 +1,7 @@
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 
+import { m } from "../../paraglide/messages";
 import { PAID_STATUSES } from "./orders/constants";
 
 export const RECENT_ORDERS = { status: PAID_STATUSES, take: 5 };
@@ -17,17 +18,10 @@ export const hourIn = new Intl.DateTimeFormat("en-US", {
   timeZone: SHOP_TIME_ZONE,
 });
 
-export const today = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: SHOP_TIME_ZONE,
-});
-
 export const GREETINGS = [
-  [18, "Good evening"],
-  [12, "Good afternoon"],
-  [0, "Good morning"],
+  [18, m.home_greeting_evening],
+  [12, m.home_greeting_afternoon],
+  [0, m.home_greeting_morning],
 ] as const;
 
 export const ROW =

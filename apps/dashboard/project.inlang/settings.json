@@ -9,7 +9,10 @@
       "./messages/{locale}/refusal.json",
       "./messages/{locale}/chat.json",
       "./messages/{locale}/auth.json",
-      "./messages/{locale}/account.json"
+      "./messages/{locale}/account.json",
+      "./messages/{locale}/home.json",
+      "./messages/{locale}/orders.json",
+      "./messages/{locale}/customers.json"
     ]
   }
 }

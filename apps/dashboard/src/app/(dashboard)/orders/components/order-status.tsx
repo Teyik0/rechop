@@ -3,6 +3,8 @@ import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Badge } from "@rechop/ui/components/badge";
 
 import { formatPickup, formatShopDay } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
+import type { Subject } from "../constants";
 import { COLLECTED, SHIPPING, STATUS } from "../constants";
 
 const ORDER_BADGE = {
@@ -58,11 +60,11 @@ const parcelEmail = (
   index: number,
 ) => {
   if (delivery.method === "PICKUP") {
-    return "that it is ready";
+    return m.orders_unsent_ready();
   }
   return fulfillments.length > 1
-    ? `the tracking number of parcel ${index + 1}`
-    : "its tracking number";
+    ? m.orders_unsent_tracking_part({ part: index + 1 })
+    : m.orders_unsent_tracking();
 };
 
 export const unsentEmails = (
@@ -71,12 +73,12 @@ export const unsentEmails = (
     "delivery" | "fulfillments" | "notEmailed" | "withdrawals"
   >,
 ) => [
-  ...(order.notEmailed ? ["its confirmation"] : []),
+  ...(order.notEmailed ? [m.orders_unsent_confirmation()] : []),
   ...order.fulfillments.flatMap((parcel, index) =>
     parcel.notEmailed ? [parcelEmail(order, index)] : [],
   ),
   ...order.withdrawals.flatMap(({ email, notEmailed }) =>
-    notEmailed ? [`the receipt of their withdrawal, for ${email}`] : [],
+    notEmailed ? [m.orders_unsent_receipt({ email })] : [],
   ),
 ];
 
@@ -98,31 +100,35 @@ export const hasLeft = ({ fulfillments }: Pick<Order, "fulfillments">) =>
 const withdrawalAlert = (order: Order) => {
   const [due] = order.withdrawals.filter(({ open }) => open);
   if (!due) {
-    return ["Withdrawal", ORDER_BADGE.CANCELLED] as const;
+    return [m.orders_withdrawal(), ORDER_BADGE.CANCELLED] as const;
   }
   const late = new Date(due.refundBy).getTime() < Date.now() && !hasLeft(order);
   return [
-    `Withdrawal · Refund by ${formatShopDay(due.refundBy)}`,
+    m.orders_badge_withdrawal_due({ date: formatShopDay(due.refundBy) }),
     late ? ALERT : WARNING,
   ] as const;
 };
 
 const alertsOf = (order: Order) => [
   ...(order.withdrawals.length ? [withdrawalAlert(order)] : []),
-  ...(order.disputed ? [["Disputed", ALERT] as const] : []),
-  ...(order.lostAmount ? [["Dispute Lost", ALERT] as const] : []),
-  ...(refundDue(order) ? [["Refund Due", WARNING] as const] : []),
+  ...(order.disputed ? [[m.orders_badge_disputed(), ALERT] as const] : []),
+  ...(order.lostAmount
+    ? [[m.orders_badge_dispute_lost(), ALERT] as const]
+    : []),
+  ...(refundDue(order)
+    ? [[m.orders_badge_refund_due(), WARNING] as const]
+    : []),
   ...(order.status === "PAID" && order.refundedAmount
-    ? [["Partially Refunded", WARNING] as const]
+    ? [[m.orders_badge_partly_refunded(), WARNING] as const]
     : []),
   ...(paidLate(order) && order.refundedAmount === order.totalAmount
-    ? [["Refunded", ALERT] as const]
+    ? [[m.orders_status_refunded(), ALERT] as const]
     : []),
   ...(unsentEmails(order).length
-    ? [["Customer Not Emailed", WARNING] as const]
+    ? [[m.orders_badge_not_emailed(), WARNING] as const]
     : []),
   ...(unalertedPlaces(order).length
-    ? [["Location Not Emailed", WARNING] as const]
+    ? [[m.orders_badge_not_alerted(), WARNING] as const]
     : []),
 ];
 
@@ -138,7 +144,7 @@ export function OrderBadges({ order }: { order: Order }) {
   return (
     <span className="flex flex-wrap items-center gap-1">
       <Badge className={ORDER_BADGE[order.status]}>
-        {paidLate(order) ? "Cancelled" : STATUS[order.status]}
+        {paidLate(order) ? m.orders_status_cancelled() : STATUS[order.status]()}
       </Badge>
       <AlertBadges order={order} />
     </span>
@@ -163,15 +169,19 @@ export const isLate = ({
 export function ParcelState({
   method,
   status,
+  what = "parcel",
 }: {
   method: OrderModel.DeliveryMethod;
   status: OrderModel.FulfillmentStatus;
+  what?: Subject;
 }) {
   const names = method === "PICKUP" ? COLLECTED : SHIPPING;
   return (
     <span className="text-muted-foreground inline-flex items-center gap-1.5 text-sm whitespace-nowrap">
       <span aria-hidden className={`size-1.5 rounded-full ${DOT[status]}`} />
-      {status === "CANCELLED" ? "Cancelled" : names[status]}
+      {status === "CANCELLED"
+        ? m.orders_parcel_cancelled()
+        : names[status]({ what })}
     </span>
   );
 }
@@ -190,17 +200,19 @@ export function ShippingState({
   }
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
-      <ParcelState method={delivery.method} status={shipping} />
+      <ParcelState method={delivery.method} status={shipping} what="order" />
       {fulfillments.length > 1 ? (
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
-          {fulfillments.length} parcels
+          {m.orders_parcel_count({ count: fulfillments.length })}
         </span>
       ) : null}
       {delivery.method === "PICKUP" &&
       pickupAt &&
       (shipping === "PENDING" || shipping === "PREPARED") ? (
         <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
-          Pickup {formatPickup(pickupAt, delivery.timeZone)}
+          {m.orders_pickup_at({
+            when: formatPickup(pickupAt, delivery.timeZone),
+          })}
         </span>
       ) : null}
     </span>
