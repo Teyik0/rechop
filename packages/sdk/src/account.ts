@@ -31,7 +31,7 @@ export interface Account extends Observable<AccountState> {
   resetPassword: (
     typed: Credentials & { code: string; password: string },
   ) => Promise<Answer<"accountSession">>;
-  revokeSession: Client["account"]["closeSession"];
+  revokeSession: (id: string) => Promise<Answer<"accountSessionClosed">>;
   sendCode: (
     email: string,
     purpose?: CodePurpose,

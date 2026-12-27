@@ -609,7 +609,8 @@ describe("The SDK's customer account against the API", () => {
       expect(rechop.account.get()).toEqual({ customer: null });
 
       await rechop.account.signIn({ email, password: PASSWORD });
-      const named = await rechop.account.revokeSession("current");
+      // @ts-expect-error a session is closed by its id, with the session of the page
+      const named = await rechop.account.revokeSession("current", DEAD_TOKEN);
       expect(named.data?.current).toBe(true);
       expect(rechop.account.get()).toEqual({ customer: null });
       sent.length = 0;
