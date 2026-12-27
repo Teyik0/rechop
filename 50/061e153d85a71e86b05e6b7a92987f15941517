@@ -1,0 +1,40 @@
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_2447e19567e426 63,77-79
+  s_50ebb1e8602d7c::t_5a2933d4455518 397-454
+apps/server/src/modules/customer-accounts/service.ts
+  s_50ebb1e8602d7c::t_4c7cae8c0708d6 243,246
+apps/server/tests/utils/helper.ts
+  s_50ebb1e8602d7c::t_5836b995c655f3 2198
+  s_50ebb1e8602d7c::t_9bb1a9354401a1 27
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_2447e19567e426 166,202-203,270
+  s_50ebb1e8602d7c::t_45116e08b2f0ed 165,199-200,257-258
+apps/dashboard/messages/fr/settings.json
+  s_50ebb1e8602d7c::t_5a2933d4455518 115
+apps/server/tests/customer-accounts.test.ts
+  s_50ebb1e8602d7c::t_5836b995c655f3 1129-1130,1132-1134
+  s_50ebb1e8602d7c::t_2447e19567e426 543-567
+  s_50ebb1e8602d7c::t_d17ad9cf36b4f0 542
+apps/dashboard/messages/en/settings.json
+  s_50ebb1e8602d7c::t_5a2933d4455518 115
+packages/sdk/README.md
+  s_50ebb1e8602d7c::t_5a2933d4455518 107
+apps/server/src/modules/customers/helpers/sheet.ts
+  s_50ebb1e8602d7c::t_4c7cae8c0708d6 187,192-194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "50061e153d85a71e86b05e6b7a92987f15941517",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
