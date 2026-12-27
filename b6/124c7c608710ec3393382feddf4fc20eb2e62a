@@ -1,0 +1,26 @@
+packages/sdk/package.json
+  s_c638a00434e5cc::t_2ed525b19719e1 3
+packages/sdk/consumer/package.json
+  s_c638a00434e5cc::t_2ed525b19719e1 6
+packages/sdk/README.md
+  s_c638a00434e5cc::t_ecb2eaf1e40a06 42-43,73
+  s_c638a00434e5cc::t_89739e3c5caaf7 74
+bun.lock
+  s_c638a00434e5cc::t_6627aba1629241 165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b6124c7c608710ec3393382feddf4fc20eb2e62a",
+  "prompts": {},
+  "sessions": {
+    "s_c638a00434e5cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5acd055-6d70-4896-a646-f169e7cc7f86",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
