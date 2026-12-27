@@ -43,6 +43,7 @@ export interface GoogleAccount {
 export type Outcome = { account: GoogleAccount } | { failed: GoogleFailure };
 
 export interface Returned extends Asked {
+  id: string;
   outcome: Outcome;
 }
 
@@ -219,7 +220,14 @@ export async function returnTo(
   };
   const outcome = code && !error ? await readAt(attempt, code) : cancelled;
   const { challenge, locale, origin, storeId } = attempt;
-  const returned: Returned = { challenge, locale, origin, storeId, outcome };
+  const returned: Returned = {
+    id: newSecret(),
+    challenge,
+    locale,
+    origin,
+    storeId,
+    outcome,
+  };
   const pass = await seal("google-return", returned, GOOGLE_RETURN_SECONDS);
   return `${origin}/#${GOOGLE_RETURN_MARK}=${pass}`;
 }

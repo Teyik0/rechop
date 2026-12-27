@@ -77,7 +77,7 @@ const openTab = (at: string) => {
     },
   });
   Object.assign(globalThis, { window: tab, document: {} });
-  const load = (url?: string) => {
+  const load = (url?: string, session?: "memory") => {
     if (url) {
       tab.location.href = url;
     }
@@ -85,6 +85,7 @@ const openTab = (at: string) => {
       storeId: spiceWorldStoreId,
       apiUrl: "http://localhost",
       fetch: fromSite,
+      session,
     });
     rechop.account.start();
     return rechop;
@@ -112,9 +113,9 @@ const atGoogle = async (
   return String(landed.headers.get("location"));
 };
 
-const leaveForGoogle = async (at = SIGN_IN) => {
+const leaveForGoogle = async (at = SIGN_IN, session?: "memory") => {
   const browser = openTab(at);
-  const page = browser.load();
+  const page = browser.load(undefined, session);
   const { data, error } = await page.account.signInWithGoogle({ locale: "fr" });
   expect(error).toBeNull();
   expectDefined(data);
@@ -237,6 +238,81 @@ describe("The SDK's Google sign-in against the API", () => {
         googleError: { code: "GOOGLE_SIGN_IN_CANCELLED" },
       });
       expect(second.tab.location.href).toBe(HOME);
+    },
+  );
+
+  test.serial(
+    "a page left for another part of the home page gets its answer there, without a load that never comes",
+    async () => {
+      const menu = `${HOME}#menu`;
+      const email = customerEmail();
+      const asked = await leaveForGoogle(menu);
+      const told = asked.load(
+        await atGoogle(asked.started, { profile: gmail({ email }) }),
+      );
+      await settled(told);
+      expect(asked.tab.location.href).toBe(menu);
+      expect(told.account.get()).toMatchObject({
+        customer: null,
+        googleError: { code: "EMAIL_CODE_REQUIRED", email },
+      });
+      expect(asked.tab.sessionStorage.getItem(KEPT)).toBeNull();
+      const entered = await told.account.signIn({
+        email,
+        code: codeSentTo(email).value,
+      });
+      expect(entered.data?.customer).toMatchObject({ email, google: true });
+
+      const profile = gmail();
+      const second = await leaveForGoogle(menu);
+      const signedIn = second.load(await atGoogle(second.started, { profile }));
+      await settled(signedIn);
+      expect(second.tab.location.href).toBe(menu);
+      expect(signedIn.account.get().customer?.email).toBe(profile.email);
+    },
+  );
+
+  test.serial(
+    "a session kept in memory stays on the home page, where it is signed in",
+    async () => {
+      const profile = gmail();
+      const { load, started, tab, visited } = await leaveForGoogle(
+        SIGN_IN,
+        "memory",
+      );
+      const home = load(await atGoogle(started, { profile }), "memory");
+      await settled(home);
+      expect(home.account.get().customer?.email).toBe(profile.email);
+      expect(visited).toEqual([started]);
+      expect(tab.location.href).toBe(HOME);
+      expect(tab.localStorage.getItem(SESSION)).toBeNull();
+    },
+  );
+
+  test.serial(
+    "two clicks on the button leave for Google once, with the secret that was kept",
+    async () => {
+      const { load, tab, visited } = openTab(SIGN_IN);
+      const page = load();
+      sent.length = 0;
+      const [first, second] = await Promise.all([
+        page.account.signInWithGoogle(),
+        page.account.signInWithGoogle(),
+      ]);
+      expect(first.data?.url).toBeString();
+      expect(second).toEqual(first);
+      expect(sent.filter((call) => call === "POST /account/google")).toEqual([
+        "POST /account/google",
+      ]);
+      expect(visited).toEqual([String(first.data?.url)]);
+      const profile = gmail();
+      const home = load(await atGoogle(visited[0] ?? "", { profile }));
+      await waitFor(() => {
+        expect(visited.at(-1)).toBe(SIGN_IN);
+        return Promise.resolve();
+      });
+      expect(home.account.get().customer?.email).toBe(profile.email);
+      expect(tab.localStorage.getItem(SESSION)).toBeString();
     },
   );
 

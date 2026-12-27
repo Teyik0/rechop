@@ -91,6 +91,10 @@ const unlessStorageRefuses = (write: () => void) => {
   }
 };
 
+const forgetful = new WeakMap<SessionStore, () => boolean>();
+
+const outlivesPage = (store: SessionStore) => !forgetful.get(store)?.();
+
 const memoryStore = (): SessionStore => {
   let token: string | null = null;
   return {
@@ -104,7 +108,7 @@ const memoryStore = (): SessionStore => {
 const localStore = (key: string): SessionStore => {
   const fallback = memoryStore();
   let refused = false;
-  return {
+  const store: SessionStore = {
     get: () => {
       try {
         const storage = storageOf("localStorage");
@@ -125,6 +129,8 @@ const localStore = (key: string): SessionStore => {
       });
     },
   };
+  forgetful.set(store, () => refused || !storageOf("localStorage"));
+  return store;
 };
 
 export const sessionKey = (storeId: string) => `rechop:${storeId}:session`;
@@ -134,7 +140,9 @@ export const sessionStoreOf = (
   option: SessionOption = "local",
 ): SessionStore => {
   if (option === "memory") {
-    return memoryStore();
+    const store = memoryStore();
+    forgetful.set(store, () => true);
+    return store;
   }
   return option === "local" ? localStore(sessionKey(storeId)) : option;
 };
@@ -216,9 +224,12 @@ const parsed = (url: string, base: string) => {
 const leftPage = (from: string | undefined) => {
   const { href, origin } = window.location;
   const left = from ? parsed(from, href) : null;
-  return left && left.origin === origin && left.href !== href
-    ? left.href
-    : undefined;
+  if (!left || left.origin !== origin || left.href === href) {
+    return;
+  }
+  const { hash } = left;
+  left.hash = "";
+  return { href: `${left.href}${hash}`, loads: left.href !== href };
 };
 
 export type Lost = (
@@ -265,6 +276,7 @@ export const createAccount = (
   const codes = codeIds(client.storeId);
   const tab = googleTab(client.storeId);
   let returning: Promise<void> | undefined;
+  let leaving: Promise<Answer<"accountGoogle">> | undefined;
   let reading = 0;
   let leaves = 0;
   let shown: string | null | undefined;
@@ -361,9 +373,14 @@ export const createAccount = (
       codes.keep(error.email, "signIn", error.codeId);
     }
     const left = leftPage(from);
-    if (left && (!error || tab.keep({ refused: error }))) {
-      window.location.replace(left);
+    const canLeave = error ? tab.keep({ refused: error }) : outlivesPage(store);
+    if (left?.loads && canLeave) {
+      window.location.replace(left.href);
       return;
+    }
+    tab.clear();
+    if (left && !left.loads) {
+      window.location.replace(left.href);
     }
     if (error) {
       state.set({ googleError: error });
@@ -404,6 +421,26 @@ export const createAccount = (
     return comeBack(hash.slice(GOOGLE_RETURN.length), held);
   };
 
+  const leaveForGoogle = async ({ locale }: { locale?: Locale } = {}) => {
+    const verifier = inBrowser()
+      ? base64url(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)))
+      : "";
+    if (!(verifier && tab.keep({ verifier, from: window.location.href }))) {
+      return { data: null, error: NO_TAB };
+    }
+    state.set({ googleError: undefined });
+    const answer = await client.account.startGoogle(
+      { challenge: await challengeOf(verifier) },
+      locale ? { locale } : {},
+    );
+    if (answer.data) {
+      window.location.assign(answer.data.url);
+    } else {
+      tab.clear();
+    }
+    return answer;
+  };
+
   const account: Account = {
     get: state.get,
     subscribe: state.subscribe,
@@ -425,24 +462,13 @@ export const createAccount = (
           ? { email, password: typed.password }
           : { email, code: codes.of(email, "signIn", typed.code) },
       ),
-    signInWithGoogle: async ({ locale } = {}) => {
-      const verifier = inBrowser()
-        ? base64url(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)))
-        : "";
-      if (!(verifier && tab.keep({ verifier, from: window.location.href }))) {
-        return { data: null, error: NO_TAB };
+    signInWithGoogle: async (options) => {
+      leaving ??= leaveForGoogle(options);
+      try {
+        return await leaving;
+      } finally {
+        leaving = undefined;
       }
-      state.set({ googleError: undefined });
-      const answer = await client.account.startGoogle(
-        { challenge: await challengeOf(verifier) },
-        locale ? { locale } : {},
-      );
-      if (answer.data) {
-        window.location.assign(answer.data.url);
-      } else {
-        tab.clear();
-      }
-      return answer;
     },
     unlinkGoogle: async () => {
       const { answer, mine, sent } = await tracked(() =>

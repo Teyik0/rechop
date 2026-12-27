@@ -1,14 +1,13 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, ne } from "drizzle-orm";
 
 import {
   customerIdentityTable,
   customerTable,
 } from "../../../../drizzle/schema";
 import { proveCustomer, renameCustomer } from "../../customers/helpers/sheet";
-
-export const hasGoogle = sql<boolean>`exists (select from ${customerIdentityTable} where ${customerIdentityTable.customerId} = ${customerTable.id} and ${customerIdentityTable.provider} = 'google')`;
+import { closeGoogleSessions } from "./sessions";
 
 const ofGoogle = (subject: string) =>
   and(
@@ -46,11 +45,15 @@ export async function linkGoogle(tx: Tx, customerId: string, subject: string) {
   if (held) {
     return false;
   }
-  await tx
+  const [replaced] = await tx
     .delete(customerIdentityTable)
     .where(
       and(googleOf(customerId), ne(customerIdentityTable.subject, subject)),
-    );
+    )
+    .returning({ customerId: customerIdentityTable.customerId });
+  if (replaced) {
+    await closeGoogleSessions(tx, customerId);
+  }
   const [linked] = await tx
     .insert(customerIdentityTable)
     .values({ customerId, provider: "google", subject })

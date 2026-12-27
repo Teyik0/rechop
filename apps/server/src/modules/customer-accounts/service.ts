@@ -61,7 +61,7 @@ import {
   unlinkGoogle,
 } from "./helpers/identities";
 import { countPasswordTry, limitCodes, limitGoogle } from "./helpers/limits";
-import { leaked, passwordMatches, sha256 } from "./helpers/secrets";
+import { leaked, passwordMatches } from "./helpers/secrets";
 import type { Entering, SignedIn } from "./helpers/sessions";
 import {
   accountOf,
@@ -218,7 +218,10 @@ export const customerAccountService = {
       const linked =
         taken.googleSubject !== null &&
         (await linkGoogle(tx, sheet.id, taken.googleSubject));
-      const token = await openSession(tx, sheet.id, { ...entry, via: "code" });
+      const token = await openSession(tx, sheet.id, {
+        ...entry,
+        via: taken.googleSubject === null ? "code" : "google",
+      });
       return {
         signedIn: { token, customer: await accountOf(tx, sheet.id) },
         notice: linked
@@ -316,7 +319,7 @@ export const customerAccountService = {
     if ("failed" in returned.outcome) {
       return new GOOGLE_REFUSALS[returned.outcome.failed]();
     }
-    const mark = sha256(code);
+    const mark = returned.id;
     if ((await admitUse("account-google:return", mark)).over) {
       return new SignInExpired();
     }

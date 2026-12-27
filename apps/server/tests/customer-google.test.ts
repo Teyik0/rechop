@@ -257,7 +257,7 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
       { subject: profile.sub },
     ]);
     expect(await sessionsOf(typed.data.customer.id)).toEqual([
-      { origin: site.origin, via: "code" },
+      { origin: site.origin, via: "google" },
     ]);
     await told(email, 1);
 
@@ -331,14 +331,43 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
   test("replaces the Google account of an address by the one Google now gives it, and says so", async () => {
     const first = gmail();
     const email = String(first.email);
-    const { customer } = await tabOn(site.origin).signIn(first);
+    const earlier = tabOn(site.origin);
+    const { customer } = await earlier.signIn(first);
+    const byCode = visitorOn(site.origin);
+    await byCode.enterByCode(email);
     const second = gmail({ email });
     const again = await tabOn(site.origin).signIn(second);
     expect(again.customer).toEqual(customer);
     expect(await identitiesOf(customer.id)).toMatchObject([
       { subject: second.sub },
     ]);
+    expect((await earlier.account.get()).status).toBe(401);
+    expect((await byCode.account.get()).status).toBe(200);
+    const open = await sessionsOf(customer.id);
+    expect(open.map(({ via }) => via).toSorted()).toEqual(["code", "google"]);
     await told(email, 2);
+  });
+
+  test("closes, when the owner removes Google, the session of whoever linked it with a code", async () => {
+    const email = workAddress();
+    const intruder = tabOn(site.origin);
+    const { codeId } = codeAsked(await intruder.enter(gmail({ email })));
+    const linked = await intruder.account.sessions.post({
+      email,
+      code: { id: codeId, value: codeSentTo(email).value },
+    });
+    expectDefined(linked.data);
+    intruder.carry(linked.data.token);
+    expect((await intruder.account.get()).data?.google).toBe(true);
+    await told(email, 1);
+
+    const owner = visitorOn(site.origin);
+    await owner.enterByCode(email);
+    const removed = await owner.account.google.delete();
+    expect(removed.data).toMatchObject({ email, google: false });
+    expect((await intruder.account.get()).status).toBe(401);
+    expect((await owner.account.get()).status).toBe(200);
+    expect(await identitiesOf(linked.data.customer.id)).toEqual([]);
   });
 
   test("is refused from a page that is not the store's", async () => {
@@ -401,6 +430,10 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
     ]);
     expect(answers.map(({ status }) => status).sort()).toEqual([201, 422, 422]);
     expect(refusal(await tab.exchange(first.code))).toEqual(EXPIRED);
+    expect(first.code).not.toBe(first.code.toUpperCase());
+    expect(refusal(await tab.exchange(first.code.toUpperCase()))).toEqual(
+      EXPIRED,
+    );
     const [sheet] = await sheetsOf(String(profile.email));
     expectDefined(sheet);
     expect(await sessionsOf(sheet.id)).toHaveLength(1);

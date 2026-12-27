@@ -15,6 +15,7 @@ import {
 } from "drizzle-orm";
 
 import {
+  customerIdentityTable,
   customerLoginTable,
   customerSessionTable,
   customerTable,
@@ -30,7 +31,6 @@ import {
   SESSION_IDLE_DAYS,
   SESSION_MAX_DAYS,
 } from "../constants";
-import { hasGoogle } from "./identities";
 import { newToken, tokenHash } from "./secrets";
 
 const days = (count: number) => sql`${`${count} days`}::interval`;
@@ -109,7 +109,7 @@ export async function closeSessions(
 export async function closeGoogleSessions(
   tx: Tx,
   customerId: string,
-  kept: string,
+  kept?: string,
 ) {
   await tx
     .delete(customerSessionTable)
@@ -117,10 +117,12 @@ export async function closeGoogleSessions(
       and(
         eq(customerSessionTable.customerId, customerId),
         eq(customerSessionTable.via, "google"),
-        ne(customerSessionTable.id, kept),
+        kept ? ne(customerSessionTable.id, kept) : undefined,
       ),
     );
 }
+
+const hasGoogle = sql<boolean>`exists (select from ${customerIdentityTable} where ${customerIdentityTable.customerId} = ${customerTable.id} and ${customerIdentityTable.provider} = 'google')`;
 
 const SEEN_EVERY_MS = SEEN_EVERY_MINUTES * 60_000;
 
