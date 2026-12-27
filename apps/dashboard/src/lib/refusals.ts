@@ -104,7 +104,8 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   VARIANT_ATTRIBUTE_VALUE_NOT_FOUND: () =>
     m.refusal_attribute_value_not_found(),
   VARIANT_COUNT_OUT_OF_RANGE: () => m.refusal_variant_count(),
-  VARIANT_IMAGE_NOT_FOUND: () => m.refusal_image_gone(),
+  VARIANT_IMAGE_EXISTS: () => m.refusal_variant_images_changed(),
+  VARIANT_IMAGE_NOT_FOUND: () => m.refusal_variant_images_changed(),
   VARIANT_IMAGE_UNKNOWN: () => m.refusal_image_gone(),
   VARIANT_IN_BUNDLE: () => m.refusal_variant_in_bundle(),
   VARIANT_RESERVED: () => m.refusal_variant_reserved(),
