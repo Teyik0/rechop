@@ -53,6 +53,7 @@ afterAll(() => {
 
 const sent: { path: string; signed: boolean }[] = [];
 const held = new Map<string, { answered: () => void; until: Promise<void> }>();
+const offline = new Set<string>();
 
 const hold = (call: string) => {
   const gate = Promise.withResolvers<void>();
@@ -60,10 +61,7 @@ const hold = (call: string) => {
   held.set(call, { answered: answered.resolve, until: gate.promise });
   return {
     answered: answered.promise,
-    release: () => {
-      held.delete(call);
-      gate.resolve();
-    },
+    release: () => gate.resolve(),
   };
 };
 
@@ -74,10 +72,15 @@ const fromSite: typeof fetch = Object.assign(
     const { pathname } = new URL(String(input));
     const path = pathname.replace(`/stores/${spiceWorldStoreId}`, "");
     sent.push({ path, signed: headers.has("authorization") });
+    if (offline.delete(`${init?.method ?? "GET"} ${path}`)) {
+      throw new TypeError("The network is down");
+    }
     const answer = await api.handle(
       new Request(String(input), { ...init, headers }),
     );
-    const kept = held.get(`${init?.method ?? "GET"} ${path}`);
+    const call = `${init?.method ?? "GET"} ${path}`;
+    const kept = held.get(call);
+    held.delete(call);
     kept?.answered();
     await kept?.until;
     return answer;
@@ -392,6 +395,85 @@ describe("The SDK's customer account against the API", () => {
       await leaving;
       expect(rechop.account.get().customer?.email).toBe(email);
       expect((await rechop.account.orders()).error).toBeNull();
+    },
+  );
+
+  test.serial(
+    "opens nothing with a sign-in answered after the customer signed out, and keeps the one answered while a second try is refused",
+    async () => {
+      const saved: (string | null)[] = [];
+      const rechop = page({
+        get: () => saved.at(-1) ?? null,
+        set: (next) => {
+          saved.push(next);
+        },
+      });
+      const { email } = await signedUp(rechop);
+      const entering = hold("POST /account/sessions");
+      const entered = rechop.account.signIn({ email, password: PASSWORD });
+      await entering.answered;
+      await rechop.account.signOut();
+      entering.release();
+      expect((await entered).error).toBeNull();
+      expect(rechop.account.get()).toEqual({ customer: null });
+      expect(saved.at(-1)).toBeNull();
+
+      await rechop.account.sendCode(email);
+      const code = codeSentTo(email).value;
+      const once = hold("POST /account/sessions");
+      const one = rechop.account.signIn({ email, code });
+      await once.answered;
+      const twice = await rechop.account.signIn({ email, code });
+      expect(twice.error).toMatchObject({ code: "CODE_INVALID" });
+      once.release();
+      expect((await one).error).toBeNull();
+      expect(rechop.account.get().customer?.email).toBe(email);
+    },
+  );
+
+  test.serial(
+    "shows no customer while another tab's account could not be read, and follows a storage emptied",
+    async () => {
+      const here = page();
+      const there = page();
+      const camille = await signedUp(here);
+      const stop = here.account.start();
+      await waitFor(() => {
+        expect(here.account.get().customer?.id).toBe(camille.customer.id);
+        return Promise.resolve();
+      });
+      const lea = await signedUp(there);
+      offline.add("GET /account");
+      browser.dispatchEvent(
+        Object.assign(new Event("storage"), { key: SESSION }),
+      );
+      await waitFor(() => {
+        expect(offline.size).toBe(0);
+        return Promise.resolve();
+      });
+      await Bun.sleep(20);
+      expect(here.account.get()).toEqual({ customer: undefined });
+      expect((await here.account.refresh())?.id).toBe(lea.customer.id);
+
+      browser.localStorage.removeItem(SESSION);
+      browser.dispatchEvent(Object.assign(new Event("storage"), { key: null }));
+      expect(here.account.get()).toEqual({ customer: null });
+      stop();
+    },
+  );
+
+  test.serial(
+    "keeps the name just saved when an earlier read of the account answers after it",
+    async () => {
+      const { rechop } = await signedUp();
+      const reading = hold("GET /account");
+      const read = rechop.account.refresh();
+      await reading.answered;
+      const renamed = await rechop.account.update({ name: "Camille Durand" });
+      expect(renamed.error).toBeNull();
+      reading.release();
+      expect((await read)?.name).toBe("Camille Durand");
+      expect(rechop.account.get().customer?.name).toBe("Camille Durand");
     },
   );
 

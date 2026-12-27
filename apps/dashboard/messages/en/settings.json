@@ -112,7 +112,7 @@
   "settings_site_verify": "Verify",
   "settings_site_delete": "Delete Domain",
   "settings_site_delete_detail": "{host} will no longer count as one of {store}’s websites. You can add it again and verify it.",
-  "settings_site_keep_record": "Keep its TXT record: Rechop reads it again from time to time, and without it this site can no longer take orders or sign customers in.",
+  "settings_site_keep_record": "Keep its TXT record: Rechop reads it again when your customers sign in, and once it no longer finds it, this site can no longer sign them in or take orders.",
   "settings_site_proof": "Add this TXT record at the DNS host of {host}, then verify. A DNS change can take up to an hour to show.",
   "settings_site_added": "{host} added: add its TXT record, then verify it.",
   "settings_site_missing": "Enter a domain, such as shop.example.com",

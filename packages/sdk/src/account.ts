@@ -162,9 +162,12 @@ export const createAccount = (
   const state = observable<AccountState>(UNKNOWN_ACCOUNT);
   const codes = codeIds(client.storeId);
   let reading = 0;
+  let leaves = 0;
+  let shown: string | null = null;
 
   const leave = () => {
     reading += 1;
+    shown = null;
     store.set(null);
     state.set(SIGNED_OUT);
   };
@@ -194,9 +197,11 @@ export const createAccount = (
   ) => (await tracked(call)).answer;
 
   const enter = async (body: Body<"accountSession">) => {
+    const before = leaves;
     const answer = await client.account.signIn(body);
-    if (answer.data) {
+    if (answer.data && before === leaves) {
       reading += 1;
+      shown = answer.data.token;
       store.set(answer.data.token);
       state.set({ customer: answer.data.customer });
     }
@@ -208,14 +213,19 @@ export const createAccount = (
     const mine = reading;
     const sent = store.get();
     if (!sent) {
+      shown = null;
       state.set(SIGNED_OUT);
       return null;
+    }
+    if (sent !== shown && state.get().customer !== undefined) {
+      state.set(UNKNOWN_ACCOUNT);
     }
     const { data, error } = await client.account.get();
     if (mine !== reading || store.get() !== sent) {
       return state.get().customer ?? null;
     }
     if (data) {
+      shown = sent;
       state.set({ customer: data });
       return data;
     }
@@ -249,6 +259,7 @@ export const createAccount = (
     resetPassword: ({ code, email, password }) =>
       enter({ email, code: codes.of(email, "password", code), password }),
     signOut: async () => {
+      leaves += 1;
       const sent = store.get();
       if (sent) {
         await client.account.closeSession("current");
@@ -260,6 +271,7 @@ export const createAccount = (
     update: async (body) => {
       const { answer, mine } = await tracked(() => client.account.update(body));
       if (answer.data && mine) {
+        reading += 1;
         state.set({ customer: answer.data });
       }
       return answer;
@@ -297,7 +309,7 @@ export const createAccount = (
       }
       const followed = sessionKey(client.storeId);
       const follow = (event: StorageEvent) => {
-        if (event.key === followed) {
+        if (event.key === followed || event.key === null) {
           refresh();
         }
       };

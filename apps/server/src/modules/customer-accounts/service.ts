@@ -240,10 +240,10 @@ export const customerAccountService = {
   }: CustomerAccountModel.updateBody & { customer: SignedIn; shop: Shop }) {
     const { sessionId: _sessionId, ...account } = customer;
     const named = name.trim();
-    await withTenant(shop.organizationId, (tx) =>
+    const renamed = await withTenant(shop.organizationId, (tx) =>
       renameCustomer(tx, customer.id, named),
     );
-    return { ...account, name: named };
+    return renamed ? { ...account, name: named } : new SessionRequired();
   },
 
   async sessions({ customer, shop }: { customer: SignedIn; shop: Shop }) {

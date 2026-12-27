@@ -184,12 +184,14 @@ export async function proveCustomer(
 }
 
 export async function renameCustomer(tx: Tx, customerId: string, name: string) {
-  await tx
+  const [renamed] = await tx
     .update(customerTable)
     .set({ name })
     .where(
       and(eq(customerTable.id, customerId), isNotNull(customerTable.email)),
-    );
+    )
+    .returning({ id: customerTable.id });
+  return renamed;
 }
 
 export async function forgetCustomer(tx: Tx, customerId: string) {

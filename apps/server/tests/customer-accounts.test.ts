@@ -540,6 +540,32 @@ describe.concurrent("A customer account", () => {
     );
 
     test.serial(
+      "a name sent while the account is deleted is refused, never answered as saved",
+      async () => {
+        const visitor = visitorOn(site.origin);
+        const { customer, email } = await visitor.signUp();
+        const deletion = await visitor.askCode(email, "deletion");
+        const [deleted, renamed] = await inTurn(
+          testDb,
+          customerCodeTable,
+          deletion.id,
+          () => visitor.account.deletion.post({ code: deletion }),
+          () => visitor.account.patch({ name: "Léa Martin" }),
+        );
+        expect(deleted.data).toEqual({ id: customer.id });
+        expect(renamed.status).toBe(401);
+        expect(renamed.error?.value).toMatchObject({
+          code: "SESSION_REQUIRED",
+        });
+        const [sheet] = await testDb.db
+          .select({ name: customerTable.name })
+          .from(customerTable)
+          .where(eq(customerTable.id, customer.id));
+        expect(sheet).toEqual({ name: null });
+      },
+    );
+
+    test.serial(
       "a deletion and a sign-in by password never wait for each other either",
       async () => {
         const visitor = visitorOn(site.origin);
@@ -1100,10 +1126,12 @@ describe.concurrent("A customer account", () => {
         to: email,
       });
 
-      const back = await visitorOn(site.origin).enterByCode(email);
+      const returning = visitorOn(site.origin);
+      const back = await returning.enterByCode(email);
       expect(back.customer.id).not.toBe(customer.id);
-      const { data: fresh } = await visitor.orders.get({ query: {} });
-      expect(fresh).toBeNull();
+      const fresh = await returning.orders.get({ query: {} });
+      expect(fresh.status).toBe(200);
+      expect(fresh.data).toEqual([]);
       await expectNoDrift(testDb);
     });
   });
