@@ -1,0 +1,52 @@
+apps/server/src/modules/carts/index.ts
+  s_0f57bffc235108::t_89fa0ccc11dd31 177
+apps/storefront/messages/en/cart.json
+  s_0f57bffc235108::t_89fa0ccc11dd31 141
+apps/server/src/modules/customer-accounts/helpers/sessions.ts
+  s_0f57bffc235108::t_9f6115611c34a0 18
+  s_0f57bffc235108::t_738320b4faea41 112,120,125
+  s_0f57bffc235108::t_22a60bee727ebd 126
+apps/server/tests/customer-google.test.ts
+  s_0f57bffc235108::t_8854e6bd121a2b 260,334-337,344-345,351-372,433-436
+  s_0f57bffc235108::t_f3e46b4a2a1b7b 346-347
+AGENTS.md
+  s_0f57bffc235108::t_77434996cfbb77 38
+apps/server/src/modules/customer-accounts/helpers/google.ts
+  s_0f57bffc235108::t_738320b4faea41 46,223-230
+apps/storefront/messages/fr/cart.json
+  s_0f57bffc235108::t_89fa0ccc11dd31 128
+packages/sdk/README.md
+  s_0f57bffc235108::t_89fa0ccc11dd31 133
+packages/sdk/src/account.ts
+  s_0f57bffc235108::t_1990280c7d6968 94-97,111,132-133,143-145,227-232,279,378,381-384,424-443,465-470
+  s_0f57bffc235108::t_4ebfbe6ab4186b 377
+  s_0f57bffc235108::t_77434996cfbb77 376
+apps/server/src/modules/customer-accounts/helpers/identities.ts
+  s_0f57bffc235108::t_77434996cfbb77 3
+  s_0f57bffc235108::t_738320b4faea41 10,48,52-56
+apps/server/src/lib/observability/telemetry.ts
+  s_0f57bffc235108::t_44becb3d940526 46
+apps/server/src/modules/customer-accounts/service.ts
+  s_0f57bffc235108::t_77434996cfbb77 64
+  s_0f57bffc235108::t_44becb3d940526 221-224,322
+apps/server/tests/sdk/google.test.ts
+  s_0f57bffc235108::t_77434996cfbb77 268
+  s_0f57bffc235108::t_ae22ca6ba931c4 80,88,116,118,244-267,269-317
+  s_0f57bffc235108::t_0ff526660d55a9 318
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1719c7d4878c475818b4e11e9e54a85d6f20e85c",
+  "prompts": {},
+  "sessions": {
+    "s_0f57bffc235108": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "848080a0-cceb-477e-a020-ee30d78665b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
