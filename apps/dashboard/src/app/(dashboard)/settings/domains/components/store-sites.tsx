@@ -137,8 +137,7 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
       </div>
       {site.verified ? (
         <p className="text-muted-foreground text-xs text-pretty">
-          Keep its TXT record: Rechop reads it again from time to time, and
-          without it this site can no longer take orders or sign customers in.
+          {m.settings_site_keep_record()}
         </p>
       ) : null}
       {site.proof ? (

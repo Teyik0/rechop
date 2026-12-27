@@ -112,6 +112,7 @@
   "settings_site_verify": "Vérifier",
   "settings_site_delete": "Supprimer le domaine",
   "settings_site_delete_detail": "{host} ne comptera plus parmi les sites de la boutique {store}. Vous pourrez l’ajouter à nouveau et le vérifier.",
+  "settings_site_keep_record": "Gardez son enregistrement TXT : Rechop le relit de temps en temps, et sans lui ce site ne peut plus prendre de commandes ni connecter vos clients.",
   "settings_site_proof": "Ajoutez cet enregistrement TXT chez l’hébergeur DNS de {host}, puis vérifiez. Un changement DNS peut mettre jusqu’à une heure à apparaître.",
   "settings_site_added": "{host} ajouté : créez son enregistrement TXT, puis vérifiez-le.",
   "settings_site_missing": "Saisissez un domaine, par exemple boutique.exemple.fr",
