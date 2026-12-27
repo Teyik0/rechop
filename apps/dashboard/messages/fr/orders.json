@@ -248,7 +248,7 @@
   "orders_move_short_stock": "{needed} requis, {available} disponible",
   "orders_move_joins": "{place} prépare déjà un colis de cette commande : ces articles le rejoignent.",
   "orders_move_submit": "Déplacer le colis",
-  "orders_move_submit_some": "Déplacer {some} articles sur {total}",
+  "orders_move_submit_some": "Déplacer {some} des {total} articles",
   "orders_tracking": "Numéro de suivi",
   "orders_tracking_hint": "Le numéro de suivi du transporteur",
   "orders_at_cancelled": "Annulé le {#time}{when}{/time}",
