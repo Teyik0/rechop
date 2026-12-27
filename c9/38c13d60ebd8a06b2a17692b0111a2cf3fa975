@@ -1,0 +1,322 @@
+apps/dashboard/src/app/platform/[id]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 16
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1254,2141-2145
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 47,304,583
+apps/dashboard/src/components/theme.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 2-9,30-32
+apps/dashboard/src/app/platform/users/[id]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 14
+apps/dashboard/messages/en/auth.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-142
+apps/dashboard/src/components/continue-to-agent.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 3,7,13,15,27,33,38,41
+.github/workflows/production.yaml
+  s_c6d76577ba90d5::t_147eec700b2774 151
+apps/dashboard/src/lib/i18n.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-8
+apps/dashboard/src/app/(dashboard)/account/components/account-rail.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 6,31,37,41
+apps/dashboard/src/components/chat-composer.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 14,105,129,138,148
+  s_c6d76577ba90d5::t_8a738840d44cdf 32,37,40-41,161-162
+apps/dashboard/src/app/(dashboard)/settings/team/components/api-keys-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 273
+infra/pack.sh
+  s_c6d76577ba90d5::t_147eec700b2774 20
+package.json
+  s_c6d76577ba90d5::t_147eec700b2774 32
+apps/dashboard/src/app/(dashboard)/orders/components/accepted-terms.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 13
+apps/dashboard/.gitignore
+  s_c6d76577ba90d5::t_147eec700b2774 1
+apps/dashboard/src/app/(login)/invitation/[id]/components/join.ts
+  s_c6d76577ba90d5::t_147eec700b2774 2,12
+apps/dashboard/src/lib/ui-languages.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-5
+apps/dashboard/src/app/(login)/components/store-block.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 7-8,65
+apps/dashboard/src/lib/chat-words.ts
+  s_c6d76577ba90d5::t_8a738840d44cdf 109,172
+  s_c6d76577ba90d5::t_027d3be82f352a 1-108,110-171,173-241
+apps/dashboard/src/lib/chat-changes.ts
+  s_c6d76577ba90d5::t_8a738840d44cdf 6-7,10,14,18,187-188,211,244,250-256,260-261,272,276-278,283,289,301,314-318,362,392,412,432,460-465,485-488,495,527,538,563,582,597
+apps/dashboard/package.json
+  s_c6d76577ba90d5::t_147eec700b2774 6-10,21,39-41
+apps/dashboard/src/lib/panel-state.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-12
+apps/dashboard/src/app/(dashboard)/products/[slug]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 17-18,35
+apps/dashboard/src/lib/locales.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 12-14,126,139-143
+apps/dashboard/src/components/chat-photos.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 13,19-20,37,56-58,114,118,128,132,161,172,176
+apps/dashboard/src/app/(login)/forgot-password/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 9,11-12,19,22-23,33,35,37,50
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 365
+packages/ui/src/components/spinner.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1,6,9
+apps/dashboard/src/app/(login)/signup/verification/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 12-13,21,33-34,42,48,50,61,80
+apps/dashboard/messages/en/refusal.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-11
+apps/dashboard/src/app/(dashboard)/account/components/passkeys-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 12-13,30,33-35,38,46,50-51,55,66,72-76,80-82,89,93
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 118
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 62-66,77,478,706
+apps/dashboard/src/app/(login)/reset-password/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1,6,11,13-14,24,28-29,37-38,46,48,57-67,78,83-89,97,101
+apps/dashboard/src/lib/links.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-15
+apps/server/src/modules/mcp/errors.ts
+  s_c6d76577ba90d5::t_147eec700b2774 3,9,38-39,42-49,51-53,57-61
+apps/dashboard/src/components/pickup.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 6,17,19
+apps/dashboard/src/lib/agent-request.ts
+  s_c6d76577ba90d5::t_147eec700b2774 35,40
+apps/dashboard/src/components/toaster.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 4-5,37-53
+apps/dashboard/messages/en/account.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-160
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 765-767
+apps/dashboard/src/app/(login)/signup/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1,12,14-15,24,27-28,51-52,54,56,58,66,69,78-79,82-94
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 15,99,121,132,134-136,139,141-143,146,151,153,165,169,187,263-265
+apps/dashboard/src/lib/sign-in.ts
+  s_c6d76577ba90d5::t_147eec700b2774 3,6,12-13,17,19-22,48-49,53,57
+apps/dashboard/src/components/plan-limit.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 15-22,26-29,32-35,49,53-57,62-68,74,85,87-88,94
+apps/dashboard/project.inlang/settings.json
+  s_c6d76577ba90d5::t_027d3be82f352a 11
+  s_c6d76577ba90d5::t_147eec700b2774 1-10,12-16
+apps/dashboard/src/app/(login)/invitation/[id]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 9,40,49-50,52,59-62,64,75-82,101,106
+apps/dashboard/src/app/(login)/two-factor/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 9-10,15,25-26,29,36,46,55
+apps/dashboard/src/app/(dashboard)/account/components/password-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 10-11,29,32,35,41,44,46,50,57,66,78,81,88,92,96-98,108,123
+apps/dashboard/src/app/(dashboard)/account/components/two-factor-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 23,29,55,83,85,91,114,120-121,125-126,137,142,153,160,199-201,206,208,220,228,230,236,243,257,267-269,276,284,287-288,296,306,315,339,342,346,351,356,363,365-367
+apps/dashboard/src/app/(dashboard)/components/open-your-store.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 21
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1185-1189,1494
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 10,14,26,36,43,47,52,56,59
+apps/dashboard/src/components/unsaved-bar.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 4-5,13,16,32,39
+packages/ui/src/components/breadcrumb.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 3,9,12
+apps/dashboard/src/app/(dashboard)/settings/legal/components/text-editor.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 26
+apps/dashboard/src/app/(login)/invitation/[id]/components/join-signed-in.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 9,32,35,53-57,65,73
+apps/dashboard/src/app/(dashboard)/discounts/[id]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 10,12-13
+apps/dashboard/src/app/(dashboard)/settings/components/payment-account-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 31-35,71
+apps/dashboard/src/lib/chat-records.ts
+  s_c6d76577ba90d5::t_8a738840d44cdf 1,4,67
+apps/dashboard/src/lib/format.ts
+  s_c6d76577ba90d5::t_147eec700b2774 7,9-20,23-47,51-52,54,69-73,84-86,89,95-96,98-100,103-113,121-134,139,141,143-147,163-166,180-183,186-194,199,201,203-206,211-212,217-219,230-231,248,253-255,268,270
+  s_c6d76577ba90d5::t_8a738840d44cdf 90-94,135-138
+apps/dashboard/src/app/(dashboard)/customers/[id]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 36
+apps/dashboard/src/app/(login)/signin/components/sign-in.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 12-13,15-16,22,45-48,51,55,64,73,89,101,103,129,148,152,156
+apps/dashboard/src/components/copyable.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 6-7,19,24,26
+packages/ui/src/components/dialog.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 3,48,73,99,112,122
+apps/dashboard/src/app/(dashboard)/products/components/vat-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 12,26-30,51
+apps/dashboard/messages/en/changes.json
+  s_c6d76577ba90d5::t_027d3be82f352a 1-208
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 26-27,50-51,62-63,71-72,86,101,110,117,126-140,143-144,149-151,154,157,165,193,199,208,211,215-218,228-230,241-243,247,252,255,263,288,291,311-313,328,348,351,361
+apps/dashboard/src/app/(dashboard)/products/components/collection-dialog.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 198
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-gallery.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 36-37
+apps/dashboard/src/lib/api.ts
+  s_c6d76577ba90d5::t_147eec700b2774 20-21,33-38,59,63,70
+apps/dashboard/src/server.ts
+  s_c6d76577ba90d5::t_147eec700b2774 7-8,29-40
+apps/dashboard/src/components/load-more.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 8,49,52,58-74
+  s_c6d76577ba90d5::t_71a2e9364c21f9 75
+apps/dashboard/src/components/filters.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 35,158-160,186-188,215,218,266,273-277,286-288,372,388
+packages/ui/src/lib/labels.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-24
+apps/dashboard/src/app/(dashboard)/account/components/sessions-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 14,42,45,52,57-58,73,76,86-88,106,113
+apps/dashboard/src/app/(dashboard)/account/components/apps-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 23,25-31,48,56-57,71-73,81,88,98,110,121,123-125,129,135
+apps/dashboard/src/app/(dashboard)/products/components/vat-rates.ts
+  s_c6d76577ba90d5::t_147eec700b2774 16-21,24
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/rate-dialog.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1,53,136,355
+.github/workflows/ci.yaml
+  s_c6d76577ba90d5::t_147eec700b2774 55-57
+.github/workflows/preview.yaml
+  s_c6d76577ba90d5::t_147eec700b2774 198,219
+knip.json
+  s_c6d76577ba90d5::t_147eec700b2774 31-32
+apps/dashboard/src/app/(dashboard)/products/new/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 17,20
+apps/dashboard/src/i18n.d.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-7
+apps/dashboard/messages/fr/chat.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-22,30-64
+  s_c6d76577ba90d5::t_027d3be82f352a 23-29,65-82
+apps/dashboard/messages/fr/changes.json
+  s_c6d76577ba90d5::t_027d3be82f352a 1-208
+apps/dashboard/src/components/chat-steps.tsx
+  s_c6d76577ba90d5::t_8a738840d44cdf 6-7,9,90-91
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 25-26,41-44,52,71,85,93,111,115-116,124,130-133,138-141,150,156-157,163,172
+packages/ui/src/components/sheet.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 3,49,75
+apps/dashboard/src/app/(dashboard)/settings/stores/components/stores-table.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 18-22
+apps/dashboard/src/components/store-name-fields.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 6,14,17,35-37,45,76-77,81
+apps/dashboard/src/components/location-filter.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 15,30,36,54
+apps/server/tests/mcp/chat-photos.test.ts
+  s_c6d76577ba90d5::t_147eec700b2774 265
+apps/dashboard/src/app/(login)/select-organization/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 15,42-44,79,82,89-92,96,104,112,138,149,152,158-159,175
+apps/dashboard/messages/en/common.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-126
+apps/dashboard/src/lib/handle.ts
+  s_c6d76577ba90d5::t_147eec700b2774 3,5,17
+apps/dashboard/biome.jsonc
+  s_c6d76577ba90d5::t_147eec700b2774 9-39
+apps/dashboard/messages/fr/common.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-126
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 110,140,172,197
+apps/dashboard/src/lib/env.ts
+  s_c6d76577ba90d5::t_147eec700b2774 12-13,23-24
+apps/dashboard/src/app/(login)/two-factor/setup/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 10,42,46,50-51
+apps/dashboard/src/app/(login)/layout.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1,5,23-30
+apps/dashboard/src/components/chat-approvals.tsx
+  s_c6d76577ba90d5::t_8a738840d44cdf 17,21,99-101,107,145,196,219,223,229,233,248-249
+  s_c6d76577ba90d5::t_588ad19cac4d2e 250
+  s_3277c2725e29e0::t_b08174e9a92d58 257,261,305,315,358,367,377,384
+apps/dashboard/src/lib/chat-subjects.ts
+  s_c6d76577ba90d5::t_8a738840d44cdf 5,17-18,74,238,285,287,307
+apps/server/tests/mcp/chat-limits.test.ts
+  s_c6d76577ba90d5::t_147eec700b2774 67-71,73,132,148-150,159-161,169-171,191-193
+infra/server.test.ts
+  s_c6d76577ba90d5::t_147eec700b2774 122,144,199,518
+apps/dashboard/src/app/(dashboard)/orders/[id]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 13
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 46-47,563-567
+apps/dashboard/src/app/(login)/invitation/[id]/components/join-signed-out.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 7-9,25,34-35,37,39,41,49,53,58-59
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1,10,23,26-27,41,57-69
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 10,12,16-17,48,73-74,87,94-97,102,106
+apps/dashboard/messages/fr/auth.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-142
+apps/server/src/modules/mcp/index.ts
+  s_c6d76577ba90d5::t_147eec700b2774 218-222,233
+apps/dashboard/src/app/(dashboard)/settings/components/languages-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 26-27,106
+packages/ui/src/components/sidebar.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 21,168,202,262,278,285,289,303
+apps/dashboard/src/app/(login)/consent/constants.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1,3-12
+apps/dashboard/src/app/(login)/welcome/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 11,40,56,59-60,63
+apps/dashboard/src/app/(dashboard)/account/components/profile-cards.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1,14-15,29,32,41,44,50,54,58,84,88,95,102,105,114,118,122,125,137-141,193-194,209,213,220,229,232-234,241,249-251,256-257,268,271,274,280,287-290,295-296,302,304-306,312-313
+apps/dashboard/src/app/(login)/signin/email/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 9,11-12,19,27-28,31,43-44,46,54,63
+apps/dashboard/src/components/language-menu.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1-53
+apps/dashboard/src/lib/passkey-failure.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-14
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 24,35
+apps/dashboard/src/components/confirm-delete.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 16-17,19,25,36,40,44-46,52
+apps/dashboard/src/app/(dashboard)/account/components/connect-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 7,13-14,17,20,25,37,44,47,57,67,72,93-97,110-112
+apps/dashboard/src/components/chat.tsx
+  s_c6d76577ba90d5::t_8a738840d44cdf 47,400
+  s_c6d76577ba90d5::t_147eec700b2774 1,4-5,48,86-88,90-123,128,135,168-170,332,346,357,373,385,388-389,392,473-475,514,541,546,548,558,670,682,696,731,740
+apps/dashboard/src/components/organization-switcher.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 20,34,57,76-78
+apps/dashboard/src/app/(dashboard)/settings/components/plan-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 51-55,114
+apps/dashboard/src/app/layout.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 2-3,10-11,27-29
+apps/dashboard/src/app/(dashboard)/settings/legal/components/texts-card.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 8-9,52-53
+apps/dashboard/messages/fr/refusal.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-11
+apps/server/src/modules/mcp/model.ts
+  s_c6d76577ba90d5::t_147eec700b2774 24-25
+  s_c6d76577ba90d5::t_ca3479f7ec87b9 26
+apps/dashboard/src/components/app-sidebar.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 52,55-57,63-68,72-82,123,128,133,162,169,172-173,203,214,221,226,235-237,246
+apps/dashboard/src/lib/refusals.ts
+  s_c6d76577ba90d5::t_147eec700b2774 1-11
+apps/dashboard/src/app/(dashboard)/products/components/bulk-actions.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 32,200
+lefthook.yml
+  s_c6d76577ba90d5::t_147eec700b2774 34-39
+apps/server/src/plugins/auth.plugin.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 756-757,762-763,773-774
+apps/dashboard/messages/en/chat.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-22,30-64
+  s_c6d76577ba90d5::t_027d3be82f352a 23-29,65-82
+apps/dashboard/messages/fr/account.json
+  s_c6d76577ba90d5::t_147eec700b2774 1-160
+apps/dashboard/src/app/(dashboard)/settings/legal/[kind]/[language]/page.tsx
+  s_c6d76577ba90d5::t_147eec700b2774 1-95
+lint/translated-ui.grit
+  s_c6d76577ba90d5::t_147eec700b2774 1-22
+AGENTS.md
+  s_c6d76577ba90d5::t_6ba9f4013d83ef 39
+bun.lock
+  s_c6d76577ba90d5::t_3d994c6b745856 31,49-51,221,1032,1592,2172-2173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c938c13d60ebd8a06b2a17692b0111a2cf3fa975",
+  "prompts": {},
+  "sessions": {
+    "s_3277c2725e29e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70ac5e42-6166-45e4-b4e7-80b34cc90883",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_c6d76577ba90d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cba566c2-631a-4121-949d-1fed2dfa5628",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
