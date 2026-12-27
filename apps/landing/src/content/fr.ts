@@ -185,17 +185,9 @@ export const fr: Content = {
     note: "Prix hors taxes. Stripe prélève en plus ses frais sur chaque paiement.",
     site: {
       title: "Et votre site de vente ?",
-      agent: {
-        title: "Créé avec votre agent IA",
-        text: "Il part de notre modèle, relié à votre catalogue, et l’adapte à votre marque.",
-        link: "Voir le modèle",
-      },
-      install: {
-        title: "Installé par nous",
-        text: "Le site, le catalogue et le paiement, prêts à vendre. À partir de 490 €, une seule fois.",
-        link: "Parler de mon projet",
-        subject: "Mon projet de boutique",
-      },
+      text: "Nous l’installons pour vous : le site, le catalogue et le paiement, prêts à vendre. À partir de 490 €, une seule fois.",
+      link: "Parler de mon projet",
+      subject: "Mon projet de boutique",
     },
   },
   final: {

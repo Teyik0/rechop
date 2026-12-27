@@ -12,8 +12,7 @@ Before the first `bun dev`, copy each app's `.env.example` to `.env` and run `bu
 
 The source is available, not open source:
 
-- Everything except `examples/storefront` and `packages/sdk` is under the [PolyForm Noncommercial License 1.0.0](LICENSE): read it, run it and change it for any noncommercial purpose.
-- `examples/storefront` is under the [MIT License](examples/storefront/LICENSE): copy it to build a shop, commercial or not.
+- Everything except `packages/sdk` is under the [PolyForm Noncommercial License 1.0.0](LICENSE): read it, run it and change it for any noncommercial purpose.
 - `packages/sdk` (`@rechop/sdk` on npm) is under the [MIT License](packages/sdk/LICENSE): use it in any site, commercial or not.
 
 Selling with Rechop hosted on [rechop.app](https://rechop.app) needs no license to this code. For any other commercial use, write to contact@rechop.app.
