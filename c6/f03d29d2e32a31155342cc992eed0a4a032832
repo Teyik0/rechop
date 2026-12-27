@@ -1,0 +1,42 @@
+AGENTS.md
+  s_50ebb1e8602d7c::t_99e38e768738fc 37
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_56f5459e51c3c2 305,307
+  s_50ebb1e8602d7c::t_a254aa930810cd 213,226,310-313
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_9c2564b297ddc9 504,506,520-523,531,549-581
+  s_50ebb1e8602d7c::t_274c33fc53117a 377,392
+  s_50ebb1e8602d7c::t_e5ff9b8f069b23 582-584
+packages/sdk/README.md
+  s_50ebb1e8602d7c::t_99e38e768738fc 107
+apps/server/tests/sites.test.ts
+  s_50ebb1e8602d7c::t_9c2564b297ddc9 472-503,505-506
+apps/server/tests/sdk/checkout.test.ts
+  s_50ebb1e8602d7c::t_9c2564b297ddc9 768,771-777,783-786,789,796-799,802-805,808-817
+  s_50ebb1e8602d7c::t_779a99a942417e 818,820
+  s_50ebb1e8602d7c::t_03d626a949dc7e 819,821
+packages/sdk/src/client.ts
+  s_50ebb1e8602d7c::t_a254aa930810cd 42-45,207-208
+  s_50ebb1e8602d7c::t_56f5459e51c3c2 213,215
+  s_50ebb1e8602d7c::t_b6346f39e02595 50-53
+packages/sdk/src/checkout.ts
+  s_50ebb1e8602d7c::t_a254aa930810cd 381-388
+apps/server/src/modules/stores/helpers/site-proof.ts
+  s_50ebb1e8602d7c::t_a254aa930810cd 63-67,69-74,76-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6f03d29d2e32a31155342cc992eed0a4a032832",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
