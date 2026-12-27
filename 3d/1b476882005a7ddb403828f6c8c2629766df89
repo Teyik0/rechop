@@ -1,0 +1,41 @@
+apps/dashboard/src/components/organization-switcher.tsx
+  s_0ed76d7112fac5::t_af0eec88ccee6e 65
+  s_0ed76d7112fac5::t_779c72e50abd58 53-54
+AGENTS.md
+  s_0ed76d7112fac5::t_365e09bcdb711a 41
+apps/dashboard/messages/fr/chat.json
+  s_0ed76d7112fac5::t_365e09bcdb711a 162
+apps/dashboard/messages/en/chat.json
+  s_0ed76d7112fac5::t_365e09bcdb711a 162
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_0ed76d7112fac5::t_61fa3a18e38b0e 116-119
+apps/dashboard/src/components/chat.tsx
+  s_0ed76d7112fac5::t_61fa3a18e38b0e 815
+  s_0ed76d7112fac5::t_365e09bcdb711a 44,461-467,481-487,540,547,587-590,610-614,675,801,804-805
+apps/dashboard/src/components/chat-waiting.tsx
+  s_0ed76d7112fac5::t_365e09bcdb711a 39-45,70
+apps/dashboard/src/lib/chat-outbox.ts
+  s_0ed76d7112fac5::t_2ee785682f9cb0 9,24,32,37-38,52,64,116,126-127,130,134,139-140
+  s_0ed76d7112fac5::t_0d0ba1c5984f57 43-46,57,83-90,102,112,132,141-148,150-157
+apps/dashboard/src/lib/use-draft.ts
+  s_0ed76d7112fac5::t_365e09bcdb711a 7,12,14,22-25,32-38,41-47,50,54,74,79-80,85-88,117-119
+apps/dashboard/src/components/chat-composer.tsx
+  s_0ed76d7112fac5::t_365e09bcdb711a 75,123
+  s_0ed76d7112fac5::t_61fa3a18e38b0e 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d1b476882005a7ddb403828f6c8c2629766df89",
+  "prompts": {},
+  "sessions": {
+    "s_0ed76d7112fac5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85845e77-ec44-4d2d-a12e-abbb77351e29",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
