@@ -41,15 +41,22 @@ const HOME = `${site.origin}/`;
 const SIGN_IN = `${site.origin}/fr/connexion?next=compte`;
 
 const sent: string[] = [];
+const late: { answered?: () => void; until?: Promise<void> } = {};
 const fromSite: typeof fetch = Object.assign(
-  (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+  async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const headers = new Headers(init?.headers);
     headers.set("origin", site.origin);
     const { pathname } = new URL(String(input));
-    sent.push(
-      `${init?.method ?? "GET"} ${pathname.replace(`/stores/${spiceWorldStoreId}`, "")}`,
+    const call = `${init?.method ?? "GET"} ${pathname.replace(`/stores/${spiceWorldStoreId}`, "")}`;
+    sent.push(call);
+    const answer = await api.handle(
+      new Request(String(input), { ...init, headers }),
     );
-    return api.handle(new Request(String(input), { ...init, headers }));
+    if (call === "DELETE /account/google") {
+      late.answered?.();
+      await late.until;
+    }
+    return answer;
   },
   { preconnect: fetch.preconnect },
 );
@@ -176,6 +183,23 @@ describe("The SDK's Google sign-in against the API", () => {
       expect(unlinked.data).toMatchObject({ google: false });
       expect(page.account.get().customer).toMatchObject({ google: false });
       expect((await page.account.refresh())?.email).toBe(profile.email);
+
+      const answered = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      Object.assign(late, {
+        answered: answered.resolve,
+        until: release.promise,
+      });
+      const again = page.account.unlinkGoogle();
+      await answered.promise;
+      Object.assign(late, { answered: undefined, until: undefined });
+      await page.account.update({ name: "Nina Castel" });
+      release.resolve();
+      await again;
+      expect(page.account.get().customer).toMatchObject({
+        google: false,
+        name: "Nina Castel",
+      });
     },
   );
 

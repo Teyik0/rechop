@@ -54,6 +54,7 @@ import {
   startUrl,
 } from "./helpers/google";
 import {
+  claimGoogle,
   identitiesOf,
   joinSheet,
   linkGoogle,
@@ -215,18 +216,20 @@ export const customerAccountService = {
         return new CodeInvalid();
       }
       const sheet = await proveCustomer(tx, { email });
-      const linked =
-        taken.googleSubject !== null &&
-        (await linkGoogle(tx, sheet.id, taken.googleSubject));
+      const link =
+        taken.googleSubject === null
+          ? "none"
+          : await linkGoogle(tx, sheet.id, taken.googleSubject);
       const token = await openSession(tx, sheet.id, {
         ...entry,
-        via: taken.googleSubject === null ? "code" : "google",
+        via: link === "linked" || link === "kept" ? "google" : "code",
       });
       return {
         signedIn: { token, customer: await accountOf(tx, sheet.id) },
-        notice: linked
-          ? { from: await senderOf(tx, shop.id), locale: taken.locale }
-          : undefined,
+        notice:
+          link === "linked"
+            ? { from: await senderOf(tx, shop.id), locale: taken.locale }
+            : undefined,
       };
     });
     if (entered instanceof Error) {
@@ -346,13 +349,14 @@ export const customerAccountService = {
     }
     const opened = await withTenant(organizationId, async (tx) => {
       await holdSheet(tx, linked?.email ?? account.email);
+      await claimGoogle(tx, account.subject);
       const still = await sheetOfGoogle(tx, account.subject);
       if (still?.customerId !== linked?.customerId) {
         return;
       }
       const joined = linked ? undefined : await joinSheet(tx, account);
       const customerId = linked?.customerId ?? joined?.customerId;
-      if (!customerId) {
+      if (!customerId || joined?.link === "taken") {
         return;
       }
       const token = await openSession(tx, customerId, {
@@ -361,7 +365,8 @@ export const customerAccountService = {
       });
       return {
         signedIn: { token, customer: await accountOf(tx, customerId) },
-        from: joined?.linked ? await senderOf(tx, shop.id) : undefined,
+        from:
+          joined?.link === "linked" ? await senderOf(tx, shop.id) : undefined,
       };
     });
     if (!opened) {
@@ -381,9 +386,8 @@ export const customerAccountService = {
     const { sessionId, ...account } = customer;
     await withTenant(shop.organizationId, async (tx) => {
       await holdSheet(tx, customer.email);
-      if (await unlinkGoogle(tx, customer.id)) {
-        await closeGoogleSessions(tx, customer.id, sessionId);
-      }
+      await unlinkGoogle(tx, customer.id);
+      await closeGoogleSessions(tx, customer.id, sessionId);
     });
     return { ...account, google: false };
   },
@@ -511,12 +515,11 @@ export const customerAccountService = {
           return new SessionRequired();
         }
         const { merchant, ...since } = sheet;
-        const { sessionId: _sessionId, ...account } = customer;
         return {
           exportedAt: new Date(),
           merchant,
           account: {
-            ...account,
+            ...(await accountOf(tx, customer.id)),
             ...since,
             emailVerifiedAt: sheet.emailVerifiedAt,
           },

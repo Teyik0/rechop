@@ -34,7 +34,13 @@ import {
   tabOn,
 } from "./utils/google";
 import { proveSite } from "./utils/guests";
-import { expectDefined, randomLowerString, waitFor } from "./utils/helper";
+import {
+  bothWaiting,
+  expectDefined,
+  randomLowerString,
+  runBlocked,
+  waitFor,
+} from "./utils/helper";
 
 const site = await proveSite();
 const CALLBACK = `${publicApiUrl}/stores/google/callback`;
@@ -88,6 +94,9 @@ const sessionsOf = (customerId: string) =>
     .where(eq(customerSessionTable.customerId, customerId));
 
 const workAddress = () => `lea@${randomLowerString(10)}.example.com`;
+
+const altered = (sealed: string) =>
+  `${sealed.slice(0, -1)}${sealed.endsWith("0") ? "1" : "0"}`;
 
 describe.concurrent("Signing in with Google on a merchant's site", () => {
   test("opens an account from a Gmail address, back on the home page of the site that asked", async () => {
@@ -321,7 +330,11 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
       email,
       code: { id: codeId, value },
     });
-    expect(typed.data?.customer).toMatchObject({ email, google: false });
+    expectDefined(typed.data);
+    expect(typed.data.customer).toMatchObject({ email, google: false });
+    expect(await sessionsOf(typed.data.customer.id)).toMatchObject([
+      { via: "code" },
+    ]);
     expect(noticesTo(email)).toBe(0);
     expect(await identitiesOf(owner.customer.id)).toMatchObject([
       { subject: sub },
@@ -369,6 +382,67 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
     expect((await owner.account.get()).status).toBe(200);
     expect(await identitiesOf(linked.data.customer.id)).toEqual([]);
   });
+
+  test("closes the sessions opened with Google when it is removed, whatever is still linked", async () => {
+    const first = gmail();
+    const tab = tabOn(site.origin);
+    const other = tabOn(site.origin);
+    const { customer } = await tab.signIn(first);
+    await other.signIn(first);
+    await testDb.db
+      .delete(customerIdentityTable)
+      .where(eq(customerIdentityTable.customerId, customer.id));
+    const removed = await tab.account.google.delete();
+    expect(removed.data).toMatchObject({ google: false });
+    expect((await other.account.get()).status).toBe(401);
+    expect((await tab.account.get()).status).toBe(200);
+  });
+
+  test.serial(
+    "two sheets claiming one Google account at once leave it to the first, which keeps no half of a replacement",
+    async () => {
+      const email = workAddress();
+      const earlier = gmail({ email });
+      const later = gmail({ email });
+      const owner = tabOn(site.origin);
+      const first = codeAsked(await owner.enter(earlier));
+      const linked = await owner.account.sessions.post({
+        email,
+        code: { id: first.codeId, value: codeSentTo(email).value },
+      });
+      expectDefined(linked.data);
+      const { id } = linked.data.customer;
+      const again = tabOn(site.origin);
+      const second = codeAsked(await again.enter(later));
+      const { value } = codeSentTo(email);
+      const rival = tabOn(site.origin);
+      const { code } = await rival.returned(gmail({ sub: later.sub }));
+      const claimed =
+        Promise.withResolvers<Awaited<ReturnType<typeof rival.exchange>>>();
+
+      const typed = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select({ subject: customerIdentityTable.subject })
+            .from(customerIdentityTable)
+            .where(eq(customerIdentityTable.customerId, id))
+            .for("update"),
+        () =>
+          again.account.sessions.post({
+            email,
+            code: { id: second.codeId, value },
+          }),
+        async (tx) => {
+          claimed.resolve(rival.exchange(code));
+          await bothWaiting(testDb)(tx);
+        },
+      );
+      expect(typed.data?.customer).toMatchObject({ id, google: true });
+      expect(refusal(await claimed.promise)).toEqual(EXPIRED);
+      expect(await identitiesOf(id)).toMatchObject([{ subject: later.sub }]);
+    },
+  );
 
   test("is refused from a page that is not the store's", async () => {
     const challenge = challengeOf(secretOf());
@@ -539,13 +613,13 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
     const pages = await Promise.all([
       tab.browse(START, []),
       tab.browse(`${START}?attempt=not-sealed`, []),
-      tab.browse(`${START}?attempt=${attempt.slice(0, -2)}00`, []),
+      tab.browse(`${START}?attempt=${altered(attempt)}`, []),
       tab.browse(`${START}?attempt=${value}`, []),
       tab.browse(CALLBACK, [cookie]),
       tab.browse(`${CALLBACK}?state=${secretOf()}&code=any`, [cookie]),
       tab.browse(asState, []),
       tab.browse(asState, [`${name}=${attempt}`]),
-      tab.browse(asState, [`${name}=${value.slice(0, -2)}00`]),
+      tab.browse(asState, [`${name}=${altered(value)}`]),
     ]);
     for (const page of pages) {
       // biome-ignore lint/performance/noAwaitInLoops: each answer is read in turn

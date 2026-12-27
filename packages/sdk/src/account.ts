@@ -364,6 +364,32 @@ export const createAccount = (
     return state.get().customer ?? null;
   };
 
+  const changed = async <Kept extends { error: Problem | null }>(
+    call: () => Promise<Kept>,
+    held = store.get(),
+  ) => {
+    const before = reading;
+    const { answer, mine, sent } = await tracked(call, held);
+    return { answer, sent, alone: mine && reading === before, mine };
+  };
+
+  const show = async (
+    customer: Customer,
+    {
+      alone,
+      mine,
+      sent,
+    }: { alone: boolean; mine: boolean; sent: string | null },
+  ) => {
+    if (alone) {
+      reading += 1;
+      shown = sent;
+      state.set({ customer });
+    } else if (mine) {
+      await refresh();
+    }
+  };
+
   const settleReturn = async (
     code: string,
     { from, verifier = "" }: GoogleTab,
@@ -471,13 +497,11 @@ export const createAccount = (
       }
     },
     unlinkGoogle: async () => {
-      const { answer, mine, sent } = await tracked(() =>
+      const { answer, ...asked } = await changed(() =>
         client.account.unlinkGoogle(),
       );
-      if (answer.data && mine) {
-        reading += 1;
-        shown = sent;
-        state.set({ customer: answer.data });
+      if (answer.data) {
+        await show(answer.data, asked);
       }
       return answer;
     },
@@ -494,14 +518,12 @@ export const createAccount = (
       }
     },
     update: async (body, held = store.get()) => {
-      const { answer, mine, sent } = await tracked(
+      const { answer, ...asked } = await changed(
         () => client.account.update(body, held),
         held,
       );
-      if (answer.data && mine) {
-        reading += 1;
-        shown = sent;
-        state.set({ customer: answer.data });
+      if (answer.data) {
+        await show(answer.data, asked);
       }
       return answer;
     },

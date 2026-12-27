@@ -1,10 +1,11 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 import {
   customerIdentityTable,
   customerTable,
+  organizationTable,
 } from "../../../../drizzle/schema";
 import { proveCustomer, renameCustomer } from "../../customers/helpers/sheet";
 import { closeGoogleSessions } from "./sessions";
@@ -36,30 +37,39 @@ export async function sheetOfGoogle(tx: Pick<Tx, "select">, subject: string) {
     : undefined;
 }
 
+export async function claimGoogle(tx: Pick<Tx, "select">, subject: string) {
+  const [claimed] = await tx
+    .select({
+      lock: sql`pg_advisory_xact_lock(hashtextextended('customer-google:' || ${organizationTable.id} || ':' || ${subject}, 0))::text`,
+    })
+    .from(organizationTable)
+    .where(eq(organizationTable.id, currentTenant));
+  if (!claimed) {
+    throw new Error("A Google account is claimed outside a merchant");
+  }
+}
+
 export async function linkGoogle(tx: Tx, customerId: string, subject: string) {
+  await claimGoogle(tx, subject);
   const [held] = await tx
     .select({ customerId: customerIdentityTable.customerId })
     .from(customerIdentityTable)
     .where(ofGoogle(subject))
     .for("update");
   if (held) {
-    return false;
+    return held.customerId === customerId ? "kept" : "taken";
   }
   const [replaced] = await tx
     .delete(customerIdentityTable)
-    .where(
-      and(googleOf(customerId), ne(customerIdentityTable.subject, subject)),
-    )
+    .where(googleOf(customerId))
     .returning({ customerId: customerIdentityTable.customerId });
   if (replaced) {
     await closeGoogleSessions(tx, customerId);
   }
-  const [linked] = await tx
+  await tx
     .insert(customerIdentityTable)
-    .values({ customerId, provider: "google", subject })
-    .onConflictDoNothing()
-    .returning({ customerId: customerIdentityTable.customerId });
-  return linked !== undefined;
+    .values({ customerId, provider: "google", subject });
+  return "linked";
 }
 
 export async function joinSheet(
@@ -72,16 +82,12 @@ export async function joinSheet(
   }
   return {
     customerId: sheet.id,
-    linked: await linkGoogle(tx, sheet.id, subject),
+    link: await linkGoogle(tx, sheet.id, subject),
   };
 }
 
 export async function unlinkGoogle(tx: Tx, customerId: string) {
-  const [unlinked] = await tx
-    .delete(customerIdentityTable)
-    .where(googleOf(customerId))
-    .returning({ customerId: customerIdentityTable.customerId });
-  return unlinked !== undefined;
+  await tx.delete(customerIdentityTable).where(googleOf(customerId));
 }
 
 export const identitiesOf = (tx: Pick<Tx, "select">, customerId: string) =>
