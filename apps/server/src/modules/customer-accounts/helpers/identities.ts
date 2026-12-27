@@ -7,7 +7,11 @@ import {
   customerTable,
   organizationTable,
 } from "../../../../drizzle/schema";
-import { proveCustomer, renameCustomer } from "../../customers/helpers/sheet";
+import {
+  holdSheet,
+  proveCustomer,
+  renameCustomer,
+} from "../../customers/helpers/sheet";
 import { closeGoogleSessions } from "./sessions";
 
 const ofGoogle = (subject: string) =>
@@ -37,7 +41,7 @@ export async function sheetOfGoogle(tx: Pick<Tx, "select">, subject: string) {
     : undefined;
 }
 
-export async function claimGoogle(tx: Pick<Tx, "select">, subject: string) {
+async function claimGoogle(tx: Pick<Tx, "select">, subject: string) {
   const [claimed] = await tx
     .select({
       lock: sql`pg_advisory_xact_lock(hashtextextended('customer-google:' || ${organizationTable.id} || ':' || ${subject}, 0))::text`,
@@ -72,7 +76,7 @@ export async function linkGoogle(tx: Tx, customerId: string, subject: string) {
   return "linked";
 }
 
-export async function joinSheet(
+async function joinSheet(
   tx: Tx,
   { email, name, subject }: { email: string; name?: string; subject: string },
 ) {
@@ -84,6 +88,23 @@ export async function joinSheet(
     customerId: sheet.id,
     link: await linkGoogle(tx, sheet.id, subject),
   };
+}
+
+export async function sheetByGoogle(
+  tx: Tx,
+  account: { email: string; name?: string; subject: string },
+  linked: { customerId: string; email: string } | undefined,
+) {
+  if (!linked) {
+    const joined = await joinSheet(tx, account);
+    return joined.link === "taken" ? undefined : joined;
+  }
+  await holdSheet(tx, linked.email);
+  await claimGoogle(tx, account.subject);
+  const still = await sheetOfGoogle(tx, account.subject);
+  return still?.customerId === linked.customerId
+    ? { customerId: linked.customerId, link: "kept" as const }
+    : undefined;
 }
 
 export async function unlinkGoogle(tx: Tx, customerId: string) {

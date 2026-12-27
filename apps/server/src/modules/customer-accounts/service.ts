@@ -1,4 +1,4 @@
-import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import { allOrNothing, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
 import { admitUse } from "@rechop/server/lib/rate-limit";
@@ -54,10 +54,9 @@ import {
   startUrl,
 } from "./helpers/google";
 import {
-  claimGoogle,
   identitiesOf,
-  joinSheet,
   linkGoogle,
+  sheetByGoogle,
   sheetOfGoogle,
   unlinkGoogle,
 } from "./helpers/identities";
@@ -347,30 +346,23 @@ export const customerAccountService = {
         ? sent
         : new EmailCodeRequired(account.email, sent.id);
     }
-    const opened = await withTenant(organizationId, async (tx) => {
-      await holdSheet(tx, linked?.email ?? account.email);
-      await claimGoogle(tx, account.subject);
-      const still = await sheetOfGoogle(tx, account.subject);
-      if (still?.customerId !== linked?.customerId) {
-        return;
+    const opened = await allOrNothing(organizationId, async (tx) => {
+      const entered = await sheetByGoogle(tx, account, linked);
+      if (!entered) {
+        return new SignInExpired();
       }
-      const joined = linked ? undefined : await joinSheet(tx, account);
-      const customerId = linked?.customerId ?? joined?.customerId;
-      if (!customerId || joined?.link === "taken") {
-        return;
-      }
-      const token = await openSession(tx, customerId, {
+      const token = await openSession(tx, entered.customerId, {
         ...entry,
         via: "google",
       });
       return {
-        signedIn: { token, customer: await accountOf(tx, customerId) },
+        signedIn: { token, customer: await accountOf(tx, entered.customerId) },
         from:
-          joined?.link === "linked" ? await senderOf(tx, shop.id) : undefined,
+          entered.link === "linked" ? await senderOf(tx, shop.id) : undefined,
       };
     });
-    if (!opened) {
-      return new SignInExpired();
+    if (opened instanceof Error) {
+      return opened;
     }
     if (opened.from) {
       tell(opened.signedIn.customer.email, opened.from, {
@@ -433,6 +425,7 @@ export const customerAccountService = {
           target: customerLoginTable.customerId,
           set: { passwordHash },
         });
+      await unlinkGoogle(tx, sheet.id);
       await closeSessions(tx, sheet.id);
       const token = await openSession(tx, sheet.id, { ...entry, via: "code" });
       return {

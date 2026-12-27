@@ -273,7 +273,7 @@ const NEVER_KEPT = {
   "referrer-policy": "no-referrer",
 };
 
-export const refusalPage = (cookies: string[] = []) => {
+export const refusalPage = (cookies: string[] = [], status = 400) => {
   const headers = new Headers({
     ...NEVER_KEPT,
     "content-security-policy":
@@ -283,7 +283,7 @@ export const refusalPage = (cookies: string[] = []) => {
   for (const cleared of cookies) {
     headers.append("set-cookie", cleared);
   }
-  return new Response(PAGE, { status: 400, headers });
+  return new Response(PAGE, { status, headers });
 };
 
 export const leaving = (location: string, cookies: string[]) => {

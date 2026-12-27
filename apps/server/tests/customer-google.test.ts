@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
+import { api } from "@rechop/server/api";
 import { env, publicApiUrl } from "@rechop/server/lib/env";
 import { seal } from "@rechop/server/modules/customer-accounts/helpers/secrets";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import {
   customerIdentityTable,
   customerSessionTable,
   customerTable,
+  organizationTable,
   storeSiteTable,
+  storeTable,
 } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import {
@@ -398,6 +401,98 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
     expect((await tab.account.get()).status).toBe(200);
   });
 
+  test("a new password removes a Google account someone linked with a code, and it opens nothing any more", async () => {
+    const owner = visitorOn(site.origin);
+    const { customer, email } = await owner.signUp({ email: workAddress() });
+    const theirs = gmail({ email });
+    const intruder = tabOn(site.origin);
+    const { codeId } = codeAsked(await intruder.enter(theirs));
+    const linked = await intruder.account.sessions.post({
+      email,
+      code: { id: codeId, value: codeSentTo(email).value },
+    });
+    expectDefined(linked.data);
+    intruder.carry(linked.data.token);
+    expect((await intruder.account.get()).data?.google).toBe(true);
+
+    const chosen = await owner.account.sessions.post({
+      email,
+      code: await owner.askCode(email, "password"),
+      password: "another passphrase nobody leaked",
+    });
+    expect(chosen.data?.customer).toMatchObject({
+      id: customer.id,
+      google: false,
+      hasPassword: true,
+    });
+    expect((await intruder.account.get()).status).toBe(401);
+    expect(await identitiesOf(customer.id)).toEqual([]);
+    const again = await tabOn(site.origin).enter(theirs);
+    expect(codeAsked(again).email).toBe(email);
+    expect(await sessionsOf(customer.id)).toMatchObject([{ via: "code" }]);
+  });
+
+  test.serial(
+    "two returns of a new customer whose guest order is paid meanwhile both sign in, neither waiting for the other for ever",
+    async () => {
+      const profile = gmail();
+      const email = String(profile.email);
+      const [shop] = await testDb.db
+        .select({ organizationId: storeTable.organizationId })
+        .from(storeTable)
+        .where(eq(storeTable.id, spiceWorldStoreId));
+      expectDefined(shop);
+      const one = tabOn(site.origin);
+      const two = tabOn(site.origin);
+      const first = await one.returned(profile);
+      const second = await two.returned(profile);
+      const paid = Promise.withResolvers<unknown>();
+      const other =
+        Promise.withResolvers<Awaited<ReturnType<typeof two.exchange>>>();
+
+      const entered = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select({
+              claimed: sql`pg_advisory_xact_lock(hashtextextended('customer-google:' || ${organizationTable.id} || ':' || ${profile.sub}, 0))::text`,
+            })
+            .from(organizationTable)
+            .where(eq(organizationTable.id, shop.organizationId)),
+        () => one.exchange(first.code),
+        async (tx) => {
+          const guest = testDb.db.transaction((opening) =>
+            opening
+              .insert(customerTable)
+              .values({
+                id: Bun.randomUUIDv7(),
+                email,
+                organizationId: shop.organizationId,
+              })
+              .onConflictDoUpdate({
+                target: [customerTable.email, customerTable.organizationId],
+                set: { email },
+              }),
+          );
+          paid.resolve(guest);
+          await Promise.race([guest, Bun.sleep(300)]);
+          other.resolve(two.exchange(second.code));
+          await bothWaiting(testDb)(tx);
+        },
+      );
+      await paid.promise;
+      const later = await other.promise;
+      expect([entered.status, later.status]).toEqual([201, 201]);
+      expect(later.data?.customer).toEqual(entered.data?.customer);
+      expect(await sheetsOf(email)).toHaveLength(1);
+      expectDefined(entered.data);
+      expect(await identitiesOf(entered.data.customer.id)).toMatchObject([
+        { subject: profile.sub },
+      ]);
+      await told(email, 1);
+    },
+  );
+
   test.serial(
     "two sheets claiming one Google account at once leave it to the first, which keeps no half of a replacement",
     async () => {
@@ -627,6 +722,27 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
     }
     expect(refusal(await tab.exchange(attempt, tab.verifier))).toEqual(EXPIRED);
     expect(refusal(await tab.exchange(value, tab.verifier))).toEqual(EXPIRED);
+  });
+
+  test("answers its own page when the database fails, never a raw error", async () => {
+    const attempt = await seal(
+      "google-start",
+      {
+        challenge: challengeOf(secretOf()),
+        locale: "fr",
+        origin: site.origin,
+        storeId: "not-a-store",
+      },
+      60,
+    );
+    const failed = await api.handle(new Request(`${START}?attempt=${attempt}`));
+    expect(failed.status).toBe(503);
+    expect(failed.headers.get("content-type")).toContain("text/html");
+    expect(failed.headers.get("location")).toBeNull();
+    expect(await failed.text()).toContain("Connexion impossible");
+    await refusedPage(
+      await api.handle(new Request(`${CALLBACK}?state=one&state=two`)),
+    );
   });
 
   test("sends nobody back to a site that lost its proof meanwhile", async () => {

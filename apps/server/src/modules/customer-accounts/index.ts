@@ -3,13 +3,14 @@ import { shopperIp } from "@rechop/server/lib/shopper-ip";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
 import { loggerPlugin } from "@rechop/server/plugins/logger.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
-import { Elysia } from "elysia";
+import { Elysia, ValidationError } from "elysia";
 
 import * as AddressModel from "../addresses/model";
 import { addressService } from "../addresses/service";
 import { t } from "../shared";
 import { storePlugin } from "../stores/plugin";
 import { GOOGLE_PREFIX } from "./constants";
+import { refusalPage } from "./helpers/google";
 import * as CustomerAccountModel from "./model";
 import { customerAccountService } from "./service";
 
@@ -63,7 +64,7 @@ const accountRouter = new Elysia({
       detail: {
         operationId: "sign_in_customer",
         description:
-          "Sign a customer in and return their session token. Four ways: email and password; email and a signIn code, which also opens the account of an email that had none; email, a password code and a new password, to sign up or to choose another password, which closes the other sessions of the account; what Google returned to the home page of the site, with the secret of the tab that started it (SIGN_IN_EXPIRED once used, after a minute, or from another tab, site or store). A wrong password and an unknown email answer alike (INVALID_CREDENTIALS), and ten wrong passwords for one email close its password for an hour (SIGN_IN_LIMIT_REACHED), not its codes. A wrong, used or old code answers CODE_INVALID. Call it from the customer's browser, on a page of the store.",
+          "Sign a customer in and return their session token. Four ways: email and password; email and a signIn code, which also opens the account of an email that had none; email, a password code and a new password, to sign up or to choose another password, which closes the other sessions of the account and removes a Google account linked to it; what Google returned to the home page of the site, with the secret of the tab that started it (SIGN_IN_EXPIRED once used, after a minute, or from another tab, site or store). A wrong password and an unknown email answer alike (INVALID_CREDENTIALS), and ten wrong passwords for one email close its password for an hour (SIGN_IN_LIMIT_REACHED), not its codes. A wrong, used or old code answers CODE_INVALID. Call it from the customer's browser, on a page of the store.",
       },
     },
     async ({ body, origin, request, server, set, shop }) => {
@@ -274,6 +275,9 @@ const googleRouter = new Elysia({
   prefix: GOOGLE_PREFIX,
 })
   .use(loggerPlugin)
+  .onError(({ error }) =>
+    refusalPage([], error instanceof ValidationError ? 400 : 503),
+  )
   .get(
     "/start",
     { query: CustomerAccountModel.googleStart, detail: { hide: true } },

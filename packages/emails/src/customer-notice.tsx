@@ -12,8 +12,8 @@ const TEXTS = {
     passwordChanged: {
       subject: "Your password was changed",
       what: (name: string) =>
-        `The password of your account at ${name} was just changed, with a code sent to this address. Your other devices were signed out.`,
-      next: "If it was not you, ask for a code on the sign-in page of the store and choose a new password: it signs out every device again.",
+        `The password of your account at ${name} was just changed, with a code sent to this address. Your other devices were signed out, and a Google account linked to it was removed.`,
+      next: "If it was not you, ask for a code on the sign-in page of the store and choose a new password: it signs out every device again and removes a Google account linked to yours.",
     },
     accountDeleted: {
       subject: "Your account is deleted",
@@ -25,15 +25,15 @@ const TEXTS = {
       subject: "Google was linked to your account",
       what: (name: string) =>
         `A Google account was just linked to your account at ${name}: it now signs in to it without a password.`,
-      next: "If it was not you, sign in on the store's website with a code sent by email, then remove Google from your account.",
+      next: "If it was not you, sign in on the store's website with a code sent by email, then remove Google from your account, or choose a new password: it removes Google too.",
     },
   },
   fr: {
     passwordChanged: {
       subject: "Votre mot de passe a changé",
       what: (name: string) =>
-        `Le mot de passe de votre compte chez ${name} vient d'être changé, avec un code envoyé à cette adresse. Vos autres appareils ont été déconnectés.`,
-      next: "Si ce n'était pas vous, demandez un code sur la page de connexion de la boutique et choisissez un nouveau mot de passe : il déconnecte de nouveau tous les appareils.",
+        `Le mot de passe de votre compte chez ${name} vient d'être changé, avec un code envoyé à cette adresse. Vos autres appareils ont été déconnectés, et un compte Google qui y était relié en a été retiré.`,
+      next: "Si ce n'était pas vous, demandez un code sur la page de connexion de la boutique et choisissez un nouveau mot de passe : il déconnecte de nouveau tous les appareils et retire un compte Google relié au vôtre.",
     },
     accountDeleted: {
       subject: "Votre compte est supprimé",
@@ -45,7 +45,7 @@ const TEXTS = {
       subject: "Google a été relié à votre compte",
       what: (name: string) =>
         `Un compte Google vient d'être relié à votre compte chez ${name} : il permet maintenant de s'y connecter sans mot de passe.`,
-      next: "Si ce n'était pas vous, connectez-vous sur le site de la boutique avec un code reçu par e-mail, puis retirez Google de votre compte.",
+      next: "Si ce n'était pas vous, connectez-vous sur le site de la boutique avec un code reçu par e-mail, puis retirez Google de votre compte, ou choisissez un nouveau mot de passe : il retire Google aussi.",
     },
   },
 } satisfies Record<
