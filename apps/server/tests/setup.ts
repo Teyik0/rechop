@@ -10,13 +10,13 @@ import { fileTypeFromBlob } from "file-type";
 
 import { createTestDatabase } from "./utils/db-manager";
 import {
+  accountDrift,
   allocationDrift,
   bundleStockDrift,
   cartKeyDrift,
   discountAmountDrift,
   discountUsedDrift,
   fulfillmentDrift,
-  guestSheetDrift,
   levelDrift,
   listingDrift,
   orderDiscountDrift,
@@ -94,7 +94,7 @@ afterAll(async () => {
       cartKey: await cartKeyDrift(testDb),
       orderDiscount: await orderDiscountDrift(testDb),
       orderNumber: await orderNumberDrift(testDb),
-      guestSheet: await guestSheetDrift(testDb),
+      account: await accountDrift(testDb),
       storeStock: await storeStockDrift(testDb),
       tax: await taxDrift(testDb),
     }).toEqual({
@@ -112,7 +112,7 @@ afterAll(async () => {
       cartKey: [],
       orderDiscount: [],
       orderNumber: [],
-      guestSheet: [],
+      account: [],
       storeStock: [],
       tax: [],
     });

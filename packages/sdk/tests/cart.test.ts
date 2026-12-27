@@ -83,6 +83,20 @@ describe("the cart", () => {
     expect(cart.get().items).toEqual([]);
   });
 
+  test("is emptied by the payment of the order it was placed as, with or without an order to replace", () => {
+    const { cart } = createRechop({ storeId: STORE });
+    cart.add({ variantId: variantId(1), quantity: 1 });
+    cart.setPlaced("order-3");
+    expect(cart.get().replaces).toBeUndefined();
+    expect(cart.close({ orderId: "order-2", status: "PAID" })).toBe(false);
+    expect(cart.close({ orderId: "order-3", status: "PENDING" })).toBe(false);
+    expect(cart.close({ orderId: "order-3", status: "PAID" })).toBe(true);
+    expect(cart.get()).toEqual({ items: [] });
+    cart.add({ variantId: variantId(1), quantity: 1 });
+    expect(cart.close({ orderId: "order-3", status: "PAID" })).toBe(false);
+    expect(cart.get().items).toHaveLength(1);
+  });
+
   test("keeps one cart per store and tells every copy of the page", () => {
     const one = createRechop({ storeId: STORE }).cart;
     const same = createRechop({ storeId: STORE }).cart;

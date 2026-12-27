@@ -109,7 +109,7 @@ const cartsOf = async (tx: Tx, customerId: string) => {
   }));
 };
 
-const ordersOf = async (tx: Tx, customerId: string) => {
+export const ordersOf = async (tx: Tx, customerId: string) => {
   const ids = await tx
     .select({ id: orderTable.id })
     .from(orderTable)

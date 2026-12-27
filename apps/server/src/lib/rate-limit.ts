@@ -22,6 +22,15 @@ export const LIMITS = {
   "chat:platform": { max: 5000, period: "24 hours" },
   "withdrawal:ip": { max: 10, period: "1 hour" },
   "image-url:organization": { max: 1000, period: "1 hour" },
+  "account-code:store": { max: 60, period: "1 hour" },
+  "account-code:network": { max: 3, period: "10 minutes" },
+  "account-code:network-day": { max: 10, period: "24 hours" },
+  "account-code:network-all": { max: 120, period: "1 hour" },
+  "account-code:platform": { max: 2000, period: "1 hour" },
+  "account-code:email": { max: 30, period: "24 hours" },
+  "account-code:address": { max: 60, period: "24 hours" },
+  "account-password:email": { max: 10, period: "1 hour" },
+  "account-password:network": { max: 30, period: "1 hour" },
 } as const;
 
 export async function countUse(
@@ -61,25 +70,54 @@ export async function overLimit(...counted: Parameters<typeof countUse>) {
   return over ? window : undefined;
 }
 
+export async function admitUse(limit: keyof typeof LIMITS, id: string) {
+  const { max, period } = LIMITS[limit];
+  const key = `${limit}:${id}`;
+  await db
+    .delete(rateLimitTable)
+    .where(lte(rateLimitTable.resetAt, sql`now()`));
+  const ended = sql`${rateLimitTable.resetAt} <= now()`;
+  const nextReset = sql`now() + ${period}::interval`;
+  const [admitted] = await db
+    .insert(rateLimitTable)
+    .values({ key, count: 1, resetAt: nextReset })
+    .onConflictDoUpdate({
+      target: rateLimitTable.key,
+      set: {
+        count: sql`case when ${ended} then 1 else ${rateLimitTable.count} + 1 end`,
+        resetAt: sql`case when ${ended} then ${nextReset} else ${rateLimitTable.resetAt} end`,
+      },
+      setWhere: sql`${ended} or ${rateLimitTable.count} < ${max}::int`,
+    })
+    .returning({ resetAt: rateLimitTable.resetAt });
+  if (admitted) {
+    return { over: false, resetAt: admitted.resetAt };
+  }
+  const [full] = await db
+    .select({ resetAt: rateLimitTable.resetAt })
+    .from(rateLimitTable)
+    .where(eq(rateLimitTable.key, key));
+  return { over: true, resetAt: full?.resetAt ?? new Date() };
+}
+
 export async function giveBack(
   limit: keyof typeof LIMITS,
   id: string,
   resetAt: Date,
 ) {
-  const counted = and(
-    eq(rateLimitTable.key, `${limit}:${id}`),
-    eq(rateLimitTable.resetAt, resetAt),
-  );
-  const lowered = await db
+  const last = sql`${rateLimitTable.count} <= 1`;
+  await db
     .update(rateLimitTable)
-    .set({ count: sql`${rateLimitTable.count} - 1` })
-    .where(and(counted, gt(rateLimitTable.count, 1)))
-    .returning({ count: rateLimitTable.count });
-  if (!lowered.length) {
-    await db
-      .delete(rateLimitTable)
-      .where(and(counted, eq(rateLimitTable.count, 1)));
-  }
+    .set({
+      count: sql`case when ${last} then 1 else ${rateLimitTable.count} - 1 end`,
+      resetAt: sql`case when ${last} then to_timestamp(0) else ${rateLimitTable.resetAt} end`,
+    })
+    .where(
+      and(
+        eq(rateLimitTable.key, `${limit}:${id}`),
+        eq(rateLimitTable.resetAt, resetAt),
+      ),
+    );
 }
 
 export async function usedOf(

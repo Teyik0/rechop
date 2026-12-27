@@ -1,6 +1,9 @@
+import type { Customer } from "./account";
+import { hasChanged, tokenFor, tokenOf } from "./account";
 import type { CartContent, Quote } from "./cart";
 import { inBrowser, withoutCodeOf } from "./cart";
 import type { Body, Data, Problem } from "./client";
+import { unreachable } from "./client";
 import type { Country, Locale } from "./contract.gen";
 import type { LocalCode, Messages } from "./messages";
 import type { Observable } from "./observable";
@@ -20,6 +23,8 @@ export interface Buyer {
   email: string;
   name: string;
 }
+
+export type AccountBuyer = Pick<Buyer, "address"> & { name?: string };
 
 export interface CheckoutPages {
   cart: string;
@@ -54,11 +59,16 @@ export interface CheckoutState extends QuoteState {
 export interface Checkout extends Observable<CheckoutState> {
   accept: (accepted: boolean) => void;
   collect: (locationId?: string) => void;
-  order: (buyer: Buyer) => Promise<Placed | undefined>;
+  order: (buyer: Buyer | AccountBuyer) => Promise<Placed | undefined>;
   pickTime: (at: Date | undefined) => void;
   price: () => Promise<Quote | undefined>;
   ship: (country?: Country) => void;
   start: () => () => void;
+}
+
+interface Ordering {
+  sent: Pick<Body<"checkout">, "guest" | "items" | "discountCode">;
+  token: string | null;
 }
 
 interface Extra {
@@ -289,7 +299,8 @@ export const createCheckout = (
       | "CART_EMPTY"
       | "STORE_NOT_READY"
       | "STRIPE_UNAVAILABLE"
-      | "SHIPPING_ADDRESS_REQUIRED",
+      | "SHIPPING_ADDRESS_REQUIRED"
+      | "BUYER_REQUIRED",
   ) => {
     extra.set({
       refusal: refusalOf({ code }, options.locale, options.messages),
@@ -361,7 +372,68 @@ export const createCheckout = (
     return "refusal" in sent ? sent : { ...sent, cart: asked, quote, termsId };
   };
 
-  const order = async ({ address: typed, email, name }: Buyer) => {
+  const accountOrder = async (
+    customer: Customer,
+    { items, discountCode }: CartContent,
+    typed: Partial<Buyer>,
+  ): Promise<Ordering | Problem | "ACCOUNT_CHANGED"> => {
+    const token = tokenFor(rechop.account, customer.id);
+    const unnamed = token && !customer.name && typed.name;
+    const { error } = unnamed
+      ? await rechop.account.update({ name: unnamed }, token)
+      : { error: null };
+    if (error) {
+      return error;
+    }
+    if (!token || tokenFor(rechop.account, customer.id) !== token) {
+      await rechop.account.refresh();
+      return "ACCOUNT_CHANGED";
+    }
+    return { sent: { items, ...(discountCode && { discountCode }) }, token };
+  };
+
+  const buyerOf = async (
+    content: CartContent,
+    typed: Partial<Buyer>,
+  ): Promise<Ordering | Problem | "ACCOUNT_CHANGED" | "BUYER_REQUIRED"> => {
+    if (hasChanged(rechop.account)) {
+      await rechop.account.refresh();
+      return "ACCOUNT_CHANGED";
+    }
+    const held = tokenOf(rechop.account);
+    const known = rechop.account.get().customer;
+    const customer =
+      known === undefined ? await rechop.account.refresh() : known;
+    const now = tokenOf(rechop.account);
+    if (now && now !== held) {
+      await rechop.account.refresh();
+      return "ACCOUNT_CHANGED";
+    }
+    if (rechop.account.get().customer === undefined) {
+      return unreachable(undefined);
+    }
+    if (customer) {
+      return await accountOrder(customer, content, typed);
+    }
+    const { items, discountCode, replaces } = content;
+    return typed.email && typed.name
+      ? {
+          sent: {
+            guest: {
+              items,
+              ...(discountCode && { discountCode }),
+              ...(replaces && { replaces }),
+              email: typed.email,
+              name: typed.name,
+            },
+          },
+          token: null,
+        }
+      : "BUYER_REQUIRED";
+  };
+
+  const order = async (buyer: Buyer | AccountBuyer) => {
+    const typed = buyer.address;
     const prepared = prepare(typed);
     if (!prepared) {
       return;
@@ -374,9 +446,18 @@ export const createCheckout = (
     const sentAddress =
       delivery.method === "HOME" ? JSON.stringify(delivery.address) : "";
     extra.set({ refusal: undefined, leaving: true });
+    const ordering = await buyerOf(cart, buyer);
+    if (typeof ordering === "string") {
+      refuse(ordering);
+      return;
+    }
+    if ("status" in ordering) {
+      await refused(ordering, sentAddress);
+      return;
+    }
     const { data, error } = await rechop.checkout(
       {
-        guest: { ...cart, email, name },
+        ...ordering.sent,
         delivery,
         ...(delivery.method === "HOME" &&
           doubtful === sentAddress && { addressConfirmed: true }),
@@ -392,12 +473,14 @@ export const createCheckout = (
         withdrawalUrl: pageOf(options.pages.withdrawal),
       },
       { locale: options.locale },
+      ordering.token,
     );
     if (error) {
       await refused(error, sentAddress);
       return;
     }
-    rechop.cart.setReplaces(data.order.id);
+    rechop.cart.setReplaces(ordering.sent.guest ? data.order.id : undefined);
+    rechop.cart.setPlaced(data.order.id);
     if (!data.checkoutUrl) {
       refuse("STRIPE_UNAVAILABLE");
       return data;

@@ -31,7 +31,20 @@ interface Write<Route extends Call> extends Omit<
   query: QueryOf<Parameters<Route>[1]>;
 }
 
+type Account = Store["account"];
+
 export interface Routes {
+  account: Read<Account["get"]>;
+  accountCode: Write<Account["codes"]["post"]>;
+  accountDeletion: Write<Account["deletion"]["post"]>;
+  accountExport: Read<Account["export"]["get"]>;
+  accountOrders: Read<Store["orders"]["get"]>;
+  accountSession: Write<Account["sessions"]["post"]>;
+  accountSessionClosed: Read<ReturnType<Account["sessions"]>["delete"]>;
+  accountSessions: Read<Account["sessions"]["get"]>;
+  accountUpdate: Write<Account["patch"]>;
+  addressRead: Write<Store["addresses"]["read"]["post"]>;
+  addressSuggestions: Write<Store["addresses"]["suggestions"]["post"]>;
   categories: Read<Store["categories"]["get"]>;
   categoriesCount: Read<Store["categories"]["count"]["get"]>;
   category: Read<ReturnType<Store["categories"]>["get"]>;

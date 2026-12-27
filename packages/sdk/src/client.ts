@@ -28,9 +28,40 @@ export interface ClientOptions {
   apiUrl?: string;
   fetch?: typeof fetch;
   storeId: string;
+  token?: () => string | null | undefined;
 }
 
 export interface Client {
+  account: {
+    get: () => Promise<Answer<"account">>;
+    sendCode: (
+      body: Body<"accountCode">,
+      query?: Query<"accountCode">,
+    ) => Promise<Answer<"accountCode">>;
+    signIn: (body: Body<"accountSession">) => Promise<Answer<"accountSession">>;
+    update: (
+      body: Body<"accountUpdate">,
+      token?: string | null,
+    ) => Promise<Answer<"accountUpdate">>;
+    orders: (
+      query?: Query<"accountOrders">,
+    ) => Promise<Answer<"accountOrders">>;
+    sessions: () => Promise<Answer<"accountSessions">>;
+    closeSession: (
+      id: string,
+      token?: string | null,
+    ) => Promise<Answer<"accountSessionClosed">>;
+    export: () => Promise<Answer<"accountExport">>;
+    delete: (
+      body: Body<"accountDeletion">,
+    ) => Promise<Answer<"accountDeletion">>;
+  };
+  addresses: {
+    suggest: (
+      body: Body<"addressSuggestions">,
+    ) => Promise<Answer<"addressSuggestions">>;
+    read: (body: Body<"addressRead">) => Promise<Answer<"addressRead">>;
+  };
   categories: {
     list: (query: Query<"categories">) => Promise<Answer<"categories">>;
     count: () => Promise<Answer<"categoriesCount">>;
@@ -39,6 +70,7 @@ export interface Client {
   checkout: (
     body: Body<"checkout">,
     query: Query<"checkout">,
+    token?: string | null,
   ) => Promise<Answer<"checkout">>;
   gallery: (query: Query<"gallery">) => Promise<Answer<"gallery">>;
   legal: (query: Query<"legal">) => Promise<Answer<"legal">>;
@@ -155,13 +187,48 @@ export const createClient = ({
   storeId,
   apiUrl = API_URL,
   fetch,
+  token,
 }: ClientOptions): Client => {
   const store = treaty<typeof api>(apiUrl, {
     parseDate: false,
     ...(fetch && { fetcher: fetch }),
   }).stores({ storeId });
+  const signed = (held = token?.()) => ({
+    headers: held ? { authorization: `Bearer ${held}` } : {},
+  });
   return {
     storeId,
+    account: {
+      get: () => settle("account", () => store.account.get(signed())),
+      sendCode: (body, query = {}) =>
+        settle("accountCode", () => store.account.codes.post(body, { query })),
+      signIn: (body) =>
+        settle("accountSession", () => store.account.sessions.post(body)),
+      update: (body, held) =>
+        settle("accountUpdate", () => store.account.patch(body, signed(held))),
+      orders: (query = {}) =>
+        settle("accountOrders", () => store.orders.get({ ...signed(), query })),
+      sessions: () =>
+        settle("accountSessions", () => store.account.sessions.get(signed())),
+      closeSession: (id, held) =>
+        settle("accountSessionClosed", () =>
+          store.account.sessions({ id }).delete(undefined, signed(held)),
+        ),
+      export: () =>
+        settle("accountExport", () => store.account.export.get(signed())),
+      delete: (body) =>
+        settle("accountDeletion", () =>
+          store.account.deletion.post(body, signed()),
+        ),
+    },
+    addresses: {
+      suggest: (body) =>
+        settle("addressSuggestions", () =>
+          store.addresses.suggestions.post(body, signed()),
+        ),
+      read: (body) =>
+        settle("addressRead", () => store.addresses.read.post(body, signed())),
+    },
     store: () => settle("profile", () => store.profile.get()),
     locations: () => settle("locations", () => store.locations.get()),
     gallery: (query) => settle("gallery", () => store.gallery.get({ query })),
@@ -189,9 +256,13 @@ export const createClient = ({
         settle("category", () => store.categories({ id }).get({ query })),
     },
     quote: (body, query) =>
-      settle("quote", () => store.cart.quote.post(body, { query })),
-    checkout: (body, query) =>
-      settle("checkout", () => store.checkout.post(body, { query })),
+      settle("quote", () =>
+        store.cart.quote.post(body, { ...signed(), query }),
+      ),
+    checkout: (body, query, held) =>
+      settle("checkout", () =>
+        store.checkout.post(body, { ...signed(held), query }),
+      ),
     settle: (body) => settle("settle", () => store.checkout.return.post(body)),
     withdraw: (body, query) =>
       settle("withdraw", () => store.withdrawals.post(body, { query })),

@@ -4,8 +4,8 @@ import { Elysia } from "elysia";
 
 const STORE_ROUTE = /^\/stores\/(?!host\/)[^/]+\//u;
 const PREFLIGHT = {
-  "access-control-allow-methods": "GET, POST",
-  "access-control-allow-headers": "Content-Type",
+  "access-control-allow-methods": "GET, POST, PATCH, DELETE",
+  "access-control-allow-headers": "Content-Type, Authorization",
   "access-control-max-age": "86400",
 };
 

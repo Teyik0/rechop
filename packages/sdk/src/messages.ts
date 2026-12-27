@@ -12,14 +12,25 @@ export type LineIssue = NonNullable<
   Contract["quote"]["data"]["lines"][number]["issue"]
 >;
 export type LocalCode =
-  "TERMS_NOT_ACCEPTED" | "NO_PICKUP_TIME" | "NO_DELIVERY" | "NOT_IN_BROWSER";
+  | "TERMS_NOT_ACCEPTED"
+  | "NO_PICKUP_TIME"
+  | "NO_DELIVERY"
+  | "NOT_IN_BROWSER"
+  | "ACCOUNT_CHANGED";
 export type Code = ServerCode | LineIssue | Unreached["code"] | LocalCode;
 export type Messages = { readonly [Name in Code]: string };
 export type Language = "fr" | "en";
 
 const fr: Messages = {
+  ACCOUNT_CHANGED:
+    "Le compte connecté a changé. Vérifiez votre commande, puis validez à nouveau.",
+  ACCOUNT_NAME_REQUIRED: "Indiquez votre nom pour commander avec votre compte.",
+  ADDRESS_LIMIT_REACHED:
+    "Trop de recherches d’adresse. Saisissez votre adresse à la main.",
   ADDRESS_NOT_FOUND:
     "Cette adresse est introuvable. Vérifiez le numéro, la rue, le code postal et la ville.",
+  ADDRESS_UNAVAILABLE:
+    "Cette adresse n’a pas pu être lue. Saisissez-la à la main.",
   ADDRESS_UNCONFIRMED:
     "Nous n’avons pas pu vérifier cette adresse. Corrigez-la, ou envoyez-la telle quelle.",
   ASSORTMENT_WITHOUT_STORE:
@@ -37,6 +48,12 @@ const fr: Messages = {
     "Un coffret a changé : retirez-le et choisissez à nouveau.",
   CHOICE_UNAVAILABLE:
     "Un article choisi dans un coffret n’est plus disponible : retirez-le.",
+  CODE_INVALID:
+    "Ce code est faux, déjà utilisé ou a plus de 10 minutes. Demandez-en un nouveau.",
+  CODE_LIMIT_REACHED:
+    "Trop de codes demandés. Utilisez le dernier reçu, ou réessayez plus tard.",
+  CODE_NOT_SENT:
+    "L’e-mail n’a pas pu être envoyé. Redemandez un code dans un instant.",
   COUNTRY_NOT_SHIPPED: "Cette boutique ne livre pas dans ce pays.",
   DATABASE_FAILURE: "Un problème est survenu. Réessayez dans un instant.",
   DATABASE_WRITE_UNAVAILABLE:
@@ -52,6 +69,8 @@ const fr: Messages = {
   DISCOUNT_NOT_IN_STORE: "Ce code n’est pas valable dans cette boutique.",
   INSUFFICIENT_STOCK:
     "Stock insuffisant pour un article. Vérifiez votre panier.",
+  INVALID_CREDENTIALS:
+    "Cette adresse e-mail et ce mot de passe ne correspondent pas. Vous pouvez aussi recevoir un code par e-mail.",
   INVALID_TEXT: "Un texte saisi contient des caractères refusés. Corrigez-le.",
   LOCALE_NOT_AVAILABLE: "Cette langue n’est pas disponible.",
   NETWORK_ERROR:
@@ -66,9 +85,15 @@ const fr: Messages = {
     "Ce panier dépasse le montant maximal d’une commande.",
   ORDER_AMOUNT_TOO_SMALL:
     "Le montant est trop faible pour un paiement par carte.",
+  ORDER_AWAITING_PAYMENT:
+    "Une commande attend son paiement. Payez-la, ou réessayez dans une heure.",
   ORDER_NOT_FOUND: "Nous ne retrouvons pas cette commande.",
   ORDER_NOT_REPLACEABLE:
     "Votre commande précédente est déjà payée : sa confirmation vous a été envoyée par e-mail. Pour en passer une autre, envoyez à nouveau.",
+  ORIGIN_NOT_ALLOWED:
+    "Ce site n’est pas encore relié à la boutique : la connexion est refusée.",
+  PASSWORD_COMPROMISED:
+    "Ce mot de passe figure dans une fuite de données. Choisissez-en un autre.",
   PAYMENTS_NOT_READY: "Cette boutique n’accepte pas encore les paiements.",
   PICKUP_NOT_OFFERED:
     "Ce lieu ne propose plus le retrait. Choisissez-en un autre.",
@@ -83,12 +108,16 @@ const fr: Messages = {
   PRODUCT_NOT_FOUND: "Ce produit n’est plus en vente.",
   RETURN_URL_NOT_ALLOWED:
     "Ce site n’est pas encore relié à la boutique : le paiement est refusé.",
+  SESSION_NOT_FOUND: "Cet appareil est déjà déconnecté.",
+  SESSION_REQUIRED: "Connectez-vous pour continuer.",
   SHIPPING_ADDRESS_REQUIRED:
     "Indiquez l’adresse de livraison, ou choisissez le retrait sur place.",
   SHIPPING_VAT_NOT_COMPUTED:
     "La boutique ne peut pas expédier pour le moment. Choisissez le retrait sur place, ou réessayez plus tard.",
   SHOP_ORIGIN_REQUIRED:
     "Ce site n’est pas encore relié à la boutique : la commande est refusée.",
+  SIGN_IN_LIMIT_REACHED:
+    "Trop de mots de passe faux. Connectez-vous avec un code reçu par e-mail, ou réessayez dans une heure.",
   STORE_LOCALE_NOT_SERVED:
     "Cette boutique n’est pas proposée dans cette langue.",
   STORE_NOT_FOUND: "Cette boutique n’existe pas.",
@@ -115,8 +144,14 @@ const fr: Messages = {
 };
 
 const en: Messages = {
+  ACCOUNT_CHANGED:
+    "The account signed in has changed. Check your order, then confirm again.",
+  ACCOUNT_NAME_REQUIRED: "Give your name to order with your account.",
+  ADDRESS_LIMIT_REACHED:
+    "Too many address searches. Type your address by hand.",
   ADDRESS_NOT_FOUND:
     "This address cannot be found. Check the number, street, postal code and city.",
+  ADDRESS_UNAVAILABLE: "This address could not be read. Type it by hand.",
   ADDRESS_UNCONFIRMED:
     "We could not verify this address. Correct it, or send it as it is.",
   ASSORTMENT_WITHOUT_STORE: "This page cannot be shown right now.",
@@ -132,6 +167,12 @@ const en: Messages = {
   CHOICE_INCOMPLETE: "A box changed: remove it and choose again.",
   CHOICE_UNAVAILABLE:
     "An item chosen in a box is no longer available: remove it.",
+  CODE_INVALID:
+    "This code is wrong, already used or older than 10 minutes. Ask for a new one.",
+  CODE_LIMIT_REACHED:
+    "Too many codes were asked. Use the last one received, or try again later.",
+  CODE_NOT_SENT:
+    "The email could not be sent. Ask for a code again in a moment.",
   COUNTRY_NOT_SHIPPED: "This store does not ship to this country.",
   DATABASE_FAILURE: "Something went wrong. Try again in a moment.",
   DATABASE_WRITE_UNAVAILABLE:
@@ -145,6 +186,8 @@ const en: Messages = {
   DISCOUNT_NOT_APPLICABLE: "This code does not apply to this cart.",
   DISCOUNT_NOT_IN_STORE: "This code is not valid in this store.",
   INSUFFICIENT_STOCK: "Not enough stock for an item. Check your cart.",
+  INVALID_CREDENTIALS:
+    "This email and this password do not match. You can also get a code by email.",
   INVALID_TEXT:
     "A text you typed holds characters that are not allowed. Correct it.",
   LOCALE_NOT_AVAILABLE: "This language is not available.",
@@ -156,9 +199,15 @@ const en: Messages = {
   OPTION_NOT_FOUND: "This choice no longer exists in this box.",
   ORDER_AMOUNT_TOO_LARGE: "This cart is over the largest amount of an order.",
   ORDER_AMOUNT_TOO_SMALL: "The amount is too small for a card payment.",
+  ORDER_AWAITING_PAYMENT:
+    "An order awaits its payment. Pay it, or try again in an hour.",
   ORDER_NOT_FOUND: "We cannot find this order.",
   ORDER_NOT_REPLACEABLE:
     "Your earlier order is already paid: its confirmation was emailed to you. To place another one, send again.",
+  ORIGIN_NOT_ALLOWED:
+    "This site is not linked to the store yet: signing in is refused.",
+  PASSWORD_COMPROMISED:
+    "This password appeared in a data breach. Choose another one.",
   PAYMENTS_NOT_READY: "This store does not take payments yet.",
   PICKUP_NOT_OFFERED: "This place no longer offers pickup. Choose another one.",
   PICKUP_TIME_GONE:
@@ -171,11 +220,15 @@ const en: Messages = {
   PRODUCT_NOT_FOUND: "This product is no longer for sale.",
   RETURN_URL_NOT_ALLOWED:
     "This site is not linked to the store yet: the payment is refused.",
+  SESSION_NOT_FOUND: "This device is already signed out.",
+  SESSION_REQUIRED: "Sign in to continue.",
   SHIPPING_ADDRESS_REQUIRED: "Give the delivery address, or choose pickup.",
   SHIPPING_VAT_NOT_COMPUTED:
     "The shop cannot ship for now. Choose pickup, or try again later.",
   SHOP_ORIGIN_REQUIRED:
     "This site is not linked to the store yet: the order is refused.",
+  SIGN_IN_LIMIT_REACHED:
+    "Too many wrong passwords. Sign in with a code sent by email, or try again in an hour.",
   STORE_LOCALE_NOT_SERVED: "This store is not offered in this language.",
   STORE_NOT_FOUND: "This store does not exist.",
   STORE_NOT_READY: "This store does not take orders yet.",

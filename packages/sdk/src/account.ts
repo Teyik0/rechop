@@ -1,0 +1,365 @@
+import { inBrowser } from "./cart";
+import type { Answer, Body, Client, Data, Problem } from "./client";
+import type { Locale } from "./contract.gen";
+import type { Observable } from "./observable";
+import { observable } from "./observable";
+
+export type Customer = Data<"account">;
+export type CodePurpose = NonNullable<Body<"accountCode">["purpose"]>;
+
+export interface SessionStore {
+  get: () => string | null;
+  set: (token: string | null) => void;
+}
+
+export type SessionOption = "local" | "memory" | SessionStore;
+
+export interface AccountState {
+  customer: Customer | null | undefined;
+}
+
+export interface Credentials {
+  email: string;
+}
+
+export interface Account extends Observable<AccountState> {
+  addresses: Client["addresses"];
+  delete: (code: string) => Promise<Answer<"accountDeletion">>;
+  export: Client["account"]["export"];
+  orders: Client["account"]["orders"];
+  refresh: () => Promise<Customer | null>;
+  resetPassword: (
+    typed: Credentials & { code: string; password: string },
+  ) => Promise<Answer<"accountSession">>;
+  revokeSession: (id: string) => Promise<Answer<"accountSessionClosed">>;
+  sendCode: (
+    email: string,
+    purpose?: CodePurpose,
+    locale?: Locale,
+  ) => Promise<Answer<"accountCode">>;
+  sessions: Client["account"]["sessions"];
+  signIn: (
+    typed: Credentials & ({ password: string } | { code: string }),
+  ) => Promise<Answer<"accountSession">>;
+  signOut: () => Promise<void>;
+  signUp: (
+    typed: Credentials & { code: string; name: string; password: string },
+  ) => Promise<Answer<"accountSession">>;
+  start: () => () => void;
+  update: Client["account"]["update"];
+}
+
+const SPACES = /\s/gu;
+const NO_CODE = "00000000-0000-7000-8000-000000000000";
+const SIGNED_OUT: AccountState = Object.freeze({ customer: null });
+export const UNKNOWN_ACCOUNT: AccountState = Object.freeze({
+  customer: undefined,
+});
+
+const storageOf = (kind: "localStorage" | "sessionStorage") => {
+  try {
+    return inBrowser() ? window[kind] : undefined;
+  } catch {
+    return null;
+  }
+};
+
+const unlessStorageRefuses = (write: () => void) => {
+  try {
+    write();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const memoryStore = (): SessionStore => {
+  let token: string | null = null;
+  return {
+    get: () => token,
+    set: (next) => {
+      token = next;
+    },
+  };
+};
+
+const localStore = (key: string): SessionStore => {
+  const fallback = memoryStore();
+  let refused = false;
+  return {
+    get: () => {
+      try {
+        const storage = storageOf("localStorage");
+        return storage && !refused ? storage.getItem(key) : fallback.get();
+      } catch {
+        return fallback.get();
+      }
+    },
+    set: (token) => {
+      fallback.set(token);
+      refused = !unlessStorageRefuses(() => {
+        const storage = storageOf("localStorage");
+        if (token) {
+          storage?.setItem(key, token);
+        } else {
+          storage?.removeItem(key);
+        }
+      });
+    },
+  };
+};
+
+export const sessionKey = (storeId: string) => `rechop:${storeId}:session`;
+
+export const sessionStoreOf = (
+  storeId: string,
+  option: SessionOption = "local",
+): SessionStore => {
+  if (option === "memory") {
+    return memoryStore();
+  }
+  return option === "local" ? localStore(sessionKey(storeId)) : option;
+};
+
+const codeIds = (storeId: string) => {
+  const key = `rechop:${storeId}:codes`;
+  let ids: Record<string, string> = {};
+  try {
+    ids = JSON.parse(storageOf("sessionStorage")?.getItem(key) ?? "{}");
+  } catch {
+    ids = {};
+  }
+  const named = (email: string, purpose: CodePurpose) =>
+    `${purpose}:${email.trim().toLowerCase()}`;
+  return {
+    of: (email: string, purpose: CodePurpose, value: string) => ({
+      id: ids[named(email, purpose)] ?? NO_CODE,
+      value: value.replace(SPACES, ""),
+    }),
+    keep: (email: string, purpose: CodePurpose, id: string) => {
+      ids = { ...ids, [named(email, purpose)]: id };
+      unlessStorageRefuses(() =>
+        storageOf("sessionStorage")?.setItem(key, JSON.stringify(ids)),
+      );
+    },
+  };
+};
+
+export type Lost = (
+  problem: Problem | null,
+  sentToken?: string | null,
+) => boolean;
+
+const sessions = new WeakMap<
+  Account,
+  { store: SessionStore; shown: () => string | null | undefined }
+>();
+
+export const tokenOf = (account: Account): string | null =>
+  sessions.get(account)?.store.get() || null;
+
+export const hasSession = (account: Account): boolean =>
+  tokenOf(account) !== null;
+
+export const hasChanged = (account: Account): boolean => {
+  const held = sessions.get(account);
+  const shown = held?.shown();
+  return shown !== undefined && (held?.store.get() || null) !== shown;
+};
+
+export const tokenFor = (
+  account: Account,
+  customerId: string,
+): string | undefined => {
+  const held = sessions.get(account);
+  const token = held?.store.get();
+  if (!(held && token)) {
+    return;
+  }
+  return token === held.shown() && account.get().customer?.id === customerId
+    ? token
+    : undefined;
+};
+
+export const createAccount = (
+  client: Client,
+  store: SessionStore,
+): { account: Account; lost: Lost } => {
+  const state = observable<AccountState>(UNKNOWN_ACCOUNT);
+  const codes = codeIds(client.storeId);
+  let reading = 0;
+  let leaves = 0;
+  let shown: string | null | undefined;
+  let seen: string | null = null;
+
+  const leave = () => {
+    reading += 1;
+    shown = null;
+    seen = null;
+    store.set(null);
+    state.set(SIGNED_OUT);
+  };
+
+  const emptied = () => {
+    const held = store.get();
+    if ((shown || seen) && !held) {
+      leaves += 1;
+      leave();
+    }
+    seen = held;
+  };
+
+  const lost: Lost = (problem, sent = store.get()) => {
+    emptied();
+    const refused =
+      problem !== null &&
+      "code" in problem &&
+      problem.code === "SESSION_REQUIRED";
+    if (refused && store.get() === sent) {
+      leave();
+    }
+    return refused;
+  };
+
+  const tracked = async <Kept extends { error: Problem | null }>(
+    call: () => Promise<Kept>,
+    sent = store.get(),
+  ) => {
+    const answer = await call();
+    lost(answer.error, sent);
+    return { answer, mine: store.get() === sent, sent };
+  };
+
+  const kept = async <Kept extends { error: Problem | null }>(
+    call: () => Promise<Kept>,
+  ) => (await tracked(call)).answer;
+
+  const enter = async (body: Body<"accountSession">) => {
+    emptied();
+    const before = leaves;
+    const answer = await client.account.signIn(body);
+    emptied();
+    if (answer.data && before === leaves) {
+      reading += 1;
+      shown = answer.data.token;
+      store.set(answer.data.token);
+      state.set({ customer: answer.data.customer });
+    }
+    return answer;
+  };
+
+  const refresh: Account["refresh"] = async () => {
+    emptied();
+    reading += 1;
+    const mine = reading;
+    const sent = store.get();
+    if (!sent) {
+      shown = null;
+      state.set(SIGNED_OUT);
+      return null;
+    }
+    if (sent !== shown && state.get().customer !== undefined) {
+      state.set(UNKNOWN_ACCOUNT);
+    }
+    const { data, error } = await client.account.get();
+    if (mine !== reading || store.get() !== sent) {
+      return state.get().customer ?? null;
+    }
+    if (data) {
+      shown = sent;
+      state.set({ customer: data });
+      return data;
+    }
+    lost(error, sent);
+    return state.get().customer ?? null;
+  };
+
+  const account: Account = {
+    get: state.get,
+    subscribe: state.subscribe,
+    refresh,
+    sendCode: async (email, asked, locale) => {
+      const purpose = asked ?? "signIn";
+      const answer = await client.account.sendCode(
+        { email, purpose },
+        locale ? { locale } : {},
+      );
+      if (answer.data) {
+        codes.keep(email, purpose, answer.data.id);
+      }
+      return answer;
+    },
+    signIn: ({ email, ...typed }) =>
+      enter(
+        "password" in typed
+          ? { email, password: typed.password }
+          : { email, code: codes.of(email, "signIn", typed.code) },
+      ),
+    signUp: ({ code, email, name, password }) =>
+      enter({ email, code: codes.of(email, "password", code), password, name }),
+    resetPassword: ({ code, email, password }) =>
+      enter({ email, code: codes.of(email, "password", code), password }),
+    signOut: async () => {
+      leaves += 1;
+      const sent = store.get();
+      leave();
+      if (sent) {
+        await client.account.closeSession("current", sent);
+      }
+    },
+    update: async (body, held = store.get()) => {
+      const { answer, mine, sent } = await tracked(
+        () => client.account.update(body, held),
+        held,
+      );
+      if (answer.data && mine) {
+        reading += 1;
+        shown = sent;
+        state.set({ customer: answer.data });
+      }
+      return answer;
+    },
+    orders: (query) => kept(() => client.account.orders(query)),
+    sessions: () => kept(() => client.account.sessions()),
+    revokeSession: async (id) => {
+      const { answer, mine } = await tracked(() =>
+        client.account.closeSession(id),
+      );
+      if (answer.data?.current && mine) {
+        leave();
+      }
+      return answer;
+    },
+    export: () => kept(() => client.account.export()),
+    delete: async (code) => {
+      const email = state.get().customer?.email ?? "";
+      const { answer, mine } = await tracked(() =>
+        client.account.delete({ code: codes.of(email, "deletion", code) }),
+      );
+      if (answer.data && mine) {
+        leave();
+      }
+      return answer;
+    },
+    addresses: {
+      suggest: (body) => kept(() => client.addresses.suggest(body)),
+      read: (body) => kept(() => client.addresses.read(body)),
+    },
+    start: () => {
+      refresh();
+      if (!inBrowser()) {
+        return () => undefined;
+      }
+      const followed = sessionKey(client.storeId);
+      const follow = (event: StorageEvent) => {
+        if (event.key === followed || event.key === null) {
+          refresh();
+        }
+      };
+      window.addEventListener("storage", follow);
+      return () => window.removeEventListener("storage", follow);
+    },
+  };
+  sessions.set(account, { store, shown: () => shown });
+  return { account, lost };
+};

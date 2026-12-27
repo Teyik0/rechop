@@ -24,6 +24,7 @@ import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
 import type {
   apikeyTable,
+  customerCodeTable,
   discountTable,
   organizationTable,
   sessionTable,
@@ -2194,6 +2195,8 @@ export const openPayments = async (
 type Lockable =
   | typeof apikeyTable
   | typeof categoryTable
+  | typeof customerCodeTable
+  | typeof customerTable
   | typeof discountTable
   | typeof inventoryTable
   | typeof locationTable

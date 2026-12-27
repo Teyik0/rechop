@@ -15,6 +15,19 @@ const SECTIONS = {
   body: "a field sites send is no longer accepted",
   query: "a parameter sites send is no longer accepted",
 } as const;
+const PREVIEW = new Set([
+  "account",
+  "accountCode",
+  "accountDeletion",
+  "accountExport",
+  "accountOrders",
+  "accountSession",
+  "accountSessionClosed",
+  "accountSessions",
+  "accountUpdate",
+  "addressRead",
+  "addressSuggestions",
+]);
 const MESSAGE_LENGTH = 600;
 const CHECK = /^export const (?<route>\w+)_(?<section>\w+):/u;
 const ROUTE = /^ {2}(?<route>\w+): \{$/gmu;
@@ -28,9 +41,17 @@ const routesOf = async (path: string) =>
   );
 const was = await routesOf(wasPath);
 const now = new Set(await routesOf(nowPath));
+const unknown = [...PREVIEW].filter(
+  (route) => !(was.includes(route) || now.has(route)),
+);
+if (unknown.length) {
+  throw new Error(
+    `PREVIEW names routes that neither contract has: ${unknown.join(", ")}`,
+  );
+}
 const problems = was
   .filter((route) => !now.has(route))
-  .map((route) => `${route}: the route is gone`);
+  .map((route) => ({ route, text: `${route}: the route is gone` }));
 const kept = was.filter((route) => now.has(route));
 
 const checks = kept.flatMap((route) => [
@@ -69,9 +90,10 @@ for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
   const message = ts
     .flattenDiagnosticMessageText(diagnostic.messageText, "\n")
     .slice(0, MESSAGE_LENGTH);
-  problems.push(
-    `${route ?? diagnostic.file?.fileName}.${section ?? ""}: ${message}`,
-  );
+  problems.push({
+    route: route ?? "",
+    text: `${route ?? diagnostic.file?.fileName}.${section ?? ""}: ${message}`,
+  });
 }
 
 const isObject = (type: ts.Type) =>
@@ -173,19 +195,43 @@ for (const route of kept) {
     const still = sectionOf(newContract);
     for (const path of sectionOf(oldContract)) {
       if (!still.has(path)) {
-        problems.push(`${route}.${path}: ${loss}`);
+        problems.push({ route, text: `${route}.${path}: ${loss}` });
       }
     }
   }
 }
 
-if (problems.length) {
+const previewed = problems.filter(({ route }) => PREVIEW.has(route));
+const blocking = problems.filter(({ route }) => !PREVIEW.has(route));
+
+if (previewed.length) {
+  console.log(
+    [
+      "The account routes are a preview until a merchant's own site uses them: these breaks do not fail the check. Say each one in the pull request, with before and after.",
+      ...previewed.map(({ text }) => text),
+    ].join("\n\n"),
+  );
+  for (const { text } of previewed) {
+    const line = text
+      .replaceAll("%", "%25")
+      .replaceAll("\r", "%0D")
+      .replaceAll("\n", "%0A");
+    console.log(
+      `::warning title=A preview route of @rechop/sdk broke::${line}`,
+    );
+  }
+}
+if (blocking.length) {
   console.error(
     [
       "This change breaks sites that run the published @rechop/sdk: a public route may gain fields and routes, never lose or rename one, nor require a new field.",
-      ...problems,
+      ...blocking.map(({ text }) => text),
     ].join("\n\n"),
   );
   process.exit(1);
 }
-console.log(`The public routes keep every promise of ${wasPath}`);
+console.log(
+  previewed.length
+    ? `The public routes that are not a preview keep every promise of ${wasPath}`
+    : `The public routes keep every promise of ${wasPath}`,
+);

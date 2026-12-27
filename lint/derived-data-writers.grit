@@ -172,9 +172,12 @@ or {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {
       JsFunctionDeclaration(id = `openCustomer`),
-      JsFunctionDeclaration(id = `openGuest`)
+      JsFunctionDeclaration(id = `openGuest`),
+      JsFunctionDeclaration(id = `proveCustomer`),
+      JsFunctionDeclaration(id = `renameCustomer`),
+      JsFunctionDeclaration(id = `forgetCustomer`)
     },
-    register_diagnostic(span=$call, message="A shopper has one sheet per merchant, an account's or a guest's: only openCustomer and openGuest open one, and the triggers user_adopt and Customer_forget change it")
+    register_diagnostic(span=$call, message="A shopper has one sheet per merchant: only openCustomer, openGuest and proveCustomer open one, renameCustomer names it, forgetCustomer takes its identity off, and the trigger Customer_forget drops what hung on it")
   },
   `$db.$write(paymentAccountTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },

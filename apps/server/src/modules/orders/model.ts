@@ -180,7 +180,7 @@ export const deliveryChoice = t.Union(
 );
 export type deliveryChoice = UnwrapSchema<typeof deliveryChoice>;
 
-const buyerEmail = t.String({
+export const buyerEmail = t.String({
   format: "email",
   pattern: "\\.[^.@]{2,}$",
   maxLength: 254,
@@ -217,6 +217,8 @@ const pageUrl = (description: string) =>
 
 export const checkoutBody = t.ObjectClosed({
   guest: t.Optional(guest),
+  items: t.Optional(checkoutItems),
+  discountCode: t.Optional(discountCode),
   returnUrl: pageUrl(
     "Where Stripe sends the customer once they paid, with session_id added to it: that page calls /checkout/return.",
   ),

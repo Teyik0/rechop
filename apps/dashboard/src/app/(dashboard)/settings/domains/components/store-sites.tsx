@@ -135,6 +135,11 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
           variant="ghost"
         />
       </div>
+      {site.verified ? (
+        <p className="text-muted-foreground text-xs text-pretty">
+          {m.settings_site_keep_record()}
+        </p>
+      ) : null}
       {site.proof ? (
         <div className="grid gap-2 rounded-lg border p-3">
           <p className="text-muted-foreground text-xs text-pretty">

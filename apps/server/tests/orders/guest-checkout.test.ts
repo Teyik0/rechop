@@ -18,6 +18,7 @@ import {
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import { sentEmails, unreachable } from "../utils/auth-services";
+import { visitorOn } from "../utils/customers";
 import { foreignProduct } from "../utils/foreign";
 import {
   guestAt,
@@ -28,11 +29,8 @@ import {
   proveSite,
 } from "../utils/guests";
 import {
-  bothWaiting,
-  createSession,
   createSessionCookie,
   createShopper,
-  createTestOrder,
   createTestUser,
   createTestVariant,
   delivery,
@@ -45,11 +43,11 @@ import {
   openPayments,
   payOrder,
   randomLowerString,
-  runBlocked,
   sessionEvent,
   sessionOf,
   shopPages,
   stockOf,
+  termsIdOf,
   verifyEmail,
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
@@ -234,8 +232,12 @@ describe.concurrent("Guest checkout", () => {
     await payOrder(known.data.order);
     const [sheet] = await sheetsOf(shopper.userId);
     expectDefined(sheet);
-    expect((await orderRow(known.data.order.id)).customerId).toBe(sheet.id);
-    expect(await guestSheets(user.email)).toEqual([]);
+    const [ofEmail, ...others] = await guestSheets(user.email);
+    expectDefined(ofEmail);
+    expect(others).toEqual([]);
+    expect(ofEmail.id).not.toBe(sheet.id);
+    expect((await orderRow(known.data.order.id)).customerId).toBe(ofEmail.id);
+    expect((await orderRow(own.data.order.id)).customerId).toBe(sheet.id);
   });
 
   test("forgets who abandoned an order and frees its stock", async () => {
@@ -319,7 +321,7 @@ describe.concurrent("Guest checkout", () => {
           const { host, origin } = await proveSite();
           await testDb.db
             .update(storeSiteTable)
-            .set({ verifiedAt: null })
+            .set({ verifiedAt: null, checkedAt: null })
             .where(eq(storeSiteTable.host, host));
           return `${origin}/thanks`;
         },
@@ -581,14 +583,25 @@ describe.concurrent("Guest checkout", () => {
       delivery: deliveryTo({ line1: "1 rue de l'Inconnu" }),
     });
     await payOrder(theirs);
-    const [all, own] = await Promise.all([
-      shopper.orders.get({ query: { delivery: "HOME" } }),
-      shopper.orders.get({ query: { delivery: "HOME", guest: false } }),
-    ]);
-    expect(all.data).toMatchObject([{ id: theirs.id }]);
-    expect(own.data).toEqual([]);
+    const { data: seen } = await shopper.orders.get({
+      query: { delivery: "HOME" },
+    });
+    expect(seen).toEqual([]);
     const unaddressed = await shopper.order({ items });
     expect(unaddressed.error?.value).toMatchObject({
+      code: "SHIPPING_ADDRESS_REQUIRED",
+    });
+
+    const site = await proveSite();
+    const customer = visitorOn(site.origin);
+    await customer.signUp({ email: account.email });
+    const { data: proven } = await customer.orders.get({ query: {} });
+    expect(proven).toMatchObject([{ id: theirs.id }]);
+    const stillUnaddressed = await customer.checkout.post(
+      { ...site.pages, termsId: await termsIdOf(spiceWorldStoreId), items },
+      inFrench,
+    );
+    expect(stillUnaddressed.error?.value).toMatchObject({
       code: "SHIPPING_ADDRESS_REQUIRED",
     });
   });
@@ -603,162 +616,22 @@ describe.concurrent("Guest checkout", () => {
     },
   );
 
-  describe.concurrent("The account opened with the same email", () => {
-    test("finds the orders of every merchant once its email is proven, never before", async () => {
-      const merchant = await sellingMerchant();
-      const variant = await createTestVariant(testDb);
-      const email = guestEmail();
-      const [here, there] = await Promise.all([
-        guestAt().order({ email, items: oneOf(variant) }),
-        guestAt(merchant.storeId).order({
-          email,
-          items: oneOf({ id: merchant.variantId }),
-        }),
-      ]);
-      await payOrder(here);
-      await payOrder(there);
-      const userId = await unverified(email);
-      expect(await guestSheets(email)).toHaveLength(2);
-      expect(await sheetsOf(userId)).toEqual([]);
-
-      await verifyEmail(testDb, userId);
-      expect(await guestSheets(email)).toEqual([]);
-      const sheets = await sheetsOf(userId);
-      expect(
-        sheets.map(({ organizationId }) => organizationId).toSorted(),
-      ).toEqual(
-        [testDb.shopOrganizationId, merchant.organizationId].toSorted(),
-      );
-      expect(sheets.map(({ id }) => id)).toContain(
-        (await orderRow(here.id)).customerId as string,
-      );
-      const { data } = await customers.get({ query: { search: email } });
-      expect(data).toMatchObject([
-        { email, name: "Test User", ordersCount: 1 },
-      ]);
-    });
-
-    test("keeps one sheet when it already had its own", async () => {
-      const variant = await createTestVariant(testDb);
-      const email = guestEmail();
-      const order = await guestAt().order({ email, items: oneOf(variant) });
-      await payOrder(order);
-      const [guest] = await guestSheets(email);
-      expectDefined(guest);
-      const { userId } = await createSession(testDb, "customer");
-      const own = await createTestOrder(testDb, userId, "PAID");
-      await testDb.db
-        .update(userTable)
-        .set({ email })
-        .where(eq(userTable.id, userId));
-      expect(await guestSheets(email)).toEqual([]);
-      expect(await sheetsOf(userId)).toMatchObject([
-        { id: own.customerId, createdAt: guest.createdAt },
-      ]);
-      expect((await orderRow(order.id)).customerId).toBe(own.customerId);
-    });
-
-    test("an email proven during a payment waits for it, then takes its sheet", async () => {
-      const variant = await createTestVariant(testDb);
-      const email = guestEmail();
-      const order = await guestAt().order({ email, items: oneOf(variant) });
-      const userId = await unverified(email);
-      const { organizationId } = await orderRow(order.id);
-      const proven = Promise.withResolvers<void>();
-      await runBlocked(
-        testDb,
-        (tx) =>
-          tx
-            .insert(customerTable)
-            .values({ id: Bun.randomUUIDv7(), email, organizationId }),
-        () => payOrder(order),
-        async (tx) => {
-          proven.resolve(verifyEmail(testDb, userId));
-          await bothWaiting(testDb)(tx);
-          await tx.delete(customerTable).where(eq(customerTable.email, email));
-        },
-      );
-      await proven.promise;
-      expect(await guestSheets(email)).toEqual([]);
-      expect(await sheetsOf(userId)).toMatchObject([
-        { id: (await orderRow(order.id)).customerId },
-      ]);
-    });
-
-    test("an account that fills its first cart while its email changes keeps one sheet", async () => {
-      const variant = await createTestVariant(testDb);
-      const email = guestEmail();
-      const order = await guestAt().order({ email, items: oneOf(variant) });
-      await payOrder(order);
-      const shopper = await createShopper(testDb);
-      const filled =
-        Promise.withResolvers<Awaited<ReturnType<typeof shopper.cart.patch>>>();
-      await runBlocked(
-        testDb,
-        (tx) =>
-          tx
-            .select({ id: customerTable.id })
-            .from(customerTable)
-            .where(eq(customerTable.email, email))
-            .for("update"),
-        () =>
-          testDb.db.transaction((tx) =>
-            tx
-              .update(userTable)
-              .set({ email })
-              .where(eq(userTable.id, shopper.userId)),
-          ),
-        async (tx) => {
-          filled.resolve(
-            shopper.cart.patch(
-              { items: { add: [{ quantity: 1, variantId: variant.id }] } },
-              inFrench,
-            ),
-          );
-          await bothWaiting(testDb)(tx);
-        },
-      );
-      expect((await filled.promise).error).toBeNull();
-      expect(await guestSheets(email)).toEqual([]);
-      expect(await sheetsOf(shopper.userId)).toMatchObject([
-        { id: (await orderRow(order.id)).customerId },
-      ]);
-    });
-
-    test("an order paid while the email is being proven ends on the account's sheet", async () => {
-      const variant = await createTestVariant(testDb, { stock: 50 });
-      for (let round = 0; round < 8; round += 1) {
-        const email = guestEmail();
-        // biome-ignore lint/performance/noAwaitInLoops: one race at a time
-        const [first, second] = await Promise.all([
-          guestAt().order({ email, items: oneOf(variant) }),
-          guestAt().order({ email, items: oneOf(variant) }),
-        ]);
-        const userId = await unverified(email);
-        const [paid, paidToo] = await Promise.all([
-          sessionEvent("checkout.session.completed", first),
-          sessionEvent("checkout.session.completed", second),
-          verifyEmail(testDb, userId),
-        ]);
-        expect([paid.status, paidToo.status]).toEqual([200, 200]);
-        const [sheet, ...others] = await sheetsOf(userId);
-        expectDefined(sheet);
-        expect(others).toEqual([]);
-        expect(await guestSheets(email)).toEqual([]);
-        expect((await orderRow(first.id)).customerId).toBe(sheet.id);
-        expect((await orderRow(second.id)).customerId).toBe(sheet.id);
-      }
-    });
-
-    test("an email not proven gives no order to its account", async () => {
-      const variant = await createTestVariant(testDb);
-      const email = guestEmail();
-      const userId = await unverified(email);
-      const order = await guestAt().order({ email, items: oneOf(variant) });
-      await payOrder(order);
-      expect(await sheetsOf(userId)).toEqual([]);
-      expect(await guestSheets(email)).toHaveLength(1);
-    });
+  test("an account of the dashboard with the same email takes nothing of what a guest bought", async () => {
+    const variant = await createTestVariant(testDb);
+    const email = guestEmail();
+    const order = await guestAt().order({ email, items: oneOf(variant) });
+    await payOrder(order);
+    const userId = await unverified(email);
+    await verifyEmail(testDb, userId);
+    const [sheet, ...others] = await guestSheets(email);
+    expectDefined(sheet);
+    expect(others).toEqual([]);
+    expect(sheet).toMatchObject({ userId: null, emailVerifiedAt: null });
+    expect(await sheetsOf(userId)).toEqual([]);
+    expect((await orderRow(order.id)).customerId).toBe(sheet.id);
+    const { data } = await customers.get({ query: { search: email } });
+    expect(data).toMatchObject([{ id: sheet.id, email, ordersCount: 1 }]);
+    await expectNoDrift(testDb);
   });
 
   test("a code for one use per customer follows the email", async () => {

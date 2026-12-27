@@ -18,6 +18,7 @@ export interface Cart {
     options?: { withoutCode?: boolean },
   ) => Promise<Priced>;
   setCode: (discountCode: string | undefined) => boolean;
+  setPlaced: (orderId: string) => boolean;
   setQuantity: (item: CartItem, quantity: number) => boolean;
   setReplaces: (orderId: string | undefined) => boolean;
   subscribe: (listener: () => void) => () => void;
@@ -237,8 +238,39 @@ export const createCart = (client: Client): Cart => {
   const clear = () =>
     write(({ replaces }) => ({ items: [], ...(replaces && { replaces }) }));
 
-  const close = ({ orderId, status }: Pick<Settled, "orderId" | "status">) =>
-    status === "PAID" && get().replaces === orderId && write(() => EMPTY_CART);
+  const placedKey = `rechop:${client.storeId}:placed`;
+
+  const placed = () => {
+    try {
+      return storageOf()?.getItem(placedKey) ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  const setPlaced = (orderId: string) => {
+    try {
+      storageOf()?.setItem(placedKey, orderId);
+      return Boolean(storageOf());
+    } catch {
+      return false;
+    }
+  };
+
+  const close = ({ orderId, status }: Pick<Settled, "orderId" | "status">) => {
+    if (
+      status !== "PAID" ||
+      !(get().replaces === orderId || placed() === orderId)
+    ) {
+      return false;
+    }
+    try {
+      storageOf()?.removeItem(placedKey);
+    } catch {
+      return false;
+    }
+    return write(() => EMPTY_CART);
+  };
 
   const quote = async (
     query: Query<"quote">,
@@ -273,6 +305,7 @@ export const createCart = (client: Client): Cart => {
     add,
     setQuantity,
     setCode,
+    setPlaced,
     setReplaces,
     clear,
     close,

@@ -13,23 +13,35 @@ import { createTestVariant, LOCALE } from "./utils/helper";
 const SITE = "https://epices.example.com";
 const STORE = `/stores/${spiceWorldStoreId}`;
 const PUBLIC_ROUTES = [
+  "DELETE /stores/{storeId}/account/sessions/{id}",
+  "GET /stores/{storeId}/account",
+  "GET /stores/{storeId}/account/export",
+  "GET /stores/{storeId}/account/sessions",
   "GET /stores/{storeId}/categories",
   "GET /stores/{storeId}/categories/count",
   "GET /stores/{storeId}/categories/{id}",
   "GET /stores/{storeId}/gallery",
   "GET /stores/{storeId}/legal",
   "GET /stores/{storeId}/locations",
+  "GET /stores/{storeId}/orders",
   "GET /stores/{storeId}/products",
   "GET /stores/{storeId}/products/count",
   "GET /stores/{storeId}/products/slug/{slug}",
   "GET /stores/{storeId}/products/{id}",
   "GET /stores/{storeId}/products/{id}/picks/{optionId}",
   "GET /stores/{storeId}/profile",
+  "PATCH /stores/{storeId}/account",
+  "POST /stores/{storeId}/account/codes",
+  "POST /stores/{storeId}/account/deletion",
+  "POST /stores/{storeId}/account/sessions",
+  "POST /stores/{storeId}/addresses/read",
+  "POST /stores/{storeId}/addresses/suggestions",
   "POST /stores/{storeId}/cart/quote",
   "POST /stores/{storeId}/checkout",
   "POST /stores/{storeId}/checkout/return",
   "POST /stores/{storeId}/withdrawals",
 ];
+const WITH_TOKEN = [{ customerSession: [] }];
 
 const app = new Elysia().use(corsPlugin).use(publicDocs(api)).use(api);
 
@@ -70,9 +82,11 @@ interface Operation {
   parameters: { in: string; name: string; required: boolean }[];
   requestBody?: { content: Record<string, unknown> };
   responses: Record<string, { content?: Record<string, unknown> }>;
+  security?: Record<string, string[]>[];
 }
 
 interface PublicDocument {
+  components: { securitySchemes: Record<string, unknown> };
   paths: Record<string, Record<string, Operation>>;
   servers: { url: string }[];
 }
@@ -128,7 +142,22 @@ describe.concurrent("The public API of a store", () => {
     const page = "http://localhost:5173/";
     const quantity = 1;
     const items = [{ quantity, variantId: Bun.randomUUIDv7() }];
+    const typed = { id: Bun.randomUUIDv7(), value: "123456" };
     const sent: Record<string, unknown> = {
+      "account/codes": { email: "guest@example.com" },
+      "account/deletion": { code: typed },
+      "account/sessions": { email: "guest@example.com", code: typed },
+      "addresses/read": {
+        placeId: "lyon-12",
+        language: "fr",
+        session: Bun.randomUUIDv7(),
+      },
+      "addresses/suggestions": {
+        input: "12 rue",
+        country: "FR",
+        language: "fr",
+        session: Bun.randomUUIDv7(),
+      },
       "cart/quote": { items },
       checkout: {
         returnUrl: page,
@@ -155,6 +184,11 @@ describe.concurrent("The public API of a store", () => {
       }),
     );
     expect(answers).toEqual([
+      "ORIGIN_NOT_ALLOWED",
+      "SESSION_REQUIRED",
+      "ORIGIN_NOT_ALLOWED",
+      "SESSION_REQUIRED",
+      "SESSION_REQUIRED",
       null,
       "SHIPPING_ADDRESS_REQUIRED",
       "ORDER_NOT_FOUND",
@@ -228,9 +262,11 @@ describe.concurrent("The public API of a store", () => {
       origin: "*",
       credentials: null,
     });
-    expect(open.headers.get("access-control-allow-methods")).toBe("GET, POST");
+    expect(open.headers.get("access-control-allow-methods")).toBe(
+      "GET, POST, PATCH, DELETE",
+    );
     expect(open.headers.get("access-control-allow-headers")).toBe(
-      "Content-Type",
+      "Content-Type, Authorization",
     );
     expect(admin.headers.get("access-control-allow-origin")).toBeNull();
     for (const closed of [team, orders]) {
@@ -289,5 +325,81 @@ describe.concurrent("The public API of a store", () => {
     expect(Object.keys(quote?.requestBody?.content ?? {})).toEqual([
       "application/json",
     ]);
+  });
+
+  test("says which routes take the token of a customer, and which need it", async () => {
+    const response = await call("/openapi/public");
+    const document = (await response.json()) as PublicDocument;
+    const operations = new Map(operationsOf(document));
+    expect(document.components.securitySchemes).toEqual({
+      customerSession: expect.objectContaining({
+        type: "http",
+        scheme: "bearer",
+      }),
+    });
+    const security = (route: string) => operations.get(route)?.security;
+    expect(
+      [...operations]
+        .filter(([, operation]) => operation.security)
+        .map(([route]) => route)
+        .toSorted(),
+    ).toEqual([
+      "DELETE /stores/{storeId}/account/sessions/{id}",
+      "GET /stores/{storeId}/account",
+      "GET /stores/{storeId}/account/export",
+      "GET /stores/{storeId}/account/sessions",
+      "GET /stores/{storeId}/orders",
+      "PATCH /stores/{storeId}/account",
+      "POST /stores/{storeId}/account/deletion",
+      "POST /stores/{storeId}/addresses/read",
+      "POST /stores/{storeId}/addresses/suggestions",
+      "POST /stores/{storeId}/cart/quote",
+      "POST /stores/{storeId}/checkout",
+    ]);
+    for (const route of ["account", "orders"]) {
+      expect(security(`GET /stores/{storeId}/${route}`)).toEqual(WITH_TOKEN);
+    }
+    for (const route of ["cart/quote", "checkout"]) {
+      expect(security(`POST /stores/{storeId}/${route}`)).toEqual([
+        {},
+        ...WITH_TOKEN,
+      ]);
+    }
+    expect(JSON.stringify(document)).not.toContain("passwordHash");
+  });
+
+  test("opens the account routes to any site without a cookie, and never keeps their answers", async () => {
+    const account = `${STORE}/account`;
+    const [allowed, anonymous, entry] = await Promise.all([
+      call(account, {
+        method: "OPTIONS",
+        headers: {
+          "access-control-request-method": "PATCH",
+          "access-control-request-headers": "authorization, content-type",
+        },
+      }),
+      call(account),
+      send(`${account}/sessions`, {
+        email: "nobody@example.com",
+        password: "not the password",
+      }),
+    ]);
+    expect(policy(allowed)).toMatchObject({
+      status: 204,
+      origin: "*",
+      credentials: null,
+    });
+    expect(policy(anonymous)).toEqual({
+      status: 401,
+      origin: "*",
+      credentials: null,
+      cache: "private, no-store",
+    });
+    expect(policy(entry)).toEqual({
+      status: 403,
+      origin: "*",
+      credentials: null,
+      cache: "private, no-store",
+    });
   });
 });

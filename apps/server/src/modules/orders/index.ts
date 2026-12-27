@@ -4,9 +4,10 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { SessionRequired } from "../customer-accounts/errors";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
-import { storePlugin } from "../stores/plugin";
+import { originRefusal, storePlugin } from "../stores/plugin";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
@@ -23,20 +24,37 @@ export const storeOrdersRouter = new Elysia({
   .get(
     "/",
     {
-      access: "login",
-      liveStore: true,
-      shopper: true,
+      access: "guest",
+      customerIfAny: true,
       query: OrderModel.shopperQuery,
       response: { 200: OrderModel.shopperOrders },
+      detail: {
+        operationId: "list_account_orders",
+        "x-public-customer": "required",
+        description:
+          "The orders a signed-in customer paid in this store, the latest first, those bought with their email before they had an account included (guest: true): each says where it stands, what it holds and whether it is still withdrawable.",
+      },
     },
-    async ({ query, set, shop, user }) => {
+    async ({ customer, query, request, set, shop, staleToken, user }) => {
       set.headers["cache-control"] = "private, no-store";
-      return await orderService.placedBy({
+      const placed = {
         ...query,
         organizationId: shop.organizationId,
         storeId: shop.id,
-        userId: user.id,
-      });
+      };
+      if (customer) {
+        return await orderService.placedBy({
+          ...placed,
+          customerId: customer.id,
+        });
+      }
+      if (staleToken || !user) {
+        return new SessionRequired();
+      }
+      return (
+        (await originRefusal(request, shop.id)) ??
+        (await orderService.placedBy({ ...placed, userId: user.id }))
+      );
     },
   );
 

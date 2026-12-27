@@ -45,4 +45,17 @@ describe("on a server", () => {
     expect(checkout.get().refusal?.code).toBe("NOT_IN_BROWSER");
     expect(watchQuote(rechop, { locale: "fr" }).get().cart).toBe(EMPTY_CART);
   });
+
+  test("nobody is signed in, and a session is kept for one render only", async () => {
+    const rechop = createRechop({ storeId: STORE });
+    expect(rechop.account.get()).toEqual({ customer: undefined });
+    expect(await rechop.account.refresh()).toBeNull();
+    expect(rechop.account.get()).toEqual({ customer: null });
+    expect(createRechop({ storeId: STORE }).account.get().customer).toBe(
+      undefined,
+    );
+    const stop = rechop.account.start();
+    expect(typeof stop).toBe("function");
+    stop();
+  });
 });

@@ -35,9 +35,13 @@ const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
     .from(orderTable)
     .where(and(eq(orderTable.customerId, customerTable.id), paid));
 
+const shownName = sql<
+  string | null
+>`coalesce(${userTable.name}, ${customerTable.name})`;
+
 export const listColumns = {
   id: customerTable.id,
-  name: userTable.name,
+  name: shownName,
   email: sql<
     string | null
   >`coalesce(${userTable.email}, ${customerTable.email})`,
@@ -97,7 +101,7 @@ export const spentBy = (spent: currency) =>
 
 export const sortKeys = {
   createdAt: customerTable.createdAt,
-  name: userTable.name,
+  name: shownName,
   ordersCount: sql`coalesce(${paidStats.ordersCount}, 0)`,
   lastOrderAt: paidStats.lastOrderAt,
 };
@@ -125,7 +129,12 @@ const named = (pattern: string) =>
       new QueryBuilder()
         .select({ id: customerTable.id })
         .from(customerTable)
-        .where(ilike(customerTable.email, pattern)),
+        .where(
+          or(
+            ilike(customerTable.email, pattern),
+            ilike(customerTable.name, pattern),
+          ),
+        ),
     );
 
 export const listConditions = ({

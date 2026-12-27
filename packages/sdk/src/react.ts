@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import type { Account, AccountState } from "./account";
+import { UNKNOWN_ACCOUNT } from "./account";
 import type { CartContent } from "./cart";
 import { EMPTY_CART } from "./cart";
 import type { Checkout, CheckoutOptions, CheckoutState } from "./checkout";
@@ -43,5 +45,16 @@ export const useCheckout = (
     pickTime,
     price,
     ship,
+  };
+};
+
+export const useAccount = ({
+  account,
+}: Rechop): AccountState & Omit<Account, "get" | "subscribe" | "start"> => {
+  useEffect(() => account.start(), [account]);
+  const { get, start: _start, subscribe, ...actions } = account;
+  return {
+    ...useSyncExternalStore(subscribe, get, () => UNKNOWN_ACCOUNT),
+    ...actions,
   };
 };

@@ -1,4 +1,4 @@
-import type { Messages } from "@rechop/sdk";
+import type { Customer, Messages, SessionStore } from "@rechop/sdk";
 import { createRechop, messageOf, MESSAGES } from "@rechop/sdk";
 
 const rechop = createRechop({
@@ -50,3 +50,30 @@ export const counted = () => rechop.products.count();
 export const partial: Messages = { PRICE_CHANGED: "Le prix a changé." };
 
 export const english: string = MESSAGES.en.PICKUP_TIME_GONE;
+
+const kept: SessionStore = { get: () => null, set: () => undefined };
+const signedIn = createRechop({ storeId: rechop.storeId, session: kept });
+
+export const entered = async (): Promise<Customer | Date | string> => {
+  const { data, error } = await signedIn.account.signIn({
+    email: "camille@example.com",
+    password: "a long passphrase",
+  });
+  if (data) {
+    return data.customer;
+  }
+  if (error.status === 429 && error.code === "SIGN_IN_LIMIT_REACHED") {
+    return error.resetAt;
+  }
+  // @ts-expect-error a password and a code are two ways to sign in, never one call
+  await signedIn.account.signIn({ email: "camille@example.com" });
+  return messageOf(error, "fr");
+};
+
+export const lastOrder = async (): Promise<Date | undefined> => {
+  const { data } = await signedIn.account.orders({ take: 1 });
+  return data?.[0]?.createdAt;
+};
+
+// @ts-expect-error the token never leaves the session store
+export const leaked = () => signedIn.account.get().token;

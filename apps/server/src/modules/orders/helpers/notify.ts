@@ -36,7 +36,10 @@ import {
   receiptUnsent,
 } from "./unsent";
 
-async function senderOf(tx: Tx, storeId: string): Promise<Sender | undefined> {
+export async function senderOf(
+  tx: Tx,
+  storeId: string,
+): Promise<Sender | undefined> {
   const [store] = await tx
     .select({
       name: storeTable.name,

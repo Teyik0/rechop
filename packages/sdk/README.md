@@ -82,17 +82,48 @@ if (sessionId) {
 }
 ```
 
+## The customer account
+
+A customer has an account at your store: it is theirs at this merchant only, and opens nothing elsewhere. They sign in with a password or with a 6-digit code sent by email, and a code is also how they sign up. The accounts are a preview: `account` and its routes may change from one minor version to the next, so pin the exact version of `@rechop/sdk` while your site uses them.
+
+```ts
+// sign up, or choose a new password: one email, one code
+await rechop.account.sendCode(email, "password");
+await rechop.account.signUp({ email, code, password, name }); // or resetPassword({ email, code, password })
+
+// sign in
+await rechop.account.signIn({ email, password });
+await rechop.account.sendCode(email); // then:
+await rechop.account.signIn({ email, code });
+
+rechop.account.start(); // once per page: reads the session kept by the browser
+rechop.account.subscribe(() => render(rechop.account.get().customer));
+
+const { data: orders } = await rechop.account.orders();
+await rechop.account.update({ name });
+await rechop.account.signOut();
+```
+
+`account.get().customer` is `undefined` until the session was read, `null` when nobody is signed in. It stays `undefined` when the read failed (offline, for example): call `account.refresh()` again, and until then `checkout.order` orders nothing rather than ordering as a guest. A sign-in answered after `signOut()` was called opens nothing, so read who is signed in from `account.get()`, not from the answer of `signIn`. When another tab signs in to another account, `customer` is `undefined` again until that account was read, and an order confirmed meanwhile is refused (`ACCOUNT_CHANGED`) rather than placed for the other account: the customer checks it and confirms again. An order leaves with the session it was confirmed with, whatever another tab does while it is sent, and a guest's order carries none. A sign-out in another tab signs this page out too once it had seen that session, and a sign-in answered after it opens nothing either. `signOut()` forgets the session on the device even when the server could not be reached: that session then ends by itself after 30 days without a visit, or when the customer closes it from `account.sessions()` or chooses a new password. The digits are the only thing the customer types: the SDK keeps the id of each code in the tab, and a code only does what its email says (`signIn`, `password` or `deletion`). Every refusal has its sentence in `messageOf`: `INVALID_CREDENTIALS`, `CODE_INVALID`, `PASSWORD_COMPROMISED`, `CODE_LIMIT_REACHED` and `SIGN_IN_LIMIT_REACHED` (both with `error.resetAt`).
+
+The session is a token kept in `localStorage`, sent as `Authorization: Bearer`, never a cookie: it works on any domain, and a browser can use it only from the site it was opened on. Like any bearer token, whoever holds it can use it for that store outside a browser until it ends, so never put it in a URL or a log. It lasts 30 days without a visit, 180 at most. Pass `session: "memory"` to `createRechop` to forget it when the page is left, or your own `{ get, set }`, whose `get` answers at once what `set` last wrote. Signing in and asking for a code must come from the browser, on a page of a site linked to the store in the dashboard, or on `http://localhost`: a call without the `Origin` of such a site is refused (`ORIGIN_NOT_ALLOWED`), so call them from the page, not from your backend.
+
+The token goes only with the calls that read the account: `account.*`, `quote` and `checkout`. The catalog (`products`, `categories`, `store`, `legal`...) never carries it, so it stays cacheable. A session that ended (`SESSION_REQUIRED`) is forgotten at once, and the cart is then priced again without it. `watchQuote`, `useQuote` and the checkout price the cart again whenever the customer signs in or out. Signing out in one tab signs out the others at their next call.
+
+Once signed in, the cart is priced as the account's order (what this customer alone is offered, their own unpaid order counted as free) and `checkout.order({ address })` orders with the account: no email to type, and `name` only while the account has none. An order left unpaid as a guest is not replaced by one placed after signing in: its stock stays held until it expires (`order.expiresAt`). `account.sessions()` lists the devices signed in, each with `via`, how it signed in (`code`, `password`, or `google` once a store offers it), and `account.revokeSession(id)` signs one out: the answer says `current: true` when it was this one, and the page is then signed out at once, like `signOut()`; `account.export()` gives everything the store holds on the customer; `account.sendCode(email, "deletion")` then `account.delete(code)` deletes the account, whose paid orders the merchant keeps. `account.addresses.suggest()` and `.read()` complete an address while a signed-in customer types it.
+
 ## React
 
 ```tsx
-import { useCart, useCheckout, useQuote } from "@rechop/sdk/react";
+import { useAccount, useCart, useCheckout, useQuote } from "@rechop/sdk/react";
 
+const { customer, signIn, signOut } = useAccount(rechop);
 const cart = useCart(rechop);
 const { quote, pending } = useQuote(rechop, { locale: "fr" });
 const checkout = useCheckout(rechop, { locale: "fr", store, termsId, pages });
 ```
 
-They render on a server without `window` and pick up the cart after hydration.
+They render on a server without `window` and pick up the cart and the customer after hydration.
 
 ## For an agent building the site
 

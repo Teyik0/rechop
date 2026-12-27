@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { DOH_URL } from "@rechop/server/lib/dns";
+import { customerAccountRouter } from "@rechop/server/modules/customer-accounts";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { storeSiteTable } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
+import { customerEmail, visitorOn } from "./utils/customers";
 import {
   createMember,
   createShop,
@@ -19,11 +21,14 @@ import { serveDomains } from "./utils/stores";
 const PROOF_VALUE = /^rechop-verify=[0-9a-f]{64}$/u;
 const SERVFAIL = 2;
 const NXDOMAIN = 3;
+const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
+const FIFTEEN_DAYS_MS = 15 * 24 * 60 * 60 * 1000;
 const TXT = 16;
 const TXT_CHUNK = 40;
 
 const published = new Map<string, string[]>();
 const unreachable = new Set<string>();
+const slow = new Map<string, { asked: () => void; until: Promise<void> }>();
 
 const answer = (name: string) => {
   if (unreachable.has(name)) {
@@ -45,13 +50,16 @@ const realFetch = globalThis.fetch;
 
 beforeAll(() => {
   globalThis.fetch = Object.assign(
-    (input: Parameters<typeof fetch>[0], init?: BunFetchRequestInit) => {
+    async (input: Parameters<typeof fetch>[0], init?: BunFetchRequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
-      return `${url.origin}${url.pathname}` === DOH_URL
-        ? Promise.resolve(
-            Response.json(answer(url.searchParams.get("name") ?? "")),
-          )
-        : realFetch(input, init);
+      if (`${url.origin}${url.pathname}` !== DOH_URL) {
+        return realFetch(input, init);
+      }
+      const name = url.searchParams.get("name") ?? "";
+      const held = slow.get(name);
+      held?.asked();
+      await held?.until;
+      return Response.json(answer(name));
     },
     realFetch,
   );
@@ -292,6 +300,246 @@ describe.concurrent("Merchant sites", () => {
       value: { code: "DNS_UNAVAILABLE" },
     });
     expect(await rowOf(owner.shop.id, host)).toEqual({ verifiedAt: null });
+  });
+
+  const provenSite = async () => {
+    const owner = await merchant();
+    const { shop } = owner;
+    const host = site();
+    const proof = await claim(owner, host);
+    expectDefined(proof);
+    publish(proof);
+    await verify(owner, host);
+    const where = and(
+      eq(storeSiteTable.storeId, shop.id),
+      eq(storeSiteTable.host, host),
+    );
+    const longAgo = new Date(Date.now() - EIGHT_DAYS_MS);
+    return {
+      host,
+      longAgo,
+      owner,
+      proof,
+      shop,
+      aWeekLater: () =>
+        testDb.db
+          .update(storeSiteTable)
+          .set({ checkedAt: longAgo })
+          .where(where),
+      twoWeeksLater: () =>
+        testDb.db
+          .update(storeSiteTable)
+          .set({ checkedAt: new Date(Date.now() - FIFTEEN_DAYS_MS) })
+          .where(where),
+      read: async () => {
+        const [row] = await testDb.db
+          .select({
+            checkedAt: storeSiteTable.checkedAt,
+            verifiedAt: storeSiteTable.verifiedAt,
+          })
+          .from(storeSiteTable)
+          .where(where);
+        return row;
+      },
+    };
+  };
+
+  const askCodeFrom = ({
+    host,
+    shop,
+  }: {
+    host: string;
+    shop: { id: string };
+  }) =>
+    treaty(customerAccountRouter, {
+      headers: { origin: `https://${host}` },
+    })
+      .stores({ storeId: shop.id })
+      .account.codes.post({ email: customerEmail() });
+
+  test("reads a proof again a week later, when a customer signs in from the site", async () => {
+    const proven = await provenSite();
+    const { aWeekLater, host, longAgo, owner, proof, read, shop } = proven;
+
+    await aWeekLater();
+    expect((await askCodeFrom(proven)).status).toBe(201);
+    const stillThere = await read();
+    expect(stillThere?.checkedAt?.getTime()).toBeGreaterThan(longAgo.getTime());
+    expect(stillThere?.verifiedAt).toBeInstanceOf(Date);
+
+    await aWeekLater();
+    published.delete(proof.name);
+    const gone = await askCodeFrom(proven);
+    expect(gone.error).toMatchObject({
+      status: 403,
+      value: { code: "ORIGIN_NOT_ALLOWED" },
+    });
+    expect(await read()).toEqual({ checkedAt: null, verifiedAt: null });
+    const { data } = await owner.stores({ storeId: shop.id }).get();
+    expect(data?.sites).toEqual([{ host, verified: false, proof }]);
+  });
+
+  test("keeps a proof while public DNS fails, and asks again only a minute later", async () => {
+    const proven = await provenSite();
+    const { aWeekLater, longAgo, proof, read } = proven;
+    const untouched = { checkedAt: longAgo, verifiedAt: expect.any(Date) };
+    await aWeekLater();
+    unreachable.add(proof.name);
+    expect((await askCodeFrom(proven)).status).toBe(201);
+    expect(await read()).toEqual(untouched);
+
+    unreachable.delete(proof.name);
+    published.delete(proof.name);
+    expect((await askCodeFrom(proven)).status).toBe(201);
+    expect(await read()).toEqual(untouched);
+  });
+
+  test("refuses a site whose proof public DNS cannot read two weeks after its last read, and keeps the proof for the next answer", async () => {
+    const proven = await provenSite();
+    const { proof, read, twoWeeksLater } = proven;
+    await twoWeeksLater();
+    const kept = await read();
+    unreachable.add(proof.name);
+    const refused = await askCodeFrom(proven);
+    unreachable.delete(proof.name);
+    expect(refused.error).toMatchObject({
+      status: 403,
+      value: { code: "ORIGIN_NOT_ALLOWED" },
+    });
+    expect(kept?.verifiedAt).toBeInstanceOf(Date);
+    expect(await read()).toEqual(kept);
+  });
+
+  test("refuses a request whose site was removed while public DNS was read, and lets two that read it at once both pass", async () => {
+    const proven = await provenSite();
+    const { aWeekLater, longAgo, proof, read } = proven;
+    const twice = Promise.withResolvers<void>();
+    const both = Promise.withResolvers<void>();
+    let asked = 0;
+    slow.set(proof.name, {
+      asked: () => {
+        asked += 1;
+        if (asked === 2) {
+          twice.resolve();
+        }
+      },
+      until: both.promise,
+    });
+    await aWeekLater();
+    const together = [askCodeFrom(proven), askCodeFrom(proven)];
+    await twice.promise;
+    both.resolve();
+    const answers = await Promise.all(together);
+    expect(answers.map(({ status }) => status)).toEqual([201, 201]);
+    expect((await read())?.checkedAt?.getTime()).toBeGreaterThan(
+      longAgo.getTime(),
+    );
+
+    const removedMeanwhile = async (dns: "answers" | "fails") => {
+      const gone = dns === "answers" ? proven : await provenSite();
+      const reached = Promise.withResolvers<void>();
+      const answered = Promise.withResolvers<void>();
+      slow.set(gone.proof.name, {
+        asked: reached.resolve,
+        until: answered.promise,
+      });
+      await gone.aWeekLater();
+      const asking = askCodeFrom(gone);
+      await reached.promise;
+      slow.delete(gone.proof.name);
+      const kept = gone.owner.stores({ storeId: gone.shop.id });
+      const { data: claimed } = await kept.get();
+      expectDefined(claimed);
+      const removed = await kept.patch(
+        { sites: { remove: [gone.host] } },
+        { headers: { "x-version": claimed.version } },
+      );
+      expect(removed.data?.sites).toEqual([]);
+      if (dns === "fails") {
+        unreachable.add(gone.proof.name);
+      }
+      answered.resolve();
+      expect((await asking).error).toMatchObject({
+        status: 403,
+        value: { code: "ORIGIN_NOT_ALLOWED" },
+      });
+      expect(await gone.read()).toBeUndefined();
+    };
+    await removedMeanwhile("answers");
+    await removedMeanwhile("fails");
+  });
+
+  test("keeps a request whose own read of public DNS missed, or could not read, a record another request found and renewed meanwhile", async () => {
+    const crossed = async (second: "absent" | "silent") => {
+      const proven = await provenSite();
+      const { aWeekLater, proof, read, twoWeeksLater } = proven;
+      const held = () => {
+        const asked = Promise.withResolvers<void>();
+        const answered = Promise.withResolvers<void>();
+        slow.set(proof.name, { asked: asked.resolve, until: answered.promise });
+        return { asked: asked.promise, answer: answered.resolve };
+      };
+      await (second === "silent" ? twoWeeksLater() : aWeekLater());
+      const before = (await read())?.checkedAt;
+      expectDefined(before);
+      const first = held();
+      const renewing = askCodeFrom(proven);
+      await first.asked;
+      const later = held();
+      const missing = askCodeFrom(proven);
+      await later.asked;
+      slow.delete(proof.name);
+      first.answer();
+      expect((await renewing).status).toBe(201);
+      if (second === "silent") {
+        unreachable.add(proof.name);
+      } else {
+        published.delete(proof.name);
+      }
+      later.answer();
+      expect((await missing).status).toBe(201);
+      const kept = await read();
+      expect(kept?.verifiedAt).toBeInstanceOf(Date);
+      expect(kept?.checkedAt?.getTime()).toBeGreaterThan(before.getTime());
+    };
+    await crossed("absent");
+    await crossed("silent");
+  });
+
+  test("reads it again for a customer already signed in: their token stops with the proof, never with a DNS failure", async () => {
+    const [{ aWeekLater, host, longAgo, proof, read, shop }, down] =
+      await Promise.all([provenSite(), provenSite()]);
+    const visitor = visitorOn(`https://${host}`, shop.id);
+    const kept = visitorOn(`https://${down.host}`, down.shop.id);
+    await Promise.all([visitor.signUp(), kept.signUp()]);
+    const relayed = visitorOn(null, shop.id);
+    const { token } = await visitor.enterByCode();
+    relayed.carry(token);
+
+    await aWeekLater();
+    expect((await visitor.account.get()).status).toBe(200);
+    expect((await read())?.checkedAt?.getTime()).toBeGreaterThan(
+      longAgo.getTime(),
+    );
+
+    await down.aWeekLater();
+    unreachable.add(down.proof.name);
+    expect((await kept.orders.get({ query: {} })).status).toBe(200);
+    expect(await down.read()).toEqual({
+      checkedAt: down.longAgo,
+      verifiedAt: expect.any(Date),
+    });
+    unreachable.delete(down.proof.name);
+
+    await aWeekLater();
+    published.delete(proof.name);
+    const refused = await visitor.orders.get({ query: {} });
+    expect(refused.error).toMatchObject({
+      status: 401,
+      value: { code: "SESSION_REQUIRED" },
+    });
+    expect(await read()).toEqual({ checkedAt: null, verifiedAt: null });
+    expect((await relayed.account.get()).status).toBe(401);
   });
 });
 

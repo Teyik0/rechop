@@ -16,6 +16,12 @@ import {
 import { orderTable, priceTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { DOUBTFUL_STREET } from "../utils/address-validation";
+import {
+  codeSentTo,
+  customerEmail,
+  PASSWORD,
+  visitorOn,
+} from "../utils/customers";
 import { guestEmail } from "../utils/guests";
 import {
   business,
@@ -30,9 +36,21 @@ import { edit, openPickup } from "../utils/parcels";
 
 class MemoryStorage {
   readonly #items = new Map<string, string>();
+  #swap: { key: string; reads: number; value: string } | undefined;
 
   getItem(key: string) {
+    if (this.#swap?.key === key) {
+      this.#swap.reads -= 1;
+      if (this.#swap.reads === 0) {
+        this.#items.set(key, this.#swap.value);
+        this.#swap = undefined;
+      }
+    }
     return this.#items.get(key) ?? null;
+  }
+
+  swapAtRead(reads: number, key: string, value: string) {
+    this.#swap = reads > 0 ? { key, reads, value } : undefined;
   }
 
   setItem(key: string, value: string) {
@@ -61,13 +79,14 @@ type Shop = Awaited<ReturnType<typeof openPickup>>;
 let stripe: Awaited<ReturnType<typeof mockStripe>>;
 let shop: Shop;
 let origin: string;
+const storage = new MemoryStorage();
 
 beforeAll(async () => {
   stripe = await mockStripe();
   shop = await openPickup();
   origin = originOf(`${shop.store.handle}.example.com`);
   const window = Object.assign(new EventTarget(), {
-    localStorage: new MemoryStorage(),
+    localStorage: storage,
     location: { href: `${origin}/fr/checkout` },
   });
   Object.assign(globalThis, { window, document: {} });
@@ -84,14 +103,21 @@ const buyAt = async ({
   at = shop,
   country,
   cutOnce,
+  holdOnce,
   termsId,
 }: {
   at?: Shop;
   country?: "FR";
   cutOnce?: (url: URL) => boolean;
+  holdOnce?: {
+    on: (url: URL) => boolean;
+    reached: () => void;
+    until: Promise<void>;
+  };
   termsId?: string;
 } = {}) => {
   let cut = cutOnce;
+  let held = holdOnce;
   const fromSite: typeof fetch = Object.assign(
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       if (cut?.(new URL(String(input)))) {
@@ -100,7 +126,16 @@ const buyAt = async ({
       }
       const headers = new Headers(init?.headers);
       headers.set("origin", origin);
-      return await api.handle(new Request(String(input), { ...init, headers }));
+      const answer = await api.handle(
+        new Request(String(input), { ...init, headers }),
+      );
+      if (held?.on(new URL(String(input)))) {
+        const { reached, until } = held;
+        held = undefined;
+        reached();
+        await until;
+      }
+      return answer;
     },
     { preconnect: fetch.preconnect },
   );
@@ -150,6 +185,18 @@ const buyAt = async ({
     variant,
   };
 };
+
+const ordersOfCustomer = (customerId: string) =>
+  testDb.db
+    .select({ id: orderTable.id })
+    .from(orderTable)
+    .where(eq(orderTable.customerId, customerId));
+
+const ordersOfBuyer = (email: string) =>
+  testDb.db
+    .select({ id: orderTable.id })
+    .from(orderTable)
+    .where(eq(orderTable.buyerEmail, email));
 
 type Checkout = Awaited<ReturnType<typeof buyAt>>["checkout"];
 
@@ -505,6 +552,274 @@ describe("The SDK's order flow against the API", () => {
       checkout.pickTime(next);
       await checkout.order(buyer);
       expect(left).toHaveLength(1);
+    },
+  );
+
+  test.serial(
+    "a customer signed in orders with their account, once it has a name",
+    async () => {
+      const { buyer, checkout, left, rechop } = await buyAt();
+      const email = customerEmail();
+      await rechop.account.sendCode(email);
+      const { data: signedIn } = await rechop.account.signIn({
+        email,
+        code: codeSentTo(email).value,
+      });
+      expectDefined(signedIn);
+      expect(checkout.get().pending).toBe(true);
+      await until(checkout, ({ pending }) => !pending);
+
+      await checkout.order({ address: buyer.address });
+      expect(checkout.get().refusal?.code).toBe("ACCOUNT_NAME_REQUIRED");
+      expect(left).toHaveLength(0);
+
+      const placed = await checkout.order({
+        address: buyer.address,
+        name: "Camille Martin",
+      });
+      expectDefined(placed);
+      expect(left).toHaveLength(1);
+      expect(rechop.account.get().customer?.name).toBe("Camille Martin");
+      expect(rechop.cart.get().replaces).toBeUndefined();
+      const [row] = await testDb.db
+        .select({
+          buyerEmail: orderTable.buyerEmail,
+          buyerName: orderTable.buyerName,
+          customerId: orderTable.customerId,
+          guestId: orderTable.guestId,
+        })
+        .from(orderTable)
+        .where(eq(orderTable.id, placed.order.id));
+      expect(row).toEqual({
+        buyerEmail: email,
+        buyerName: "Camille Martin",
+        customerId: signedIn.customer.id,
+        guestId: null,
+      });
+      await payOrder(placed.order);
+      const { data: orders } = await rechop.account.orders();
+      expect(orders).toMatchObject([{ id: placed.order.id, status: "PAID" }]);
+      expect(rechop.cart.get().items).toHaveLength(1);
+      expect(
+        rechop.cart.close({ orderId: placed.order.id, status: "PAID" }),
+      ).toBe(true);
+      expect(rechop.cart.get()).toEqual({ items: [] });
+
+      await rechop.account.signOut();
+      expect(rechop.account.get()).toEqual({ customer: null });
+    },
+  );
+
+  test.serial(
+    "a page that orders before it read the account still orders for it",
+    async () => {
+      const { rechop: earlier } = await buyAt();
+      const email = customerEmail();
+      await earlier.account.sendCode(email);
+      const { data: signedIn } = await earlier.account.signIn({
+        email,
+        code: codeSentTo(email).value,
+      });
+      expectDefined(signedIn);
+      await earlier.account.update({ name: "Camille Martin" });
+
+      const { buyer, checkout, cutOff, left, rechop } = await buyAt({
+        cutOnce: ({ pathname }) => pathname.endsWith("/account"),
+      });
+      expect(rechop.account.get()).toEqual({ customer: undefined });
+      expect(cutOff).toBe(false);
+      await checkout.order(buyer);
+      expect(checkout.get().refusal?.code).toBe("NETWORK_ERROR");
+      expect(rechop.account.get()).toEqual({ customer: undefined });
+      expect(left).toHaveLength(0);
+      expect(await ordersOfBuyer(buyer.email)).toEqual([]);
+      const placed = await checkout.order({ address: buyer.address });
+      expectDefined(placed);
+      expect(left).toHaveLength(1);
+      expect(rechop.account.get().customer?.id).toBe(signedIn.customer.id);
+      const [row] = await testDb.db
+        .select({ customerId: orderTable.customerId })
+        .from(orderTable)
+        .where(eq(orderTable.id, placed.order.id));
+      expect(row).toEqual({ customerId: signedIn.customer.id });
+      await rechop.account.signOut();
+    },
+  );
+
+  test.serial(
+    "an order prepared for one customer never leaves with the session of another, nor names it",
+    async () => {
+      const { buyer, checkout, left, rechop } = await buyAt();
+      const email = customerEmail();
+      await rechop.account.sendCode(email);
+      const { data: camille } = await rechop.account.signIn({
+        email,
+        code: codeSentTo(email).value,
+      });
+      expectDefined(camille);
+      await until(checkout, ({ pending }) => !pending);
+      const lea = await visitorOn(origin, shop.store.id).signUp({
+        name: "Léa Durand",
+      });
+      storage.setItem(`rechop:${shop.store.id}:session`, lea.token);
+      expect(rechop.account.get().customer?.id).toBe(camille.customer.id);
+      const typed = { address: buyer.address, name: "Camille Martin" };
+
+      expect(await checkout.order(typed)).toBeUndefined();
+      expect(checkout.get().refusal?.code).toBe("ACCOUNT_CHANGED");
+      expect(left).toHaveLength(0);
+      expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
+      expect(rechop.account.get().customer).toMatchObject({
+        id: lea.customer.id,
+        name: "Léa Durand",
+      });
+
+      await until(checkout, ({ pending }) => !pending);
+      const placed = await checkout.order({ address: buyer.address });
+      expectDefined(placed);
+      expect(await ordersOfCustomer(lea.customer.id)).toEqual([
+        { id: placed.order.id },
+      ]);
+      await rechop.account.signOut();
+    },
+  );
+
+  test.serial(
+    "an order confirmed before the account of another tab could be read waits for a new confirmation",
+    async () => {
+      const { buyer, checkout, left, rechop } = await buyAt({
+        cutOnce: ({ pathname }) => pathname.endsWith("/account"),
+      });
+      const email = customerEmail();
+      await rechop.account.sendCode(email, "password");
+      const { data: camille } = await rechop.account.signUp({
+        email,
+        code: codeSentTo(email).value,
+        password: PASSWORD,
+        name: "Camille Martin",
+      });
+      expectDefined(camille);
+      await until(checkout, ({ pending }) => !pending);
+      const lea = await visitorOn(origin, shop.store.id).signUp({
+        name: "Léa Durand",
+      });
+      storage.setItem(`rechop:${shop.store.id}:session`, lea.token);
+      expect(await rechop.account.refresh()).toBeNull();
+      expect(rechop.account.get()).toEqual({ customer: undefined });
+      await until(checkout, ({ pending }) => !pending);
+
+      expect(await checkout.order({ address: buyer.address })).toBeUndefined();
+      expect(checkout.get().refusal?.code).toBe("ACCOUNT_CHANGED");
+      expect(left).toHaveLength(0);
+      expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
+      expect(rechop.account.get().customer?.id).toBe(lea.customer.id);
+      await rechop.account.signOut();
+    },
+  );
+
+  test.serial(
+    "an order confirmed while the account is first read waits too, when another tab signs in before the answer",
+    async () => {
+      const crossed = async (heard: boolean) => {
+        const { rechop: earlier } = await buyAt();
+        const email = customerEmail();
+        await earlier.account.sendCode(email, "password");
+        const { data: camille } = await earlier.account.signUp({
+          email,
+          code: codeSentTo(email).value,
+          password: PASSWORD,
+          name: "Camille Martin",
+        });
+        expectDefined(camille);
+        const reached = Promise.withResolvers<void>();
+        const gate = Promise.withResolvers<void>();
+        const { buyer, checkout, left, rechop } = await buyAt({
+          holdOnce: {
+            on: ({ pathname }) => pathname.endsWith("/account"),
+            reached: reached.resolve,
+            until: gate.promise,
+          },
+        });
+        expect(rechop.account.get()).toEqual({ customer: undefined });
+        const ordering = checkout.order({ address: buyer.address });
+        await reached.promise;
+        const lea = await visitorOn(origin, shop.store.id).signUp({
+          name: "Léa Durand",
+        });
+        storage.setItem(`rechop:${shop.store.id}:session`, lea.token);
+        if (heard) {
+          await rechop.account.refresh();
+        }
+        gate.resolve();
+
+        expect(await ordering).toBeUndefined();
+        expect(checkout.get().refusal?.code).toBe("ACCOUNT_CHANGED");
+        expect(left).toHaveLength(0);
+        expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
+        expect(rechop.account.get().customer?.id).toBe(lea.customer.id);
+        await rechop.account.signOut();
+      };
+      await crossed(true);
+      await crossed(false);
+    },
+  );
+
+  test.serial(
+    "an order and the name saved with it leave with the session that was checked, at whichever read of the session another tab's sign-in lands",
+    async () => {
+      const session = `rechop:${shop.store.id}:session`;
+      const there = visitorOn(origin, shop.store.id);
+      const lea = await there.signUp({ name: "Léa Durand" });
+      const landing = async (read: number, named: boolean) => {
+        const visitor = visitorOn(origin, shop.store.id);
+        const camille = named
+          ? await visitor.signUp({ name: "Camille Martin" })
+          : await visitor.enterByCode();
+        storage.setItem(session, camille.token);
+        const { buyer, checkout, left, rechop } = await buyAt();
+        expect((await rechop.account.refresh())?.id).toBe(camille.customer.id);
+        await until(checkout, ({ pending }) => !pending);
+        storage.swapAtRead(read, session, lea.token);
+        const placed = await checkout.order({
+          address: buyer.address,
+          ...(!named && { name: "Camille Martin" }),
+        });
+        storage.swapAtRead(0, session, lea.token);
+        expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
+        expect((await there.account.get()).data?.name).toBe("Léa Durand");
+        if (!placed) {
+          expect(checkout.get().refusal?.code).toBe("ACCOUNT_CHANGED");
+          expect(left).toHaveLength(0);
+          return "refused";
+        }
+        const [row] = await testDb.db
+          .select({
+            buyerName: orderTable.buyerName,
+            customerId: orderTable.customerId,
+          })
+          .from(orderTable)
+          .where(eq(orderTable.id, placed.order.id));
+        expect(row).toEqual({
+          buyerName: "Camille Martin",
+          customerId: camille.customer.id,
+        });
+        return "placed";
+      };
+      const landings = async (
+        reads: number[],
+        named: boolean,
+      ): Promise<string[]> => {
+        const [read, ...later] = reads;
+        return read === undefined
+          ? []
+          : [await landing(read, named), ...(await landings(later, named))];
+      };
+      const outcomes = new Set(["refused", "placed"]);
+      const withName = await landings([4, 5, 6], true);
+      expect(new Set(withName)).toEqual(outcomes);
+      const withoutName = await landings([4, 5, 7, 8], false);
+      expect(new Set(withoutName)).toEqual(outcomes);
+      storage.removeItem(session);
     },
   );
 });

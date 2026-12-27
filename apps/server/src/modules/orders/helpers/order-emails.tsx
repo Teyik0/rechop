@@ -46,7 +46,7 @@ const brandOf = (
 const RETRY_MS = 1000;
 const TOO_FAST = "rate_limit_exceeded";
 
-async function send(
+export async function send(
   to: string,
   brand: Brand,
   key: string,
