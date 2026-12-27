@@ -1,0 +1,507 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "products_drafts": "Drafts",
+  "products_published_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} published",
+        "countPlural=other": "{shown} published"
+      }
+    }
+  ],
+  "products_recounting": "recounting",
+  "products_status_all": "All",
+  "products_status_draft": "Draft",
+  "products_status_published": "Published",
+  "products_status_archived": "Archived",
+  "products_not_sold_here": "Not sold here",
+  "products_variants_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variant",
+        "countPlural=other": "{shown} variants"
+      }
+    }
+  ],
+  "products_no_variants": "No variants",
+  "products_clear_categories": "Clear categories",
+  "products_sort_created_newest": "Newest Created First",
+  "products_sort_created_oldest": "Oldest Created First",
+  "products_sort_out": "Out First",
+  "products_sort_in": "In Stock First",
+  "products_select_all": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Select {shown} loaded product",
+        "countPlural=other": "Select {shown} loaded products"
+      }
+    }
+  ],
+  "products_select": "Select {name}",
+  "products_category": "Category",
+  "products_in_store": "In Store",
+  "products_in_store_badge": "In store",
+  "products_out_store_badge": "Not in store",
+  "products_any": "Any Product",
+  "products_in_named": "In {store}",
+  "products_out_named": "Not in {store}",
+  "products_price": "Price",
+  "products_any_stock": "Any Stock",
+  "products_untracked": "Not Tracked",
+  "products_updated": "Updated",
+  "products_none_found": "No products found",
+  "products_pack": "Pack",
+  "products_packs": "Packs",
+  "products_no_price": "No price",
+  "products_no_price_hint": "{store} prices none of the variants sold alone: it does not sell this product.",
+  "products_quick_edit": "Quick edit {name}",
+  "products_prices_in": "Prices and Stock in {store}",
+  "products_search": "Search products",
+  "products_search_placeholder": "Search products…",
+  "products_kind": "Kind",
+  "products_new": "New Product",
+  "products_more_actions": "More product actions",
+  "products_new_pack": "New Pack",
+  "products_new_pack_hint": "Several variants sold together",
+  "products_reorder": "Reorder Categories",
+  "products_reorder_hint": "The order customers see them in",
+  "products_chip_status": "Status: {status}",
+  "products_chip_category": "Category: {category}",
+  "products_chip_stock": "Stock: {stock}",
+  "products_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} product",
+        "countPlural=other": "{shown} products"
+      }
+    }
+  ],
+  "products_recount_stalled": "Couldn’t recount low and out of stock. Retrying…",
+  "products_recount": "Recounting low and out of stock…",
+  "products_low_count": "{shown} low on stock",
+  "products_out_count": "{shown} out of stock",
+  "products_already_in": "Every selected product is already in the store.",
+  "products_already_out": "Every selected product is already out of the store.",
+  "products_added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} product added to the store.",
+        "countPlural=other": "{shown} products added to the store."
+      }
+    }
+  ],
+  "products_removed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} product removed from the store.",
+        "countPlural=other": "{shown} products removed from the store."
+      }
+    }
+  ],
+  "products_added_unpriced": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} has no price in it: the store does not sell it yet.",
+        "countPlural=other": "{shown} have no price in it: the store does not sell them yet."
+      }
+    }
+  ],
+  "products_bulk_refused": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "No product was updated: {shown} needs a fix first.",
+        "countPlural=other": "No product was updated: {shown} need a fix first."
+      }
+    }
+  ],
+  "products_bulk_problem": "{name}: {problem}",
+  "products_unknown": "Unknown product",
+  "products_updated_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} product updated.",
+        "countPlural=other": "{shown} products updated."
+      }
+    }
+  ],
+  "products_bulk": "Bulk actions",
+  "products_selected": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} selected",
+        "countPlural=other": "{shown} selected"
+      }
+    }
+  ],
+  "products_loaded_only": "loaded rows only",
+  "products_set_status": "Set Status",
+  "products_set_vat": "Set VAT",
+  "products_change_status": "Status → {status}",
+  "products_change_vat": "VAT → {rate}",
+  "products_ask_rates": "Ask AI for the right rates",
+  "products_perishable": "Perishable",
+  "products_change_perishable": "Perishable: customers cannot withdraw from it",
+  "products_mark_perishable": "Mark as Perishable",
+  "products_change_not_perishable": "Not perishable: customers can withdraw from it",
+  "products_mark_not_perishable": "Mark as Not Perishable",
+  "products_store": "Store",
+  "products_add_to": "Add to {store}",
+  "products_remove_from": "Remove from {store}",
+  "products_clear_selection": "Clear selection",
+  "products_update_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Update {shown} product?",
+        "countPlural=other": "Update {shown} products?"
+      }
+    }
+  ],
+  "products_update_hint": "{change}. This applies to every selected product at once.",
+  "products_update": "Update Products",
+  "products_discard_title": "Discard unsaved changes?",
+  "products_discard_hint": "Your edits to this product will be lost.",
+  "products_discard": "Discard Changes",
+  "products_load_failed": "Couldn’t load this product",
+  "products_loading": "Loading product",
+  "products_default_variant": "Default",
+  "products_fix_fields": "Fix the highlighted fields.",
+  "products_stock_location": "Stock Location",
+  "products_stock_location_hint": "Quantities are totals over your locations: what you add or take off applies to this one.",
+  "products_in_stock_of": "{name} in stock",
+  "products_low_stock_of": "{name} low stock at",
+  "products_stock_of": "{name} stock",
+  "products_variant": "Variant",
+  "products_variants": "Variants",
+  "products_stale": "Someone else saved this product while you edited it: saving will be refused. Close and reopen it to load their version.",
+  "products_open": "Open Product",
+  "products_save_changes": "Save Changes",
+  "products_quick_pack": "A pack: change its contents, prices and texts in the pack editor.",
+  "products_available_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} available",
+        "countPlural=other": "{shown} available"
+      }
+    }
+  ],
+  "products_open_pack": "Open the Pack Editor",
+  "products_price_in": "{name} price in {store}",
+  "products_drag_picked": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Picked up image {position}.",
+        "what=category": "Picked up category {position}."
+      }
+    }
+  ],
+  "products_drag_moved": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Image moved to position {position}.",
+        "what=category": "Category moved to position {position}."
+      }
+    }
+  ],
+  "products_drag_cancelled": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Reorder cancelled: image back to position {position}.",
+        "what=category": "Reorder cancelled: category back to position {position}."
+      }
+    }
+  ],
+  "products_drag_dropped": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=image": "Image dropped at position {position}.",
+        "what=category": "Category dropped at position {position}."
+      }
+    }
+  ],
+  "products_drag_dropped_cover": "Image dropped at position 1, the cover.",
+  "products_rate_2000": "Alcohol, sweets, most goods",
+  "products_rate_1000": "Food to eat right away",
+  "products_rate_550": "Food that keeps, closed drinks",
+  "products_rate_210": "Food sold in Corsica",
+  "products_rate_2000_hint": "Alcohol, sweets, milk chocolate and most goods.",
+  "products_rate_1000_hint": "Dishes to eat right away, and soft drinks served in a cup.",
+  "products_rate_550_hint": "Food that keeps, and soft drinks in a bottle or a can.",
+  "products_rate_210_hint": "Reduced rate of Corsica on food.",
+  "products_by_content": "By content · Menu with wine",
+  "products_by_content_hint": "The price is split over the items by what each costs alone, each at its own rate. For a menu with wine, or a set of products you also sell apart.",
+  "products_vat_rate": "VAT Rate",
+  "products_ask_ai": "Ask AI",
+  "products_ask_ai_hint": "The assistant suggests a rate from the name and the description",
+  "products_ask_ai_unnamed": "Name it first",
+  "products_vat_category": "The category {category} starts at {rate}: this product has its own rate.",
+  "products_vat_use": "Use {rate}",
+  "products_vat_below": "This pack holds an item at {rate}. One rate for the whole pack must be the highest of its items, unless that item is a mere accessory: otherwise, pick By content.",
+  "products_vat_unpriced": "Not sold alone everywhere this pack is: {items}. Without a price to compare, an item takes an average share of the pack. Give it a price alone, or check that share with your accountant.",
+  "products_vat_collections": "A product of {items} without a price alone takes an average share too.",
+  "products_vat_stocks": "Counts for nothing in the split, unless it costs more to choose: {items}.",
+  "products_vat_exempt": "Your business charges no VAT, as set in {#link}Settings › Legal{/link}: this rate is not applied.",
+  "products_ask_rate_product": "Which VAT rate fits the product \"{name}\"?",
+  "products_ask_rate_pack": "Which VAT rate fits the pack \"{name}\"?",
+  "products_ask_rate_description": "Description: {text}",
+  "products_ask_rate_category": "Category: {category}",
+  "products_ask_rate_end": "Set it in the form and tell me why, or ask me if this is not enough to know.",
+  "products_ask_rate_holds": "It holds: {items}",
+  "products_ask_rate_holds_mixed": "It holds: {items}, so items at different rates",
+  "products_ask_rates_start": "Which VAT rate fits each of these products?",
+  "products_ask_rates_product": "- {name}, now {rate} (id {id}, version {version}): {text}",
+  "products_ask_rates_pack": "- {name} (pack), now {rate} (id {id}, version {version}): {text}",
+  "products_ask_rates_by_content": "by content",
+  "products_ask_rates_end": "Say the right rate and the reason for each, then change only the ones that differ, all at once. Leave out and name the ones you cannot tell.",
+  "products_details": "Details",
+  "products_details_hint": "What customers read in the store.",
+  "products_name_hint": "Lowercase. The product URL follows the name.",
+  "products_name_hint_pack": "Lowercase. The pack URL follows the name.",
+  "products_language_optional": "Optional until this language goes live.",
+  "products_status_draft_hint": "Hidden from the store.",
+  "products_status_published_hint": "Visible in the store.",
+  "products_status_archived_hint": "Hidden, kept for past orders.",
+  "products_layout_none": "not tracked",
+  "products_layout_variant": "stock per variant",
+  "products_layout_shared": "shared stock",
+  "products_layout_attribute": "stock per value",
+  "products_layout_custom": "custom stock",
+  "products_required": "Required",
+  "products_characters": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} character",
+        "countPlural=other": "{shown} characters"
+      }
+    }
+  ],
+  "products_characters_left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} more character to reach {min}",
+        "countPlural=other": "{shown} more characters to reach {min}"
+      }
+    }
+  ],
+  "products_category_hint": "Sets the attributes its variants can use.",
+  "products_category_changed_hint": "Its variants take values of this category: pick them below.",
+  "products_pack_only": "Pack only",
+  "products_pack_only_hint": "Sold only inside packs: no store prices it on its own",
+  "products_price_range": "Price Range",
+  "products_total_stock": "Total Stock · All locations",
+  "products_availability": "Availability · All locations",
+  "products_sold_out_variants": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variant out of stock",
+        "countPlural=other": "{shown} variants out of stock"
+      }
+    }
+  ],
+  "products_new_variant": "new variant {number}",
+  "products_new_variant_title": "New variant {number}",
+  "products_check_prices": "Prices",
+  "products_check_prices_packs": "Variants without a price sell inside packs",
+  "products_check_prices_ok": "Every variant has one in at least one store",
+  "products_check_prices_missing": "{names} have no price in a store and no published pack holds them: nobody can buy them.",
+  "products_check_cover": "Cover image",
+  "products_check_cover_hint": "Shown in listings and search",
+  "products_check_first_save": "Checked on first save",
+  "products_readiness": "Store Readiness",
+  "products_readiness_done": "{done} of {total} checks pass",
+  "products_done": "Done",
+  "products_todo": "To do",
+  "products_unnamed_pack": "unnamed pack",
+  "products_in_packs": "In Packs",
+  "products_in_packs_hint": "Selling one of these packs takes from this product’s stock.",
+  "products_every_variant": "Every variant",
+  "products_singles_only": "This editor saves single products, not packs.",
+  "products_saved": "Product saved.",
+  "products_created": "Product created.",
+  "products_images_hint": "Up to {max}. {hint}",
+  "products_images_order": "Drag to reorder: the first is the cover, shown in listings and search.",
+  "products_this": "This product",
+  "products_create": "Create Product",
+  "products_creating": "New product",
+  "products_category_first": "Pick a category first: it sets the attributes your variants choose from.",
+  "products_withdrawal": "Withdrawal",
+  "products_perishable_hint": "For what spoils quickly, such as a cooked dish. Customers cannot withdraw from it: the cart and the confirmation email say so.",
+  "products_delete": "Delete Product",
+  "products_delete_hint": "Its variants and images go with it. This cannot be undone.",
+  "products_replace_title": "Replace the stock?",
+  "products_replace_hint": "Saving deletes {stocks}; the variants draw from the new stocks instead. The change is refused while a deleted stock is held by orders not shipped yet; shipped orders keep what they took.",
+  "products_replace": "Replace Stock",
+  "products_images_heavy": "The new images weigh more than {max} MB together: save some of them first, then add the others.",
+  "products_images_publish": "Add an image to publish, or keep it as a draft.",
+  "products_images_full": "A product has at most {max} images.",
+  "products_image_refused": "{file}: use a JPEG, PNG or WebP image of up to 7 MB.",
+  "products_images_add": "Add images",
+  "products_image_number": "Image {number}",
+  "products_image_cover": "Image 1, cover",
+  "products_cover": "Cover",
+  "products_cover_set": "Set as cover",
+  "products_replace_image": "Replace image",
+  "products_replace_short": "Replace",
+  "products_remove_image": "Remove image",
+  "products_take_off": "Take off this variant",
+  "products_images_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} image",
+        "countPlural=other": "{shown} images"
+      }
+    }
+  ],
+  "products_images_own_none": "shows the product’s images",
+  "products_images_of_count": "Images of {name}: {images}",
+  "products_images_title": "Images: {images}",
+  "products_images_of": "Images of {name}",
+  "products_images_variant_order": "Drag to reorder: the first is this variant’s cover.",
+  "products_images_variant_none": "This variant shows the product’s images. Pick or add its own to replace them.",
+  "products_images_others": "Other images of the product",
+  "products_image_show": "Show image {number} on {name}",
+  "products_text_variant": "Each variant counts its own units, like the sizes of a shirt.",
+  "products_text_shared": "Every variant takes an amount from one stock, like sachets of a spice sold by weight.",
+  "products_text_attribute": "Variants with the same value take an amount from the same stock, like the sachets of one origin.",
+  "products_text_custom": "Each variant draws from the stocks you link: several for a kit, another product’s for a bundle, none to sell without counting.",
+  "products_text_none": "No stock is counted: every variant is always available.",
+  "products_per_attribute": "Per {attribute}",
+  "products_per_attribute_any": "Per Attribute",
+  "products_per_variant": "Per Variant",
+  "products_shared": "Shared",
+  "products_custom": "Custom",
+  "products_stock_unnamed": "Unnamed stock",
+  "products_stock_search": "Search stocks…",
+  "products_stock_no_match": "No stock matches this name.",
+  "products_stock_this": "this product",
+  "products_stock_shared": "shared",
+  "products_per_sale_of": "{name} per sale",
+  "products_per_sale_from": "{name} per sale of {stock}",
+  "products_stock_number_of": "{name} stock {number}",
+  "products_stock_unlink": "Unlink {stock} from {name}",
+  "products_unlink": "Unlink",
+  "products_unlink_named": "Unlink {name}",
+  "products_always_available": "Not tracked: always available",
+  "products_draw_from": "Draw From a Stock",
+  "products_was": "Was {name}",
+  "products_deleted_on_save": "Deleted on save",
+  "products_keep": "Keep",
+  "products_keep_named": "Keep {name}",
+  "products_delete_named": "Delete {name}",
+  "products_variant_unpriced": "{name} has no price: set one, or put it in a published pack once saved.",
+  "products_variant_pack_only": "{name} has no price: customers buy it only inside packs.",
+  "products_unsold": "{name} has no price in a store and no published pack holds it: nobody can buy it. Put it in a published pack, or give it a price.",
+  "products_unsold_draft": "{name} has no price in a store and no published pack holds it: nobody can buy it. Publish the draft pack {pack}, or give it a price.",
+  "products_unsold_drafts": "{name} has no price in a store and no published pack holds it: nobody can buy it. Publish one of the draft packs {packs}, or give it a price.",
+  "products_vary_by": "Vary By",
+  "products_vary_relabels": "Saving renames the existing variants. Paid orders keep the name they were sold under; a variant in a pending checkout keeps its values until the order is paid or cancelled.",
+  "products_vary_hint": "Every variant takes one value for each attribute picked here, so customers choose them the same way.",
+  "products_vary_no_attributes": "{category} has no attributes: its products have a single variant.",
+  "products_vary_complete": "Every combination of {attributes} has its variant.",
+  "products_vary_pick": "Pick what the variants vary by to add more.",
+  "products_vary_missing": "Pick what the variants vary by, or keep a single variant: without an attribute they cannot be told apart.",
+  "products_vary_values": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Pick {attributes} for {shown} variant: every variant varies by the same attributes.",
+        "countPlural=other": "Pick {attributes} for {shown} variants: every variant varies by the same attributes."
+      }
+    }
+  ],
+  "products_vary_duplicates": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} variant has the same values as another: change a value or delete one.",
+        "countPlural=other": "{shown} variants have the same values as another: change a value or delete one."
+      }
+    }
+  ],
+  "products_tracking": "Stock Tracking",
+  "products_counted_by": "Counted By",
+  "products_stocks_searching": "Searching stocks…",
+  "products_stocks_none_loaded": "None in the stocks loaded so far.",
+  "products_stocks_no_other_match": "No other stock matches this name.",
+  "products_stocks_no_other": "No other stock yet: create shared ones under Stocks.",
+  "products_stock_link": "Link an existing stock",
+  "products_stock_link_placeholder": "Link existing stock…",
+  "products_stocks_more": "Load More Stocks",
+  "products_stock_name_placeholder": "Lot, sachet…",
+  "products_stock_of_product": "Stock of {product}",
+  "products_stock_shared_title": "Shared stock",
+  "products_stock_managed_product": "{quantity} in stock, managed on its product",
+  "products_stock_managed_stocks": "{quantity} in stock, managed under Stocks",
+  "products_stock_keep_named": "Keep {name} on this product",
+  "products_stock_keep": "Keep on this product",
+  "products_actions_of": "{name} actions",
+  "products_stock_release": "Move to Shared Stocks",
+  "products_stock_released": "Moves to Shared Stocks on save: its quantity is then managed under Stocks.",
+  "products_stock_number": "Stock {number}",
+  "products_low_at": "Low Stock At",
+  "products_stocks_none": "No stock yet: add one, or link one that exists.",
+  "products_stocks_per_value": "Pick the value of each variant below: each value gets its stock.",
+  "products_stock_add": "Add Stock",
+  "products_per_sale": "Per Sale",
+  "products_draws_from": "Draws From",
+  "products_replaces": "Saving deletes {stocks}; the variants draw from the stocks below instead. It is refused while pending orders reserve a deleted stock.",
+  "products_variants_incomplete": "Fill in the highlighted fields to save: every variant needs a price in at least one store, every stock a name and an amount, and every amount per sale is at least 1, in whole base units (pieces, mg, ml, mm, mm²), none negative.",
+  "products_variant_add": "Add Variant",
+  "products_variants_category_changed": "Each variant needs a distinct combination of values from {category}.",
+  "products_dimension_count": "Count",
+  "products_dimension_mass": "Mass",
+  "products_dimension_volume": "Volume",
+  "products_dimension_length": "Length",
+  "products_dimension_area": "Area",
+  "products_unit_of": "{name} unit",
+  "products_state_in": "In stock",
+  "products_state_low": "Low stock",
+  "products_state_out": "Out of stock",
+  "products_deleted": "Product deleted.",
+  "products_stock_unused_deleted": "No variant draws from it: it is deleted on save.",
+  "products_stock_unused_unlinked": "No variant draws from it: it is unlinked on save.",
+  "products_variants_stock": "Variants & Stock",
+  "products_quick_saved": "{name} updated.",
+  "products_stock_name_of": "{name} name"
+}

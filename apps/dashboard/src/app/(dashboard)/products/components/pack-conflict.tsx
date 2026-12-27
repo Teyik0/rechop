@@ -11,7 +11,10 @@ import {
 import { Badge } from "@rechop/ui/components/badge";
 import { Link } from "@teyik0/furin/link";
 
-import { label } from "../../../../lib/format";
+import { problemLines } from "../../../../components/toaster";
+import { plural } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
+import { STATUS } from "./products-query";
 import { STATUS_BADGE } from "./products-table";
 
 const PACK_CODES = Object.values(PACK_CONFLICTS);
@@ -35,8 +38,10 @@ export interface Linked {
   status?: keyof typeof STATUS_BADGE;
 }
 
+type Action = "archived" | "deleted" | "saved" | "unpublished";
+
 export interface PackConflict {
-  action?: string;
+  action?: Action;
   links: Linked[];
   problem: PackProblem;
 }
@@ -44,54 +49,52 @@ export interface PackConflict {
 export const conflictOf = (
   problem: PackProblem,
   known: (id: string) => Linked | undefined,
-  action?: string,
+  action?: Action,
 ): PackConflict => ({
   action,
   links: (problem.ids ?? []).map(
-    (id) => known(id) ?? { id, name: "Unknown product", slug: null },
+    (id) => known(id) ?? { id, name: m.products_unknown(), slug: null },
   ),
   problem,
 });
 
-const plural = (count: number, noun: string) =>
-  `${count} ${noun}${count === 1 ? "" : "s"}`;
+const IN_PACK = {
+  archived: m.packs_in_pack_archived_title,
+  deleted: m.packs_in_pack_deleted_title,
+  saved: m.packs_in_pack_saved_title,
+  unpublished: m.packs_in_pack_unpublished_title,
+} satisfies Record<Action, unknown>;
 
 function texts(
   problem: PackProblem,
-  subject: string,
-  action: string,
+  name: string,
+  action: Action,
   count: number,
 ) {
   switch (problem.code) {
     case "PRODUCT_IN_BUNDLE":
       return [
-        `${subject} can’t be ${action}`,
+        IN_PACK[action]({ name }),
         action === "deleted"
-          ? `It’s in ${plural(count, "pack")}, whatever their status. Take it out of their items, then try again.`
-          : `It’s in ${plural(count, "pack")}. Remove it from them, or archive or unpublish the packs first, then try again.`,
+          ? m.packs_in_pack_delete(plural(count))
+          : m.packs_in_pack_hide(plural(count)),
       ] as const;
     case "BUNDLE_COMPONENT_UNPUBLISHED":
       return [
-        `${subject} can’t be published yet`,
-        "A published pack holds only published products. Publish these first, or keep the pack as a draft.",
+        m.packs_unpublished_title({ name }),
+        m.packs_unpublished(),
       ] as const;
     case "BUNDLE_COMPONENT_ARCHIVED":
-      return [
-        `${subject} holds archived products`,
-        "A pack never holds an archived product. Unarchive these, or take them out of the pack.",
-      ] as const;
+      return [m.packs_archived_title({ name }), m.packs_archived()] as const;
     case "STOCK_IN_BUNDLE":
-      return [
-        "A pack uses this stock",
-        "Take it out of the packs that hold it, then try again.",
-      ] as const;
+      return [m.packs_stock_used_title(), m.packs_stock_used()] as const;
     case "COLLECTION_IN_BUNDLE":
       return [
-        "A pack offers this collection",
-        "Take it out of the pack slots that offer it, then try again.",
+        m.packs_collection_used_title(),
+        m.packs_collection_used(),
       ] as const;
     default:
-      return [subject, problem.detail ?? ""] as const;
+      return [name, problemLines(problem).join("\n")] as const;
   }
 }
 
@@ -147,7 +150,7 @@ export function PackConflictDialog({
                 )}
                 {link.status ? (
                   <Badge className={STATUS_BADGE[link.status]}>
-                    {label(link.status)}
+                    {STATUS[link.status]()}
                   </Badge>
                 ) : null}
               </li>
@@ -155,7 +158,7 @@ export function PackConflictDialog({
           </ul>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel>Close</AlertDialogCancel>
+          <AlertDialogCancel>{m.common_close()}</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

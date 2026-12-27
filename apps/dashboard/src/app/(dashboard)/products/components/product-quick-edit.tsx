@@ -50,20 +50,32 @@ import { toast } from "sonner";
 
 import { problemLines } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, label, typedName } from "../../../../lib/format";
+import {
+  formatAlternatives,
+  formatCount,
+  plural,
+  typedName,
+} from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import { formatPrices, usePriceLists } from "../../../../lib/prices";
+import { m } from "../../../../paraglide/messages";
 import { packView } from "./pack-draft";
 import { PriceHeads, PriceInputs } from "./price-inputs";
 import type { Product } from "./product-view";
-import { productView } from "./product-view";
+import { productText, productView } from "./product-view";
 import type { ProductsQuery } from "./products-query";
-import { STATUSES, useProductsQuery } from "./products-query";
-import { stockDraft, stockDraftOf, StockInput, stockOperations } from "./stock";
+import { STATUS, STATUSES, useProductsQuery } from "./products-query";
+import {
+  STOCK_STATE,
+  stockDraft,
+  stockDraftOf,
+  StockInput,
+  stockOperations,
+} from "./stock";
 import { StockLocationField } from "./stock-location";
 
 const quickEditBody = t.Object({
-  ...ProductModel.productTranslation.properties,
+  ...productText.properties,
   ...t.Required(t.Pick(ProductModel.patchBody, ["status"])).properties,
   stock: stockDraft,
 });
@@ -164,13 +176,13 @@ function ProductQuickEdit({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogTitle>{m.products_discard_title()}</AlertDialogTitle>
             <AlertDialogDescription>
-              Your edits to this product will be lost.
+              {m.products_discard_hint()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep Editing</AlertDialogCancel>
+            <AlertDialogCancel>{m.common_keep_editing()}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 dirty.current = false;
@@ -179,7 +191,7 @@ function ProductQuickEdit({
               }}
               variant="destructive"
             >
-              Discard Changes
+              {m.products_discard()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -209,9 +221,9 @@ function Loaded({
   if (error) {
     return (
       <SheetHeader>
-        <SheetTitle>Couldn’t load this product</SheetTitle>
+        <SheetTitle>{m.products_load_failed()}</SheetTitle>
         <SheetDescription>
-          {error.value.detail ?? error.value.title}
+          {problemLines(error.value).join(" ")}
         </SheetDescription>
       </SheetHeader>
     );
@@ -222,7 +234,7 @@ function Loaded({
   if (!held) {
     return (
       <div aria-busy="true" className="flex flex-col gap-4 p-4">
-        <SheetTitle className="sr-only">Loading product</SheetTitle>
+        <SheetTitle className="sr-only">{m.products_loading()}</SheetTitle>
         <Skeleton className="h-32 rounded-lg" />
         <Skeleton className="h-9" />
         <Skeleton className="h-24" />
@@ -244,7 +256,7 @@ function Loaded({
 export const variantName = (variant: Product["variants"][number]) =>
   variant.attributeValues.map((v) => v.value).join(" · ") ||
   variant.sku ||
-  "Default";
+  m.products_default_variant();
 
 const fieldsOf = (product: Product) => ({
   name: product.name,
@@ -275,7 +287,7 @@ function QuickEditForm({
     onSubmitInvalid: (props) => {
       setFailure([
         {
-          message: "Fix the highlighted fields.",
+          message: m.products_fix_fields(),
         },
       ]);
       focusFirstError(props);
@@ -313,7 +325,7 @@ function QuickEditForm({
         failureRef.current?.scrollIntoView({ block: "nearest" });
         return;
       }
-      toast.success(`${value.name} updated.`);
+      toast.success(m.products_quick_saved({ name: value.name }));
       dirty.current = false;
       onDone();
     },
@@ -343,7 +355,9 @@ function QuickEditForm({
         <SheetDescription className="truncate font-mono text-xs">
           /products/{product.slug}
         </SheetDescription>
-        <SheetTitle className="sr-only">Edit {product.name}</SheetTitle>
+        <SheetTitle className="sr-only">
+          {m.common_edit_name({ name: product.name })}
+        </SheetTitle>
       </SheetHeader>
 
       <div className="flex flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-4 motion-safe:scroll-smooth">
@@ -363,7 +377,7 @@ function QuickEditForm({
                 {(field) => (
                   <field.TextField
                     autoComplete="off"
-                    label="Name"
+                    label={m.common_name()}
                     onChange={(e) =>
                       field.handleChange(typedName(e.target.value))
                     }
@@ -374,7 +388,7 @@ function QuickEditForm({
               <form.Field name="status">
                 {(field) => (
                   <Field>
-                    <FieldLabel>Status</FieldLabel>
+                    <FieldLabel>{m.common_status()}</FieldLabel>
                     <ToggleGroup
                       className="bg-muted w-full rounded-lg p-0.5"
                       onValueChange={([next]) => {
@@ -393,7 +407,7 @@ function QuickEditForm({
                           key={status}
                           value={status}
                         >
-                          {label(status)}
+                          {STATUS[status]()}
                         </ToggleGroupItem>
                       ))}
                     </ToggleGroup>
@@ -404,15 +418,18 @@ function QuickEditForm({
           </div>
           <form.AppField name="description">
             {(field) => (
-              <field.TextareaField className="min-h-24" label="Description" />
+              <field.TextareaField
+                className="min-h-24"
+                label={m.common_description()}
+              />
             )}
           </form.AppField>
         </FieldGroup>
 
         {draft.stocks.some(({ owned }) => owned) ? (
           <StockLocationField
-            description="Quantities are totals over your locations: what you add or take off applies to this one."
-            label="Stock Location"
+            description={m.products_stock_location_hint()}
+            label={m.products_stock_location()}
             onChange={setLocationId}
             value={locationId}
           />
@@ -420,7 +437,7 @@ function QuickEditForm({
 
         {perVariant || !draft.stocks.some(({ owned }) => owned) ? null : (
           <FieldSet className="gap-2">
-            <FieldLegend variant="label">Stocks</FieldLegend>
+            <FieldLegend variant="label">{m.common_nav_stocks()}</FieldLegend>
             {draft.stocks.map((stock, i) =>
               stock.owned ? (
                 <form.Field
@@ -439,7 +456,7 @@ function QuickEditForm({
                         aria-invalid={!field.state.meta.isValid}
                         dimension={stock.dimension}
                         id={field.name}
-                        label={`${stock.name} in stock`}
+                        label={m.products_in_stock_of({ name: stock.name })}
                         name={field.name}
                         onChange={field.handleChange}
                         value={field.state.value}
@@ -453,11 +470,11 @@ function QuickEditForm({
         )}
 
         <FieldSet className="gap-2">
-          <FieldLegend variant="label">Variants</FieldLegend>
+          <FieldLegend variant="label">{m.products_variants()}</FieldLegend>
           <div className="text-muted-foreground grid grid-cols-[1fr_max-content_6.5rem] gap-2 text-xs [&>span]:flex">
-            <span>Variant</span>
+            <span>{m.products_variant()}</span>
             <PriceHeads lists={lists} />
-            <span>{perVariant ? "Stock" : "Available"}</span>
+            <span>{perVariant ? m.common_stock() : m.common_available()}</span>
           </div>
           {product.variants.map((variant, i) => (
             <div
@@ -484,7 +501,9 @@ function QuickEditForm({
                       aria-invalid={!field.state.meta.isValid}
                       dimension="COUNT"
                       id={field.name}
-                      label={`${variantName(variant)} stock`}
+                      label={m.products_stock_of({
+                        name: variantName(variant),
+                      })}
                       name={field.name}
                       onChange={field.handleChange}
                       value={field.state.value}
@@ -494,7 +513,7 @@ function QuickEditForm({
               ) : (
                 <span className="text-muted-foreground text-right text-sm tabular-nums">
                   {variant.available === null
-                    ? "Not tracked"
+                    ? m.common_not_tracked()
                     : formatCount(variant.available)}
                 </span>
               )}
@@ -505,9 +524,7 @@ function QuickEditForm({
           aria-live="polite"
           className="bg-warning/10 text-warning rounded-lg px-3 py-2 text-sm text-pretty empty:hidden"
         >
-          {stale
-            ? "Someone else saved this product while you edited it: saving will be refused. Close and reopen it to load their version."
-            : null}
+          {stale ? m.products_stale() : null}
         </p>
         <FieldError aria-live="polite" errors={failure} ref={failureRef} />
       </div>
@@ -519,9 +536,9 @@ function QuickEditForm({
           variant="outline"
         >
           <ArrowUpRightIcon data-icon="inline-start" />
-          Open Product
+          {m.products_open()}
         </Button>
-        <SubmitButton>Save Changes</SubmitButton>
+        <SubmitButton>{m.products_save_changes()}</SubmitButton>
       </SheetFooter>
     </form>
   );
@@ -540,9 +557,7 @@ function PackPeek({
     <>
       <SheetHeader>
         <SheetTitle className="first-letter:uppercase">{view.name}</SheetTitle>
-        <SheetDescription>
-          A pack: change its contents, prices and texts in the pack editor.
-        </SheetDescription>
+        <SheetDescription>{m.products_quick_pack()}</SheetDescription>
       </SheetHeader>
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4">
         {view.variants.map((variant) => (
@@ -557,23 +572,23 @@ function PackPeek({
               {variant.slots.map((slot) => (
                 <li key={slot.id}>
                   {slot.quantity} ×{" "}
-                  {slot.options
-                    .map((option) => {
+                  {formatAlternatives(
+                    slot.options.map((option) => {
                       if ("variantId" in option) {
                         return resolveText(option.productName, locale);
                       }
                       return "inventoryId" in option
                         ? option.inventoryName
                         : resolveText(option.collectionName, locale);
-                    })
-                    .join(" or ")}
+                    }),
+                  )}
                 </li>
               ))}
             </ul>
             <p className="text-xs">
               {variant.choice || variant.available === null
-                ? label(variant.stockState)
-                : `${formatCount(variant.available)} available`}
+                ? STOCK_STATE[variant.stockState][1]()
+                : m.products_available_count(plural(variant.available))}
             </p>
           </section>
         ))}
@@ -581,7 +596,7 @@ function PackPeek({
           nativeButton={false}
           render={<Link params={{ slug: view.slug }} to="/products/:slug" />}
         >
-          Open the Pack Editor
+          {m.products_open_pack()}
           <ArrowUpRightIcon data-icon="inline-end" />
         </Button>
       </div>

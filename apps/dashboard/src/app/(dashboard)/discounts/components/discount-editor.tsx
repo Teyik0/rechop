@@ -106,6 +106,7 @@ import {
 import type { Store } from "../../../../lib/stores";
 import { useStores } from "../../../../lib/stores";
 import { useLatest } from "../../../../lib/use-latest";
+import { m } from "../../../../paraglide/messages";
 import { problemMessage } from "../../products/components/product-editor";
 import type { DraftAmount } from "./amounts";
 import {
@@ -421,8 +422,8 @@ function downloadCodes(name: string, codes: Discount["codes"]) {
 }
 
 const DISCOUNT_STARTER = {
-  label: "Fill this discount form",
-  prompt: "Fill the discount form: ",
+  label: m.chat_start_discount,
+  prompt: m.chat_start_discount_prompt,
 };
 
 const CHAT_CLEARS = { kind: ["percent"] };

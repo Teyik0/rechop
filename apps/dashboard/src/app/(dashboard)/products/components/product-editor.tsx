@@ -71,10 +71,11 @@ import type { PhotoOf } from "../../../../lib/chat-photos";
 import { withAttached } from "../../../../lib/chat-photos";
 import {
   formatAgo,
+  formatCount,
   formatList,
   formatPrice,
   formatTotalStock,
-  label,
+  plural,
 } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
@@ -84,6 +85,7 @@ import {
 } from "../../../../lib/locales";
 import { usePriceLists } from "../../../../lib/prices";
 import { useLatest } from "../../../../lib/use-latest";
+import { m } from "../../../../paraglide/messages";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
 import type { ProductForm } from "./chat-form";
 import {
@@ -113,8 +115,8 @@ import {
   variantsProblem,
 } from "./product-variants";
 import type { Product } from "./product-view";
-import { productView } from "./product-view";
-import { STATUSES } from "./products-query";
+import { productText, productView } from "./product-view";
+import { STATUS, STATUSES } from "./products-query";
 import { STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
@@ -138,18 +140,18 @@ import { VatCard } from "./vat-card";
 import { askRate, productRateTool } from "./vat-rates";
 
 export const STATUS_HINTS = {
-  DRAFT: "Hidden from the store.",
-  PUBLISHED: "Visible in the store.",
-  ARCHIVED: "Hidden, kept for past orders.",
-} satisfies Record<Product["status"], string>;
+  DRAFT: m.products_status_draft_hint,
+  PUBLISHED: m.products_status_published_hint,
+  ARCHIVED: m.products_status_archived_hint,
+} satisfies Record<Product["status"], () => string>;
 const STOCK_LAYOUT = {
-  VARIANT: "stock per variant",
-  SHARED: "shared stock",
-  ATTRIBUTE: "stock per value",
-  CUSTOM: "custom stock",
-} as const;
+  VARIANT: m.products_layout_variant,
+  SHARED: m.products_layout_shared,
+  ATTRIBUTE: m.products_layout_attribute,
+  CUSTOM: m.products_layout_custom,
+} satisfies Record<StockDraft["layout"], () => string>;
 const stockLayoutLabel = (draft: StockDraft) =>
-  isUntracked(draft) ? "not tracked" : STOCK_LAYOUT[draft.layout];
+  isUntracked(draft) ? m.products_layout_none() : STOCK_LAYOUT[draft.layout]();
 const DESCRIPTION_MIN = 80;
 
 export const textChecks = ({
@@ -157,17 +159,20 @@ export const textChecks = ({
   description,
 }: ProductModel.productTranslation) => [
   {
-    label: "Name",
+    label: m.common_name(),
     ok: name.trim().length > 0,
-    detail: name.trim() || "Required",
+    detail: name.trim() || m.products_required(),
   },
   {
-    label: "Description",
+    label: m.common_description(),
     ok: description.length >= DESCRIPTION_MIN,
     detail:
       description.length >= DESCRIPTION_MIN
-        ? `${description.length} characters`
-        : `${DESCRIPTION_MIN - description.length} more characters to reach ${DESCRIPTION_MIN}`,
+        ? m.products_characters(plural(description.length))
+        : m.products_characters_left({
+            ...plural(DESCRIPTION_MIN - description.length),
+            min: DESCRIPTION_MIN,
+          }),
   },
 ];
 const editorBody = t.Object({
@@ -179,8 +184,8 @@ const editorBody = t.Object({
     "inventories",
   ]).properties,
   taxRate: t.Optional(ProductModel.taxRate),
-  translations: localized(ProductModel.productTranslation),
-  categoryId: t.String({ format: "uuid", error: "Pick a category." }),
+  translations: localized(productText),
+  categoryId: t.String({ format: "uuid", error: () => m.categories_pick() }),
   stock: stockDraft,
 });
 const editorSchema = standardSchema(editorBody);
@@ -214,8 +219,8 @@ const sentSchema: typeof editorSchema = {
 
 const categoryHint = (product: Product | undefined, categoryId: string) =>
   !product || categoryId === product.categoryId
-    ? "Sets the attributes its variants can use."
-    : "Its variants take values of this category: pick them below.";
+    ? m.products_category_hint()
+    : m.products_category_changed_hint();
 
 const withPicks = (
   stock: StockDraft,
@@ -351,32 +356,30 @@ function ProductHeader({
           width={64}
         />
       ) : null}
-      <div className="grid min-w-0 gap-1">
+      <div className="grid min-w-0 grid-cols-1 gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="truncate text-2xl font-semibold tracking-tight first-letter:uppercase">
+          <h1 className="max-w-full truncate text-2xl font-semibold tracking-tight first-letter:uppercase">
             {product.name}
           </h1>
           <Badge className={STATUS_BADGE[product.status]}>
-            {label(product.status)}
+            {STATUS[product.status]()}
           </Badge>
           {packOnly(product) ? (
             <Badge variant="outline">
               <PackageIcon data-icon="inline-start" />
-              Pack only
+              {m.products_pack_only()}
             </Badge>
           ) : null}
         </div>
         {packOnly(product) ? (
-          <p className="text-sm font-medium">
-            Sold only inside packs: no store prices it on its own
-          </p>
+          <p className="text-sm font-medium">{m.products_pack_only_hint()}</p>
         ) : null}
         <p className="text-muted-foreground flex flex-wrap gap-x-4 text-sm">
           <span className="font-mono text-xs leading-5">
             /products/{product.slug}
           </span>
           <span>{categoryName}</span>
-          <span>Updated {formatAgo(product.updatedAt)}</span>
+          <span>{m.packs_updated({ ago: formatAgo(product.updatedAt) })}</span>
         </p>
       </div>
     </div>
@@ -424,9 +427,9 @@ function ListingSummary({ product }: { product: Product }) {
   const [tone, availability] = STOCK_STATE[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
   const stats = [
-    ["Price Range", <PriceRanges key="price" product={product} />],
+    [m.products_price_range(), <PriceRanges key="price" product={product} />],
     [
-      "Total Stock · All locations",
+      m.products_total_stock(),
       formatTotalStock(
         product.totalStock,
         product.stockDimension,
@@ -434,7 +437,7 @@ function ListingSummary({ product }: { product: Product }) {
       ),
     ],
     [
-      "Availability · All locations",
+      m.products_availability(),
       product.stockState === "low" && soldOut > 0 ? (
         <Tooltip key="state">
           <TooltipTrigger
@@ -445,22 +448,22 @@ function ListingSummary({ product }: { product: Product }) {
               />
             }
           >
-            {availability}
+            {availability()}
             <InfoIcon aria-hidden="true" className="size-3.5 opacity-70" />
           </TooltipTrigger>
           <TooltipContent>
-            {soldOut} variant{soldOut > 1 ? "s" : ""} sold out
+            {m.products_sold_out_variants(plural(soldOut))}
           </TooltipContent>
         </Tooltip>
       ) : (
         <span className={tone} key="state">
-          {availability}
+          {availability()}
         </span>
       ),
     ],
     [
-      "Variants",
-      `${product.variants.length} · ${stockLayoutLabel(stockDraftOf(product))}`,
+      m.products_variants(),
+      `${formatCount(product.variants.length)} · ${stockLayoutLabel(stockDraftOf(product))}`,
     ],
   ] as const;
   return (
@@ -490,21 +493,25 @@ function priceCheck(
       ? []
       : [
           {
-            name: variant ? variantName(variant) : `new variant ${index + 1}`,
+            name: variant
+              ? variantName(variant)
+              : m.products_new_variant({ number: index + 1 }),
             bundles: variant?.bundles ?? [],
           },
         ];
   });
   const [only] = unsold;
   let detail = unpriced.length
-    ? "Variants without a price sell inside packs"
-    : "Every variant has one in at least one store";
+    ? m.products_check_prices_packs()
+    : m.products_check_prices_ok();
   if (only && unsold.length === 1) {
     detail = unsoldText(only.name, only.bundles, locale);
   } else if (unsold.length) {
-    detail = `${formatList(unsold.map(({ name }) => name))} have no price in a store and no published pack holds them: nobody can buy them.`;
+    detail = m.products_check_prices_missing({
+      names: formatList(unsold.map(({ name }) => name)),
+    });
   }
-  return { label: "Prices", ok: unsold.length === 0, detail };
+  return { label: m.products_check_prices(), ok: unsold.length === 0, detail };
 }
 
 function Readiness({
@@ -523,17 +530,17 @@ function Readiness({
   const checks = [
     ...textChecks({ name, description }),
     {
-      label: "Cover image",
+      label: m.products_check_cover(),
       ok: images.length > 0,
-      detail: "Shown in listings and search",
+      detail: m.products_check_cover_hint(),
     },
     priceCheck(product, stock, locale),
     {
-      label: "Stock",
+      label: m.common_stock(),
       ok: product?.stockState === "in",
       detail: product
-        ? STOCK_STATE[product.stockState][1]
-        : "Checked on first save",
+        ? STOCK_STATE[product.stockState][1]()
+        : m.products_check_first_save(),
     },
   ];
   return <ReadinessCard checks={checks} />;
@@ -550,9 +557,9 @@ export function ReadinessCard({ checks }: { checks: ReadinessCheck[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Store Readiness</CardTitle>
+        <CardTitle>{m.products_readiness()}</CardTitle>
         <CardDescription className="tabular-nums">
-          {done} of {checks.length} checks pass
+          {m.products_readiness_done({ done, total: checks.length })}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
@@ -569,12 +576,12 @@ export function ReadinessCard({ checks }: { checks: ReadinessCheck[] }) {
             <li className="flex gap-2.5" key={text}>
               {ok ? (
                 <CheckIcon
-                  aria-label="Done"
+                  aria-label={m.products_done()}
                   className="text-success mt-0.5 size-4 shrink-0"
                 />
               ) : (
                 <CircleAlertIcon
-                  aria-label="To do"
+                  aria-label={m.products_todo()}
                   className="text-warning mt-0.5 size-4 shrink-0"
                 />
               )}
@@ -596,7 +603,7 @@ const STATUS_ACTIONS = {
   ARCHIVED: "archived",
   DRAFT: "unpublished",
   PUBLISHED: "saved",
-} satisfies Record<Product["status"], string>;
+} as const satisfies Record<Product["status"], string>;
 
 const packsOf = (product: Product | undefined, locale: languageCode) => {
   const packs = new Map<string, Linked & { variants: string[] }>();
@@ -606,7 +613,7 @@ const packsOf = (product: Product | undefined, locale: languageCode) => {
         pack.translations[locale] ?? Object.values(pack.translations)[0];
       const known = packs.get(pack.id) ?? {
         id: pack.id,
-        name: text?.name ?? "unnamed pack",
+        name: text?.name ?? m.products_unnamed_pack(),
         slug: text?.slug ?? null,
         status: pack.status,
         variants: [],
@@ -628,10 +635,8 @@ function InPacksCard({ product }: { product: Product }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>In Packs</CardTitle>
-        <CardDescription>
-          Selling one of these packs takes from this product’s stock.
-        </CardDescription>
+        <CardTitle>{m.products_in_packs()}</CardTitle>
+        <CardDescription>{m.products_in_packs_hint()}</CardDescription>
         <CardAction className="text-muted-foreground text-sm tabular-nums">
           {packs.length}
         </CardAction>
@@ -657,13 +662,13 @@ function InPacksCard({ product }: { product: Product }) {
                 )}
                 <span className="text-muted-foreground truncate text-xs">
                   {pack.variants.length === every && every > 1
-                    ? "Every variant"
+                    ? m.products_every_variant()
                     : formatList(pack.variants)}
                 </span>
               </span>
               {pack.status ? (
                 <Badge className={STATUS_BADGE[pack.status]}>
-                  {label(pack.status)}
+                  {STATUS[pack.status]()}
                 </Badge>
               ) : null}
             </li>
@@ -748,14 +753,14 @@ export function ProductEditor({
         return;
       }
       if (data.kind === "BUNDLE") {
-        toast.error("This editor saves single products, not packs.");
+        toast.error(m.products_singles_only());
         return;
       }
 
       const view = productView(data, locale);
       setSaved(view);
       formApi.reset(fields(view));
-      toast.success(saved ? "Product saved." : "Product created.");
+      toast.success(saved ? m.products_saved() : m.products_created());
 
       if (changed?.collections) {
         const list = await api.collections.get();
@@ -916,7 +921,7 @@ export function ProductEditor({
         </>
       ) : (
         <h1 className="text-2xl font-semibold tracking-tight @3xl/main:col-span-2">
-          New Product
+          {m.products_new()}
         </h1>
       )}
 
@@ -945,7 +950,7 @@ export function ProductEditor({
         <form.Field name="images">
           {(field) => (
             <ImagesCard
-              description="Drag to reorder: the first is the cover, shown in listings and search."
+              description={m.products_images_order()}
               error={field.state.meta.errors[0]?.message}
               filled={aiFilled.has("images")}
               onChange={field.handleChange}
@@ -1089,7 +1094,10 @@ export function ProductEditor({
                         askRate(
                           "product",
                           text,
-                          category && `Category: ${category.name}`,
+                          category &&
+                            m.products_ask_rate_category({
+                              category: category.name,
+                            }),
                         ),
                       )
                     }
@@ -1162,7 +1170,7 @@ export function ProductEditor({
       <PackConflictDialog
         conflict={conflict}
         onClose={() => setConflict(null)}
-        subject={saved?.name ?? "This product"}
+        subject={saved?.name ?? m.products_this()}
       />
 
       {saved ? (
@@ -1185,7 +1193,10 @@ export function ProductEditor({
               creating={
                 saved
                   ? undefined
-                  : { action: "Create Product", title: "New product" }
+                  : {
+                      action: m.products_create(),
+                      title: m.products_creating(),
+                    }
               }
               onDiscard={
                 isDefault
@@ -1227,7 +1238,7 @@ function VariantsCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center">
-          Variants & Stock
+          {m.products_variants_stock()}
           <AiFilled when={filled} />
         </CardTitle>
         <CardDescription>{layoutText(value)}</CardDescription>
@@ -1244,8 +1255,8 @@ function VariantsCard({
       <CardContent className="grid gap-4">
         {isUntracked(value) ? null : (
           <StockLocationField
-            description="Quantities are totals over your locations: what you add or take off applies to this one."
-            label="Stock Location"
+            description={m.products_stock_location_hint()}
+            label={m.products_stock_location()}
             onChange={onLocation}
             value={locationId}
           />
@@ -1264,8 +1275,7 @@ function VariantsCard({
           />
         ) : (
           <p className="text-muted-foreground text-sm">
-            Pick a category first: it sets the attributes your variants choose
-            from.
+            {m.products_category_first()}
           </p>
         )}
       </CardContent>
@@ -1297,8 +1307,7 @@ function CategoryCard({
           items={categories.map(({ id, name }) => ({ label: name, value: id }))}
           label={
             <>
-              Category
-              <AiFilled when={filled} />
+              {m.products_category()} <AiFilled when={filled} />
             </>
           }
           labelEnd={
@@ -1310,7 +1319,7 @@ function CategoryCard({
               savedId={savedId}
             />
           }
-          placeholder="Pick a category…"
+          placeholder={m.categories_pick_placeholder()}
         />
         {selected ? <CategoryAttributes category={selected} /> : null}
       </CardContent>
@@ -1339,10 +1348,9 @@ export function CollectionsCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center">
-          Collections
-          <AiFilled when={filled} />
+          {m.collections_title()} <AiFilled when={filled} />
         </CardTitle>
-        <CardDescription>Curated lists the store shows.</CardDescription>
+        <CardDescription>{m.collections_title_hint()}</CardDescription>
         <CardAction>
           <CollectionDialog
             onSaved={(created) => {
@@ -1351,8 +1359,8 @@ export function CollectionsCard({
             }}
             trigger={
               <Button size="xs" type="button" variant="ghost">
-                <PlusIcon data-icon="inline-start" />
-                New
+                <PlusIcon data-icon="inline-start" />{" "}
+                {m.collections_new_short()}{" "}
               </Button>
             }
           />
@@ -1394,8 +1402,7 @@ export function PerishableCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center">
-          Withdrawal
-          <AiFilled when={filled} />
+          {m.products_withdrawal()} <AiFilled when={filled} />
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -1407,11 +1414,10 @@ export function PerishableCard({
             onCheckedChange={onChange}
           />
           <FieldContent>
-            <FieldLabel htmlFor="perishable">Perishable</FieldLabel>
-            <FieldDescription>
-              For what spoils quickly, such as a cooked dish. Customers cannot
-              withdraw from it: the cart and the confirmation email say so.
-            </FieldDescription>
+            <FieldLabel htmlFor="perishable">
+              {m.products_perishable()}
+            </FieldLabel>
+            <FieldDescription>{m.products_perishable_hint()}</FieldDescription>
           </FieldContent>
         </Field>
       </CardContent>
@@ -1434,8 +1440,7 @@ export function StatusCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center" id="status-label">
-          Status
-          <AiFilled when={filled} />
+          {m.common_status()} <AiFilled when={filled} />
         </CardTitle>
         {hint ? <CardDescription>{hint}</CardDescription> : null}
       </CardHeader>
@@ -1459,9 +1464,9 @@ export function StatusCard({
               key={status}
               value={status}
             >
-              <span className="font-medium">{label(status)}</span>
+              <span className="font-medium">{STATUS[status]()}</span>
               <span className="text-muted-foreground text-xs font-normal">
-                {STATUS_HINTS[status]}
+                {STATUS_HINTS[status]()}
               </span>
             </ToggleGroupItem>
           ))}
@@ -1472,26 +1477,26 @@ export function StatusCard({
 }
 
 export function DeleteProductCard({
-  description = "Its variants and images go with it. This cannot be undone.",
-  noun = "Product",
   onConflict,
+  pack = false,
   product,
 }: {
-  description?: string;
-  noun?: string;
   onConflict?: (problem: PackProblem) => void;
+  pack?: boolean;
   product: { id: string; name: string };
 }) {
   const navigate = useNavigate();
+  const action = pack ? m.packs_delete() : m.products_delete();
+  const description = pack ? m.packs_delete_hint() : m.products_delete_hint();
   return (
     <Card className="ring-destructive/25">
       <CardHeader>
-        <CardTitle>Delete {noun}</CardTitle>
+        <CardTitle>{action}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         <ConfirmDelete
-          action={`Delete ${noun}`}
+          action={action}
           description={description}
           name={product.name}
           onConfirm={async () => {
@@ -1504,7 +1509,7 @@ export function DeleteProductCard({
               toastProblem(error.value);
               return;
             }
-            toast.success(`${noun} deleted.`);
+            toast.success(pack ? m.packs_deleted() : m.products_deleted());
             await navigate({ to: "/products", replace: true });
           }}
           size="sm"
@@ -1529,17 +1534,15 @@ function ReplaceStockDialog({
     <AlertDialog onOpenChange={onOpenChange} open={open}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Replace the stock?</AlertDialogTitle>
+          <AlertDialogTitle>{m.products_replace_title()}</AlertDialogTitle>
           <AlertDialogDescription>
-            Saving deletes {replaced}; the variants draw from the new stocks
-            instead. The change is refused while a deleted stock is held by
-            orders not shipped yet; shipped orders keep what they took.
+            {m.products_replace_hint({ stocks: replaced })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep Editing</AlertDialogCancel>
+          <AlertDialogCancel>{m.common_keep_editing()}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>
-            Replace Stock
+            {m.products_replace()}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

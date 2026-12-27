@@ -8,7 +8,8 @@ import {
 } from "@rechop/ui/components/dialog";
 import { ImagePlusIcon } from "lucide-react";
 
-import { formatCount } from "../../../../lib/format";
+import { plural } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import type { ImageDraft } from "./product-images";
 import { DraftImage, ProductImages, shownImages } from "./product-images";
 
@@ -31,8 +32,8 @@ export function VariantImages({
   const others = images.filter(({ key }) => !value.includes(key));
   const [cover = images[0]] = shown;
   const count = shown.length
-    ? `${formatCount(shown.length)} image${shown.length === 1 ? "" : "s"}`
-    : "shows the product’s images";
+    ? m.products_images_count(plural(shown.length))
+    : m.products_images_own_none();
   const change = (next: ImageDraft[]) => {
     const known = new Set(images.map(({ key }) => key));
     const added = next.filter(({ key }) => !known.has(key));
@@ -44,10 +45,10 @@ export function VariantImages({
   return (
     <Dialog>
       <DialogTrigger
-        aria-label={`Images of ${name}: ${count}`}
+        aria-label={m.products_images_of_count({ images: count, name })}
         className="border-input text-muted-foreground hover:border-ring focus-visible:ring-ring/50 relative flex size-8 items-center justify-center rounded-md border outline-none focus-visible:ring-3 disabled:pointer-events-none"
         disabled={disabled}
-        title={`Images: ${count}`}
+        title={m.products_images_title({ images: count })}
         type="button"
       >
         {cover ? (
@@ -67,12 +68,12 @@ export function VariantImages({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="first-letter:uppercase">
-            Images of {name}
+            {m.products_images_of({ name })}
           </DialogTitle>
           <DialogDescription>
             {shown.length
-              ? "Drag to reorder: the first is this variant’s cover."
-              : "This variant shows the product’s images. Pick or add its own to replace them."}
+              ? m.products_images_variant_order()
+              : m.products_images_variant_none()}
           </DialogDescription>
         </DialogHeader>
         <ProductImages
@@ -83,12 +84,17 @@ export function VariantImages({
         />
         {others.length ? (
           <section className="grid gap-2">
-            <h3 className="text-sm font-medium">Other images of the product</h3>
+            <h3 className="text-sm font-medium">
+              {m.products_images_others()}
+            </h3>
             <ul className="grid grid-cols-5 gap-2 sm:grid-cols-6">
               {others.map((draft) => (
                 <li key={draft.key}>
                   <button
-                    aria-label={`Show image ${images.indexOf(draft) + 1} on ${name}`}
+                    aria-label={m.products_image_show({
+                      name,
+                      number: images.indexOf(draft) + 1,
+                    })}
                     className="hover:border-ring focus-visible:ring-ring/50 block aspect-square w-full overflow-hidden rounded-md border outline-none focus-visible:ring-3"
                     onClick={() => change([...shown, draft])}
                     type="button"

@@ -21,8 +21,10 @@ import { useState } from "react";
 
 import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
+import { problemLines } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { StockLocations } from "./stock-locations";
 import type { StocksQuery } from "./stocks-table";
 import { Restock, StockDialog } from "./stocks-table";
@@ -76,9 +78,9 @@ function Loaded({
   if (error) {
     return (
       <SheetHeader>
-        <SheetTitle>Couldn’t load this stock</SheetTitle>
+        <SheetTitle>{m.stocks_load_failed()}</SheetTitle>
         <SheetDescription>
-          {error.value.detail ?? error.value.title}
+          {problemLines(error.value).join("\n")}
         </SheetDescription>
       </SheetHeader>
     );
@@ -86,7 +88,7 @@ function Loaded({
   if (!stock) {
     return (
       <div aria-busy="true" className="flex flex-col gap-4 p-4">
-        <SheetTitle className="sr-only">Loading stock</SheetTitle>
+        <SheetTitle className="sr-only">{m.stocks_loading()}</SheetTitle>
         <Skeleton className="h-9" />
         <Skeleton className="h-20 rounded-lg" />
         <Skeleton className="h-48" />
@@ -98,18 +100,19 @@ function Loaded({
     <>
       <SheetHeader className="border-b pr-12">
         <SheetTitle className="first-letter:uppercase">{stock.name}</SheetTitle>
-        <SheetDescription>
-          Variants that take from this stock on every sale.
-        </SheetDescription>
+        <SheetDescription>{m.stocks_used_hint()}</SheetDescription>
       </SheetHeader>
 
       <div className="flex flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-4">
         <dl className="bg-border grid shrink-0 grid-cols-3 gap-px overflow-hidden rounded-xl border">
           {(
             [
-              ["Products", formatCount(stock.usedBy.products)],
-              ["Variants", formatCount(stock.usedBy.variants)],
-              ["Total Available", formatStock(stock.quantity, stock.dimension)],
+              [m.common_nav_products(), formatCount(stock.usedBy.products)],
+              [m.products_variants(), formatCount(stock.usedBy.variants)],
+              [
+                m.stocks_total_available(),
+                formatStock(stock.quantity, stock.dimension),
+              ],
             ] as const
           ).map(([term, value]) => (
             <div className="bg-card px-3 py-2.5" key={term}>
@@ -124,11 +127,11 @@ function Loaded({
         <StockLocations locationId={locationId} stock={stock} />
 
         {stock.usedBy.variants ? (
-          <section aria-label="Products" className="grid gap-2">
+          <section aria-label={m.common_nav_products()} className="grid gap-2">
             <div className="text-muted-foreground grid grid-cols-[1fr_4.5rem_6.5rem] gap-2 text-xs">
-              <span>Product</span>
-              <span className="text-right">Variants</span>
-              <span className="text-right">Per Sale</span>
+              <span>{m.common_product()}</span>
+              <span className="text-right">{m.products_variants()}</span>
+              <span className="text-right">{m.products_per_sale()}</span>
             </div>
             {rows.length ? (
               <ul className="grid">
@@ -186,11 +189,8 @@ function Loaded({
         ) : (
           <Empty className="border">
             <EmptyHeader>
-              <EmptyTitle>No variant draws from it</EmptyTitle>
-              <EmptyDescription>
-                Link it to the variants that use it from their product, under
-                Custom stock.
-              </EmptyDescription>
+              <EmptyTitle>{m.stocks_unused_title()}</EmptyTitle>
+              <EmptyDescription>{m.stocks_unused_hint()}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}
@@ -202,7 +202,7 @@ function Loaded({
           trigger={
             <Button size="sm" type="button" variant="outline">
               <PencilIcon data-icon="inline-start" />
-              Edit Stock
+              {m.stocks_edit()}
             </Button>
           }
         />

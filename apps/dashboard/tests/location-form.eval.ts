@@ -255,7 +255,7 @@ describe.concurrent(
       async ({
         expected,
         initial,
-        prompt = locationFormTool.starter.prompt,
+        prompt = locationFormTool.starter.prompt(),
         request,
       }) => {
         const start = { ...EMPTY, ...initial };

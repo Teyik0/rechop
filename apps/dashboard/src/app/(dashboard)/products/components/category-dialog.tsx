@@ -73,6 +73,7 @@ import {
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
+import { m } from "../../../../paraglide/messages";
 import { useObjectUrl } from "./product-images";
 import { rateItems, rateOf } from "./vat-rates";
 
@@ -80,29 +81,31 @@ type Category = CategoryModel.categoryResult;
 type Listed = CategoryModel.listedCategory;
 type Names = Texts<string>;
 
+const nameText = t.With(catalogName, { error: () => m.rules_name() });
+
 const draftBody = (file: typeof imageFile | TOptional<typeof imageFile>) =>
   t.Object({
-    name: localized(catalogName),
+    name: localized(nameText),
     file,
     defaultTaxRate: taxRate,
     attributes: t.Refine(
       t.Array(
         t.Object({
-          name: localized(catalogName),
+          name: localized(nameText),
           values: t.Refine(
-            t.Array(localized(catalogName), {
+            t.Array(localized(nameText), {
               minItems: 1,
               maxItems: MAX_ATTRIBUTE_VALUES,
             }),
             (values: Names[]) => uniquePerLocale(values.map(translationsOf)),
-            () => "Attribute values must be unique in each language",
+            () => m.categories_values_unique(),
           ),
         }),
         { maxItems: MAX_ATTRIBUTES },
       ),
       (attributes: { name: Names }[]) =>
         uniquePerLocale(attributes.map(({ name }) => translationsOf(name))),
-      CategoryModel.uniqueAttributeNamesMessage,
+      () => m.rules_attribute_names(),
     ),
   });
 
@@ -113,7 +116,7 @@ interface Draft {
   valueIds: (string | undefined)[];
   values: Names[];
 }
-const valueSchema = standardSchema(catalogName)["~standard"];
+const valueSchema = standardSchema(nameText)["~standard"];
 
 const emptyAttribute = (name: Names): Draft => ({
   key: crypto.randomUUID(),
@@ -227,7 +230,7 @@ export function CategoryActions({
           trigger={
             <Button size="xs" type="button" variant="ghost">
               <PencilIcon data-icon="inline-start" />
-              Edit
+              {m.common_edit()}
             </Button>
           }
         />
@@ -240,7 +243,7 @@ export function CategoryActions({
         trigger={
           <Button size="xs" type="button" variant="ghost">
             <PlusIcon data-icon="inline-start" />
-            New
+            {m.categories_new_short()}
           </Button>
         }
       />
@@ -254,7 +257,10 @@ export function CategoryAttributes({
   category: Pick<Listed, "attributes">;
 }) {
   return (
-    <ul aria-label="Attributes" className="flex flex-wrap gap-1.5">
+    <ul
+      aria-label={m.categories_attributes()}
+      className="flex flex-wrap gap-1.5"
+    >
       {category.attributes.map(({ id, name, values }) => (
         <li key={id}>
           <Badge
@@ -391,7 +397,7 @@ function CategoryForm({
           toastProblem(error.value);
           return;
         }
-        toast.success("Category created.");
+        toast.success(m.categories_created());
         onSaved(data);
         return;
       }
@@ -408,7 +414,7 @@ function CategoryForm({
         toastProblem(error.value);
         return;
       }
-      toast.success("Category saved.");
+      toast.success(m.categories_saved());
       onSaved(data);
     },
   });
@@ -417,11 +423,9 @@ function CategoryForm({
     <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle className="first-letter:uppercase">
-          {category ? inDefault(category.name) : "New Category"}
+          {category ? inDefault(category.name) : m.categories_new()}
         </DialogTitle>
-        <DialogDescription>
-          Its attributes give the product's variants their values.
-        </DialogDescription>
+        <DialogDescription>{m.categories_hint()}</DialogDescription>
       </DialogHeader>
       <form.Subscribe selector={(state) => state.fieldMeta}>
         {(fieldMeta) => (
@@ -443,7 +447,7 @@ function CategoryForm({
               {(field) => (
                 <field.TextField
                   autoComplete="off"
-                  label="Name"
+                  label={m.common_name()}
                   onChange={(e) =>
                     form.setFieldValue("name", (texts) =>
                       withText(texts, language.code, typedName(e.target.value)),
@@ -451,7 +455,7 @@ function CategoryForm({
                   }
                   placeholder={
                     language.code === locale
-                      ? "ground spices…"
+                      ? m.categories_name_placeholder()
                       : form.getFieldValue("name")[locale]
                   }
                   spellCheck={false}
@@ -474,9 +478,9 @@ function CategoryForm({
         <form.AppField name="defaultTaxRate">
           {(field) => (
             <field.SelectField
-              description="What its new products start with. Each keeps its own rate, and the products already here do not change."
+              description={m.categories_rate_hint()}
               items={rateItems()}
-              label="Default VAT Rate"
+              label={m.categories_rate()}
               onChange={(key) =>
                 field.handleChange(rateOf(key) ?? DEFAULT_TAX_RATE)
               }
@@ -511,7 +515,10 @@ function CategoryForm({
                               field.state.meta.isTouched &&
                               !field.state.meta.isValid
                             }
-                            label={`Attribute ${index + 1} name in ${languageName(language.code)}`}
+                            label={m.categories_attribute_name({
+                              number: index + 1,
+                              language: languageName(language.code),
+                            })}
                             lang={language.code}
                             onBlur={field.handleBlur}
                             onChange={(text) =>
@@ -522,7 +529,7 @@ function CategoryForm({
                             }
                             placeholder={
                               language.code === locale
-                                ? "weight…"
+                                ? m.categories_attribute_placeholder()
                                 : (attribute.name[locale] ?? "")
                             }
                             value={field.state.value ?? ""}
@@ -542,7 +549,9 @@ function CategoryForm({
                             hidden={shown !== locale}
                             id={field.name}
                             invalid={invalid}
-                            label={`Attribute ${index + 1} values`}
+                            label={m.categories_attribute_values({
+                              number: index + 1,
+                            })}
                             onChange={(texts) => {
                               const kept = texts.map((text) =>
                                 field.state.value.findIndex(
@@ -568,20 +577,31 @@ function CategoryForm({
                             )}
                           />
                           {invalid && shown === locale ? (
-                            <FieldError errors={field.state.meta.errors} />
+                            <FieldError
+                              errors={
+                                field.state.value.length
+                                  ? field.state.meta.errors
+                                  : [{ message: m.categories_value_type() }]
+                              }
+                            />
                           ) : null}
                           {locales
                             .filter(({ code }) => code !== locale)
                             .map((language) => (
                               <ul
-                                aria-label={`Attribute ${index + 1} values in ${languageName(language.code)}`}
+                                aria-label={m.categories_attribute_values_in({
+                                  number: index + 1,
+                                  language: languageName(language.code),
+                                })}
                                 className="grid gap-1.5"
                                 hidden={language.code !== shown}
                                 key={language.code}
                               >
                                 {field.state.value.length ? null : (
                                   <li className="text-muted-foreground py-1.5 text-sm">
-                                    Add values in {languageName(locale)}.
+                                    {m.categories_values_first({
+                                      language: languageName(locale),
+                                    })}
                                   </li>
                                 )}
                                 {field.state.value.map((value, at) => (
@@ -597,7 +617,12 @@ function CategoryForm({
                                             cell.state.meta.isTouched &&
                                             !cell.state.meta.isValid
                                           }
-                                          label={`${value[locale]} in ${languageName(language.code)}`}
+                                          label={m.categories_value_in({
+                                            value: value[locale] ?? "",
+                                            language: languageName(
+                                              language.code,
+                                            ),
+                                          })}
                                           lang={language.code}
                                           onBlur={cell.handleBlur}
                                           onChange={(text) =>
@@ -625,11 +650,13 @@ function CategoryForm({
                     }}
                   </form.Field>
                   <Button
-                    aria-label={`Remove attribute ${index + 1}`}
+                    aria-label={m.categories_attribute_remove({
+                      number: index + 1,
+                    })}
                     className="text-muted-foreground hover:text-destructive"
                     onClick={() => list.removeValue(index)}
                     size="icon"
-                    title="Remove"
+                    title={m.common_remove()}
                     type="button"
                     variant="ghost"
                   >
@@ -648,10 +675,10 @@ function CategoryForm({
           <DeleteCategory category={category} onDeleted={onDeleted} />
         ) : null}
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
         <SubmitButton>
-          {category ? "Save Category" : "Create Category"}
+          {category ? m.categories_save() : m.categories_create()}
         </SubmitButton>
       </DialogFooter>
     </form>
@@ -669,11 +696,11 @@ function AttributesHeader({
     <>
       <div className="mb-1 flex items-center justify-between">
         <span className="text-sm font-medium" id="category-attributes">
-          Attributes
+          {m.categories_attributes()}
         </span>
         <Button onClick={onAdd} size="sm" type="button" variant="outline">
           <PlusIcon data-icon="inline-start" />
-          Add Attribute
+          {m.categories_attribute_add()}
         </Button>
       </div>
       {count ? (
@@ -681,12 +708,12 @@ function AttributesHeader({
           aria-hidden="true"
           className={`${ROW} text-muted-foreground text-xs`}
         >
-          <span>Name</span>
-          <span>Values</span>
+          <span>{m.common_name()}</span>
+          <span>{m.categories_values()}</span>
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">
-          None: products of this category have a single variant.
+          {m.categories_attributes_none()}
         </p>
       )}
     </>
@@ -703,9 +730,9 @@ function DeleteCategory({
   const { inDefault } = useLocales();
   return (
     <ConfirmDelete
-      action="Delete Category"
+      action={m.categories_delete()}
       className="sm:mr-auto"
-      description="Its attributes and values are deleted with it. This cannot be undone."
+      description={m.categories_delete_hint()}
       name={inDefault(category.name)}
       onConfirm={async () => {
         const { error } = await api.categories({ id: category.id }).delete();
@@ -713,7 +740,7 @@ function DeleteCategory({
           toastProblem(error.value);
           return;
         }
-        toast.success("Category deleted.");
+        toast.success(m.categories_deleted());
         onDeleted(category.id);
       }}
     />
@@ -789,7 +816,7 @@ function CategoryImage({
   const invalid = errors.length > 0;
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel htmlFor="file">Image</FieldLabel>
+      <FieldLabel htmlFor="file">{m.common_image()}</FieldLabel>
       <label className="group border-input bg-muted/30 text-muted-foreground hover:bg-accent/50 has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive relative mx-auto flex aspect-square max-w-44 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
         {src ? (
           <>
@@ -801,7 +828,7 @@ function CategoryImage({
               width={176}
             />
             <span className="bg-background/85 text-foreground relative rounded-md px-2 py-1 font-medium opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
-              Replace image
+              {m.categories_image_replace()}
             </span>
           </>
         ) : (
@@ -810,9 +837,9 @@ function CategoryImage({
               <ImageIcon aria-hidden="true" className="size-4" />
             </span>
             <span className="text-foreground text-sm font-medium">
-              Drop an image here
+              {m.categories_image_drop()}
             </span>
-            or click to browse, up to 7 MB
+            {m.categories_image_browse()}
           </>
         )}
         <input
@@ -831,11 +858,11 @@ function CategoryImage({
         />
       </label>
       <FieldError
-        errors={
-          file
-            ? errors
-            : errors.map(() => ({ message: "An image is required." }))
-        }
+        errors={errors.map(() => ({
+          message: file
+            ? m.products_image_refused({ file: file.name })
+            : m.categories_image_required(),
+        }))}
       />
     </Field>
   );
@@ -885,7 +912,7 @@ function ValuesCombobox({
           aria-invalid={invalid}
           aria-label={label}
           id={id}
-          placeholder={value.length ? "" : "100g, 250g…"}
+          placeholder={value.length ? "" : m.categories_values_placeholder()}
           spellCheck={false}
         />
       </ComboboxChips>
@@ -893,12 +920,14 @@ function ValuesCombobox({
         <ComboboxEmpty
           className={problem ? "text-destructive px-3" : undefined}
         >
-          {problem ?? "Type a value to add it."}
+          {problem ?? m.categories_value_type()}
         </ComboboxEmpty>
         <ComboboxList>
           {(item: string) => (
             <ComboboxItem key={item} value={item}>
-              {value.includes(item) ? item : `Create "${item}"`}
+              {value.includes(item)
+                ? item
+                : m.categories_value_create({ value: item })}
             </ComboboxItem>
           )}
         </ComboboxList>

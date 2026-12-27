@@ -1,4 +1,5 @@
 import type { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+import { cn } from "@rechop/ui/lib/utils";
 import type { AnyFormApi } from "@tanstack/react-form";
 import {
   createFormHook,
@@ -129,6 +130,7 @@ export function SelectField({
 }) {
   const field = useFieldContext<string>();
   const selected = shown ?? field.state.value;
+  const picked = items.find(({ value }) => value === selected);
   return (
     <LabeledField description={description} label={label} labelEnd={labelEnd}>
       <DropdownMenu>
@@ -143,9 +145,9 @@ export function SelectField({
             />
           }
         >
-          {items.find(({ value }) => value === selected)?.label ?? (
-            <span className="text-muted-foreground">{placeholder}</span>
-          )}
+          <span className={cn("truncate", !picked && "text-muted-foreground")}>
+            {picked?.label ?? placeholder}
+          </span>
           <ChevronDownIcon className="text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="max-h-80">

@@ -1,0 +1,243 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "packs_from": "À partir de {price}",
+  "packs_now": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} disponible maintenant",
+        "countPlural=other": "{shown} disponibles maintenant"
+      }
+    }
+  ],
+  "packs_now_up_to": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Jusqu’à {shown} disponible maintenant",
+        "countPlural=other": "Jusqu’à {shown} disponibles maintenant"
+      }
+    }
+  ],
+  "packs_updated": "Modifié {ago}",
+  "packs_stock_cannot": "Ne peut pas être assemblé maintenant",
+  "packs_stock_can": "Peut être assemblé",
+  "packs_check_cover_hint": "Affichée dans les listes et en haut de la page du coffret",
+  "packs_check_items": "Articles",
+  "packs_check_items_publish": "Publiez {names} avant le coffret",
+  "packs_check_items_ok": "Tous les articles sont publiés",
+  "packs_check_price_hint": "Moins cher que les articles achetés séparément",
+  "packs_check_names": "Noms des variantes",
+  "packs_check_names_missing": "Manquants en {languages}",
+  "packs_check_names_ok": "Présents dans chaque langue en ligne",
+  "packs_packs_only": "Cet éditeur enregistre des coffrets, pas des produits seuls.",
+  "packs_saved": "Coffret enregistré.",
+  "packs_created": "Coffret créé.",
+  "packs_deleted": "Coffret supprimé.",
+  "packs_name_placeholder": "ex. coffret découverte",
+  "packs_images_hint": "Pour le coffret lui-même. Glissez pour réordonner : la première est la couverture. Les articles gardent leurs photos, affichées dans le contenu du coffret.",
+  "packs_variants": "Variantes du coffret",
+  "packs_variants_hint": "Chaque variante est un ensemble d’articles, fixe ou au choix du client. Son stock suit son contenu.",
+  "packs_status_hint": "Un coffret n’est mis en ligne que lorsque tous ses articles sont publiés.",
+  "packs_hint": "Les coffrets n’ont pas de catégorie : les clients les trouvent par les collections. Chaque article garde sa page et son stock.",
+  "packs_delete": "Supprimer le coffret",
+  "packs_delete_hint": "Les commandes passées gardent leurs lignes. Les articles et leur stock ne changent pas.",
+  "packs_this": "Ce coffret",
+  "packs_create": "Créer le coffret",
+  "packs_creating": "Nouveau coffret",
+  "packs_variant": "Variante",
+  "packs_draft": "Brouillon",
+  "packs_untracked": "non suivi",
+  "packs_found_stock": "Stock · {owner}",
+  "packs_found_shared": "Stock · Partagé",
+  "packs_found_collection": "Collection : le client choisit",
+  "packs_searching": "Recherche…",
+  "packs_search_failed": "La recherche a échoué. Modifiez le texte pour réessayer.",
+  "packs_search_none": "Aucun résultat.",
+  "packs_search_placeholder": "Variantes, références, stocks, collections…",
+  "packs_search_type": "Saisissez un nom ou une référence.",
+  "packs_search_more": "Afficher plus",
+  "packs_collection": "Collection",
+  "packs_depends": "Selon le choix",
+  "packs_fewer": "Moins : {what}",
+  "packs_more": "Plus : {what}",
+  "packs_extra": "Supplément",
+  "packs_extra_in": "Supplément · {store}",
+  "packs_slot": "choix {number}",
+  "packs_item": "article",
+  "packs_option_remove": "Retirer {option} de {slot}",
+  "packs_choice_add_to": "Ajouter un choix à {slot}",
+  "packs_choice_add": "Ajouter un choix…",
+  "packs_choice_let": "Laisser le client choisir",
+  "packs_per_pack_of": "{name} par coffret",
+  "packs_not_apart": "Non vendu seul",
+  "packs_up": "Monter {name}",
+  "packs_down": "Descendre {name}",
+  "packs_remove": "Retirer {name}",
+  "packs_apart": "Achetés séparément",
+  "packs_apart_missing": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} article n’a pas de prix seul",
+        "countPlural=other": "{shown} articles n’ont pas de prix seuls"
+      }
+    }
+  ],
+  "packs_price": "Prix du coffret",
+  "packs_not_sold": "Non vendu",
+  "packs_saves": "Économie du client",
+  "packs_ready_none": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} peut être assemblé maintenant.",
+        "countPlural=other": "{shown} peuvent être assemblés maintenant."
+      }
+    }
+  ],
+  "packs_ready_more": "Déjà assemblés : {ready}. Possibles en plus : {more}.",
+  "packs_ready_only": "Déjà assemblés : {ready}. Aucun de plus possible maintenant.",
+  "packs_reserve_hint": "Vendre un coffret réserve chaque article : les ventes seules et les coffrets partagent le même stock.",
+  "packs_save_first": "Enregistrez le coffret pour en assembler à l’avance.",
+  "packs_stock_follows": "Son stock suit son contenu.",
+  "packs_stock_picks": "Son stock dépend des choix du client.",
+  "packs_stock_out": "En rupture : il ne peut pas être assemblé maintenant.",
+  "packs_limited": "Ce qui le limite : {names}.",
+  "packs_variant_name": "Nom de la variante ({language})",
+  "packs_variant_name_placeholder": "ex. petite boîte",
+  "packs_sku": "Référence (SKU)",
+  "packs_optional": "Facultatif",
+  "packs_variant_number": "variante {number}",
+  "packs_needs_fixing": ", à corriger",
+  "packs_per_pack": "Qté par coffret",
+  "packs_no_items": "Pas encore d’article. Cherchez les variantes, les stocks ou les collections que contient ce coffret.",
+  "packs_item_title": "Article",
+  "packs_item_add": "Ajouter un article",
+  "packs_no_variants": "Ajoutez une variante pour choisir ce que contient le coffret.",
+  "packs_in_pack_deleted_title": "Impossible de supprimer {name}",
+  "packs_in_pack_archived_title": "Impossible d’archiver {name}",
+  "packs_in_pack_unpublished_title": "Impossible de dépublier {name}",
+  "packs_in_pack_saved_title": "Impossible d’enregistrer {name}",
+  "packs_in_pack_delete": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Il est dans {shown} coffret, quel que soit son statut. Retirez-le de ses articles, puis réessayez.",
+        "countPlural=other": "Il est dans {shown} coffrets, quel que soit leur statut. Retirez-le de leurs articles, puis réessayez."
+      }
+    }
+  ],
+  "packs_in_pack_hide": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Il est dans {shown} coffret. Retirez-l’en, ou archivez ou dépubliez d’abord le coffret, puis réessayez.",
+        "countPlural=other": "Il est dans {shown} coffrets. Retirez-l’en, ou archivez ou dépubliez d’abord ces coffrets, puis réessayez."
+      }
+    }
+  ],
+  "packs_unpublished_title": "Impossible de publier {name} pour l’instant",
+  "packs_unpublished": "Un coffret publié ne contient que des produits publiés. Publiez d’abord ceux-ci, ou gardez le coffret en brouillon.",
+  "packs_archived_title": "{name} contient des produits archivés",
+  "packs_archived": "Un coffret ne contient jamais de produit archivé. Désarchivez ceux-ci, ou retirez-les du coffret.",
+  "packs_stock_used_title": "Un coffret utilise ce stock",
+  "packs_stock_used": "Retirez-le des coffrets qui le contiennent, puis réessayez.",
+  "packs_collection_used_title": "Un coffret propose cette collection",
+  "packs_collection_used": "Retirez-la des choix de coffret qui la proposent, puis réessayez.",
+  "packs_assemble": "Assembler",
+  "packs_assemble_count": "Assembler {count}",
+  "packs_assembling": "Assemblage…",
+  "packs_assemble_uses": "Utilise",
+  "packs_assemble_hint": "Sortez dès maintenant les articles de leurs stocks. Les commandes prennent d’abord les coffrets déjà assemblés, puis assemblent le reste avec les articles.",
+  "packs_assemble_note": "Les unités réservées par des commandes ne bougent pas. Défaites des coffrets pour remettre leurs articles en stock.",
+  "packs_assembled": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} coffret assemblé. Prêts : {ready}.",
+        "countPlural=other": "{shown} coffrets assemblés. Prêts : {ready}."
+      }
+    }
+  ],
+  "packs_assemble_most_once": "{most} coffrets au maximum en une fois.",
+  "packs_assemble_most_now": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Seulement {shown} peut être assemblé maintenant.",
+        "countPlural=other": "Seulement {shown} peuvent être assemblés maintenant."
+      }
+    }
+  ],
+  "packs_assemble_range": "Assemblez de 1 à {most} coffrets.",
+  "packs_apart_verb": "Défaire",
+  "packs_apart_count": "Défaire {count}",
+  "packs_taking_apart": "Démontage…",
+  "packs_apart_returns": "Remet",
+  "packs_apart_hint": "Remettez en stock les articles de coffrets déjà assemblés, selon le contenu actuel du coffret.",
+  "packs_apart_note": "Les coffrets assemblés réservés par des commandes restent dans le stock du coffret.",
+  "packs_taken_apart": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} coffret défait. Prêts : {ready}.",
+        "countPlural=other": "{shown} coffrets défaits. Prêts : {ready}."
+      }
+    }
+  ],
+  "packs_apart_most_once": "{most} coffrets au maximum en une fois.",
+  "packs_apart_most_now": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Seulement {shown} peut être défait maintenant.",
+        "countPlural=other": "Seulement {shown} peuvent être défaits maintenant."
+      }
+    }
+  ],
+  "packs_apart_range": "Défaites de 1 à {most} coffrets.",
+  "packs_stock_shared": "Stock partagé",
+  "packs_stock_product": "Stock du produit",
+  "packs_recipe_failed": "Impossible de lire ce coffret",
+  "packs_recipe_loading": "Chargement du coffret",
+  "packs_location_hint": "Les coffrets sont assemblés et défaits dans un seul lieu.",
+  "packs_ready_made": "Déjà assemblés",
+  "packs_ready_kept": "Gardés dans le stock du coffret.",
+  "packs_per_pack_short": "Par coffret",
+  "packs_left_after": "Reste ensuite",
+  "packs_option_stock": "Stock, non vendu seul",
+  "packs_option_collection": "N’importe quel produit de cette collection",
+  "packs_extra_missing": "Indiquez aussi le supplément de {option} dans {stores} : 0 là où il est inclus.",
+  "packs_extra_two": "Indiquez un seul supplément pour {option} dans {store} : ces boutiques partagent leurs prix.",
+  "packs_extra_range": "Le supplément de {option} est hors limites.",
+  "packs_name_missing": "Donnez un nom à cette variante en {language}.",
+  "packs_name_taken": "Une autre variante a déjà ce nom.",
+  "packs_price_missing": "Indiquez un prix dans au moins une boutique.",
+  "packs_items_missing": "Ajoutez un article à cette variante.",
+  "packs_sku_kept": "Une référence enregistrée peut changer, mais pas être effacée.",
+  "packs_customer_picks_one": "Le client en choisit un parmi",
+  "packs_customer_picks": "Le client en choisit {count} parmi",
+  "packs_possible": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} possible",
+        "countPlural=other": "{shown} possibles"
+      }
+    }
+  ],
+  "packs_extra_for": " pour {name}",
+  "packs_variants_list": "Variantes du coffret"
+}

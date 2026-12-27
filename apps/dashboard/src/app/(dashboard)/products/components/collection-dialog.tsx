@@ -42,12 +42,21 @@ import {
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
+import { m } from "../../../../paraglide/messages";
 
 type Collection = CollectionModel.collectionResult;
 
 const collectionBody = t.Object({
-  handle: CollectionModel.handle,
-  name: localized(CollectionModel.collectionName),
+  handle: t.String({
+    ...CollectionModel.handle,
+    error: () => m.rules_collection_handle(),
+  }),
+  name: localized(
+    t.String({
+      ...CollectionModel.collectionName,
+      error: () => m.rules_collection_name(),
+    }),
+  ),
 });
 
 export function CollectionDialog({
@@ -113,7 +122,7 @@ function CollectionForm({
           toastProblem(error.value);
           return;
         }
-        toast.success("Collection created.");
+        toast.success(m.collections_created());
         onSaved(data);
         return;
       }
@@ -130,7 +139,7 @@ function CollectionForm({
         toastProblem(error.value);
         return;
       }
-      toast.success("Collection saved.");
+      toast.success(m.collections_saved());
       onSaved(data);
     },
   });
@@ -139,11 +148,9 @@ function CollectionForm({
     <form {...submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle>
-          {collection ? inDefault(collection.name) : "New Collection"}
+          {collection ? inDefault(collection.name) : m.collections_new()}
         </DialogTitle>
-        <DialogDescription>
-          A curated list of products, shown in the store under its handle.
-        </DialogDescription>
+        <DialogDescription>{m.collections_hint()}</DialogDescription>
       </DialogHeader>
       <form.Subscribe selector={(state) => state.fieldMeta}>
         {(fieldMeta) => (
@@ -164,7 +171,7 @@ function CollectionForm({
             {(field) => (
               <field.TextField
                 autoComplete="off"
-                label="Name"
+                label={m.common_name()}
                 onChange={(e) =>
                   form.setFieldValue("name", (texts) =>
                     withText(texts, language.code, e.target.value),
@@ -172,7 +179,7 @@ function CollectionForm({
                 }
                 placeholder={
                   language.code === locale
-                    ? "Summer Grill…"
+                    ? m.collections_name_placeholder()
                     : form.getFieldValue("name")[locale]
                 }
                 value={field.state.value ?? ""}
@@ -185,9 +192,9 @@ function CollectionForm({
         {(field) => (
           <field.TextField
             autoComplete="off"
-            description="Lowercase letters, digits and dashes, the same in every language."
-            label="Handle"
-            placeholder="summer-grill…"
+            description={m.collections_handle_hint()}
+            label={m.common_handle()}
+            placeholder={m.collections_handle_placeholder()}
             spellCheck={false}
           />
         )}
@@ -195,9 +202,9 @@ function CollectionForm({
       <DialogFooter>
         {collection && onDeleted ? (
           <ConfirmDelete
-            action="Delete Collection"
+            action={m.collections_delete()}
             className="sm:mr-auto"
-            description="Its products stay in the store; only the list is deleted. This cannot be undone."
+            description={m.collections_delete_hint()}
             name={inDefault(collection.name)}
             onConfirm={async () => {
               const { error } = await api
@@ -207,16 +214,16 @@ function CollectionForm({
                 toastProblem(error.value);
                 return;
               }
-              toast.success("Collection deleted.");
+              toast.success(m.collections_deleted());
               onDeleted(collection.id);
             }}
           />
         ) : null}
         <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancel
+          {m.common_cancel()}
         </DialogClose>
         <SubmitButton>
-          {collection ? "Save Collection" : "Create Collection"}
+          {collection ? m.collections_save() : m.collections_create()}
         </SubmitButton>
       </DialogFooter>
     </form>
@@ -256,11 +263,11 @@ export function ProductCollections({
         value={value}
       >
         <ComboboxInput
-          aria-label="Add to a collection"
-          placeholder="Add to a collection…"
+          aria-label={m.collections_add()}
+          placeholder={m.collections_add_placeholder()}
         />
         <ComboboxContent>
-          <ComboboxEmpty>No collection found.</ComboboxEmpty>
+          <ComboboxEmpty>{m.collections_none_found()}</ComboboxEmpty>
           <ComboboxList>
             {(id: string) => (
               <ComboboxItem key={id} value={id}>
@@ -271,7 +278,7 @@ export function ProductCollections({
         </ComboboxContent>
       </Combobox>
       {selected.length ? (
-        <ul aria-label="Collections" className="grid gap-1">
+        <ul aria-label={m.collections_title()} className="grid gap-1">
           {selected.map((collection) => (
             <li
               className="hover:bg-muted/50 -mx-2 flex items-center gap-1 rounded-md py-1 pr-1 pl-2"
@@ -294,9 +301,11 @@ export function ProductCollections({
                 onSaved={onCollection}
                 trigger={
                   <Button
-                    aria-label={`Edit ${inDefault(collection.name)}`}
+                    aria-label={m.common_edit_name({
+                      name: inDefault(collection.name),
+                    })}
                     size="icon-sm"
-                    title="Edit"
+                    title={m.common_edit()}
                     type="button"
                     variant="ghost"
                   >
@@ -305,13 +314,15 @@ export function ProductCollections({
                 }
               />
               <Button
-                aria-label={`Remove from ${inDefault(collection.name)}`}
+                aria-label={m.collections_remove_from({
+                  name: inDefault(collection.name),
+                })}
                 className="text-muted-foreground hover:text-destructive"
                 onClick={() =>
                   onChange(value.filter((id) => id !== collection.id))
                 }
                 size="icon-sm"
-                title="Remove"
+                title={m.common_remove()}
                 type="button"
                 variant="ghost"
               >
@@ -322,9 +333,7 @@ export function ProductCollections({
         </ul>
       ) : (
         <p className="text-muted-foreground text-sm">
-          {pack
-            ? "In no collection: only found through search."
-            : "In no collection: only found through search and its category."}
+          {pack ? m.collections_none_pack() : m.collections_none_product()}
         </p>
       )}
     </div>

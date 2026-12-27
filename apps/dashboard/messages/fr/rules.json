@@ -1,0 +1,11 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "rules_name": "Utilisez 2 à 100 caractères : minuscules, chiffres, tirets, points et apostrophes droites ('), avec une seule espace entre les mots. Chaque mot commence par une lettre ou un chiffre.",
+  "rules_product_name": "Utilisez 2 à 100 caractères : minuscules, chiffres, tirets, points et apostrophes droites ('), avec une seule espace entre les mots. Chaque mot commence par une lettre ou un chiffre. Un produit ne peut pas s’appeler « new ».",
+  "rules_description": "Écrivez une description, {max} caractères maximum.",
+  "rules_sku": "Utilisez au moins 3 caractères.",
+  "rules_collection_handle": "Utilisez des minuscules, des chiffres et des tirets entre deux caractères, 64 maximum.",
+  "rules_collection_name": "Saisissez un nom, 120 caractères maximum.",
+  "rules_stock_name": "Saisissez un nom, 100 caractères maximum.",
+  "rules_attribute_names": "Les noms d’attributs doivent être uniques dans une catégorie, dans chaque langue"
+}

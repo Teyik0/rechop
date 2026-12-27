@@ -16,6 +16,7 @@ import { useState } from "react";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { announcing } from "./announcements";
 
 export type ListedCategory = Pick<
@@ -23,7 +24,7 @@ export type ListedCategory = Pick<
   "id" | "name" | "version"
 >;
 
-const announcements = announcing("Category");
+const announcements = announcing("category");
 
 export function CategoryOrderDialog({
   categories,
@@ -45,11 +46,8 @@ export function CategoryOrderDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Reorder Categories</DialogTitle>
-          <DialogDescription>
-            Drag them into the order your customers see, in every store. Each
-            move is saved at once.
-          </DialogDescription>
+          <DialogTitle>{m.products_reorder()}</DialogTitle>
+          <DialogDescription>{m.categories_order_hint()}</DialogDescription>
         </DialogHeader>
         <SortableCategories categories={categories} />
       </DialogContent>

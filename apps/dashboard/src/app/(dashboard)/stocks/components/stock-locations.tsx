@@ -23,9 +23,10 @@ import { ArrowLeftRightIcon, ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { toastProblem } from "../../../../components/toaster";
+import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatStock } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { StockInput } from "../../products/components/stock";
 
 type Stock = InventoryModel.inventoryResult;
@@ -57,7 +58,7 @@ function Levels({
   if (error) {
     return (
       <p className="text-destructive text-sm">
-        {error.value.detail ?? error.value.title}
+        {problemLines(error.value).join("\n")}
       </p>
     );
   }
@@ -65,7 +66,7 @@ function Levels({
     <section aria-labelledby="stock-locations" className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium" id="stock-locations">
-          By Location
+          {m.stocks_by_location()}
         </h3>
         {levels ? (
           <Transfer levels={levels} startAt={startAt} stock={stock} />
@@ -76,16 +77,16 @@ function Levels({
           <thead className="text-muted-foreground text-xs">
             <tr>
               <th className="pb-1 text-left font-normal" scope="col">
-                Location
+                {m.common_location_one()}
               </th>
               <th className="pb-1 text-right font-normal" scope="col">
-                On Hand
+                {m.stocks_on_hand()}
               </th>
               <th className="pb-1 text-right font-normal" scope="col">
-                Reserved
+                {m.stocks_reserved()}
               </th>
               <th className="pb-1 text-right font-normal" scope="col">
-                Sellable
+                {m.stocks_sellable()}
               </th>
             </tr>
           </thead>
@@ -142,7 +143,7 @@ function Transfer({
         }
       >
         <ArrowLeftRightIcon data-icon="inline-start" />
-        Transfer
+        {m.stocks_transfer()}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-3 p-3">
         <TransferForm
@@ -189,8 +190,11 @@ function TransferForm({
         const available =
           "available" in error.value ? error.value.available : undefined;
         if (typeof available === "number") {
-          toast.error("Not enough stock there", {
-            description: `Only ${formatStock(available, stock.dimension)} can leave ${nameOf(levels, value.from)}: open orders reserve the rest.`,
+          toast.error(m.stocks_transfer_short(), {
+            description: m.stocks_transfer_short_hint({
+              quantity: formatStock(available, stock.dimension),
+              location: nameOf(levels, value.from),
+            }),
           });
           return;
         }
@@ -198,7 +202,10 @@ function TransferForm({
         return;
       }
       toast.success(
-        `${formatStock(value.quantity, stock.dimension)} moved to ${nameOf(levels, value.to)}.`,
+        m.stocks_transferred({
+          quantity: formatStock(value.quantity, stock.dimension),
+          location: nameOf(levels, value.to),
+        }),
       );
       onDone();
     },
@@ -212,29 +219,27 @@ function TransferForm({
     <form {...submitOnce(form)} className="grid gap-3" noValidate>
       <PopoverHeader>
         <PopoverTitle className="first-letter:uppercase">
-          Transfer {stock.name}
+          {m.stocks_transfer_named({ name: stock.name })}
         </PopoverTitle>
-        <PopoverDescription>
-          Only stock no open order reserves can move.
-        </PopoverDescription>
+        <PopoverDescription>{m.stocks_transfer_hint()}</PopoverDescription>
       </PopoverHeader>
       <div className="grid grid-cols-2 gap-3">
         <form.AppField name="from">
-          {() => <SelectField items={items} label="From" />}
+          {() => <SelectField items={items} label={m.stocks_from()} />}
         </form.AppField>
         <form.AppField name="to">
-          {() => <SelectField items={items} label="To" />}
+          {() => <SelectField items={items} label={m.stocks_to()} />}
         </form.AppField>
       </div>
       <form.Field name="quantity">
         {(field) => (
           <Field>
-            <FieldLabel htmlFor={field.name}>Quantity</FieldLabel>
+            <FieldLabel htmlFor={field.name}>{m.common_quantity()}</FieldLabel>
             <StockInput
               aria-invalid={!field.state.meta.isValid}
               dimension={stock.dimension}
               id={field.name}
-              label="Quantity"
+              label={m.common_quantity()}
               name={field.name}
               onChange={field.handleChange}
               value={field.state.value}
@@ -301,10 +306,10 @@ function TransferForm({
                   type="button"
                   variant="ghost"
                 >
-                  Cancel
+                  {m.common_cancel()}
                 </Button>
                 <SubmitButton disabled={Boolean(problem)} size="sm">
-                  Transfer
+                  {m.stocks_transfer()}
                 </SubmitButton>
               </div>
             </>
@@ -321,14 +326,17 @@ const transferProblem = (
   stock: Stock,
 ) => {
   if (value.from === value.to) {
-    return "Pick two different locations";
+    return m.stocks_same_location();
   }
   if (source && (value.quantity || 0) > source.quantity) {
-    return `${source.locationName} can spare ${formatStock(source.quantity, stock.dimension)}`;
+    return m.stocks_can_spare({
+      location: source.locationName,
+      quantity: formatStock(source.quantity, stock.dimension),
+    });
   }
   return null;
 };
 
 const nameOf = (levels: Level[], locationId: string) =>
   levels.find((level) => level.locationId === locationId)?.locationName ??
-  "the location";
+  m.stocks_the_location();

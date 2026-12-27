@@ -1,10 +1,17 @@
 import { HTTPError } from "elysia";
 
 export class InvalidImage extends HTTPError.id("INVALID_IMAGE", "Bad Request") {
+  readonly file: string;
+
   constructor(name: string) {
     super(
       `${name} cannot be decoded: send a JPEG, PNG or WebP of up to 50 megapixels, 20,000 pixels a side at most`,
     );
+    this.file = name;
+  }
+
+  override extension() {
+    return { file: this.file };
   }
 }
 

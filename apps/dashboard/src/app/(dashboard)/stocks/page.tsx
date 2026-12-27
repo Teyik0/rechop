@@ -3,6 +3,7 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { Page } from "../../../components/page";
 import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
+import { m } from "../../../paraglide/messages";
 import { StockProducts } from "./components/stock-products";
 import {
   filtersOf,
@@ -41,9 +42,9 @@ export const route = defineRoute("/(dashboard)/stocks/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Stocks — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_stocks()} — Rechop` }] }))
   .page(({ list, query }) => (
-    <Page title="Stocks">
+    <Page title={m.common_nav_stocks()}>
       <Await fallback={<ListSkeleton />} resolve={list}>
         {({ facets, listed }) => (
           <StocksTable facets={facets} listed={listed} query={query} />

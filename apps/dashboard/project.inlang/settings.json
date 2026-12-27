@@ -13,7 +13,13 @@
       "./messages/{locale}/account.json",
       "./messages/{locale}/home.json",
       "./messages/{locale}/orders.json",
-      "./messages/{locale}/customers.json"
+      "./messages/{locale}/customers.json",
+      "./messages/{locale}/products.json",
+      "./messages/{locale}/collections.json",
+      "./messages/{locale}/categories.json",
+      "./messages/{locale}/packs.json",
+      "./messages/{locale}/stocks.json",
+      "./messages/{locale}/rules.json"
     ]
   }
 }
