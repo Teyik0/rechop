@@ -4,13 +4,49 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@rechop/ui/components/input-group";
-import { ArrowUpIcon, SquareIcon } from "lucide-react";
+import { cn } from "@rechop/ui/lib/utils";
+import { ArrowUpIcon, ChevronDownIcon, SquareIcon } from "lucide-react";
 import type { RefObject } from "react";
 
+import type { ChatMode } from "../lib/chat-mode";
 import type { ChatPhoto } from "../lib/chat-photos";
 import { useChatStored } from "../lib/chat-storage";
 import { m } from "../paraglide/messages";
 import { AttachButton, PhotoStrip } from "./chat-photos";
+
+function ModeSelect({
+  mode,
+  onMode,
+}: {
+  mode: ChatMode;
+  onMode: (mode: ChatMode) => void;
+}) {
+  return (
+    <span
+      className={cn(
+        "relative inline-flex items-center rounded-md text-xs",
+        mode === "auto" && "bg-warning/15 text-foreground",
+      )}
+    >
+      <select
+        aria-label={m.chat_mode()}
+        className="hover:bg-accent focus-visible:ring-ring/50 field-sizing-content h-6 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-2 font-medium outline-none focus-visible:ring-2"
+        onChange={({ target }) =>
+          onMode(target.value === "auto" ? "auto" : "ask")
+        }
+        title={m.chat_mode_hint()}
+        value={mode}
+      >
+        <option value="ask">{m.chat_mode_ask()}</option>
+        <option value="auto">{m.chat_mode_auto()}</option>
+      </select>
+      <ChevronDownIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute right-1.5 size-3"
+      />
+    </span>
+  );
+}
 
 export function Composer({
   attach,
@@ -18,8 +54,10 @@ export function Composer({
   field,
   from,
   loading,
+  mode,
   onClose,
   onDraft,
+  onMode,
   onSend,
   onStop,
   photos,
@@ -32,8 +70,10 @@ export function Composer({
   field: RefObject<HTMLTextAreaElement | null>;
   from: number;
   loading: boolean;
+  mode: ChatMode;
   onClose: () => void;
   onDraft: (draft: string) => void;
+  onMode: (mode: ChatMode) => void;
   onSend: () => void;
   onStop: () => void;
   photos: ChatPhoto[];
@@ -92,9 +132,7 @@ export function Composer({
         />
         <InputGroupAddon align="block-end">
           <AttachButton disabled={reading} onAttach={attach} />
-          <span className="text-muted-foreground text-xs">
-            {stored ? m.chat_stored() : m.chat_not_stored()}
-          </span>
+          <ModeSelect mode={mode} onMode={onMode} />
           {loading ? (
             <InputGroupButton
               aria-label={m.chat_stop()}
@@ -119,6 +157,10 @@ export function Composer({
           )}
         </InputGroupAddon>
       </InputGroup>
+      <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
+        {mode === "auto" ? `${m.chat_mode_auto_note()} ` : null}
+        {stored ? m.chat_stored() : m.chat_not_stored()}
+      </p>
     </form>
   );
 }

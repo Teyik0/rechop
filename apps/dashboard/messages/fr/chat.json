@@ -57,5 +57,26 @@
   "chat_photos_message_full": "Un message contient {max} photos au plus.",
   "chat_photos_conversation_full": "Une conversation contient {max} photos au plus. Commencez-en une nouvelle pour en ajouter d’autres.",
   "chat_photos_unread": "Lecture impossible : {names}. Utilisez une photo JPEG, PNG ou WebP.",
-  "chat_limit_approvals": "L’assistant a traité {count} approbations et formulaires remplis pour votre équipe aujourd’hui, sa limite."
+  "chat_limit_approvals": "L’assistant a traité {count} approbations et formulaires remplis pour votre équipe aujourd’hui, sa limite.",
+  "chat_mode": "Modifications",
+  "chat_mode_hint": "Choisissez si l’assistant demande avant de modifier quelque chose",
+  "chat_mode_ask": "Demander d’abord",
+  "chat_mode_auto": "Approbation auto",
+  "chat_mode_auto_note": "Applique les modifications, mais demande avant les suppressions, les remises et les autres actions sensibles.",
+  "chat_change_removed": "· retrait",
+  "chat_change_becomes": "devient",
+  "chat_change_more": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Voir {count} autre",
+        "countPlural=other": "Voir les {count} autres"
+      }
+    }
+  ],
+  "chat_change_none": "Déjà comme demandé.",
+  "chat_change_unread": "Cette modification n’a pas pu être lue : vérifiez ses détails avant d’approuver.",
+  "chat_change_details": "Détails",
+  "chat_call_failed": "· échec"
 }

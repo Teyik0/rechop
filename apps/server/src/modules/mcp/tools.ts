@@ -156,6 +156,29 @@ export const portable = (value: unknown): unknown => {
   );
 };
 
+const isNullable = (schema: unknown): boolean => {
+  const { anyOf, type } = (schema ?? {}) as { anyOf?: unknown; type?: unknown };
+  return (
+    [type].flat().includes("null") ||
+    (Array.isArray(anyOf) && anyOf.some(isNullable))
+  );
+};
+
+const mayOmitNullable = (schema: unknown): boolean => {
+  if (typeof schema !== "object" || schema === null) {
+    return false;
+  }
+  const { properties = {}, required = [] } = schema as ObjectSchema;
+  return (
+    Object.entries(properties).some(
+      ([name, child]) => !required.includes(name) && isNullable(child),
+    ) || Object.values(schema).some(mayOmitNullable)
+  );
+};
+
+export const keepingOmissions = (schema: Arguments) =>
+  mayOmitNullable(schema) ? { ...schema, $defs: {} } : schema;
+
 export const validatedByRoute = (
   schema: Arguments,
 ): StandardSchemaWithJSON<Arguments> => ({

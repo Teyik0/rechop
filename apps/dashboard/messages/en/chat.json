@@ -57,5 +57,26 @@
   "chat_photos_message_full": "A message takes up to {max} photos.",
   "chat_photos_conversation_full": "A conversation holds up to {max} photos. Start a new one to add others.",
   "chat_photos_unread": "{names} could not be read. Use a JPEG, PNG or WebP photo.",
-  "chat_limit_approvals": "The assistant has carried out {count} approvals and filled forms for your team today, its limit."
+  "chat_limit_approvals": "The assistant has carried out {count} approvals and filled forms for your team today, its limit.",
+  "chat_mode": "Changes",
+  "chat_mode_hint": "Whether the assistant asks before it changes something",
+  "chat_mode_ask": "Ask first",
+  "chat_mode_auto": "Auto-approve",
+  "chat_mode_auto_note": "Applies changes, but asks before deletions, discounts and other sensitive ones.",
+  "chat_change_removed": "· removed",
+  "chat_change_becomes": "becomes",
+  "chat_change_more": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Show {count} more",
+        "countPlural=other": "Show {count} more"
+      }
+    }
+  ],
+  "chat_change_none": "Already as asked.",
+  "chat_change_unread": "This change could not be read: check its details before you approve.",
+  "chat_change_details": "Details",
+  "chat_call_failed": "· failed"
 }

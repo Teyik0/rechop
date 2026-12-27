@@ -173,13 +173,13 @@ describe("chat limits", () => {
   );
 
   test.serial(
-    "shares 1,000 messages between all merchants, even sent at once",
+    "shares 5,000 messages between all merchants, even sent at once",
     async () => {
       const [team, other] = await Promise.all([
         createMember(testDb),
         createMember(testDb),
       ]);
-      await fill(PLATFORM, 995);
+      await fill(PLATFORM, 4995);
       const outcomes = await Promise.all(
         Array.from({ length: 10 }, (_, index) =>
           say((index % 2 ? team : other).cookie),

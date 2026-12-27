@@ -248,6 +248,13 @@ export const ruleFields = {
   endsAt: t.Nullable(t.Date()),
 };
 
+export const omittedRule = {
+  combinable: false,
+  minQuantity: 1,
+  getQuantity: null,
+  gift: false,
+};
+
 const postBreak = (
   body: DiscountRule & { automatic?: boolean; codes?: unknown },
 ) =>

@@ -105,6 +105,7 @@ import {
 } from "../../../../lib/locales";
 import type { Store } from "../../../../lib/stores";
 import { useStores } from "../../../../lib/stores";
+import { useLatest } from "../../../../lib/use-latest";
 import { problemMessage } from "../../products/components/product-editor";
 import type { DraftAmount } from "./amounts";
 import {
@@ -1645,6 +1646,11 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
     },
     showFirstError,
   );
+  useLatest(form, saved, discount, (loaded) => {
+    setSaved(loaded);
+    setBase(loaded);
+    form.reset(fieldsOf(names, loaded));
+  });
 
   const toForm = useCallback(
     (fields: Partial<UnwrapSchema<typeof newFields>>) =>

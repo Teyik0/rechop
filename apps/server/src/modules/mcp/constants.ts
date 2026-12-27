@@ -10,6 +10,12 @@ export const MAX_PHOTO_BYTES = 1_000_000;
 
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
+export const VIEW_PHOTOS = "view_photos";
+
+export const MAX_VIEWED_PHOTOS = 8;
+
+export const MAX_PAGE_CHARS = 200;
+
 export const PHOTO_REF = /^photo:[1-9]\d?$/u;
 
 export const RESUMES_PER_MESSAGE = 10;

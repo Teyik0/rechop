@@ -8,6 +8,7 @@
       "./messages/{locale}/common.json",
       "./messages/{locale}/refusal.json",
       "./messages/{locale}/chat.json",
+      "./messages/{locale}/changes.json",
       "./messages/{locale}/auth.json",
       "./messages/{locale}/account.json"
     ]

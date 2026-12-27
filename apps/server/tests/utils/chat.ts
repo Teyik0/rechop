@@ -2,9 +2,8 @@ import { expect } from "bun:test";
 
 import { env } from "@rechop/server/lib/env";
 import { chatAgent } from "@rechop/server/modules/mcp";
-import { photoLabels } from "@rechop/server/modules/mcp/photos";
-import { portable } from "@rechop/server/modules/mcp/tools";
-import type { ModelMessage } from "@tanstack/ai";
+import { keepingOmissions, portable } from "@rechop/server/modules/mcp/tools";
+import type { ChatMiddleware, ModelMessage } from "@tanstack/ai";
 import { chat } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import type { AnyElysia } from "elysia";
@@ -44,7 +43,9 @@ const asSent = (tool: Agent["tools"][number]) => {
   }
   const { jsonSchema, ...rules } = inputSchema["~standard"];
   const sent = (target: Parameters<typeof jsonSchema.input>[0]) =>
-    portable(jsonSchema.input(target)) as Record<string, unknown>;
+    keepingOmissions(
+      portable(jsonSchema.input(target)) as Record<string, unknown>,
+    );
   return {
     ...tool,
     inputSchema: {
@@ -81,42 +82,43 @@ export const asker = (
     question: string,
     history: ModelMessage[] = [],
     photos: File[] = [],
+    page?: string,
   ) => {
     const calls: Call[] = [];
     const approvals: { args: unknown; name: string }[] = [];
     const agent = agents({
       apiKey,
       organizationId,
+      page,
       photos,
       threadId: crypto.randomUUID(),
       user,
     });
+    const recorder: ChatMiddleware = {
+      onAfterToolCall: (_, { toolCall, toolName, result, error }) => {
+        calls.push({
+          args: JSON.parse(toolCall.function.arguments),
+          error,
+          name: toolName,
+          result,
+        });
+      },
+      onToolPhaseComplete: (_, { needsApproval }) => {
+        approvals.push(
+          ...needsApproval.map(({ toolName, input }) => ({
+            args: input,
+            name: toolName,
+          })),
+        );
+      },
+    };
+    const middleware: ChatMiddleware[] = [...agent.middleware, recorder];
     const { text } = await chat({
       ...agent,
       tools: [...agent.tools, ...clientTools.map(asSent)],
       stream: false,
       messages: [...history, await askedWith(question, photos)],
-      middleware: [
-        photoLabels,
-        {
-          onAfterToolCall: (_, { toolCall, toolName, result, error }) => {
-            calls.push({
-              args: JSON.parse(toolCall.function.arguments),
-              error,
-              name: toolName,
-              result,
-            });
-          },
-          onToolPhaseComplete: (_, { needsApproval }) => {
-            approvals.push(
-              ...needsApproval.map(({ toolName, input }) => ({
-                args: input,
-                name: toolName,
-              })),
-            );
-          },
-        },
-      ],
+      middleware,
     });
     return { approvals, calls, text };
   };

@@ -87,6 +87,11 @@ export const customerName = ({
 };
 
 export const formatPercent = (ratio: number) => share().format(ratio);
+const alternatives = perLocale(
+  (tag) => new Intl.ListFormat(tag, { type: "disjunction" }),
+);
+export const formatAlternatives = (items: string[]) =>
+  alternatives().format(items);
 const list = perLocale((tag) => new Intl.ListFormat(tag));
 export const formatList = (items: string[]) => list().format(items);
 
@@ -127,6 +132,10 @@ const mediumDate = dateIn({ dateStyle: "medium" });
 const shortDate = dateIn({ day: "numeric", month: "short" });
 const weekday = dateIn({ day: "numeric", month: "short", weekday: "short" });
 const time = dateIn({ hourCycle: "h23", timeStyle: "short" });
+
+const longWeekday = dateIn({ weekday: "long" });
+export const weekdayName = (fromMonday: number) =>
+  longWeekday(new Date(Date.UTC(2024, 0, 1 + fromMonday)), "UTC");
 
 export const formatDateTime = (date: Date | string) =>
   `${mediumDate(date, SHOP_TIME_ZONE)}, ${time(date, SHOP_TIME_ZONE)}`;

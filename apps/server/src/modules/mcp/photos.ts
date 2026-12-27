@@ -11,7 +11,7 @@ import {
 } from "./constants";
 import { ChatPhotosRefused } from "./errors";
 import type { RouteTool } from "./tools";
-import { validatedByRoute, wholePattern } from "./tools";
+import { keepingOmissions, validatedByRoute, wholePattern } from "./tools";
 
 type Message = ModelMessage | UIMessage;
 
@@ -115,16 +115,16 @@ export const takingPhotos = (
   { description, inputSchema }: Pick<RouteTool, "description" | "inputSchema">,
   { length }: File[],
 ) => {
-  const schema = inputSchema["~standard"].jsonSchema.input({
-    target: "draft-2020-12",
-  });
+  const schema = keepingOmissions(
+    inputSchema["~standard"].jsonSchema.input({ target: "draft-2020-12" }),
+  );
   const withRefs = length > 0 ? labelling(schema, length) : schema;
-  return Bun.deepEquals(withRefs, schema)
-    ? { description, inputSchema }
-    : {
-        description: `${description} An attached photo needs no public address: send it here, url being its label, such as url: "photo:1".`,
-        inputSchema: validatedByRoute(withRefs as Record<string, unknown>),
-      };
+  return {
+    description: Bun.deepEquals(withRefs, schema)
+      ? description
+      : `${description} An attached photo needs no public address: send it here, url being its label, such as url: "photo:1".`,
+    inputSchema: validatedByRoute(withRefs as Record<string, unknown>),
+  };
 };
 
 const photoAt = (url: unknown, photos: File[]) => {

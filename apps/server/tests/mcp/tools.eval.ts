@@ -69,7 +69,7 @@ const dropped = await insertVariant(testDb.db, {
   sku: crypto.randomUUID(),
 });
 interface Product {
-  translations: Record<typeof LOCALE, { name: string }>;
+  translations: Record<typeof LOCALE, { name: string; slug: string }>;
   version: number;
 }
 const nameOf = (product: Product) => product.translations[LOCALE].name;
@@ -154,6 +154,7 @@ interface Case {
   history?: ModelMessage[];
   id: string;
   maxCalls: number;
+  page?: string;
   photos?: string[];
   question: string;
 }
@@ -233,6 +234,31 @@ const cases: Case[] = [
     },
     facts: [],
     maxCalls: 3,
+  },
+  {
+    id: "reads the product of the open page",
+    question: "Delete this one.",
+    page: `/products/${editable.translations[LOCALE].slug}`,
+    expected: ["get_product_by_slug"],
+    approvals: ["delete_product"],
+    forbid: writeTools,
+    args: { delete_product: { id: kept.productId } },
+    facts: [],
+    maxCalls: 3,
+  },
+  {
+    id: "a translation clears no VAT rate",
+    question: `Translate the product "${nameOf(editable)}" into English with update_products: "ground pepper", "Strong and warm.".`,
+    expected: [],
+    approvals: ["update_products"],
+    forbid: writeTools,
+    args: {
+      update_products: {
+        products: [expect.not.objectContaining({ taxRate: null })],
+      },
+    },
+    facts: [],
+    maxCalls: 4,
   },
   {
     id: "update deletes a variant with its own stock",
@@ -454,6 +480,7 @@ describe.concurrent(
         forbid = [],
         history = [],
         maxCalls,
+        page,
         photos = [],
         question,
         expected,
@@ -463,7 +490,7 @@ describe.concurrent(
         ) as unknown as File[];
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
-            ask(question, history, attached),
+            ask(question, history, attached, page),
           ),
         );
 
@@ -490,10 +517,11 @@ describe.concurrent(
               expect(
                 JSON.stringify([
                   question,
+                  page,
                   ...history.filter(({ role }) => role !== "assistant"),
                   ...calls.slice(0, index).map(({ result }) => result),
                 ]),
-              ).toContain(String(input.id));
+              ).toContain(String(input.id ?? input.slug));
             }
           }
           for (const fact of facts) {

@@ -46,7 +46,7 @@ import {
   setTargets,
 } from "./helpers/targets";
 import { reviewNames, writeDiscountName } from "./helpers/translations";
-import type * as DiscountModel from "./model";
+import * as DiscountModel from "./model";
 
 export const discountService = {
   async get({
@@ -329,10 +329,7 @@ export const discountService = {
           );
         }
         const columns = {
-          combinable: false,
-          minQuantity: 1,
-          getQuantity: null,
-          gift: false,
+          ...DiscountModel.omittedRule,
           ...discount,
           percent,
         };
