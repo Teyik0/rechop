@@ -1,3 +1,4 @@
+import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,15 +13,18 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@rechop/ui/components/input-group";
+import { Spinner } from "@rechop/ui/components/spinner";
 import { cn } from "@rechop/ui/lib/utils";
 import { ArrowUpIcon, ChevronDownIcon, SquareIcon } from "lucide-react";
 import type { RefObject } from "react";
 
+import type { Draft } from "../lib/chat-draft";
+import { isEmpty } from "../lib/chat-draft";
 import type { ChatMode } from "../lib/chat-mode";
-import type { ChatPhoto } from "../lib/chat-photos";
 import { useChatStored } from "../lib/chat-storage";
 import { m } from "../paraglide/messages";
-import { AttachButton, PhotoStrip } from "./chat-photos";
+import { AttachButton, FileList } from "./chat-attachments";
+import { PhotoStrip } from "./chat-photos";
 
 const MODES: Record<ChatMode, () => string> = {
   ask: m.chat_mode_ask,
@@ -68,32 +72,34 @@ function ModeMenu({
 export function Composer({
   attach,
   draft,
+  editing,
   field,
   from,
   loading,
   mode,
+  onCancelEdit,
   onClose,
   onDraft,
   onMode,
   onSend,
   onStop,
-  photos,
   problem,
   reading,
   remove,
 }: {
   attach: (files: File[]) => void;
-  draft: string;
+  draft: Draft;
+  editing: string;
   field: RefObject<HTMLTextAreaElement | null>;
   from: number;
   loading: boolean;
   mode: ChatMode;
+  onCancelEdit?: () => void;
   onClose: () => void;
   onDraft: (draft: string) => void;
   onMode: (mode: ChatMode) => void;
   onSend: () => void;
   onStop: () => void;
-  photos: ChatPhoto[];
   problem?: string;
   reading: boolean;
   remove: (key: string) => void;
@@ -112,10 +118,27 @@ export function Composer({
           {problem}
         </p>
       ) : null}
+      {onCancelEdit ? (
+        <p className="text-muted-foreground flex items-center justify-between gap-2 px-2 pb-2 text-xs">
+          {editing}
+          <Button
+            onClick={onCancelEdit}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            {m.common_cancel()}
+          </Button>
+        </p>
+      ) : null}
       <InputGroup>
-        {photos.length > 0 ? (
-          <InputGroupAddon align="block-start">
-            <PhotoStrip from={from} onRemove={remove} photos={photos} />
+        {draft.photos.length + draft.files.length > 0 ? (
+          <InputGroupAddon
+            align="block-start"
+            className="flex-col items-stretch"
+          >
+            <PhotoStrip from={from} onRemove={remove} photos={draft.photos} />
+            <FileList files={draft.files} onRemove={remove} />
           </InputGroupAddon>
         ) : null}
         <InputGroupTextarea
@@ -125,7 +148,7 @@ export function Composer({
           onChange={(event) => onDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
-              onClose();
+              (onCancelEdit ?? onClose)();
             }
             if (
               event.key === "Enter" &&
@@ -145,33 +168,41 @@ export function Composer({
           }}
           placeholder={m.chat_placeholder()}
           ref={field}
-          value={draft}
+          value={draft.text}
         />
         <InputGroupAddon align="block-end">
           <AttachButton disabled={reading} onAttach={attach} />
           <ModeMenu mode={mode} onMode={onMode} />
-          {loading ? (
-            <InputGroupButton
-              aria-label={m.chat_stop()}
-              className="ml-auto"
-              onClick={onStop}
-              size="icon-xs"
-              variant="secondary"
-            >
-              <SquareIcon />
-            </InputGroupButton>
-          ) : (
-            <InputGroupButton
-              aria-label={m.chat_send()}
-              className="ml-auto"
-              disabled={reading}
-              size="icon-xs"
-              type="submit"
-              variant="default"
-            >
-              <ArrowUpIcon />
-            </InputGroupButton>
-          )}
+          <span className="ml-auto flex items-center gap-1">
+            {reading ? (
+              <Spinner
+                aria-label={m.chat_files_reading()}
+                className="size-3.5"
+              />
+            ) : null}
+            {loading ? (
+              <InputGroupButton
+                aria-label={m.chat_stop()}
+                onClick={onStop}
+                size="icon-xs"
+                variant="secondary"
+              >
+                <SquareIcon />
+              </InputGroupButton>
+            ) : null}
+            {loading && isEmpty(draft) ? null : (
+              <InputGroupButton
+                aria-label={loading ? m.chat_send_after() : m.chat_send()}
+                disabled={reading}
+                size="icon-xs"
+                title={loading ? m.chat_send_after() : undefined}
+                type="submit"
+                variant="default"
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
+          </span>
         </InputGroupAddon>
       </InputGroup>
       <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">

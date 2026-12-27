@@ -237,6 +237,21 @@ export const formatUsed = (used: number) =>
 const amount = perLocale(
   (tag) => new Intl.NumberFormat(tag, { maximumFractionDigits: 3 }),
 );
+const sizes = perLocale((tag) =>
+  once(
+    (unit: "kilobyte" | "megabyte") =>
+      new Intl.NumberFormat(tag, {
+        maximumFractionDigits: unit === "megabyte" ? 1 : 0,
+        style: "unit",
+        unit,
+      }),
+  ),
+);
+export const formatBytes = (bytes: number) =>
+  bytes < 1_000_000
+    ? sizes()("kilobyte").format(Math.max(1, bytes / 1000))
+    : sizes()("megabyte").format(bytes / 1_000_000);
+
 type Dimension = keyof typeof STOCK_UNITS;
 
 export const unitsOf = (dimension: Dimension) =>

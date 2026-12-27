@@ -6,7 +6,7 @@
   "chat_close": "Fermer l’assistant",
   "chat_new": "Nouvelle conversation",
   "chat_filled": "Rempli par l’assistant",
-  "chat_intro": "Posez vos questions sur les ventes, les produits ou les stocks, ou joignez des photos pour en créer des produits. L’assistant ne lit jamais vos clients ni leurs commandes : ne joignez aucune photo qui en montre, comme une étiquette d’adresse.",
+  "chat_intro": "Posez vos questions sur les ventes, les produits ou les stocks. Joignez des photos pour créer des produits, ou le tarif d’un fournisseur (CSV ou PDF) pour mettre vos prix à jour. L’assistant ne lit jamais vos clients ni leurs commandes : ne joignez rien qui en montre, comme une étiquette d’adresse.",
   "chat_ask_low_stock": "Quels produits sont presque en rupture ?",
   "chat_ask_sales": "Combien avons-nous vendu cette semaine ?",
   "chat_ask_to_ship": "Combien de commandes reste-t-il à expédier ?",
@@ -50,10 +50,6 @@
   "chat_decide_first": "Approuvez ou refusez d’abord les modifications ci-dessus.",
   "chat_photo": "Photo {number}",
   "chat_photo_remove": "Retirer la photo {number}",
-  "chat_photo_refused": "L’assistant refuse une photo de cette conversation. Commencez-en une nouvelle.",
-  "chat_photos": "Photos",
-  "chat_photos_attach": "Joindre des photos",
-  "chat_photos_only": "L’assistant ne lit que des photos.",
   "chat_photos_message_full": "Un message contient {max} photos au plus.",
   "chat_photos_conversation_full": "Une conversation contient {max} photos au plus. Commencez-en une nouvelle pour en ajouter d’autres.",
   "chat_photos_unread": "Lecture impossible : {names}. Utilisez une photo JPEG, PNG ou WebP.",
@@ -100,5 +96,83 @@
   "chat_start_legal": "Remplir mon identité légale",
   "chat_start_legal_prompt": "Remplis mon identité légale : ",
   "chat_start_discount": "Remplir ce formulaire de remise",
-  "chat_start_discount_prompt": "Remplis le formulaire de la remise : "
+  "chat_start_discount_prompt": "Remplis le formulaire de la remise : ",
+  "chat_file_remove": "Retirer {name}",
+  "chat_file_too_heavy": "{name} contient plus de {max} de texte. Divisez-le en fichiers plus petits.",
+  "chat_file_unread": "Lecture impossible : {name}. Le fichier est peut-être abîmé, ou d’un autre type que son nom l’indique.",
+  "chat_files": "Photos et fichiers",
+  "chat_files_attach": "Joindre des photos, un CSV ou un PDF",
+  "chat_files_full": "{name} ne tient pas : une conversation contient {max} de texte de fichiers au plus. Commencez-en une nouvelle.",
+  "chat_files_only": "L’assistant lit les photos, les fichiers CSV et les PDF. Enregistrez d’abord un fichier Excel au format CSV.",
+  "chat_files_reading": "Lecture du fichier…",
+  "chat_files_wait": "Un fichier était encore en lecture : joignez de nouveau les suivants.",
+  "chat_pdf_locked": "{name} est protégé par un mot de passe. Retirez-le, puis joignez de nouveau le fichier.",
+  "chat_pdf_pages_unread": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input pages",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "La page {pages} de {name} contient une image, que l’assistant ne voit pas. Joignez-en une photo si elle compte.",
+        "countPlural=other": "Les pages {pages} de {name} contiennent des images, que l’assistant ne voit pas. Joignez une photo de celles qui comptent."
+      }
+    }
+  ],
+  "chat_pdf_scan_long": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input max",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name} est un scan de {count} page, et l’assistant en lit {max} au plus par message. Divisez le PDF.",
+        "countPlural=other": "{name} est un scan de {count} pages, et l’assistant en lit {max} au plus par message. Divisez le PDF."
+      }
+    }
+  ],
+  "chat_pdf_scan_no_room": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input room",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name} est un scan de {count} page, envoyée comme photo, et il reste de la place pour {room}. Retirez des photos ou commencez une nouvelle conversation.",
+        "countPlural=other": "{name} est un scan de {count} pages, envoyées comme photos, et il reste de la place pour {room}. Retirez des photos ou commencez une nouvelle conversation."
+      }
+    }
+  ],
+  "chat_pdf_too_heavy": "{name} dépasse {max}. Divisez-le en fichiers plus petits.",
+  "chat_attachment_refused": "L’assistant refuse une photo ou un fichier de cette conversation. Commencez-en une nouvelle.",
+  "chat_nearly_full": "Cette conversation est presque pleine. Commencez-en une nouvelle pour votre prochaine demande.",
+  "chat_copy": "Copier la réponse",
+  "chat_again": "Répondre de nouveau",
+  "chat_edit": "Modifier le message",
+  "chat_editing": "Vous modifiez votre dernier message : sa réponse sera remplacée.",
+  "chat_editing_waiting": "Vous modifiez un message pas encore envoyé : il garde sa place.",
+  "chat_editing_after": "La conversation a continué : ce message partira à la suite, sans rien remplacer.",
+  "chat_send_after": "Envoyer après cette réponse",
+  "chat_waiting": "Envoyé après cette réponse",
+  "chat_waiting_held": "Pas encore envoyé",
+  "chat_waiting_photos": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} photo",
+        "countPlural=other": "{count} photos"
+      }
+    }
+  ],
+  "chat_waiting_remove": "Retirer le message"
 }

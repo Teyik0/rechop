@@ -34,7 +34,7 @@ export const photosOf = ({ id, parts, role }: UIMessage): ChatPhoto[] =>
       )
     : [];
 
-const contentOf = (src: string) => {
+export const contentOf = (src: string) => {
   const [head = "", value = ""] = src.split(",");
   return { mimeType: head.slice("data:".length, head.indexOf(";")), value };
 };
@@ -83,12 +83,16 @@ export function withAttached<Draft extends { key: string }>(
   return [...current, ...added];
 }
 
-export async function attachable(file: File): Promise<ChatPhoto> {
-  const small = await shrunk(file, LONGEST_SIDE, MAX_PHOTO_BYTES);
+export async function dataUrl(blob: Blob) {
   const { promise, resolve, reject } = Promise.withResolvers<string>();
   const reader = new FileReader();
   reader.addEventListener("load", () => resolve(String(reader.result)));
   reader.addEventListener("error", () => reject(reader.error));
-  reader.readAsDataURL(small);
-  return { key: crypto.randomUUID(), src: await promise };
+  reader.readAsDataURL(blob);
+  return await promise;
 }
+
+export const attachable = async (file: File, side = LONGEST_SIDE) => ({
+  key: crypto.randomUUID(),
+  src: await dataUrl(await shrunk(file, side, MAX_PHOTO_BYTES)),
+});

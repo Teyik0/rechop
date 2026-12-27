@@ -6,7 +6,7 @@
   "chat_close": "Close assistant",
   "chat_new": "New conversation",
   "chat_filled": "Filled by the assistant",
-  "chat_intro": "Ask about sales, products or stock, or attach photos to create products from them. The assistant never reads your customers or their orders: attach no photo that shows one, such as an address label.",
+  "chat_intro": "Ask about sales, products or stock. Attach photos to create products, or the price list of a supplier (CSV or PDF) to update your prices. The assistant never reads your customers or their orders: attach nothing that shows one, such as an address label.",
   "chat_ask_low_stock": "Which products are low on stock?",
   "chat_ask_sales": "How much did we sell this week?",
   "chat_ask_to_ship": "How many orders are left to ship?",
@@ -50,10 +50,6 @@
   "chat_decide_first": "Approve or reject the changes above first.",
   "chat_photo": "Photo {number}",
   "chat_photo_remove": "Remove photo {number}",
-  "chat_photo_refused": "The assistant refuses a photo of this conversation. Start a new one.",
-  "chat_photos": "Photos",
-  "chat_photos_attach": "Attach photos",
-  "chat_photos_only": "The assistant reads photos only.",
   "chat_photos_message_full": "A message takes up to {max} photos.",
   "chat_photos_conversation_full": "A conversation holds up to {max} photos. Start a new one to add others.",
   "chat_photos_unread": "{names} could not be read. Use a JPEG, PNG or WebP photo.",
@@ -100,5 +96,83 @@
   "chat_start_legal": "Fill in my legal identity",
   "chat_start_legal_prompt": "Fill in my legal identity: ",
   "chat_start_discount": "Fill this discount form",
-  "chat_start_discount_prompt": "Fill the discount form: "
+  "chat_start_discount_prompt": "Fill the discount form: ",
+  "chat_file_remove": "Remove {name}",
+  "chat_file_too_heavy": "{name} holds more than {max} of text. Split it into smaller files.",
+  "chat_file_unread": "{name} could not be read. The file may be damaged, or not be what its name says.",
+  "chat_files": "Photos and files",
+  "chat_files_attach": "Attach photos, a CSV or a PDF",
+  "chat_files_full": "{name} does not fit: a conversation holds up to {max} of text from files. Start a new one.",
+  "chat_files_only": "The assistant reads photos, CSV files and PDFs. Save an Excel file as CSV first.",
+  "chat_files_reading": "Reading the file…",
+  "chat_files_wait": "A file was still being read: attach the next ones again.",
+  "chat_pdf_locked": "{name} is protected by a password. Remove it, then attach the file again.",
+  "chat_pdf_pages_unread": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input pages",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Page {pages} of {name} has an image, which the assistant does not see. Attach a photo of it if it matters.",
+        "countPlural=other": "Pages {pages} of {name} have images, which the assistant does not see. Attach a photo of those that matter."
+      }
+    }
+  ],
+  "chat_pdf_scan_long": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input max",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name} is a scan of {count} page, and the assistant reads up to {max} per message. Split the PDF.",
+        "countPlural=other": "{name} is a scan of {count} pages, and the assistant reads up to {max} per message. Split the PDF."
+      }
+    }
+  ],
+  "chat_pdf_scan_no_room": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input room",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{name} is a scan of {count} page, sent as a photo, and there is room for {room} more. Remove photos or start a new conversation.",
+        "countPlural=other": "{name} is a scan of {count} pages, sent as photos, and there is room for {room} more. Remove photos or start a new conversation."
+      }
+    }
+  ],
+  "chat_pdf_too_heavy": "{name} is over {max}. Split it into smaller files.",
+  "chat_attachment_refused": "The assistant refuses a photo or a file of this conversation. Start a new one.",
+  "chat_nearly_full": "This conversation is almost full. Start a new one for your next request.",
+  "chat_copy": "Copy the answer",
+  "chat_again": "Answer again",
+  "chat_edit": "Edit the message",
+  "chat_editing": "Editing your last message: its answer will be replaced.",
+  "chat_editing_waiting": "You are editing a message not sent yet: it keeps its place.",
+  "chat_editing_after": "The conversation has gone on: this message will be sent after it, and replaces nothing.",
+  "chat_send_after": "Send after this answer",
+  "chat_waiting": "Sent after this answer",
+  "chat_waiting_held": "Not sent yet",
+  "chat_waiting_photos": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} photo",
+        "countPlural=other": "{count} photos"
+      }
+    }
+  ],
+  "chat_waiting_remove": "Remove the message"
 }

@@ -12,7 +12,10 @@ import { treaty } from "@elysia/eden";
 import { env } from "@rechop/server/lib/env";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { aiRouter, chatAgent } from "@rechop/server/modules/mcp";
-import { MAX_PHOTO_BYTES } from "@rechop/server/modules/mcp/constants";
+import {
+  MAX_CHAT_BYTES,
+  MAX_PHOTO_BYTES,
+} from "@rechop/server/modules/mcp/constants";
 import { FRENCH_LABELS } from "@rechop/server/modules/mcp/screens";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -524,14 +527,17 @@ describe("chat photos", () => {
     expect(await testDb.db.$count(rateLimitTable)).toBe(0);
   });
 
-  test.serial("leaves the photos out of the 500 KB of text", async () => {
+  test.serial("leaves the photos out of the limit of text", async () => {
     const { cookie } = await createMember(testDb);
     const heavy = image(Buffer.alloc(MAX_PHOTO_BYTES).toString("base64"));
     const messages = [asks(heavy, heavy, heavy, heavy)];
 
     expect(await say(cookie, { messages })).toMatchObject({ status: 200 });
     expect(
-      await say(cookie, { messages, state: { text: "a".repeat(500_000) } }),
+      await say(cookie, {
+        messages,
+        state: { text: "a".repeat(MAX_CHAT_BYTES) },
+      }),
     ).toMatchObject({
       status: 413,
       error: { value: { code: "CHAT_TOO_LONG" } },
