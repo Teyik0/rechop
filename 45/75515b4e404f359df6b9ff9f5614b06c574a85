@@ -1,0 +1,53 @@
+packages/sdk/src/rechop.ts
+  s_50ebb1e8602d7c::t_997bd12c2795cb 33-34
+packages/sdk/src/client.ts
+  s_50ebb1e8602d7c::t_997bd12c2795cb 67,190-192,256,258
+packages/sdk/README.md
+  s_50ebb1e8602d7c::t_bfeae2d886becf 109
+  s_50ebb1e8602d7c::t_86c04052cd2a0f 107
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_86c04052cd2a0f 193,198,204-205,209
+  s_50ebb1e8602d7c::t_997bd12c2795cb 170-173,175,180-181,203,206-208,210-211,237,240,251
+  s_50ebb1e8602d7c::t_ffcfe955b18531 176-179
+packages/sdk/src/checkout.ts
+  s_50ebb1e8602d7c::t_86c04052cd2a0f 71,429
+  s_50ebb1e8602d7c::t_5a5ba4854a29be 2,379,386-387,391,397,420-427,459,475,481
+  s_50ebb1e8602d7c::t_7a52f22c203e25 69-70,72-73
+AGENTS.md
+  s_50ebb1e8602d7c::t_f8364effb2081d 37
+apps/server/src/modules/stores/helpers/site-proof.ts
+  s_50ebb1e8602d7c::t_997bd12c2795cb 31,44-50
+  s_50ebb1e8602d7c::t_86c04052cd2a0f 58,62-69
+apps/server/tests/sdk/checkout.test.ts
+  s_50ebb1e8602d7c::t_7f59a52987b726 805-813
+  s_50ebb1e8602d7c::t_8ce0c50ac801dd 39,42-48,52-55,766-804,814-815
+  s_50ebb1e8602d7c::t_72d0b0a07f0d89 816-817
+apps/server/src/modules/stores/helpers/site-writes.ts
+  s_50ebb1e8602d7c::t_997bd12c2795cb 100,111-113
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_8ce0c50ac801dd 504,506-508,512-525,527-542
+  s_50ebb1e8602d7c::t_86c04052cd2a0f 503,505,509-511,526
+  s_50ebb1e8602d7c::t_6cd012c7f1403a 502
+apps/server/tests/sites.test.ts
+  s_50ebb1e8602d7c::t_bfeae2d886becf 415,438,440-441,443-445,448,451-453,457-458,460-465,467-497
+  s_50ebb1e8602d7c::t_7f59a52987b726 53,61-62
+  s_50ebb1e8602d7c::t_fb2d624d65fab0 439,442,446-447,449-450,454,459,466
+  s_50ebb1e8602d7c::t_8ce0c50ac801dd 31,55-60,413-414,416-437,455-456
+  s_50ebb1e8602d7c::t_c267186311eede 498
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4575515b4e404f359df6b9ff9f5614b06c574a85",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
