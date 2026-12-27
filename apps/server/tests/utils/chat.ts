@@ -54,18 +54,25 @@ const asSent = (tool: Agent["tools"][number]) => {
   };
 };
 
-const askedWith = async (question: string, photos: File[]) =>
+const isPhoto = ({ type }: File) => type.startsWith("image/");
+
+const askedWith = async (question: string, attached: File[]) =>
   ({
     role: "user",
     content: [
       { type: "text" as const, text: question },
       ...(await Promise.all(
-        photos.map(async (photo) => ({
-          type: "image" as const,
+        attached.map(async (file) => ({
+          ...(isPhoto(file)
+            ? { type: "image" as const }
+            : {
+                type: "document" as const,
+                metadata: { name: file.name, size: file.size },
+              }),
           source: {
             type: "data" as const,
-            value: Buffer.from(await photo.arrayBuffer()).toString("base64"),
-            mimeType: photo.type,
+            value: Buffer.from(await file.arrayBuffer()).toString("base64"),
+            mimeType: file.type,
           },
         })),
       )),
@@ -81,7 +88,7 @@ export const asker = (
   return async (
     question: string,
     history: ModelMessage[] = [],
-    photos: File[] = [],
+    attached: File[] = [],
     page?: string,
   ) => {
     const calls: Call[] = [];
@@ -90,7 +97,7 @@ export const asker = (
       apiKey,
       organizationId,
       page,
-      photos,
+      photos: attached.filter(isPhoto),
       threadId: crypto.randomUUID(),
       user,
     });
@@ -117,7 +124,7 @@ export const asker = (
       ...agent,
       tools: [...agent.tools, ...clientTools.map(asSent)],
       stream: false,
-      messages: [...history, await askedWith(question, photos)],
+      messages: [...history, await askedWith(question, attached)],
       middleware,
     });
     return { approvals, calls, text };

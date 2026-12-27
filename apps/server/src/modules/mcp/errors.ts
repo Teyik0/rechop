@@ -2,7 +2,9 @@ import { HTTPError } from "elysia";
 
 import type * as SubscriptionModel from "../subscriptions/model";
 import {
+  MAX_CHAT_FILES_BYTES,
   MAX_CHAT_PHOTOS,
+  MAX_FILE_BYTES,
   MAX_MESSAGE_PHOTOS,
   MAX_PHOTO_BYTES,
 } from "./constants";
@@ -21,6 +23,13 @@ export class ChatPhotosRefused extends HTTPError.id(
   "Unprocessable Content",
 ) {
   override readonly detail = `A message takes up to ${MAX_MESSAGE_PHOTOS} photos and a conversation ${MAX_CHAT_PHOTOS}, each a JPEG, PNG or WebP file of ${MAX_PHOTO_BYTES / 1_000_000} MB at most.`;
+}
+
+export class ChatFilesRefused extends HTTPError.id(
+  "CHAT_FILES_REFUSED",
+  "Unprocessable Content",
+) {
+  override readonly detail = `A file holds up to ${MAX_FILE_BYTES / 1000} KB of text and a conversation ${MAX_CHAT_FILES_BYTES / 1000} KB of files, each a CSV or the text of a PDF.`;
 }
 
 export class ChatHoldsBuyers extends HTTPError.id(

@@ -10,23 +10,16 @@ import {
   PHOTO_TYPES,
 } from "./constants";
 import { ChatPhotosRefused } from "./errors";
+import { base64Length, partsOf } from "./parts";
+import type { Part } from "./parts";
 import type { RouteTool } from "./tools";
 import { keepingOmissions, validatedByRoute, wholePattern } from "./tools";
 
 type Message = ModelMessage | UIMessage;
 
-const BASE64_CHARS = Math.ceil(MAX_PHOTO_BYTES / 3) * 4;
+const BASE64_CHARS = base64Length(MAX_PHOTO_BYTES);
 
 export const MAX_PHOTOS_CHARS = MAX_CHAT_PHOTOS * BASE64_CHARS;
-
-type Part = Exclude<ModelMessage["content"], string | null>[number];
-
-const partsOf = (message: Message): Part[] =>
-  message.role === "user" &&
-  "content" in message &&
-  Array.isArray(message.content)
-    ? message.content
-    : [];
 
 const isImage = (part: Part) => part.type === "image";
 
@@ -55,8 +48,8 @@ export function photosOf(messages: Message[]) {
     : files;
 }
 
-export const base64Size = (files: File[]) =>
-  files.reduce((sum, { size }) => sum + Math.ceil(size / 3) * 4, 0);
+export const base64Size = (sizes: number[]) =>
+  sizes.reduce((sum, size) => sum + base64Length(size), 0);
 
 const labelled = (messages: ModelMessage[]) => {
   let number = 0;

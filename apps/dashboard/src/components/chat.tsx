@@ -39,20 +39,32 @@ import {
 import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
+import {
+  answerEndingAt,
+  EMPTY_DRAFT,
+  isCrowded,
+  isEmpty,
+  redoable,
+} from "../lib/chat-draft";
 import { useDecisions } from "../lib/chat-mode";
+import { useOutbox } from "../lib/chat-outbox";
 import type { ChatPhoto, PhotoOf } from "../lib/chat-photos";
-import { imagePart, photoFinder, photosOf } from "../lib/chat-photos";
+import { photoFinder, photosOf } from "../lib/chat-photos";
+import { withoutStaleReads } from "../lib/chat-stale";
 import { chatStorage, keepChatStored } from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
 import { withoutLocale } from "../lib/links";
+import { useDraft } from "../lib/use-draft";
 import { m } from "../paraglide/messages";
 import { getLocale } from "../paraglide/runtime";
 import { ToolApprovals } from "./chat-approvals";
+import { droppedOn } from "./chat-attachments";
 import { ChatChart, markdownComponents } from "./chat-chart";
 import { Composer } from "./chat-composer";
-import { droppedOn, PhotoStrip, usePhotos } from "./chat-photos";
+import { AnswerActions, UserMessage } from "./chat-messages";
 import type { StepState } from "./chat-steps";
 import { ChatStep } from "./chat-steps";
+import { WaitingMessages } from "./chat-waiting";
 
 const ChatContext = createContext<{
   open: boolean;
@@ -86,7 +98,7 @@ export const useAsk = () => use(ChatContext).ask;
 const RESTARTS = new Map([
   [413, m.chat_too_long],
   [409, m.chat_holds_buyers],
-  [422, m.chat_photo_refused],
+  [422, m.chat_attachment_refused],
 ]);
 const limitReached = t.Object({
   plan: SubscriptionModel.plan,
@@ -150,9 +162,14 @@ const fetchChat = async (...request: Parameters<typeof fetch>) => {
     : response;
 };
 
-const connection = fetchServerSentEvents("/api/chat", {
+const events = fetchServerSentEvents("/api/chat", {
   fetchClient: Object.assign(fetchChat, fetch),
 });
+const connection: typeof events = {
+  ...events,
+  connect: (messages, ...run) =>
+    events.connect(withoutStaleReads(messages), ...run),
+};
 const NO_CLEARS: Record<string, string[]> = {};
 
 const DOCKED_FROM = 1280;
@@ -428,6 +445,22 @@ const stateOf = (
   return output === undefined ? "running" : "done";
 };
 
+const isAnswering = (last?: UIMessage) =>
+  last?.role !== "user" && last?.parts.at(-1)?.type === "text";
+
+const hintsOf = ({
+  crowded,
+  problem,
+  undecided,
+}: {
+  crowded: boolean;
+  problem?: string;
+  undecided: boolean;
+}) =>
+  [problem, undecided && m.chat_decide_first(), crowded && m.chat_nearly_full()]
+    .filter(Boolean)
+    .join(" ") || undefined;
+
 export function ChatPanel({ userId }: { userId: string }) {
   const {
     open,
@@ -446,6 +479,7 @@ export function ChatPanel({ userId }: { userId: string }) {
   const {
     messages,
     sendMessage,
+    setMessages,
     isLoading,
     error,
     clear,
@@ -472,70 +506,81 @@ export function ChatPanel({ userId }: { userId: string }) {
     userId,
   });
   const restarts = [...RESTARTS.values()].some(
-    (restart) => restart() === error?.message,
+    (restarting) => restarting() === error?.message,
   );
+  const pending = interrupts[0]?.id;
+  const outbox = useOutbox({
+    busy: isLoading || isHydrating || resuming || Boolean(pending),
+    failed: Boolean(error),
+    messages,
+    sendMessage,
+    setMessages,
+  });
+  const {
+    attach,
+    cancel,
+    draft,
+    edit,
+    edited,
+    from,
+    load,
+    problem,
+    reading,
+    remove,
+    reset,
+    write,
+  } = useDraft(messages, outbox.waiting);
+  const sent = useMemo(() => messages.map(photosOf), [messages]);
+  const crowded = useMemo(
+    () => !isLoading && isCrowded(messages),
+    [isLoading, messages],
+  );
+  useEffect(() => {
+    attached.current = sent.flat();
+  }, [attached, sent]);
+  useEffect(() => keepChatStored(userId), [userId]);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (open && asked) {
+      ask(null);
+      outbox.send({ ...EMPTY_DRAFT, text: asked });
+    }
+  });
+  const last = messages.at(-1);
+
+  if (!open) {
+    return null;
+  }
+
+  const quiet =
+    outbox.idle && outbox.waiting.length === 0 && !edited && !reading;
+  const redo = quiet ? redoable(messages) : undefined;
+  const restart = () => {
+    outbox.pause();
+    cancel();
+    clear();
+  };
   const retry = () => {
     if (restarts) {
-      clear();
+      restart();
     } else if (interruptErrors.some(({ retryable }) => retryable)) {
       retryInterrupts();
     } else {
       reload();
     }
   };
-  const [draft, setDraft] = useState("");
-  const sent = useMemo(() => messages.map(photosOf), [messages]);
-  const sentPhotos = sent.flat().length;
-  const { attach, photos, problem, reading, ...drafted } =
-    usePhotos(sentPhotos);
-  useEffect(() => {
-    attached.current = sent.flat();
-  }, [attached, sent]);
-  useEffect(() => keepChatStored(userId), [userId]);
-  const composer = useRef<HTMLTextAreaElement>(null);
-  const pending = interrupts[0]?.id;
-  const [heldBy, setHeldBy] = useState<string>();
-  useEffect(() => {
-    if (open && asked && !isLoading && !isHydrating && !pending) {
-      ask(null);
-      sendMessage(asked);
+  const submit = () => {
+    if (reading || isEmpty(draft)) {
+      return;
     }
-  }, [open, asked, isLoading, isHydrating, pending, ask, sendMessage]);
-  const last = messages.at(-1);
-  const thinking =
-    isLoading && (last?.role === "user" || last?.parts.at(-1)?.type !== "text");
-
-  if (!open) {
-    return null;
-  }
-
-  const busy = isLoading || isHydrating;
-  const held =
-    shown.length > 0 && !resuming && (asked || heldBy === pending)
-      ? m.chat_decide_first()
-      : undefined;
-  const send = (written: string) => {
-    const content = written.trim();
-    if (busy || reading || !(content || photos.length > 0)) {
-      return false;
-    }
-    if (pending) {
-      setHeldBy(pending);
-      return false;
-    }
-    sendMessage(
-      photos.length > 0
-        ? {
-            content: [
-              ...(content ? [{ type: "text" as const, content }] : []),
-              ...photos.map(imagePart),
-            ],
-          }
-        : content,
-    );
-    drafted.clear();
-    return true;
+    outbox.send(draft, edited?.id);
+    reset();
   };
+  const hints = hintsOf({
+    crowded: crowded && !error,
+    problem,
+    undecided: shown.length > 0 && !resuming && outbox.waiting.length > 0,
+  });
 
   const panel = (
     <section
@@ -549,7 +594,7 @@ export function ChatPanel({ userId }: { userId: string }) {
           aria-label={m.chat_new()}
           className="ml-auto"
           disabled={messages.length === 0 || isLoading}
-          onClick={clear}
+          onClick={restart}
           size="icon-sm"
           variant="ghost"
         >
@@ -572,9 +617,9 @@ export function ChatPanel({ userId }: { userId: string }) {
         <div className="flex flex-col gap-4 p-4 text-sm">
           {messages.length === 0 && !isHydrating && (
             <ChatStarters
-              onAsk={send}
+              onAsk={(text) => outbox.send({ ...EMPTY_DRAFT, text })}
               onStart={(prompt) => {
-                setDraft(prompt);
+                write(prompt);
                 composer.current?.focus();
               }}
               starters={starters}
@@ -582,18 +627,20 @@ export function ChatPanel({ userId }: { userId: string }) {
           )}
           {messages.map((message, position) =>
             message.role === "user" ? (
-              <div
-                className="bg-muted flex max-w-[85%] flex-col gap-2 self-end rounded-2xl rounded-br-sm px-3 py-2 whitespace-pre-wrap"
+              <UserMessage
+                from={sent.slice(0, position).flat().length}
                 key={message.id}
-              >
-                <PhotoStrip
-                  from={sent.slice(0, position).flat().length}
-                  photos={sent[position] ?? []}
-                />
-                {message.parts.map((part) =>
-                  part.type === "text" ? part.content : null,
-                )}
-              </div>
+                message={message}
+                onEdit={
+                  redo === message.id
+                    ? () => {
+                        edit(message);
+                        composer.current?.focus();
+                      }
+                    : undefined
+                }
+                photos={sent[position] ?? []}
+              />
             ) : (
               <div
                 className="flex flex-col gap-2 leading-relaxed"
@@ -651,10 +698,18 @@ export function ChatPanel({ userId }: { userId: string }) {
                   photos={sent.flat().map(({ src }) => src)}
                   resuming={resuming}
                 />
+                {message === last && !outbox.idle ? null : (
+                  <AnswerActions
+                    onRetry={
+                      redo && message === last && !error ? reload : undefined
+                    }
+                    text={answerEndingAt(messages, position)}
+                  />
+                )}
               </div>
             ),
           )}
-          {thinking ? (
+          {isLoading && !isAnswering(last) ? (
             <p
               className="text-muted-foreground flex items-center gap-2 text-xs"
               role="status"
@@ -702,26 +757,37 @@ export function ChatPanel({ userId }: { userId: string }) {
         </div>
       </div>
 
+      <WaitingMessages
+        editable={isEmpty(draft) && !edited && !reading}
+        held={outbox.held}
+        onEdit={(message) => {
+          outbox.remove(message.key);
+          load(message);
+          composer.current?.focus();
+        }}
+        onRelease={outbox.release}
+        onRemove={outbox.remove}
+        waiting={outbox.waiting}
+      />
       <Composer
         attach={attach}
         draft={draft}
         field={composer}
-        from={sentPhotos}
+        from={from}
         loading={isLoading}
         mode={mode}
+        onCancelEdit={edited ? cancel : undefined}
         onClose={() => setOpen(false)}
-        onDraft={setDraft}
+        onDraft={write}
         onMode={setMode}
-        onSend={() => {
-          if (send(draft)) {
-            setDraft("");
-          }
+        onSend={submit}
+        onStop={() => {
+          outbox.pause();
+          stop();
         }}
-        onStop={stop}
-        photos={photos}
-        problem={held ?? problem}
+        problem={hints}
         reading={reading}
-        remove={drafted.remove}
+        remove={remove}
       />
     </section>
   );

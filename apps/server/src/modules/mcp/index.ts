@@ -44,11 +44,13 @@ import {
   RESUMES_PER_MESSAGE,
 } from "./constants";
 import {
+  ChatFilesRefused,
   ChatHoldsBuyers,
   ChatLimitReached,
   ChatPhotosRefused,
   ChatTooLong,
 } from "./errors";
+import { attachedFiles, filesOf, MAX_FILES_CHARS } from "./files";
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,
@@ -141,7 +143,7 @@ export const chatAgent = (api: AnyElysia) => {
     ],
     agentLoopStrategy: maxIterations(MAX_CHAT_TURNS),
     threadId,
-    middleware: [photoLabels, viewedPhotos()],
+    middleware: [photoLabels, attachedFiles, viewedPhotos()],
     tools: [
       ...tools.map((tool) =>
         toolDefinition({
@@ -451,7 +453,7 @@ export const aiRouter = (api: AnyElysia) => {
       },
       async ({ body, organizationId, user, problem }) => {
         const bytes = Buffer.byteLength(JSON.stringify(body));
-        if (bytes > MAX_CHAT_BYTES + MAX_PHOTOS_CHARS) {
+        if (bytes > MAX_CHAT_BYTES + MAX_PHOTOS_CHARS + MAX_FILES_CHARS) {
           return new ChatTooLong();
         }
         let run: ChatRun;
@@ -467,7 +469,15 @@ export const aiRouter = (api: AnyElysia) => {
         if (photos instanceof ChatPhotosRefused) {
           return photos;
         }
-        if (bytes - base64Size(photos) > MAX_CHAT_BYTES) {
+        const files = filesOf(run.messages);
+        if (files instanceof ChatFilesRefused) {
+          return files;
+        }
+        const attached = base64Size([
+          ...photos.map(({ size }) => size),
+          ...files.map(({ bytes: size }) => size),
+        ]);
+        if (bytes - attached > MAX_CHAT_BYTES) {
           return new ChatTooLong();
         }
         if (holdsBuyers(run.messages)) {

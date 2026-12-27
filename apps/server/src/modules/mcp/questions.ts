@@ -14,7 +14,9 @@ export const questionsOf = (messages: (ModelMessage | UIMessage)[]) => {
                     part.content ?? (part as unknown as { text: string }).text
                   );
                 }
-                return part.type === "image" ? part.source.value : part.type;
+                return part.type === "image" || part.type === "document"
+                  ? part.source.value
+                  : part.type;
               }),
             ),
       );
