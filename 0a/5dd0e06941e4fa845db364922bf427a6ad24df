@@ -1,0 +1,42 @@
+apps/server/tests/sites.test.ts
+  s_50ebb1e8602d7c::t_19cb2489d77245 407-408
+  s_50ebb1e8602d7c::t_21aeb203aa07ae 393,397,405-406
+  s_50ebb1e8602d7c::t_21ec7cda936986 25,325-329,394-396,398-404
+apps/server/src/modules/stores/constants.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 37
+packages/sdk/src/checkout.ts
+  s_50ebb1e8602d7c::t_21aeb203aa07ae 411
+  s_50ebb1e8602d7c::t_21ec7cda936986 2,405,409-410,412-413
+apps/server/src/modules/stores/helpers/site-proof.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 9,13-15,49-50
+  s_50ebb1e8602d7c::t_21aeb203aa07ae 55-59
+AGENTS.md
+  s_50ebb1e8602d7c::t_21aeb203aa07ae 37
+apps/server/tests/sdk/checkout.test.ts
+  s_50ebb1e8602d7c::t_07d3799cea97c9 711-741,743-751
+  s_50ebb1e8602d7c::t_c26c3af9d3c693 94,100-104,108,117-126,707-710,742
+  s_50ebb1e8602d7c::t_facf1a192d153a 752-753
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 158-160,162,338-339
+  s_50ebb1e8602d7c::t_21aeb203aa07ae 337
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_21aeb203aa07ae 466,488-500
+  s_50ebb1e8602d7c::t_ff8bf7f021534d 465
+  s_50ebb1e8602d7c::t_c26c3af9d3c693 467-487,501
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a5dd0e06941e4fa845db364922bf427a6ad24df",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": null
+    }
+  }
+}
