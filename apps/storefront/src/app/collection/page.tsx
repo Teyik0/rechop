@@ -10,7 +10,7 @@ import { t } from "elysia";
 import { useEffect, useRef } from "react";
 
 import { ProductCard } from "../../components/product-card";
-import { api } from "../../lib/api";
+import { api, pageError, rechopOf } from "../../lib/api";
 import { chip, ghost } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 
@@ -37,8 +37,8 @@ export const route = defineRoute("/collection/")
       }
       throw unknown;
     }
-    const shop = api.stores({ storeId: store.id });
-    const listed = shop.categories.get({ query: { locale, take: 100 } });
+    const shop = rechopOf(store.id);
+    const listed = shop.categories.list({ locale, take: 100 });
     const [categories, first] = await Promise.all([
       listed,
       (async () => {
@@ -47,13 +47,13 @@ export const route = defineRoute("/collection/")
           familyIds((await listed).data ?? [], query.categories);
         return families?.length === 0
           ? null
-          : await shop.products.get.live({
+          : await api.stores({ storeId: store.id }).products.get.live({
               query: listQuery(query, locale, families, 0),
             });
       })(),
     ]);
     if (categories.error) {
-      throw categories.error;
+      throw pageError(categories.error);
     }
     if (first?.error) {
       throw first.error;
@@ -70,11 +70,14 @@ export const route = defineRoute("/collection/")
         suggestions: [],
       };
     }
-    const { data: suggestions, error } = await shop.products.get({
-      query: { locale, collection: "featured", kind: "SINGLE", take: 3 },
+    const { data: suggestions, error } = await shop.products.list({
+      locale,
+      collection: "featured",
+      kind: "SINGLE",
+      take: 3,
     });
     if (error) {
-      throw error;
+      throw pageError(error);
     }
     return {
       categories: categories.data,

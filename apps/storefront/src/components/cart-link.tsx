@@ -1,17 +1,12 @@
+import type { CartItem, Rechop } from "@rechop/sdk";
+import { sameItem } from "@rechop/sdk";
+import { useCart } from "@rechop/sdk/react";
 import { getLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
-import { api } from "../lib/api";
-import {
-  CART_CHANGE,
-  countOf,
-  guestItems,
-  saveGuestCode,
-  saveGuestItems,
-  saveGuestOrder,
-  withGuestCart,
-} from "../lib/cart";
+import { api, rechopOf } from "../lib/api";
+import { CART_CHANGE, countOf, withGuestCart } from "../lib/cart";
 import { m } from "../paraglide/messages";
 
 const signedOut = async () => {
@@ -23,6 +18,19 @@ const signedOut = async () => {
   }
 };
 
+const forgetMerged = (rechop: Rechop, merged: readonly CartItem[]) => {
+  const left = rechop.cart.get().items.flatMap((line) => {
+    const sent = merged.find((item) => sameItem(item, line));
+    const quantity = line.quantity - (sent?.quantity ?? 0);
+    return quantity > 0 ? [{ ...line, quantity }] : [];
+  });
+  rechop.cart.clear();
+  rechop.cart.setReplaces(undefined);
+  for (const line of left) {
+    rechop.cart.add(line);
+  }
+};
+
 export function CartLink({
   className,
   storeId,
@@ -30,55 +38,68 @@ export function CartLink({
   className: string;
   storeId: string;
 }) {
-  const [count, setCount] = useState(0);
+  const rechop = rechopOf(storeId);
+  const guest = useCart(rechop);
+  const [account, setAccount] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     const sync = async () => {
       if (await signedOut()) {
-        setCount(countOf((await guestItems()) ?? []));
+        setAccount(undefined);
         return;
       }
       const query = { locale: getLocale() };
       const { cart } = api.stores({ storeId });
       const { data, error } = await cart.get({ query });
       if (error) {
-        setCount(
-          error.status === 401 ? countOf((await guestItems()) ?? []) : 0,
-        );
+        setAccount(error.status === 401 ? undefined : 0);
         return;
       }
-      const waiting = Boolean((await guestItems())?.length);
-      const lines = await withGuestCart(async () => {
-        const guest = await guestItems();
-        if (!guest) {
+      const waiting = rechop.cart.count() > 0;
+      const lines = await withGuestCart(storeId, async () => {
+        const { items } = rechop.cart.get();
+        if (!(items.length || waiting)) {
           return data.lines;
         }
-        if (!(guest.length || waiting)) {
-          return data.lines;
-        }
-        if (!guest.length) {
+        if (!items.length) {
           const { data: fresh } = await cart.get({ query });
           return fresh?.lines ?? data.lines;
         }
         const { data: merged, error: refused } = await cart.merge.post(
-          { items: guest },
+          { items },
           { query },
         );
         if (refused) {
           return data.lines;
         }
-        saveGuestCode(null);
-        saveGuestOrder(null);
-        saveGuestItems([]);
+        forgetMerged(rechop, items);
         return merged.cart.lines;
       });
-      setCount(countOf(lines));
+      setAccount(countOf(lines));
+      if (lines !== data.lines) {
+        window.dispatchEvent(new Event(CART_CHANGE));
+      }
     };
+    let queued = false;
+    const stop = rechop.cart.subscribe(() => {
+      if (queued || !rechop.cart.count()) {
+        return;
+      }
+      queued = true;
+      setTimeout(() => {
+        queued = false;
+        sync();
+      });
+    });
     sync();
     window.addEventListener(CART_CHANGE, sync);
-    return () => window.removeEventListener(CART_CHANGE, sync);
-  }, [storeId]);
+    return () => {
+      stop();
+      window.removeEventListener(CART_CHANGE, sync);
+    };
+  }, [rechop, storeId]);
 
+  const count = account ?? countOf(guest.items);
   return (
     <Link className={className} to="/cart">
       {m.common_nav_cart()}

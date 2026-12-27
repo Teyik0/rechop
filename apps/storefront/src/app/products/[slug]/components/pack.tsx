@@ -13,7 +13,7 @@ import { useState } from "react";
 import { AddToCart } from "../../../../components/add-to-cart";
 import { ProductCard } from "../../../../components/product-card";
 import { Quantity } from "../../../../components/quantity";
-import { api } from "../../../../lib/api";
+import { rechopOf } from "../../../../lib/api";
 import { formatPrice } from "../../../../lib/format";
 import type { ShippingOffer } from "../../../../lib/shipping";
 import { chip, ghost, shot, solid } from "../../../../lib/styles";
@@ -581,36 +581,29 @@ function ChoiceSlot({
       return;
     }
     setLoading((previous) => new Set(previous).add(option.id));
-    try {
-      const { data, error } = await api
-        .stores({ storeId })
-        .products({ id: packId })
-        .picks({ optionId: option.id })
-        .get({
-          query: { locale, cursor: pages[option.id]?.next ?? undefined },
-        });
-      setFailed(error !== null);
-      if (data) {
-        const picks = data.picks.filter(
-          (pick): pick is Pickable => typeof pick.productName === "string",
-        );
-        setPages((previous) => ({
-          ...previous,
-          [option.id]: {
-            next: data.next,
-            picks: [...(previous[option.id]?.picks ?? []), ...picks],
-          },
-        }));
-      }
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading((previous) => {
-        const next = new Set(previous);
-        next.delete(option.id);
-        return next;
-      });
+    const { data, error } = await rechopOf(storeId).products.picks(
+      packId,
+      option.id,
+      { locale, cursor: pages[option.id]?.next ?? undefined },
+    );
+    setFailed(error !== null);
+    if (data) {
+      const picks = data.picks.filter(
+        (pick): pick is Pickable => typeof pick.productName === "string",
+      );
+      setPages((previous) => ({
+        ...previous,
+        [option.id]: {
+          next: data.next,
+          picks: [...(previous[option.id]?.picks ?? []), ...picks],
+        },
+      }));
     }
+    setLoading((previous) => {
+      const next = new Set(previous);
+      next.delete(option.id);
+      return next;
+    });
   };
 
   return (

@@ -5,9 +5,8 @@ import { t } from "elysia";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 
-import { api, shopHeaders } from "../../../lib/api";
+import { api, rechopOf } from "../../../lib/api";
 import { authClient } from "../../../lib/auth";
-import { closeGuestOrder } from "../../../lib/cart";
 import { formatPickup } from "../../../lib/format";
 import { ghost, solid, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
@@ -31,12 +30,7 @@ export const route = defineRoute("/checkout/success/")
       throw error;
     }
     const [returned, session] = await Promise.all([
-      api
-        .stores({ storeId: store.id })
-        .checkout.return.post(
-          { sessionId: query.session_id },
-          { headers: shopHeaders(site) },
-        ),
+      rechopOf(store.id, site).settle({ sessionId: query.session_id }),
       authClient.getSession({
         fetchOptions: { headers: { cookie: headers.cookie ?? "" } },
       }),
@@ -55,6 +49,8 @@ export const route = defineRoute("/checkout/success/")
     return {
       orderId,
       orderNumber,
+      status,
+      storeId: store.id,
       pickup: pickupAt && timeZone ? { at: pickupAt, timeZone } : null,
       signedIn: Boolean(session.data),
       text:
@@ -69,13 +65,13 @@ export const route = defineRoute("/checkout/success/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ orderId, orderNumber, pickup, signedIn, text }) => {
+  .page(({ orderId, orderNumber, pickup, signedIn, status, storeId, text }) => {
     const paid = text === "PAID" || text === "COLLECT";
     useEffect(() => {
-      if (paid && orderId) {
-        closeGuestOrder(orderId);
+      if (orderId && storeId) {
+        rechopOf(storeId).cart.close({ orderId, status });
       }
-    }, [orderId, paid]);
+    }, [orderId, status, storeId]);
     const { detail, eyebrow, title } = TEXTS[text];
     return (
       <section
@@ -131,6 +127,8 @@ const NOT_READ = {
   orderId: null,
   orderNumber: null,
   pickup: null,
+  status: "PENDING" as const,
+  storeId: null,
   signedIn: true,
   text: "PENDING" as const,
 };

@@ -7,7 +7,14 @@ export type {
   Quote,
   Settled,
 } from "./cart";
-export { EMPTY_CART, itemKey, MAX_LINES, MAX_QUANTITY, sameItem } from "./cart";
+export {
+  EMPTY_CART,
+  itemKey,
+  MAX_LINES,
+  MAX_QUANTITY,
+  sameItem,
+  withItem,
+} from "./cart";
 export type {
   Address,
   Buyer,

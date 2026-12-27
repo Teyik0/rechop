@@ -3,7 +3,7 @@ import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { ProductCard } from "../components/product-card";
-import { api } from "../lib/api";
+import { api, pageError, rechopOf } from "../lib/api";
 import { shippingOf, shippingPromise } from "../lib/shipping";
 import { btn } from "../lib/styles";
 import { m } from "../paraglide/messages";
@@ -21,18 +21,21 @@ export const route = defineRoute("/")
       }
       throw error;
     }
-    const shop = api.stores({ storeId: store.id });
+    const shop = rechopOf(store.id);
     const [products, categories] = await Promise.all([
-      shop.products.get({
-        query: { locale, collection: "featured", kind: "SINGLE", take: 4 },
+      shop.products.list({
+        locale,
+        collection: "featured",
+        kind: "SINGLE",
+        take: 4,
       }),
-      shop.categories.get({ query: { locale, take: 3 } }),
+      shop.categories.list({ locale, take: 3 }),
     ]);
     if (products.error) {
-      throw products.error;
+      throw pageError(products.error);
     }
     if (categories.error) {
-      throw categories.error;
+      throw pageError(categories.error);
     }
     return {
       categories: categories.data,

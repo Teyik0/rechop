@@ -1,8 +1,5 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type {
-  checkoutBody,
-  deliveryAddress,
-} from "@rechop/server/modules/orders/model";
+import type { deliveryAddress } from "@rechop/server/modules/orders/model";
 import { shippingAddress } from "@rechop/server/modules/orders/model";
 import {
   hasPostalCode,
@@ -22,6 +19,7 @@ import { field as input } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
+import type { Sent } from "./checkout";
 import type { Contact } from "./contact";
 import { emailField } from "./contact";
 import { Street } from "./street";
@@ -89,8 +87,8 @@ export function AddressForm({
   onOrder,
   pricing,
   saved: last,
-  signedIn,
   termsId,
+  unconfirmed,
 }: {
   contact: Contact | undefined;
   countries: country[];
@@ -100,16 +98,18 @@ export function AddressForm({
   name?: string;
   onCountry: (country: country) => void;
   onContact: (typed: Contact) => void;
-  onOrder: (
-    sent: Pick<checkoutBody, "addressConfirmed" | "delivery">,
-    contact: Contact,
-  ) => Promise<string | undefined>;
+  onOrder: (sent: Sent, contact: Contact) => Promise<void>;
   pricing: boolean;
   saved: deliveryAddress | null;
-  signedIn: boolean;
   termsId: string;
+  unconfirmed: boolean;
 }) {
+  const signedIn = !contact;
+  const [submitted, setSubmitted] = useState<string>();
   const [doubtful, setDoubtful] = useState<string>();
+  if (unconfirmed && submitted !== doubtful) {
+    setDoubtful(submitted);
+  }
   const uiLocale = getLocale();
   const schema = useMemo(
     () => addressForm(uiLocale, shipped, signedIn, termsId),
@@ -143,7 +143,8 @@ export function AddressForm({
     onSubmit: async ({ value: { accepted: _, email, ...value } }) => {
       const { line2, postalCode: typedCode, region, ...address } = value;
       const typed = JSON.stringify([shipped, value]);
-      const refused = await onOrder(
+      setSubmitted(typed);
+      await onOrder(
         {
           delivery: {
             method: "HOME",
@@ -159,9 +160,6 @@ export function AddressForm({
         },
         { email, name: value.name },
       );
-      if (refused === "ADDRESS_UNCONFIRMED") {
-        setDoubtful(typed);
-      }
     },
   });
 

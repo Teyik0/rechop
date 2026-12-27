@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import { AddToCart } from "../../../components/add-to-cart";
 import { ProductCard } from "../../../components/product-card";
-import { api } from "../../../lib/api";
+import { api, pageError, rechopOf } from "../../../lib/api";
 import { formatPrice } from "../../../lib/format";
 import type { ShippingOffer } from "../../../lib/shipping";
 import { shippingOf } from "../../../lib/shipping";
@@ -36,15 +36,15 @@ export const route = defineRoute("/products/$slug/")
       }
       throw unknown;
     }
-    const shop = api.stores({ storeId: store.id });
-    const { data: product, error } = await shop.products
-      .slug({ slug: params.slug })
-      .get({ query: { locale } });
+    const shop = rechopOf(store.id);
+    const { data: product, error } = await shop.products.bySlug(params.slug, {
+      locale,
+    });
     if (error) {
       if (error.status === 404) {
         notFound();
       }
-      throw error;
+      throw pageError(error);
     }
     if (product.slug !== params.slug) {
       throw redirect(
@@ -69,18 +69,16 @@ export const route = defineRoute("/products/$slug/")
       };
     }
     const [related, vatIncluded] = await Promise.all([
-      shop.products.get({
-        query: {
-          locale,
-          categories: [product.category.id],
-          kind: "SINGLE",
-          take: 5,
-        },
+      shop.products.list({
+        locale,
+        categories: [product.category.id],
+        kind: "SINGLE",
+        take: 5,
       }),
       chargesVat(store.id, locale),
     ]);
     if (related.error) {
-      throw related.error;
+      throw pageError(related.error);
     }
     return {
       kind: "SINGLE" as const,
@@ -188,26 +186,22 @@ async function partsOf(storeId: string, pack: Pack, locale: languageCode) {
   if (!ids.length) {
     return [];
   }
-  const { data, error } = await api.stores({ storeId }).products.get({
-    query: {
-      locale,
-      ids,
-      kind: "SINGLE",
-      take: ids.length,
-    },
+  const { data, error } = await rechopOf(storeId).products.list({
+    locale,
+    ids,
+    kind: "SINGLE",
+    take: ids.length,
   });
   if (error) {
-    throw error;
+    throw pageError(error);
   }
   return data;
 }
 
 async function chargesVat(storeId: string, locale: languageCode) {
-  const { data, error } = await api
-    .stores({ storeId })
-    .legal.get({ query: { locale } });
+  const { data, error } = await rechopOf(storeId).legal({ locale });
   if (error) {
-    throw error;
+    throw pageError(error);
   }
   return data.seller?.vatExempt === false;
 }

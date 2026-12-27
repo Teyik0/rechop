@@ -1,14 +1,13 @@
 import "./globals.css";
 import "../lib/i18n";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
 import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
 import { languageOf, Languages } from "../components/languages";
 import { OpeningHours } from "../components/opening-hours";
-import { api } from "../lib/api";
+import { api, pageError, rechopOf } from "../lib/api";
 import { shopLocales } from "../lib/locales";
 import { localBusiness } from "../lib/opening-hours";
 import type { ShippingOffer } from "../lib/shipping";
@@ -25,13 +24,13 @@ export const route = defineRootRoute()
       }
       throw error;
     }
-    const places = await api.stores({ storeId: store.id }).locations.get();
+    const places = await rechopOf(store.id).locations();
     if (places.error) {
-      throw places.error;
+      throw pageError(places.error);
     }
     return {
       languages: shopLocales(store.locales).locales.map(languageOf),
-      locations: places.data.map(withIsoDays),
+      locations: places.data,
       shipping: shippingOf(store),
       storeId: store.id,
       storeName: store.name,

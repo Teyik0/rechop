@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { api } from "@rechop/server/api";
 import { originOf } from "@rechop/server/lib/hosts/origins";
+import { legalRouter } from "@rechop/server/modules/legal";
 import { productsRouter } from "@rechop/server/modules/products";
 import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
 import { eq } from "drizzle-orm";
@@ -17,6 +18,7 @@ import { testDb } from "../setup";
 import { DOUBTFUL_STREET } from "../utils/address-validation";
 import { guestEmail } from "../utils/guests";
 import {
+  business,
   createSessionCookie,
   expectDefined,
   expectNoDrift,
@@ -54,8 +56,10 @@ const ADDRESS = {
   city: "Lyon",
 };
 
+type Shop = Awaited<ReturnType<typeof openPickup>>;
+
 let stripe: Awaited<ReturnType<typeof mockStripe>>;
-let shop: Awaited<ReturnType<typeof openPickup>>;
+let shop: Shop;
 let origin: string;
 
 beforeAll(async () => {
@@ -76,9 +80,24 @@ afterAll(async () => {
   Reflect.deleteProperty(globalThis, "document");
 });
 
-const buyAt = async ({ termsId }: { termsId?: string } = {}) => {
+const buyAt = async ({
+  at = shop,
+  country,
+  cutOnce,
+  termsId,
+}: {
+  at?: Shop;
+  country?: "FR";
+  cutOnce?: (url: URL) => boolean;
+  termsId?: string;
+} = {}) => {
+  let cut = cutOnce;
   const fromSite: typeof fetch = Object.assign(
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (cut?.(new URL(String(input)))) {
+        cut = undefined;
+        throw new TypeError("Failed to fetch");
+      }
       const headers = new Headers(init?.headers);
       headers.set("origin", origin);
       return await api.handle(new Request(String(input), { ...init, headers }));
@@ -86,7 +105,7 @@ const buyAt = async ({ termsId }: { termsId?: string } = {}) => {
     { preconnect: fetch.preconnect },
   );
   const rechop = createRechop({
-    storeId: shop.store.id,
+    storeId: at.store.id,
     apiUrl: "http://localhost",
     fetch: fromSite,
   });
@@ -98,14 +117,16 @@ const buyAt = async ({ termsId }: { termsId?: string } = {}) => {
   expectDefined(legal?.terms);
   const left: string[] = [];
   const checkout = createCheckout(rechop, {
+    country,
     locale: LOCALE,
     store,
     termsId: termsId ?? legal.terms.id,
     pages: PAGES,
     redirect: (url) => left.push(url),
   });
+  const opened = checkout.get();
   checkout.start();
-  const variant = await shop.stockAt({ near: 5 }, 900);
+  const variant = await at.stockAt({ near: 5 }, 900);
   rechop.cart.clear();
   rechop.cart.setReplaces(undefined);
   rechop.cart.add({ variantId: variant.id, quantity: 1 });
@@ -118,8 +139,35 @@ const buyAt = async ({ termsId }: { termsId?: string } = {}) => {
       .select({ id: orderTable.id, status: orderTable.status })
       .from(orderTable)
       .where(eq(orderTable.buyerEmail, email));
-  return { buyer, checkout, left, ordersOf, rechop, variant };
+  return {
+    buyer,
+    checkout,
+    cutOff: Boolean(cutOnce) && !cut,
+    left,
+    opened,
+    ordersOf,
+    rechop,
+    variant,
+  };
 };
+
+type Checkout = Awaited<ReturnType<typeof buyAt>>["checkout"];
+
+const until = (
+  checkout: Checkout,
+  done: (state: ReturnType<Checkout["get"]>) => boolean,
+) =>
+  new Promise<void>((resolve) => {
+    let stop: () => void = () => undefined;
+    const check = () => {
+      if (done(checkout.get())) {
+        stop();
+        resolve();
+      }
+    };
+    stop = checkout.subscribe(check);
+    check();
+  });
 
 describe("The SDK's order flow against the API", () => {
   test.serial(
@@ -338,6 +386,94 @@ describe("The SDK's order flow against the API", () => {
           refused.error.code === "PICKUP_TIME_GONE" &&
           refused.error.times[0],
       ).toBeInstanceOf(Date);
+    },
+  );
+
+  test.serial(
+    "a delivery the API refuses goes back to the one priced, with its refusal",
+    async () => {
+      const { checkout } = await buyAt();
+      const priced = checkout.get().quote?.totalAmount;
+      checkout.collect("not-a-place");
+      expect(checkout.get().method).toBe("PICKUP");
+      await until(
+        checkout,
+        ({ method, pending, quote }) =>
+          method === "HOME" && !pending && !!quote,
+      );
+      expect(checkout.get()).toMatchObject({
+        method: "HOME",
+        refusal: { code: expect.any(String) },
+        ready: true,
+      });
+      expect(checkout.get().quote?.totalAmount).toBe(priced);
+      checkout.ship();
+      expect(checkout.get().refusal).toBeUndefined();
+    },
+  );
+
+  test.serial(
+    "a cart emptied meanwhile is refused as empty, and sends nothing",
+    async () => {
+      const { buyer, checkout, left, ordersOf, rechop } = await buyAt();
+      rechop.cart.clear();
+      await checkout.price();
+      await checkout.order(buyer);
+      expect(checkout.get().refusal?.code).toBe("CART_EMPTY");
+      expect(left).toEqual([]);
+      expect(await ordersOf()).toEqual([]);
+    },
+  );
+
+  test.serial(
+    "the country given at the start is the one priced first",
+    async () => {
+      const { checkout, opened } = await buyAt({ country: "FR" });
+      expect(opened.country).toBe("FR");
+      expect(checkout.get().quote?.shipping?.country).toBe("FR");
+    },
+  );
+
+  test.serial(
+    "a store that ships nothing for this cart opens on its pickup place",
+    async () => {
+      const { seller } = treaty(legalRouter, {
+        headers: { cookie: await createSessionCookie(testDb) },
+      });
+      const { data: identity } = await seller.get();
+      const { error: charging } = await seller.put(
+        { ...business, vatExempt: false, vatNumber: `FR44${business.siren}` },
+        { headers: { "x-version": identity?.version ?? 0 } },
+      );
+      expect(charging).toBeNull();
+      const own = await openPickup(["near", "far"]);
+      const { error } = await edit(own.far.id, {
+        address: {
+          line1: "1 rue de Paris",
+          postalCode: "97400",
+          city: "Saint-Denis",
+          country: "FR",
+        },
+      });
+      expect(error).toBeNull();
+      const { checkout } = await buyAt({ at: own });
+      expect(checkout.get()).toMatchObject({
+        method: "PICKUP",
+        locationId: own.near.id,
+      });
+      await until(checkout, ({ pending, quote }) => !pending && !!quote);
+      expect(checkout.get().quote?.pickup?.id).toBe(own.near.id);
+      const cut = await buyAt({
+        at: own,
+        cutOnce: (url) => url.searchParams.get("delivery") === "PICKUP",
+      });
+      expect(cut.cutOff).toBe(true);
+      await cut.checkout.price();
+      expect(cut.checkout.get()).toMatchObject({
+        method: "PICKUP",
+        locationId: own.near.id,
+        quote: { pickup: { id: own.near.id } },
+      });
     },
   );
 

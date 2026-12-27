@@ -2,7 +2,7 @@ import type { publicSeller } from "@rechop/server/modules/legal/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import type { ReactNode } from "react";
 
-import { api } from "../../lib/api";
+import { api, pageError, rechopOf } from "../../lib/api";
 import { m } from "../../paraglide/messages";
 import { HOST } from "./constants";
 
@@ -16,11 +16,9 @@ export const route = defineRoute("/legal/")
       }
       throw error;
     }
-    const legal = await api
-      .stores({ storeId: store.id })
-      .legal.get({ query: { locale } });
+    const legal = await rechopOf(store.id).legal({ locale });
     if (legal.error) {
-      throw legal.error;
+      throw pageError(legal.error);
     }
     return { seller: legal.data.seller };
   })

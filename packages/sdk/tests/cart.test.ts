@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { createRechop, MAX_LINES, MAX_QUANTITY } from "../src/index";
+import { createRechop, MAX_LINES, MAX_QUANTITY, withItem } from "../src/index";
 import { closeBrowser, openBrowser } from "./browser";
 
 const STORE = "00000000-0000-7000-8000-0000000000d6";
@@ -34,6 +34,19 @@ describe("the cart", () => {
     ).toBe("added");
     expect(cart.get().items.map(({ quantity }) => quantity)).toEqual([3, 1, 1]);
     expect(cart.count()).toBe(5);
+  });
+
+  test("withItem gives the cart an item would make, without saving it", () => {
+    const { cart } = createRechop({ storeId: STORE });
+    cart.add({ variantId: variantId(1), quantity: 2 });
+    const saved = cart.get();
+    const raised = withItem(saved, { variantId: variantId(1), quantity: 1 });
+    expect(raised.items).toEqual([{ variantId: variantId(1), quantity: 3 }]);
+    expect(withItem(raised, PACK).items).toEqual([
+      { variantId: variantId(1), quantity: 3 },
+      PACK,
+    ]);
+    expect(cart.get()).toEqual(saved);
   });
 
   test("refuses a line past what an order holds", () => {

@@ -7,7 +7,9 @@
     "types": ["bun"],
     "paths": {
       "@rechop/storefront/*": ["./src/*"],
-      "@rechop/server/*": ["../server/src/*"]
+      "@rechop/server/*": ["../server/src/*"],
+      "@rechop/sdk": ["../../packages/sdk/src/index.ts"],
+      "@rechop/sdk/react": ["../../packages/sdk/src/react.ts"]
     }
   },
   "include": ["src", "furin.config.ts", "furin-env.d.ts"]

@@ -39,6 +39,8 @@ const { data: quote, removed } = await rechop.cart.quote({ locale: "fr" });
 
 The cart lives in the visitor's `localStorage`, one per store, shared by their tabs. On a server it is always empty and nothing is saved, so two visitors' carts never mix. `quote()` asks the server for the prices and drops the lines no longer sold (`removed`).
 
+`withItem(cart, item)` gives the cart an `add` would make, without saving it: price it with `rechop.quote()` before adding. A code typed too many times from one network in a minute is refused (`DISCOUNT_ATTEMPTS_EXCEEDED`): the price is then given without the code, with the refusal beside it, and an order sent meanwhile leaves the code out, as priced. `rechop.cart.quote(query, { withoutCode: true })` prices the saved cart that way.
+
 ## The order
 
 ```ts
@@ -67,6 +69,8 @@ await checkout.order({
 ```
 
 `checkout.get()` says what to show: the quote, `ready` for the pay button, `refusal.message`, `confirming` when the address should be sent as typed. `order()` sends the order and goes to Stripe; a call while the price is being asked again or while the visitor is leaving does nothing, so a second click never orders twice. When the server refuses, the SDK follows it: a new price is shown before the visitor pays again, new terms uncheck the box, a pickup time that is gone is cleared for the visitor to choose another, an address Google doubts is sent as typed at the second click, and an order paid elsewhere is not replaced. Nothing is sent again without a click.
+
+Pass `country` to `createCheckout` to price the first quote there. A store that ships nothing for this cart opens on its pickup place. When the price of a new delivery fails, the checkout goes back to the one already priced and keeps the refusal, which goes as soon as the visitor changes their choice. A cart emptied in another tab is refused as `CART_EMPTY`, and nothing is sent.
 
 On the thanks page, settle the order and empty the cart once it is paid:
 

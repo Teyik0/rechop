@@ -1,6 +1,5 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { cart as Cart } from "@rechop/server/modules/carts/model";
-import type { languageCode } from "@rechop/server/modules/locales/model";
 import type { country } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { LockIcon } from "lucide-react";
@@ -9,14 +8,6 @@ import { useActionState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
 import { TaxLines } from "../../../components/tax-lines";
-import { api } from "../../../lib/api";
-import {
-  CART_CHANGE,
-  cartError,
-  codeOf,
-  guestCart,
-  saveGuestCode,
-} from "../../../lib/cart";
 import { countryName, formatPickup, formatPrice } from "../../../lib/format";
 import { btn, field } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
@@ -25,7 +16,7 @@ const light = `${btn} bg-soft text-ink not-disabled:hover:bg-bone disabled:curso
 const alert =
   "flex gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full before:bg-flare";
 
-const codeOutranked = (cart: Cart) =>
+export const codeOutranked = (cart: Pick<Cart, "discount" | "promotions">) =>
   cart.promotions.some(
     ({ code, status }) =>
       code === cart.discount?.code && status === "outranked",
@@ -82,20 +73,18 @@ export function Summary({
   cart,
   countries,
   freeFrom,
-  locale,
+  onCode,
   onCountry,
   pending,
   signedIn,
-  storeId,
 }: {
   cart: Cart;
   countries: country[];
   freeFrom: number | null;
-  locale: languageCode;
+  onCode: (code?: string) => Promise<string | undefined>;
   onCountry: (country: country) => void;
   pending: boolean;
   signedIn: boolean;
-  storeId: string;
 }) {
   const blocked = blocker(cart);
   const next = nextFreeShipping(cart, freeFrom);
@@ -116,10 +105,8 @@ export function Summary({
         currency={cart.currency}
         discount={cart.discount}
         key={cart.discount?.code}
-        locale={locale}
+        onCode={onCode}
         outranked={codeOutranked(cart)}
-        signedIn={signedIn}
-        storeId={storeId}
       />
       <Collected cart={cart} />
       {countries.length > (cart.shipping ? 1 : 0) ? (
@@ -386,56 +373,16 @@ function hintOf(
     : null;
 }
 
-const keepAccountCode = async (
-  storeId: string,
-  locale: languageCode,
-  code: string | null = null,
-) => {
-  const { error } = await api
-    .stores({ storeId })
-    .cart.patch({ discountCode: code }, { query: { locale } });
-  return error ? cartError(codeOf(error.value)) : undefined;
-};
-
-const keepGuestCode = async (
-  storeId: string,
-  locale: languageCode,
-  code?: string,
-) => {
-  if (!code) {
-    return saveGuestCode(null) ? undefined : cartError();
-  }
-  const guest = await guestCart();
-  if (!guest) {
-    return cartError();
-  }
-  const { data, error } = await api
-    .stores({ storeId })
-    .cart.quote.post({ ...guest, discountCode: code }, { query: { locale } });
-  if (error) {
-    return cartError(codeOf(error.value));
-  }
-  const { discount } = data;
-  if (discount?.problem && discount.missing === null && !codeOutranked(data)) {
-    return cartError("DISCOUNT_NOT_APPLICABLE");
-  }
-  return saveGuestCode(code) ? undefined : cartError();
-};
-
 function Discount({
   currency,
   discount,
-  locale,
+  onCode,
   outranked,
-  signedIn,
-  storeId,
 }: {
   currency: Cart["currency"];
   discount: Cart["discount"];
-  locale: languageCode;
+  onCode: (code?: string) => Promise<string | undefined>;
   outranked: boolean;
-  signedIn: boolean;
-  storeId: string;
 }) {
   const [state, submit, pending] = useActionState<
     { draft?: string; error?: string },
@@ -443,14 +390,8 @@ function Discount({
   >(async (_, form) => {
     const typed = form.get("code");
     const draft = typeof typed === "string" ? typed : undefined;
-    const error = signedIn
-      ? await keepAccountCode(storeId, locale, draft)
-      : await keepGuestCode(storeId, locale, draft);
-    if (error) {
-      return { draft, error };
-    }
-    window.dispatchEvent(new Event(CART_CHANGE));
-    return {};
+    const error = await onCode(draft);
+    return error ? { draft, error } : {};
   }, {});
   const failure =
     state.error && !pending ? (

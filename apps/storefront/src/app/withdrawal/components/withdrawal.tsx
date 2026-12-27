@@ -10,8 +10,9 @@ import { t } from "elysia";
 import { useId, useMemo, useRef, useState } from "react";
 
 import { FormField, SubmitButton, useAppForm } from "../../../components/form";
-import { api } from "../../../lib/api";
+import { rechopOf } from "../../../lib/api";
 import { formatDate, formatMoment } from "../../../lib/format";
+import { withdrawalError } from "../../../lib/refusals";
 import { field as input, ghost, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
@@ -67,11 +68,6 @@ const labelOf = (line: Line) =>
 const linesOf = (orders: Prefilled["orders"], orderNumber: string) =>
   orders.find(({ number }) => String(number) === orderNumber)?.items ?? [];
 
-const FAILURE: Partial<Record<string, () => string>> = {
-  WITHDRAWAL_LIMIT_REACHED: m.withdrawal_limited,
-  WITHDRAWAL_ORDER_NOT_FOUND: m.withdrawal_unknown,
-};
-
 const title =
   "text-[clamp(36px,5vw,56px)] leading-none font-light tracking-[-0.03em]";
 
@@ -121,14 +117,12 @@ function WithdrawalForm({
         orderNumber: Number(value.orderNumber.replace("#", "")),
       };
       setFailure(undefined);
-      const { data, error } = await api
-        .stores({ storeId })
-        .withdrawals.post(
-          { ...typed, items: picked.length ? picked : undefined },
-          { query: { locale } },
-        );
+      const { data, error } = await rechopOf(storeId).withdraw(
+        { ...typed, items: picked.length ? picked : undefined },
+        { locale },
+      );
       if (error) {
-        setFailure((FAILURE[error.value.code] ?? m.withdrawal_failed)());
+        setFailure(withdrawalError(error));
         return;
       }
       const lines = linesOf(orders, value.orderNumber);
