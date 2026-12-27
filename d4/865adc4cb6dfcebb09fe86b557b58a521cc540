@@ -1,0 +1,23 @@
+apps/dashboard/messages/fr/settings.json
+  s_50ebb1e8602d7c::t_e385e1ab6f251b 115
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_50ebb1e8602d7c::t_e385e1ab6f251b 140
+apps/dashboard/messages/en/settings.json
+  s_50ebb1e8602d7c::t_e385e1ab6f251b 115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4865adc4cb6dfcebb09fe86b557b58a521cc540",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
