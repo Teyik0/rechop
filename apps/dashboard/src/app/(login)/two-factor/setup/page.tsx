@@ -6,6 +6,7 @@ import { ContinueToAgent } from "../../../../components/continue-to-agent";
 import { Toaster } from "../../../../components/toaster";
 import { agentRequestIn } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
+import { localized } from "../../../../lib/links";
 import { isPlatformAdmin } from "../../../../lib/platform";
 import { m } from "../../../../paraglide/messages";
 
@@ -22,13 +23,13 @@ export const route = defineRoute("/(login)/two-factor/setup/")
       authClient.listAccounts({ fetchOptions }),
     ]);
     if (!(session && accounts)) {
-      throw redirect(`/signin${agent}`);
+      throw redirect(localized(`/signin${agent}`));
     }
     if (
       !agent &&
       (session.user.twoFactorEnabled || !isPlatformAdmin(session.user))
     ) {
-      throw redirect("/platform");
+      throw redirect(localized("/platform"));
     }
     return {
       agent: Boolean(agent),

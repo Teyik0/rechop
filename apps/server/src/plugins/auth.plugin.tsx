@@ -668,13 +668,14 @@ export const auth = betterAuth({
         afterCreateInvitation: async ({
           invitation: { email, id, role },
           inviter,
-          organization: { name },
+          organization: { id: organizationId, name },
         }) => {
           const error = await sendInvitation({
             email,
             id,
             inviter: inviter.name,
             organization: name,
+            organizationId,
             role,
           });
           if (error) {
