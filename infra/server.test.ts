@@ -119,7 +119,7 @@ describe("preview", () => {
       expect(output).toContain("✓ pr-1 runs");
       expect(code).toBe(0);
       const [app, api, shop, site, missing, unknown] = await Promise.all([
-        preview("dashboard-pr-1", "/signin"),
+        preview("dashboard-pr-1", "/en/signin"),
         preview("api-pr-1", "/health"),
         preview("spice-world-pr-1", "/fr/collection"),
         preview("landing-pr-1", "/fr"),
@@ -141,7 +141,7 @@ describe("preview", () => {
   test(
     "updates under load without an error, and keeps the files open pages still ask for",
     async () => {
-      const page = await (await preview("dashboard-pr-1", "/signin")).text();
+      const page = await (await preview("dashboard-pr-1", "/en/signin")).text();
       const asset = ASSET.exec(page)?.[0] as string;
       const before = await release("pr-1");
       await $`find /opt/rechop/releases/pr-1 -name ${asset.split("/").at(-1)} -exec touch --date=${"8 days ago"} {} +`;
@@ -196,7 +196,7 @@ describe("preview", () => {
       await older.delete();
       expect(await active("rechop-preview@pr-1-")).toHaveLength(3);
       expect((await preview("landing-pr-1", "/fr")).status).toBe(502);
-      expect((await preview("dashboard-pr-1", "/signin")).status).toBe(200);
+      expect((await preview("dashboard-pr-1", "/en/signin")).status).toBe(200);
       expect(
         await deploy("preview", ["up", "pr-1", COMMIT], archive),
       ).toMatchObject({ code: 0 });
@@ -515,7 +515,7 @@ describe("server", () => {
         ...(await files("/opt/rechop/releases")),
         ...(await files(LINKS)),
       ]).toEqual([]);
-      expect((await preview("dashboard-pr-1", "/signin")).status).toBe(502);
+      expect((await preview("dashboard-pr-1", "/en/signin")).status).toBe(502);
     },
     SLOW,
   );

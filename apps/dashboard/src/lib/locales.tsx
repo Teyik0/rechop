@@ -9,13 +9,12 @@ import {
 import { createContext, use, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { m } from "../paraglide/messages";
+import { languageName } from "./format";
+
 type Locale = LocaleModel.localeResult;
 type Code = LocaleModel.languageCode;
 export type Texts<T> = { [code in Code]?: T };
-
-const names = new Intl.DisplayNames(["en"], { type: "language" });
-
-export const languageName = (code: string) => names.of(code) ?? code;
 
 export const LocalesContext = createContext<Locale[]>([]);
 
@@ -124,7 +123,7 @@ export function LanguageSwitch({
   );
   return (
     <ToggleGroup
-      aria-label="Language"
+      aria-label={m.common_language()}
       className="bg-muted p-0.5"
       onValueChange={([picked]) => {
         const language = locales.find(({ code }) => code === picked);
@@ -137,11 +136,11 @@ export function LanguageSwitch({
     >
       {locales.map((language) => {
         const failed = failing.has(language.code);
-        const note =
-          (failed && "needs fixing") || (!language.enabled && "not live");
-        const described = note
-          ? `${languageName(language.code)}, ${note}`
-          : languageName(language.code);
+        const name = languageName(language.code);
+        const note = failed
+          ? m.common_language_failing
+          : !language.enabled && m.common_language_offline;
+        const described = note ? note({ language: name }) : name;
         return (
           <ToggleGroupItem
             aria-label={described}

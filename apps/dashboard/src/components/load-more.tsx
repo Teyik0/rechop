@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 import type { Counted } from "../lib/format";
 import { formatCount } from "../lib/format";
+import { m } from "../paraglide/messages";
 
 export function LoadMore({
   error,
@@ -45,14 +46,30 @@ export function LoadMore({
       ref={sentinel}
     >
       {isFetching ? <Spinner /> : null}
-      {full
-        ? `Showing the first ${formatCount(loaded)}. Search or filter to see the others.`
-        : `Showing ${formatCount(loaded)}${total === undefined ? "" : ` of ${formatCount(total)}`}`}
+      {progress({ full, loaded, total })}
       {error ? (
         <Button onClick={fetchNext} size="xs" variant="outline">
-          Couldn’t load more. Retry
+          {m.common_load_more_failed()}
         </Button>
       ) : null}
     </div>
   );
+}
+
+function progress({
+  full,
+  loaded,
+  total,
+}: {
+  full: boolean;
+  loaded: number;
+  total?: Counted;
+}): string {
+  const shown = formatCount(loaded);
+  if (full) {
+    return m.common_showing_first({ loaded: shown });
+  }
+  return total === undefined
+    ? m.common_showing({ loaded: shown })
+    : m.common_showing_of({ loaded: shown, total: formatCount(total) });
 }

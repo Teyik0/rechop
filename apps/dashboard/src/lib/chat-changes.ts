@@ -3,16 +3,20 @@ import { parsedAsFormField } from "@rechop/server/modules/mcp/approvals";
 import { PHOTO_REF } from "@rechop/server/modules/mcp/constants";
 import { CURRENCIES } from "@rechop/server/modules/price-lists/constants";
 
+import { m } from "../paraglide/messages";
+import { choiceName, DAYS, fieldName } from "./chat-words";
 import {
   countryName,
+  formatAlternatives,
   formatCount,
   formatDate,
   formatDateTime,
+  formatPercent,
   formatPrice,
   formatRate,
   formatStock,
+  languageName,
 } from "./format";
-import { languageName } from "./locales";
 
 export type Fields = Record<string, unknown>;
 type Currency = (typeof CURRENCIES)[number];
@@ -53,7 +57,6 @@ interface Scope {
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/u;
 const MOMENT = /^\d{4}-\d{2}-\d{2}T/u;
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-const CAPITAL = /(?=[A-Z])/u;
 
 const VERSIONS = new Set(["x_version", "version"]);
 const OPERATIONS = ["create", "update", "delete", "add", "remove", "release"];
@@ -75,7 +78,6 @@ const STOCK_AMOUNTS = new Set([
   "quantity",
   "quantityPerUnit",
 ]);
-const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const HOURS = new Set([...DAYS, "ranges"]);
 const DESCRIBED_WHOLE = new Set([
   ...HOURS,
@@ -108,56 +110,6 @@ const KINDS: Record<string, string> = {
   to: "location",
   variantId: "variant",
 };
-
-const LABELS: Record<string, string> = {
-  adjust: "In stock",
-  alertEmail: "Email for new orders",
-  amounts: "Amounts",
-  appliesTo: "Applies to",
-  assortment: "What it sells",
-  attributeId: "Attribute",
-  attributeValueIds: "Options",
-  attributes: "Attribute",
-  categoryId: "Category",
-  collectionIds: "Collections",
-  contactEmail: "Reply email",
-  copyFrom: "Prices copied from",
-  count: "In stock",
-  defaultLocale: "Main language",
-  defaultTaxRate: "Default VAT",
-  dimension: "Counted in",
-  exceptions: "Closure or special hours",
-  gallery: "Photo",
-  imageId: "Photo",
-  images: "Photo",
-  inventories: "Stock",
-  locales: "Languages",
-  locationId: "Location",
-  lowStockAt: "Low stock alert",
-  maxDays: "Longest delivery",
-  minQuantity: "From quantity",
-  minSubtotal: "Minimum",
-  names: "Name",
-  onHand: "In stock",
-  productIds: "Products",
-  readyMinutes: "Ready in",
-  shareWith: "Prices shared with",
-  sites: "Websites",
-  sku: "SKU",
-  slots: "Contents",
-  stock: "Takes from stock",
-  storeIds: "Stores",
-  taxRate: "VAT",
-  targets: "On",
-  url: "Photo",
-  values: "Attribute value",
-  variants: "Variant",
-};
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-export const labelOf = (key: string) =>
-  LABELS[key] ?? capital(key.split(CAPITAL).join(" ").toLowerCase());
 
 export const isFields = (value: unknown): value is Fields =>
   typeof value === "object" &&
@@ -232,8 +184,8 @@ const numberText = (key: string, value: number, scope: Scope) => {
     return formatStock(value, scope.dimension);
   }
   const units: Record<string, string> = {
-    maxDays: `${value} days`,
-    percent: `${value} %`,
+    maxDays: m.change_days({ count: value }),
+    percent: formatPercent(value / 100),
     position: `${value + 1}`,
     readyMinutes: `${value} min`,
   };
@@ -256,9 +208,7 @@ const wordsText = (key: string, value: string, { known }: Scope) => {
   if (DAY.test(value)) {
     return formatDate(value);
   }
-  return CHOICES.has(key)
-    ? capital(value.replaceAll("_", " ").toLowerCase())
-    : value;
+  return CHOICES.has(key) ? choiceName(value) : value;
 };
 
 const targetText = (target: Fields, scope: Scope) => {
@@ -291,17 +241,24 @@ const itemText = (key: string, item: unknown, scope: Scope): string => {
     const options = fieldsIn(item.options).map(
       (option) => targetText(option, scope) + surchargesText(option, scope),
     );
-    return `${item.quantity} × ${options.join(" or ")}`;
+    return `${item.quantity} × ${formatAlternatives(options)}`;
   }
   if (key === "stock") {
     const id = words(item.inventoryId);
     const dimension = scope.known.dimensionOf(id);
     const name = id ? textOf("inventoryId", id, scope) : words(item.ref);
-    return `${textOf("quantityPerUnit", item.quantityPerUnit, { ...scope, dimension })} of ${name}`;
+    return m.change_from_stock({
+      name,
+      quantity: textOf("quantityPerUnit", item.quantityPerUnit, {
+        ...scope,
+        dimension,
+      }),
+    });
   }
   if (key === "targets") {
     const known = [item.name, item.detail].filter(Boolean).join(" · ");
-    return `${known || targetText(item, scope)}${item.role === "GET" ? " (given)" : ""}`;
+    const name = known || targetText(item, scope);
+    return item.role === "GET" ? m.change_given({ name }) : name;
   }
   if ("opens" in item && "closes" in item) {
     return `${item.opens}–${item.closes}`;
@@ -312,24 +269,24 @@ const itemText = (key: string, item: unknown, scope: Scope): string => {
   };
   return Object.entries(item)
     .filter(([name, value]) => name !== "currency" && value !== null)
-    .map(([name, value]) => `${labelOf(name)} ${textOf(name, value, inside)}`)
+    .map(([name, value]) => `${fieldName(name)} ${textOf(name, value, inside)}`)
     .join(", ");
 };
 
-const EMPTY: Record<string, string> = {
-  hours: "Not published",
-  storeIds: "Every store",
+const EMPTY: Record<string, () => string> = {
+  hours: m.change_unpublished,
+  storeIds: m.change_every_store,
 };
 
 const textOf = (key: string, value: unknown, scope: Scope): string => {
   if (value === null || value === undefined || value === "") {
-    return EMPTY[key] ?? "None";
+    return (EMPTY[key] ?? m.change_empty)();
   }
   if (value instanceof Date) {
     return formatDateTime(value);
   }
   if (typeof value === "boolean") {
-    return value ? "Yes" : "No";
+    return value ? m.change_yes() : m.change_no();
   }
   if (typeof value === "number") {
     return numberText(key, value, scope);
@@ -341,7 +298,7 @@ const textOf = (key: string, value: unknown, scope: Scope): string => {
     return value.map((item) => itemText(key, item, scope)).join(", ");
   }
   if (Array.isArray(value)) {
-    return HOURS.has(key) ? "Closed" : "None";
+    return HOURS.has(key) ? m.change_closed() : m.change_empty();
   }
   return itemText(key, value, scope);
 };
@@ -354,7 +311,11 @@ const shownAs = (
 ): Shown => {
   const text = words(value);
   if (PHOTO_REF.test(text)) {
-    return { photo: scope.known.photo(text), text: text.replace(":", " ") };
+    const number = Number(text.slice("photo:".length));
+    return {
+      photo: scope.known.photo(text),
+      text: m.chat_photo({ number }),
+    };
   }
   if (key === "url" && text && online) {
     return { photo: text, text: "" };
@@ -398,7 +359,7 @@ const leaf = (key: string, value: unknown, scope: Scope): Change[] => {
           after,
           before,
           cleared: before && value === null ? true : undefined,
-          path: [...scope.path, labelOf(key)],
+          path: [...scope.path, fieldName(key)],
         },
       ];
 };
@@ -428,7 +389,7 @@ const written = (entry: Fields, scope: Scope, isNew: boolean): Change[] => {
           {
             after: { text: words(text) },
             before: before === undefined ? undefined : { text: words(before) },
-            path: [...scope.path, labelOf(field), languageName(language)],
+            path: [...scope.path, fieldName(field), languageName(language)],
           },
         ];
   });
@@ -448,7 +409,7 @@ const textsOf = (value: unknown, scope: Scope): Change[] => {
             textNow(words(locale), "caption", scope.now),
         ),
       },
-      path: [...scope.path, "Texts", languageName(words(locale))],
+      path: [...scope.path, m.field_texts(), languageName(words(locale))],
       removed: true as const,
     })),
   ];
@@ -468,7 +429,7 @@ const pricesOf = (value: unknown, scope: Scope): Change[] => {
   });
   const pathOf = (storeId: unknown) => [
     ...scope.path,
-    "Price",
+    m.field_price(),
     known.nameOf("prices", words(storeId)) ??
       known.nameOf("store", words(storeId)) ??
       words(storeId),
@@ -496,7 +457,12 @@ const pricesOf = (value: unknown, scope: Scope): Change[] => {
   if (isFields(value) || set.length > 0) {
     return [...set, ...removed];
   }
-  return [{ after: { text: "No price" }, path: [...scope.path, "Price"] }];
+  return [
+    {
+      after: { text: m.change_no_price() },
+      path: [...scope.path, m.field_price()],
+    },
+  ];
 };
 
 const IDS = ["id", "imageId", "country", "storeId", "host"];
@@ -516,14 +482,17 @@ const itemPath = (key: string, item: Fields, scope: Scope) =>
   item.country
     ? countryName(words(item.country))
     : nameOfItem(item, scope.known.inDefault) ||
-      (key === "variants" ? "" : labelOf(key));
+      (key === "variants" ? "" : fieldName(key));
+
+const newName = (what: string, number: number | false) =>
+  number ? m.change_new_of({ number, what }) : m.change_new({ what });
 
 const createdIn = (key: string, value: unknown, scope: Scope): Change[] =>
   fieldsIn(value).flatMap((item, index, { length }) => {
     const { country, id: _, ref: __, ...fields } = item;
     const name = country
       ? countryName(words(country))
-      : `New ${labelOf(key).toLowerCase()}${length > 1 ? ` ${index + 1}` : ""}`;
+      : newName(fieldName(key).toLowerCase(), length > 1 && index + 1);
     return fieldsChanges(fields, {
       ...scopeOf(item, scope, name),
       now: undefined,
@@ -555,7 +524,7 @@ const namedIn = (key: string, value: unknown, scope: Scope): Shown[] =>
   });
 
 const editsOf = (key: string, edits: Fields, scope: Scope): Change[] => {
-  const path = [...scope.path, labelOf(key)];
+  const path = [...scope.path, fieldName(key)];
   return [
     ...createdIn(key, edits.create, scope),
     ...updatedIn(key, edits.update, scope),
@@ -566,7 +535,7 @@ const editsOf = (key: string, edits: Fields, scope: Scope): Change[] => {
     ].map((before) => ({ before, path, removed: true as const })),
     ...namedIn(key, edits.release, scope).map((after) => ({
       after,
-      path: [...path, "Kept as a shared stock"],
+      path: [...path, m.change_kept()],
     })),
   ];
 };
@@ -591,7 +560,7 @@ const adjusted = (adjust: number, scope: Scope): Change[] => {
         after === undefined
           ? undefined
           : { text: textOf("onHand", onHand, scope) },
-      path: [...scope.path, labelOf("adjust")],
+      path: [...scope.path, fieldName("adjust")],
     },
   ];
 };
@@ -610,7 +579,7 @@ const fieldChanges = (key: string, value: unknown, scope: Scope): Change[] => {
     return [
       {
         after: { text: textOf(key, value, scope) },
-        path: [...scope.path, labelOf(key)],
+        path: [...scope.path, fieldName(key)],
       },
     ];
   }
@@ -625,7 +594,7 @@ const fieldChanges = (key: string, value: unknown, scope: Scope): Change[] => {
     return fieldsChanges(value, {
       ...scope,
       now: scope.now && (isFields(now) ? now : {}),
-      path: key === "week" ? scope.path : [...scope.path, labelOf(key)],
+      path: key === "week" ? scope.path : [...scope.path, fieldName(key)],
     });
   }
   return fieldsIn(value).length > 0

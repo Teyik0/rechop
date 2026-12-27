@@ -9,13 +9,17 @@ import { useState, useTransition } from "react";
 
 import { useAgentLink, useAgentRequest } from "../../../../lib/agent-request";
 import { authClient } from "../../../../lib/api";
+import { pageUrl } from "../../../../lib/links";
+import { passkeyFailure } from "../../../../lib/passkey-failure";
 import { finishSignIn } from "../../../../lib/sign-in";
+import { m } from "../../../../paraglide/messages";
+import { getLocale } from "../../../../paraglide/runtime";
 import { YEAR_MS } from "../constants";
 
 function LastUsed({ show }: { show: boolean }) {
   return show ? (
     <Badge className="absolute right-2 rounded-md" variant="secondary">
-      Last used
+      {m.auth_last_used()}
     </Badge>
   ) : null;
 }
@@ -38,14 +42,17 @@ export function OtherMethods({
         action={async () => {
           const { error: failure } = await authClient.signIn.social({
             provider: "google",
-            callbackURL: `${window.location.origin}${invitation ?? `/signin/continue${window.location.search}`}`,
-            errorCallbackURL: `${window.location.origin}${invitation ?? `/signin${request}`}`,
+            callbackURL: pageUrl(
+              invitation ?? `/signin/continue${window.location.search}`,
+            ),
+            errorCallbackURL: pageUrl(invitation ?? `/signin${request}`),
           });
           return failure
-            ? failure.message || "Google sign-in failed. Try again."
+            ? failure.message || m.auth_google_failed()
             : undefined;
         }}
         badge={<LastUsed show={lastMethod === "google"} />}
+        locale={getLocale()}
       />
       <Button
         className="relative"
@@ -54,7 +61,7 @@ export function OtherMethods({
           startTransition(async () => {
             const { data, error: failure } = await authClient.signIn.passkey();
             if (failure) {
-              setError(failure.message ?? "Passkey sign-in failed. Try again.");
+              setError(passkeyFailure(failure, m.auth_passkey_failed()));
               return;
             }
             setError(await finishSignIn(router.navigate, data, invitation));
@@ -63,7 +70,7 @@ export function OtherMethods({
         variant="outline"
       >
         <FingerprintIcon data-icon="inline-start" />
-        Sign In with a Passkey
+        {m.auth_passkey()}
         <LastUsed show={lastMethod === "passkey"} />
       </Button>
       <Button
@@ -79,7 +86,7 @@ export function OtherMethods({
         variant="outline"
       >
         <MailIcon data-icon="inline-start" />
-        Email Me a Code or Link
+        {m.auth_email_method()}
         <LastUsed
           show={lastMethod === "email-otp" || lastMethod === "magic-link"}
         />
@@ -91,11 +98,9 @@ export function OtherMethods({
 
 const callbackOf = (invitation: string | undefined, request: string) => {
   if (invitation) {
-    return `${window.location.origin}${invitation}`;
+    return pageUrl(invitation);
   }
-  return request
-    ? `${window.location.origin}/signin/continue${request}`
-    : undefined;
+  return request ? pageUrl(`/signin/continue${request}`) : undefined;
 };
 
 const FORGOT_PASSWORD =
@@ -121,7 +126,7 @@ export function SignIn({
           callbackURL: callbackOf(invitation, request),
         });
         if (error) {
-          return error.message ?? "Sign in failed. Try again.";
+          return error.message ?? m.auth_signin_failed();
         }
         await (rememberMe
           ? cookieStore.set({
@@ -140,14 +145,15 @@ export function SignIn({
             search={{ returnTo: invitation }}
             to="/forgot-password"
           >
-            Forgot your password?
+            {m.auth_forgot_link()}
           </Link>
         ) : (
           <Link className={FORGOT_PASSWORD} to={agentLink("/forgot-password")}>
-            Forgot your password?
+            {m.auth_forgot_link()}
           </Link>
         )
       }
+      locale={getLocale()}
     />
   );
 }

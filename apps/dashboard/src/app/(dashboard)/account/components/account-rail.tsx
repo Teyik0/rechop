@@ -3,6 +3,7 @@ import { CheckIcon, CircleIcon } from "lucide-react";
 import { UserAvatar } from "../../../../components/user-avatar";
 import type { authClient } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 export function AccountRail({
   checks,
@@ -27,17 +28,17 @@ export function AccountRail({
           </h1>
           <p className="text-muted-foreground truncate text-sm">{me.email}</p>
           <p className="text-muted-foreground text-sm" suppressHydrationWarning>
-            Member since {formatDate(me.createdAt)}
+            {m.account_member_since({ date: formatDate(me.createdAt) })}
           </p>
         </div>
       </section>
       <section className="bg-card overflow-hidden rounded-xl border">
         <div className="flex items-center gap-2 px-4 pt-4">
-          <h2 className="text-sm font-semibold">Security Checkup</h2>
+          <h2 className="text-sm font-semibold">{m.account_checkup()}</h2>
           <span
             className={`ml-auto rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${done === checks.length ? "bg-success/10 text-success dark:bg-success/20" : "bg-warning/10 text-warning dark:bg-warning/20"}`}
           >
-            {done} of {checks.length}
+            {m.account_checkup_done({ done, total: checks.length })}
           </span>
         </div>
         <div aria-hidden="true" className="flex gap-1 px-4 pt-3 pb-2">

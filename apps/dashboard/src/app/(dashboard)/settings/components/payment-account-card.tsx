@@ -1,5 +1,4 @@
 import type * as PaymentModel from "@rechop/server/modules/payments/model";
-import { COUNTRIES } from "@rechop/server/modules/stores/constants";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
@@ -29,13 +28,13 @@ import { AiFilled, useChatForm } from "../../../../components/chat";
 import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { countryName, formatDate } from "../../../../lib/format";
+import {
+  countriesByName,
+  countryName,
+  formatDate,
+} from "../../../../lib/format";
 import { ACCOUNT_STATUS } from "../constants";
 import { paymentFormTool } from "./payment-chat-form";
-
-const BY_NAME = [...COUNTRIES].toSorted((a, b) =>
-  countryName(a).localeCompare(countryName(b)),
-);
 
 async function openStripe(body: PaymentModel.linkBody) {
   const { data, error } = await api["payment-account"].link.post(body);
@@ -69,7 +68,7 @@ function OpenAccount({ replaces }: { replaces: boolean }) {
               <AiFilled when={aiFilled.has("country")} />
             </FieldLabel>
             <Combobox<StoreModel.country>
-              items={BY_NAME}
+              items={countriesByName()}
               itemToStringLabel={countryName}
               onValueChange={(picked) => field.handleChange(picked)}
               value={field.state.value}

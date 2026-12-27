@@ -28,7 +28,8 @@
     },
     "apps/dashboard": {
       "entry": ["furin.config.ts", "src/app/**/{page,layout}.tsx"],
-      "project": ["src/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@inlang/plugin-message-format"]
     },
     "apps/storefront": {
       "entry": ["furin.config.ts", "src/app/**/{page,layout}.tsx"],

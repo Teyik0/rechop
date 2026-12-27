@@ -11,6 +11,7 @@ import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api, authClient } from "../../../../lib/api";
 import { formatAgo } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 export type Session = AccountModel.sessionItem;
 
@@ -38,23 +39,23 @@ export function SessionsCard({
               startTransition(async () => {
                 const { error } = await authClient.revokeOtherSessions();
                 if (error) {
-                  toast.error(error.message ?? "Couldn’t sign out.");
+                  toast.error(error.message ?? m.account_sessions_end_failed());
                   return;
                 }
-                toast.success("Signed out of your other sessions.");
+                toast.success(m.account_sessions_ended());
                 await refresh();
               })
             }
             size="sm"
             variant="outline"
           >
-            Sign Out Other Sessions
+            {m.account_sessions_end_others()}
           </Button>
         ) : null
       }
       className="@3xl/main:col-span-2"
-      description="Devices signed in to your account. Sign out of any you don’t recognize."
-      title="Active Sessions"
+      description={m.account_sessions_hint()}
+      title={m.account_sessions()}
     >
       <ul className="divide-y border-t">
         {ordered.map((session) => {
@@ -69,10 +70,10 @@ export function SessionsCard({
               </span>
               <div className="grid min-w-0 flex-1 text-sm">
                 <span className="flex items-center gap-2 font-medium">
-                  {device(session.userAgent)}
+                  {device(session.userAgent, m.account_device_unknown())}
                   {isCurrent ? (
                     <Badge className="bg-primary/15 text-foreground rounded-md">
-                      This device
+                      {m.account_session_current()}
                     </Badge>
                   ) : null}
                 </span>
@@ -82,7 +83,9 @@ export function SessionsCard({
                 >
                   {[
                     session.ipAddress,
-                    isCurrent ? "Active now" : formatAgo(session.updatedAt),
+                    isCurrent
+                      ? m.account_session_active()
+                      : formatAgo(session.updatedAt),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -100,14 +103,14 @@ export function SessionsCard({
                         toastProblem(error.value);
                         return;
                       }
-                      toast.success("Signed out.");
+                      toast.success(m.account_session_ended());
                       await refresh();
                     })
                   }
                   size="sm"
                   variant="ghost"
                 >
-                  Sign Out
+                  {m.account_session_end()}
                 </Button>
               )}
             </li>

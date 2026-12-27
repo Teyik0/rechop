@@ -1,0 +1,126 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_skip": "Skip to Content",
+  "common_save": "Save",
+  "common_cancel": "Cancel",
+  "common_back": "Back",
+  "common_discard": "Discard",
+  "common_delete": "Delete",
+  "common_delete_title": "Delete {name}?",
+  "common_unsaved": "Unsaved changes",
+  "common_nav_home": "Dashboard",
+  "common_nav_orders": "Orders",
+  "common_nav_products": "Products",
+  "common_nav_stocks": "Stocks",
+  "common_nav_customers": "Customers",
+  "common_nav_discounts": "Discounts",
+  "common_nav_organization": "Organization",
+  "common_nav_stores": "Stores",
+  "common_nav_team": "Team",
+  "common_nav_legal": "Legal",
+  "common_nav_locations": "Locations",
+  "common_nav_shipping": "Shipping",
+  "common_nav_domains": "Domains",
+  "common_nav_account": "Account",
+  "common_nav_settings": "Settings",
+  "common_nav_platform": "Platform",
+  "common_light_mode": "Light Mode",
+  "common_dark_mode": "Dark Mode",
+  "common_interface_language": "Interface Language",
+  "common_sign_out": "Log Out",
+  "common_back_office": "Back Office",
+  "common_organizations": "Organizations",
+  "common_switch_failed": "Couldn’t switch organization.",
+  "common_filter": "Filter",
+  "common_filtered": "Filtered",
+  "common_sort": "Sort",
+  "common_ascending": "Ascending",
+  "common_descending": "Descending",
+  "common_sorted_ascending": "Sorted ascending",
+  "common_sorted_descending": "Sorted descending",
+  "common_filter_remove": "Remove {filter}",
+  "common_filters_clear": "Clear All",
+  "common_location": "Location: {name}",
+  "common_locations_all": "All Locations",
+  "common_location_deleted": "Deleted Location",
+  "common_showing": "Showing {loaded}",
+  "common_showing_of": "Showing {loaded} of {total}",
+  "common_showing_first": "Showing the first {loaded}. Search or filter to see the others.",
+  "common_load_more_failed": "Couldn’t load more. Retry",
+  "common_plan_free": "Free",
+  "common_plan_pro": "Pro",
+  "common_plan_max": "Max",
+  "common_plans": "See Plans",
+  "common_plan_kept": "What you already have keeps selling.",
+  "common_plan_stores_used": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{used} of {limit} store on {plan}.",
+        "countPlural=other": "{used} of {limit} stores on {plan}."
+      }
+    }
+  ],
+  "common_plan_stores_full": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{plan} includes {limit} store",
+        "countPlural=other": "{plan} includes {limit} stores"
+      }
+    }
+  ],
+  "common_plan_stores_more": "Max includes up to {limit}, all on the same stock.",
+  "common_plan_products_used": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{used} of {limit} product on {plan}.",
+        "countPlural=other": "{used} of {limit} products on {plan}."
+      }
+    }
+  ],
+  "common_plan_products_full": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{plan} includes {limit} product",
+        "countPlural=other": "{plan} includes {limit} products"
+      }
+    }
+  ],
+  "common_plan_products_more": "Pro and Max have no limit. Packs, drafts and archived products count too, so deleting one makes room.",
+  "common_pickup_only": "Pickup only",
+  "common_ships_nowhere": "Ships nowhere",
+  "common_copy": "Copy {value}",
+  "common_copied": "Copied to clipboard.",
+  "common_copy_failed": "Couldn’t copy to the clipboard.",
+  "common_store_name": "Store name",
+  "common_store_name_missing": "Enter a store name.",
+  "common_handle": "Handle",
+  "common_handle_hint": "Your store’s unique name in Rechop and its API. It can’t be changed later.",
+  "common_handle_checking": "Checking…",
+  "common_handle_rule": "Use lowercase letters, digits and inner hyphens, up to 63 characters.",
+  "common_language": "Language",
+  "common_language_failing": "{language}, needs fixing",
+  "common_language_offline": "{language}, not live",
+  "common_guest": "Guest",
+  "common_deleted_account": "Deleted account",
+  "common_not_tracked": "Not tracked",
+  "common_stocks": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} stock",
+        "countPlural=other": "{shown} stocks"
+      }
+    }
+  ],
+  "common_stock_needed": "a variant needs {quantity}",
+  "common_stock_alert": "alert at {quantity}"
+}

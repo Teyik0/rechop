@@ -11,7 +11,7 @@ export const route = defineRoute("/platform/users/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params }) => {
     const { data: sheet, error } = await api.platform
-      .users(params)
+      .users({ id: params.id })
       .get({ headers: { cookie } });
     if (error) {
       if (error.status === 404) {

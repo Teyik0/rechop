@@ -20,14 +20,15 @@ import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatAgo } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
-export const scopeLabels: Record<string, string> = {
-  email: "Email",
-  "mcp:read": "Read data",
-  "mcp:write": "Write data",
-  offline_access: "Offline",
-  openid: "Sign in",
-  profile: "Profile",
+export const scopeLabels: Partial<Record<string, () => string>> = {
+  email: m.account_scope_email,
+  "mcp:read": m.account_scope_mcp_read,
+  "mcp:write": m.account_scope_mcp_write,
+  offline_access: m.account_scope_offline_access,
+  openid: m.account_scope_openid,
+  profile: m.account_scope_profile,
 };
 
 export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
@@ -44,7 +45,7 @@ export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
         toastProblem(error.value);
         return;
       }
-      toast.success("Access revoked.");
+      toast.success(m.account_app_revoked());
       setRevoking(null);
       await refresh();
     });
@@ -52,8 +53,8 @@ export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
   return (
     <SettingsCard
       className="@3xl/main:col-span-2"
-      description="Apps that can access your Rechop data through MCP. Revoke any you don’t recognize."
-      title="MCP Apps"
+      description={m.account_apps_hint()}
+      title={m.account_apps()}
     >
       {apps.length ? (
         <ul className="divide-y border-t">
@@ -67,7 +68,9 @@ export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
               </span>
               <div className="grid min-w-0 flex-1 gap-1 text-sm">
                 <span className="flex items-center gap-2 font-medium">
-                  <span className="truncate">{app.name ?? "MCP client"}</span>
+                  <span className="truncate">
+                    {app.name ?? m.account_app_unnamed()}
+                  </span>
                   <span className="text-muted-foreground truncate font-mono text-[0.65rem] font-normal">
                     {app.clientId}
                   </span>
@@ -75,14 +78,14 @@ export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
                 <span className="flex flex-wrap items-center gap-1.5">
                   {app.scopes.map((scope) => (
                     <Badge key={scope} variant="secondary">
-                      {scopeLabels[scope] ?? scope}
+                      {scopeLabels[scope]?.() ?? scope}
                     </Badge>
                   ))}
                   <span
                     className="text-muted-foreground text-xs"
                     suppressHydrationWarning
                   >
-                    Connected {formatAgo(app.createdAt)}
+                    {m.account_app_since({ ago: formatAgo(app.createdAt) })}
                   </span>
                 </span>
               </div>
@@ -92,7 +95,7 @@ export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
                 size="sm"
                 variant="ghost"
               >
-                Revoke
+                {m.account_app_revoke()}
               </Button>
             </li>
           ))}
@@ -104,7 +107,7 @@ export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
             className="text-muted-foreground mx-auto mb-2 size-6"
           />
           <p className="text-muted-foreground text-sm">
-            No MCP app has access.
+            {m.account_apps_none()}
           </p>
         </div>
       )}
@@ -115,20 +118,21 @@ export function AppsCard({ apps }: { apps: AccountModel.appItem[] }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke MCP access?</AlertDialogTitle>
+            <AlertDialogTitle>{m.account_app_revoke_title()}</AlertDialogTitle>
             <AlertDialogDescription>
-              {revoking?.name ?? "This app"} will lose access to your Rechop
-              data immediately.
+              {m.account_app_revoke_hint({
+                app: revoking?.name ?? m.account_app_this(),
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep Access</AlertDialogCancel>
+            <AlertDialogCancel>{m.account_app_keep()}</AlertDialogCancel>
             <AlertDialogAction
               disabled={pending}
               onClick={() => revoking && revoke(revoking)}
               variant="destructive"
             >
-              Revoke Access
+              {m.account_app_revoke_confirm()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -23,7 +23,8 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { languageName, useLocales } from "../../../../lib/locales";
+import { languageName } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
 
 type Locale = LocaleModel.localeResult;
 
@@ -102,10 +103,10 @@ function LanguageRow({ language }: { language: Locale }) {
           </Button>
           {language.enabled ? null : (
             <ConfirmDelete
+              action="Delete Language"
               aria-label={`Delete ${name}`}
               description="Every translation written in this language is deleted with it. This cannot be undone."
               disabled={pending}
-              kind="Language"
               name={name}
               onConfirm={async () => {
                 const { error } = await api

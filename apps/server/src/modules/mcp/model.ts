@@ -21,6 +21,9 @@ export const page = t.String({
   maxLength: MAX_PAGE_CHARS,
 });
 
+export const chatLimit = t.UnionEnum(["MESSAGES", "APPROVALS", "PLATFORM"]);
+export type chatLimit = UnwrapSchema<typeof chatLimit>;
+
 export const chart = t.ObjectClosed({
   title: t.String({ minLength: 1 }),
   kind: t.Union([t.Literal("trend"), t.Literal("ranking")], {

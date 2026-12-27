@@ -3,8 +3,10 @@ import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 
 import type { Page } from "../lib/chat-records";
-import { stepName, writtenBy } from "../lib/chat-records";
+import { writtenBy } from "../lib/chat-records";
+import { stepName } from "../lib/chat-words";
 import { useLocales } from "../lib/locales";
+import { m } from "../paraglide/messages";
 
 const DOTS = {
   done: "bg-success",
@@ -85,9 +87,8 @@ export function ChatStep({
           {written.name}
         </RecordLink>
       ) : null}
-      {state === "rejected" || state === "failed" ? (
-        <span>· {state}</span>
-      ) : null}
+      {state === "rejected" ? <span>{m.chat_call_rejected()}</span> : null}
+      {state === "failed" ? <span>{m.chat_call_failed()}</span> : null}
       {filled.length > 0 ? (
         <span className="truncate">· {filled.join(", ")}</span>
       ) : null}

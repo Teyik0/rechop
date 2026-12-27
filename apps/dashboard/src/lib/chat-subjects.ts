@@ -2,6 +2,7 @@ import { omittedRule } from "@rechop/server/modules/discounts/model";
 import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
 import { PHOTO_REF } from "@rechop/server/modules/mcp/constants";
 
+import { m } from "../paraglide/messages";
 import { api } from "./api";
 import type { Change, Fields } from "./chat-changes";
 import {
@@ -10,13 +11,12 @@ import {
   isCurrency,
   isDimension,
   isFields,
-  labelOf,
   nameOfItem,
   parsedDeep,
 } from "./chat-changes";
-import { formatCount, formatDate, formatStock } from "./format";
+import { fieldName } from "./chat-words";
+import { formatCount, formatDate, formatStock, languageName } from "./format";
 import type { useLocales } from "./locales";
-import { languageName } from "./locales";
 import type { PriceList } from "./prices";
 import type { Store } from "./stores";
 
@@ -71,7 +71,7 @@ const stockMoved = (
 ): Change => ({
   after: { text: formatStock(before + moved, dimension) },
   before: { text: formatStock(before, dimension) },
-  path: ["In stock", place],
+  path: [fieldName("onHand"), place],
 });
 
 type Named = [string, string][];
@@ -235,7 +235,7 @@ const assembly = async (args: Fields, { locale }: Shop): Promise<Subject> => {
             {
               after: { text: formatCount(ready + quantity) },
               before: { text: formatCount(ready) },
-              path: ["Ready-made packs"],
+              path: [m.field_packs_ready()],
             },
           ]
         : [],
@@ -282,11 +282,9 @@ const store = async (args: Fields): Promise<Subject> => {
       isFields(args.prices) && Object.keys(args.prices).length === 0
         ? [
             {
-              after: {
-                text: "Its own, all empty: it sells nothing until its products are priced",
-              },
+              after: { text: m.change_prices_emptied() },
               cleared: true,
-              path: ["Prices"],
+              path: [fieldName("prices")],
             },
           ]
         : [],
@@ -306,7 +304,7 @@ const location = async (args: Fields): Promise<Subject> => {
       args.hours === null
         ? (now?.exceptions ?? []).map(({ label, startsOn }) => ({
             before: { text: label || formatDate(startsOn) },
-            path: [labelOf("exceptions")],
+            path: [fieldName("exceptions")],
             removed: true as const,
           }))
         : [],

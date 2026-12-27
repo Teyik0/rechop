@@ -4,6 +4,8 @@ import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
+import { uiLanguages } from "./lib/ui-languages";
+import { baseLocale, locales } from "./paraglide/runtime";
 
 const proxy = apiProxy(
   env.API_URL,
@@ -24,7 +26,18 @@ const app = new Elysia()
       selectOrganization: "/select-organization",
     }),
   )
-  .use(await furin({ style: "nextjs" }));
+  .use(
+    await furin({
+      style: "nextjs",
+      i18n: {
+        locales,
+        resolve: () =>
+          Promise.resolve({ defaultLocale: baseLocale, locales: uiLanguages }),
+        origin: env.DASHBOARD_URL,
+        tags: ["ui-languages"],
+      },
+    }),
+  );
 
 export const port = Number(Bun.env.PORT ?? 5174);
 export const idleTimeout = 120;

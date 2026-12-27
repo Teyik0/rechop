@@ -12,12 +12,13 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import type { Change, Shown } from "../lib/chat-changes";
 import type { Decisions } from "../lib/chat-mode";
-import { stepName } from "../lib/chat-records";
 import type { Section } from "../lib/chat-subjects";
 import { readChanges } from "../lib/chat-subjects";
+import { stepName } from "../lib/chat-words";
 import { useLocales } from "../lib/locales";
 import { usePriceLists } from "../lib/prices";
 import { useStores } from "../lib/stores";
+import { m } from "../paraglide/messages";
 
 export type Approval = Extract<
   ReturnType<typeof useChat>["interrupts"][number],
@@ -95,13 +96,15 @@ function ChangeRow({ change }: { change: Change }) {
     <li className="flex flex-col gap-0.5">
       <span className="text-muted-foreground">
         {path.join(" · ")}
-        {removed ? <span className="text-destructive"> · removed</span> : null}
+        {removed ? (
+          <span className="text-destructive"> {m.chat_change_removed()}</span>
+        ) : null}
       </span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-pre-line">
         {before ? <Side shown={before} struck /> : null}
         {before && after ? (
           <ArrowRightIcon
-            aria-label="becomes"
+            aria-label={m.chat_change_becomes()}
             className="text-muted-foreground size-3 shrink-0"
             role="img"
           />
@@ -139,7 +142,7 @@ function Changes({
           size="xs"
           variant="outline"
         >
-          Show {changes.length - shown.length} more
+          {m.chat_change_more({ count: changes.length - shown.length })}
         </Button>
       ) : null}
     </>
@@ -190,7 +193,7 @@ function Sections({
               <Changes changes={changes} risky={risky} />
             ) : null}
             {changes.length === 0 && !erases ? (
-              <p className="text-muted-foreground">Already as asked.</p>
+              <p className="text-muted-foreground">{m.chat_change_none()}</p>
             ) : null}
           </div>
         ))}
@@ -213,21 +216,21 @@ function Answer({
     return (
       <span className="flex shrink-0 gap-1">
         <Button
-          aria-label="Reject"
+          aria-label={m.chat_reject()}
           disabled={resuming}
           onClick={() => decide(approval, false)}
           size="icon-xs"
-          title="Reject"
+          title={m.chat_reject()}
           variant="ghost"
         >
           <XIcon />
         </Button>
         <Button
-          aria-label="Approve"
+          aria-label={m.chat_approve()}
           disabled={resuming}
           onClick={() => decide(approval, true)}
           size="icon-xs"
-          title="Approve"
+          title={m.chat_approve()}
           variant="secondary"
         >
           <CheckIcon />
@@ -242,19 +245,20 @@ function Answer({
     >
       {approval.status === "staged" || approval.status === "error" ? (
         <>
-          {approval.status === "error" && "Not applied"}
-          {approval.status === "staged" && (approved ? "Approved" : "Rejected")}
+          {approval.status === "error" && m.chat_not_applied()}
+          {approval.status === "staged" &&
+            (approved ? m.chat_approved() : m.chat_rejected())}
           <Button
             disabled={resuming}
             onClick={() => decide(approval)}
             size="xs"
             variant="ghost"
           >
-            Undo
+            {m.chat_undo()}
           </Button>
         </>
       ) : (
-        "Applying…"
+        m.chat_applying()
       )}
     </span>
   );
@@ -298,9 +302,7 @@ function ApprovalRow({
         />
       </div>
       {unreadable ? (
-        <p className="text-destructive">
-          This change could not be read: check its details before you approve.
-        </p>
+        <p className="text-destructive">{m.chat_change_unread()}</p>
       ) : (
         <Sections
           erases={erases}
@@ -310,7 +312,7 @@ function ApprovalRow({
       )}
       <details className="text-muted-foreground" open={unreadable || undefined}>
         <summary className="hover:text-foreground w-fit cursor-pointer">
-          Details
+          {m.chat_change_details()}
         </summary>
         <pre
           className="bg-muted mt-1 max-h-48 overflow-auto rounded-md p-2 font-mono break-words whitespace-pre-wrap"
@@ -353,7 +355,7 @@ export function ToolApprovals({
   }
   return (
     <section
-      aria-label="Changes waiting for approval"
+      aria-label={m.chat_approvals()}
       className="divide-y rounded-lg border text-xs"
     >
       <header className="flex items-center gap-2 px-3 py-2">
@@ -362,7 +364,7 @@ export function ToolApprovals({
           className="text-warning size-3.5 shrink-0"
         />
         <span className="mr-auto font-medium">
-          {left === 1 ? "1 change to approve" : `${left} changes to approve`}
+          {m.chat_approvals_count({ count: left })}
         </span>
         {pending.length > 1 ? (
           <>
@@ -372,14 +374,14 @@ export function ToolApprovals({
               size="xs"
               variant="outline"
             >
-              Reject All
+              {m.chat_reject_all()}
             </Button>
             <Button
               disabled={resuming}
               onClick={() => resolveAll(true)}
               size="xs"
             >
-              Approve All
+              {m.chat_approve_all()}
             </Button>
           </>
         ) : null}

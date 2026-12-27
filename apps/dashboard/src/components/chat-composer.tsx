@@ -11,6 +11,7 @@ import type { RefObject } from "react";
 import type { ChatMode } from "../lib/chat-mode";
 import type { ChatPhoto } from "../lib/chat-photos";
 import { useChatStored } from "../lib/chat-storage";
+import { m } from "../paraglide/messages";
 import { AttachButton, PhotoStrip } from "./chat-photos";
 
 function ModeSelect({
@@ -28,16 +29,16 @@ function ModeSelect({
       )}
     >
       <select
-        aria-label="Changes"
+        aria-label={m.chat_mode()}
         className="hover:bg-accent focus-visible:ring-ring/50 field-sizing-content h-6 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-2 font-medium outline-none focus-visible:ring-2"
         onChange={({ target }) =>
           onMode(target.value === "auto" ? "auto" : "ask")
         }
-        title="Whether the assistant asks before it changes something"
+        title={m.chat_mode_hint()}
         value={mode}
       >
-        <option value="ask">Ask first</option>
-        <option value="auto">Auto-approve</option>
+        <option value="ask">{m.chat_mode_ask()}</option>
+        <option value="auto">{m.chat_mode_auto()}</option>
       </select>
       <ChevronDownIcon
         aria-hidden="true"
@@ -101,7 +102,7 @@ export function Composer({
           </InputGroupAddon>
         ) : null}
         <InputGroupTextarea
-          aria-label="Message"
+          aria-label={m.chat_message()}
           className="max-h-40"
           name="message"
           onChange={(event) => onDraft(event.target.value)}
@@ -125,7 +126,7 @@ export function Composer({
               attach([...files]);
             }
           }}
-          placeholder="Ask the assistant…"
+          placeholder={m.chat_placeholder()}
           ref={field}
           value={draft}
         />
@@ -134,7 +135,7 @@ export function Composer({
           <ModeSelect mode={mode} onMode={onMode} />
           {loading ? (
             <InputGroupButton
-              aria-label="Stop"
+              aria-label={m.chat_stop()}
               className="ml-auto"
               onClick={onStop}
               size="icon-xs"
@@ -144,7 +145,7 @@ export function Composer({
             </InputGroupButton>
           ) : (
             <InputGroupButton
-              aria-label="Send"
+              aria-label={m.chat_send()}
               className="ml-auto"
               disabled={reading}
               size="icon-xs"
@@ -157,12 +158,8 @@ export function Composer({
         </InputGroupAddon>
       </InputGroup>
       <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
-        {mode === "auto"
-          ? "Applies changes, but asks before deletions, discounts and other sensitive ones. "
-          : ""}
-        {stored
-          ? "Stored on this device only."
-          : "Not saved: this device refuses it."}
+        {mode === "auto" ? `${m.chat_mode_auto_note()} ` : null}
+        {stored ? m.chat_stored() : m.chat_not_stored()}
       </p>
     </form>
   );

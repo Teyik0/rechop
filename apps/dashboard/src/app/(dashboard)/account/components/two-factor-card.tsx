@@ -20,12 +20,13 @@ import { encode } from "uqr";
 
 import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 
 function QrCode({ value }: { value: string }) {
   const { data } = encode(value, { border: 1 });
   return (
     <svg
-      aria-label="QR code to scan with your authenticator app"
+      aria-label={m.account_setup_qr()}
       className="size-44 rounded-lg bg-white text-black"
       role="img"
       viewBox={`0 0 ${data.length} ${data.length}`}
@@ -51,7 +52,7 @@ function PasswordField({
 }) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor="two-factor-password">Password</Label>
+      <Label htmlFor="two-factor-password">{m.account_password()}</Label>
       <Input
         autoComplete="current-password"
         id="two-factor-password"
@@ -79,15 +80,15 @@ function CopyCodes({ codes }: { codes: string[] }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(codes.join("\n"));
-          toast.success("Backup codes copied.");
+          toast.success(m.account_codes_copied());
         } catch {
-          toast.error("Couldn’t copy. Select the codes to copy them.");
+          toast.error(m.account_codes_copy_failed());
         }
       }}
       variant="outline"
     >
       <CopyIcon data-icon="inline-start" />
-      Copy Codes
+      {m.account_codes_copy()}
     </Button>
   );
 }
@@ -110,19 +111,19 @@ function NewBackupCodes({ hasPassword }: { hasPassword: boolean }) {
       open={open}
     >
       <DialogTrigger render={<Button size="sm" variant="outline" />}>
-        New Backup Codes
+        {m.account_codes_new()}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {shown
-              ? "Save your new backup codes"
-              : "Replace your backup codes?"}
+              ? m.account_codes_saved_new()
+              : m.account_codes_replace_title()}
           </DialogTitle>
           <DialogDescription>
             {shown
-              ? "Your old codes no longer work. Keep these somewhere safe: they won’t be shown again."
-              : "Your current backup codes will stop working."}
+              ? m.account_codes_saved_new_hint()
+              : m.account_codes_replace_hint()}
           </DialogDescription>
         </DialogHeader>
         {shown ? <BackupCodes codes={codes} /> : null}
@@ -133,12 +134,12 @@ function NewBackupCodes({ hasPassword }: { hasPassword: boolean }) {
           {shown ? (
             <>
               <CopyCodes codes={codes} />
-              <DialogClose render={<Button />}>Done</DialogClose>
+              <DialogClose render={<Button />}>{m.account_done()}</DialogClose>
             </>
           ) : (
             <>
               <DialogClose render={<Button variant="outline" />}>
-                Cancel
+                {m.common_cancel()}
               </DialogClose>
               <Button
                 disabled={pending || (hasPassword && !password)}
@@ -149,16 +150,14 @@ function NewBackupCodes({ hasPassword }: { hasPassword: boolean }) {
                         password: hasPassword ? password : undefined,
                       });
                     if (error) {
-                      toast.error(
-                        error.message ?? "Couldn’t create new backup codes.",
-                      );
+                      toast.error(error.message ?? m.account_codes_failed());
                       return;
                     }
                     setCodes(data.backupCodes);
                   })
                 }
               >
-                Replace Codes
+                {m.account_codes_replace()}
               </Button>
             </>
           )}
@@ -197,15 +196,16 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
       }}
       open={open}
     >
-      <DialogTrigger render={<Button size="sm" />}>Set Up</DialogTrigger>
+      <DialogTrigger render={<Button size="sm" />}>
+        {m.account_setup()}
+      </DialogTrigger>
       <DialogContent>
         {verified && setup ? (
           <>
             <DialogHeader>
-              <DialogTitle>Save your backup codes</DialogTitle>
+              <DialogTitle>{m.account_codes_save()}</DialogTitle>
               <DialogDescription>
-                Each code works once if you lose access to your authenticator
-                app. Keep them somewhere safe: they won’t be shown again.
+                {m.account_codes_save_hint()}
               </DialogDescription>
             </DialogHeader>
             <BackupCodes codes={setup.backupCodes} />
@@ -217,7 +217,7 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
                   await refresh();
                 }}
               >
-                Done
+                {m.account_done()}
               </Button>
             </DialogFooter>
           </>
@@ -225,22 +225,22 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
         {setup && !verified ? (
           <>
             <DialogHeader>
-              <DialogTitle>Scan with your authenticator app</DialogTitle>
+              <DialogTitle>{m.account_setup_scan()}</DialogTitle>
               <DialogDescription>
-                Then enter the 6-digit code it shows to finish.
+                {m.account_setup_scan_hint()}
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col items-center gap-3">
               <QrCode value={setup.totpURI} />
               <p className="text-muted-foreground text-center text-xs">
-                Can’t scan? Enter this key instead:
+                {m.account_setup_key()}
                 <code className="text-foreground mt-1 block font-mono text-sm break-all">
                   {secret}
                 </code>
               </p>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="two-factor-code">Code</Label>
+              <Label htmlFor="two-factor-code">{m.account_setup_code()}</Label>
               <Input
                 autoComplete="one-time-code"
                 className="text-center font-mono text-lg tracking-[0.5em]"
@@ -254,7 +254,7 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
             </div>
             <DialogFooter>
               <DialogClose render={<Button variant="outline" />}>
-                Cancel
+                {m.common_cancel()}
               </DialogClose>
               <Button
                 disabled={pending || code.length !== 6}
@@ -264,14 +264,16 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
                       code,
                     });
                     if (error) {
-                      toast.error(error.message ?? "This code is invalid.");
+                      toast.error(
+                        error.message ?? m.account_setup_code_invalid(),
+                      );
                       return;
                     }
                     setVerified(true);
                   })
                 }
               >
-                Verify
+                {m.account_setup_verify()}
               </Button>
             </DialogFooter>
           </>
@@ -279,11 +281,11 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
         {setup ? null : (
           <>
             <DialogHeader>
-              <DialogTitle>Set up two-factor authentication</DialogTitle>
+              <DialogTitle>{m.account_setup_heading()}</DialogTitle>
               <DialogDescription>
                 {hasPassword
-                  ? "Confirm your password to continue."
-                  : "You’ll scan a QR code with an authenticator app."}
+                  ? m.account_setup_password()
+                  : m.account_setup_no_password()}
               </DialogDescription>
             </DialogHeader>
             {hasPassword ? (
@@ -291,7 +293,7 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
             ) : null}
             <DialogFooter>
               <DialogClose render={<Button variant="outline" />}>
-                Cancel
+                {m.common_cancel()}
               </DialogClose>
               <Button
                 disabled={pending || (hasPassword && !password)}
@@ -301,9 +303,7 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
                       password: hasPassword ? password : undefined,
                     });
                     if (error) {
-                      toast.error(
-                        error.message ?? "Couldn’t set up two-factor.",
-                      );
+                      toast.error(error.message ?? m.account_setup_failed());
                       return;
                     }
                     if (data.method === "totp") {
@@ -312,7 +312,7 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
                   })
                 }
               >
-                Continue
+                {m.account_continue()}
               </Button>
             </DialogFooter>
           </>
@@ -336,33 +336,35 @@ export function TwoFactorCard({
           className={`rounded-md ${enabled ? "bg-success/10 text-success dark:bg-success/20" : ""}`}
           variant={enabled ? "default" : "secondary"}
         >
-          {enabled ? "On" : "Off"}
+          {enabled ? m.account_two_factor_on() : m.account_two_factor_off()}
         </Badge>
       }
-      description="Required for everyone on the team. Signing in with your password also asks for a code from your authenticator app."
+      description={m.account_two_factor_hint()}
       footer={
         enabled ? (
           <>
-            <span>Lost your phone? Use a backup code.</span>
+            <span>{m.account_two_factor_lost()}</span>
             <NewBackupCodes hasPassword={hasPassword} />
           </>
         ) : (
           <>
-            <span>Works with 1Password, Google Authenticator…</span>
+            <span>{m.account_two_factor_apps()}</span>
             <EnableTwoFactor hasPassword={hasPassword} />
           </>
         )
       }
-      title="Two-Factor Authentication"
+      title={m.account_two_factor()}
     >
       <div className="flex items-center gap-3 px-4 pb-4">
         <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
           <ShieldCheckIcon className="size-4" />
         </span>
         <div className="grid text-sm">
-          <span className="font-medium">Authenticator app</span>
+          <span className="font-medium">{m.account_two_factor_app()}</span>
           <span className="text-muted-foreground text-xs">
-            {enabled ? "Codes required at sign-in" : "Not set up yet"}
+            {enabled
+              ? m.account_two_factor_app_on()
+              : m.account_two_factor_app_off()}
           </span>
         </div>
       </div>

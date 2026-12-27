@@ -1,13 +1,9 @@
+import { m } from "../paraglide/messages";
 import { isFields, parsedDeep } from "./chat-changes";
 import type { Fields } from "./chat-changes";
-import { languageName } from "./locales";
+import { languageName } from "./format";
 
 const WRITES = /^(?:add|assemble|create|transfer|update|verify)_/u;
-
-export const stepName = (toolName: string) => {
-  const name = toolName.replaceAll("_", " ");
-  return name.charAt(0).toUpperCase() + name.slice(1);
-};
 
 const words = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -68,7 +64,7 @@ export const writtenBy = (
   if (toolName === "update_products") {
     const count = Array.isArray(record.products) ? record.products.length : 0;
     return {
-      name: count === 1 ? "1 product" : `${count} products`,
+      name: m.change_products({ count }),
       page: { to: "/products" },
     };
   }
