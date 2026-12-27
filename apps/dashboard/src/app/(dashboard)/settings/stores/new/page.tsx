@@ -3,6 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { Page } from "../../../../../components/page";
 import { PlanLimit } from "../../../../../components/plan-limit";
 import { api } from "../../../../../lib/api";
+import { localized } from "../../../../../lib/links";
 import { m } from "../../../../../paraglide/messages";
 import { StoreEditor } from "../components/store-editor";
 
@@ -28,7 +29,7 @@ export const route = defineRoute("/(dashboard)/settings/stores/new/")
       throw subscription.error;
     }
     if (team.data.me.role !== "owner") {
-      throw redirect("/settings/stores");
+      throw redirect(localized("/settings/stores"));
     }
     return {
       locations: locations.data,

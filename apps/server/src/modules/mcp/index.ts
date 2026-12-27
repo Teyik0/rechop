@@ -66,6 +66,7 @@ import {
   withPhotos,
 } from "./photos";
 import { questionsOf } from "./questions";
+import { interfaceInstructions } from "./screens";
 import { createMcpServer } from "./server";
 import type { Audience } from "./tools";
 import {
@@ -105,6 +106,7 @@ export const chatAgent = (api: AnyElysia) => {
 
   return ({
     apiKey,
+    language,
     organizationId,
     page,
     photos,
@@ -112,6 +114,7 @@ export const chatAgent = (api: AnyElysia) => {
     user,
   }: {
     apiKey: string;
+    language?: unknown;
     organizationId: string;
     page?: unknown;
     photos: File[];
@@ -131,6 +134,9 @@ export const chatAgent = (api: AnyElysia) => {
       CHAT_INSTRUCTIONS,
       ...(Value.Check(McpModel.page, page)
         ? [openPageInstructions(pageOf(page))]
+        : []),
+      ...(Value.Check(McpModel.interfaceLanguage, language)
+        ? [interfaceInstructions(language)]
         : []),
     ],
     agentLoopStrategy: maxIterations(MAX_CHAT_TURNS),
@@ -479,6 +485,7 @@ export const aiRouter = (api: AnyElysia) => {
         }
         const options = agent({
           apiKey: env.AI_API_KEY,
+          language: run.forwardedProps.language,
           organizationId,
           page: run.forwardedProps.page,
           photos,

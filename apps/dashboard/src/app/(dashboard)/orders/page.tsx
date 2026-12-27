@@ -66,6 +66,7 @@ import {
   formatCount,
   plural,
 } from "../../../lib/format";
+import { localized } from "../../../lib/links";
 import { m } from "../../../paraglide/messages";
 import { OrderRow } from "./components/order-row";
 import { countOf, OrderBadges, ShippingState } from "./components/order-status";
@@ -125,7 +126,7 @@ export const route = defineRoute("/(dashboard)/orders/")
             ? locations.find(({ id }) => id === remembered)
             : undefined;
         if (location) {
-          throw redirect(`/orders?locationId=${location.id}`);
+          throw redirect(localized(`/orders?locationId=${location.id}`));
         }
       }
       const list = (async () => {

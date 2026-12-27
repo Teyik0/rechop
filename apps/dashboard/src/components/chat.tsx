@@ -46,6 +46,7 @@ import { chatStorage, keepChatStored } from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
 import { withoutLocale } from "../lib/links";
 import { m } from "../paraglide/messages";
+import { getLocale } from "../paraglide/runtime";
 import { ToolApprovals } from "./chat-approvals";
 import { ChatChart, markdownComponents } from "./chat-chart";
 import { Composer } from "./chat-composer";
@@ -439,7 +440,8 @@ export function ChatPanel({ userId }: { userId: string }) {
   } = use(ChatContext);
   const { currentHref, refresh } = useRouter();
   const page = pageAt(currentHref);
-  const forwardedProps = useMemo(() => ({ page }), [page]);
+  const language = getLocale();
+  const forwardedProps = useMemo(() => ({ language, page }), [language, page]);
   const overlaid = useIsMobile(DOCKED_FROM);
   const {
     messages,

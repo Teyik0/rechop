@@ -7,13 +7,12 @@ import { AppSidebar } from "../../components/app-sidebar";
 import { ChatPanel, ChatProvider } from "../../components/chat";
 import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
-import { pageOf } from "../../lib/links";
+import { localized, pageOf } from "../../lib/links";
 import { LocalesContext } from "../../lib/locales";
 import { panelOpen } from "../../lib/panel-state";
 import { isPlatformAdmin } from "../../lib/platform";
 import { priceGroups, PriceListsContext } from "../../lib/prices";
 import { StoresContext } from "../../lib/stores";
-import { uiLanguages } from "../../lib/ui-languages";
 import { m } from "../../paraglide/messages";
 
 export const route = defineRoute("/(dashboard)")
@@ -35,18 +34,20 @@ export const route = defineRoute("/(dashboard)")
     );
     if (organizations?.length === 0) {
       throw redirect(
-        session && isPlatformAdmin(session.user) ? "/platform" : "/welcome",
+        localized(
+          session && isPlatformAdmin(session.user) ? "/platform" : "/welcome",
+        ),
       );
     }
     if (!(session && organizations)) {
-      throw redirect("/signin");
+      throw redirect(localized("/signin"));
     }
     if (!organization) {
-      throw redirect("/select-organization");
+      throw redirect(localized("/select-organization"));
     }
     const locked = !session.user.twoFactorEnabled;
     if (locked && pageOf(path) !== "/account") {
-      throw redirect("/account?tab=security");
+      throw redirect(localized("/account?tab=security"));
     }
     if (!locked && locales.error) {
       throw locales.error;
@@ -70,7 +71,6 @@ export const route = defineRoute("/(dashboard)")
         name,
         currency,
       })),
-      uiLanguages,
       catalogLocale: locked ? "en" : defaultLocaleOf(languages),
     };
   })
@@ -84,7 +84,6 @@ export const route = defineRoute("/(dashboard)")
       stores,
       sidebarOpen,
       chatOpen,
-      uiLanguages: languages,
       user,
     }) => (
       <LocalesContext value={locales}>
@@ -103,7 +102,6 @@ export const route = defineRoute("/(dashboard)")
                   </a>
 
                   <AppSidebar
-                    languages={languages}
                     organization={organization}
                     organizations={organizations}
                     user={user}
