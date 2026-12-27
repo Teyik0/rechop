@@ -59,6 +59,7 @@
   "chat_mode_ask": "Ask first",
   "chat_mode_auto": "Auto-approve",
   "chat_mode_auto_note": "Applies changes, but asks before deletions, discounts and other sensitive ones.",
+  "chat_mode_web_note": "This conversation read the web: each change waits for your approval.",
   "chat_change_removed": "· removed",
   "chat_change_becomes": "becomes",
   "chat_change_more": [

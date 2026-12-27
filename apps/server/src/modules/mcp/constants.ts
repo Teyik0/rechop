@@ -22,6 +22,12 @@ export const VIEW_PHOTOS = "view_photos";
 
 export const MAX_VIEWED_PHOTOS = 8;
 
+export const SEARCH_WEB = "search_web";
+
+export const MAX_WEB_RESULTS = 5;
+
+export const MAX_WEB_RESULT_CHARS = 3000;
+
 export const MAX_PAGE_CHARS = 200;
 
 export const PHOTO_REF = /^photo:[1-9]\d?$/u;
