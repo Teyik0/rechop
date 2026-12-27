@@ -143,13 +143,13 @@ jobs:
           SQL
 
       # Copied from production, whose secret encrypts them: the preview creates its own signing keys, and a member
-      # signs in with an emailed code, then sets two-factor up again.
+      # signs in with an emailed code, then sets two-factor up again. The admin keeps it on, without a secret: the code is enough.
       - name: Drop what the preview cannot decrypt
         run: |
-          psql "$PR_DATABASE_URL" --set=ON_ERROR_STOP=1 --single-transaction <<'SQL'
+          psql "$PR_DATABASE_URL" --set=ON_ERROR_STOP=1 --single-transaction --set=admin="$ADMIN_EMAIL" <<'SQL'
           delete from jwks;
           delete from "twoFactor";
-          update "user" set "twoFactorEnabled" = false where "twoFactorEnabled";
+          update "user" set "twoFactorEnabled" = (email = :'admin') where "twoFactorEnabled" or email = :'admin';
           SQL
 
       # The server connects as rechop_app, the role row security binds; it fails here if the role could read another merchant.
