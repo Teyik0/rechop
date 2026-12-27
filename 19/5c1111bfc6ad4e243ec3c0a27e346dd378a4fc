@@ -1,0 +1,198 @@
+apps/dashboard/src/app/(dashboard)/settings/stores/[id]/page.tsx
+  s_3277c2725e29e0::t_225372e0e33137 6,39-40
+apps/dashboard/messages/en/settings.json
+  s_3277c2725e29e0::t_f042174187c670 1-179
+apps/dashboard/messages/fr/refusal.json
+  s_3277c2725e29e0::t_64781d8885d72a 126
+  s_3277c2725e29e0::t_f042174187c670 90-125,127-204
+apps/server/src/modules/locales/errors.ts
+  s_3277c2725e29e0::t_b75bddfc71f0cf 73-74,83-87
+apps/dashboard/src/app/platform/components/merchant-facts.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 48
+apps/dashboard/project.inlang/settings.json
+  s_3277c2725e29e0::t_f042174187c670 22-28
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_3277c2725e29e0::t_2b3ad205a6ac43 90,96,138-142,146-147,151-152,156,159-161,166-170,173-176,187-188,191-193,198-199,202-203,256-260,282,331,335-341,366-372,375-376,387,392-394,399,401,405,410,414,416-418,420-426,455-457,465,468,475,482,486,579-581,589,595,613,616,626,637,640,660,679-680,695-697,703,708-710,730-732,740,750,760,796-798,803-804,840-841,862,866,868,874,878-879,926,934-935,945,957-958,960,974,982,985,988,995,1000-1002,1016-1019,1025,1046-1047,1091-1092,1115,1127,1148-1149,1171-1173,1207,1229,1232,1246,1250,1252-1254,1256,1258,1266,1279-1280,1284-1285,1293,1329-1330,1333-1334,1367-1371,1422-1424,1428-1432,1443,1450-1452,1481,1489,1506,1514,1524,1529,1556,1562-1564,1566,1629,1679,1733,1741-1742,1763,1770,1779,1792-1794,1796,1810,1812,1871,1882,1888,1902-1903,1918,1920,1935-1937,1944-1945,1950-1951,1971,1975-1976,1983,1993,1996-2000,2022,2056,2059,2094-2095,2101-2103,2116,2120,2126-2128,2138,2155,2188-2191
+  s_3277c2725e29e0::t_1393cdfd060b59 721,771,2162
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_3277c2725e29e0::t_1393cdfd060b59 37-38,54,56,59,65-66,366,397,477,488
+  s_3277c2725e29e0::t_b60c58db99ce33 1,4,23-24,28,39-43,46,49-50,55,57-58,61-64,68,121-131,153,201,205-206,209,212,217,222-226,234-235,251,258,271,279-280,289-290,298,305-306,308-312,322-341,353-354,362-363,377,384,406,411-420,425,433,443,452,462,468-469,476,486-487
+  s_3277c2725e29e0::t_00ef4924ef294d 60
+apps/dashboard/src/app/(dashboard)/settings/legal/constants.ts
+  s_3277c2725e29e0::t_b60c58db99ce33 6-9,12-13,24-25,31-32
+apps/dashboard/messages/en/refusal.json
+  s_3277c2725e29e0::t_f042174187c670 90-125,127-204
+  s_3277c2725e29e0::t_64781d8885d72a 126
+apps/dashboard/src/app/(dashboard)/settings/locations/components/locations-table.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 1,34,43,50-57,75,83-84,99-100,107-108,115,117,131,150,156,165-170,193,195,201,203,209,211,231-233
+apps/dashboard/messages/en/stores.json
+  s_3277c2725e29e0::t_f042174187c670 1-118
+apps/dashboard/messages/en/legal.json
+  s_3277c2725e29e0::t_1393cdfd060b59 69-73
+  s_3277c2725e29e0::t_f042174187c670 1-68,74
+apps/dashboard/messages/fr/stores.json
+  s_3277c2725e29e0::t_e13ca4674e187b 27,35
+  s_3277c2725e29e0::t_f042174187c670 1-26,28-34,36-118
+apps/dashboard/messages/en/team.json
+  s_3277c2725e29e0::t_59bfedc6722a7e 71
+  s_3277c2725e29e0::t_1393cdfd060b59 117-118
+  s_3277c2725e29e0::t_f042174187c670 1-70,72-116,119
+apps/dashboard/src/app/(dashboard)/discounts/[id]/page.tsx
+  s_3277c2725e29e0::t_2b3ad205a6ac43 6,28-31
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_3277c2725e29e0::t_225372e0e33137 1,47,51,76-77,81-82,90-91,114-115,120-121,131,138-139,225,227,259,311,318-319,327,336,338-350,361,366-368,396,401-404,417-418,427,453,467-471,487,494,510,523,528-532,540,544,561,579,597,603,613
+apps/dashboard/src/app/(dashboard)/settings/locations/components/opening-status.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 11,13,15-16,28,46-48,52,56,62-63,75,112-114,130-132,141-142,155-157
+apps/dashboard/src/app/(dashboard)/settings/locations/components/sold-by-field.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 7,67,75-77
+apps/dashboard/biome.jsonc
+  s_3277c2725e29e0::t_d0e3adb0a7e146 18,21
+apps/dashboard/messages/fr/rules.json
+  s_3277c2725e29e0::t_f042174187c670 10-27
+  s_3277c2725e29e0::t_b60c58db99ce33 28-30
+apps/dashboard/src/app/(dashboard)/settings/legal/[kind]/[language]/page.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 10,12,25,57-93
+apps/dashboard/src/app/(dashboard)/discounts/components/amounts.ts
+  s_3277c2725e29e0::t_2b3ad205a6ac43 11,100,103,112
+apps/dashboard/src/app/(dashboard)/settings/page.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 7,61-63,65,70-71,88-89,100-101
+apps/dashboard/src/app/(dashboard)/settings/locations/components/special-dates-field.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 23,77-79,108,115,140-142,159,164,168,171,183,190-192,219
+apps/dashboard/src/app/(dashboard)/discounts/new/page.tsx
+  s_3277c2725e29e0::t_2b3ad205a6ac43 4,9,12-13
+apps/dashboard/src/app/(dashboard)/settings/domains/page.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 6,23,25-28
+apps/dashboard/messages/fr/team.json
+  s_3277c2725e29e0::t_59bfedc6722a7e 71
+  s_3277c2725e29e0::t_f042174187c670 1-12,14-64,66-70,72-88,90-116,119
+  s_3277c2725e29e0::t_e13ca4674e187b 13,65,89
+  s_3277c2725e29e0::t_1393cdfd060b59 117-118
+apps/dashboard/src/app/(dashboard)/settings/locations/constants.ts
+  s_3277c2725e29e0::t_b60c58db99ce33 1-10
+apps/dashboard/src/app/(dashboard)/settings/locations/components/missed-pickups.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 5-6,11,20,22,34
+apps/dashboard/src/app/(dashboard)/settings/legal/page.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 6,36,38-41
+apps/server/tests/products/translations.test.ts
+  s_3277c2725e29e0::t_b75bddfc71f0cf 197
+apps/dashboard/src/app/(dashboard)/discounts/page.tsx
+  s_3277c2725e29e0::t_2b3ad205a6ac43 6,39,41
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/rate-dialog.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 56,61,97,154-156,160,213-216,223,235-237,246-248,266,273,285,313,320-322,343,347,362,364-368,377,379-381
+apps/dashboard/src/app/(dashboard)/settings/team/components/team-error.ts
+  s_3277c2725e29e0::t_3c8f9027a636df 3-5,7,11,15-16
+apps/dashboard/src/app/(dashboard)/settings/legal/components/text-editor.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 26-31,35-41,74,82-83,116,122-126,131,133,137,140,147-158,162-163,171,174
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-refusals.ts
+  s_3277c2725e29e0::t_64781d8885d72a 9-11
+  s_3277c2725e29e0::t_b60c58db99ce33 3-8
+apps/dashboard/src/app/(dashboard)/settings/locations/page.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 6,27,29-32
+apps/dashboard/src/app/(dashboard)/settings/components/plan-card.tsx
+  s_3277c2725e29e0::t_59bfedc6722a7e 1
+  s_3277c2725e29e0::t_3c8f9027a636df 23,25,31-32,37-41,57-59,61-63,113,127-129,141-143,157-159,165,178,181-184,187-191,194,198-199,201-204,207-210,214,227,232-244,264-266,278
+  s_3277c2725e29e0::t_1393cdfd060b59 118,120
+apps/dashboard/messages/fr/locations.json
+  s_3277c2725e29e0::t_1393cdfd060b59 157-158
+  s_3277c2725e29e0::t_f042174187c670 1-156,159
+apps/dashboard/src/lib/refusals.ts
+  s_3277c2725e29e0::t_64781d8885d72a 107-108
+  s_3277c2725e29e0::t_b60c58db99ce33 2,7,16-17,21-39,41-42,44-45,55,75-76,79-88,90-96,99,103-106,109,111-123,125,134,139-141,163-164,167-173,181,184-199,201-202,215-225
+apps/dashboard/messages/fr/settings.json
+  s_3277c2725e29e0::t_f042174187c670 1-113,115-120,122-179
+  s_3277c2725e29e0::t_e13ca4674e187b 114,121
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-gallery.tsx
+  s_3277c2725e29e0::t_225372e0e33137 36,38,52-55,57-75,79-82,86,101,111,115,129,136,145,169,172,190,198-199,235,245,252,259,306-309,330
+apps/dashboard/src/app/(dashboard)/settings/components/languages-card.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 24,28,34,36,49-50,53,56-60,89-92,97,105-107,113-115,119-121,132,155-157,174,181-184,186,199,208-209,211
+apps/dashboard/src/app/(dashboard)/settings/legal/components/texts-card.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 10-25,34,48,53,74,77-82,84
+apps/dashboard/src/app/(dashboard)/settings/locations/components/week-field.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 19,21,69,82,97-101,112,115,140,143,153,156,190,195,201,207
+apps/dashboard/src/app/(dashboard)/settings/team/components/invite-dialog.tsx
+  s_3277c2725e29e0::t_59bfedc6722a7e 104
+  s_3277c2725e29e0::t_3c8f9027a636df 27,45,74,87-88,97,103,122,124
+apps/dashboard/messages/en/discounts.json
+  s_3277c2725e29e0::t_1393cdfd060b59 302-304
+  s_3277c2725e29e0::t_f042174187c670 1-301,305
+apps/dashboard/src/app/(dashboard)/settings/team/page.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 6,25,27-30
+apps/dashboard/src/app/(dashboard)/settings/stores/page.tsx
+  s_3277c2725e29e0::t_225372e0e33137 6,35,37-40
+apps/dashboard/messages/fr/legal.json
+  s_3277c2725e29e0::t_1393cdfd060b59 69-73
+  s_3277c2725e29e0::t_f042174187c670 1-68,74
+apps/dashboard/src/app/(dashboard)/settings/constants.ts
+  s_3277c2725e29e0::t_3c8f9027a636df 3-4,8-10,15-17,21-23,27-29,33-34,38-39
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 22,39-47,54,63,66,89,102,111,113,123,127-131,141,143-152,175,188,196,203,216,224-227,230-232,235,254
+apps/dashboard/src/app/(dashboard)/settings/shipping/page.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 7,46,48-51
+apps/dashboard/src/app/(dashboard)/settings/team/components/invitations-card.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 11-12,37,51,57-58,62,80,82-87,91-93,99,102-104,110
+apps/dashboard/src/app/(dashboard)/settings/team/components/role-field.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 4,16,33,35
+apps/dashboard/src/app/(dashboard)/settings/team/constants.ts
+  s_3277c2725e29e0::t_3c8f9027a636df 3-4,7-8,12-13,17-18,23
+apps/dashboard/src/app/(dashboard)/settings/stores/components/sold-locations-field.tsx
+  s_3277c2725e29e0::t_225372e0e33137 14,75,82,94,112,116-119
+apps/dashboard/src/app/(dashboard)/settings/stores/components/gallery-draft.ts
+  s_3277c2725e29e0::t_225372e0e33137 10,112,116
+apps/dashboard/src/app/(dashboard)/settings/stores/components/stores-table.tsx
+  s_3277c2725e29e0::t_225372e0e33137 18-19,27,43-45,55,63-71,96-103,113-115
+apps/dashboard/messages/en/rules.json
+  s_3277c2725e29e0::t_b60c58db99ce33 28-30
+  s_3277c2725e29e0::t_f042174187c670 10-27
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_3277c2725e29e0::t_b60c58db99ce33 10,20-21,60-63,229,231,238-240,246-247,261,267-270,274,283,286,289,292,297,305-308,322,328
+apps/dashboard/messages/en/locations.json
+  s_3277c2725e29e0::t_f042174187c670 1-156,159
+  s_3277c2725e29e0::t_1393cdfd060b59 157-158
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_3277c2725e29e0::t_b60c58db99ce33 48,120,123,125,130-131,140,142,147-148,150,204-205,208,259-260,273-274,282,289,292,305,327,334-337,342-345,365-367,370-371,389-391,399,420,423,437,440,460,469,489-492,499-503,512,518,520,523,537-538,545-547,562,573-574,578-579,587
+  s_3277c2725e29e0::t_1393cdfd060b59 318
+apps/dashboard/src/app/(dashboard)/settings/team/components/api-keys-card.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 42-43,47-48,57-74,98-99,116,131,156,162-165,170,188,193,207,212,217,234,239,243,256,265,271,300,309-311,329,339,356-358,362-363,367,377-379
+  s_3277c2725e29e0::t_1393cdfd060b59 226,253
+apps/dashboard/src/app/(dashboard)/discounts/components/discounts-table.tsx
+  s_3277c2725e29e0::t_2b3ad205a6ac43 36,39,43,80-88,90,92-95,111,120,122-124,128-135,138,148,167,183-188,191,195,197,206-208,216,218,235,256-258,279,281,284,286,289,294,296,334,338,342,358-360,374,386-387,389,391-397,413,423-425,427,444,448-450,479,482-483
+apps/dashboard/src/app/(dashboard)/settings/team/components/members-card.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 30-31,67-69,94,103-107,134-135,142-144,150-152,191,196,208,225-229,235,256,276,278,291,294-295,306-309,311,313-314
+apps/dashboard/src/app/(dashboard)/settings/stores/new/page.tsx
+  s_3277c2725e29e0::t_225372e0e33137 6,39,43-44,46
+apps/server/src/modules/legal/model.ts
+  s_3277c2725e29e0::t_1393cdfd060b59 108-110
+  s_3277c2725e29e0::t_b60c58db99ce33 111
+  s_3277c2725e29e0::t_b75bddfc71f0cf 259
+apps/dashboard/src/app/(dashboard)/settings/components/payment-account-card.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 36,68,77-80,82,92-94,99,115,134,136,140,144,148,154
+apps/dashboard/messages/fr/discounts.json
+  s_3277c2725e29e0::t_e13ca4674e187b 47
+  s_3277c2725e29e0::t_f042174187c670 1-46,48-301,305
+  s_3277c2725e29e0::t_1393cdfd060b59 302-304
+apps/dashboard/src/app/(dashboard)/settings/components/organization-name-card.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 11,19,22-29,40,49,63,67-68,71,74,83
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/contact-dialog.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 21,28,32-39,76,82,94-95,102-103,118,122,124-126
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/shipping-rates.tsx
+  s_3277c2725e29e0::t_3c8f9027a636df 17,20,72,77,87-90,108-109,112,147,155,159,171,175-177,184-186,188,205-218,226,231,241,243,251,275-277
+  s_3277c2725e29e0::t_59bfedc6722a7e 1
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-draft.ts
+  s_3277c2725e29e0::t_225372e0e33137 7,84-85,87,96-97,103,115,118,120,183,186,189,191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "195c1111bfc6ad4e243ec3c0a27e346dd378a4fc",
+  "prompts": {},
+  "sessions": {
+    "s_3277c2725e29e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70ac5e42-6166-45e4-b4e7-80b34cc90883",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
