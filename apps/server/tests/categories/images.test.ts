@@ -418,7 +418,10 @@ describe.concurrent("category images", () => {
         gate.resolve();
         uploads.deleteFiles.mockImplementation(succeed);
       }
-      await expectDequeued(keys);
+      await waitFor(async () => {
+        await api.categories({ id: Bun.randomUUIDv7() }).delete();
+        expect(await queuedImages(keys)).toEqual([]);
+      });
     },
   );
 
