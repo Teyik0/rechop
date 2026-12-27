@@ -373,7 +373,10 @@ export const auth = betterAuth({
         }
         return;
       }
-      if (!signsInByEmail(ctx.path, { ...ctx.body })) {
+      if (
+        env.NODE_ENV === "preview" ||
+        !signsInByEmail(ctx.path, { ...ctx.body })
+      ) {
         return;
       }
       const email = String(ctx.body?.email ?? "").toLowerCase();
