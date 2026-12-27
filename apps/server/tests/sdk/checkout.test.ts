@@ -152,6 +152,12 @@ const buyAt = async ({
   };
 };
 
+const ordersOfBuyer = (email: string) =>
+  testDb.db
+    .select({ id: orderTable.id })
+    .from(orderTable)
+    .where(eq(orderTable.buyerEmail, email));
+
 type Checkout = Awaited<ReturnType<typeof buyAt>>["checkout"];
 
 const until = (
@@ -520,6 +526,8 @@ describe("The SDK's order flow against the API", () => {
         code: codeSentTo(email).value,
       });
       expectDefined(signedIn);
+      expect(checkout.get().pending).toBe(true);
+      await until(checkout, ({ pending }) => !pending);
 
       await checkout.order({ address: buyer.address });
       expect(checkout.get().refusal?.code).toBe("ACCOUNT_NAME_REQUIRED");
@@ -551,6 +559,11 @@ describe("The SDK's order flow against the API", () => {
       await payOrder(placed.order);
       const { data: orders } = await rechop.account.orders();
       expect(orders).toMatchObject([{ id: placed.order.id, status: "PAID" }]);
+      expect(rechop.cart.get().items).toHaveLength(1);
+      expect(
+        rechop.cart.close({ orderId: placed.order.id, status: "PAID" }),
+      ).toBe(true);
+      expect(rechop.cart.get()).toEqual({ items: [] });
 
       await rechop.account.signOut();
       expect(rechop.account.get()).toEqual({ customer: null });
@@ -570,8 +583,16 @@ describe("The SDK's order flow against the API", () => {
       expectDefined(signedIn);
       await earlier.account.update({ name: "Camille Martin" });
 
-      const { buyer, checkout, left, rechop } = await buyAt();
+      const { buyer, checkout, cutOff, left, rechop } = await buyAt({
+        cutOnce: ({ pathname }) => pathname.endsWith("/account"),
+      });
       expect(rechop.account.get()).toEqual({ customer: undefined });
+      expect(cutOff).toBe(false);
+      await checkout.order(buyer);
+      expect(checkout.get().refusal?.code).toBe("NETWORK_ERROR");
+      expect(rechop.account.get()).toEqual({ customer: undefined });
+      expect(left).toHaveLength(0);
+      expect(await ordersOfBuyer(buyer.email)).toEqual([]);
       const placed = await checkout.order({ address: buyer.address });
       expectDefined(placed);
       expect(left).toHaveLength(1);

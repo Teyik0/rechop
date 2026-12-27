@@ -1,6 +1,7 @@
 import type { CartContent, Quote } from "./cart";
 import { inBrowser, withoutCodeOf } from "./cart";
 import type { Body, Data, Problem } from "./client";
+import { unreachable } from "./client";
 import type { Country, Locale } from "./contract.gen";
 import type { LocalCode, Messages } from "./messages";
 import type { Observable } from "./observable";
@@ -302,7 +303,6 @@ export const createCheckout = (
 
   const refused = async (problem: Problem, typed: string) => {
     const code = "code" in problem ? problem.code : undefined;
-    rechop.account.lost(problem);
     if (code === "ADDRESS_UNCONFIRMED") {
       doubtful = typed;
     }
@@ -374,6 +374,9 @@ export const createCheckout = (
     const known = rechop.account.get().customer;
     const customer =
       known === undefined ? await rechop.account.refresh() : known;
+    if (rechop.account.get().customer === undefined) {
+      return unreachable(undefined);
+    }
     if (!customer) {
       return typed.email && typed.name
         ? {
@@ -443,6 +446,7 @@ export const createCheckout = (
       return;
     }
     rechop.cart.setReplaces(ordering.guest ? data.order.id : undefined);
+    rechop.cart.setPlaced(data.order.id);
     if (!data.checkoutUrl) {
       refuse("STRIPE_UNAVAILABLE");
       return data;

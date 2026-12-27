@@ -26,7 +26,7 @@ export const LIMITS = {
   "account-code:network": { max: 3, period: "10 minutes" },
   "account-code:network-day": { max: 10, period: "24 hours" },
   "account-code:network-all": { max: 120, period: "1 hour" },
-  "account-code:platform": { max: 5000, period: "24 hours" },
+  "account-code:platform": { max: 2000, period: "1 hour" },
   "account-code:email": { max: 30, period: "24 hours" },
   "account-code:address": { max: 60, period: "24 hours" },
   "account-password:email": { max: 10, period: "1 hour" },

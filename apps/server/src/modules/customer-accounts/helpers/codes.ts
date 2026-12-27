@@ -40,15 +40,17 @@ const live = ({ id, email, purpose }: Asked & { id: string }) =>
     gt(customerCodeTable.expiresAt, sql`now()`),
   );
 
-export async function wasAsked(
+export async function isRight(
   tx: Pick<Tx, "select">,
-  asked: Asked & { id: string },
+  { code, ...asked }: Asked & { code: string; id: string },
 ) {
-  const [code] = await tx
-    .select({ id: customerCodeTable.id })
+  const [held] = await tx
+    .select({ codeHash: customerCodeTable.codeHash })
     .from(customerCodeTable)
     .where(live(asked));
-  return Boolean(code);
+  return (
+    held !== undefined && sameHash(held.codeHash, codeHash(asked.id, code))
+  );
 }
 
 export async function takeCode(

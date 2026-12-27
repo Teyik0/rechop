@@ -32,7 +32,7 @@ import {
   SessionRequired,
 } from "./errors";
 import type { Typed } from "./helpers/codes";
-import { issueCode, takeCode, tried, wasAsked } from "./helpers/codes";
+import { isRight, issueCode, takeCode, tried } from "./helpers/codes";
 import { sendCode, tell } from "./helpers/emails";
 import { countPasswordTry, limitCodes } from "./helpers/limits";
 import { leaked, passwordMatches } from "./helpers/secrets";
@@ -135,9 +135,8 @@ export const customerAccountService = {
       login &&
       right &&
       (await withTenant(organizationId, async (tx) => {
-        const [still] = await readLogin(tx).for("share", {
-          of: customerLoginTable,
-        });
+        await holdSheet(tx, email);
+        const [still] = await readLogin(tx);
         if (still?.passwordHash !== login.passwordHash) {
           return;
         }
@@ -185,12 +184,13 @@ export const customerAccountService = {
     password: string;
   }) {
     const typed = tried(email, "password", code);
-    const asked = await withTenant(
+    const right = await withTenant(
       shop.organizationId,
-      (tx) => wasAsked(tx, typed),
+      (tx) => isRight(tx, typed),
       SNAPSHOT,
     );
-    if (!asked) {
+    if (!right) {
+      await withTenant(shop.organizationId, (tx) => takeCode(tx, typed));
       return new CodeInvalid();
     }
     if (await leaked(password)) {

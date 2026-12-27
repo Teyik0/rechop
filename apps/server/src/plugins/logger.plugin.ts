@@ -31,7 +31,7 @@ const integration = defineFrameworkIntegration<Request>({
 
 const REFUSED_UNREAD = new Set([413, 429]);
 const UNLOGGED_BODY =
-  /^\/(?:chat|stores\/[^/]+\/(?:withdrawals|account(?:\/.*)?))\/*$/u;
+  /^\/(?:chat|stores\/[^/]+\/(?:withdrawals|(?:account|addresses)(?:\/.*)?))\/*$/u;
 
 const requests = new WeakMap<Request, FrameworkRequestHandle>();
 

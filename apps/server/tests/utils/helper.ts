@@ -2231,26 +2231,19 @@ export const race = async <A, B>(
     bothWaiting(testDb),
   );
 
-export const inTurnUnder = async <A, B>(
+export const inTurn = async <A, B>(
   testDb: TestDatabase,
-  lock: (tx: TestTx) => PromiseLike<unknown>,
+  table: Lockable,
+  id: string,
   first: () => PromiseLike<A>,
   second: () => PromiseLike<B>,
 ) => {
   const later = Promise.withResolvers<B>();
   return await Promise.all([
-    runBlocked(testDb, lock, first, async (tx) => {
+    runBlocked(testDb, lockRow(table, id), first, async (tx) => {
       later.resolve(second());
       await bothWaiting(testDb)(tx);
     }),
     later.promise,
   ]);
 };
-
-export const inTurn = <A, B>(
-  testDb: TestDatabase,
-  table: Lockable,
-  id: string,
-  first: () => PromiseLike<A>,
-  second: () => PromiseLike<B>,
-) => inTurnUnder(testDb, lockRow(table, id), first, second);

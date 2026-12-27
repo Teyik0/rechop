@@ -53,8 +53,9 @@ test("logs the body of a refused request, but never the conversation of a refuse
   }
 });
 
-test("never logs what a customer types to sign in, nor their token", async () => {
-  const account = `/stores/${Bun.randomUUIDv7()}/account`;
+test("never logs what a customer types to sign in, nor their token or the address they search", async () => {
+  const store = `/stores/${Bun.randomUUIDv7()}`;
+  const account = `${store}/account`;
   const token = `rcs_${"t".repeat(43)}`;
   const typed = [
     await send(`${account}/sessions`, {
@@ -64,6 +65,11 @@ test("never logs what a customer types to sign in, nor their token", async () =>
     await send(
       `${account}/deletion`,
       { code: { id: Bun.randomUUIDv7(), value: "482913" } },
+      { authorization: `Bearer ${token}` },
+    ),
+    await send(
+      `${store}/addresses/suggestions`,
+      { input: "12 rue de jeanne.martin" },
       { authorization: `Bearer ${token}` },
     ),
   ];

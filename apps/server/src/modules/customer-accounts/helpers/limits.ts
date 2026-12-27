@@ -1,6 +1,7 @@
 import { networkOf } from "@rechop/server/lib/network";
 import type { LIMITS } from "@rechop/server/lib/rate-limit";
 import { countUse, giveBack, overLimit } from "@rechop/server/lib/rate-limit";
+import { log } from "evlog";
 
 import { CodeLimitReached, SignInLimitReached } from "../errors";
 import { emailKey } from "./secrets";
@@ -47,6 +48,9 @@ export async function limitCodes(
     // biome-ignore lint/performance/noAwaitInLoops: a send refused by one limit does not count in the next
     const refused = await overLimit(limit, id);
     if (refused) {
+      if (limit === "account-code:platform") {
+        log.warn({ action: "account_codes_capped", resetAt: refused.resetAt });
+      }
       return new CodeLimitReached(refused.resetAt);
     }
   }
@@ -56,19 +60,19 @@ export async function countPasswordTry(
   asker: Asker,
 ): Promise<SignInLimitReached | { forgive: () => Promise<void> }> {
   const counted: { id: string; limit: Counted[0]; resetAt: Date }[] = [];
+  const forgive = async () => {
+    await Promise.all(
+      counted.map(({ id, limit, resetAt }) => giveBack(limit, id, resetAt)),
+    );
+  };
   for (const [limit, id] of failures(asker)) {
     // biome-ignore lint/performance/noAwaitInLoops: a try refused by one limit does not count in the next
     const { over, resetAt } = await countUse(limit, id);
     if (over) {
+      await forgive();
       return new SignInLimitReached(resetAt);
     }
     counted.push({ id, limit, resetAt });
   }
-  return {
-    forgive: async () => {
-      await Promise.all(
-        counted.map(({ id, limit, resetAt }) => giveBack(limit, id, resetAt)),
-      );
-    },
-  };
+  return { forgive };
 }

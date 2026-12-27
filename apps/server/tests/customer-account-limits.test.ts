@@ -98,6 +98,35 @@ describe.concurrent("Customer account limits", () => {
     expect([answered(401), answered(429)]).toEqual([max, max]);
   });
 
+  test("a network gets thirty wrong passwords an hour in a store, and closes no account beyond", async () => {
+    const prefix = network();
+    const { email } = await from(network()).signUp();
+    const { max } = LIMITS["account-password:network"];
+    const guesses = await Promise.all(
+      Array.from({ length: max + 1 }, () =>
+        from(prefix).account.sessions.post({
+          email: customerEmail(),
+          password: PASSWORD,
+        }),
+      ),
+    );
+    expect(statusesOf(guesses)).toEqual({ 401: max, 429: 1 });
+    const onOne = await Promise.all(
+      Array.from({ length: LIMITS["account-password:email"].max + 1 }, () =>
+        from(prefix).account.sessions.post({
+          email,
+          password: "a wrong guess",
+        }),
+      ),
+    );
+    expect(statusesOf(onOne)).toEqual({ 429: onOne.length });
+    const theirs = await from(network()).account.sessions.post({
+      email,
+      password: PASSWORD,
+    });
+    expect(theirs.status).toBe(201);
+  });
+
   test("a network gets three codes in ten minutes for an email, and the others are still served", async () => {
     const prefix = network();
     const email = customerEmail();

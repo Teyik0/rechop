@@ -56,6 +56,11 @@ export const INITIAL_QUOTE: QuoteState = Object.freeze({
   removed: false,
 });
 
+const buyerOf = ({ account }: Rechop) => {
+  const { customer } = account.get();
+  return customer === undefined ? undefined : (customer?.id ?? null);
+};
+
 export const watchQuote = (
   rechop: Rechop,
   options: QuoteOptions,
@@ -122,11 +127,25 @@ export const watchQuote = (
     },
     start: () => {
       price();
-      return rechop.cart.subscribe(() => {
+      let buyer = buyerOf(rechop);
+      const stopAccount = rechop.account.subscribe(() => {
+        const next = buyerOf(rechop);
+        const changed =
+          next !== buyer && !(buyer === undefined && next === null);
+        buyer = next;
+        if (changed) {
+          price();
+        }
+      });
+      const stopCart = rechop.cart.subscribe(() => {
         if (rechop.cart.get() !== state.get().cart) {
           price();
         }
       });
+      return () => {
+        stopAccount();
+        stopCart();
+      };
     },
   };
 };

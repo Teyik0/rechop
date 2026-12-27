@@ -35,7 +35,7 @@ import {
   delivery,
   expectDefined,
   expectNoDrift,
-  inTurnUnder,
+  inTurn,
   mockStripe,
   named,
   openPayments,
@@ -78,16 +78,6 @@ const ageSession = (
 
 const TOKEN = /^rcs_[\w-]{43}$/u;
 const SECRET = /hash|rcs_/iu;
-
-const lockOf = (
-  tx: Parameters<Parameters<typeof testDb.db.transaction>[0]>[0],
-  customerId: string,
-) =>
-  tx
-    .select({ customerId: customerLoginTable.customerId })
-    .from(customerLoginTable)
-    .where(eq(customerLoginTable.customerId, customerId))
-    .for("update");
 
 const refusalsOf = (answers: { error: { value: unknown } | null }[]) =>
   answers.map(
@@ -274,6 +264,17 @@ describe.concurrent("A customer account", () => {
       });
       expect(guessed.status).toBe(422);
       expect(guessed.error?.value).toMatchObject({ code: "CODE_INVALID" });
+      const mistyped = await visitor.account.sessions.post({
+        email,
+        code: { id: code.id, value: wrong(code.value) },
+        password: COMPROMISED_PASSWORD,
+      });
+      expect(mistyped.error?.value).toMatchObject({ code: "CODE_INVALID" });
+      const [tried] = await testDb.db
+        .select({ attempts: customerCodeTable.attempts })
+        .from(customerCodeTable)
+        .where(eq(customerCodeTable.id, code.id));
+      expect(tried).toEqual({ attempts: 1 });
       const typed = await visitor.account.sessions.post({
         email,
         code,
@@ -439,10 +440,6 @@ describe.concurrent("A customer account", () => {
   });
 
   describe.concurrent("Two requests at once", () => {
-    const lockLogin =
-      (customerId: string) => (tx: Parameters<typeof lockOf>[0]) =>
-        lockOf(tx, customerId);
-
     const signedUp = async () => {
       const phone = visitorOn(site.origin);
       const laptop = visitorOn(site.origin);
@@ -465,9 +462,10 @@ describe.concurrent("A customer account", () => {
       "a sign-in with the old password that passes before the new one is chosen is signed out by it",
       async () => {
         const { change, customerId, withOld } = await signedUp();
-        const [old, changed] = await inTurnUnder(
+        const [old, changed] = await inTurn(
           testDb,
-          lockLogin(customerId),
+          customerTable,
+          customerId,
           withOld,
           change,
         );
@@ -484,9 +482,10 @@ describe.concurrent("A customer account", () => {
       "a sign-in with the old password that comes after the new one is chosen is refused",
       async () => {
         const { change, customerId, withOld } = await signedUp();
-        const [changed, old] = await inTurnUnder(
+        const [changed, old] = await inTurn(
           testDb,
-          lockLogin(customerId),
+          customerTable,
+          customerId,
           change,
           withOld,
         );
@@ -521,6 +520,30 @@ describe.concurrent("A customer account", () => {
         });
         other.carry(entered.data?.token ?? "rcs_".padEnd(47, "x"));
         expect((await other.account.get()).status).toBe(401);
+      },
+    );
+
+    test.serial(
+      "a deletion and a sign-in by password never wait for each other either",
+      async () => {
+        const visitor = visitorOn(site.origin);
+        const other = visitorOn(site.origin);
+        const { customer, email } = await visitor.signUp();
+        const deletion = await visitor.askCode(email, "deletion");
+        const [deleted, entered] = await race(
+          testDb,
+          customerTable,
+          customer.id,
+          () => visitor.account.deletion.post({ code: deletion }),
+          () => other.account.sessions.post({ email, password: PASSWORD }),
+        );
+        expect(deleted.data).toEqual({ id: customer.id });
+        expect([201, 401]).toContain(entered.status);
+        expect(await heldOn(customer.id, email)).toEqual({
+          logins: 0,
+          sessions: 0,
+          codes: 0,
+        });
       },
     );
 

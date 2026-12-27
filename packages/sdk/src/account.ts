@@ -26,7 +26,6 @@ export interface Account extends Observable<AccountState> {
   addresses: Client["addresses"];
   delete: (code: string) => Promise<Answer<"accountDeletion">>;
   export: Client["account"]["export"];
-  lost: (problem: Problem | null, sentToken?: string | null) => boolean;
   orders: Client["account"]["orders"];
   refresh: () => Promise<Customer | null>;
   resetPassword: (
@@ -86,17 +85,19 @@ const memoryStore = (): SessionStore => {
 
 const localStore = (key: string): SessionStore => {
   const fallback = memoryStore();
+  let refused = false;
   return {
     get: () => {
       try {
-        return storageOf("localStorage")?.getItem(key) ?? fallback.get();
+        const storage = storageOf("localStorage");
+        return storage && !refused ? storage.getItem(key) : fallback.get();
       } catch {
         return fallback.get();
       }
     },
     set: (token) => {
       fallback.set(token);
-      unlessStorageRefuses(() => {
+      refused = !unlessStorageRefuses(() => {
         const storage = storageOf("localStorage");
         if (token) {
           storage?.setItem(key, token);
@@ -144,7 +145,15 @@ const codeIds = (storeId: string) => {
   };
 };
 
-export const createAccount = (client: Client, store: SessionStore): Account => {
+export type Lost = (
+  problem: Problem | null,
+  sentToken?: string | null,
+) => boolean;
+
+export const createAccount = (
+  client: Client,
+  store: SessionStore,
+): { account: Account; lost: Lost } => {
   const state = observable<AccountState>(UNKNOWN_ACCOUNT);
   const codes = codeIds(client.storeId);
   let reading = 0;
@@ -155,7 +164,7 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
     state.set(SIGNED_OUT);
   };
 
-  const lost: Account["lost"] = (problem, sent = store.get()) => {
+  const lost: Lost = (problem, sent = store.get()) => {
     const refused =
       problem !== null &&
       "code" in problem &&
@@ -201,16 +210,13 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
       state.set({ customer: data });
       return data;
     }
-    if (!lost(error, sent) && state.get().customer === undefined) {
-      state.set(SIGNED_OUT);
-    }
+    lost(error, sent);
     return state.get().customer ?? null;
   };
 
-  return {
+  const account: Account = {
     get: state.get,
     subscribe: state.subscribe,
-    lost,
     refresh,
     sendCode: async (email, asked, locale) => {
       const purpose = asked ?? "signIn";
@@ -279,4 +285,5 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
       return () => window.removeEventListener("storage", follow);
     },
   };
+  return { account, lost };
 };

@@ -3,11 +3,15 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { api } from "@rechop/server/api";
 
 import type { SessionStore } from "../../../../packages/sdk/src/index";
-import { createRechop, messageOf } from "../../../../packages/sdk/src/index";
-import { spiceWorldStoreId } from "../setup";
+import {
+  createRechop,
+  messageOf,
+  watchQuote,
+} from "../../../../packages/sdk/src/index";
+import { spiceWorldStoreId, testDb } from "../setup";
 import { codeSentTo, customerEmail, PASSWORD } from "../utils/customers";
 import { proveSite } from "../utils/guests";
-import { expectDefined } from "../utils/helper";
+import { createTestVariant, expectDefined, waitFor } from "../utils/helper";
 
 class MemoryStorage {
   readonly #items = new Map<string, string>();
@@ -265,6 +269,55 @@ describe("The SDK's customer account against the API", () => {
       expect((await late).error).toMatchObject({ code: "SESSION_REQUIRED" });
       expect(phone.account.get().customer?.email).toBe(email);
       expect((await phone.account.orders()).data).toEqual([]);
+    },
+  );
+
+  test.serial(
+    "prices the cart again when the customer signs in or out",
+    async () => {
+      const variant = await createTestVariant(testDb);
+      const rechop = page("memory");
+      rechop.cart.clear();
+      rechop.cart.add({ variantId: variant.id, quantity: 1 });
+      const watch = watchQuote(rechop, { locale: "fr" });
+      sent.length = 0;
+      const stop = watch.start();
+      const quotes = () => sent.filter(({ path }) => path === "/cart/quote");
+      const priced = (count: number) =>
+        waitFor(() => {
+          expect(quotes()).toHaveLength(count);
+          expect(watch.get().pending).toBe(false);
+          return Promise.resolve();
+        });
+      await priced(1);
+      await signedUp(rechop);
+      await priced(2);
+      await rechop.account.update({ name: "Camille Durand" });
+      await rechop.account.signOut();
+      await priced(3);
+      expect(quotes().map(({ signed }) => signed)).toEqual([
+        false,
+        true,
+        false,
+      ]);
+      stop();
+      rechop.cart.clear();
+    },
+  );
+
+  test.serial(
+    "is signed out in every tab once one of them signs out",
+    async () => {
+      const here = page();
+      const there = page();
+      const { customer } = await signedUp(there);
+      expect((await here.account.refresh())?.id).toBe(customer.id);
+      await here.account.signOut();
+      expect(browser.localStorage.getItem(SESSION)).toBeNull();
+      expect(await there.account.refresh()).toBeNull();
+      expect((await there.account.orders()).error).toMatchObject({
+        code: "SESSION_REQUIRED",
+      });
     },
   );
 
