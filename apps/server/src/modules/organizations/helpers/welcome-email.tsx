@@ -1,16 +1,29 @@
-import Welcome from "@rechop/emails/src/welcome";
+import type { Language } from "@rechop/emails/src/_components/brand";
+import { PLATFORM } from "@rechop/emails/src/_components/brand";
+import Welcome, { welcomeSubject } from "@rechop/emails/src/welcome";
+import { sender } from "@rechop/server/lib/brand";
 import { env } from "@rechop/server/lib/env";
 import { log } from "evlog";
 import { Resend } from "resend";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-export async function sendWelcome(email: string, storeName: string) {
+export async function sendWelcome(
+  email: string,
+  storeName: string,
+  language: Language,
+) {
   const { error } = await resend.emails.send({
-    from: "Rechop <noreply@rechop.app>",
+    from: sender(PLATFORM),
     to: [email],
-    subject: `Rechop - ${storeName} est créée`,
-    react: <Welcome dashboardLink={env.DASHBOARD_URL} storeName={storeName} />,
+    subject: welcomeSubject({ language, storeName }),
+    react: (
+      <Welcome
+        dashboardLink={env.DASHBOARD_URL}
+        language={language}
+        storeName={storeName}
+      />
+    ),
   });
   if (error) {
     log.warn({

@@ -1,60 +1,59 @@
-import {
-  Body,
-  Container,
-  Head,
-  Hr,
-  Html,
-  Link,
-  Preview,
-  Section,
-  Tailwind,
-  Text,
-} from "react-email";
+import { Text } from "react-email";
 
-function Welcome({
-  dashboardLink,
-  storeName,
-}: {
+import type { Language } from "./_components/brand";
+import { brandedSubject, PLATFORM } from "./_components/brand";
+import { Button, Layout, paragraph } from "./_components/layout";
+
+interface WelcomeProps {
   dashboardLink: string;
+  language: Language;
   storeName: string;
-}) {
+}
+
+const TEXTS = {
+  en: {
+    subject: (store: string) => `${store} is created`,
+    welcome: (store: string) =>
+      `Welcome! Your store ${store} is created on Rechop.`,
+    next: "Add your products, their prices and your shipping rates. The home page of your dashboard lists what is left to do before your first sale.",
+    open: "Open My Dashboard",
+  },
+  fr: {
+    subject: (store: string) => `${store} est créée`,
+    welcome: (store: string) =>
+      `Bienvenue ! Votre boutique ${store} est créée sur Rechop.`,
+    next: "Ajoutez vos produits, leurs prix et vos tarifs de livraison. La page d'accueil de votre back-office liste ce qu'il reste à faire avant votre première vente.",
+    open: "Ouvrir mon back-office",
+  },
+};
+
+export const welcomeSubject = ({
+  language,
+  storeName,
+}: Pick<WelcomeProps, "language" | "storeName">) =>
+  brandedSubject(
+    { language, name: PLATFORM },
+    TEXTS[language].subject(storeName),
+  );
+
+function Welcome({ dashboardLink, language, storeName }: WelcomeProps) {
+  const texts = TEXTS[language];
   return (
-    <Html lang="fr">
-      <Head />
-      <Preview>{`${storeName} est ouverte sur Rechop`}</Preview>
-      <Tailwind>
-        <Body className="bg-[#f6f9fc] font-sans" lang="fr">
-          <Container className="mx-auto mb-16 bg-white py-5">
-            <Section className="px-12">
-              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
-                Rechop
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Bienvenue ! Votre boutique {storeName} est créée sur Rechop.
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Ajoutez vos produits, leurs prix et vos tarifs de livraison
-                depuis votre tableau de bord. Les paiements et le branchement de
-                votre site arrivent bientôt : vous ne vendez rien tant qu'ils ne
-                sont pas activés.
-              </Text>
-              <Link
-                className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
-                href={dashboardLink}
-              >
-                Ouvrir mon tableau de bord
-              </Link>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe Rechop
-              </Text>
-            </Section>
-          </Container>
-        </Body>
-      </Tailwind>
-    </Html>
+    <Layout
+      brand={{ language, name: PLATFORM }}
+      preview={welcomeSubject({ language, storeName })}
+    >
+      <Text className={paragraph}>{texts.welcome(storeName)}</Text>
+      <Text className={paragraph}>{texts.next}</Text>
+      <Button href={dashboardLink}>{texts.open}</Button>
+    </Layout>
   );
 }
+
+Welcome.PreviewProps = {
+  dashboardLink: "https://dashboard.rechop.app",
+  language: "fr",
+  storeName: "Maison Verdier",
+} satisfies WelcomeProps;
 
 export default Welcome;

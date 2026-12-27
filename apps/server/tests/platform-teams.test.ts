@@ -25,13 +25,14 @@ import {
   race,
   randomLowerString,
   runBlocked,
+  speakEnglish,
 } from "./utils/helper";
 
 const password = "a-long-unique-test-passphrase";
 const INVITATION_LINK = /href="(?<link>[^"]*\/invitation\/[^"]*)"/u;
 const REASON = "Asked by the owner, called back on the number we had";
 const reason = { reason: REASON };
-const NOTICE = "Rechop - Your team changed";
+const NOTICE = "Rechop - Votre équipe a changé";
 const WITH_READ = {
   name: "agent",
   scopes: ["mcp:read" as const],
@@ -322,6 +323,22 @@ describe.concurrent("invite", () => {
       code: "INVITATION_NOT_FOUND",
     });
     expect((await accept(colleague, second)).status).toBe(200);
+  });
+
+  test("writes to a team in the main language of its catalog", async () => {
+    const owner = await newOwner();
+    await speakEnglish(owner.cookie);
+
+    const sent = await invite(owner.organizationId);
+
+    expect(sent.subject).toBe(
+      `Rechop invites you to join Shop ${owner.userId}`,
+    );
+    expect(lastEmailTo(sent.email)?.html).toContain("As a member");
+    expect(lastEmailTo(owner.email)).toMatchObject({
+      subject: "Rechop - Your team changed",
+      html: expect.stringContaining("The Rechop team invited"),
+    });
   });
 
   test("keeps working on a connection that already sent many", async () => {

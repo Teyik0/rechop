@@ -24,6 +24,7 @@ import {
   expectDefined,
   inTurn,
   mockStripe,
+  speakEnglish,
 } from "./utils/helper";
 
 const password = "password";
@@ -251,7 +252,7 @@ describe.concurrent("reset two-factor", () => {
     ).toMatchObject({ status: 401 });
     const email = lastEmailTo(owner.email);
     expect(email?.subject).toBe(
-      "Rechop - Your two-factor authentication was reset",
+      "Rechop - Votre double authentification a été réinitialisée",
     );
     expect(email?.html).not.toContain(REASON);
 
@@ -264,6 +265,15 @@ describe.concurrent("reset two-factor", () => {
     expect(loggedFor(owner.userId)).toMatchObject([
       { action: "two_factor_reset", adminId: admin.userId, reason: REASON },
     ]);
+  });
+
+  test("writes in the main language of their team", async () => {
+    const owner = await newOwner();
+    await speakEnglish(owner.cookie);
+    await platform.users({ id: owner.userId })["two-factor"].delete(reason);
+    expect(lastEmailTo(owner.email)?.subject).toBe(
+      "Rechop - Your two-factor authentication was reset",
+    );
   });
 
   test("says when the email did not leave", async () => {

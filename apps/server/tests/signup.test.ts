@@ -206,6 +206,19 @@ describe.concurrent("merchant signup", () => {
     });
   });
 
+  test("welcomes the owner in the language of their store", async () => {
+    const { email, cookie } = await signUp();
+    const { error } = await organizationAs(cookie).post({
+      ...store(),
+      locale: "en",
+    });
+    expect(error).toBeNull();
+    expect(lastEmailTo(email)).toMatchObject({
+      subject: "Rechop - Épices du Sud is created",
+      html: expect.stringContaining("Welcome! Your store"),
+    });
+  });
+
   test("a session opened before a password reset no longer reaches the account", async () => {
     const { email, cookie } = await signUp();
     expect(

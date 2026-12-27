@@ -1,4 +1,3 @@
-import { languageOf } from "@rechop/emails/src/_components/brand";
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
@@ -7,7 +6,6 @@ import { log } from "evlog";
 
 import {
   fulfillmentTable,
-  localeTable,
   locationTable,
   orderTable,
   storeTable,
@@ -16,6 +14,7 @@ import {
 import { sellerEmail } from "../../legal/helpers/email";
 import { currentSeller, sellerOf } from "../../legal/helpers/seller";
 import { readText } from "../../legal/helpers/texts";
+import { emailLanguage } from "../../locales/helpers/email-language";
 import { readHours } from "../../locations/helpers/pickup";
 import type * as OrderModel from "../model";
 import type { Alert, Sender } from "./order-emails";
@@ -177,13 +176,10 @@ async function readAlert(
   }
   const { email, name, store } = found;
   const order = await find({ id }, tx);
-  const [main] = await tx
-    .select({ code: localeTable.code })
-    .from(localeTable)
-    .where(eq(localeTable.isDefault, true));
+  const language = await emailLanguage(tx);
   return (
     order && {
-      language: languageOf(main?.code),
+      language,
       order,
       place: { email, name },
       store,

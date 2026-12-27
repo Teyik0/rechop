@@ -110,6 +110,7 @@ export const invite = ({
         email,
         role,
         organization: organization.name,
+        organizationId,
         owners: await ownersOf(tx, organizationId),
       };
     }),
@@ -184,6 +185,7 @@ const lockMember = async (
   return {
     ...member,
     email: user.email,
+    organizationId,
     owners: await ownersOf(tx, organizationId),
   };
 };
