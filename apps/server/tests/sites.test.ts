@@ -469,31 +469,41 @@ describe.concurrent("Merchant sites", () => {
     await removedMeanwhile("fails");
   });
 
-  test("keeps a request whose own read of public DNS missed a record another request found and renewed meanwhile", async () => {
-    const proven = await provenSite();
-    const { aWeekLater, longAgo, proof, read } = proven;
-    const held = () => {
-      const asked = Promise.withResolvers<void>();
-      const answered = Promise.withResolvers<void>();
-      slow.set(proof.name, { asked: asked.resolve, until: answered.promise });
-      return { asked: asked.promise, answer: answered.resolve };
+  test("keeps a request whose own read of public DNS missed, or could not read, a record another request found and renewed meanwhile", async () => {
+    const crossed = async (second: "absent" | "silent") => {
+      const proven = await provenSite();
+      const { aWeekLater, proof, read, twoWeeksLater } = proven;
+      const held = () => {
+        const asked = Promise.withResolvers<void>();
+        const answered = Promise.withResolvers<void>();
+        slow.set(proof.name, { asked: asked.resolve, until: answered.promise });
+        return { asked: asked.promise, answer: answered.resolve };
+      };
+      await (second === "silent" ? twoWeeksLater() : aWeekLater());
+      const before = (await read())?.checkedAt;
+      expectDefined(before);
+      const first = held();
+      const renewing = askCodeFrom(proven);
+      await first.asked;
+      const later = held();
+      const missing = askCodeFrom(proven);
+      await later.asked;
+      slow.delete(proof.name);
+      first.answer();
+      expect((await renewing).status).toBe(201);
+      if (second === "silent") {
+        unreachable.add(proof.name);
+      } else {
+        published.delete(proof.name);
+      }
+      later.answer();
+      expect((await missing).status).toBe(201);
+      const kept = await read();
+      expect(kept?.verifiedAt).toBeInstanceOf(Date);
+      expect(kept?.checkedAt?.getTime()).toBeGreaterThan(before.getTime());
     };
-    await aWeekLater();
-    const first = held();
-    const renewing = askCodeFrom(proven);
-    await first.asked;
-    const second = held();
-    const missing = askCodeFrom(proven);
-    await second.asked;
-    slow.delete(proof.name);
-    first.answer();
-    expect((await renewing).status).toBe(201);
-    published.delete(proof.name);
-    second.answer();
-    expect((await missing).status).toBe(201);
-    const kept = await read();
-    expect(kept?.verifiedAt).toBeInstanceOf(Date);
-    expect(kept?.checkedAt?.getTime()).toBeGreaterThan(longAgo.getTime());
+    await crossed("absent");
+    await crossed("silent");
   });
 
   test("reads it again for a customer already signed in: their token stops with the proof, never with a DNS failure", async () => {

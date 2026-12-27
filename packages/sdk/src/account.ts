@@ -210,6 +210,7 @@ export const createAccount = (
   };
 
   const lost: Lost = (problem, sent = store.get()) => {
+    emptied();
     const refused =
       problem !== null &&
       "code" in problem &&
@@ -222,8 +223,8 @@ export const createAccount = (
 
   const tracked = async <Kept extends { error: Problem | null }>(
     call: () => Promise<Kept>,
+    sent = store.get(),
   ) => {
-    const sent = store.get();
     const answer = await call();
     lost(answer.error, sent);
     return { answer, mine: store.get() === sent, sent };
@@ -301,16 +302,15 @@ export const createAccount = (
     signOut: async () => {
       leaves += 1;
       const sent = store.get();
+      leave();
       if (sent) {
-        await client.account.closeSession("current");
-      }
-      if (store.get() === sent) {
-        leave();
+        await client.account.closeSession("current", sent);
       }
     },
-    update: async (body) => {
-      const { answer, mine, sent } = await tracked(() =>
-        client.account.update(body),
+    update: async (body, held = store.get()) => {
+      const { answer, mine, sent } = await tracked(
+        () => client.account.update(body, held),
+        held,
       );
       if (answer.data && mine) {
         reading += 1;

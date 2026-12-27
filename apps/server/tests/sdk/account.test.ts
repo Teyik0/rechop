@@ -374,7 +374,7 @@ describe("The SDK's customer account against the API", () => {
   );
 
   test.serial(
-    "ignores the late answer of a call sent before the customer signed out, or in again",
+    "ignores the late answer of a call sent before the customer signed out, or in again, and forgets the session before the server answers a sign-out",
     async () => {
       const { email, rechop } = await signedUp();
       const renaming = hold("PATCH /account");
@@ -389,6 +389,7 @@ describe("The SDK's customer account against the API", () => {
       const closing = hold("DELETE /account/sessions/current");
       const leaving = rechop.account.signOut();
       await closing.answered;
+      expect(rechop.account.get()).toEqual({ customer: null });
       const again = await rechop.account.signIn({ email, password: PASSWORD });
       expect(again.error).toBeNull();
       closing.release();
@@ -500,9 +501,9 @@ describe("The SDK's customer account against the API", () => {
   );
 
   test.serial(
-    "opens nothing with a sign-in pending when another tab signed out, whether a read of the account or its own answer notices first, the account shown or not yet",
+    "opens nothing with a sign-in pending when another tab signed out, whether a read of the account, another call or its own answer notices first, the account shown or not yet",
     async () => {
-      const noticed = async (by: "answer" | "read" | "unread") => {
+      const noticed = async (by: "answer" | "call" | "read" | "unread") => {
         const here = page();
         const there = page();
         const { customer, email } = await signedUp(there);
@@ -516,6 +517,10 @@ describe("The SDK's customer account against the API", () => {
         if (by === "read") {
           expect(await here.account.refresh()).toBeNull();
         }
+        if (by === "call") {
+          const { error } = await here.account.orders();
+          expect(error).toMatchObject({ code: "SESSION_REQUIRED" });
+        }
         entering.release();
         expect((await entered).error).toBeNull();
         expect(here.account.get()).toEqual({ customer: null });
@@ -523,6 +528,7 @@ describe("The SDK's customer account against the API", () => {
         return { customer, email, here, there };
       };
       await noticed("read");
+      await noticed("call");
       await noticed("unread");
       const { customer, email, here, there } = await noticed("answer");
 
@@ -537,6 +543,42 @@ describe("The SDK's customer account against the API", () => {
         later.data?.token ?? null,
       );
       await here.account.signOut();
+    },
+  );
+
+  test.serial(
+    "keeps the session of a new password when the one it closes is refused meanwhile, and a sign-in pending on a page signed out",
+    async () => {
+      const { email, rechop } = await signedUp();
+      const asked = await rechop.account.sendCode(email, "password");
+      expect(asked.error).toBeNull();
+      const changing = hold("POST /account/sessions");
+      const changed = rechop.account.resetPassword({
+        email,
+        code: codeSentTo(email).value,
+        password: `${PASSWORD}-next`,
+      });
+      await changing.answered;
+      const closed = await rechop.account.orders();
+      expect(closed.error).toMatchObject({ code: "SESSION_REQUIRED" });
+      expect(rechop.account.get()).toEqual({ customer: null });
+      changing.release();
+      expect((await changed).error).toBeNull();
+      expect(rechop.account.get().customer?.email).toBe(email);
+      expect((await rechop.account.orders()).error).toBeNull();
+      await rechop.account.signOut();
+
+      const entering = hold("POST /account/sessions");
+      const entered = rechop.account.signIn({
+        email,
+        password: `${PASSWORD}-next`,
+      });
+      await entering.answered;
+      const refused = await rechop.account.orders();
+      expect(refused.error).toMatchObject({ code: "SESSION_REQUIRED" });
+      entering.release();
+      expect((await entered).error).toBeNull();
+      expect(rechop.account.get().customer?.email).toBe(email);
     },
   );
 

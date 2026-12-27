@@ -377,14 +377,15 @@ export const createCheckout = (
     { items, discountCode }: CartContent,
     typed: Partial<Buyer>,
   ): Promise<Ordering | Problem | "ACCOUNT_CHANGED"> => {
-    if (!customer.name && typed.name) {
-      const { error } = await rechop.account.update({ name: typed.name });
-      if (error) {
-        return error;
-      }
-    }
     const token = tokenFor(rechop.account, customer.id);
-    if (!token) {
+    const unnamed = token && !customer.name && typed.name;
+    const { error } = unnamed
+      ? await rechop.account.update({ name: unnamed }, token)
+      : { error: null };
+    if (error) {
+      return error;
+    }
+    if (!token || tokenFor(rechop.account, customer.id) !== token) {
       await rechop.account.refresh();
       return "ACCOUNT_CHANGED";
     }

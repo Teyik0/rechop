@@ -55,22 +55,26 @@ async function stillProven(shop: HostStore, host: string) {
     return true;
   }
   const found = await proofFound(proofOf(shop.organizationId, host));
-  if (found === undefined && age >= UNREAD_MS) {
-    log.warn({ action: "site_proof_unread", ...site });
-    return false;
-  }
   const written =
     found !== undefined &&
     (await withTenant(shop.organizationId, (tx) =>
       recheckSite(tx, site, { found, readAt }),
     ));
-  if (!written) {
-    return Boolean(await lastRead(shop, host));
+  if (written) {
+    if (!found) {
+      log.warn({ action: "site_proof_lost", ...site });
+    }
+    return found;
   }
-  if (!found) {
-    log.warn({ action: "site_proof_lost", ...site });
+  const now = await lastRead(shop, host);
+  if (!now) {
+    return false;
   }
-  return found;
+  if (now.getTime() !== readAt.getTime() || age < UNREAD_MS) {
+    return true;
+  }
+  log.warn({ action: "site_proof_unread", ...site });
+  return false;
 }
 
 export async function entryOrigin(shop: HostStore, origin: string | null) {

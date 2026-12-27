@@ -765,53 +765,60 @@ describe("The SDK's order flow against the API", () => {
   );
 
   test.serial(
-    "an order leaves with the session it was checked with, at whichever read of the session another tab's sign-in lands",
+    "an order and the name saved with it leave with the session that was checked, at whichever read of the session another tab's sign-in lands",
     async () => {
       const session = `rechop:${shop.store.id}:session`;
-      const { rechop: earlier } = await buyAt();
-      const email = customerEmail();
-      await earlier.account.sendCode(email, "password");
-      const { data: camille } = await earlier.account.signUp({
-        email,
-        code: codeSentTo(email).value,
-        password: PASSWORD,
-        name: "Camille Martin",
-      });
-      expectDefined(camille);
-      const lea = await visitorOn(origin, shop.store.id).signUp({
-        name: "Léa Durand",
-      });
-      const landing = async (read: number) => {
+      const there = visitorOn(origin, shop.store.id);
+      const lea = await there.signUp({ name: "Léa Durand" });
+      const landing = async (read: number, named: boolean) => {
+        const visitor = visitorOn(origin, shop.store.id);
+        const camille = named
+          ? await visitor.signUp({ name: "Camille Martin" })
+          : await visitor.enterByCode();
         storage.setItem(session, camille.token);
         const { buyer, checkout, left, rechop } = await buyAt();
         expect((await rechop.account.refresh())?.id).toBe(camille.customer.id);
         await until(checkout, ({ pending }) => !pending);
         storage.swapAtRead(read, session, lea.token);
-        const placed = await checkout.order({ address: buyer.address });
+        const placed = await checkout.order({
+          address: buyer.address,
+          ...(!named && { name: "Camille Martin" }),
+        });
         storage.swapAtRead(0, session, lea.token);
         expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
+        expect((await there.account.get()).data?.name).toBe("Léa Durand");
         if (!placed) {
           expect(checkout.get().refusal?.code).toBe("ACCOUNT_CHANGED");
           expect(left).toHaveLength(0);
           return "refused";
         }
         const [row] = await testDb.db
-          .select({ customerId: orderTable.customerId })
+          .select({
+            buyerName: orderTable.buyerName,
+            customerId: orderTable.customerId,
+          })
           .from(orderTable)
           .where(eq(orderTable.id, placed.order.id));
-        expect(row).toEqual({ customerId: camille.customer.id });
+        expect(row).toEqual({
+          buyerName: "Camille Martin",
+          customerId: camille.customer.id,
+        });
         return "placed";
       };
-      const outcomes = [
-        await landing(1),
-        await landing(2),
-        await landing(3),
-        await landing(4),
-        await landing(5),
-        await landing(6),
-        await landing(7),
-      ];
-      expect(new Set(outcomes)).toEqual(new Set(["refused", "placed"]));
+      const landings = async (
+        reads: number[],
+        named: boolean,
+      ): Promise<string[]> => {
+        const [read, ...later] = reads;
+        return read === undefined
+          ? []
+          : [await landing(read, named), ...(await landings(later, named))];
+      };
+      const outcomes = new Set(["refused", "placed"]);
+      const withName = await landings([4, 5, 6], true);
+      expect(new Set(withName)).toEqual(outcomes);
+      const withoutName = await landings([4, 5, 7, 8], false);
+      expect(new Set(withoutName)).toEqual(outcomes);
       storage.removeItem(session);
     },
   );

@@ -39,12 +39,18 @@ export interface Client {
       query?: Query<"accountCode">,
     ) => Promise<Answer<"accountCode">>;
     signIn: (body: Body<"accountSession">) => Promise<Answer<"accountSession">>;
-    update: (body: Body<"accountUpdate">) => Promise<Answer<"accountUpdate">>;
+    update: (
+      body: Body<"accountUpdate">,
+      token?: string | null,
+    ) => Promise<Answer<"accountUpdate">>;
     orders: (
       query?: Query<"accountOrders">,
     ) => Promise<Answer<"accountOrders">>;
     sessions: () => Promise<Answer<"accountSessions">>;
-    closeSession: (id: string) => Promise<Answer<"accountSessionClosed">>;
+    closeSession: (
+      id: string,
+      token?: string | null,
+    ) => Promise<Answer<"accountSessionClosed">>;
     export: () => Promise<Answer<"accountExport">>;
     delete: (
       body: Body<"accountDeletion">,
@@ -198,15 +204,15 @@ export const createClient = ({
         settle("accountCode", () => store.account.codes.post(body, { query })),
       signIn: (body) =>
         settle("accountSession", () => store.account.sessions.post(body)),
-      update: (body) =>
-        settle("accountUpdate", () => store.account.patch(body, signed())),
+      update: (body, held) =>
+        settle("accountUpdate", () => store.account.patch(body, signed(held))),
       orders: (query = {}) =>
         settle("accountOrders", () => store.orders.get({ ...signed(), query })),
       sessions: () =>
         settle("accountSessions", () => store.account.sessions.get(signed())),
-      closeSession: (id) =>
+      closeSession: (id, held) =>
         settle("accountSessionClosed", () =>
-          store.account.sessions({ id }).delete(undefined, signed()),
+          store.account.sessions({ id }).delete(undefined, signed(held)),
         ),
       export: () =>
         settle("accountExport", () => store.account.export.get(signed())),
