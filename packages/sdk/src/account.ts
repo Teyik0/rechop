@@ -155,8 +155,11 @@ const sessions = new WeakMap<
   { store: SessionStore; shown: () => string | null | undefined }
 >();
 
+export const tokenOf = (account: Account): string | null =>
+  sessions.get(account)?.store.get() || null;
+
 export const hasSession = (account: Account): boolean =>
-  Boolean(sessions.get(account)?.store.get());
+  tokenOf(account) !== null;
 
 export const hasChanged = (account: Account): boolean => {
   const held = sessions.get(account);
@@ -331,6 +334,9 @@ export const createAccount = (
       const followed = sessionKey(client.storeId);
       const follow = (event: StorageEvent) => {
         if (event.key === followed || event.key === null) {
+          if (shown && !store.get()) {
+            leaves += 1;
+          }
           refresh();
         }
       };

@@ -91,14 +91,21 @@ const buyAt = async ({
   at = shop,
   country,
   cutOnce,
+  holdOnce,
   termsId,
 }: {
   at?: Shop;
   country?: "FR";
   cutOnce?: (url: URL) => boolean;
+  holdOnce?: {
+    on: (url: URL) => boolean;
+    reached: () => void;
+    until: Promise<void>;
+  };
   termsId?: string;
 } = {}) => {
   let cut = cutOnce;
+  let held = holdOnce;
   const fromSite: typeof fetch = Object.assign(
     async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       if (cut?.(new URL(String(input)))) {
@@ -107,7 +114,16 @@ const buyAt = async ({
       }
       const headers = new Headers(init?.headers);
       headers.set("origin", origin);
-      return await api.handle(new Request(String(input), { ...init, headers }));
+      const answer = await api.handle(
+        new Request(String(input), { ...init, headers }),
+      );
+      if (held?.on(new URL(String(input)))) {
+        const { reached, until } = held;
+        held = undefined;
+        reached();
+        await until;
+      }
+      return answer;
     },
     { preconnect: fetch.preconnect },
   );
@@ -686,6 +702,53 @@ describe("The SDK's order flow against the API", () => {
       expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
       expect(rechop.account.get().customer?.id).toBe(lea.customer.id);
       await rechop.account.signOut();
+    },
+  );
+
+  test.serial(
+    "an order confirmed while the account is first read waits too, when another tab signs in before the answer",
+    async () => {
+      const crossed = async (heard: boolean) => {
+        const { rechop: earlier } = await buyAt();
+        const email = customerEmail();
+        await earlier.account.sendCode(email, "password");
+        const { data: camille } = await earlier.account.signUp({
+          email,
+          code: codeSentTo(email).value,
+          password: PASSWORD,
+          name: "Camille Martin",
+        });
+        expectDefined(camille);
+        const reached = Promise.withResolvers<void>();
+        const gate = Promise.withResolvers<void>();
+        const { buyer, checkout, left, rechop } = await buyAt({
+          holdOnce: {
+            on: ({ pathname }) => pathname.endsWith("/account"),
+            reached: reached.resolve,
+            until: gate.promise,
+          },
+        });
+        expect(rechop.account.get()).toEqual({ customer: undefined });
+        const ordering = checkout.order({ address: buyer.address });
+        await reached.promise;
+        const lea = await visitorOn(origin, shop.store.id).signUp({
+          name: "Léa Durand",
+        });
+        storage.setItem(`rechop:${shop.store.id}:session`, lea.token);
+        if (heard) {
+          await rechop.account.refresh();
+        }
+        gate.resolve();
+
+        expect(await ordering).toBeUndefined();
+        expect(checkout.get().refusal?.code).toBe("ACCOUNT_CHANGED");
+        expect(left).toHaveLength(0);
+        expect(await ordersOfCustomer(lea.customer.id)).toEqual([]);
+        expect(rechop.account.get().customer?.id).toBe(lea.customer.id);
+        await rechop.account.signOut();
+      };
+      await crossed(true);
+      await crossed(false);
     },
   );
 });

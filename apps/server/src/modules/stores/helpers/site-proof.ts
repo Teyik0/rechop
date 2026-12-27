@@ -6,11 +6,13 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { log } from "evlog";
 
 import { storeSiteTable } from "../../../../drizzle/schema";
-import { DNS_RETRY_MS, PROOF_DAYS } from "../constants";
+import { DNS_RETRY_MS, PROOF_DAYS, PROOF_UNREAD_DAYS } from "../constants";
 import { recheckSite } from "./site-writes";
 import { proofOf } from "./sites";
 
-const PROOF_MS = PROOF_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PROOF_MS = PROOF_DAYS * DAY_MS;
+const UNREAD_MS = PROOF_UNREAD_DAYS * DAY_MS;
 const unanswered = new Map<string, number>();
 
 async function proofFound({ name, value }: ReturnType<typeof proofOf>) {
@@ -44,12 +46,17 @@ async function stillProven(shop: HostStore, host: string) {
     return false;
   }
   const readAt = proven.checkedAt;
-  if (Date.now() - readAt.getTime() < PROOF_MS) {
+  const age = Date.now() - readAt.getTime();
+  if (age < PROOF_MS) {
     return true;
   }
   const found = await proofFound(proofOf(shop.organizationId, host));
   if (found === undefined) {
-    return true;
+    if (age < UNREAD_MS) {
+      return true;
+    }
+    log.warn({ action: "site_proof_unread", ...site });
+    return false;
   }
   await withTenant(shop.organizationId, (tx) =>
     recheckSite(tx, site, { found, readAt }),

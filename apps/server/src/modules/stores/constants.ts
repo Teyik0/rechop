@@ -34,6 +34,7 @@ export const MAX_CAPTION = 200;
 
 export const PROOF_LABEL = "_rechop";
 export const PROOF_DAYS = 7;
+export const PROOF_UNREAD_DAYS = 14;
 export const DNS_RETRY_MS = 60_000;
 
 const PORT =

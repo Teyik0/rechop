@@ -463,6 +463,43 @@ describe("The SDK's customer account against the API", () => {
   );
 
   test.serial(
+    "opens nothing with a sign-in answered after another tab signed out, unless the session is not shared with it",
+    async () => {
+      const here = page();
+      const there = page();
+      const { customer, email } = await signedUp(there);
+      const stop = here.account.start();
+      await waitFor(() => {
+        expect(here.account.get().customer?.id).toBe(customer.id);
+        return Promise.resolve();
+      });
+      const entering = hold("POST /account/sessions");
+      const entered = here.account.signIn({ email, password: PASSWORD });
+      await entering.answered;
+      await there.account.signOut();
+      browser.dispatchEvent(
+        Object.assign(new Event("storage"), { key: SESSION }),
+      );
+      entering.release();
+      expect((await entered).error).toBeNull();
+      expect(here.account.get()).toEqual({ customer: null });
+      expect(browser.localStorage.getItem(SESSION)).toBeNull();
+      stop();
+
+      const alone = page("memory");
+      const unfollow = alone.account.start();
+      const later = hold("POST /account/sessions");
+      const kept = alone.account.signIn({ email, password: PASSWORD });
+      await later.answered;
+      browser.dispatchEvent(Object.assign(new Event("storage"), { key: null }));
+      later.release();
+      expect((await kept).error).toBeNull();
+      expect(alone.account.get().customer?.email).toBe(email);
+      unfollow();
+    },
+  );
+
+  test.serial(
     "keeps the name just saved when an earlier read of the account answers after it",
     async () => {
       const { rechop } = await signedUp();

@@ -22,6 +22,7 @@ const PROOF_VALUE = /^rechop-verify=[0-9a-f]{64}$/u;
 const SERVFAIL = 2;
 const NXDOMAIN = 3;
 const EIGHT_DAYS_MS = 8 * 24 * 60 * 60 * 1000;
+const FIFTEEN_DAYS_MS = 15 * 24 * 60 * 60 * 1000;
 const TXT = 16;
 const TXT_CHUNK = 40;
 
@@ -321,6 +322,11 @@ describe.concurrent("Merchant sites", () => {
           .update(storeSiteTable)
           .set({ checkedAt: longAgo })
           .where(where),
+      twoWeeksLater: () =>
+        testDb.db
+          .update(storeSiteTable)
+          .set({ checkedAt: new Date(Date.now() - FIFTEEN_DAYS_MS) })
+          .where(where),
       read: async () => {
         const [row] = await testDb.db
           .select({
@@ -382,6 +388,22 @@ describe.concurrent("Merchant sites", () => {
     published.delete(proof.name);
     expect((await askCodeFrom(proven)).status).toBe(201);
     expect(await read()).toEqual(untouched);
+  });
+
+  test("refuses a site whose proof public DNS cannot read two weeks after its last read, and keeps the proof for the next answer", async () => {
+    const proven = await provenSite();
+    const { proof, read, twoWeeksLater } = proven;
+    await twoWeeksLater();
+    const kept = await read();
+    unreachable.add(proof.name);
+    const refused = await askCodeFrom(proven);
+    unreachable.delete(proof.name);
+    expect(refused.error).toMatchObject({
+      status: 403,
+      value: { code: "ORIGIN_NOT_ALLOWED" },
+    });
+    expect(kept?.verifiedAt).toBeInstanceOf(Date);
+    expect(await read()).toEqual(kept);
   });
 
   test("reads it again for a customer already signed in: their token stops with the proof, never with a DNS failure", async () => {

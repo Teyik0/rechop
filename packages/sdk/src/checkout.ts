@@ -1,5 +1,5 @@
 import type { Customer } from "./account";
-import { hasChanged, ordersAs } from "./account";
+import { hasChanged, ordersAs, tokenOf } from "./account";
 import type { CartContent, Quote } from "./cart";
 import { inBrowser, withoutCodeOf } from "./cart";
 import type { Body, Data, Problem } from "./client";
@@ -402,9 +402,15 @@ export const createCheckout = (
       await rechop.account.refresh();
       return "ACCOUNT_CHANGED";
     }
+    const held = tokenOf(rechop.account);
     const known = rechop.account.get().customer;
     const customer =
       known === undefined ? await rechop.account.refresh() : known;
+    const now = tokenOf(rechop.account);
+    if (now && now !== held) {
+      await rechop.account.refresh();
+      return "ACCOUNT_CHANGED";
+    }
     if (rechop.account.get().customer === undefined) {
       return unreachable(undefined);
     }
