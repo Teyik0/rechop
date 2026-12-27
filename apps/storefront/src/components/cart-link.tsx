@@ -74,6 +74,9 @@ export function CartLink({
         return merged.cart.lines;
       });
       setAccount(countOf(lines));
+      if (lines !== data.lines) {
+        window.dispatchEvent(new Event(CART_CHANGE));
+      }
     };
     let queued = false;
     const stop = rechop.cart.subscribe(() => {
