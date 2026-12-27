@@ -7,6 +7,7 @@ import {
   customerName,
   formatPickup,
 } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 
 function PickupPlace({
   at,
@@ -21,7 +22,7 @@ function PickupPlace({
     <div className="grid content-start justify-items-start gap-1 leading-relaxed">
       <Badge variant="secondary">
         <StoreIcon data-icon="inline-start" />
-        Pickup
+        {m.orders_pickup()}
       </Badge>
       {at ? (
         <time
@@ -32,7 +33,9 @@ function PickupPlace({
         </time>
       ) : null}
       <span>{pickup.name}</span>
-      <span className="text-muted-foreground">for {name}</span>
+      <span className="text-muted-foreground">
+        {m.orders_pickup_for({ name })}
+      </span>
     </div>
   );
 }
@@ -78,6 +81,6 @@ function ShippingAddress({
       </span>
     </address>
   ) : (
-    <span className="text-muted-foreground">No address</span>
+    <span className="text-muted-foreground">{m.orders_no_address()}</span>
   );
 }

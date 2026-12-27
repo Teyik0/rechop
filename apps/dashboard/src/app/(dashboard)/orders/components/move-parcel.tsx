@@ -31,14 +31,12 @@ import { toast } from "sonner";
 import type { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatStock } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { ParcelItem } from "./parcel-item";
 
 type Order = OrderModel.orderResult;
 type Parcel = Order["fulfillments"][number];
 type Locations = LocationModel.locationResult[];
-
-const LOST =
-  "The connection dropped before the answer came back. Reload the order to see whether the parcel moved.";
 
 export interface Refusal {
   status: number;
@@ -74,7 +72,7 @@ export function MoveParcel({
         render={<Button disabled={disabled} type="button" variant="outline" />}
       >
         <ArrowLeftRightIcon data-icon="inline-start" />
-        Change Location
+        {m.orders_move()}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         {open ? (
@@ -113,7 +111,7 @@ function MoveForm({
   const [missing, setMissing] = useState<Short[]>([]);
   const nameOf = (id: string) =>
     locations.find((location) => location.id === id)?.name ??
-    "the new location";
+    m.orders_move_unknown();
   const here = parcel.location.name;
   const several = parcel.items.length > 1;
   const form = useAppForm({
@@ -144,11 +142,14 @@ function MoveForm({
         onDone();
         onMoved(data);
         toast.success(
-          `Order #${order.number}: to prepare at ${nameOf(locationId)}.`,
+          m.orders_moved({
+            number: order.number,
+            place: nameOf(locationId),
+          }),
         );
       } catch {
         onDone();
-        onRefused({ status: 0, value: { detail: LOST } });
+        onRefused({ status: 0, value: { detail: m.orders_move_lost() } });
       } finally {
         moving.current = false;
       }
@@ -162,11 +163,13 @@ function MoveForm({
       noValidate
     >
       <DialogHeader>
-        <DialogTitle>Change Location · #{order.number}</DialogTitle>
+        <DialogTitle>
+          {m.orders_move_title({ number: order.number })}
+        </DialogTitle>
         <DialogDescription>
           {parcel.status === "PREPARED"
-            ? `This parcel is ready. What you move goes back on the shelf at ${here}, and is to prepare again at the new location.`
-            : `The new location reserves the stock and prepares it. ${here} gets its own back.`}
+            ? m.orders_move_ready_hint({ place: here })
+            : m.orders_move_hint({ place: here })}
         </DialogDescription>
       </DialogHeader>
 
@@ -181,8 +184,8 @@ function MoveForm({
                       ? []
                       : [{ label: name, value: id }],
                   )}
-                  label="New Location"
-                  placeholder="Pick a location"
+                  label={m.orders_move_to()}
+                  placeholder={m.orders_move_to_placeholder()}
                 />
               )}
             </form.AppField>
@@ -191,7 +194,9 @@ function MoveForm({
               <form.Field name="items">
                 {(field) => (
                   <FieldSet>
-                    <FieldLegend variant="label">Items to Move</FieldLegend>
+                    <FieldLegend variant="label">
+                      {m.orders_move_items()}
+                    </FieldLegend>
                     <div
                       className="grid max-h-64 gap-3 overflow-y-auto"
                       data-slot="checkbox-group"
@@ -245,7 +250,7 @@ function MoveForm({
                 {missing.length ? (
                   <div className="bg-destructive/10 grid grid-cols-1 gap-1.5 rounded-md px-3 py-2.5">
                     <p className="text-destructive font-medium">
-                      {nameOf(locationId)} is short of stock. Nothing moved.
+                      {m.orders_move_short({ place: nameOf(locationId) })}
                     </p>
                     <ul className="grid grid-cols-1 gap-1 tabular-nums">
                       {missing.map((stock) => (
@@ -257,8 +262,16 @@ function MoveForm({
                             {stock.name}
                           </span>
                           <span className="text-muted-foreground shrink-0">
-                            {formatStock(stock.needed, stock.dimension)} needed,{" "}
-                            {formatStock(stock.available, stock.dimension)} free
+                            {m.orders_move_short_stock({
+                              available: formatStock(
+                                stock.available,
+                                stock.dimension,
+                              ),
+                              needed: formatStock(
+                                stock.needed,
+                                stock.dimension,
+                              ),
+                            })}
                           </span>
                         </li>
                       ))}
@@ -267,8 +280,7 @@ function MoveForm({
                 ) : null}
                 {joins && !missing.length ? (
                   <p className="bg-muted rounded-md px-3 py-2.5">
-                    {nameOf(locationId)} already prepares a parcel of this
-                    order: these items join it.
+                    {m.orders_move_joins({ place: nameOf(locationId) })}
                   </p>
                 ) : null}
               </div>
@@ -276,14 +288,17 @@ function MoveForm({
                 <DialogClose
                   render={<Button type="button" variant="outline" />}
                 >
-                  Cancel
+                  {m.common_cancel()}
                 </DialogClose>
                 <SubmitButton
                   disabled={!(locationId && items.length) || missing.length > 0}
                 >
                   {items.length < parcel.items.length && items.length
-                    ? `Move ${items.length} of ${parcel.items.length} Items`
-                    : "Move Parcel"}
+                    ? m.orders_move_submit_some({
+                        some: items.length,
+                        total: parcel.items.length,
+                      })
+                    : m.orders_move_submit()}
                 </SubmitButton>
               </DialogFooter>
             </>

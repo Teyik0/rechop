@@ -12,6 +12,7 @@ import {
   formatAverages,
   formatCount,
 } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import { countOf } from "../../orders/components/order-status";
 import { PAID_STATUSES, UNPAID_STATUSES } from "../../orders/constants";
 import { CustomerHeader } from "../components/customer-header";
@@ -59,20 +60,26 @@ export const route = defineRoute("/(dashboard)/customers/$id/")
   }))
   .page(({ customer, orderFacets }) => (
     <Page
-      parents={[{ label: "Customers", to: "/customers" }]}
+      parents={[{ label: m.common_nav_customers(), to: "/customers" }]}
       title={customerName(customer)}
     >
       <CustomerHeader customer={customer} />
       <Stats
         items={[
-          { label: "Paid Orders", value: formatCount(customer.ordersCount) },
-          { label: "Total Spent", value: formatAmounts(customer.totalSpent) },
           {
-            label: "Average Order",
+            label: m.customers_paid_orders(),
+            value: formatCount(customer.ordersCount),
+          },
+          {
+            label: m.customers_total_spent(),
+            value: formatAmounts(customer.totalSpent),
+          },
+          {
+            label: m.customers_average_order(),
             value: formatAverages(customer.totalSpent),
           },
           {
-            label: "Last Order",
+            label: m.customers_last_order(),
             value: customer.lastOrderAt ? formatAgo(customer.lastOrderAt) : "—",
           },
         ]}

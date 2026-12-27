@@ -23,13 +23,17 @@ import type { ReactNode } from "react";
 import { Page } from "../../components/page";
 import { Panel } from "../../components/panel";
 import { ROW_LINK } from "../../components/row-link";
+import { problemLines } from "../../components/toaster";
 import { api } from "../../lib/api";
 import {
   formatAgo,
   formatCount,
   formatStock,
+  formatToday,
+  plural,
   stockAlert,
 } from "../../lib/format";
+import { m } from "../../paraglide/messages";
 import { EuSales } from "./components/eu-sales";
 import type { setupState, storeLaunch } from "./components/open-your-store";
 import { OpenYourStore } from "./components/open-your-store";
@@ -42,7 +46,6 @@ import {
   LOW_STOCK,
   RECENT_ORDERS,
   ROW,
-  today,
   VIEW_ALL,
 } from "./constants";
 import { OrderRow } from "./orders/components/order-row";
@@ -164,7 +167,7 @@ export const route = defineRoute("/(dashboard)/")
       lowStock,
     });
   })
-  .head(() => ({ meta: [{ title: "Dashboard — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_home()} — Rechop` }] }))
   .page(
     ({
       euSales,
@@ -177,7 +180,7 @@ export const route = defineRoute("/(dashboard)/")
       user,
       customers,
     }) => (
-      <Page title="Dashboard">
+      <Page title={m.common_nav_home()}>
         <Greeting name={user.name} orders={orders} />
 
         <Await errorElement={null} fallback={null} resolve={setup}>
@@ -188,13 +191,13 @@ export const route = defineRoute("/(dashboard)/")
         </Await>
 
         <Await
-          errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+          errorElement={<Quiet>{m.home_numbers_failed()}</Quiet>}
           fallback={<Skeleton className="h-[74px] rounded-xl" />}
           resolve={revenue}
         >
           {(periods) => (
             <Await
-              errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+              errorElement={<Quiet>{m.home_numbers_failed()}</Quiet>}
               fallback={<Skeleton className="h-[74px] rounded-xl" />}
               resolve={customers}
             >
@@ -205,22 +208,20 @@ export const route = defineRoute("/(dashboard)/")
 
         <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Await
-            errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
+            errorElement={<Quiet>{m.home_revenue_failed()}</Quiet>}
             fallback={<Skeleton className="h-96 rounded-xl" />}
             resolve={revenue}
           >
             {(periods) => <RevenuePanel revenue={periods} />}
           </Await>
           <Await
-            errorElement={<Quiet>We couldn’t load what needs attention.</Quiet>}
+            errorElement={<Quiet>{m.home_attention_failed()}</Quiet>}
             fallback={<Skeleton className="h-96 rounded-xl" />}
             resolve={orders}
           >
             {(ordersFacets) => (
               <Await
-                errorElement={
-                  <Quiet>We couldn’t load what needs attention.</Quiet>
-                }
+                errorElement={<Quiet>{m.home_attention_failed()}</Quiet>}
                 fallback={<Skeleton className="h-96 rounded-xl" />}
                 resolve={stocks}
               >
@@ -259,7 +260,7 @@ function Greeting({
 }) {
   const now = new Date();
   const hour = Number(hourIn.format(now));
-  const [, greeting] = GREETINGS.find(([from]) => hour >= from) ?? [];
+  const [, greet] = GREETINGS.find(([from]) => hour >= from) ?? GREETINGS[2];
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
@@ -267,13 +268,13 @@ function Greeting({
           className="text-2xl font-semibold tracking-tight text-balance"
           suppressHydrationWarning
         >
-          {greeting}, {name}
+          {greet({ name })}
         </h1>
         <p
-          className="text-muted-foreground text-sm text-pretty"
+          className="text-muted-foreground text-sm text-pretty first-letter:uppercase"
           suppressHydrationWarning
         >
-          {today.format(now)} ·{" "}
+          {formatToday(now)} ·{" "}
           <Await
             errorElement={null}
             fallback={
@@ -283,8 +284,8 @@ function Greeting({
           >
             {({ toPrepare }) =>
               toPrepare
-                ? `${formatCount(toPrepare)} ${toPrepare === 1 ? "order is" : "orders are"} waiting to be prepared.`
-                : "Every paid order is prepared."
+                ? m.home_waiting(plural(toPrepare))
+                : m.home_all_prepared()
             }
           </Await>
         </p>
@@ -295,11 +296,11 @@ function Greeting({
           render={<Link to="/orders" />}
           variant="outline"
         >
-          View Orders
+          {m.home_view_orders()}
         </Button>
         <Button nativeButton={false} render={<Link to="/products/new" />}>
           <PlusIcon data-icon="inline-start" />
-          New Product
+          {m.home_new_product()}
         </Button>
       </div>
     </header>
@@ -353,12 +354,14 @@ function NeedsAttention({
   stocks: InventoryModel.facets;
 }) {
   const oldest = orders.oldestToPrepare;
-  const inTime = oldest ? `Oldest ${formatAgo(oldest)}` : "All caught up";
+  const inTime = oldest
+    ? m.home_oldest({ ago: formatAgo(oldest) })
+    : m.home_caught_up();
   const waiting = orders.lateToPrepare
-    ? `${formatCount(orders.lateToPrepare)} late`
+    ? m.orders_late({ count: formatCount(orders.lateToPrepare) })
     : inTime;
   return (
-    <Panel title="Needs Attention">
+    <Panel title={m.home_attention()}>
       <ul className="divide-y">
         <Attention
           count={orders.toPrepare}
@@ -371,12 +374,12 @@ function NeedsAttention({
             search={{ locationId: ALL_LOCATIONS, shipping: "PENDING" }}
             to="/orders"
           >
-            To prepare
+            {m.home_to_prepare()}
           </Link>
         </Attention>
         <Attention
           count={orders.toShip}
-          hint={`${formatCount(orders.inTransit)} in transit`}
+          hint={m.orders_in_transit({ count: formatCount(orders.inTransit) })}
           icon={TruckIcon}
         >
           <Link
@@ -384,13 +387,13 @@ function NeedsAttention({
             search={{ locationId: ALL_LOCATIONS, shipping: "PREPARED" }}
             to="/orders"
           >
-            To ship
+            {m.home_to_ship()}
           </Link>
         </Attention>
         {orders.toPickUp ? (
           <Attention
             count={orders.toPickUp}
-            hint="Ready, waiting for their customer"
+            hint={m.home_to_pick_up_hint()}
             icon={StoreIcon}
           >
             <Link
@@ -402,13 +405,13 @@ function NeedsAttention({
               }}
               to="/orders"
             >
-              To pick up
+              {m.home_to_pick_up()}
             </Link>
           </Attention>
         ) : null}
         <Attention
           count={orders.withdrawals}
-          hint="To refund within 14 days"
+          hint={m.home_withdrawals_hint()}
           icon={Undo2Icon}
           tone="warning"
         >
@@ -417,12 +420,12 @@ function NeedsAttention({
             search={{ locationId: ALL_LOCATIONS, withdrawal: "OPEN" }}
             to="/orders"
           >
-            Withdrawals
+            {m.orders_withdrawals()}
           </Link>
         </Attention>
         <Attention
           count={stocks.state.low}
-          hint="At or below their alert level"
+          hint={m.home_low_hint()}
           icon={TriangleAlertIcon}
           tone="warning"
         >
@@ -431,17 +434,17 @@ function NeedsAttention({
             search={{ state: "low", sortBy: "level" }}
             to="/stocks"
           >
-            Low stock
+            {m.home_low()}
           </Link>
         </Attention>
         <Attention
           count={stocks.state.out}
-          hint="Nothing left to sell"
+          hint={m.home_out_hint()}
           icon={BanIcon}
           tone="destructive"
         >
           <Link className={ROW_LINK} search={{ state: "out" }} to="/stocks">
-            Out of stock
+            {m.home_out()}
           </Link>
         </Attention>
       </ul>
@@ -452,7 +455,7 @@ function NeedsAttention({
 function ViewAll() {
   return (
     <>
-      View all
+      {m.home_view_all()}
       <ArrowRightIcon aria-hidden="true" className="size-3" />
     </>
   );
@@ -469,12 +472,12 @@ function RecentOrders() {
           <ViewAll />
         </Link>
       }
-      title="Recent Orders"
+      title={m.home_recent()}
     >
       {data ? (
         <RecentOrderList orders={data} />
       ) : (
-        <Pending failed={error?.value.detail ?? error?.value.title} />
+        <Pending failed={error && problemLines(error.value).join(" ")} />
       )}
     </Panel>
   );
@@ -494,7 +497,7 @@ function RecentOrderList({ orders }: { orders: OrderModel.orderResult[] }) {
       </TableBody>
     </Table>
   ) : (
-    <Quiet>Orders appear here once customers pay.</Quiet>
+    <Quiet>{m.orders_none_yet()}</Quiet>
   );
 }
 
@@ -513,12 +516,12 @@ function LowStock() {
           <ViewAll />
         </Link>
       }
-      title="Low Stock"
+      title={m.home_low_title()}
     >
       {data ? (
         <LowStockList items={data} />
       ) : (
-        <Pending failed={error?.value.detail ?? error?.value.title} />
+        <Pending failed={error && problemLines(error.value).join(" ")} />
       )}
     </Panel>
   );
@@ -566,7 +569,9 @@ function LowStockList({ items }: { items: InventoryModel.inventoryResult[] }) {
             </div>
             <span className="text-right text-xs whitespace-nowrap tabular-nums">
               <span className="text-warning block text-sm font-medium">
-                {formatStock(stock.quantity, stock.dimension)} left
+                {m.home_left({
+                  quantity: formatStock(stock.quantity, stock.dimension),
+                })}
               </span>
               <span className="text-muted-foreground">{note}</span>
             </span>
@@ -575,17 +580,17 @@ function LowStockList({ items }: { items: InventoryModel.inventoryResult[] }) {
       })}
     </ul>
   ) : (
-    <Quiet>No low stocks right now.</Quiet>
+    <Quiet>{m.home_low_empty()}</Quiet>
   );
 }
 
-function Pending({ failed }: { failed: string | undefined }) {
+function Pending({ failed }: { failed: string | null | undefined }) {
   if (failed) {
     return <Quiet>{failed}</Quiet>;
   }
   return (
     <div aria-busy="true" className="grid gap-3 p-4">
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">{m.home_loading()}</span>
       {[0, 1, 2, 3, 4].map((row) => (
         <Skeleton className="h-9" key={row} />
       ))}

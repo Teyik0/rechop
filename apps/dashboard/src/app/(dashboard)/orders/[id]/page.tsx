@@ -4,6 +4,7 @@ import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { OrderView } from "../components/order-view";
 
 export const route = defineRoute("/(dashboard)/orders/$id/")
@@ -25,11 +26,11 @@ export const route = defineRoute("/(dashboard)/orders/$id/")
     return { order: data };
   })
   .head(({ order }) => ({
-    meta: [{ title: `Order #${order.number} — Rechop` }],
+    meta: [{ title: `${m.orders_number({ number: order.number })} — Rechop` }],
   }))
   .page(({ order }) => (
     <Page
-      parents={[{ label: "Orders", to: "/orders" }]}
+      parents={[{ label: m.common_nav_orders(), to: "/orders" }]}
       title={`#${order.number}`}
     >
       <OrderView initial={order} key={order.id} />

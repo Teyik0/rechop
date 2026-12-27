@@ -10,6 +10,7 @@ import { MapPinIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import { api } from "../../../../lib/api";
+import { m } from "../../../../paraglide/messages";
 import { ParcelState } from "./order-status";
 import { ParcelBody } from "./parcel-body";
 
@@ -20,11 +21,14 @@ export function Parcels({
   const { data: locations = [] } = useQuery(api.locations.get.live());
   const several = order.fulfillments.length > 1;
   return (
-    <section aria-label="Parcels" className="flex flex-col gap-4">
+    <section aria-label={m.orders_parcels()} className="flex flex-col gap-4">
       {order.fulfillments.map((parcel, index) => {
         const title = several
-          ? `Parcel ${index + 1} of ${order.fulfillments.length}`
-          : "Parcel";
+          ? m.orders_parcel_of({
+              part: index + 1,
+              total: order.fulfillments.length,
+            })
+          : m.orders_parcel();
         return (
           <Card key={parcel.id} size="sm">
             <CardHeader>
@@ -40,7 +44,7 @@ export function Parcels({
               <CardAction>
                 {order.status === "PENDING" ? (
                   <span className="text-muted-foreground text-sm">
-                    Once paid
+                    {m.orders_once_paid()}
                   </span>
                 ) : (
                   <ParcelState

@@ -8,7 +8,8 @@ import { Page } from "../../../components/page";
 import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
-import { formatCount } from "../../../lib/format";
+import { formatCount, formatPercent } from "../../../lib/format";
+import { m } from "../../../paraglide/messages";
 import { CustomersTable, PAGE_SIZE } from "./components/customers-table";
 import type { CustomersQuery } from "./components/customers-toolbar";
 import {
@@ -81,9 +82,9 @@ export const route = defineRoute("/(dashboard)/customers/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Customers — Rechop" }] }))
+  .head(() => ({ meta: [{ title: `${m.common_nav_customers()} — Rechop` }] }))
   .page(({ list, query }) => (
-    <Page title="Customers">
+    <Page title={m.common_nav_customers()}>
       <Customers list={list} query={query} />
     </Page>
   ));
@@ -132,17 +133,20 @@ function statsOf(
 ): ComponentProps<typeof Stats>["items"] {
   return [
     {
-      label: "Customers",
+      label: m.common_nav_customers(),
       value: formatCount(facets.all),
-      hint: `+${formatCount(facets.joined)} in 30 days`,
+      hint: m.customers_joined_30({ count: formatCount(facets.joined) }),
     },
     {
-      label: "With Paid Orders",
+      label: m.customers_with_paid(),
       value: formatCount(facets.orders.with),
       hint: facets.all
-        ? `${Math.round((facets.orders.with / facets.all) * 100)}%`
+        ? formatPercent(facets.orders.with / facets.all)
         : undefined,
     },
-    { label: "No Paid Order Yet", value: formatCount(facets.orders.without) },
+    {
+      label: m.customers_no_paid_yet(),
+      value: formatCount(facets.orders.without),
+    },
   ];
 }

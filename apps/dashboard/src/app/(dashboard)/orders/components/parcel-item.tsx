@@ -1,10 +1,12 @@
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 
+import { m } from "../../../../paraglide/messages";
+
 export function ParcelItem({ item }: { item: OrderModel.parcelItem }) {
   return (
     <span className="flex items-baseline gap-2">
       <span className="min-w-8 shrink-0 text-right font-medium tabular-nums">
-        {item.quantity === null ? "Part" : `${item.quantity} ×`}
+        {item.quantity === null ? m.orders_part() : `${item.quantity} ×`}
       </span>
       <span className="min-w-0">
         {item.productName}

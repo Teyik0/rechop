@@ -4,6 +4,8 @@ import { toast } from "sonner";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
+import { REFUSALS } from "../../../../lib/refusals";
+import { m } from "../../../../paraglide/messages";
 import type { Refusal } from "./move-parcel";
 
 type Order = OrderModel.orderResult;
@@ -15,10 +17,14 @@ const lastChange = ({ fulfillments, updatedAt }: Order) =>
     ),
   );
 
+export type Done = typeof m.orders_done_ready;
+
 const aboutOf = ({ fulfillments, number }: Order, fulfillmentId: string) =>
-  fulfillments.length > 1
-    ? `Parcel ${fulfillments.findIndex(({ id }) => id === fulfillmentId) + 1} of order #${number}`
-    : `Order #${number}`;
+  ({
+    number,
+    part: fulfillments.findIndex(({ id }) => id === fulfillmentId) + 1,
+    what: fulfillments.length > 1 ? "parcel" : "order",
+  }) as const;
 
 function useLatestOrder(initial: Order) {
   const [order, setOrder] = useState(initial);
@@ -46,10 +52,9 @@ export function useOrder(
   const [pending, startTransition] = useTransition();
 
   const refused = ({ status, value }: Refusal) => {
-    if (status === 404 || status === 409) {
-      toast.error(
-        `Order #${order.number} has changed since you opened it. Nothing was done.`,
-      );
+    const isKnown = value.code !== undefined && value.code in REFUSALS;
+    if ((status === 404 || status === 409) && !isKnown) {
+      toast.error(m.orders_changed({ number: order.number }));
     } else {
       toastProblem(value);
     }
@@ -67,7 +72,7 @@ export function useOrder(
   const advance = (
     fulfillmentId: string,
     body: OrderModel.fulfillmentStep,
-    done: string,
+    done: Done,
   ) =>
     startTransition(async () => {
       const { data, error } = await api
@@ -80,7 +85,7 @@ export function useOrder(
       }
       onAdvanced?.(data);
       setOrder(data);
-      toast.success(`${aboutOf(data, fulfillmentId)} ${done}`);
+      toast.success(done(aboutOf(data, fulfillmentId)));
     });
 
   return { advance, order, pending, refused, setOrder, startTransition };

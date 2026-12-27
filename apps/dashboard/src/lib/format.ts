@@ -129,6 +129,7 @@ const dateIn = (options: Intl.DateTimeFormatOptions) => {
     formats()(timeZone).format(new Date(date));
 };
 const mediumDate = dateIn({ dateStyle: "medium" });
+const longDay = dateIn({ day: "numeric", month: "long", weekday: "long" });
 const shortDate = dateIn({ day: "numeric", month: "short" });
 const weekday = dateIn({ day: "numeric", month: "short", weekday: "short" });
 const time = dateIn({ hourCycle: "h23", timeStyle: "short" });
@@ -143,6 +144,7 @@ export const formatPickup = (at: Date | string, timeZone: string) =>
   `${weekday(at, timeZone)}, ${time(at, timeZone)}`;
 export const formatDate = (date: Date | string) => mediumDate(date, "UTC");
 export const formatDay = (date: Date | string) => shortDate(date, "UTC");
+export const formatToday = (date: Date) => longDay(date, SHOP_TIME_ZONE);
 export const formatShopDay = (date: Date | string) =>
   shortDate(date, SHOP_TIME_ZONE);
 
@@ -162,7 +164,10 @@ export const fromShopInput = (local: string) => {
 
 const relative = perLocale(
   (tag) =>
-    new Intl.RelativeTimeFormat(tag, { numeric: "auto", style: "short" }),
+    new Intl.RelativeTimeFormat(tag, {
+      numeric: "auto",
+      style: tag === TAGS.fr ? "long" : "short",
+    }),
 );
 const UNITS = [
   ["year", 31_536_000],
@@ -210,6 +215,11 @@ export const formatCount = (n: Counted) =>
   typeof n === "number"
     ? count().format(n)
     : `${count().format(n.count)}${n.more ? "+" : ""}`;
+
+export const plural = (n: Counted) => ({
+  count: typeof n === "number" ? n : n.count,
+  shown: formatCount(n),
+});
 
 export const formatUsed = (used: number) =>
   formatCount({ count: used, more: used >= SKIP_MAX });
@@ -267,5 +277,5 @@ export const formatTotalStock = (
   if (!stocks) {
     return m.common_not_tracked();
   }
-  return m.common_stocks({ count: stocks, shown: formatCount(stocks) });
+  return m.common_stocks(plural(stocks));
 };

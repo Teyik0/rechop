@@ -1,0 +1,315 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "orders_number": "Order #{number}",
+  "orders_status_pending": "Awaiting Payment",
+  "orders_status_paid": "Paid",
+  "orders_status_not_paid": "Not Paid",
+  "orders_status_refunded": "Refunded",
+  "orders_status_cancelled": "Cancelled",
+  "orders_to_prepare": "To Prepare",
+  "orders_to_ship": "To Ship",
+  "orders_to_pick_up": "To Pick Up",
+  "orders_shipped": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=parcel": "Shipped",
+        "what=order": "Shipped",
+        "what=orders": "Shipped"
+      }
+    }
+  ],
+  "orders_delivered": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=parcel": "Delivered",
+        "what=order": "Delivered",
+        "what=orders": "Delivered"
+      }
+    }
+  ],
+  "orders_picked_up": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=parcel": "Picked Up",
+        "what=order": "Picked Up",
+        "what=orders": "Picked Up"
+      }
+    }
+  ],
+  "orders_parcel_cancelled": "Cancelled",
+  "orders_tab_all": "All",
+  "orders_step": "Step",
+  "orders_nothing_to_prepare": "Nothing to prepare",
+  "orders_nothing_to_ship": "Nothing to ship",
+  "orders_nothing_to_pick_up": "Nothing to pick up",
+  "orders_nothing_shipped": "Nothing on its way",
+  "orders_nothing_filtered": "No order at this step matches the filters.",
+  "orders_nothing_yet": "Paid orders appear here when a parcel reaches this step.",
+  "orders_period_1d": "Last 24 Hours",
+  "orders_period_7d": "Last 7 Days",
+  "orders_period_90d": "Last 90 Days",
+  "orders_period_365d": "Last 12 Months",
+  "orders_sort_date": "Date",
+  "orders_sort_due": "Due",
+  "orders_sort_urgent": "Most Urgent First",
+  "orders_sort_not_urgent": "Least Urgent First",
+  "orders_average_30": "Average Order · 30 Days",
+  "orders_paid_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} paid",
+        "countPlural=other": "{shown} paid"
+      }
+    }
+  ],
+  "orders_late": "{count} late",
+  "orders_oldest": "oldest {ago}",
+  "orders_in_transit": "{count} in transit",
+  "orders_ready_to_pick_up": "{count} to pick up",
+  "orders_offline": "Rechop does not answer: new orders neither show nor ring. Check the connection, then reload the page if this stays.",
+  "orders_sound_off": "Turn Sound Off",
+  "orders_sound_on": "Turn Sound On",
+  "orders_sound_off_hint": "Each new order to prepare rings",
+  "orders_sound_on_hint": "Ring at each new order to prepare",
+  "orders_search": "Search orders",
+  "orders_search_placeholder": "Order number, email or name…",
+  "orders_payment": "Payment",
+  "orders_withdrawals": "Withdrawals",
+  "orders_withdrawal": "Withdrawal",
+  "orders_chip_customer": "Customer: {name}",
+  "orders_chip_customer_unknown": "Customer: not found",
+  "orders_chip_stock": "Stock: {name}",
+  "orders_chip_stock_deleted": "Stock: deleted",
+  "orders_chip_discount": "Discount: {name}",
+  "orders_chip_discount_deleted": "Discount: deleted",
+  "orders_chip_payment": "Payment: {status}",
+  "orders_chip_period": "Period: {period}",
+  "orders_chip_withdrawal": "Withdrawal to refund",
+  "orders_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} order",
+        "countPlural=other": "{shown} orders"
+      }
+    }
+  ],
+  "orders_none_found": "No orders found",
+  "orders_none_yet": "Orders appear here once customers pay.",
+  "orders_column_order": "Order",
+  "orders_column_customer": "Customer",
+  "orders_column_shipping": "Shipping",
+  "orders_items": "Items",
+  "orders_units": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} unit",
+        "countPlural=other": "{shown} units"
+      }
+    }
+  ],
+  "orders_lines": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{shown} line",
+        "countPlural=other": "{shown} lines"
+      }
+    }
+  ],
+  "orders_kept": "{amount} kept",
+  "orders_paid_at": "Paid {#time}{when}{/time}",
+  "orders_paid_on": "Paid {#time}{when}{/time}",
+  "orders_parcels": "Parcels",
+  "orders_parcel": "Parcel",
+  "orders_parcel_of": "Parcel {part} of {total}",
+  "orders_parcel_count": "{count} parcels",
+  "orders_once_paid": "Once paid",
+  "orders_part": "Part",
+  "orders_pickup": "Pickup",
+  "orders_pickup_at": "Pickup {when}",
+  "orders_pickup_for": "for {name}",
+  "orders_no_address": "No address",
+  "orders_terms": "Terms the customer accepted",
+  "orders_terms_agent": "Placed by an AI agent the customer connected to their account.",
+  "orders_terms_title": "Accepted Terms",
+  "orders_terms_version": "Version {version} in {language}, published {date}.",
+  "orders_badge_withdrawal_due": "Withdrawal · Refund by {date}",
+  "orders_badge_disputed": "Disputed",
+  "orders_badge_dispute_lost": "Dispute Lost",
+  "orders_badge_refund_due": "Refund Due",
+  "orders_badge_partly_refunded": "Partially Refunded",
+  "orders_badge_not_emailed": "Customer Not Emailed",
+  "orders_badge_not_alerted": "Location Not Emailed",
+  "orders_unsent": "Not emailed: {emails}. Send it again, or write to them.",
+  "orders_unsent_confirmation": "its confirmation",
+  "orders_unsent_ready": "that it is ready",
+  "orders_unsent_tracking": "its tracking number",
+  "orders_unsent_tracking_part": "the tracking number of parcel {part}",
+  "orders_unsent_receipt": "the receipt of their withdrawal, for {email}",
+  "orders_unalerted": "{places} not emailed about this new order.",
+  "orders_send_again": "Send Again",
+  "orders_emails_sent": "Emails up to date.",
+  "orders_refunded_meanwhile": "This order was refunded meanwhile.",
+  "orders_cancel": "Cancel order",
+  "orders_cancel_title": "Cancel order #{number}?",
+  "orders_cancel_hint": "The Stripe checkout closes and the reserved stock goes back on sale.",
+  "orders_cancelled": "Order #{number} cancelled.",
+  "orders_refund": "Refund",
+  "orders_refund_title": "Refund order #{number}?",
+  "orders_refund_hint": "Stripe refunds {amount} to {name}. Parcels not shipped yet are cancelled and their items go back on sale. This can’t be undone.",
+  "orders_refund_hint_pickup": "Stripe refunds {amount} to {name}. If the order is not picked up yet, its items go back on sale. This can’t be undone.",
+  "orders_refunded": "Order #{number} refunded.",
+  "orders_keep": "Keep Order",
+  "orders_ship_to": "Ship To",
+  "orders_collected_by": "Collected By Customer",
+  "orders_promised": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Promised within {count} day of the order.",
+        "countPlural=other": "Promised within {count} days of the order."
+      }
+    }
+  ],
+  "orders_payment_awaited": "Awaiting payment on Stripe.",
+  "orders_payment_none": "No Stripe payment.",
+  "orders_fee_pending": "Rechop fee {amount}, taken by Stripe once paid.",
+  "orders_fee_paid": "Rechop fee {amount}, taken by Stripe from the payment.",
+  "orders_fee_refunded": "Rechop fee {amount}, kept on the refund.",
+  "orders_note_disputed": "The customer contests this payment with their bank. Answer from your Stripe Dashboard: Stripe refuses a refund once the bank has taken the payment back.",
+  "orders_note_refund_due": "{amount} did not reach the customer yet. Follow the refund in your Stripe Dashboard, or pay them back another way if it failed.",
+  "orders_note_partial": "To refund a part of it, open the payment in your Stripe Dashboard: this order follows.",
+  "orders_progress": "Order progress",
+  "orders_progress_next": "Next step",
+  "orders_progress_prepared": "Prepared",
+  "orders_progress_ready": "Ready",
+  "orders_progress_paid_late": "Paid Late",
+  "orders_progress_paid_late_refunded": "Paid Late, Refunded",
+  "orders_progress_of": "{done} of {total}",
+  "orders_vat": "VAT {rate}",
+  "orders_vat_including": "Including {rate} VAT, on {amount}",
+  "orders_vat_export": "No VAT: delivered outside the VAT area of the EU. Keep the proof that it left.",
+  "orders_vat_exempt": "No VAT: article 293 B of the French tax code.",
+  "orders_pack_contents": "In this pack",
+  "orders_pack_contents_list": "In this pack: {items}",
+  "orders_item": "Item",
+  "orders_quantity": "Quantity",
+  "orders_unit_price": "Unit price",
+  "orders_pack_share": "Share of the pack",
+  "orders_pack_share_hint": "Share of the pack line’s total: refunds and VAT per item read it",
+  "orders_gift": "Gift",
+  "orders_perishable": "Perishable",
+  "orders_variant_deleted": "Variant deleted",
+  "orders_product_deleted": "Product deleted",
+  "orders_subtotal": "Subtotal",
+  "orders_discount": "Discount · {names}",
+  "orders_free_shipping": "Free shipping",
+  "orders_refunded_amount": "Refunded",
+  "orders_lost_amount": "Lost in a dispute",
+  "orders_guest_unpaid": "Guest, not paid yet: they join your customers once they pay.",
+  "orders_guest_erased": "Guest whose order was cancelled before they paid: their name and email were erased.",
+  "orders_withdrawal_hint": "Sent from the store’s public form, with the number and the email of this order. You decide whether it applies.",
+  "orders_withdrawal_refund_by": "Refund by {date}, 14 days after you received it.",
+  "orders_withdrawal_items_paid": "The customer paid {amount} for these items, discounts taken off: refund it from the payment in your Stripe Dashboard, then mark it as handled.",
+  "orders_withdrawal_whole": "Refund pays back what is left, {amount}.",
+  "orders_withdrawal_whole_shipping": "Refund pays back what is left, {amount}, shipping included ({shipping}): a withdrawal from the whole order gives it back too.",
+  "orders_withdrawal_left": "The goods already left, at least in part. Unless you offered to collect the goods, you can wait until they are back or the customer proves they sent them, whichever comes first.",
+  "orders_withdrawal_refunded": "{amount} refunded so far.",
+  "orders_withdrawal_handled": "Handled on {date}.",
+  "orders_withdrawal_closed": "Closed: nothing is left to refund.",
+  "orders_withdrawal_everything": "The whole order",
+  "orders_withdrawal_mark": "Mark as Handled",
+  "orders_withdrawal_reopen": "Open Again",
+  "orders_move": "Change Location",
+  "orders_move_title": "Change Location · #{number}",
+  "orders_move_ready_hint": "This parcel is ready. What you move goes back on the shelf at {place}, and is to prepare again at the new location.",
+  "orders_move_hint": "The new location reserves the stock and prepares it. {place} gets its own back.",
+  "orders_move_to": "New Location",
+  "orders_move_to_placeholder": "Pick a location",
+  "orders_move_items": "Items to Move",
+  "orders_move_unknown": "the new location",
+  "orders_move_lost": "The connection dropped before the answer came back. Reload the order to see whether the parcel moved.",
+  "orders_moved": "Order #{number}: to prepare at {place}.",
+  "orders_move_short": "{place} is short of stock. Nothing moved.",
+  "orders_move_short_stock": "{needed} needed, {available} free",
+  "orders_move_joins": "{place} already prepares a parcel of this order: these items join it.",
+  "orders_move_submit": "Move Parcel",
+  "orders_move_submit_some": "Move {some} of {total} Items",
+  "orders_tracking": "Tracking Number",
+  "orders_tracking_hint": "The carrier’s tracking number",
+  "orders_at_cancelled": "Cancelled {#time}{when}{/time}",
+  "orders_at_picked_up": "Picked up {#time}{when}{/time}",
+  "orders_at_delivered": "Delivered {#time}{when}{/time}",
+  "orders_at_shipped": "Shipped {#time}{when}{/time}",
+  "orders_at_ready": "Ready {#time}{when}{/time}",
+  "orders_mark_ready": "Mark as Ready",
+  "orders_mark_picked_up": "Mark as Picked Up",
+  "orders_mark_delivered": "Mark as Delivered",
+  "orders_ship": "Ship",
+  "orders_done_ready": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Order #{number} is ready to ship.",
+        "what=parcel": "Parcel {part} of order #{number} is ready to ship."
+      }
+    }
+  ],
+  "orders_done_ready_pickup": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Order #{number} is ready. The customer gets an email.",
+        "what=parcel": "Parcel {part} of order #{number} is ready. The customer gets an email."
+      }
+    }
+  ],
+  "orders_done_picked_up": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Order #{number} picked up.",
+        "what=parcel": "Parcel {part} of order #{number} picked up."
+      }
+    }
+  ],
+  "orders_done_shipped": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Order #{number} shipped. The customer gets an email.",
+        "what=parcel": "Parcel {part} of order #{number} shipped. The customer gets an email."
+      }
+    }
+  ],
+  "orders_done_delivered": [
+    {
+      "declarations": ["input what"],
+      "selectors": ["what"],
+      "match": {
+        "what=order": "Order #{number} delivered.",
+        "what=parcel": "Parcel {part} of order #{number} delivered."
+      }
+    }
+  ],
+  "orders_changed": "Order #{number} has changed since you opened it. Nothing was done.",
+  "orders_new_order": "New order to prepare."
+}

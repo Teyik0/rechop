@@ -7,5 +7,21 @@
   "refusal_app_not_found": "This app no longer has access. Reload the page.",
   "refusal_session_not_found": "This session is already signed out. Reload the page.",
   "refusal_store_handle_taken": "Another store already uses this handle.",
-  "refusal_store_handle_reserved": "This handle is reserved."
+  "refusal_store_handle_reserved": "This handle is reserved.",
+  "refusal_customer_not_found": "This customer no longer exists.",
+  "refusal_invalid_status_transition": "The status of this order changed in the meantime. Reload the page.",
+  "refusal_legal_text_not_found": "This text no longer exists.",
+  "refusal_location_not_found": "This location no longer exists. Reload the page.",
+  "refusal_move_vat_not_computed": "The VAT of this order is the one of goods that leave mainland France or Monaco: it cannot leave from a location elsewhere. Choose another location, or refund the order.",
+  "refusal_no_payment_to_refund": "This order has no Stripe payment to refund.",
+  "refusal_order_already_paid": "The customer just paid this order: it can no longer be cancelled.",
+  "refusal_order_disputed": "The customer contests this payment with their bank, so Stripe refuses to refund it. Follow the dispute in your Stripe Dashboard.",
+  "refusal_order_email_not_sent": "An email of this order could not be sent. Try again later, or write to the customer.",
+  "refusal_order_not_found": "This order no longer exists.",
+  "refusal_order_not_paid": "Only a paid order is prepared and shipped: this one is unpaid, cancelled or refunded.",
+  "refusal_order_requires_refund": "This order is paid: refund it instead of cancelling it.",
+  "refusal_refund_failed": "Stripe could not create the refund. Try again later.",
+  "refusal_refund_pending": "Stripe is processing the refund: the order becomes refunded once Stripe confirms it.",
+  "refusal_withdrawal_not_found": "This withdrawal no longer exists.",
+  "refusal_payment_account_disconnected": "The Stripe account of this order no longer gives access to Rechop. Refund it from your Stripe Dashboard, or through Stripe support if the account is closed."
 }

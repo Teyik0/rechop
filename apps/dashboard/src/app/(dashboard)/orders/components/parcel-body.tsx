@@ -9,9 +9,12 @@ import type { MouseEvent } from "react";
 
 import { Copyable } from "../../../../components/copyable";
 import { formatDateTime } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import type { Refusal } from "./move-parcel";
 import { MoveParcel } from "./move-parcel";
 import { ParcelItem } from "./parcel-item";
+import { Timed } from "./timed";
+import type { Done } from "./use-order";
 
 type Order = OrderModel.orderResult;
 type Parcel = Order["fulfillments"][number];
@@ -23,18 +26,20 @@ const reachedAt = (
   { closedAt, delivery }: Order,
 ) => {
   if (status === "CANCELLED") {
-    return closedAt && (["Cancelled", closedAt] as const);
+    return closedAt && ([m.orders_at_cancelled, closedAt] as const);
   }
   if (deliveredAt) {
     return [
-      delivery.method === "PICKUP" ? "Picked up" : "Delivered",
+      delivery.method === "PICKUP"
+        ? m.orders_at_picked_up
+        : m.orders_at_delivered,
       deliveredAt,
     ] as const;
   }
   if (shippedAt) {
-    return ["Shipped", shippedAt] as const;
+    return [m.orders_at_shipped, shippedAt] as const;
   }
-  return preparedAt && (["Ready", preparedAt] as const);
+  return preparedAt && ([m.orders_at_ready, preparedAt] as const);
 };
 
 const onFirstClick = (run: () => void) => (event: MouseEvent) => {
@@ -53,11 +58,7 @@ export function ParcelBody({
   pending,
 }: {
   locations: LocationModel.locationResult[];
-  onAdvance: (
-    id: string,
-    body: OrderModel.fulfillmentStep,
-    done: string,
-  ) => void;
+  onAdvance: (id: string, body: OrderModel.fulfillmentStep, done: Done) => void;
   onMoved: (order: Order) => void;
   onRefused: (error: Refusal) => void;
   order: Order;
@@ -76,7 +77,9 @@ export function ParcelBody({
       </ul>
       {parcel.trackingNumber ? (
         <div className="flex flex-wrap items-center gap-x-2">
-          <span className="text-muted-foreground text-xs">Tracking Number</span>
+          <span className="text-muted-foreground text-xs">
+            {m.orders_tracking()}
+          </span>
           <Copyable value={parcel.trackingNumber}>
             <span className="truncate font-mono">{parcel.trackingNumber}</span>
           </Copyable>
@@ -84,13 +87,11 @@ export function ParcelBody({
       ) : null}
       {reached ? (
         <p className="text-muted-foreground text-xs">
-          {reached[0]}{" "}
-          <time
-            dateTime={new Date(reached[1]).toISOString()}
-            suppressHydrationWarning
-          >
-            {formatDateTime(reached[1])}
-          </time>
+          <Timed
+            at={reached[1]}
+            message={reached[0]}
+            when={formatDateTime(reached[1])}
+          />
         </p>
       ) : null}
       {order.status === "PAID" ? (
@@ -125,7 +126,7 @@ function NextStep({
   pending,
   pickup,
 }: {
-  onAdvance: (body: OrderModel.fulfillmentStep, done: string) => void;
+  onAdvance: (body: OrderModel.fulfillmentStep, done: Done) => void;
   parcel: Parcel;
   pending: boolean;
   pickup: boolean;
@@ -138,9 +139,7 @@ function NextStep({
         onClick={onFirstClick(() =>
           onAdvance(
             { status: "PREPARED" },
-            pickup
-              ? "is ready. The customer gets an email."
-              : "is ready to ship.",
+            pickup ? m.orders_done_ready_pickup : m.orders_done_ready,
           ),
         )}
       >
@@ -149,7 +148,7 @@ function NextStep({
         ) : (
           <CheckIcon data-icon="inline-start" />
         )}
-        Mark as Ready
+        {m.orders_mark_ready()}
       </Button>
     );
   }
@@ -159,11 +158,11 @@ function NextStep({
         className="self-start"
         disabled={pending}
         onClick={onFirstClick(() =>
-          onAdvance({ status: "DELIVERED" }, "picked up."),
+          onAdvance({ status: "DELIVERED" }, m.orders_done_picked_up),
         )}
       >
         <PackageCheckIcon data-icon="inline-start" />
-        Mark as Picked Up
+        {m.orders_mark_picked_up()}
       </Button>
     );
   }
@@ -179,11 +178,11 @@ function NextStep({
           ).trim();
           onAdvance(
             { status: "SHIPPED", trackingNumber },
-            "shipped. The customer gets an email.",
+            m.orders_done_shipped,
           );
         }}
       >
-        <Label htmlFor={field}>Tracking Number</Label>
+        <Label htmlFor={field}>{m.orders_tracking()}</Label>
         <div className="flex gap-2">
           <Input
             autoComplete="off"
@@ -195,11 +194,11 @@ function NextStep({
             placeholder="6A12345678901…"
             required
             spellCheck={false}
-            title="The carrier’s tracking number"
+            title={m.orders_tracking_hint()}
           />
           <Button disabled={pending} type="submit">
             <TruckIcon data-icon="inline-start" />
-            Ship
+            {m.orders_ship()}
           </Button>
         </div>
       </form>
@@ -210,12 +209,12 @@ function NextStep({
       className="self-start"
       disabled={pending}
       onClick={onFirstClick(() =>
-        onAdvance({ status: "DELIVERED" }, "delivered."),
+        onAdvance({ status: "DELIVERED" }, m.orders_done_delivered),
       )}
       variant="outline"
     >
       <PackageCheckIcon data-icon="inline-start" />
-      Mark as Delivered
+      {m.orders_mark_delivered()}
     </Button>
   ) : null;
 }

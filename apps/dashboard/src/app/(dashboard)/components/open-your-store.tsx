@@ -1,3 +1,4 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { LAUNCH_PLAN } from "@rechop/server/modules/stores/constants";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Badge } from "@rechop/ui/components/badge";
@@ -19,6 +20,7 @@ import { useState } from "react";
 import { Panel } from "../../../components/panel";
 import { ROW_LINK } from "../../../components/row-link";
 import { formatList, languageName } from "../../../lib/format";
+import { m } from "../../../paraglide/messages";
 import { ROW } from "../constants";
 
 export interface storeLaunch extends StoreModel.launch {
@@ -38,7 +40,7 @@ function StepLink({ store, what }: { store: storeLaunch; what: Step }) {
     case "PRODUCT":
       return (
         <Link className={ROW_LINK} to={LAUNCH_PLAN.PRODUCT.screen}>
-          Add a product
+          {m.home_step_product()}
         </Link>
       );
     case "PRICE":
@@ -48,37 +50,37 @@ function StepLink({ store, what }: { store: storeLaunch; what: Step }) {
           search={{ storeId: store.id }}
           to={LAUNCH_PLAN.PRICE.screen}
         >
-          Price it in this store
+          {m.home_step_price()}
         </Link>
       );
     case "DELIVERY":
       return (
         <Link className={ROW_LINK} to={LAUNCH_PLAN.DELIVERY.screen}>
-          Ship or offer pickup
+          {m.home_step_delivery()}
         </Link>
       );
     case "SELLER":
       return (
         <Link className={ROW_LINK} to={LAUNCH_PLAN.SELLER.screen}>
-          Say who sells
+          {m.home_step_seller()}
         </Link>
       );
     case "TEXTS":
       return (
         <Link className={ROW_LINK} to={LAUNCH_PLAN.TEXTS.screen}>
-          Publish your terms and privacy policy
+          {m.home_step_texts()}
         </Link>
       );
     case "PAYMENTS":
       return (
         <Link className={ROW_LINK} to={LAUNCH_PLAN.PAYMENTS.screen}>
-          Turn on payments
+          {m.home_step_payments()}
         </Link>
       );
     case "SITE":
       return (
         <Link className={ROW_LINK} to={LAUNCH_PLAN.SITE.screen}>
-          Connect your site
+          {m.home_step_site()}
         </Link>
       );
     default:
@@ -89,30 +91,43 @@ function StepLink({ store, what }: { store: storeLaunch; what: Step }) {
 const hintOf = (what: Step, { missingTexts }: storeLaunch): ReactNode => {
   switch (what) {
     case "PRODUCT":
-      return "Publish it with its name, photos and variants.";
+      return m.home_step_product_hint();
     case "PRICE":
-      return "A product sells here once it has a price in this store.";
+      return m.home_step_price_hint();
     case "DELIVERY":
       return (
-        <>
-          One flat rate and one delivery time per country, or order pickup at
-          one of its{" "}
-          <Link className="relative z-10 underline" to="/settings/locations">
-            locations
-          </Link>
-          , open in the next 7 days.
-        </>
+        <ParaglideMessage
+          markup={{
+            link: ({ children }) => (
+              <Link
+                className="relative z-10 underline"
+                to="/settings/locations"
+              >
+                {children}
+              </Link>
+            ),
+          }}
+          message={m.home_step_delivery_hint}
+        />
       );
     case "SELLER":
-      return "Checkout is refused until your stores can show who sells, a business Rechop can sell for.";
+      return m.home_step_seller_hint();
     case "TEXTS":
       return missingTexts.length
-        ? `Checkout is refused in a language without them. Missing: ${formatList(missingTexts.map(({ kind, locale }) => `${kind === "TERMS" ? "terms" : "privacy"} in ${languageName(locale)}`))}.`
-        : "The same texts serve every store.";
+        ? m.home_step_texts_missing({
+            texts: formatList(
+              missingTexts.map(({ kind, locale }) =>
+                (kind === "TERMS"
+                  ? m.home_missing_terms
+                  : m.home_missing_privacy)({ language: languageName(locale) }),
+              ),
+            ),
+          })
+        : m.home_step_texts_hint();
     case "PAYMENTS":
-      return "Checkout is refused until your Stripe account is active.";
+      return m.home_step_payments_hint();
     case "SITE":
-      return "Add the domain of your own site and prove it is yours: customers then pay from it.";
+      return m.home_step_site_hint();
     default:
       return null;
   }
@@ -143,13 +158,13 @@ function Step({
         <span className="text-muted-foreground block text-xs">{hint}</span>
       </div>
       {done || who === "agent" ? null : (
-        <Badge variant="secondary">Owner only</Badge>
+        <Badge variant="secondary">{m.home_owner_only()}</Badge>
       )}
       <ChevronRightIcon
         aria-hidden="true"
         className="text-muted-foreground size-4"
       />
-      <span className="sr-only">{done ? "Done" : "To do"}</span>
+      <span className="sr-only">{done ? m.home_done() : m.home_todo()}</span>
     </li>
   );
 }
@@ -168,7 +183,7 @@ function StorePicker({
       <DropdownMenuTrigger
         render={<Button className="ml-auto" size="sm" variant="ghost" />}
       >
-        {stores.length} stores to open
+        {m.home_open_several({ count: stores.length })}
         <ChevronDownIcon data-icon="inline-end" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={MENU_CONTENT}>
@@ -197,7 +212,9 @@ export function OpenYourStore({ several, unready }: setupState) {
           <StorePicker onPick={pick} store={store} stores={unready} />
         ) : null
       }
-      title={several ? `Open ${store.name}` : "Open Your Store"}
+      title={
+        several ? m.home_open_named({ name: store.name }) : m.home_open_store()
+      }
     >
       <ol className="divide-y">
         {store.steps.map(({ done, what, who }) => (

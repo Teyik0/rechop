@@ -28,6 +28,7 @@ import {
   formatCount,
   formatDate,
 } from "../../../../lib/format";
+import { m } from "../../../../paraglide/messages";
 import type { CustomersQuery, CustomersState } from "./customers-toolbar";
 import {
   customersCount,
@@ -38,25 +39,25 @@ import {
 export const PAGE_SIZE = 25;
 
 type CustomerSort = SortOption<NonNullable<CustomersQuery["sortBy"]>>;
-const NAME_SORTS: CustomerSort[] = [
+const nameSorts = (): CustomerSort[] => [
   ["name", "asc", "A → Z"],
   ["name", "desc", "Z → A"],
 ];
-const ORDERS_SORTS: CustomerSort[] = [
-  ["ordersCount", "desc", "Most First"],
-  ["ordersCount", "asc", "Fewest First"],
+const ordersSorts = (): CustomerSort[] => [
+  ["ordersCount", "desc", m.common_sort_most()],
+  ["ordersCount", "asc", m.common_sort_fewest()],
 ];
-const SPENT_SORTS: CustomerSort[] = [
-  ["totalSpent", "desc", "Highest First"],
-  ["totalSpent", "asc", "Lowest First"],
+const spentSorts = (): CustomerSort[] => [
+  ["totalSpent", "desc", m.common_sort_highest()],
+  ["totalSpent", "asc", m.common_sort_lowest()],
 ];
-const LAST_ORDER_SORTS: CustomerSort[] = [
-  ["lastOrderAt", "desc", "Most Recent"],
-  ["lastOrderAt", "asc", "Least Recent"],
+const lastOrderSorts = (): CustomerSort[] => [
+  ["lastOrderAt", "desc", m.customers_sort_recent()],
+  ["lastOrderAt", "asc", m.customers_sort_not_recent()],
 ];
-const JOINED_SORTS: CustomerSort[] = [
-  ["createdAt", "desc", "Newest First"],
-  ["createdAt", "asc", "Oldest First"],
+const joinedSorts = (): CustomerSort[] => [
+  ["createdAt", "desc", m.common_sort_newest()],
+  ["createdAt", "asc", m.common_sort_oldest()],
 ];
 
 const Muted = () => <span className="text-muted-foreground">—</span>;
@@ -87,10 +88,8 @@ export function CustomersTable({
     return (
       <Empty className="border">
         <EmptyHeader>
-          <EmptyTitle>No customers found</EmptyTitle>
-          <EmptyDescription>
-            Try another search, or clear the filters.
-          </EmptyDescription>
+          <EmptyTitle>{m.customers_none_found()}</EmptyTitle>
+          <EmptyDescription>{m.common_no_match()}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -108,8 +107,8 @@ export function CustomersTable({
               <TableHead className="pl-4">
                 <ColumnHeader
                   {...sorting}
-                  sorts={NAME_SORTS}
-                  title="Customer"
+                  sorts={nameSorts()}
+                  title={m.orders_column_customer()}
                 />
               </TableHead>
               <TableHead className="text-right">
@@ -117,8 +116,8 @@ export function CustomersTable({
                   align="end"
                   {...sorting}
                   filtered={Boolean(current.orders)}
-                  sorts={ORDERS_SORTS}
-                  title="Paid Orders"
+                  sorts={ordersSorts()}
+                  title={m.customers_paid_orders()}
                 >
                   <OrdersFilter facets={facets} state={state} />
                 </ColumnHeader>
@@ -127,23 +126,23 @@ export function CustomersTable({
                 <ColumnHeader
                   align="end"
                   {...sorting}
-                  sorts={SPENT_SORTS}
-                  title="Total Spent"
+                  sorts={spentSorts()}
+                  title={m.customers_total_spent()}
                 />
               </TableHead>
               <TableHead className="hidden md:table-cell">
                 <ColumnHeader
                   {...sorting}
-                  sorts={LAST_ORDER_SORTS}
-                  title="Last Order"
+                  sorts={lastOrderSorts()}
+                  title={m.customers_last_order()}
                 />
               </TableHead>
               <TableHead className="hidden pr-4 lg:table-cell">
                 <ColumnHeader
                   {...sorting}
                   filtered={Boolean(current.joined)}
-                  sorts={JOINED_SORTS}
-                  title="Customer Since"
+                  sorts={joinedSorts()}
+                  title={m.customers_since()}
                 >
                   <JoinedFilter facets={facets} state={state} />
                 </ColumnHeader>
