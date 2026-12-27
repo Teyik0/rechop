@@ -1,5 +1,13 @@
 import { Button } from "@rechop/ui/components/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  MENU_ITEM,
+} from "@rechop/ui/components/dropdown-menu";
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -18,7 +26,12 @@ import { m } from "../paraglide/messages";
 import { AttachButton, FileList } from "./chat-attachments";
 import { PhotoStrip } from "./chat-photos";
 
-function ModeSelect({
+const MODES: Record<ChatMode, () => string> = {
+  ask: m.chat_mode_ask,
+  auto: m.chat_mode_auto,
+};
+
+function ModeMenu({
   mode,
   onMode,
 }: {
@@ -26,29 +39,33 @@ function ModeSelect({
   onMode: (mode: ChatMode) => void;
 }) {
   return (
-    <span
-      className={cn(
-        "relative inline-flex items-center rounded-md text-xs",
-        mode === "auto" && "bg-warning/15 text-foreground",
-      )}
-    >
-      <select
-        aria-label={m.chat_mode()}
-        className="hover:bg-accent focus-visible:ring-ring/50 field-sizing-content h-6 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-2 font-medium outline-none focus-visible:ring-2"
-        onChange={({ target }) =>
-          onMode(target.value === "auto" ? "auto" : "ask")
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <InputGroupButton
+            aria-label={`${m.chat_mode()}: ${MODES[mode]()}`}
+            className={cn(mode === "auto" && "bg-warning/15 text-foreground")}
+            title={m.chat_mode_hint()}
+          />
         }
-        title={m.chat_mode_hint()}
-        value={mode}
       >
-        <option value="ask">{m.chat_mode_ask()}</option>
-        <option value="auto">{m.chat_mode_auto()}</option>
-      </select>
-      <ChevronDownIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute right-1.5 size-3"
-      />
-    </span>
+        {MODES[mode]()}
+        <ChevronDownIcon className="size-3" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-auto" side="top">
+        <DropdownMenuRadioGroup onValueChange={onMode} value={mode}>
+          {(["ask", "auto"] as const).map((value) => (
+            <DropdownMenuRadioItem
+              className={MENU_ITEM}
+              key={value}
+              value={value}
+            >
+              {MODES[value]()}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -153,7 +170,7 @@ export function Composer({
         />
         <InputGroupAddon align="block-end">
           <AttachButton disabled={reading} onAttach={attach} />
-          <ModeSelect mode={mode} onMode={onMode} />
+          <ModeMenu mode={mode} onMode={onMode} />
           <span className="ml-auto flex items-center gap-1">
             {reading ? (
               <Spinner
