@@ -1,0 +1,20 @@
+apps/dashboard/src/components/chat-composer.tsx
+  s_0ed76d7112fac5::t_4f78011f48575e 3-9,29-34,42-49,52-68,173
+  s_0ed76d7112fac5::t_2f251fae5c72f5 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "74900ffe7ae0f564561f406f1966f3ed73fa5de3",
+  "prompts": {},
+  "sessions": {
+    "s_0ed76d7112fac5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85845e77-ec44-4d2d-a12e-abbb77351e29",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
