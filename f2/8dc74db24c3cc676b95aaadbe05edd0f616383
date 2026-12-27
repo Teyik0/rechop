@@ -1,0 +1,97 @@
+apps/server/tests/utils/helper.ts
+  s_50ebb1e8602d7c::t_caabc9e23cf32d 2186,2234,2236,2242,2249-2256
+packages/sdk/README.md
+  s_50ebb1e8602d7c::t_6ccefa7801017e 113
+  s_50ebb1e8602d7c::t_79112252f624ff 111-112
+apps/server/src/modules/customer-accounts/helpers/sessions.ts
+  s_50ebb1e8602d7c::t_89afa4b4031532 5-15,26,60-73
+  s_50ebb1e8602d7c::t_5a23f75482fddb 74-76
+apps/server/src/modules/customer-accounts/helpers/limits.ts
+  s_50ebb1e8602d7c::t_89afa4b4031532 3,28,31,55-73
+apps/server/src/modules/customers/helpers/sheet.ts
+  s_50ebb1e8602d7c::t_89afa4b4031532 125-132
+apps/server/src/modules/customer-accounts/helpers/codes.ts
+  s_50ebb1e8602d7c::t_89afa4b4031532 35-53,66
+apps/server/tests/utils/customers.ts
+  s_50ebb1e8602d7c::t_f4cf1eaf361b78 16-22,29-33
+  s_50ebb1e8602d7c::t_caabc9e23cf32d 62-64,107
+  s_50ebb1e8602d7c::t_c3e0a2ee218004 34
+apps/server/tests/mcp/shop.test.ts
+  s_50ebb1e8602d7c::t_9d35e204fa068f 405-409
+apps/server/src/modules/stores/plugin.ts
+  s_50ebb1e8602d7c::t_a1c166c6129324 42-47,113,117
+packages/sdk/src/client.ts
+  s_50ebb1e8602d7c::t_1895757abfa163 189-192,196,202,204,206,209,211-212,214-216,221,224,253-255,257-258
+  s_50ebb1e8602d7c::t_a851dac8eabf3e 259
+apps/server/src/modules/stores/helpers/site-proof.ts
+  s_50ebb1e8602d7c::t_5c20b35f2915e9 6,46-48
+packages/sdk/src/rechop.ts
+  s_50ebb1e8602d7c::t_1895757abfa163 22-32,34-35
+packages/sdk/src/contract.gen.ts
+  s_50ebb1e8602d7c::t_c3243e540178f4 156
+apps/server/src/modules/customer-accounts/service.ts
+  s_50ebb1e8602d7c::t_89afa4b4031532 18,35,37,106-113,138-140,153,164,187-195,201-202
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_1895757abfa163 29,158-159,163,166,170,172-174,195,204,243,249-252,255,264
+  s_50ebb1e8602d7c::t_5f39d5327af667 265
+apps/server/src/lib/rate-limit.ts
+  s_50ebb1e8602d7c::t_89afa4b4031532 28-29
+  s_50ebb1e8602d7c::t_a1c166c6129324 100,108
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_f24dcf589e328b 47-49,54-63,78-79,192-200,202-229,231,233-264,266,268
+  s_50ebb1e8602d7c::t_163aab17ce2cc4 76-77,201,230
+  s_50ebb1e8602d7c::t_c3243e540178f4 232
+  s_50ebb1e8602d7c::t_1f42b31ca92446 265,267,269-270
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_50ebb1e8602d7c::t_5c20b35f2915e9 126-131
+apps/server/src/modules/customer-accounts/helpers/secrets.ts
+  s_50ebb1e8602d7c::t_3d2a15413c7f36 56-60,63
+  s_50ebb1e8602d7c::t_89afa4b4031532 8-13
+apps/server/tests/customer-accounts.test.ts
+  s_50ebb1e8602d7c::t_6c07015c071104 5-6,29,38,40-41,43,61-78,82-91,266-286,388-550,756-761,763-792,794-801,803-808,810-854
+  s_50ebb1e8602d7c::t_4900b3cda99abc 190-191,793,802,809
+  s_50ebb1e8602d7c::t_f4cf1eaf361b78 23
+  s_50ebb1e8602d7c::t_4bc263bca8c1bc 762
+  s_50ebb1e8602d7c::t_19baaecda915ad 855-856
+apps/server/tests/public-api.test.ts
+  s_50ebb1e8602d7c::t_ed53b2e1d00513 356,360-365
+AGENTS.md
+  s_50ebb1e8602d7c::t_c428176e1eee60 110
+  s_50ebb1e8602d7c::t_6ccefa7801017e 19,36
+apps/server/src/modules/customer-accounts/constants.ts
+  s_50ebb1e8602d7c::t_89afa4b4031532 15-16
+apps/server/tests/sdk/checkout.test.ts
+  s_50ebb1e8602d7c::t_f24dcf589e328b 559-586
+apps/server/src/modules/carts/service.ts
+  s_50ebb1e8602d7c::t_a1c166c6129324 63,72,96-98,108
+apps/server/src/modules/orders/index.ts
+  s_50ebb1e8602d7c::t_a1c166c6129324 37,50
+packages/sdk/src/checkout.ts
+  s_50ebb1e8602d7c::t_1895757abfa163 374-376
+apps/server/tests/customer-account-limits.test.ts
+  s_50ebb1e8602d7c::t_9d1f5a32875bad 147,163
+  s_50ebb1e8602d7c::t_f4cf1eaf361b78 11,20-25,30-37,130-146,148-162,164-177
+  s_50ebb1e8602d7c::t_1af5a18eec28eb 76-100
+  s_50ebb1e8602d7c::t_9dd63328cc632c 178
+apps/server/src/modules/carts/index.ts
+  s_50ebb1e8602d7c::t_c428176e1eee60 175
+  s_50ebb1e8602d7c::t_a1c166c6129324 117,123,126-142,168,187,214-215
+  s_50ebb1e8602d7c::t_9ec24588e58389 12
+  s_50ebb1e8602d7c::t_2305d051ca3fad 216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f28dc74db24c3cc676b95aaadbe05edd0f616383",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
