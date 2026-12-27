@@ -12,12 +12,18 @@ export type LineIssue = NonNullable<
   Contract["quote"]["data"]["lines"][number]["issue"]
 >;
 export type LocalCode =
-  "TERMS_NOT_ACCEPTED" | "NO_PICKUP_TIME" | "NO_DELIVERY" | "NOT_IN_BROWSER";
+  | "TERMS_NOT_ACCEPTED"
+  | "NO_PICKUP_TIME"
+  | "NO_DELIVERY"
+  | "NOT_IN_BROWSER"
+  | "ACCOUNT_CHANGED";
 export type Code = ServerCode | LineIssue | Unreached["code"] | LocalCode;
 export type Messages = { readonly [Name in Code]: string };
 export type Language = "fr" | "en";
 
 const fr: Messages = {
+  ACCOUNT_CHANGED:
+    "Le compte connecté a changé. Vérifiez votre commande, puis validez à nouveau.",
   ACCOUNT_NAME_REQUIRED: "Indiquez votre nom pour commander avec votre compte.",
   ADDRESS_LIMIT_REACHED:
     "Trop de recherches d’adresse. Saisissez votre adresse à la main.",
@@ -138,6 +144,8 @@ const fr: Messages = {
 };
 
 const en: Messages = {
+  ACCOUNT_CHANGED:
+    "The account signed in has changed. Check your order, then confirm again.",
   ACCOUNT_NAME_REQUIRED: "Give your name to order with your account.",
   ADDRESS_LIMIT_REACHED:
     "Too many address searches. Type your address by hand.",

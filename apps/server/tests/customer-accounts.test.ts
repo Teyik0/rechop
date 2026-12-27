@@ -14,6 +14,7 @@ import {
   customerLoginTable,
   customerSessionTable,
   customerTable,
+  orderTable,
   rateLimitTable,
   storeSiteTable,
   storeTable,
@@ -1047,6 +1048,53 @@ describe.concurrent("A customer account", () => {
       );
       expect(unknown.status).toBe(401);
     });
+
+    test.serial(
+      "a deletion and an order of the account follow each other: never an order awaiting its payment on an account gone",
+      async () => {
+        const variant = await createTestVariant(testDb);
+        const body = {
+          ...site.pages,
+          delivery,
+          termsId: await termsIdOf(spiceWorldStoreId),
+          items: oneOf(variant),
+        };
+        const buying = visitorOn(site.origin);
+        const buyer = await buying.signUp();
+        const kept = await buying.askCode(buyer.email, "deletion");
+        const [placed, refused] = await inTurn(
+          testDb,
+          customerTable,
+          buyer.customer.id,
+          () => buying.checkout.post(body, inFrench),
+          () => buying.account.deletion.post({ code: kept }),
+        );
+        expectDefined(placed.data);
+        expect(refused.error?.value).toMatchObject({
+          code: "ORDER_AWAITING_PAYMENT",
+        });
+        expect(await sheetsOf(buyer.email)).toHaveLength(1);
+
+        const leaving = visitorOn(site.origin);
+        const gone = await leaving.signUp();
+        const code = await leaving.askCode(gone.email, "deletion");
+        const [deleted, late] = await inTurn(
+          testDb,
+          customerTable,
+          gone.customer.id,
+          () => leaving.account.deletion.post({ code }),
+          () => leaving.checkout.post(body, inFrench),
+        );
+        expect(deleted.data).toEqual({ id: gone.customer.id });
+        expect(late.error?.value).toMatchObject({ code: "BUYER_GONE" });
+        expect(
+          await testDb.db.$count(
+            orderTable,
+            eq(orderTable.customerId, gone.customer.id),
+          ),
+        ).toBe(0);
+      },
+    );
 
     test("stay with the merchant when it is deleted, with a code that does nothing else", async () => {
       const variant = await createTestVariant(testDb);

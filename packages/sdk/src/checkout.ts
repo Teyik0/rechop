@@ -1,3 +1,5 @@
+import type { Customer } from "./account";
+import { hasChanged, ordersAs } from "./account";
 import type { CartContent, Quote } from "./cart";
 import { inBrowser, withoutCodeOf } from "./cart";
 import type { Body, Data, Problem } from "./client";
@@ -365,38 +367,62 @@ export const createCheckout = (
     return "refusal" in sent ? sent : { ...sent, cart: asked, quote, termsId };
   };
 
-  const buyerOf = async (
-    { items, discountCode, replaces }: CartContent,
+  const accountOrder = async (
+    customer: Customer,
+    { items, discountCode }: CartContent,
     typed: Partial<Buyer>,
   ): Promise<
-    Pick<Body<"checkout">, "guest" | "items" | "discountCode"> | Problem | null
+    | Pick<Body<"checkout">, "items" | "discountCode">
+    | Problem
+    | "ACCOUNT_CHANGED"
   > => {
-    const known = rechop.account.get().customer;
-    const customer =
-      known === undefined ? await rechop.account.refresh() : known;
-    if (rechop.account.get().customer === undefined) {
-      return unreachable(undefined);
-    }
-    if (!customer) {
-      return typed.email && typed.name
-        ? {
-            guest: {
-              items,
-              ...(discountCode && { discountCode }),
-              ...(replaces && { replaces }),
-              email: typed.email,
-              name: typed.name,
-            },
-          }
-        : null;
-    }
     if (!customer.name && typed.name) {
       const { error } = await rechop.account.update({ name: typed.name });
       if (error) {
         return error;
       }
     }
+    if (!ordersAs(rechop.account, customer.id)) {
+      await rechop.account.refresh();
+      return "ACCOUNT_CHANGED";
+    }
     return { items, ...(discountCode && { discountCode }) };
+  };
+
+  const buyerOf = async (
+    content: CartContent,
+    typed: Partial<Buyer>,
+  ): Promise<
+    | Pick<Body<"checkout">, "guest" | "items" | "discountCode">
+    | Problem
+    | "ACCOUNT_CHANGED"
+    | "BUYER_REQUIRED"
+  > => {
+    if (hasChanged(rechop.account)) {
+      await rechop.account.refresh();
+      return "ACCOUNT_CHANGED";
+    }
+    const known = rechop.account.get().customer;
+    const customer =
+      known === undefined ? await rechop.account.refresh() : known;
+    if (rechop.account.get().customer === undefined) {
+      return unreachable(undefined);
+    }
+    if (customer) {
+      return await accountOrder(customer, content, typed);
+    }
+    const { items, discountCode, replaces } = content;
+    return typed.email && typed.name
+      ? {
+          guest: {
+            items,
+            ...(discountCode && { discountCode }),
+            ...(replaces && { replaces }),
+            email: typed.email,
+            name: typed.name,
+          },
+        }
+      : "BUYER_REQUIRED";
   };
 
   const order = async (buyer: Buyer | AccountBuyer) => {
@@ -414,8 +440,8 @@ export const createCheckout = (
       delivery.method === "HOME" ? JSON.stringify(delivery.address) : "";
     extra.set({ refusal: undefined, leaving: true });
     const ordering = await buyerOf(cart, buyer);
-    if (!ordering) {
-      refuse("BUYER_REQUIRED");
+    if (typeof ordering === "string") {
+      refuse(ordering);
       return;
     }
     if ("status" in ordering) {

@@ -150,10 +150,28 @@ export type Lost = (
   sentToken?: string | null,
 ) => boolean;
 
-const sessions = new WeakMap<Account, SessionStore>();
+const sessions = new WeakMap<
+  Account,
+  { store: SessionStore; shown: () => string | null | undefined }
+>();
 
 export const hasSession = (account: Account): boolean =>
-  Boolean(sessions.get(account)?.get());
+  Boolean(sessions.get(account)?.store.get());
+
+export const hasChanged = (account: Account): boolean => {
+  const held = sessions.get(account);
+  const shown = held?.shown();
+  return shown !== undefined && (held?.store.get() || null) !== shown;
+};
+
+export const ordersAs = (account: Account, customerId: string): boolean => {
+  const held = sessions.get(account);
+  return (
+    held !== undefined &&
+    held.store.get() === held.shown() &&
+    account.get().customer?.id === customerId
+  );
+};
 
 export const createAccount = (
   client: Client,
@@ -163,7 +181,7 @@ export const createAccount = (
   const codes = codeIds(client.storeId);
   let reading = 0;
   let leaves = 0;
-  let shown: string | null = null;
+  let shown: string | null | undefined;
 
   const leave = () => {
     reading += 1;
@@ -189,7 +207,7 @@ export const createAccount = (
     const sent = store.get();
     const answer = await call();
     lost(answer.error, sent);
-    return { answer, mine: store.get() === sent };
+    return { answer, mine: store.get() === sent, sent };
   };
 
   const kept = async <Kept extends { error: Problem | null }>(
@@ -269,9 +287,12 @@ export const createAccount = (
       }
     },
     update: async (body) => {
-      const { answer, mine } = await tracked(() => client.account.update(body));
+      const { answer, mine, sent } = await tracked(() =>
+        client.account.update(body),
+      );
       if (answer.data && mine) {
         reading += 1;
+        shown = sent;
         state.set({ customer: answer.data });
       }
       return answer;
@@ -317,6 +338,6 @@ export const createAccount = (
       return () => window.removeEventListener("storage", follow);
     },
   };
-  sessions.set(account, store);
+  sessions.set(account, { store, shown: () => shown });
   return { account, lost };
 };
