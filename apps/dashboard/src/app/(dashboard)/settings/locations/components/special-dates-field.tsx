@@ -7,7 +7,6 @@ import {
   localNow,
 } from "@rechop/server/modules/locations/opening-hours";
 import { Button } from "@rechop/ui/components/button";
-import { Calendar } from "@rechop/ui/components/calendar";
 import { FieldError } from "@rechop/ui/components/field";
 import { Input } from "@rechop/ui/components/input";
 import { Label } from "@rechop/ui/components/label";
@@ -20,6 +19,7 @@ import { Switch } from "@rechop/ui/components/switch";
 import { CalendarIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
+import { LocalCalendar } from "../../../../../components/local-calendar";
 import { m } from "../../../../../paraglide/messages";
 import type { PeriodDraft } from "./location-draft";
 import { formatPeriod } from "./opening-status";
@@ -80,7 +80,7 @@ function PeriodPicker({
         )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto gap-0 p-0">
-        <Calendar
+        <LocalCalendar
           className="p-3 [--cell-size:--spacing(8)]"
           defaultMonth={chosen?.from}
           disabled={{
@@ -102,7 +102,6 @@ function PeriodPicker({
           }}
           selected={chosen}
           timeZone="UTC"
-          weekStartsOn={1}
         />
         <div className="text-muted-foreground flex items-center justify-between gap-3 border-t p-2 pl-3 text-xs">
           {from ? m.locations_pick_last() : m.locations_pick_first()}

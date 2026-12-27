@@ -98,7 +98,7 @@
   "refusal_discount_automatic": "Une remise automatique s’applique sans code.",
   "refusal_store_not_found": "Cette boutique n’existe plus. Rechargez la page.",
   "refusal_store_owner": "Seul un propriétaire crée une boutique.",
-  "refusal_store_limit": "Votre offre ne comprend pas d’autre boutique. Un propriétaire peut choisir l’offre Max dans Paramètres › Organisation. Les boutiques déjà ouvertes continuent de vendre.",
+  "refusal_store_limit": "Votre offre ne comprend pas d’autre boutique. Depuis l’offre gratuite ou Pro, un propriétaire peut choisir l’offre Max dans Paramètres › Organisation. Les boutiques déjà ouvertes continuent de vendre.",
   "refusal_store_locale_default": "La langue par défaut d’une boutique ne peut pas être retirée : choisissez-en d’abord une autre.",
   "refusal_store_locale_offline": "Une boutique ne propose que des langues en ligne. Rechargez la page.",
   "refusal_store_currency": "Une boutique vend dans la devise de ses prix : choisissez des prix dans la même devise.",
@@ -201,5 +201,6 @@
   "refusal_last_owner": "L’équipe garde au moins un propriétaire. Donnez d’abord ce rôle à quelqu’un d’autre.",
   "refusal_team_owner": "Seuls les propriétaires gèrent l’équipe.",
   "refusal_member_not_found": "Ce membre ne fait plus partie de l’équipe. Rechargez la page.",
-  "refusal_two_factor_required": "Activez la double authentification pour gérer l’équipe."
+  "refusal_two_factor_required": "Activez la double authentification d’abord, dans votre compte.",
+  "refusal_invitation_limit": "Trop d’invitations sont en attente : annulez-en une d’abord."
 }

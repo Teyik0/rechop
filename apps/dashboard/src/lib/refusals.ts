@@ -100,6 +100,7 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   INVALID_STATUS_TRANSITION: () => m.refusal_invalid_status_transition(),
   INVALID_STOCK: () => m.refusal_invalid_stock(),
   INVENTORY_NOT_FOUND: () => m.refusal_inventory_not_found(),
+  INVITATION_LIMIT_REACHED: () => m.refusal_invitation_limit(),
   INVITATION_NOT_FOUND: () => m.refusal_invitation_not_found(),
   INVITATION_NOT_SENT: () => m.refusal_invitation_not_sent(),
   LAST_LOCATION: () => m.refusal_last_location(),

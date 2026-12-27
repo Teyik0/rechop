@@ -6,7 +6,6 @@ import {
   MAX_PRICED_STORES,
 } from "@rechop/server/modules/price-lists/constants";
 import { Button } from "@rechop/ui/components/button";
-import { Calendar } from "@rechop/ui/components/calendar";
 import {
   Card,
   CardAction,
@@ -82,6 +81,7 @@ import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { LocalCalendar } from "../../../../components/local-calendar";
 import { toastProblem } from "../../../../components/toaster";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
@@ -597,7 +597,7 @@ function ShopDateTime({
           ))}
         </div>
         <div className="grid gap-3 p-3">
-          <Calendar
+          <LocalCalendar
             className="p-0 [--cell-size:--spacing(8)]"
             defaultMonth={value ? fromShopInput(value) : undefined}
             mode="single"
@@ -606,7 +606,6 @@ function ShopDateTime({
             }
             selected={value ? fromShopInput(value) : undefined}
             timeZone={SHOP_TIME_ZONE}
-            weekStartsOn={1}
           />
           <InputGroup>
             <InputGroupAddon>

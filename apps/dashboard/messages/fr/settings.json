@@ -127,7 +127,7 @@
   "settings_rates": "Tarifs",
   "settings_rates_note": "Payés une fois par commande, en {currency}.",
   "settings_rates_none_collect": "Cette boutique ne vend qu’aux clients qui retirent leur commande, tant qu’elle ne livre aucun pays.",
-  "settings_rates_none": "Cette boutique ne vend rien tant qu’elle ne livre aucun pays, ou qu’aucun de ses lieux ne propose le retrait.",
+  "settings_rates_none": "Cette boutique ne vend rien tant qu’elle ne livre aucun pays et qu’aucun de ses lieux ne propose le retrait.",
   "settings_rates_add": "Ajouter des pays",
   "settings_rate_days": [
     {

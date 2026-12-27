@@ -98,7 +98,7 @@
   "refusal_discount_automatic": "An automatic discount applies without codes.",
   "refusal_store_not_found": "This store no longer exists. Reload the page.",
   "refusal_store_owner": "Only an owner creates a store.",
-  "refusal_store_limit": "Your plan has no store left. An owner can choose Max in Settings › Organization. The stores already open keep selling.",
+  "refusal_store_limit": "Your plan has no store left. From Free or Pro, an owner can choose Max in Settings › Organization. The stores already open keep selling.",
   "refusal_store_locale_default": "The default language of a store cannot be removed: pick another default first.",
   "refusal_store_locale_offline": "A store serves only live languages. Reload the page.",
   "refusal_store_currency": "A store sells in the currency of its prices: pick prices in the same currency.",
@@ -201,5 +201,6 @@
   "refusal_last_owner": "The team keeps at least one owner. Give this role to someone else first.",
   "refusal_team_owner": "Only owners manage the team.",
   "refusal_member_not_found": "This member is no longer in the team. Reload the page.",
-  "refusal_two_factor_required": "Turn on two-factor authentication to manage the team."
+  "refusal_two_factor_required": "Turn on two-factor authentication first, in your account.",
+  "refusal_invitation_limit": "Too many invitations are pending: cancel one first."
 }

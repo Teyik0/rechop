@@ -45,7 +45,7 @@
   "team_key_created": "Créée le {date}",
   "team_key_created_by": "Créée le {date} par {name}",
   "team_key_expires": "Expire le {date}",
-  "team_key_used": "Utilisée le {date}",
+  "team_key_used": "Dernière utilisation le {date}",
   "team_key_actions": "Actions pour {name}",
   "team_key_roll": "Renouveler",
   "team_key_roll_title": "Renouveler {name} ?",
