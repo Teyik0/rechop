@@ -1,0 +1,36 @@
+apps/server/tests/sdk/checkout.test.ts
+  s_50ebb1e8602d7c::t_c26c3af9d3c693 94,100-104,108,117-126,707-743
+  s_50ebb1e8602d7c::t_facf1a192d153a 744-746
+packages/sdk/src/account.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 158-160,162,337-339
+apps/server/src/modules/stores/helpers/site-proof.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 9,13-15,49-50,53-54,57,62-66
+apps/server/src/modules/stores/constants.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 37
+packages/sdk/src/checkout.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 2,405,409-412
+apps/server/tests/sites.test.ts
+  s_50ebb1e8602d7c::t_21ec7cda936986 25,325-329,393-404
+  s_50ebb1e8602d7c::t_19cb2489d77245 405-406
+apps/server/tests/sdk/account.test.ts
+  s_50ebb1e8602d7c::t_c26c3af9d3c693 466-490
+  s_50ebb1e8602d7c::t_ff8bf7f021534d 465
+AGENTS.md
+  s_50ebb1e8602d7c::t_d311784fcd51fc 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c35fa0e45e7a4748a1f50b20404a41f3e6ea1e1",
+  "prompts": {},
+  "sessions": {
+    "s_50ebb1e8602d7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9c373e3f-f111-4906-955a-814f4a0bb99c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
