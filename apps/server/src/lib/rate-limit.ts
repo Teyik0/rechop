@@ -25,6 +25,8 @@ export const LIMITS = {
   "account-code:store": { max: 60, period: "1 hour" },
   "account-code:network": { max: 3, period: "10 minutes" },
   "account-code:network-day": { max: 10, period: "24 hours" },
+  "account-code:network-all": { max: 120, period: "1 hour" },
+  "account-code:platform": { max: 5000, period: "24 hours" },
   "account-code:email": { max: 30, period: "24 hours" },
   "account-code:address": { max: 60, period: "24 hours" },
   "account-password:email": { max: 10, period: "1 hour" },
@@ -95,7 +97,7 @@ export async function usedOf(
   max: number = LIMITS[limit].max,
 ) {
   const [window] = await db
-    .select({ count: rateLimitTable.count, resetAt: rateLimitTable.resetAt })
+    .select({ count: rateLimitTable.count })
     .from(rateLimitTable)
     .where(
       and(
@@ -103,9 +105,5 @@ export async function usedOf(
         gt(rateLimitTable.resetAt, sql`now()`),
       ),
     );
-  return {
-    used: Math.min(window?.count ?? 0, max),
-    max,
-    resetAt: window?.resetAt,
-  };
+  return { used: Math.min(window?.count ?? 0, max), max };
 }

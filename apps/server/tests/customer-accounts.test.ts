@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { deployment } from "@rechop/server/lib/env";
+import { MAX_SESSIONS } from "@rechop/server/modules/customer-accounts/constants";
+import { discountRouter } from "@rechop/server/modules/discounts";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { eq } from "drizzle-orm";
 
@@ -18,22 +20,27 @@ import {
   codeSentTo,
   customerEmail,
   heldOn,
+  otherMerchant,
   PASSWORD,
   sheetsOf,
   visitorOn,
   wrong,
 } from "./utils/customers";
+import { foreignProduct } from "./utils/foreign";
 import { guestAt, inFrench, orderRow, proveSite } from "./utils/guests";
 import {
-  createMember,
   createSessionCookie,
   createShop,
   createTestVariant,
   delivery,
   expectDefined,
   expectNoDrift,
+  inTurnUnder,
   mockStripe,
+  named,
+  openPayments,
   payOrder,
+  race,
   shopOrigin,
   termsIdOf,
 } from "./utils/helper";
@@ -45,20 +52,42 @@ const oneOf = ({ id }: { id: string }, quantity = 1) => [
   { quantity, variantId: id },
 ];
 
-const otherMerchant = async () => {
-  const { cookie, organizationId } = await createMember(testDb);
-  const { id: storeId } = await createShop(cookie);
-  return { storeId, site: await proveSite({ organizationId, storeId }) };
-};
-
 const unprove = (host: string) =>
   testDb.db
     .update(storeSiteTable)
     .set({ verifiedAt: null, checkedAt: null })
     .where(eq(storeSiteTable.host, host));
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const ago = (days: number) => new Date(Date.now() - days * DAY_MS);
+
+const ageSession = (
+  token: string,
+  aged: Partial<typeof customerSessionTable.$inferInsert>,
+) =>
+  testDb.db
+    .update(customerSessionTable)
+    .set(aged)
+    .where(
+      eq(
+        customerSessionTable.tokenHash,
+        new Bun.CryptoHasher("sha256").update(token).digest("hex"),
+      ),
+    );
+
 const TOKEN = /^rcs_[\w-]{43}$/u;
 const SECRET = /hash|rcs_/iu;
+
+const lockOf = (
+  tx: Parameters<Parameters<typeof testDb.db.transaction>[0]>[0],
+  customerId: string,
+) =>
+  tx
+    .select({ customerId: customerLoginTable.customerId })
+    .from(customerLoginTable)
+    .where(eq(customerLoginTable.customerId, customerId))
+    .for("update");
 
 const refusalsOf = (answers: { error: { value: unknown } | null }[]) =>
   answers.map(
@@ -158,8 +187,8 @@ describe.concurrent("A customer account", () => {
     });
     expect(error?.value).toMatchObject({ code: "INVALID_CREDENTIALS" });
 
-    const named = await visitor.account.patch({ name: " Léa Martin " });
-    expect(named.data).toEqual({ ...customer, name: "Léa Martin" });
+    const renamed = await visitor.account.patch({ name: " Léa Martin " });
+    expect(renamed.data).toEqual({ ...customer, name: "Léa Martin" });
     expect((await visitor.account.get()).data?.name).toBe("Léa Martin");
   });
 
@@ -232,6 +261,27 @@ describe.concurrent("A customer account", () => {
       expect(
         (await visitor.account.sessions.post({ email, code: later })).status,
       ).toBe(201);
+    });
+
+    test("is read before the password: an unknown one is refused without looking the password up", async () => {
+      const visitor = visitorOn(site.origin);
+      const email = customerEmail();
+      const code = await visitor.askCode(email, "password");
+      const guessed = await visitor.account.sessions.post({
+        email,
+        code: { id: Bun.randomUUIDv7(), value: code.value },
+        password: COMPROMISED_PASSWORD,
+      });
+      expect(guessed.status).toBe(422);
+      expect(guessed.error?.value).toMatchObject({ code: "CODE_INVALID" });
+      const typed = await visitor.account.sessions.post({
+        email,
+        code,
+        password: COMPROMISED_PASSWORD,
+      });
+      expect(typed.error?.value).toMatchObject({
+        code: "PASSWORD_COMPROMISED",
+      });
     });
 
     test("ends after ten minutes", async () => {
@@ -335,10 +385,169 @@ describe.concurrent("A customer account", () => {
     const read = await member.account.get();
     expect(read.status).toBe(401);
     expect(read.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
-    expect(await heldOn(Bun.randomUUIDv7(), customerEmail())).toEqual({
-      logins: 0,
-      sessions: 0,
-      codes: 0,
+  });
+
+  test("keeps twenty devices signed in: one more signs out the one seen longest ago", async () => {
+    const first = visitorOn(site.origin);
+    const { email } = await first.signUp();
+    const last = visitorOn(site.origin);
+    for (let device = 1; device <= MAX_SESSIONS; device += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each device signs in after the one before
+      const { data } = await last.account.sessions.post({
+        email,
+        password: PASSWORD,
+      });
+      last.carry(data?.token);
+    }
+    expect((await first.account.get()).status).toBe(401);
+    const { data: sessions } = await last.account.sessions.get();
+    expect(sessions).toHaveLength(MAX_SESSIONS);
+    expect(sessions?.map(({ via }) => via)).not.toContain("code");
+  });
+
+  test("is signed out after thirty days without a visit, and after 180 days whatever the visits", async () => {
+    const [idle, visited, old, recent] = await Promise.all(
+      [31, 29, 0, 0].map(async (days) => {
+        const visitor = visitorOn(site.origin);
+        const { token } = await visitor.signUp();
+        await ageSession(token, { lastSeenAt: ago(days) });
+        return { token, visitor };
+      }),
+    );
+    expectDefined(idle);
+    expectDefined(visited);
+    expectDefined(old);
+    expectDefined(recent);
+    await Promise.all([
+      ageSession(old.token, { expiresAt: ago(1) }),
+      ageSession(recent.token, { expiresAt: ago(-1) }),
+    ]);
+    const answers = await Promise.all(
+      [idle, visited, old, recent].map(({ visitor }) => visitor.account.get()),
+    );
+    expect(answers.map(({ status }) => status)).toEqual([401, 200, 401, 200]);
+    const [kept] = await testDb.db
+      .select({ lastSeenAt: customerSessionTable.lastSeenAt })
+      .from(customerSessionTable)
+      .where(
+        eq(
+          customerSessionTable.customerId,
+          answers[1]?.data?.id ?? Bun.randomUUIDv7(),
+        ),
+      );
+    expect(kept?.lastSeenAt.getTime()).toBeGreaterThan(ago(1).getTime());
+  });
+
+  describe.concurrent("Two requests at once", () => {
+    const lockLogin =
+      (customerId: string) => (tx: Parameters<typeof lockOf>[0]) =>
+        lockOf(tx, customerId);
+
+    const signedUp = async () => {
+      const phone = visitorOn(site.origin);
+      const laptop = visitorOn(site.origin);
+      const { customer, email } = await phone.signUp();
+      const code = await laptop.askCode(email, "password");
+      return {
+        customerId: customer.id,
+        withOld: () =>
+          phone.account.sessions.post({ email, password: PASSWORD }),
+        change: () =>
+          laptop.account.sessions.post({
+            email,
+            code,
+            password: `${PASSWORD} bis`,
+          }),
+      };
+    };
+
+    test.serial(
+      "a sign-in with the old password that passes before the new one is chosen is signed out by it",
+      async () => {
+        const { change, customerId, withOld } = await signedUp();
+        const [old, changed] = await inTurnUnder(
+          testDb,
+          lockLogin(customerId),
+          withOld,
+          change,
+        );
+        expect([old.status, changed.status]).toEqual([201, 201]);
+        const late = visitorOn(site.origin);
+        late.carry(old.data?.token);
+        expect((await late.account.get()).status).toBe(401);
+        late.carry(changed.data?.token);
+        expect((await late.account.get()).status).toBe(200);
+      },
+    );
+
+    test.serial(
+      "a sign-in with the old password that comes after the new one is chosen is refused",
+      async () => {
+        const { change, customerId, withOld } = await signedUp();
+        const [changed, old] = await inTurnUnder(
+          testDb,
+          lockLogin(customerId),
+          change,
+          withOld,
+        );
+        expect(changed.status).toBe(201);
+        expect(old.status).toBe(401);
+        expect(old.error?.value).toMatchObject({ code: "INVALID_CREDENTIALS" });
+        expect(await heldOn(customerId, "")).toMatchObject({ sessions: 1 });
+      },
+    );
+
+    test.serial(
+      "a deletion and a sign-in by code never wait for each other: the account goes, with any session opened meanwhile",
+      async () => {
+        const visitor = visitorOn(site.origin);
+        const other = visitorOn(site.origin);
+        const { customer, email } = await visitor.signUp();
+        const deletion = await visitor.askCode(email, "deletion");
+        const signIn = await other.askCode(email);
+        const [deleted, entered] = await race(
+          testDb,
+          customerTable,
+          customer.id,
+          () => visitor.account.deletion.post({ code: deletion }),
+          () => other.account.sessions.post({ email, code: signIn }),
+        );
+        expect(deleted.data).toEqual({ id: customer.id });
+        expect([201, 422]).toContain(entered.status);
+        expect(await heldOn(customer.id, email)).toEqual({
+          logins: 0,
+          sessions: 0,
+          codes: 0,
+        });
+        other.carry(entered.data?.token ?? "rcs_".padEnd(47, "x"));
+        expect((await other.account.get()).status).toBe(401);
+      },
+    );
+
+    test("one code typed twice opens one session, and two codes of a new email open one account", async () => {
+      const visitor = visitorOn(site.origin);
+      const email = customerEmail();
+      const code = await visitor.askCode(email);
+      const twice = await Promise.all([
+        visitor.account.sessions.post({ email, code }),
+        visitor.account.sessions.post({ email, code }),
+      ]);
+      expect(twice.map(({ status }) => status).toSorted()).toEqual([201, 422]);
+
+      const fresh = customerEmail();
+      const one = await visitor.askCode(fresh);
+      const two = await visitor.askCode(fresh);
+      const both = await Promise.all([
+        visitor.account.sessions.post({ email: fresh, code: one }),
+        visitor.account.sessions.post({ email: fresh, code: two }),
+      ]);
+      expect(both.map(({ status }) => status)).toEqual([201, 201]);
+      const [sheet, ...others] = await sheetsOf(fresh);
+      expect(others).toEqual([]);
+      expect(both.map(({ data }) => data?.customer.id)).toEqual([
+        sheet?.id,
+        sheet?.id,
+      ]);
     });
   });
 
@@ -542,6 +751,107 @@ describe.concurrent("A customer account", () => {
       ]);
       expect(JSON.stringify(exported.data)).not.toMatch(SECRET);
       await expectNoDrift(testDb);
+    });
+
+    test("are priced by the quote as they will be: what the account alone is offered, and its own unpaid order free", async () => {
+      const merchant = await foreignProduct(undefined, 1);
+      await openPayments(testDb, merchant);
+      const { error } = await treaty(discountRouter, {
+        headers: { cookie: merchant.cookie },
+      }).discounts.post({
+        translations: named("bienvenue"),
+        automatic: true,
+        kind: "PERCENT",
+        percent: 10,
+        appliesTo: "ORDER",
+        oncePerCustomer: true,
+      });
+      expect(error).toBeNull();
+      const home = await proveSite(merchant);
+      const visitor = visitorOn(home.origin, merchant.storeId);
+      const passerBy = visitorOn(home.origin, merchant.storeId);
+      await visitor.signUp();
+      const items = oneOf({ id: merchant.variantId });
+      const quoted = () =>
+        Promise.all([
+          visitor.cart.quote.post({ items }, inFrench),
+          passerBy.cart.quote.post({ items }, inFrench),
+        ]);
+      const [mine, anyone] = await quoted();
+      expectDefined(mine.data);
+      expect(mine.data).toMatchObject({ discountAmount: 50, blockedBy: null });
+      expect(anyone.data).toMatchObject({ discountAmount: 0, blockedBy: null });
+      expect(mine.response.headers.get("cache-control")).toBe(
+        "private, no-store",
+      );
+
+      const body = {
+        ...home.pages,
+        delivery,
+        termsId: await termsIdOf(merchant.storeId),
+        items,
+        expected: {
+          total: mine.data.totalAmount,
+          currency: mine.data.currency,
+          maxDays: mine.data.shipping?.maxDays ?? undefined,
+        },
+      };
+      const first = await visitor.checkout.post(body, inFrench);
+      expect(first.error).toBeNull();
+      expect(first.data?.order).toMatchObject({
+        discountAmount: 50,
+        totalAmount: mine.data.totalAmount,
+      });
+
+      const [again, held] = await quoted();
+      expect(again.data).toMatchObject({
+        discountAmount: 50,
+        blockedBy: null,
+        totalAmount: mine.data.totalAmount,
+      });
+      expect(held.data?.blockedBy).toBeString();
+      const second = await visitor.checkout.post(body, inFrench);
+      expect(second.error).toBeNull();
+      expectDefined(first.data);
+      expect((await orderRow(first.data.order.id)).status).toBe("CANCELLED");
+
+      passerBy.carry("rcs_".padEnd(47, "x"));
+      const stale = await passerBy.cart.quote.post({ items }, inFrench);
+      expect(stale.status).toBe(401);
+      expect(stale.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
+      await expectNoDrift(testDb);
+    });
+
+    test("take a token to order for an account, and none to order as a guest", async () => {
+      const variant = await createTestVariant(testDb);
+      const visitor = visitorOn(site.origin);
+      const body = {
+        ...site.pages,
+        delivery,
+        termsId: await termsIdOf(spiceWorldStoreId),
+      };
+      const unsigned = await visitor.checkout.post(
+        { ...body, items: oneOf(variant) },
+        inFrench,
+      );
+      expect(unsigned.status).toBe(401);
+      expect(unsigned.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
+
+      visitor.carry("rcs_".padEnd(47, "x"));
+      const email = customerEmail();
+      const asGuest = await visitor.checkout.post(
+        {
+          ...body,
+          guest: { email, name: "Camille Durand", items: oneOf(variant) },
+        },
+        inFrench,
+      );
+      expect(asGuest.status).toBe(201);
+      expectDefined(asGuest.data);
+      expect(await orderRow(asGuest.data.order.id)).toMatchObject({
+        buyerEmail: email,
+        customerId: null,
+      });
     });
 
     test("need a name and something to buy", async () => {

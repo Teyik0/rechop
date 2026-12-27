@@ -122,6 +122,14 @@ const sheetOfEmail = (email: string) =>
     eq(customerTable.email, email),
   );
 
+export async function holdSheet(tx: Tx, email: string) {
+  await tx
+    .select({ id: customerTable.id })
+    .from(customerTable)
+    .where(sheetOfEmail(email))
+    .for("no key update");
+}
+
 export async function proveCustomer(
   tx: Tx,
   { email, name }: { email: string; name?: string },

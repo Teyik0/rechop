@@ -26,7 +26,7 @@ export interface Account extends Observable<AccountState> {
   addresses: Client["addresses"];
   delete: (code: string) => Promise<Answer<"accountDeletion">>;
   export: Client["account"]["export"];
-  lost: (problem: Problem | null) => boolean;
+  lost: (problem: Problem | null, sentToken?: string | null) => boolean;
   orders: Client["account"]["orders"];
   refresh: () => Promise<Customer | null>;
   resetPassword: (
@@ -155,22 +155,23 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
     state.set(SIGNED_OUT);
   };
 
-  const lost: Account["lost"] = (problem) => {
-    const gone =
+  const lost: Account["lost"] = (problem, sent = store.get()) => {
+    const refused =
       problem !== null &&
       "code" in problem &&
       problem.code === "SESSION_REQUIRED";
-    if (gone) {
+    if (refused && store.get() === sent) {
       leave();
     }
-    return gone;
+    return refused;
   };
 
   const kept = async <Kept extends { error: Problem | null }>(
-    call: Promise<Kept>,
+    call: () => Promise<Kept>,
   ) => {
-    const answer = await call;
-    lost(answer.error);
+    const sent = store.get();
+    const answer = await call();
+    lost(answer.error, sent);
     return answer;
   };
 
@@ -191,6 +192,7 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
     }
     reading += 1;
     const mine = reading;
+    const sent = store.get();
     const { data, error } = await client.account.get();
     if (mine !== reading) {
       return state.get().customer ?? null;
@@ -199,7 +201,7 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
       state.set({ customer: data });
       return data;
     }
-    if (!lost(error) && state.get().customer === undefined) {
+    if (!lost(error, sent) && state.get().customer === undefined) {
       state.set(SIGNED_OUT);
     }
     return state.get().customer ?? null;
@@ -238,19 +240,19 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
       leave();
     },
     update: async (body) => {
-      const answer = await kept(client.account.update(body));
+      const answer = await kept(() => client.account.update(body));
       if (answer.data) {
         state.set({ customer: answer.data });
       }
       return answer;
     },
-    orders: (query) => kept(client.account.orders(query)),
-    sessions: () => kept(client.account.sessions()),
-    revokeSession: (id) => kept(client.account.closeSession(id)),
-    export: () => kept(client.account.export()),
+    orders: (query) => kept(() => client.account.orders(query)),
+    sessions: () => kept(() => client.account.sessions()),
+    revokeSession: (id) => kept(() => client.account.closeSession(id)),
+    export: () => kept(() => client.account.export()),
     delete: async (code) => {
       const email = state.get().customer?.email ?? "";
-      const answer = await kept(
+      const answer = await kept(() =>
         client.account.delete({ code: codes.of(email, "deletion", code) }),
       );
       if (answer.data) {
@@ -259,8 +261,8 @@ export const createAccount = (client: Client, store: SessionStore): Account => {
       return answer;
     },
     addresses: {
-      suggest: (body) => kept(client.addresses.suggest(body)),
-      read: (body) => kept(client.addresses.read(body)),
+      suggest: (body) => kept(() => client.addresses.suggest(body)),
+      read: (body) => kept(() => client.addresses.read(body)),
     },
     start: () => {
       refresh();

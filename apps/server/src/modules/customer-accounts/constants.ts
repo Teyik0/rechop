@@ -12,6 +12,8 @@ export const CODE_DIGITS = 6;
 export const CODE_MINUTES = 10;
 export const CODE_ATTEMPTS = 5;
 
+export const MAX_SESSIONS = 20;
+export const BREACH_CHECK_MS = 3000;
 export const SESSION_IDLE_DAYS = 30;
 export const SESSION_MAX_DAYS = 180;
 export const SEEN_EVERY_MINUTES = 60;

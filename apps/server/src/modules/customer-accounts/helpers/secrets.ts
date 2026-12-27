@@ -5,7 +5,12 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { isPasswordCompromised } from "better-auth/plugins/haveibeenpwned";
 import { log } from "evlog";
 
-import { CODE_DIGITS, TOKEN_BYTES, TOKEN_PREFIX } from "../constants";
+import {
+  BREACH_CHECK_MS,
+  CODE_DIGITS,
+  TOKEN_BYTES,
+  TOKEN_PREFIX,
+} from "../constants";
 
 const keyed = (text: string) =>
   new Bun.CryptoHasher("sha256", env.BETTER_AUTH_SECRET)
@@ -48,9 +53,14 @@ export async function passwordMatches(
   }
 }
 
+async function unchecked() {
+  await Bun.sleep(BREACH_CHECK_MS);
+  return false;
+}
+
 export async function leaked(password: string) {
   try {
-    return await isPasswordCompromised(password);
+    return await Promise.race([isPasswordCompromised(password), unchecked()]);
   } catch (error) {
     log.warn({ message: "Password not checked against breaches", error });
     return false;

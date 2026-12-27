@@ -371,7 +371,9 @@ export const createCheckout = (
   ): Promise<
     Pick<Body<"checkout">, "guest" | "items" | "discountCode"> | Problem | null
   > => {
-    const { customer } = rechop.account.get();
+    const known = rechop.account.get().customer;
+    const customer =
+      known === undefined ? await rechop.account.refresh() : known;
     if (!customer) {
       return typed.email && typed.name
         ? {

@@ -32,6 +32,25 @@ export async function issueCode(
   return { id, code };
 }
 
+const live = ({ id, email, purpose }: Asked & { id: string }) =>
+  and(
+    eq(customerCodeTable.id, id),
+    eq(customerCodeTable.email, email),
+    eq(customerCodeTable.purpose, purpose),
+    gt(customerCodeTable.expiresAt, sql`now()`),
+  );
+
+export async function wasAsked(
+  tx: Pick<Tx, "select">,
+  asked: Asked & { id: string },
+) {
+  const [code] = await tx
+    .select({ id: customerCodeTable.id })
+    .from(customerCodeTable)
+    .where(live(asked));
+  return Boolean(code);
+}
+
 export async function takeCode(
   tx: Tx,
   { id, code, email, purpose }: Asked & { code: string; id: string },
@@ -44,14 +63,7 @@ export async function takeCode(
       locale: customerCodeTable.locale,
     })
     .from(customerCodeTable)
-    .where(
-      and(
-        own,
-        eq(customerCodeTable.email, email),
-        eq(customerCodeTable.purpose, purpose),
-        gt(customerCodeTable.expiresAt, sql`now()`),
-      ),
-    )
+    .where(live({ id, email, purpose }))
     .for("update");
   if (!held) {
     return;

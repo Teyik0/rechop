@@ -1,6 +1,6 @@
 import { networkOf } from "@rechop/server/lib/network";
 import type { LIMITS } from "@rechop/server/lib/rate-limit";
-import { countUse, overLimit, usedOf } from "@rechop/server/lib/rate-limit";
+import { countUse, giveBack, overLimit } from "@rechop/server/lib/rate-limit";
 
 import { CodeLimitReached, SignInLimitReached } from "../errors";
 import { emailKey } from "./secrets";
@@ -25,8 +25,10 @@ const sends = ({ email, ip, organizationId, storeId }: Asker) => {
     network ? ["account-code:store", `${storeId}:${network}`] : undefined,
     network ? ["account-code:network", `${mailbox}:${network}`] : undefined,
     network ? ["account-code:network-day", `${mailbox}:${network}`] : undefined,
+    network ? ["account-code:network-all", network] : undefined,
     ["account-code:email", mailbox],
     ["account-code:address", address],
+    ["account-code:platform", ""],
   ]);
 };
 
@@ -50,14 +52,23 @@ export async function limitCodes(
   }
 }
 
-export async function passwordClosed(asker: Asker) {
-  const windows = await Promise.all(
-    failures(asker).map(([limit, id]) => usedOf(limit, id)),
-  );
-  const closed = windows.find(({ max, used }) => used >= max);
-  return closed?.resetAt && new SignInLimitReached(closed.resetAt);
-}
-
-export async function countFailure(asker: Asker) {
-  await Promise.all(failures(asker).map(([limit, id]) => countUse(limit, id)));
+export async function countPasswordTry(
+  asker: Asker,
+): Promise<SignInLimitReached | { forgive: () => Promise<void> }> {
+  const counted: { id: string; limit: Counted[0]; resetAt: Date }[] = [];
+  for (const [limit, id] of failures(asker)) {
+    // biome-ignore lint/performance/noAwaitInLoops: a try refused by one limit does not count in the next
+    const { over, resetAt } = await countUse(limit, id);
+    if (over) {
+      return new SignInLimitReached(resetAt);
+    }
+    counted.push({ id, limit, resetAt });
+  }
+  return {
+    forgive: async () => {
+      await Promise.all(
+        counted.map(({ id, limit, resetAt }) => giveBack(limit, id, resetAt)),
+      );
+    },
+  };
 }

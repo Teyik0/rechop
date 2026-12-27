@@ -19,11 +19,18 @@ export const createRechop = ({
   ...options
 }: RechopOptions): Rechop => {
   const store = sessionStoreOf(options.storeId, session);
-  const client = createClient({ ...options, token: store.get });
-  const { account: _account, addresses: _addresses, ...routes } = client;
-  return {
-    ...routes,
-    account: createAccount(client, store),
-    cart: createCart(client),
+  const signed = createClient({ ...options, token: store.get });
+  const account = createAccount(signed, store);
+  const client: Client = {
+    ...signed,
+    quote: async (body, query) => {
+      const sent = store.get();
+      const answer = await signed.quote(body, query);
+      return account.lost(answer.error, sent)
+        ? await signed.quote(body, query)
+        : answer;
+    },
   };
+  const { account: _account, addresses: _addresses, ...routes } = client;
+  return { ...routes, account, cart: createCart(client) };
 };

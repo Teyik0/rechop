@@ -3,6 +3,7 @@ import { txtRecords } from "@rechop/server/lib/dns";
 import type { HostStore } from "@rechop/server/lib/hosts";
 import { returnsHome } from "@rechop/server/lib/hosts/return-url";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { log } from "evlog";
 
 import { storeSiteTable } from "../../../../drizzle/schema";
 import { PROOF_DAYS } from "../constants";
@@ -42,6 +43,9 @@ async function stillProven(shop: HostStore, host: string) {
   await withTenant(shop.organizationId, (tx) =>
     recheckSite(tx, site, { found, readAt }),
   );
+  if (!found) {
+    log.warn({ action: "site_proof_lost", ...site });
+  }
   return found;
 }
 

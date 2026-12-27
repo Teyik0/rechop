@@ -13,12 +13,24 @@ import {
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import { lastEmailTo } from "./auth-services";
-import { expectDefined, randomLowerString } from "./helper";
+import { proveSite } from "./guests";
+import {
+  createMember,
+  createShop,
+  expectDefined,
+  randomLowerString,
+} from "./helper";
 
 export const PASSWORD = "a long passphrase nobody leaked";
 
 export const customerEmail = () =>
   `customer-${randomLowerString(14)}@example.com`;
+
+export const otherMerchant = async () => {
+  const { cookie, organizationId } = await createMember(testDb);
+  const { id: storeId } = await createShop(cookie);
+  return { storeId, site: await proveSite({ organizationId, storeId }) };
+};
 
 const SENT_CODE = /^(?<head>\d{3}) (?<tail>\d{3})/u;
 
@@ -47,7 +59,9 @@ export const visitorOn = (
   const { account, addresses } = treaty(customerAccountRouter, {
     headers,
   }).stores({ storeId });
-  const { checkout } = treaty(cartRouter, { headers }).stores({ storeId });
+  const { cart, checkout } = treaty(cartRouter, { headers }).stores({
+    storeId,
+  });
   const { orders } = treaty(storeOrdersRouter, { headers }).stores({ storeId });
   const askCode = async (email: string, purpose?: CodePurpose) => {
     const { data, error } = await account.codes.post({ email, purpose });
@@ -90,6 +104,7 @@ export const visitorOn = (
     account,
     addresses,
     askCode,
+    cart,
     checkout,
     enterByCode,
     orders,

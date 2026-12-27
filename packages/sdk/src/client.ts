@@ -185,40 +185,43 @@ export const createClient = ({
   const store = treaty<typeof api>(apiUrl, {
     parseDate: false,
     ...(fetch && { fetcher: fetch }),
-    headers: () => {
-      const held = token?.();
-      return held ? { authorization: `Bearer ${held}` } : {};
-    },
   }).stores({ storeId });
+  const signed = () => {
+    const held = token?.();
+    return { headers: held ? { authorization: `Bearer ${held}` } : {} };
+  };
   return {
     storeId,
     account: {
-      get: () => settle("account", () => store.account.get()),
+      get: () => settle("account", () => store.account.get(signed())),
       sendCode: (body, query = {}) =>
         settle("accountCode", () => store.account.codes.post(body, { query })),
       signIn: (body) =>
         settle("accountSession", () => store.account.sessions.post(body)),
       update: (body) =>
-        settle("accountUpdate", () => store.account.patch(body)),
+        settle("accountUpdate", () => store.account.patch(body, signed())),
       orders: (query = {}) =>
-        settle("accountOrders", () => store.orders.get({ query })),
+        settle("accountOrders", () => store.orders.get({ ...signed(), query })),
       sessions: () =>
-        settle("accountSessions", () => store.account.sessions.get()),
+        settle("accountSessions", () => store.account.sessions.get(signed())),
       closeSession: (id) =>
         settle("accountSessionClosed", () =>
-          store.account.sessions({ id }).delete(),
+          store.account.sessions({ id }).delete(undefined, signed()),
         ),
-      export: () => settle("accountExport", () => store.account.export.get()),
+      export: () =>
+        settle("accountExport", () => store.account.export.get(signed())),
       delete: (body) =>
-        settle("accountDeletion", () => store.account.deletion.post(body)),
+        settle("accountDeletion", () =>
+          store.account.deletion.post(body, signed()),
+        ),
     },
     addresses: {
       suggest: (body) =>
         settle("addressSuggestions", () =>
-          store.addresses.suggestions.post(body),
+          store.addresses.suggestions.post(body, signed()),
         ),
       read: (body) =>
-        settle("addressRead", () => store.addresses.read.post(body)),
+        settle("addressRead", () => store.addresses.read.post(body, signed())),
     },
     store: () => settle("profile", () => store.profile.get()),
     locations: () => settle("locations", () => store.locations.get()),
@@ -247,9 +250,13 @@ export const createClient = ({
         settle("category", () => store.categories({ id }).get({ query })),
     },
     quote: (body, query) =>
-      settle("quote", () => store.cart.quote.post(body, { query })),
+      settle("quote", () =>
+        store.cart.quote.post(body, { ...signed(), query }),
+      ),
     checkout: (body, query) =>
-      settle("checkout", () => store.checkout.post(body, { query })),
+      settle("checkout", () =>
+        store.checkout.post(body, { ...signed(), query }),
+      ),
     settle: (body) => settle("settle", () => store.checkout.return.post(body)),
     withdraw: (body, query) =>
       settle("withdraw", () => store.withdrawals.post(body, { query })),

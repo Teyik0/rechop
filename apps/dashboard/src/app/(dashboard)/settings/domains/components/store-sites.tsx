@@ -123,6 +123,12 @@ function SiteRow({ site, store }: { site: Site; store: Store }) {
           variant="ghost"
         />
       </div>
+      {site.verified ? (
+        <p className="text-muted-foreground text-xs text-pretty">
+          Keep its TXT record: Rechop reads it again from time to time, and
+          without it this site can no longer take orders or sign customers in.
+        </p>
+      ) : null}
       {site.proof ? (
         <div className="grid gap-2 rounded-lg border p-3">
           <p className="text-muted-foreground text-xs text-pretty">

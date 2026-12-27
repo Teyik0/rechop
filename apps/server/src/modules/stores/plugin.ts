@@ -39,7 +39,12 @@ async function signedIn(request: Request, storeId: string) {
   const customer = token
     ? await customerOfToken(shop, token, request.headers.get("origin"))
     : undefined;
-  return { customer: customer ?? null, withToken: Boolean(token), shop };
+  return {
+    customer: customer ?? null,
+    shop,
+    staleToken: Boolean(token) && !customer,
+    withToken: Boolean(token),
+  };
 }
 
 export const storePlugin = new Elysia({
@@ -105,13 +110,11 @@ export const storePlugin = new Elysia({
       if (found instanceof Error) {
         return found;
       }
-      const { customer, withToken, shop } = found;
+      const { customer, shop, staleToken, withToken } = found;
       if (withToken) {
         set.headers["cache-control"] = "private, no-store";
       }
-      return customer || !withToken
-        ? { customer, shop }
-        : new SessionRequired();
+      return { customer, shop, staleToken };
     },
   },
   ownSite: {

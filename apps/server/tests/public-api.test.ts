@@ -353,13 +353,16 @@ describe.concurrent("The public API of a store", () => {
       "POST /stores/{storeId}/account/deletion",
       "POST /stores/{storeId}/addresses/read",
       "POST /stores/{storeId}/addresses/suggestions",
+      "POST /stores/{storeId}/cart/quote",
       "POST /stores/{storeId}/checkout",
     ]);
     expect(security("GET /stores/{storeId}/account")).toEqual(WITH_TOKEN);
-    expect(security("POST /stores/{storeId}/checkout")).toEqual([
-      {},
-      ...WITH_TOKEN,
-    ]);
+    for (const route of ["cart/quote", "checkout"]) {
+      expect(security(`POST /stores/{storeId}/${route}`)).toEqual([
+        {},
+        ...WITH_TOKEN,
+      ]);
+    }
     expect(JSON.stringify(document)).not.toContain("passwordHash");
   });
 

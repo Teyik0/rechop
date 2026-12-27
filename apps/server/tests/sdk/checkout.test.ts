@@ -556,4 +556,32 @@ describe("The SDK's order flow against the API", () => {
       expect(rechop.account.get()).toEqual({ customer: null });
     },
   );
+
+  test.serial(
+    "a page that orders before it read the account still orders for it",
+    async () => {
+      const { rechop: earlier } = await buyAt();
+      const email = customerEmail();
+      await earlier.account.sendCode(email);
+      const { data: signedIn } = await earlier.account.signIn({
+        email,
+        code: codeSentTo(email).value,
+      });
+      expectDefined(signedIn);
+      await earlier.account.update({ name: "Camille Martin" });
+
+      const { buyer, checkout, left, rechop } = await buyAt();
+      expect(rechop.account.get()).toEqual({ customer: undefined });
+      const placed = await checkout.order({ address: buyer.address });
+      expectDefined(placed);
+      expect(left).toHaveLength(1);
+      expect(rechop.account.get().customer?.id).toBe(signedIn.customer.id);
+      const [row] = await testDb.db
+        .select({ customerId: orderTable.customerId })
+        .from(orderTable)
+        .where(eq(orderTable.id, placed.order.id));
+      expect(row).toEqual({ customerId: signedIn.customer.id });
+      await rechop.account.signOut();
+    },
+  );
 });

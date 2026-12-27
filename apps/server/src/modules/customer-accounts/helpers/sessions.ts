@@ -2,7 +2,17 @@ import type { Tx } from "@rechop/server/lib/db";
 import { withTenant } from "@rechop/server/lib/db";
 import type { HostStore } from "@rechop/server/lib/hosts";
 import { returnsHome } from "@rechop/server/lib/hosts/return-url";
-import { and, desc, eq, gt, isNotNull, lt, not, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  lt,
+  not,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 
 import {
   customerLoginTable,
@@ -13,6 +23,7 @@ import type { Shop } from "../../stores/helpers/queries";
 import type { SessionVia } from "../constants";
 import {
   BEARER_TOKEN,
+  MAX_SESSIONS,
   MAX_USER_AGENT_LENGTH,
   SEEN_EVERY_MINUTES,
   SESSION_IDLE_DAYS,
@@ -46,6 +57,23 @@ export async function openSession(
   await tx
     .delete(customerSessionTable)
     .where(and(eq(customerSessionTable.customerId, customerId), not(alive)));
+  const kept = tx
+    .select({ id: customerSessionTable.id })
+    .from(customerSessionTable)
+    .where(eq(customerSessionTable.customerId, customerId))
+    .orderBy(
+      desc(customerSessionTable.lastSeenAt),
+      desc(customerSessionTable.id),
+    )
+    .limit(MAX_SESSIONS - 1);
+  await tx
+    .delete(customerSessionTable)
+    .where(
+      and(
+        eq(customerSessionTable.customerId, customerId),
+        notInArray(customerSessionTable.id, kept),
+      ),
+    );
   const token = newToken();
   await tx.insert(customerSessionTable).values({
     id: Bun.randomUUIDv7(),

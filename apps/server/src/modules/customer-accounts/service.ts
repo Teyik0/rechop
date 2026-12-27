@@ -15,6 +15,7 @@ import { SessionNotFound } from "../account/errors";
 import { ordersOf } from "../account/helpers/export";
 import {
   forgetCustomer,
+  holdSheet,
   proveCustomer,
   renameCustomer,
 } from "../customers/helpers/sheet";
@@ -31,9 +32,9 @@ import {
   SessionRequired,
 } from "./errors";
 import type { Typed } from "./helpers/codes";
-import { issueCode, takeCode, tried } from "./helpers/codes";
+import { issueCode, takeCode, tried, wasAsked } from "./helpers/codes";
 import { sendCode, tell } from "./helpers/emails";
-import { countFailure, limitCodes, passwordClosed } from "./helpers/limits";
+import { countPasswordTry, limitCodes } from "./helpers/limits";
 import { leaked, passwordMatches } from "./helpers/secrets";
 import type { Entering, SignedIn } from "./helpers/sessions";
 import {
@@ -102,10 +103,14 @@ export const customerAccountService = {
     shop,
   }: Entering & { email: string; password: string }) {
     const { organizationId } = shop;
-    const asker = { email, ip, organizationId, storeId: shop.id };
-    const closed = await passwordClosed(asker);
-    if (closed) {
-      return closed;
+    const counted = await countPasswordTry({
+      email,
+      ip,
+      organizationId,
+      storeId: shop.id,
+    });
+    if (counted instanceof Error) {
+      return counted;
     }
     const held = and(
       eq(customerTable.organizationId, currentTenant),
@@ -130,7 +135,9 @@ export const customerAccountService = {
       login &&
       right &&
       (await withTenant(organizationId, async (tx) => {
-        const [still] = await readLogin(tx).for("key share");
+        const [still] = await readLogin(tx).for("share", {
+          of: customerLoginTable,
+        });
         if (still?.passwordHash !== login.passwordHash) {
           return;
         }
@@ -141,9 +148,9 @@ export const customerAccountService = {
         return { token, customer: await accountOf(tx, login.customerId) };
       }));
     if (!signedIn) {
-      await countFailure(asker);
       return new InvalidCredentials();
     }
+    await counted.forgive();
     return signedIn;
   },
 
@@ -154,6 +161,7 @@ export const customerAccountService = {
     shop,
   }: Entering & { code: Typed; email: string }) {
     return await withTenant(shop.organizationId, async (tx) => {
+      await holdSheet(tx, email);
       if (!(await takeCode(tx, tried(email, "signIn", code)))) {
         return new CodeInvalid();
       }
@@ -176,12 +184,22 @@ export const customerAccountService = {
     name?: string;
     password: string;
   }) {
+    const typed = tried(email, "password", code);
+    const asked = await withTenant(
+      shop.organizationId,
+      (tx) => wasAsked(tx, typed),
+      SNAPSHOT,
+    );
+    if (!asked) {
+      return new CodeInvalid();
+    }
     if (await leaked(password)) {
       return new PasswordCompromised();
     }
     const passwordHash = await hashPassword(password);
     const chosen = await withTenant(shop.organizationId, async (tx) => {
-      const taken = await takeCode(tx, tried(email, "password", code));
+      await holdSheet(tx, email);
+      const taken = await takeCode(tx, typed);
       if (!taken) {
         return new CodeInvalid();
       }

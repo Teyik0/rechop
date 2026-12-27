@@ -402,6 +402,11 @@ describe.concurrent("shop MCP", () => {
         `"${filled}"`,
       );
     }
+    for (const ofTheSite of ["items", "discountCode"]) {
+      expect(checkout?.inputSchema).not.toMatchObject({
+        properties: { [ofTheSite]: {} },
+      });
+    }
     const profile = await rpc(shopMcpResourceUrl, token, "tools/call", {
       name: "get_shop",
       arguments: {},

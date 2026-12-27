@@ -60,6 +60,7 @@ export const cartService = {
   async quote({
     organizationId,
     storeId,
+    customerId = null,
     ip,
     items,
     discountCode,
@@ -68,6 +69,7 @@ export const cartService = {
     ...to
   }: CartModel.quoteBody &
     CartQuery & {
+      customerId?: string | null;
       ip?: string | null;
       organizationId: string;
       storeId: string;
@@ -91,7 +93,9 @@ export const cartService = {
             )
           ).map(({ id }) => id),
         );
-        const { guestId } = await guestOf(tx, { replaces, storeId });
+        const { guestId } = customerId
+          ? { guestId: undefined }
+          : await guestOf(tx, { replaces, storeId });
         const cart = await priceItems(
           tx,
           items
@@ -101,7 +105,7 @@ export const cartService = {
           pricing,
           {
             code: discountCode,
-            holder: { customerId: null, guestId, storeId },
+            holder: { customerId, guestId, storeId },
           },
         );
         const known = discountCode && (await isLiveCode(tx, discountCode));

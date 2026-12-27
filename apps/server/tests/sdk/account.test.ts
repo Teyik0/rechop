@@ -44,11 +44,23 @@ afterAll(() => {
   Reflect.deleteProperty(globalThis, "document");
 });
 
+const sent: { path: string; signed: boolean }[] = [];
+const held: { orders?: Promise<void> } = {};
+
 const fromSite: typeof fetch = Object.assign(
   async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const headers = new Headers(init?.headers);
     headers.set("origin", site.origin);
-    return await api.handle(new Request(String(input), { ...init, headers }));
+    const { pathname } = new URL(String(input));
+    const path = pathname.replace(`/stores/${spiceWorldStoreId}`, "");
+    sent.push({ path, signed: headers.has("authorization") });
+    const answer = await api.handle(
+      new Request(String(input), { ...init, headers }),
+    );
+    if (path === "/orders") {
+      await held.orders;
+    }
+    return answer;
   },
   { preconnect: fetch.preconnect },
 );
@@ -60,6 +72,10 @@ const page = (session?: "memory" | SessionStore) =>
     fetch: fromSite,
     session,
   });
+
+const unknownItems = () => [{ variantId: Bun.randomUUIDv7(), quantity: 1 }];
+
+const DEAD_TOKEN = "rcs_".padEnd(47, "x");
 
 const signedUp = async (rechop = page("memory")) => {
   const email = customerEmail();
@@ -170,6 +186,85 @@ describe("The SDK's customer account against the API", () => {
       expect(refused.error).toMatchObject({ code: "SESSION_REQUIRED" });
       expect(phone.account.get()).toEqual({ customer: null });
       expect(laptop.account.get().customer?.email).toBe(email);
+    },
+  );
+
+  test.serial(
+    "sends the token only where the account is read, never with the catalog",
+    async () => {
+      const { rechop } = await signedUp();
+      sent.length = 0;
+      const answers = await Promise.all([
+        rechop.store(),
+        rechop.products.list({ locale: "fr" }),
+        rechop.legal({ locale: "fr" }),
+        rechop.quote({ items: unknownItems() }, { locale: "fr" }),
+        rechop.account.orders(),
+        rechop.account.sendCode(customerEmail()),
+      ]);
+      expect(answers.map(({ error }) => error)).toEqual(
+        answers.map(() => null),
+      );
+      expect(
+        sent.toSorted((one, other) => one.path.localeCompare(other.path)),
+      ).toEqual([
+        { path: "/account/codes", signed: false },
+        { path: "/cart/quote", signed: true },
+        { path: "/legal", signed: false },
+        { path: "/orders", signed: true },
+        { path: "/products", signed: false },
+        { path: "/profile", signed: false },
+      ]);
+    },
+  );
+
+  test.serial(
+    "prices the cart without a session that ended, and forgets it",
+    async () => {
+      const kept: { token: string | null } = { token: DEAD_TOKEN };
+      const rechop = page({
+        get: () => kept.token,
+        set: (token) => {
+          kept.token = token;
+        },
+      });
+      sent.length = 0;
+      const quoted = await rechop.quote(
+        { items: unknownItems() },
+        { locale: "fr" },
+      );
+      expect(quoted.error).toBeNull();
+      expect(quoted.data?.lines).toEqual([]);
+      expect(sent).toEqual([
+        { path: "/cart/quote", signed: true },
+        { path: "/cart/quote", signed: false },
+      ]);
+      expect(kept.token).toBeNull();
+      expect(rechop.account.get()).toEqual({ customer: null });
+    },
+  );
+
+  test.serial(
+    "keeps the session opened while a call of the one before was being refused",
+    async () => {
+      const { email, rechop: phone } = await signedUp();
+      const laptop = page("memory");
+      await laptop.account.signIn({ email, password: PASSWORD });
+      const { data: sessions } = await laptop.account.sessions();
+      const other = sessions?.find(({ current }) => !current);
+      expectDefined(other);
+      await laptop.account.revokeSession(other.id);
+
+      const gate = Promise.withResolvers<void>();
+      held.orders = gate.promise;
+      const late = phone.account.orders();
+      const again = await phone.account.signIn({ email, password: PASSWORD });
+      expect(again.error).toBeNull();
+      held.orders = undefined;
+      gate.resolve();
+      expect((await late).error).toMatchObject({ code: "SESSION_REQUIRED" });
+      expect(phone.account.get().customer?.email).toBe(email);
+      expect((await phone.account.orders()).data).toEqual([]);
     },
   );
 
