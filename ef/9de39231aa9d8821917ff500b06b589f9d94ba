@@ -1,0 +1,38 @@
+apps/server/src/modules/customer-accounts/helpers/identities.ts
+  s_0f57bffc235108::t_3b9c896611c302 51,53,60,64,69,71-72,85,90
+  s_0f57bffc235108::t_58e54dd7e935fd 3
+  s_0f57bffc235108::t_11b268eb349a72 8,40-50
+AGENTS.md
+  s_0f57bffc235108::t_1e8d7d865291f9 38
+apps/server/tests/customer-google.test.ts
+  s_0f57bffc235108::t_96b1fdd94f6088 37-43,98-100,333-337,386-446
+  s_0f57bffc235108::t_a33d6c50cf5e82 616,622
+apps/server/tests/sdk/google.test.ts
+  s_0f57bffc235108::t_05a0e604c574bf 44,46,50-53,55-59,186-202
+apps/server/src/modules/customer-accounts/service.ts
+  s_0f57bffc235108::t_3b9c896611c302 219-220,222,229-232,352,359,368-369,389
+  s_0f57bffc235108::t_58e54dd7e935fd 221,225
+  s_0f57bffc235108::t_46d03ba00146eb 57,390,522
+packages/sdk/README.md
+  s_0f57bffc235108::t_05a0e604c574bf 110
+packages/sdk/src/account.ts
+  s_0f57bffc235108::t_01486177b7345a 377
+  s_0f57bffc235108::t_05a0e604c574bf 367-376,378-392,500,503-504,521
+  s_0f57bffc235108::t_d69b1a29f2d052 525-526
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef9de39231aa9d8821917ff500b06b589f9d94ba",
+  "prompts": {},
+  "sessions": {
+    "s_0f57bffc235108": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "848080a0-cceb-477e-a020-ee30d78665b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
