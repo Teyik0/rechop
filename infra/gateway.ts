@@ -4,6 +4,8 @@ const PUBLIC_API = /^api\./u;
 const PUBLIC_PATH = /^\/(?:stores\/|openapi\/public$)/u;
 const APIS = ["api-1", "api-2"] as const;
 const CUSTOMER_TOKEN = /^Bearer rcs_[\w-]{43}$/u;
+const GOOGLE_PATH = /^\/stores\/google\//u;
+const GOOGLE_STATE = /^__Host-rcs_google_[\w-]{16}=[0-9a-f]{1,3000}$/u;
 const NEVER_FORWARDED = [
   "cookie",
   "x-api-key",
@@ -62,9 +64,22 @@ const callApi = async (
   }
 };
 
-const publicApi = (request: Request) => {
+const googleStates = (cookies: string | null) =>
+  (cookies ?? "")
+    .split(";")
+    .map((pair) => pair.trim())
+    .filter((pair) => GOOGLE_STATE.test(pair))
+    .join("; ");
+
+const publicApi = (request: Request, pathname: string) => {
+  const states = GOOGLE_PATH.test(pathname)
+    ? googleStates(request.headers.get("cookie"))
+    : "";
   for (const name of NEVER_FORWARDED) {
     request.headers.delete(name);
+  }
+  if (states) {
+    request.headers.set("cookie", states);
   }
   if (!CUSTOMER_TOKEN.test(request.headers.get("authorization") ?? "")) {
     request.headers.delete("authorization");
@@ -77,7 +92,7 @@ Bun.serve({
   fetch(request) {
     const { hostname, pathname } = new URL(request.url);
     if (PUBLIC_API.test(hostname) && PUBLIC_PATH.test(pathname)) {
-      return publicApi(request);
+      return publicApi(request, pathname);
     }
     return PUBLIC_API.test(hostname)
       ? new Response("Not Found", { status: 404 })

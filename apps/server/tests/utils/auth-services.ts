@@ -25,12 +25,26 @@ const sha1 = (text: string) =>
 const segment = (value: object) =>
   Buffer.from(JSON.stringify(value)).toString("base64url");
 
+export const GOOGLE_DOWN = "google-is-down";
+
+export const googleExchanges: URLSearchParams[] = [];
+
 export const googleCode = (account: {
-  email: string;
+  aud?: string;
+  email?: string;
   email_verified: boolean;
-  name: string;
+  exp?: number;
+  hd?: string;
+  iss?: string;
+  name?: string;
   sub: string;
-}) => segment(account);
+}) =>
+  segment({
+    aud: Bun.env.GOOGLE_CLIENT_ID,
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    iss: "https://accounts.google.com",
+    ...account,
+  });
 
 const googleTokens = (code: string) => ({
   access_token: `token-${code}`,
@@ -85,8 +99,12 @@ globalThis.fetch = Object.assign(
       );
     }
     if (url.host === "oauth2.googleapis.com" && url.pathname === "/token") {
-      const code = new URLSearchParams(String(init?.body)).get("code");
-      return Response.json(googleTokens(code ?? ""));
+      const sent = new URLSearchParams(String(init?.body));
+      const code = sent.get("code");
+      googleExchanges.push(sent);
+      return code === GOOGLE_DOWN
+        ? Response.json({ error: "server_error" }, { status: 503 })
+        : Response.json(googleTokens(code ?? ""));
     }
     if (url.host === "api.resend.com" && url.pathname === "/emails") {
       return await sendEmail(init);

@@ -2,7 +2,7 @@ import { cors } from "@elysia/cors";
 import { platformOrigins } from "@rechop/server/lib/hosts";
 import { Elysia } from "elysia";
 
-const STORE_ROUTE = /^\/stores\/(?!host\/)[^/]+\//u;
+const STORE_ROUTE = /^\/stores\/(?!(?:host|google)\/)[^/]+\//u;
 const PREFLIGHT = {
   "access-control-allow-methods": "GET, POST, PATCH, DELETE",
   "access-control-allow-headers": "Content-Type, Authorization",

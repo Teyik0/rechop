@@ -8,6 +8,7 @@ import {
   gt,
   isNotNull,
   lt,
+  ne,
   not,
   notInArray,
   sql,
@@ -29,6 +30,7 @@ import {
   SESSION_IDLE_DAYS,
   SESSION_MAX_DAYS,
 } from "../constants";
+import { hasGoogle } from "./identities";
 import { newToken, tokenHash } from "./secrets";
 
 const days = (count: number) => sql`${`${count} days`}::interval`;
@@ -104,6 +106,22 @@ export async function closeSessions(
     .returning({ id: customerSessionTable.id });
 }
 
+export async function closeGoogleSessions(
+  tx: Tx,
+  customerId: string,
+  kept: string,
+) {
+  await tx
+    .delete(customerSessionTable)
+    .where(
+      and(
+        eq(customerSessionTable.customerId, customerId),
+        eq(customerSessionTable.via, "google"),
+        ne(customerSessionTable.id, kept),
+      ),
+    );
+}
+
 const SEEN_EVERY_MS = SEEN_EVERY_MINUTES * 60_000;
 
 export async function customerOfToken(
@@ -121,6 +139,7 @@ export async function customerOfToken(
         email: customerTable.email,
         name: customerTable.name,
         hasPassword,
+        google: hasGoogle,
       })
       .from(customerSessionTable)
       .innerJoin(
@@ -162,8 +181,8 @@ export async function customerOfToken(
   if (!(await entryOrigin(shop, session.origin))) {
     return;
   }
-  const { email, hasPassword: password, id, name, sessionId } = session;
-  return { id, email, name, hasPassword: password, sessionId };
+  const { email, google, hasPassword: password, id, name, sessionId } = session;
+  return { id, email, name, hasPassword: password, google, sessionId };
 }
 
 export type SignedIn = NonNullable<Awaited<ReturnType<typeof customerOfToken>>>;
@@ -181,6 +200,7 @@ export async function accountOf(tx: Pick<Tx, "select">, customerId: string) {
       email: customerTable.email,
       name: customerTable.name,
       hasPassword,
+      google: hasGoogle,
     })
     .from(customerTable)
     .where(eq(customerTable.id, customerId));

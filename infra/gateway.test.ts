@@ -190,6 +190,46 @@ describe("gateway", () => {
     );
   });
 
+  test("lets the state of a Google sign-in reach its two routes, and no other cookie", async () => {
+    using _one = await serve("production/api-1");
+    using _two = await serve("production/api-2");
+    const state = `__Host-rcs_google_${"a-B_9".repeat(4).slice(0, 16)}=${"0af9".repeat(200)}`;
+    const other = `__Host-rcs_google_${"Zz09_-".repeat(3).slice(0, 16)}=${"b1".repeat(300)}`;
+    const cookie = [
+      "session=stolen",
+      state,
+      "__Host-rcs_google_short=0af9",
+      "__Host-rcs_google_aaaaaaaaaaaaaaaa=not-hex",
+      "better-auth.session_token=stolen",
+      other,
+    ].join("; ");
+    const forwarded = async (path: string) => {
+      const response = await call("api", path, {
+        headers: { cookie, authorization: "Bearer stolen" },
+      });
+      const { headers } = (await response.json()) as Received;
+      return headers;
+    };
+    for (const path of [
+      "/stores/google/callback?state=1&code=2",
+      "/stores/google/start?attempt=3",
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: one call at a time keeps the answers readable
+      const headers = await forwarded(path);
+      expect(headers.cookie).toBe(`${state}; ${other}`);
+      expect(headers.authorization).toBeUndefined();
+    }
+    for (const path of [
+      "/stores/1/account",
+      "/stores/1/account/google",
+      "/stores/googles/callback",
+      "/stores/1/google/callback",
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: one call at a time keeps the answers readable
+      expect((await forwarded(path)).cookie).toBeUndefined();
+    }
+  });
+
   test("shares the calls between both processes, and keeps answering with one", async () => {
     using _one = await serve("production/api-1");
     {

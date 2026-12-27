@@ -16,6 +16,7 @@ export type SessionOption = "local" | "memory" | SessionStore;
 
 export interface AccountState {
   customer: Customer | null | undefined;
+  googleError?: Problem<"accountSession">;
 }
 
 export interface Credentials {
@@ -41,15 +42,32 @@ export interface Account extends Observable<AccountState> {
   signIn: (
     typed: Credentials & ({ password: string } | { code: string }),
   ) => Promise<Answer<"accountSession">>;
+  signInWithGoogle: (options?: {
+    locale?: Locale;
+  }) => Promise<Answer<"accountGoogle">>;
   signOut: () => Promise<void>;
   signUp: (
     typed: Credentials & { code: string; name: string; password: string },
   ) => Promise<Answer<"accountSession">>;
   start: () => () => void;
+  unlinkGoogle: () => Promise<Answer<"accountGoogleUnlinked">>;
   update: Client["account"]["update"];
 }
 
 const SPACES = /\s/gu;
+const PLUS = /\+/gu;
+const SLASH = /\//gu;
+const PADDING = /[=]+$/u;
+const GOOGLE_RETURN = "#rechop_google=";
+const SECRET_BYTES = 32;
+const NO_TAB: Problem<"accountGoogle"> = {
+  type: undefined,
+  status: 422,
+  code: "GOOGLE_UNAVAILABLE",
+  title: "Google sign-in unavailable",
+  detail:
+    "This browser keeps nothing for the tab (sessionStorage), so Google could not bring the customer back signed in: offer the code by email.",
+};
 const NO_CODE = "00000000-0000-7000-8000-000000000000";
 const SIGNED_OUT: AccountState = Object.freeze({ customer: null });
 export const UNKNOWN_ACCOUNT: AccountState = Object.freeze({
@@ -145,6 +163,64 @@ const codeIds = (storeId: string) => {
   };
 };
 
+const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(PLUS, "-")
+    .replace(SLASH, "_")
+    .replace(PADDING, "");
+
+const challengeOf = async (verifier: string) =>
+  base64url(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+    ),
+  );
+
+interface GoogleTab {
+  from?: string;
+  refused?: Problem<"accountSession">;
+  verifier?: string;
+}
+
+const googleTab = (storeId: string) => {
+  const key = `rechop:${storeId}:google`;
+  return {
+    read: (): GoogleTab => {
+      try {
+        return JSON.parse(storageOf("sessionStorage")?.getItem(key) ?? "{}");
+      } catch {
+        return {};
+      }
+    },
+    keep: (held: GoogleTab) => {
+      const storage = storageOf("sessionStorage");
+      return (
+        Boolean(storage) &&
+        unlessStorageRefuses(() => storage?.setItem(key, JSON.stringify(held)))
+      );
+    },
+    clear: () => {
+      unlessStorageRefuses(() => storageOf("sessionStorage")?.removeItem(key));
+    },
+  };
+};
+
+const parsed = (url: string, base: string) => {
+  try {
+    return new URL(url, base);
+  } catch {
+    return null;
+  }
+};
+
+const leftPage = (from: string | undefined) => {
+  const { href, origin } = window.location;
+  const left = from ? parsed(from, href) : null;
+  return left && left.origin === origin && left.href !== href
+    ? left.href
+    : undefined;
+};
+
 export type Lost = (
   problem: Problem | null,
   sentToken?: string | null,
@@ -187,6 +263,8 @@ export const createAccount = (
 ): { account: Account; lost: Lost } => {
   const state = observable<AccountState>(UNKNOWN_ACCOUNT);
   const codes = codeIds(client.storeId);
+  const tab = googleTab(client.storeId);
+  let returning: Promise<void> | undefined;
   let reading = 0;
   let leaves = 0;
   let shown: string | null | undefined;
@@ -243,7 +321,7 @@ export const createAccount = (
       reading += 1;
       shown = answer.data.token;
       store.set(answer.data.token);
-      state.set({ customer: answer.data.customer });
+      state.set({ customer: answer.data.customer, googleError: undefined });
     }
     return answer;
   };
@@ -274,6 +352,58 @@ export const createAccount = (
     return state.get().customer ?? null;
   };
 
+  const settleReturn = async (
+    code: string,
+    { from, verifier = "" }: GoogleTab,
+  ) => {
+    const { error } = await enter({ google: { code, verifier } });
+    if (error && "codeId" in error) {
+      codes.keep(error.email, "signIn", error.codeId);
+    }
+    const left = leftPage(from);
+    if (left && (!error || tab.keep({ refused: error }))) {
+      window.location.replace(left);
+      return;
+    }
+    if (error) {
+      state.set({ googleError: error });
+      await refresh();
+    }
+  };
+
+  const comeBack = async (code: string, held: GoogleTab) => {
+    try {
+      await settleReturn(code, held);
+    } finally {
+      returning = undefined;
+    }
+  };
+
+  const fromGoogle = () => {
+    if (!inBrowser()) {
+      return;
+    }
+    const { hash, pathname, search } = window.location;
+    const held = tab.read();
+    if (!hash.startsWith(GOOGLE_RETURN)) {
+      if (held.refused) {
+        tab.clear();
+        state.set({ googleError: held.refused });
+      }
+      return;
+    }
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${pathname}${search}`,
+    );
+    if (!held.verifier) {
+      return;
+    }
+    tab.clear();
+    return comeBack(hash.slice(GOOGLE_RETURN.length), held);
+  };
+
   const account: Account = {
     get: state.get,
     subscribe: state.subscribe,
@@ -295,6 +425,36 @@ export const createAccount = (
           ? { email, password: typed.password }
           : { email, code: codes.of(email, "signIn", typed.code) },
       ),
+    signInWithGoogle: async ({ locale } = {}) => {
+      const verifier = inBrowser()
+        ? base64url(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)))
+        : "";
+      if (!(verifier && tab.keep({ verifier, from: window.location.href }))) {
+        return { data: null, error: NO_TAB };
+      }
+      state.set({ googleError: undefined });
+      const answer = await client.account.startGoogle(
+        { challenge: await challengeOf(verifier) },
+        locale ? { locale } : {},
+      );
+      if (answer.data) {
+        window.location.assign(answer.data.url);
+      } else {
+        tab.clear();
+      }
+      return answer;
+    },
+    unlinkGoogle: async () => {
+      const { answer, mine, sent } = await tracked(() =>
+        client.account.unlinkGoogle(),
+      );
+      if (answer.data && mine) {
+        reading += 1;
+        shown = sent;
+        state.set({ customer: answer.data });
+      }
+      return answer;
+    },
     signUp: ({ code, email, name, password }) =>
       enter({ email, code: codes.of(email, "password", code), password, name }),
     resetPassword: ({ code, email, password }) =>
@@ -346,7 +506,10 @@ export const createAccount = (
       read: (body) => kept(() => client.addresses.read(body)),
     },
     start: () => {
-      refresh();
+      returning ??= fromGoogle();
+      if (!returning) {
+        refresh();
+      }
       if (!inBrowser()) {
         return () => undefined;
       }

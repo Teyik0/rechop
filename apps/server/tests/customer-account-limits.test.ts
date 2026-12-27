@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
 import { PROXY_SECRET_HEADER, SHOPPER_IP_HEADER } from "@rechop/server/client";
+import { like } from "drizzle-orm";
 
-import { spiceWorldStoreId } from "./setup";
+import { rateLimitTable } from "../drizzle/schema";
+import { spiceWorldStoreId, testDb } from "./setup";
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
@@ -10,6 +12,8 @@ const { LIMITS } = await import("@rechop/server/lib/rate-limit");
 const { sentEmails } = await import("./utils/auth-services");
 const { customerEmail, otherMerchant, PASSWORD, visitorOn } =
   await import("./utils/customers");
+const { challengeOf, codeAsked, gmail, secretOf, tabOn } =
+  await import("./utils/google");
 const { proveSite } = await import("./utils/guests");
 
 const site = await proveSite();
@@ -27,6 +31,12 @@ const from = (
     [PROXY_SECRET_HEADER]: PROXY_SECRET,
   });
 
+const tabFrom = (prefix: string, device = 1) =>
+  tabOn(site.origin, spiceWorldStoreId, {
+    [SHOPPER_IP_HEADER]: `${prefix}::${device.toString(16)}`,
+    [PROXY_SECRET_HEADER]: PROXY_SECRET,
+  });
+
 const statusesOf = (answers: { status: number }[]) =>
   Object.fromEntries(
     [...new Set(answers.map(({ status }) => status))].map((status) => [
@@ -34,6 +44,8 @@ const statusesOf = (answers: { status: number }[]) =>
       answers.filter((answer) => answer.status === status).length,
     ]),
   );
+
+const CODE_SUBJECT = /^\d{3} \d{3}/u;
 
 const codesSentTo = (email: string) =>
   sentEmails.filter(({ to }) => to.includes(email)).length;
@@ -248,5 +260,84 @@ describe.concurrent("Customer account limits", () => {
     const refused = await from(network()).account.codes.post({ email });
     expect(refused.error?.value).toMatchObject({ code: "CODE_LIMIT_REACHED" });
     expect(codesSentTo(email)).toBe(max);
+  });
+
+  test("a network starts sixty Google sign-ins an hour in a store, and the others are still served", async () => {
+    const prefix = network();
+    const other = await otherMerchant();
+    const { max } = LIMITS["account-google:store"];
+    const challenge = challengeOf(secretOf());
+    const started = await Promise.all(
+      Array.from({ length: max + 1 }, (_, device) =>
+        from(prefix, device + 1).account.google.post({ challenge }),
+      ),
+    );
+    expect(statusesOf(started)).toEqual({ 201: max, 429: 1 });
+    const refused = started.find(({ status }) => status === 429);
+    expect(refused?.error?.value).toMatchObject({
+      code: "GOOGLE_LIMIT_REACHED",
+      resetAt: expect.any(Date),
+    });
+    const [elsewhere, inAnotherStore] = await Promise.all([
+      from(network()).account.google.post({ challenge }),
+      from(prefix, 1, other).account.google.post({ challenge }),
+    ]);
+    expect([elsewhere.status, inAnotherStore.status]).toEqual([201, 201]);
+  });
+
+  test("a Google sign-in whose address needs a code counts as a code asked, and one Google proves costs none", async () => {
+    const prefix = network();
+    const email = customerEmail();
+    const { max } = LIMITS["account-code:network"];
+    for (let visit = 0; visit < max; visit += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each return of Google follows the one before
+      const asked = await tabFrom(prefix).enter(gmail({ email }));
+      expect(codeAsked(asked).email).toBe(email);
+    }
+    expect(codesSentTo(email)).toBe(max);
+    const refused = await tabFrom(prefix).enter(gmail({ email }));
+    expect(refused.status).toBe(429);
+    expect(refused.error?.value).toMatchObject({
+      code: "CODE_LIMIT_REACHED",
+      resetAt: expect.any(Date),
+    });
+    expect(codesSentTo(email)).toBe(max);
+
+    const proven = gmail();
+    for (let visit = 0; visit <= max; visit += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each return of Google follows the one before
+      const entered = await tabFrom(prefix).enter(proven);
+      expect(entered.status).toBe(201);
+    }
+    expect(
+      sentEmails
+        .filter(({ to }) => to.includes(String(proven.email)))
+        .filter(({ subject }) => CODE_SUBJECT.test(subject)),
+    ).toEqual([]);
+  });
+
+  test("a network gets twenty codes a day for an address over all the merchants, and leaves the others theirs", async () => {
+    const prefix = network();
+    const email = customerEmail();
+    const other = await otherMerchant();
+    const first = await from(prefix).account.codes.post({ email });
+    expect(first.status).toBe(201);
+    const counted = await testDb.db
+      .update(rateLimitTable)
+      .set({ count: LIMITS["account-code:network-address"].max })
+      .where(
+        like(rateLimitTable.key, `account-code:network-address:%:${prefix}`),
+      )
+      .returning({ key: rateLimitTable.key });
+    expect(counted).toHaveLength(1);
+    const refused = await from(prefix, 2, other).account.codes.post({ email });
+    expect(refused.status).toBe(429);
+    expect(refused.error?.value).toMatchObject({ code: "CODE_LIMIT_REACHED" });
+    const [elsewhere, someoneElse] = await Promise.all([
+      from(network(), 1, other).account.codes.post({ email }),
+      from(prefix, 1, other).account.codes.post({ email: customerEmail() }),
+    ]);
+    expect([elsewhere.status, someoneElse.status]).toEqual([201, 201]);
+    expect(codesSentTo(email)).toBe(2);
   });
 });

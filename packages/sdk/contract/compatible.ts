@@ -20,6 +20,8 @@ const PREVIEW = new Set([
   "accountCode",
   "accountDeletion",
   "accountExport",
+  "accountGoogle",
+  "accountGoogleUnlinked",
   "accountOrders",
   "accountSession",
   "accountSessionClosed",

@@ -84,7 +84,7 @@ if (sessionId) {
 
 ## The customer account
 
-A customer has an account at your store: it is theirs at this merchant only, and opens nothing elsewhere. They sign in with a password or with a 6-digit code sent by email, and a code is also how they sign up. The accounts are a preview: `account` and its routes may change from one minor version to the next, so pin the exact version of `@rechop/sdk` while your site uses them.
+A customer has an account at your store: it is theirs at this merchant only, and opens nothing elsewhere. They sign in with a password, with Google or with a 6-digit code sent by email, and a code is also how they sign up. The accounts are a preview: `account` and its routes may change from one minor version to the next, so pin the exact version of `@rechop/sdk` while your site uses them.
 
 ```ts
 // sign up, or choose a new password: one email, one code
@@ -95,6 +95,7 @@ await rechop.account.signUp({ email, code, password, name }); // or resetPasswor
 await rechop.account.signIn({ email, password });
 await rechop.account.sendCode(email); // then:
 await rechop.account.signIn({ email, code });
+await rechop.account.signInWithGoogle({ locale: "fr" }); // leaves the page for Google
 
 rechop.account.start(); // once per page: reads the session kept by the browser
 rechop.account.subscribe(() => render(rechop.account.get().customer));
@@ -110,7 +111,26 @@ The session is a token kept in `localStorage`, sent as `Authorization: Bearer`, 
 
 The token goes only with the calls that read the account: `account.*`, `quote` and `checkout`. The catalog (`products`, `categories`, `store`, `legal`...) never carries it, so it stays cacheable. A session that ended (`SESSION_REQUIRED`) is forgotten at once, and the cart is then priced again without it. `watchQuote`, `useQuote` and the checkout price the cart again whenever the customer signs in or out. Signing out in one tab signs out the others at their next call.
 
-Once signed in, the cart is priced as the account's order (what this customer alone is offered, their own unpaid order counted as free) and `checkout.order({ address })` orders with the account: no email to type, and `name` only while the account has none. An order left unpaid as a guest is not replaced by one placed after signing in: its stock stays held until it expires (`order.expiresAt`). `account.sessions()` lists the devices signed in, each with `via`, how it signed in (`code`, `password`, or `google` once a store offers it), and `account.revokeSession(id)` signs one out: the answer says `current: true` when it was this one, and the page is then signed out at once, like `signOut()`; `account.export()` gives everything the store holds on the customer; `account.sendCode(email, "deletion")` then `account.delete(code)` deletes the account, whose paid orders the merchant keeps. `account.addresses.suggest()` and `.read()` complete an address while a signed-in customer types it.
+Once signed in, the cart is priced as the account's order (what this customer alone is offered, their own unpaid order counted as free) and `checkout.order({ address })` orders with the account: no email to type, and `name` only while the account has none. An order left unpaid as a guest is not replaced by one placed after signing in: its stock stays held until it expires (`order.expiresAt`). `account.sessions()` lists the devices signed in, each with `via`, how it signed in (`code`, `password` or `google`), and `account.revokeSession(id)` signs one out: the answer says `current: true` when it was this one, and the page is then signed out at once, like `signOut()`; `account.export()` gives everything the store holds on the customer; `account.sendCode(email, "deletion")` then `account.delete(code)` deletes the account, whose paid orders the merchant keeps. `account.addresses.suggest()` and `.read()` complete an address while a signed-in customer types it.
+
+### Google
+
+`account.signInWithGoogle()` sends the customer to Google, which always asks which account to use, then back to **the home page of your site** (`https://your-site/`), never to another address: run `account.start()` there (or `useAccount`), as on every page. The SDK then ends the sign-in and returns the customer to the page they left, signed in. Nothing is to declare at Google and no secret is involved: Google names Rechop on its screen, and the session is the same token as with a password.
+
+```ts
+const { error } = await rechop.account.signInWithGoogle({ locale });
+// error: GOOGLE_UNAVAILABLE (hide the button), GOOGLE_LIMIT_REACHED, ORIGIN_NOT_ALLOWED
+
+const { customer, googleError } = rechop.account.get(); // back on the page left
+if (googleError && "email" in googleError) {
+  // EMAIL_CODE_REQUIRED: show the code field for googleError.email, then
+  await rechop.account.signIn({ email: googleError.email, code });
+}
+```
+
+`googleError` is what a sign-in that came back from Google was refused for, to show with `messageOf`: `GOOGLE_SIGN_IN_CANCELLED` (the customer gave up at Google), `GOOGLE_EMAIL_UNVERIFIED`, `GOOGLE_UNAVAILABLE`, `SIGN_IN_EXPIRED` (start again) and `EMAIL_CODE_REQUIRED`. That last one is not a failure: Google proves a mailbox by itself only for the addresses it runs (`@gmail.com` and Google Workspace). For any other address, the first sign-in with Google at your store emails a code to it, once: `signIn({ email, code })` with that code signs the customer in and links Google, and Google alone is enough from then on. A sign-in with Google joins the account that already has this email, with its orders and its password. `customer.google` says whether Google is linked, the customer gets an email each time it is, and `account.unlinkGoogle()` removes the link: it signs out the other devices that came in with Google, and the code by email always remains.
+
+The sign-in needs the tab to keep a secret while the customer is at Google (`sessionStorage`): a return that this tab did not start is ignored, and its code is removed from the address bar. Where the browser keeps nothing, `signInWithGoogle()` answers `GOOGLE_UNAVAILABLE` without leaving the page. Offer the code by email beside Google, since Google can be unavailable (on a preview of Rechop, for example).
 
 ## React
 

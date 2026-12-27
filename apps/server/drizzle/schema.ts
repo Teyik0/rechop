@@ -26,6 +26,7 @@ import {
 
 import {
   CODE_PURPOSES,
+  IDENTITY_PROVIDERS,
   SESSION_VIAS,
 } from "../src/modules/customer-accounts/constants";
 import { LEGAL_FORMS, LEGAL_TEXT_KINDS } from "../src/modules/legal/constants";
@@ -172,6 +173,10 @@ export const deliveryMethod = pgEnum("DeliveryMethod", ["HOME", "PICKUP"]);
 export const taxScheme = pgEnum("TaxScheme", TAX_SCHEMES);
 export const customerCodePurpose = pgEnum("CustomerCodePurpose", CODE_PURPOSES);
 export const customerSessionVia = pgEnum("CustomerSessionVia", SESSION_VIAS);
+export const customerIdentityProvider = pgEnum(
+  "CustomerIdentityProvider",
+  IDENTITY_PROVIDERS,
+);
 
 export const fulfillmentStatus = pgEnum("FulfillmentStatus", [
   "PENDING",
@@ -3479,6 +3484,34 @@ export const customerLoginTable = pgTable(
   ],
 );
 
+export const customerIdentityTable = pgTable(
+  "CustomerIdentity",
+  {
+    customerId: uuid().notNull(),
+    organizationId: tenant(),
+    provider: customerIdentityProvider().notNull(),
+    subject: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.customerId, table.provider],
+      name: "CustomerIdentity_pkey",
+    }),
+    foreignKey({
+      columns: [table.customerId, table.organizationId],
+      foreignColumns: [customerTable.id, customerTable.organizationId],
+      name: "CustomerIdentity_customerId_fkey",
+    }).onDelete("cascade"),
+    uniqueIndex("CustomerIdentity_organizationId_provider_subject_key").on(
+      table.organizationId,
+      table.provider,
+      table.subject,
+    ),
+    tenantRows(table),
+  ],
+);
+
 export const customerSessionTable = pgTable(
   "CustomerSession",
   {
@@ -3524,6 +3557,7 @@ export const customerCodeTable = pgTable(
     email: text().notNull(),
     locale: text().$type<languageCode>().notNull(),
     codeHash: text().notNull(),
+    googleSubject: text(),
     attempts: integer().default(0).notNull(),
     createdAt: createdAt(),
     expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),

@@ -1,7 +1,12 @@
 import { randomInt, timingSafeEqual } from "node:crypto";
 
 import { env } from "@rechop/server/lib/env";
-import { hashPassword, verifyPassword } from "better-auth/crypto";
+import {
+  hashPassword,
+  symmetricDecrypt,
+  symmetricEncrypt,
+  verifyPassword,
+} from "better-auth/crypto";
 import { isPasswordCompromised } from "better-auth/plugins/haveibeenpwned";
 import { log } from "evlog";
 
@@ -17,10 +22,12 @@ const keyed = (text: string) =>
     .update(text)
     .digest("hex");
 
-export const newToken = () =>
-  `${TOKEN_PREFIX}${Buffer.from(
-    crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)),
-  ).toString("base64url")}`;
+export const newSecret = () =>
+  Buffer.from(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES))).toString(
+    "base64url",
+  );
+
+export const newToken = () => `${TOKEN_PREFIX}${newSecret()}`;
 
 export const tokenHash = (token: string) =>
   new Bun.CryptoHasher("sha256").update(token).digest("hex");
@@ -36,6 +43,44 @@ export const sameHash = (stored: string, computed: string) =>
   timingSafeEqual(Buffer.from(stored), Buffer.from(computed));
 
 export const emailKey = (email: string) => keyed(`customer-email:${email}`);
+
+const SEAL_KEY = keyed("customer-seal");
+
+export async function seal<Kind extends string, Held extends object>(
+  kind: Kind,
+  held: Held,
+  seconds: number,
+) {
+  return await symmetricEncrypt({
+    key: SEAL_KEY,
+    data: JSON.stringify({ ...held, kind, until: Date.now() + seconds * 1000 }),
+  });
+}
+
+async function unsealed(sealed: string): Promise<unknown> {
+  try {
+    return JSON.parse(await symmetricDecrypt({ key: SEAL_KEY, data: sealed }));
+  } catch {
+    return null;
+  }
+}
+
+export async function unseal<Held extends object>(
+  kind: string,
+  sealed: string,
+): Promise<Held | undefined> {
+  const held = (await unsealed(sealed)) as
+    (Held & { kind: string; until: number }) | null;
+  return held && held.kind === kind && held.until > Date.now()
+    ? held
+    : undefined;
+}
+
+export const sameText = (held: string, sent: string) =>
+  sameHash(sha256(held), sha256(sent));
+
+export const sha256 = (text: string) =>
+  new Bun.CryptoHasher("sha256").update(text).digest("base64url");
 
 const UNKNOWN_PASSWORD = hashPassword(Bun.randomUUIDv7());
 

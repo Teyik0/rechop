@@ -41,7 +41,7 @@ beforeAll(() => {
   browser = Object.assign(new EventTarget(), {
     localStorage: new MemoryStorage(),
     sessionStorage: new MemoryStorage(),
-    location: { href: `${site.origin}/fr/account` },
+    location: new URL(`${site.origin}/fr/account`),
   });
   Object.assign(globalThis, { window: browser, document: {} });
 });
@@ -135,6 +135,7 @@ describe("The SDK's customer account against the API", () => {
         email,
         name: "Camille Martin",
         hasPassword: true,
+        google: false,
       });
       expect(browser.localStorage.getItem(SESSION)).toBe(token);
       expect(JSON.stringify(first.account.get())).not.toContain(token);

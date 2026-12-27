@@ -4,7 +4,8 @@ import type { Brand, Language } from "./_components/brand";
 import { brandedSubject } from "./_components/brand";
 import { Layout, paragraph } from "./_components/layout";
 
-export type CustomerEvent = "passwordChanged" | "accountDeleted";
+export type CustomerEvent =
+  "passwordChanged" | "accountDeleted" | "googleLinked";
 
 const TEXTS = {
   en: {
@@ -20,6 +21,12 @@ const TEXTS = {
         `Your account at ${name} was just deleted, with a code sent to this address: your name, your email address and your sign-in are gone.`,
       next: "The orders you paid stay with the store, which the law requires to keep them.",
     },
+    googleLinked: {
+      subject: "Google was linked to your account",
+      what: (name: string) =>
+        `A Google account was just linked to your account at ${name}: it now signs in to it without a password.`,
+      next: "If it was not you, sign in on the store's website with a code sent by email, then remove Google from your account.",
+    },
   },
   fr: {
     passwordChanged: {
@@ -33,6 +40,12 @@ const TEXTS = {
       what: (name: string) =>
         `Votre compte chez ${name} vient d'être supprimé, avec un code envoyé à cette adresse : votre nom, votre adresse e-mail et votre connexion ont disparu.`,
       next: "Les commandes payées restent chez la boutique, que la loi oblige à les conserver.",
+    },
+    googleLinked: {
+      subject: "Google a été relié à votre compte",
+      what: (name: string) =>
+        `Un compte Google vient d'être relié à votre compte chez ${name} : il permet maintenant de s'y connecter sans mot de passe.`,
+      next: "Si ce n'était pas vous, connectez-vous sur le site de la boutique avec un code reçu par e-mail, puis retirez Google de votre compte.",
     },
   },
 } satisfies Record<

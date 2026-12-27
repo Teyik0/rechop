@@ -29,6 +29,11 @@ export const LIMITS = {
   "account-code:platform": { max: 2000, period: "1 hour" },
   "account-code:email": { max: 30, period: "24 hours" },
   "account-code:address": { max: 60, period: "24 hours" },
+  "account-code:network-address": { max: 20, period: "24 hours" },
+  "account-google:store": { max: 60, period: "1 hour" },
+  "account-google:state": { max: 1, period: "10 minutes" },
+  "account-google:return": { max: 1, period: "2 minutes" },
+  "checkout:customer": { max: 20, period: "1 hour" },
   "account-password:email": { max: 10, period: "1 hour" },
   "account-password:network": { max: 30, period: "1 hour" },
 } as const;

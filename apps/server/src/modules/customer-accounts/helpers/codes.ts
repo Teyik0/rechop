@@ -14,7 +14,12 @@ export interface Asked {
 
 export async function issueCode(
   tx: Tx,
-  { email, purpose, locale }: Asked & { locale: languageCode },
+  {
+    email,
+    googleSubject,
+    locale,
+    purpose,
+  }: Asked & { googleSubject?: string; locale: languageCode },
 ) {
   await tx
     .delete(customerCodeTable)
@@ -26,6 +31,7 @@ export async function issueCode(
     purpose,
     email,
     locale,
+    googleSubject,
     codeHash: codeHash(id, code),
     expiresAt: sql`now() + ${`${CODE_MINUTES} minutes`}::interval`,
   });
@@ -62,6 +68,7 @@ export async function takeCode(
     .select({
       attempts: customerCodeTable.attempts,
       codeHash: customerCodeTable.codeHash,
+      googleSubject: customerCodeTable.googleSubject,
       locale: customerCodeTable.locale,
     })
     .from(customerCodeTable)
@@ -79,7 +86,9 @@ export async function takeCode(
       .set({ attempts: held.attempts + 1 })
       .where(own);
   }
-  return right ? { locale: held.locale } : undefined;
+  return right
+    ? { googleSubject: held.googleSubject, locale: held.locale }
+    : undefined;
 }
 
 export interface Typed {

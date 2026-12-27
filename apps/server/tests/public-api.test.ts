@@ -13,6 +13,7 @@ import { createTestVariant, LOCALE } from "./utils/helper";
 const SITE = "https://epices.example.com";
 const STORE = `/stores/${spiceWorldStoreId}`;
 const PUBLIC_ROUTES = [
+  "DELETE /stores/{storeId}/account/google",
   "DELETE /stores/{storeId}/account/sessions/{id}",
   "GET /stores/{storeId}/account",
   "GET /stores/{storeId}/account/export",
@@ -33,6 +34,7 @@ const PUBLIC_ROUTES = [
   "PATCH /stores/{storeId}/account",
   "POST /stores/{storeId}/account/codes",
   "POST /stores/{storeId}/account/deletion",
+  "POST /stores/{storeId}/account/google",
   "POST /stores/{storeId}/account/sessions",
   "POST /stores/{storeId}/addresses/read",
   "POST /stores/{storeId}/addresses/suggestions",
@@ -146,6 +148,7 @@ describe.concurrent("The public API of a store", () => {
     const sent: Record<string, unknown> = {
       "account/codes": { email: "guest@example.com" },
       "account/deletion": { code: typed },
+      "account/google": { challenge: "a".repeat(43) },
       "account/sessions": { email: "guest@example.com", code: typed },
       "addresses/read": {
         placeId: "lyon-12",
@@ -186,6 +189,7 @@ describe.concurrent("The public API of a store", () => {
     expect(answers).toEqual([
       "ORIGIN_NOT_ALLOWED",
       "SESSION_REQUIRED",
+      "ORIGIN_NOT_ALLOWED",
       "ORIGIN_NOT_ALLOWED",
       "SESSION_REQUIRED",
       "SESSION_REQUIRED",
@@ -344,6 +348,7 @@ describe.concurrent("The public API of a store", () => {
         .map(([route]) => route)
         .toSorted(),
     ).toEqual([
+      "DELETE /stores/{storeId}/account/google",
       "DELETE /stores/{storeId}/account/sessions/{id}",
       "GET /stores/{storeId}/account",
       "GET /stores/{storeId}/account/export",
