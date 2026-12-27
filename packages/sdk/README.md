@@ -84,7 +84,7 @@ if (sessionId) {
 
 ## The customer account
 
-A customer has an account at your store: it is theirs at this merchant only, and opens nothing elsewhere. They sign in with a password or with a 6-digit code sent by email, and a code is also how they sign up.
+A customer has an account at your store: it is theirs at this merchant only, and opens nothing elsewhere. They sign in with a password or with a 6-digit code sent by email, and a code is also how they sign up. The accounts are a preview: `account` and its routes may change from one minor version to the next, so pin the exact version of `@rechop/sdk` while your site uses them.
 
 ```ts
 // sign up, or choose a new password: one email, one code
