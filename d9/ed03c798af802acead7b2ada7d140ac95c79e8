@@ -1,0 +1,119 @@
+apps/dashboard/src/lib/chat-stale.ts
+  s_0ed76d7112fac5::t_7304ecbc901e04 4-5,8-9,15-21,26,30-48,54-56,58-59
+  s_0ed76d7112fac5::t_c501fe20b20942 1-3,6-7,10-14,22-25,27-29,49-53,57,60-62
+apps/server/src/modules/mcp/model.ts
+  s_0ed76d7112fac5::t_f74067f426c9f7 27-28
+  s_0ed76d7112fac5::t_319a6495557568 5-10,24-26
+apps/dashboard/src/lib/chat-attachments.ts
+  s_0ed76d7112fac5::t_23809fd7e901b6 1-154
+apps/dashboard/messages/fr/chat.json
+  s_0ed76d7112fac5::t_28cc64ca58d80c 9,99-116,118-131,133-146,148-165,168-174
+  s_0ed76d7112fac5::t_fe98cbbc90a3d0 117,132,147,166-167
+apps/dashboard/src/lib/chat-outbox.ts
+  s_0ed76d7112fac5::t_8015651e01a2ad 1-11,13-25,27-81
+  s_0ed76d7112fac5::t_b4f9d28667900a 12,26
+apps/dashboard/src/components/chat-messages.tsx
+  s_0ed76d7112fac5::t_28cc64ca58d80c 1-95
+apps/dashboard/src/components/chat-waiting.tsx
+  s_0ed76d7112fac5::t_8015651e01a2ad 1-77
+apps/dashboard/package.json
+  s_0ed76d7112fac5::t_70c727a55b4757 32
+apps/server/src/modules/mcp/index.ts
+  s_0ed76d7112fac5::t_319a6495557568 47,53,146,456,472-480
+apps/dashboard/src/lib/use-draft.ts
+  s_0ed76d7112fac5::t_23809fd7e901b6 1-75,83-84,86-110
+  s_0ed76d7112fac5::t_b65f263309e5d8 76-82,85
+apps/server/tests/mcp/tools.eval.ts
+  s_0ed76d7112fac5::t_8c5d962ca52df8 446
+  s_0ed76d7112fac5::t_bc209cd44d4180 147-165,172,442-445,447-470,529,538-543
+apps/dashboard/src/components/chat.tsx
+  s_0ed76d7112fac5::t_c501fe20b20942 45,53,165,168-172,535
+  s_0ed76d7112fac5::t_28cc64ca58d80c 50,52,64,67,101,482,511-518,534,536-537,544,546,548,557,571-574,581,620,622,630-631,633,642-643,702-705,707-708,760,762-771,781,783-786,790
+  s_0ed76d7112fac5::t_23809fd7e901b6 57,61,509,519-520,522-532,576-577,634-641,761,776
+  s_0ed76d7112fac5::t_fe98cbbc90a3d0 558-559,561-569,597
+  s_0ed76d7112fac5::t_e5296aff30d6ab 42-44,46-48,451-463,579-580,582-583,701,788
+  s_0ed76d7112fac5::t_b65f263309e5d8 448-450,521,560,712,779
+  s_0ed76d7112fac5::t_e3551f8a31dd57 555-556
+  s_0ed76d7112fac5::t_11d5afc09311d7 706
+apps/server/tests/utils/chat.ts
+  s_0ed76d7112fac5::t_bc209cd44d4180 57-59,65-71,74-75,91,100,127
+apps/dashboard/src/lib/chat-photos.ts
+  s_0ed76d7112fac5::t_110ee6fee121db 37,86,91-92,94-98
+apps/dashboard/src/lib/chat-files.ts
+  s_0ed76d7112fac5::t_110ee6fee121db 1-71
+apps/server/src/modules/mcp/constants.ts
+  s_0ed76d7112fac5::t_319a6495557568 11-18
+  s_0ed76d7112fac5::t_c501fe20b20942 3
+apps/server/tests/mcp/chat-files.test.ts
+  s_0ed76d7112fac5::t_8c5d962ca52df8 15,241-244,247-250
+  s_0ed76d7112fac5::t_ba3b7942d7c1c9 51,186,188,204-208,217-218,221
+  s_0ed76d7112fac5::t_0568c523d4f095 1-14,16-50,52-185,187,189-203,209-216,219-220,222-232,234-240,245-246,251-302
+  s_0ed76d7112fac5::t_bc209cd44d4180 233
+apps/server/src/modules/mcp/files.ts
+  s_0ed76d7112fac5::t_b65f263309e5d8 49
+  s_0ed76d7112fac5::t_319a6495557568 1-37,43-48,50-95
+  s_0ed76d7112fac5::t_e997c8fe35bb4b 38-42
+apps/dashboard/src/lib/chat-draft.ts
+  s_0ed76d7112fac5::t_8015651e01a2ad 1-46,48-53,55,59-82,84-89
+  s_0ed76d7112fac5::t_c501fe20b20942 47,54,56-58
+  s_0ed76d7112fac5::t_b4f9d28667900a 83
+apps/server/tests/mcp/chat-photos.test.ts
+  s_0ed76d7112fac5::t_8c5d962ca52df8 15-18,537-540
+  s_0ed76d7112fac5::t_bc209cd44d4180 530
+apps/server/src/modules/mcp/errors.ts
+  s_0ed76d7112fac5::t_319a6495557568 5,7,28-32
+  s_0ed76d7112fac5::t_886fa15152f33d 33-34
+apps/server/tests/mcp/chat-limits.test.ts
+  s_0ed76d7112fac5::t_8c5d962ca52df8 14,245-247
+  s_0ed76d7112fac5::t_bc209cd44d4180 223,226
+AGENTS.md
+  s_0ed76d7112fac5::t_6526158f1e4103 40
+  s_0ed76d7112fac5::t_7d0308ef3868ae 39,41
+bun.lock
+  s_0ed76d7112fac5::t_6cd091b582e776 42,674-697,1734-1735
+apps/dashboard/src/lib/format.ts
+  s_0ed76d7112fac5::t_110ee6fee121db 240-254
+apps/dashboard/src/components/chat-photos.tsx
+  s_0ed76d7112fac5::t_8015651e01a2ad 2
+apps/dashboard/messages/en/chat.json
+  s_0ed76d7112fac5::t_28cc64ca58d80c 9,99-116,118-131,133-146,148-165,168-174
+  s_0ed76d7112fac5::t_fe98cbbc90a3d0 117,132,147,166-167
+apps/dashboard/src/components/chat-composer.tsx
+  s_0ed76d7112fac5::t_28cc64ca58d80c 1,8,13-14,18-19,62,73,78,102-114,116-122,132,152,157-158,163-186
+  s_0ed76d7112fac5::t_fe98cbbc90a3d0 159-162
+apps/server/src/modules/mcp/parts.ts
+  s_0ed76d7112fac5::t_319a6495557568 1-12
+apps/server/src/modules/mcp/instructions.ts
+  s_0ed76d7112fac5::t_70268306e1c0c5 26,46,48-49,51-52,104
+  s_0ed76d7112fac5::t_f97c7a09955b97 50
+  s_0ed76d7112fac5::t_6012cbc54b4cf5 47
+apps/dashboard/src/lib/pdf.ts
+  s_0ed76d7112fac5::t_b65f263309e5d8 22,32
+  s_0ed76d7112fac5::t_b4f9d28667900a 7
+  s_0ed76d7112fac5::t_110ee6fee121db 1,8,12-21,23-31,33-162,164-183
+  s_0ed76d7112fac5::t_e8fdaa9feeaed8 2-6,9-11,163
+  s_0ed76d7112fac5::t_aaf3a89ed271ba 184-185
+apps/server/src/modules/mcp/questions.ts
+  s_0ed76d7112fac5::t_319a6495557568 17-19
+apps/server/src/modules/mcp/photos.ts
+  s_0ed76d7112fac5::t_319a6495557568 13-14,20,51-52
+apps/dashboard/src/components/chat-attachments.tsx
+  s_0ed76d7112fac5::t_23809fd7e901b6 1,5
+  s_0ed76d7112fac5::t_8015651e01a2ad 2-4,6-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d9ed03c798af802acead7b2ada7d140ac95c79e8",
+  "prompts": {},
+  "sessions": {
+    "s_0ed76d7112fac5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85845e77-ec44-4d2d-a12e-abbb77351e29",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
