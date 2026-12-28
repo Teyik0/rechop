@@ -16,12 +16,23 @@ export const fromProxy = (request: Request, secret: string | undefined) => {
   );
 };
 
+export const SHOP_AGENT = "mcp";
+
+export const agentCalls = new WeakMap<Request, { ip: string | undefined }>();
+
 export const shopperIp = (
   request: Request,
   server: IpServer | null | undefined,
   secret: string | undefined,
   behindEdge: boolean,
-) =>
-  (fromProxy(request, secret)
-    ? request.headers.get(SHOPPER_IP_HEADER)
-    : undefined) ?? callerIp(request, server, behindEdge);
+) => {
+  const agent = agentCalls.get(request);
+  if (agent) {
+    return agent.ip;
+  }
+  return (
+    (fromProxy(request, secret)
+      ? request.headers.get(SHOPPER_IP_HEADER)
+      : undefined) ?? callerIp(request, server, behindEdge)
+  );
+};

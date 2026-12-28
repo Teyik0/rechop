@@ -1,10 +1,7 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
-import { IDENTITY_SCOPES, SHOP_SCOPES } from "@rechop/server/lib/scopes";
 import { and, eq, inArray, not, sql } from "drizzle-orm";
 
 import {
-  oauthResourceTable,
   storeDomainTable,
   storeLocaleTable,
   storeTable,
@@ -66,20 +63,6 @@ export async function addDomains(
   await tx
     .insert(storeDomainTable)
     .values(added.map((host) => ({ host, storeId })));
-  const now = new Date();
-  await tx
-    .insert(oauthResourceTable)
-    .values(
-      added.map((host) => ({
-        id: crypto.randomUUID(),
-        identifier: shopMcpResource(host),
-        name: shopMcpResource(host),
-        allowedScopes: [...IDENTITY_SCOPES, ...SHOP_SCOPES],
-        createdAt: now,
-        updatedAt: now,
-      })),
-    )
-    .onConflictDoNothing({ target: oauthResourceTable.identifier });
   return added;
 }
 
@@ -91,7 +74,7 @@ export async function removeDomains(
   if (hosts.length === 0) {
     return [];
   }
-  const removed = (
+  return (
     await tx
       .delete(storeDomainTable)
       .where(
@@ -102,14 +85,6 @@ export async function removeDomains(
       )
       .returning({ host: storeDomainTable.host })
   ).map(({ host }) => host);
-  if (removed.length > 0) {
-    await tx
-      .delete(oauthResourceTable)
-      .where(
-        inArray(oauthResourceTable.identifier, removed.map(shopMcpResource)),
-      );
-  }
-  return removed;
 }
 
 export async function setDefaultLocale(

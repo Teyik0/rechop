@@ -13,6 +13,8 @@ export const LIMITS = {
   "address:platform": { max: 5000, period: "24 hours" },
   "address-check:platform": { max: 2000, period: "24 hours" },
   "checkout:guest": { max: 20, period: "1 hour" },
+  "checkout:agent": { max: 60, period: "1 hour" },
+  "shop-mcp:network": { max: 600, period: "10 minutes" },
   "chat:organization": { max: PLANS.FREE.messages, period: "24 hours" },
   "chat:resume": {
     max: PLANS.FREE.messages * RESUMES_PER_MESSAGE,

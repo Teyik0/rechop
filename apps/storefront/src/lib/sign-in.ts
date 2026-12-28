@@ -20,9 +20,6 @@ export const useReturnSearch = (): "" | `?${string}` => {
   return returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
 };
 
-export const inOAuthFlow = () =>
-  new URLSearchParams(window.location.search).has("sig");
-
 export const localURL = (path: string) =>
   `${window.location.origin}/${getLocale()}${path}`;
 
@@ -42,10 +39,7 @@ const returnPath = () => {
     : "/account";
 };
 
-export const afterSignInURL = () =>
-  inOAuthFlow()
-    ? localURL(`/consent${window.location.search}`)
-    : localURL(returnPath());
+export const afterSignInURL = () => localURL(returnPath());
 
 export const toVerification = async (
   navigate: Router["navigate"],
@@ -62,14 +56,6 @@ export const finishSignIn = async (
 ) => {
   if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
     await navigate(`/sign-in/2fa${window.location.search}`);
-    return;
-  }
-  if (inOAuthFlow() && "url" in data && typeof data.url === "string") {
-    window.location.assign(data.url);
-    return;
-  }
-  if (inOAuthFlow()) {
-    window.location.assign(afterSignInURL());
     return;
   }
   window.dispatchEvent(new Event(CART_CHANGE));

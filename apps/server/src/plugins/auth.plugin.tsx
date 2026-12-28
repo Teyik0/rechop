@@ -30,16 +30,8 @@ import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { brandOf, publicOrigin, sender } from "@rechop/server/lib/brand";
 import { db } from "@rechop/server/lib/db";
 import { env, mcpResourceUrl } from "@rechop/server/lib/env";
-import {
-  allowedHosts,
-  storeOfShopMcp,
-  sweepHosts,
-} from "@rechop/server/lib/hosts";
-import {
-  IDENTITY_SCOPES,
-  MCP_SCOPES,
-  SHOP_SCOPES,
-} from "@rechop/server/lib/scopes";
+import { allowedHosts, sweepHosts } from "@rechop/server/lib/hosts";
+import { IDENTITY_SCOPES, MCP_SCOPES } from "@rechop/server/lib/scopes";
 import { fromProxy } from "@rechop/server/lib/shopper-ip";
 import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
 import {
@@ -127,19 +119,6 @@ const requiredScope = (method: string) =>
 
 const grantsAdmin = (scopes: readonly string[]) =>
   scopes.some((scope) => scope.startsWith("mcp:"));
-
-const grantsShopOnly = async (body?: {
-  oauth_query?: string;
-  scope?: string;
-}) => {
-  const query = new URLSearchParams(body?.oauth_query ?? "");
-  const resources = query.getAll("resource");
-  const scopes = (body?.scope ?? query.get("scope") ?? "")
-    .split(" ")
-    .filter(Boolean);
-  const stores = await Promise.all(resources.map(storeOfShopMcp));
-  return resources.length > 0 && stores.every(Boolean) && !grantsAdmin(scopes);
-};
 
 interface TeamBody {
   invitationId?: unknown;
@@ -359,7 +338,6 @@ export const auth = betterAuth({
         });
         if (
           session &&
-          !(await grantsShopOnly(ctx.body)) &&
           !(await isVerifiedMember(
             session.user.id,
             activeOrganizationOf(session.session),
@@ -627,16 +605,15 @@ export const auth = betterAuth({
       consentPage: OAUTH_PAGES.consent,
       resource: mcpResourceUrl,
       enforcePerClientResources: false,
-      scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES, ...SHOP_SCOPES],
+      scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES],
       refreshTokenReuseInterval: 0,
       clientRegistrationDefaultScopes: [
         "openid",
         "profile",
         "offline_access",
         "mcp:read",
-        "shop:read",
       ],
-      clientRegistrationAllowedScopes: ["mcp:write", "shop:write"],
+      clientRegistrationAllowedScopes: ["mcp:write"],
       postLogin: {
         page: OAUTH_PAGES.selectOrganization,
         shouldRedirect: ({ session, scopes }) =>

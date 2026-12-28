@@ -41,16 +41,22 @@ export async function admit(
   shop: HostStore,
   sent: SitePages,
   {
+    agent,
     customerId,
     ip,
     origin,
-  }: { customerId: string | null; ip?: string | null; origin: string | null },
+  }: {
+    agent: boolean;
+    customerId: string | null;
+    ip?: string | null;
+    origin: string | null;
+  },
 ) {
   const pages = await checkedPages(shop, sent, origin);
   if (pages instanceof Error) {
     return pages;
   }
-  return (await limitCheckouts(shop.id, { customerId, ip })) ?? pages;
+  return (await limitCheckouts(shop.id, { agent, customerId, ip })) ?? pages;
 }
 
 export async function withdrawalOf(

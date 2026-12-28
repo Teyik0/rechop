@@ -22,7 +22,7 @@ import type { LocationDraft } from "../src/app/(dashboard)/settings/locations/co
 import { draftOf } from "../src/app/(dashboard)/settings/locations/components/location-draft";
 
 const api = new Elysia().use(locationRouter).use(storeRouter);
-const writes = routeTools(api, "admin")
+const writes = routeTools(api)
   .filter(({ scope }) => scope === "mcp:write")
   .map((tool) => tool.name);
 const member = await createMember(testDb);

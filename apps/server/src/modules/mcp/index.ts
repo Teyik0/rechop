@@ -4,13 +4,14 @@ import { db, storeShop, withTenant } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
 import { storeOfShopMcp } from "@rechop/server/lib/hosts";
 import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
+import { networkOf } from "@rechop/server/lib/network";
 import { countUse, overLimit, usedOf } from "@rechop/server/lib/rate-limit";
-import { MCP_SCOPES, SHOP_SCOPES } from "@rechop/server/lib/scopes";
+import { MCP_SCOPES } from "@rechop/server/lib/scopes";
+import { shopperIp } from "@rechop/server/lib/shopper-ip";
 import {
   auth,
   betterAuthPlugin,
   delegatedUsers,
-  isActive,
   isVerifiedMember,
   onOrigin,
   requestOrigin,
@@ -70,12 +71,13 @@ import {
 import { questionsOf } from "./questions";
 import { interfaceInstructions } from "./screens";
 import { createMcpServer } from "./server";
-import type { Audience } from "./tools";
+import type { ShopCall } from "./tools";
 import {
   isScopeSatisfied,
   keepingOmissions,
   portable,
   routeTools,
+  shopTools,
 } from "./tools";
 import { viewedPhotos, viewPhotos } from "./viewed-photos";
 
@@ -102,9 +104,7 @@ const withHeartbeat = (response: Response) => {
 };
 
 export const chatAgent = (api: AnyElysia) => {
-  const tools = routeTools(api, "admin").filter(
-    ({ returnsBuyer }) => !returnsBuyer,
-  );
+  const tools = routeTools(api).filter(({ returnsBuyer }) => !returnsBuyer);
 
   return ({
     apiKey,
@@ -175,7 +175,7 @@ export const chatAgent = (api: AnyElysia) => {
 
 const readsBuyers = (api: AnyElysia) => {
   const withheld = new Set(
-    routeTools(api, "admin")
+    routeTools(api)
       .filter(({ returnsBuyer }) => returnsBuyer)
       .map(({ name }) => name),
   );
@@ -243,80 +243,25 @@ const limitChat = async (
   );
 };
 
-interface Shop {
-  origin?: string;
-  storeId?: string;
-  storeName?: string;
-}
-
-const SERVERS = {
-  admin: {
-    path: "/mcp",
-    served: (resource: string): Shop | undefined =>
-      resource === mcpResourceUrl ? {} : undefined,
-    readScope: "mcp:read",
-    scopes: MCP_SCOPES,
-    instructions: (_served: Shop) => MCP_INSTRUCTIONS,
-    organizationOf: (claims: Record<string, unknown>) =>
-      typeof claims.org === "string" ? claims.org : null,
-    allows: (user: User, organizationId: string | null) =>
-      isVerifiedMember(user.id, organizationId),
-    delegate: (user: User) => user,
-  },
-  shop: {
-    path: SHOP_MCP_PATH,
-    served: async (resource: string) => {
-      const store = await storeOfShopMcp(resource);
-      const shop = store && (await storeShop(store.id));
-      return (
-        shop && {
-          storeId: store.id,
-          storeName: shop.name,
-          origin: new URL(resource).origin,
-        }
-      );
-    },
-    readScope: "shop:read",
-    scopes: SHOP_SCOPES,
-    instructions: ({ storeName = "" }: Shop) => shopMcpInstructions(storeName),
-    organizationOf: () => null,
-    allows: async (user: User) => isActive(user),
-    delegate: (user: User): User => ({ ...user, role: "user" }),
-  },
-} satisfies Record<Audience, unknown>;
-
-interface Served extends Shop {
-  resource: string;
-}
-
-const servedResource = async (
-  request: Request,
-  { path, served }: (typeof SERVERS)[Audience],
-): Promise<Served | undefined> => {
-  const resource = new URL(path, await requestOrigin(request)).href;
-  const store = await served(resource);
-  return store && { resource, ...store };
+const servedMcp = async (request: Request) => {
+  const resource = new URL("/mcp", await requestOrigin(request)).href;
+  return resource === mcpResourceUrl ? resource : undefined;
 };
 
-const protectedMcp = (api: AnyElysia, audience: Audience) => {
-  const { readScope, instructions, organizationOf, allows, delegate } =
-    SERVERS[audience];
-  const tools = routeTools(api, audience);
-  const instructed = new WeakMap<Request, string>();
+const protectedMcp = (api: AnyElysia) => {
+  const tools = routeTools(api);
   const handler = createMcpHandler(
     ({ requestInfo }) => {
       const delegation = requestInfo && delegatedUsers.get(requestInfo);
-      const guide = requestInfo && instructed.get(requestInfo);
-      if (!(delegation && guide)) {
+      if (!delegation) {
         throw new Error("MCP request without a delegated user");
       }
-      return createMcpServer(tools, delegation, guide);
+      return createMcpServer(tools, delegation, MCP_INSTRUCTIONS);
     },
     { legacy: "reject", onerror: (error) => log.error(error) },
   );
 
-  return async (call: Request, served: Served) => {
-    const { resource, origin, storeId } = served;
+  return async (call: Request, resource: string) => {
     const context = await auth.$context;
     return await requireMcpAuth(
       {
@@ -328,7 +273,8 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
       },
       async (request, claims) => {
         const clientId = String(claims.azp);
-        const organizationId = organizationOf(claims);
+        const organizationId =
+          typeof claims.org === "string" ? claims.org : null;
         const [user] = await db
           .select(getTableColumns(userTable))
           .from(userTable)
@@ -349,7 +295,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
           .where(eq(userTable.id, String(claims.sub)))
           .limit(1);
 
-        if (!(user && (await allows(user, organizationId)))) {
+        if (!(user && (await isVerifiedMember(user.id, organizationId)))) {
           return Response.json(
             {
               jsonrpc: "2.0",
@@ -363,10 +309,8 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
         delegatedUsers.set(request, {
           agent: { id: clientId, via: "mcp" },
           ...(organizationId && { organizationId }),
-          ...(storeId && { origin, storeId }),
-          user: delegate(user),
+          user,
         });
-        instructed.set(request, instructions(served));
         return await handler.fetch(request, {
           authInfo: {
             token: "",
@@ -381,36 +325,95 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
       },
       {
         resource,
-        requiredScopes: [readScope],
-        challengeScopes: [readScope],
+        requiredScopes: ["mcp:read"],
+        challengeScopes: ["mcp:read"],
         isScopeSatisfied,
       },
     )(new Request(onOrigin(call.url, await requestOrigin(call)), call));
   };
 };
 
-const resourceMetadata = async (
-  request: Request,
-  server: (typeof SERVERS)[Audience],
-) => {
-  const served = await servedResource(request, server);
-  const resource = served?.resource;
+const servedShop = async (request: Request) => {
+  const resource = new URL(SHOP_MCP_PATH, await requestOrigin(request)).href;
+  const store = await storeOfShopMcp(resource);
+  const shop = store && (await storeShop(store.id));
   return (
-    resource && {
-      resource,
-      authorization_servers: [authIssuer(resource)],
-      bearer_methods_supported: ["header"],
-      dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS],
-      scopes_supported: server.scopes,
+    shop && {
+      origin: new URL(resource).origin,
+      storeId: store.id,
+      storeName: shop.name,
     }
   );
 };
 
+const openMcp = (api: AnyElysia) => {
+  const tools = shopTools(api);
+  const served = new WeakMap<Request, { caller: ShopCall; guide: string }>();
+  const handler = createMcpHandler(
+    ({ requestInfo }) => {
+      const shop = requestInfo && served.get(requestInfo);
+      if (!shop) {
+        throw new Error("Shop MCP request without its store");
+      }
+      return createMcpServer(tools, shop.caller, shop.guide);
+    },
+    { legacy: "reject", onerror: (error) => log.error(error) },
+  );
+
+  return async (
+    call: Request,
+    { ip, origin, storeId, storeName }: ShopCall & { storeName: string },
+  ) => {
+    const limited = await overLimit(
+      "shop-mcp:network",
+      `${storeId}:${ip ? networkOf(ip) : ""}`,
+    );
+    if (limited) {
+      return Response.json(
+        {
+          jsonrpc: "2.0",
+          id: null,
+          error: {
+            code: -32_000,
+            message: `This network reached the ${limited.max} calls it may make to this shop in 10 minutes: try again later.`,
+            data: { code: "SHOP_MCP_LIMIT_REACHED", resetAt: limited.resetAt },
+          },
+        },
+        {
+          status: 429,
+          headers: {
+            "retry-after": String(
+              Math.max(
+                1,
+                Math.ceil((limited.resetAt.getTime() - Date.now()) / 1000),
+              ),
+            ),
+          },
+        },
+      );
+    }
+    const request = new Request(onOrigin(call.url, origin), call);
+    served.set(request, {
+      caller: { ip, origin, storeId },
+      guide: shopMcpInstructions(storeName),
+    });
+    return await handler.fetch(request);
+  };
+};
+
+const resourceMetadata = (resource: string) => ({
+  resource,
+  authorization_servers: [authIssuer(resource)],
+  bearer_methods_supported: ["header"],
+  dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS],
+  scopes_supported: MCP_SCOPES,
+});
+
 export const aiRouter = (api: AnyElysia) => {
   const agent = chatAgent(api);
   const holdsBuyers = readsBuyers(api);
-  const fetchMcp = protectedMcp(api, "admin");
-  const fetchShopMcp = protectedMcp(api, "shop");
+  const fetchMcp = protectedMcp(api);
+  const fetchShopMcp = openMcp(api);
 
   return new Elysia({ normalize: false, name: "ai" })
     .use(betterAuthPlugin)
@@ -418,29 +421,35 @@ export const aiRouter = (api: AnyElysia) => {
       "/mcp",
       { parse: "none", detail: { hide: true } },
       async ({ request, problem }) => {
-        const served = await servedResource(request, SERVERS.admin);
-        return served ? fetchMcp(request, served) : problem(404);
+        const resource = await servedMcp(request);
+        return resource ? fetchMcp(request, resource) : problem(404);
       },
     )
     .post(
-      "/shop/mcp",
+      SHOP_MCP_PATH,
       { parse: "none", detail: { hide: true } },
-      async ({ request, problem }) => {
-        const served = await servedResource(request, SERVERS.shop);
-        return served ? fetchShopMcp(request, served) : problem(404);
+      async ({ request, problem, server }) => {
+        const shop = await servedShop(request);
+        return shop
+          ? fetchShopMcp(request, {
+              ...shop,
+              ip: shopperIp(
+                request,
+                server,
+                env.PROXY_SECRET,
+                env.BEHIND_EDGE === "1",
+              ),
+            })
+          : problem(404);
       },
     )
     .get(
       "/.well-known/oauth-protected-resource/mcp",
       { detail: { hide: true } },
-      async ({ request, problem }) =>
-        (await resourceMetadata(request, SERVERS.admin)) ?? problem(404),
-    )
-    .get(
-      "/.well-known/oauth-protected-resource/shop/mcp",
-      { detail: { hide: true } },
-      async ({ request, problem }) =>
-        (await resourceMetadata(request, SERVERS.shop)) ?? problem(404),
+      async ({ request, problem }) => {
+        const resource = await servedMcp(request);
+        return resource ? resourceMetadata(resource) : problem(404);
+      },
     )
     .post(
       "/chat",

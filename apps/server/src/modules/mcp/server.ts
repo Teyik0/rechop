@@ -1,12 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import type { Delegation } from "@rechop/server/plugins/auth.plugin";
 
-import type { RouteTool } from "./tools";
+import type { McpTool, Scope } from "./tools";
 import { isScopeSatisfied } from "./tools";
 
-export const createMcpServer = (
-  tools: RouteTool[],
-  delegation: Delegation,
+export const createMcpServer = <Caller>(
+  tools: (McpTool<Caller> & { scope?: Scope })[],
+  caller: Caller,
   instructions: string,
 ) => {
   const server = new McpServer(
@@ -15,21 +14,24 @@ export const createMcpServer = (
   );
 
   for (const tool of tools) {
+    const { scope } = tool;
     server.registerTool(
       tool.name,
       {
         description: tool.description,
         inputSchema: tool.inputSchema,
         annotations: tool.annotations,
-        scopeChallenge: ({ authInfo }) => {
-          const granted = new Set(authInfo?.scopes);
-          return isScopeSatisfied(tool.scope, granted)
-            ? undefined
-            : { scopes: [tool.scope, ...granted] };
-        },
+        ...(scope && {
+          scopeChallenge: ({ authInfo }) => {
+            const granted = new Set(authInfo?.scopes);
+            return isScopeSatisfied(scope, granted)
+              ? undefined
+              : { scopes: [scope, ...granted] };
+          },
+        }),
       },
       async (input) => {
-        const response = await tool.call(input, delegation);
+        const response = await tool.call(input, caller);
         return {
           isError: !response.ok,
           content: [{ type: "text", text: await response.text() }],

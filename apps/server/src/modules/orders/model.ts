@@ -665,7 +665,7 @@ export const orderResult = t.ObjectClosed({
   placedBy: t.Nullable(
     t.String({
       description:
-        "The agent (its OAuth client id) that placed the order for the customer and sent termsId in their name; null when they ordered in the shop themselves. They paid it themselves either way.",
+        "Set when an agent placed the order for the customer through the store's MCP server and sent termsId in their name: mcp, or the OAuth client id of that agent on an order placed before it needed no sign-in. Null when they ordered in the shop themselves. They paid it themselves either way.",
     }),
   ),
   maxDays: t.Nullable(

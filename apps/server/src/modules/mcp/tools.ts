@@ -1,5 +1,6 @@
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { apiUrl, mcpResourceUrl } from "@rechop/server/lib/env";
+import { agentCalls } from "@rechop/server/lib/shopper-ip";
 import type { Delegation } from "@rechop/server/plugins/auth.plugin";
 import { delegatedUsers } from "@rechop/server/plugins/auth.plugin";
 import type { AnyElysia } from "elysia";
@@ -12,15 +13,20 @@ import {
 } from "./constants";
 
 export type Audience = "admin" | "shop";
-export type Scope = "mcp:read" | "mcp:write" | "shop:read" | "shop:write";
+export type Scope = "mcp:read" | "mcp:write";
+
+export interface ShopCall {
+  ip: string | undefined;
+  origin: string;
+  storeId: string;
+}
 
 export const isScopeSatisfied = (
   required: string,
   granted: ReadonlySet<string>,
 ) =>
   granted.has(required) ||
-  (required === "mcp:read" && granted.has("mcp:write")) ||
-  (required === "shop:read" && granted.has("shop:write"));
+  (required === "mcp:read" && granted.has("mcp:write"));
 
 export const mcpPlugin = new Elysia({
   normalize: false,
@@ -34,6 +40,8 @@ export const mcpPlugin = new Elysia({
     hidden?: string[];
     pages?: Record<string, string>;
     publicDescription?: string;
+    readOnly?: true;
+    required?: string[];
   }) => ({
     detail: {
       operationId: tool.name,
@@ -43,6 +51,8 @@ export const mcpPlugin = new Elysia({
         audience: tool.audience ?? ["admin"],
         hidden: tool.hidden ?? [],
         pages: tool.pages ?? {},
+        readOnly: tool.readOnly ?? false,
+        required: tool.required ?? [],
       },
       "x-public-description": tool.publicDescription,
     },
@@ -61,15 +71,20 @@ interface ObjectSchema {
   required?: string[];
 }
 
-export interface RouteTool {
+export interface McpTool<Caller> {
   annotations: { destructiveHint: boolean; readOnlyHint: boolean };
-  call: (input: Arguments, delegation: Delegation) => Promise<Response>;
+  call: (input: Arguments, caller: Caller) => Promise<Response>;
   description: string;
   inputSchema: StandardSchemaWithJSON<Arguments>;
   name: string;
   returnsBuyer: boolean;
+}
+
+export interface RouteTool extends McpTool<Delegation> {
   scope: Scope;
 }
+
+export type ShopTool = McpTool<ShopCall>;
 
 const needsFile = (schema: unknown): boolean => {
   const node = schema as (ObjectSchema & { "~kind"?: string }) | undefined;
@@ -348,6 +363,8 @@ interface McpDetail {
     destructive: boolean;
     hidden: string[];
     pages: Record<string, string>;
+    readOnly: boolean;
+    required: string[];
   };
 }
 
@@ -365,7 +382,7 @@ const omitting = (
 const pagesAt = (
   pages: Record<string, string>,
   { locale }: Arguments,
-  { origin }: Delegation,
+  { origin }: { origin?: string },
 ) =>
   Object.fromEntries(
     Object.entries(pages).map(([field, path]) => [
@@ -374,9 +391,9 @@ const pagesAt = (
     ]),
   );
 
-const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
+const toolOf = (route: Route, audience: Audience) => {
   const detail = route.hooks.detail as McpDetail;
-  const { hidden, pages } = detail["x-mcp"];
+  const { hidden, pages, readOnly, required } = detail["x-mcp"];
   const inputs = inputsOf(route).map((input) => omitting(input, hidden));
   const locations = locationsOf(route, inputs);
   for (const { groups } of route.path.matchAll(/:(?<name>\w+)/gu)) {
@@ -400,10 +417,9 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
       files.length > 0
         ? `${detail.description} File fields are not part of this tool: ${files.join(", ")}. To send them, call ${route.method} ${apiUrl}${route.path} as multipart/form-data.`
         : detail.description,
-    scope: `${audience === "shop" ? "shop" : "mcp"}:${route.method === "GET" ? "read" : "write"}`,
     returnsBuyer: returnsBuyer(route),
     annotations: {
-      readOnlyHint: route.method === "GET",
+      readOnlyHint: readOnly || route.method === "GET",
       destructiveHint: route.method === "DELETE" || detail["x-mcp"].destructive,
     },
     inputSchema: validatedByRoute({
@@ -416,30 +432,30 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
         ),
       ),
       required: [
-        ...new Set(inputs.flatMap(({ required }) => required.filter(exposed))),
+        ...new Set([
+          ...inputs.flatMap((input) => input.required.filter(exposed)),
+          ...required,
+        ]),
       ],
       additionalProperties: false,
     }),
-    call: async (input, delegation) => {
-      const request = requestOf(route, locations, {
+    request: (input: Arguments, { origin, storeId }: Partial<ShopCall>) =>
+      requestOf(route, locations, {
         ...input,
-        ...(shopBound && { [SHOP_PARAM]: delegation.storeId }),
-        ...pagesAt(pages, input, delegation),
-      });
-      delegatedUsers.set(request, delegation);
-      return await app.handle(request);
-    },
-  } satisfies RouteTool;
+        ...(shopBound && { [SHOP_PARAM]: storeId }),
+        ...pagesAt(pages, input, { origin }),
+      }),
+  };
 };
 
-export const routeTools = (app: AnyElysia, audience: Audience) => {
-  const tools = app.routes
-    .filter(({ hooks }) =>
-      (hooks.detail as McpDetail | undefined)?.["x-mcp"]?.audience.includes(
-        audience,
-      ),
-    )
-    .map((route) => toolOf(app, route, audience));
+const routesFor = (app: AnyElysia, audience: Audience) =>
+  app.routes.filter(({ hooks }) =>
+    (hooks.detail as McpDetail | undefined)?.["x-mcp"]?.audience.includes(
+      audience,
+    ),
+  );
+
+const unique = <Tool extends { name: string }>(tools: Tool[]) => {
   const names = tools.map(({ name }) => name);
   const duplicate = names.find((name, index) => names.indexOf(name) !== index);
   if (duplicate) {
@@ -447,3 +463,34 @@ export const routeTools = (app: AnyElysia, audience: Audience) => {
   }
   return tools;
 };
+
+export const routeTools = (app: AnyElysia): RouteTool[] =>
+  unique(
+    routesFor(app, "admin").map((route) => {
+      const { request, ...tool } = toolOf(route, "admin");
+      return {
+        ...tool,
+        scope: route.method === "GET" ? "mcp:read" : "mcp:write",
+        call: async (input, delegation) => {
+          const sent = request(input, delegation);
+          delegatedUsers.set(sent, delegation);
+          return await app.handle(sent);
+        },
+      };
+    }),
+  );
+
+export const shopTools = (app: AnyElysia): ShopTool[] =>
+  unique(
+    routesFor(app, "shop").map((route) => {
+      const { request, ...tool } = toolOf(route, "shop");
+      return {
+        ...tool,
+        call: async (input, caller) => {
+          const sent = request(input, caller);
+          agentCalls.set(sent, { ip: caller.ip });
+          return await app.handle(sent);
+        },
+      };
+    }),
+  );

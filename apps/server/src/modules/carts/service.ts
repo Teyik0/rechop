@@ -404,6 +404,7 @@ export const cartService = {
     locale: languageCode;
     organizationId: string;
     origin: string | null;
+    placedBy: string | null;
     storeId: string;
   }) {
     if (!delivery) {
@@ -444,7 +445,6 @@ export const cartService = {
         name: name.trim(),
       },
       userId: null,
-      placedBy: null,
       ...held,
     });
   },

@@ -52,7 +52,7 @@ const lists = [euros, pounds].map(({ id, name, currency }) => ({
   storeIds: [id],
 }));
 
-const tools = routeTools(api, "admin");
+const tools = routeTools(api);
 const writes = tools
   .filter(({ scope }) => scope === "mcp:write")
   .map(({ name }) => name);
