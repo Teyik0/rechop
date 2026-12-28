@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { deployment } from "@rechop/server/lib/env";
@@ -8,6 +8,7 @@ import { sweepAccounts } from "@rechop/server/modules/orders/sweep";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq, sql } from "drizzle-orm";
+import { log } from "evlog";
 
 import {
   customerCodeTable,
@@ -22,7 +23,6 @@ import { guestAt, inFrench, orderRow, proveSite } from "./utils/guests";
 import {
   createMember,
   createSession,
-  createSessionCookie,
   createTestVariant,
   delivery,
   enableTwoFactor,
@@ -33,10 +33,22 @@ import {
   termsIdOf,
 } from "./utils/helper";
 
+const logged = spyOn(log, "info");
+afterAll(() => logged.mockRestore());
+
 const site = await proveSite();
-const owner = await createSessionCookie(testDb);
+const { cookie: owner, userId: ownerId } = await createSession(testDb);
 const merchant = treaty(customerRouter, { headers: { cookie: owner } });
 const orders = treaty(ordersRouter, { headers: { cookie: owner } });
+
+const deletionsOf = (customerId: string) =>
+  logged.mock.calls.filter(
+    ([entry]) =>
+      typeof entry === "object" &&
+      entry !== null &&
+      "customerId" in entry &&
+      entry.customerId === customerId,
+  );
 
 const oneOf = ({ id }: { id: string }) => [{ quantity: 1, variantId: id }];
 
@@ -94,6 +106,15 @@ describe.concurrent("Forgetting a customer", () => {
     const paid = await visitor.checkout.post(body, inFrench);
     expectDefined(abandoned.data);
     expectDefined(paid.data);
+    const unpaid = await merchant
+      .customers({ id: customer.id })
+      .delete({ email });
+    expect(unpaid.status).toBe(409);
+    expect(unpaid.error?.value).toMatchObject({
+      code: "CUSTOMER_ORDER_AWAITING_PAYMENT",
+      orders: [(await orderRow(paid.data.order.id)).number],
+    });
+    expect((await sheet(customer.id)).email).toBe(email);
     await payOrder(paid.data.order);
     await visitor.askCode(email, "deletion");
 
@@ -121,6 +142,10 @@ describe.concurrent("Forgetting a customer", () => {
       .delete({ email: ` ${email.toUpperCase()} ` });
     expect(forgotten.error).toBeNull();
     expect(forgotten.data).toEqual({ id: customer.id, notified: true });
+    expect(deletionsOf(customer.id)).toEqual([
+      [{ action: "customer_deleted", customerId: customer.id, by: ownerId }],
+    ]);
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(email);
 
     expect(await sheet(customer.id)).toMatchObject({
       email: null,

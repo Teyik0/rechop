@@ -309,7 +309,7 @@ Le paiement se fait sur la page de Stripe : ni le vendeur ni Rechop ne voient le
 
 Une commande payée, avec votre nom, votre email et votre adresse, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
 
-Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte.
+Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte, ou que le vendeur l’efface à votre demande.
 
 Un code envoyé par email vaut 10 minutes. Une session se ferme après 30 jours sans visite, et au plus tard après 180 jours.
 
@@ -367,7 +367,7 @@ You pay on the page of Stripe: neither the seller nor Rechop sees your card numb
 
 A paid order, with your name, email and address, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
 
-Your account, your cart and your details in an order never paid are kept until you delete your account.
+Your account, your cart and your details in an order never paid are kept until you delete your account, or the seller erases it at your request.
 
 A code sent by email is valid for 10 minutes. A session closes after 30 days without a visit, and after 180 days at the latest.
 

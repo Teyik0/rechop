@@ -20,7 +20,7 @@ export const FRENCH_LABELS = {
   "Location Not Emailed": "Lieu non prévenu",
   "Turn Sound On": "Activer le son",
   Guest: "Invité",
-  "Deleted account": "Compte supprimé",
+  "Erased customer": "Client effacé",
   Products: "Produits",
   Packs: "Coffrets",
   Categories: "Catégories",
