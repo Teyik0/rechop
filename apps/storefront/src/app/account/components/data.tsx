@@ -20,12 +20,14 @@ const download = (content: unknown) => {
   URL.revokeObjectURL(url);
 };
 
+type Delete = (code: string) => Promise<string | undefined>;
+
 export function Data({
   customer,
-  onDeleted,
+  onDelete,
 }: {
   customer: Customer;
-  onDeleted: () => void;
+  onDelete: Delete;
 }) {
   const { rechop } = useShopper();
   return (
@@ -45,18 +47,12 @@ export function Data({
           {m.account_export_download()}
         </Action>
       </Row>
-      <DeleteRow email={customer.email} onDeleted={onDeleted} />
+      <DeleteRow email={customer.email} onDelete={onDelete} />
     </div>
   );
 }
 
-function DeleteRow({
-  email,
-  onDeleted,
-}: {
-  email: string;
-  onDeleted: () => void;
-}) {
+function DeleteRow({ email, onDelete }: { email: string; onDelete: Delete }) {
   const { rechop } = useShopper();
   const [asked, setAsked] = useState(false);
   const send = async () => {
@@ -78,13 +74,7 @@ function DeleteRow({
             other={m.account_delete_back()}
             resend={send}
             submit={m.account_delete_confirm()}
-            verify={async ({ code }) => {
-              const { error } = await rechop.account.delete(code);
-              if (error) {
-                return accountError(error);
-              }
-              onDeleted();
-            }}
+            verify={({ code }) => onDelete(code)}
           />
         </div>
       </Row>

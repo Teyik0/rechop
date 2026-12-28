@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 import { useShopper } from "../../components/shopper";
+import { accountError } from "../../lib/sign-in";
 import { btn, solid } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Data } from "./components/data";
@@ -28,7 +29,7 @@ export const route = defineRoute("/account/")
 function Account() {
   const { customer, rechop } = useShopper();
   const navigate = useNavigate();
-  const [left, setLeft] = useState<"deleted" | "out">();
+  const [left, setLeft] = useState<"deleted" | "deleting" | "out">();
   const signedOut = customer === null && !left;
   useEffect(() => {
     if (signedOut) {
@@ -76,7 +77,15 @@ function Account() {
             <Security key={customer.id} />
           </Section>
           <Section id="data" title={m.account_section_data()}>
-            <Data customer={customer} onDeleted={() => setLeft("deleted")} />
+            <Data
+              customer={customer}
+              onDelete={async (code) => {
+                setLeft("deleting");
+                const { error } = await rechop.account.delete(code);
+                setLeft(error ? undefined : "deleted");
+                return error ? accountError(error) : undefined;
+              }}
+            />
           </Section>
         </div>
       </div>
