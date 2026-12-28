@@ -42,7 +42,7 @@
     }
   ],
   "customers_none_found": "No customers found",
-  "customers_account_deleted": "The customer deleted their account.",
+  "customers_account_deleted": "Their name and email are erased: their account was deleted, or you forgot them.",
   "customers_unpaid": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -54,5 +54,25 @@
     }
   ],
   "customers_no_orders": "No orders yet.",
-  "customers_date": "Date"
+  "customers_date": "Date",
+  "customers_account": "Account",
+  "customers_account_since": "Account since {date}",
+  "customers_way_code": "emailed code",
+  "customers_way_password": "password",
+  "customers_way_google": "Google",
+  "customers_paid_as_guest": "Paid without an account",
+  "customers_forget_section": "Personal data",
+  "customers_forget_note": "If this customer asks you to erase their data, forget them here. It cannot be undone.",
+  "customers_forget_owner_only": "If this customer asks you to erase their data, an owner of the team forgets them here.",
+  "customers_forget": "Forget this customer",
+  "customers_forget_title": "Forget {name}?",
+  "customers_forget_intro": "It cannot be undone: nothing can be restored. An email tells the customer, at the address you erase.",
+  "customers_forget_erased_title": "What is erased",
+  "customers_forget_erased": "Their name and email address, their account (password, Google, signed-in devices, pending codes), their carts, and what their orders never paid kept of them. An account opened later with the same address starts from nothing.",
+  "customers_forget_kept_title": "What stays",
+  "customers_forget_kept": "Their paid or refunded orders, with the name, email and address of the purchase, and their withdrawals: the law requires you to keep your accounting records for 10 years. Their purchases stay in your figures.",
+  "customers_forget_type": "Type their email to confirm: {email}",
+  "customers_forget_confirm": "Forget for good",
+  "customers_forgotten": "Customer forgotten. An email told them.",
+  "customers_forgotten_unnotified": "Customer forgotten, but the email could not be sent: tell them yourself."
 }

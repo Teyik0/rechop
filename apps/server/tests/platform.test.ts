@@ -21,6 +21,8 @@ import {
   userTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
+import { visitorOn } from "./utils/customers";
+import { proveSite } from "./utils/guests";
 import {
   business,
   createMember,
@@ -426,6 +428,22 @@ describe.concurrent("what a merchant sells", () => {
     expect(theirs.sales).toEqual([
       { currency: "EUR", amount: placed.totalAmount, orders: 1, fees: 7 },
     ]);
+  });
+
+  test("counts the customer accounts of a merchant, never who opened them", async () => {
+    const opened = await merchant();
+    const { id: storeId } = await opened.createStore();
+    expect((await listed(opened.organizationId)).customerAccounts).toBe(0);
+    const site = await proveSite({
+      organizationId: opened.organizationId,
+      storeId,
+    });
+    const { email } = await visitorOn(site.origin, storeId).signUp();
+    await visitorOn(site.origin, storeId).signUp();
+    expect((await listed(opened.organizationId)).customerAccounts).toBe(2);
+    const read = await sheetOf(opened.organizationId);
+    expect(read.merchant.customerAccounts).toBe(2);
+    expect(JSON.stringify(read)).not.toContain(email);
   });
 
   test("shows the team and the assistant, never a buyer", async () => {

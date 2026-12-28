@@ -293,6 +293,8 @@ La boutique fonctionne avec le logiciel Rechop, qui traite ces données pour le 
 
 Votre compte (nom, email, moyens de connexion) et votre panier, pour vous reconnaître et préparer votre commande.
 
+Votre compte ne vaut que chez ce vendeur, dans toutes ses boutiques. Il garde la date où vous avez prouvé votre adresse email avec un code, votre mot de passe sous une forme qui ne permet pas de le retrouver si vous en choisissez un, et l’identifiant de votre compte Google si vous vous connectez avec Google, qui nous donne alors votre nom et votre email. Chaque appareil connecté garde un jeton de session, et le vendeur voit seulement que vous avez un compte, depuis quand et par quels moyens vous vous connectez.
+
 Vos commandes (nom, email, adresse de livraison, produits, montants, version des conditions acceptée), pour les livrer, vous en informer, rembourser et répondre des garanties. Ces usages sont nécessaires au contrat de vente.
 
 Votre déclaration de rétractation (nom, email, numéro de commande, articles), pour y donner suite et en garder la preuve. C’est une obligation légale du vendeur.
@@ -308,6 +310,8 @@ Le paiement se fait sur la page de Stripe : ni le vendeur ni Rechop ne voient le
 Une commande payée, avec votre nom, votre email et votre adresse, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
 
 Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte.
+
+Un code envoyé par email vaut 10 minutes. Une session se ferme après 30 jours sans visite, et au plus tard après 180 jours.
 
 Une déclaration de rétractation est gardée tant qu’elle peut servir de preuve, même si vous supprimez votre compte.
 
@@ -333,7 +337,7 @@ La boutique n’utilise que des cookies nécessaires : votre connexion, votre la
 
 ## 6. Vos droits
 
-Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation de leur usage ou leur transmission dans un format lisible par une machine, et vous opposer à un usage fondé sur l’intérêt légitime. Depuis votre compte, vous pouvez télécharger vos données et supprimer votre compte. Pour le reste, écrivez à ${seller.email} : vous recevez une réponse sous un mois.
+Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation de leur usage ou leur transmission dans un format lisible par une machine, et vous opposer à un usage fondé sur l’intérêt légitime. Depuis votre compte, vous pouvez télécharger vos données et supprimer votre compte. Pour le reste, écrivez à ${seller.email} : vous recevez une réponse sous un mois. Si vous demandez l’effacement de vos données, le vendeur efface votre nom, votre email et votre compte, et un email vous le confirme ; seules restent vos commandes payées, que la loi l’oblige à garder.
 
 Vous pouvez aussi déposer une réclamation auprès de la CNIL, sur cnil.fr, ou de l’autorité de votre pays.`;
 
@@ -346,6 +350,8 @@ The shop runs on the Rechop software, which processes these data on behalf of th
 ## 2. Which data, and why
 
 Your account (name, email, means of signing in) and your cart, to recognise you and prepare your order.
+
+Your account is valid at this seller only, in all of its shops. It keeps the date you proved your email address with a code, your password in a form that cannot be turned back into it if you choose one, and the identifier of your Google account if you sign in with Google, which then gives us your name and email. Each device signed in keeps a session token, and the seller only sees that you have an account, since when and how you sign in.
 
 Your orders (name, email, shipping address, products, amounts, version of the terms accepted), to deliver them, keep you informed, refund you and honour the guarantees. These uses are necessary for the contract of sale.
 
@@ -362,6 +368,8 @@ You pay on the page of Stripe: neither the seller nor Rechop sees your card numb
 A paid order, with your name, email and address, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
 
 Your account, your cart and your details in an order never paid are kept until you delete your account.
+
+A code sent by email is valid for 10 minutes. A session closes after 30 days without a visit, and after 180 days at the latest.
 
 A withdrawal is kept for as long as it can serve as proof, even if you delete your account.
 
@@ -387,7 +395,7 @@ The shop only uses necessary cookies: your session, your language and your shipp
 
 ## 6. Your rights
 
-You can ask for access to your data, their rectification, their erasure, the restriction of their use or their transmission in a machine-readable format, and object to a use based on legitimate interest. From your account, you can download your data and delete your account. For anything else, write to ${seller.email}: you get an answer within a month.
+You can ask for access to your data, their rectification, their erasure, the restriction of their use or their transmission in a machine-readable format, and object to a use based on legitimate interest. From your account, you can download your data and delete your account. For anything else, write to ${seller.email}: you get an answer within a month. If you ask for your data to be erased, the seller erases your name, your email and your account, and an email confirms it to you; only your paid orders stay, which the law requires the seller to keep.
 
 You can also lodge a complaint with the CNIL, at cnil.fr, or with the authority of your country.`;
 

@@ -144,6 +144,7 @@ export async function platformMerchants(
     firstSaleAt: Date | null;
     lastSaleAt: Date | null;
     sales: sales;
+    customerAccounts: number;
   }>(sql`select * from platform_merchants(${since}, ${organizationId}::text)`);
 }
 

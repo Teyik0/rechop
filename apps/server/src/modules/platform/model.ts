@@ -45,6 +45,10 @@ export const merchant = t.ObjectClosed({
   sales,
   firstSaleAt: t.Nullable(t.Date()),
   lastSaleAt: t.Nullable(t.Date()),
+  customerAccounts: t.Integer({
+    description:
+      "Customers who opened an account on the merchant's sites: a count, never who.",
+  }),
 });
 export type merchant = UnwrapSchema<typeof merchant>;
 

@@ -30,7 +30,15 @@ export function Fact({
 }
 
 export function Payments({
-  merchant: { firstSaleAt, lastSaleAt, payment, plan, products, stores },
+  merchant: {
+    customerAccounts,
+    firstSaleAt,
+    lastSaleAt,
+    payment,
+    plan,
+    products,
+    stores,
+  },
 }: {
   merchant: PlatformModel.merchant;
 }) {
@@ -55,6 +63,9 @@ export function Payments({
         </Fact>
         <Fact term="Last sale">
           {lastSaleAt ? formatAgo(lastSaleAt) : "None yet"}
+        </Fact>
+        <Fact term="Customer accounts">
+          {customerAccounts ? formatCount(customerAccounts) : "None yet"}
         </Fact>
       </dl>
     </Panel>

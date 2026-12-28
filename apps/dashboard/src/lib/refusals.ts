@@ -14,6 +14,7 @@ export interface Problem {
   file?: string;
   message?: string;
   missing?: object;
+  orders?: number[];
   stores?: string[];
   title?: string;
 }
@@ -74,7 +75,15 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   COLLECTION_NOT_FOUND: () => m.refusal_collection_not_found(),
   COUNTRY_NOT_SUPPORTED: () => m.refusal_payment_country(),
   COUNTRY_REQUIRED: () => m.refusal_payment_country_required(),
+  CUSTOMER_ALREADY_FORGOTTEN: () => m.refusal_customer_forgotten(),
+  CUSTOMER_EMAIL_MISMATCH: () => m.refusal_customer_email_mismatch(),
+  CUSTOMER_HAS_OWN_ACCOUNT: () => m.refusal_customer_own_account(),
   CUSTOMER_NOT_FOUND: () => m.refusal_customer_not_found(),
+  CUSTOMER_ORDER_AWAITING_PAYMENT: ({ orders = [] }) =>
+    m.refusal_customer_awaiting_payment({
+      orders: formatList(orders.map(String)),
+    }),
+  CUSTOMER_OWNER_REQUIRED: () => m.refusal_customer_owner(),
   DATABASE_WRITE_UNAVAILABLE: () => m.refusal_unavailable(),
   DEFAULT_LOCALE_NOT_SERVED: () => m.refusal_store_locale_default(),
   DISCOUNT_AUTOMATIC: () => m.refusal_discount_automatic(),

@@ -19,6 +19,7 @@ import { ROW_LINK } from "../../../components/row-link";
 import { UserAvatar } from "../../../components/user-avatar";
 import {
   formatAgo,
+  formatCount,
   formatDate,
   formatPrice,
   formatUsed,
@@ -104,6 +105,7 @@ export function MerchantsTable({
 function MerchantRow({ merchant }: { merchant: PlatformModel.merchant }) {
   const {
     createdAt,
+    customerAccounts,
     id,
     lastSaleAt,
     missing,
@@ -149,6 +151,9 @@ function MerchantRow({ merchant }: { merchant: PlatformModel.merchant }) {
         {label(plan)}
         <span className="text-muted-foreground block text-xs tabular-nums">
           {formatUsed(products)} {products === 1 ? "product" : "products"}
+          {customerAccounts
+            ? ` · ${formatCount(customerAccounts)} ${customerAccounts === 1 ? "account" : "accounts"}`
+            : ""}
         </span>
       </TableCell>
       <TableCell className="pr-4 text-right tabular-nums md:pr-2">
