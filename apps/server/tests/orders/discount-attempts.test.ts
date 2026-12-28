@@ -6,13 +6,9 @@ import { spiceWorldStoreId, testDb } from "../setup";
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
-const {
-  createTestVariant,
-  LOCALE,
-  randomLowerString,
-  delivery,
-  signInShopper,
-} = await import("../utils/helper");
+const { createTestVariant, LOCALE, randomLowerString, delivery } =
+  await import("../utils/helper");
+const { signInShopper } = await import("../utils/shoppers");
 
 const shopperFrom = (ip: string) =>
   signInShopper({

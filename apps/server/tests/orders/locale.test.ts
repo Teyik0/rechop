@@ -18,7 +18,6 @@ import {
 import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestCategory,
   createTestOrder,
   createTestVariant,
@@ -28,9 +27,9 @@ import {
   mockStripe,
   randomLowerString,
   shopPages,
-  shopperHeaders,
   termsIdOf,
 } from "../utils/helper";
+import { createShopper, shopperHeaders } from "../utils/shoppers";
 import { serveLocales } from "../utils/stores";
 
 const ENABLED = "en" as const;

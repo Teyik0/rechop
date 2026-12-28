@@ -26,7 +26,6 @@ import {
   createMerchantOrder,
   createSession,
   createShop,
-  createShopper,
   createTestOrder,
   createTestVariant,
   delivery,
@@ -57,6 +56,7 @@ import {
   translated,
   waitFor,
 } from "./utils/helper";
+import { createShopper } from "./utils/shoppers";
 import { serveDomains } from "./utils/stores";
 
 await mockUtapi();

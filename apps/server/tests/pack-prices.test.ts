@@ -27,9 +27,9 @@ import {
   randomLowerString,
   runBlocked,
   sentSlots,
-  signInShopper,
   translated,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 import { serveDomains, shopPriceListId } from "./utils/stores";
 
 await mockUtapi();

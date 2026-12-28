@@ -44,10 +44,10 @@ import {
   payOrder,
   randomLowerString,
   refundEvent,
-  signInShopper,
   translated,
   waitFor,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 import { serveDomains, serveLocales } from "./utils/stores";
 
 const DAY = 86_400_000;

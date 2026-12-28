@@ -20,7 +20,6 @@ import {
   business,
   createMember,
   createShop,
-  createShopper,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -38,6 +37,7 @@ import {
   translated,
 } from "./utils/helper";
 import { hours, pickup, place } from "./utils/pickup-place";
+import { createShopper } from "./utils/shoppers";
 import { serveDomains, setPlan } from "./utils/stores";
 
 await mockUtapi();

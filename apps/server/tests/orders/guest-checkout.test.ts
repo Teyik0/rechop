@@ -28,7 +28,6 @@ import {
 import {
   createSession,
   createSessionCookie,
-  createShopper,
   createTestVariant,
   delivery,
   deliveryTo,
@@ -45,6 +44,7 @@ import {
   shopPages,
   stockOf,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };

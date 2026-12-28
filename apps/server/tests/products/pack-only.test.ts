@@ -11,7 +11,6 @@ import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   createTestStock,
   delivery,
@@ -23,9 +22,9 @@ import {
   mockUtapi,
   named,
   randomLowerString,
-  shopperHeaders,
   translated,
 } from "../utils/helper";
+import { createShopper, shopperHeaders } from "../utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };

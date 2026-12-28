@@ -18,14 +18,12 @@ import {
 } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { otherMerchant } from "./utils/customers";
-import type { Shopper } from "./utils/helper";
 import {
   BUYER_NAME,
   buyerEmail,
   createMember,
   createSessionCookie,
   createShop,
-  createShopper,
   createTestOrder,
   createTestVariant,
   delivery,
@@ -41,10 +39,11 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  signInShopper,
   translated,
   waitFor,
 } from "./utils/helper";
+import type { Shopper } from "./utils/shoppers";
+import { createShopper, signInShopper } from "./utils/shoppers";
 import { serveDomains } from "./utils/stores";
 
 const stripe = await mockStripe();

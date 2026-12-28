@@ -43,11 +43,11 @@ import {
   payOrder,
   race,
   randomLowerString,
-  signInShopper,
   translated,
   waitFor,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
+import { signInShopper } from "./utils/shoppers";
 import { recordPurges } from "./utils/storefront";
 import { serveDomains, setPlan } from "./utils/stores";
 

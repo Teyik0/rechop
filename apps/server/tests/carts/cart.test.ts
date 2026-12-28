@@ -28,8 +28,8 @@ import {
   sessionOf,
   shopOrigin,
   shopPages,
-  shopperHeaders,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 const adminHeaders = { cookie: await createSessionCookie(testDb) };

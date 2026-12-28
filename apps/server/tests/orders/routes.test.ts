@@ -20,7 +20,6 @@ import {
   createSession,
   createSessionCookie,
   createSharedVariants,
-  createShopper,
   createTestOrder,
   createTestVariant,
   delivery,
@@ -36,6 +35,7 @@ import {
   shopOrigin,
   shopperAt,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(ordersRouter, { headers });

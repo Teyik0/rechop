@@ -23,12 +23,10 @@ import {
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import { beforeValidation } from "../utils/address-validation";
-import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
   createSessionCookie,
   createShop,
-  createShopper,
   createTestStock,
   createTestVariant,
   delivery,
@@ -52,6 +50,8 @@ import {
   stripeAccountOf,
   waitFor,
 } from "../utils/helper";
+import type { Shopper } from "../utils/shoppers";
+import { createShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };

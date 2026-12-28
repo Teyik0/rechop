@@ -17,7 +17,6 @@ import { IRISH_STREET, UNKNOWN_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   delivery,
   deliveryTo,
@@ -32,9 +31,9 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  signInShopper,
   translated,
 } from "../utils/helper";
+import { createShopper, signInShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 await mockUtapi();

@@ -13,7 +13,6 @@ import { storeRouter } from "@rechop/server/modules/stores";
 import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestVariant,
   delivery,
   expectDefined,
@@ -26,6 +25,7 @@ import {
   translated,
 } from "./helper";
 import { hours, pickup, place as address } from "./pickup-place";
+import { createShopper } from "./shoppers";
 import { serveDomains } from "./stores";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };

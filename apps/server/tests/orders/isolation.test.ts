@@ -16,7 +16,6 @@ import {
   createMember,
   createMerchantOrder,
   createSessionCookie,
-  createShopper,
   createTestOrder,
   createTestVariant,
   delivery,
@@ -33,9 +32,9 @@ import {
   sessionEvent,
   shopOrigin,
   shopperAt,
-  shopperHeaders,
   stockOf,
 } from "../utils/helper";
+import { createShopper, shopperHeaders } from "../utils/shoppers";
 import { recordPurges } from "../utils/storefront";
 import { serveDomains } from "../utils/stores";
 

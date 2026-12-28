@@ -6,7 +6,6 @@ import { eq, inArray } from "drizzle-orm";
 import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
-  createShopper,
   createTestVariant,
   delivery,
   expectDefined,
@@ -16,6 +15,7 @@ import {
   sessionOf,
   stockOf,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 
 describe("Expired checkout reconciliation", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;

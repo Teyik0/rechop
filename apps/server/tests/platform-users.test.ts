@@ -18,8 +18,8 @@ import {
   mockStripe,
   randomLowerString,
   shopOrigin,
-  signInShopper,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 
 const password = "a-long-unique-test-passphrase";
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;

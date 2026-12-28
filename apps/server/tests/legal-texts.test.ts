@@ -24,7 +24,6 @@ import {
   createMember,
   createSession,
   createShop,
-  createShopper,
   createTestVariant,
   delivery,
   enableTwoFactor,
@@ -36,6 +35,7 @@ import {
   sessionEvent,
   termsIdOf,
 } from "./utils/helper";
+import { createShopper } from "./utils/shoppers";
 import { serveLocales } from "./utils/stores";
 
 const as = (cookie: string) =>

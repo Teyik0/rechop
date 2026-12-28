@@ -17,7 +17,6 @@ import {
 import { testDb } from "./setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestStock,
   createTestVariant,
   delivery,
@@ -29,6 +28,7 @@ import {
   randomLowerString,
   runBlocked,
 } from "./utils/helper";
+import { createShopper } from "./utils/shoppers";
 
 const GENERATED = /^GEN-[A-HJKMNP-Z2-9]{6}$/u;
 const PAGED = /^PAGE-/u;

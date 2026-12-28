@@ -24,9 +24,9 @@ import {
   expectDefined,
   inTurn,
   mockStripe,
-  signInShopper,
   speakEnglish,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 
 const password = "password";
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;

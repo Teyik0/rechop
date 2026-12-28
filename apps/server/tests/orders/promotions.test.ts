@@ -26,9 +26,9 @@ import {
   payOrder,
   randomLowerString,
   shopPages,
-  shopperHeaders,
   stockOf,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 
 const admin = treaty(discountRouter, {
   headers: { cookie: await createSessionCookie(testDb) },

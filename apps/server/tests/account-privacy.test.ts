@@ -26,8 +26,8 @@ import {
   mockUtapi,
   runBlocked,
   shopOrigin,
-  signInShopper,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 
 await mockUtapi();
 const stripe = await mockStripe();

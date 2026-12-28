@@ -20,7 +20,6 @@ import { listingDrift } from "./utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
-  createShopper,
   createTestCategory,
   createTestOrder,
   createTestStock,
@@ -39,6 +38,7 @@ import {
   randomLowerString,
   translated,
 } from "./utils/helper";
+import { createShopper } from "./utils/shoppers";
 import { recordPurges } from "./utils/storefront";
 
 await mockUtapi();

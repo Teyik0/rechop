@@ -12,7 +12,6 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { priced, spiceWorldStoreId, termsId, testDb } from "./setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestStock,
   createTestVariant,
   delivery,
@@ -27,9 +26,9 @@ import {
   sentSlots,
   sessionEvent,
   shopPages,
-  shopperHeaders,
   translated,
 } from "./utils/helper";
+import { createShopper, shopperHeaders } from "./utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };

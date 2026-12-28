@@ -31,9 +31,9 @@ import {
   ownStock,
   payOrder,
   randomLowerString,
-  signInShopper,
   translated,
 } from "../utils/helper";
+import { signInShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 await mockUtapi();

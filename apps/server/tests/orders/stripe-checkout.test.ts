@@ -13,8 +13,8 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
-  signInShopper,
 } from "../utils/helper";
+import { signInShopper } from "../utils/shoppers";
 
 const filePath1 = `${import.meta.dir}/../public/cumin.webp`;
 

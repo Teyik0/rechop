@@ -25,9 +25,9 @@ import {
   race,
   randomLowerString,
   runBlocked,
-  signInShopper,
   speakEnglish,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 
 const password = "a-long-unique-test-passphrase";
 const INVITATION_LINK = /href="(?<link>[^"]*\/invitation\/[^"]*)"/u;

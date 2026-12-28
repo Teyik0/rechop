@@ -27,9 +27,9 @@ import {
   randomLowerString,
   sentSlots,
   shopPages,
-  shopperHeaders,
   translated,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 import { recordPurges } from "../utils/storefront";
 
 await mockUtapi();

@@ -13,7 +13,6 @@ import {
   createMember,
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   delivery,
   expectDefined,
@@ -27,11 +26,10 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shopperHeaders,
-  signInShopper,
   translated,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
+import { createShopper, shopperHeaders, signInShopper } from "./utils/shoppers";
 import { serveDomains, setPlan, shopPriceListId } from "./utils/stores";
 
 await mockUtapi();

@@ -17,8 +17,8 @@ import {
   named,
   shopOrigin,
   shopPages,
-  shopperHeaders,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 
 const BOTH_PROMOTIONS =
   /^(?<first>Welcome|Free grinder) \+ (?<second>Welcome|Free grinder)$/u;

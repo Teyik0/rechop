@@ -9,7 +9,6 @@ import { foreignProduct } from "./utils/foreign";
 import {
   BUYER_NAME,
   createMerchantOrder,
-  createShopper,
   createTestOrder,
   createTestStock,
   createTestVariant,
@@ -23,6 +22,7 @@ import {
   runBlocked,
 } from "./utils/helper";
 import { postPack } from "./utils/parcels";
+import { createShopper } from "./utils/shoppers";
 import { serveDomains } from "./utils/stores";
 
 await mockUtapi();

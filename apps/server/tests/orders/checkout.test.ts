@@ -30,7 +30,6 @@ import {
   createLinkedVariant,
   createSessionCookie,
   createSharedVariants,
-  createShopper,
   createTestCategory,
   createTestProducts,
   createTestStock,
@@ -53,6 +52,7 @@ import {
   sessionOf,
   stockOf as helperStockOf,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 import { recordPurges } from "../utils/storefront";
 
 const SHORT_OR_REPRICED = /^(?:INSUFFICIENT_STOCK|PRICE_CHANGED)$/u;
