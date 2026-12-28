@@ -337,7 +337,7 @@ La boutique n’utilise que des cookies nécessaires : votre connexion, votre la
 
 ## 6. Vos droits
 
-Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation de leur usage ou leur transmission dans un format lisible par une machine, et vous opposer à un usage fondé sur l’intérêt légitime. Depuis votre compte, vous pouvez télécharger vos données et supprimer votre compte. Pour le reste, écrivez à ${seller.email} : vous recevez une réponse sous un mois. Si vous demandez l’effacement de vos données, le vendeur efface votre nom, votre email et votre compte, et un email vous le confirme ; seules restent vos commandes payées, que la loi l’oblige à garder.
+Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation de leur usage ou leur transmission dans un format lisible par une machine, et vous opposer à un usage fondé sur l’intérêt légitime. Depuis votre compte, vous pouvez télécharger vos données et supprimer votre compte. Pour le reste, écrivez à ${seller.email} : vous recevez une réponse sous un mois. Si vous demandez l’effacement de vos données, le vendeur efface votre nom, votre email et votre compte, et un email vous le confirme ; seules restent vos commandes payées, que la loi l’oblige à garder, et vos demandes de rétractation, qui prouvent ce que vous avez demandé et quand.
 
 Vous pouvez aussi déposer une réclamation auprès de la CNIL, sur cnil.fr, ou de l’autorité de votre pays.`;
 
@@ -395,7 +395,7 @@ The shop only uses necessary cookies: your session, your language and your shipp
 
 ## 6. Your rights
 
-You can ask for access to your data, their rectification, their erasure, the restriction of their use or their transmission in a machine-readable format, and object to a use based on legitimate interest. From your account, you can download your data and delete your account. For anything else, write to ${seller.email}: you get an answer within a month. If you ask for your data to be erased, the seller erases your name, your email and your account, and an email confirms it to you; only your paid orders stay, which the law requires the seller to keep.
+You can ask for access to your data, their rectification, their erasure, the restriction of their use or their transmission in a machine-readable format, and object to a use based on legitimate interest. From your account, you can download your data and delete your account. For anything else, write to ${seller.email}: you get an answer within a month. If you ask for your data to be erased, the seller erases your name, your email and your account, and an email confirms it to you; only your paid orders stay, which the law requires the seller to keep, and your withdrawal requests, which prove what you asked and when.
 
 You can also lodge a complaint with the CNIL, at cnil.fr, or with the authority of your country.`;
 

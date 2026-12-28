@@ -31,7 +31,7 @@ const TEXTS = {
       subject: "Your data was erased",
       what: (name: string) =>
         `${name} just erased your customer data: your name, your email address and, if you had one, your account and its sign-in.`,
-      next: "The orders you paid stay with the store, which the law requires to keep them for 10 years, with the name and the address they were placed with. If you did not ask for this, reply to this email.",
+      next: "The orders you paid stay with the store, which the law requires to keep them for 10 years, with the name and the address they were placed with, and so do your withdrawal requests. If you did not ask for this, reply to this email.",
     },
   },
   fr: {
@@ -57,7 +57,7 @@ const TEXTS = {
       subject: "Vos données ont été effacées",
       what: (name: string) =>
         `${name} vient d'effacer vos données de client : votre nom, votre adresse e-mail et, si vous en aviez un, votre compte et sa connexion.`,
-      next: "Les commandes payées restent chez la boutique, que la loi oblige à les conserver 10 ans, avec le nom et l'adresse avec lesquels elles ont été passées. Si vous n'avez rien demandé, répondez à cet e-mail.",
+      next: "Les commandes payées restent chez la boutique, que la loi oblige à les conserver 10 ans, avec le nom et l'adresse avec lesquels elles ont été passées, tout comme vos demandes de rétractation. Si vous n'avez rien demandé, répondez à cet e-mail.",
     },
   },
 } satisfies Record<
