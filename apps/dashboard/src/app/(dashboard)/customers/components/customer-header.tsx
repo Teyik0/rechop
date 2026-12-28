@@ -57,7 +57,10 @@ export function CustomerHeader({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <UserAvatar className="size-14 text-lg" user={customer} />
+      <UserAvatar
+        className="size-14 text-lg"
+        user={{ ...customer, image: null }}
+      />
       <div className="min-w-0">
         <h1 className="text-xl font-semibold tracking-tight">
           {customerName(customer)}

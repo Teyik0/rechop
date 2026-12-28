@@ -15,7 +15,7 @@ import {
   organizationTable,
   userTable,
 } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { spiceWorldStoreId, testDb } from "./setup";
 import { lastEmailTo, sentEmails, unreachable } from "./utils/auth-services";
 import {
   createSession,
@@ -25,6 +25,7 @@ import {
   race,
   randomLowerString,
   runBlocked,
+  signInShopper,
   speakEnglish,
 } from "./utils/helper";
 
@@ -810,14 +811,14 @@ describe.concurrent("who may act, and on whom", () => {
     expect(members.map((member) => member.admin)).toEqual([false, true, true]);
   });
 
-  test("answers 404 for a buyer, and for someone of another team", async () => {
+  test("answers 404 for a merchant's customer, and for someone of another team", async () => {
     const [{ organizationId }, stranger, buyer] = await Promise.all([
       newOwner(),
       newOwner(),
-      createSession(testDb, "customer", { twoFactor: true }),
+      signInShopper({ storeId: spiceWorldStoreId }),
     ]);
     const codes = await Promise.all(
-      [buyer.userId, "nobody", stranger.userId].flatMap((userId) =>
+      [buyer.customerId, "nobody", stranger.userId].flatMap((userId) =>
         actionsOn(organizationId, userId, "none")
           .slice(0, 2)
           .map(async (act) => problemOf(await act())),

@@ -1,4 +1,3 @@
-import { EDGE_COUNTRY_HEADER } from "@rechop/server/client";
 import type { country, hostResult } from "@rechop/server/modules/stores/model";
 
 import { m } from "../paraglide/messages";
@@ -22,15 +21,6 @@ export const chosenCountry = (
   store: Pick<hostResult, "shipping">,
   remembered: unknown,
 ) => countriesOf(store).find((code) => code === remembered);
-
-export const visitorHeaders = (
-  headers: Readonly<Record<string, string | undefined>>,
-) => ({
-  cookie: headers.cookie ?? "",
-  ...(headers[EDGE_COUNTRY_HEADER] && {
-    [EDGE_COUNTRY_HEADER]: headers[EDGE_COUNTRY_HEADER],
-  }),
-});
 
 export interface ShippingOffer {
   currency: hostResult["currency"];

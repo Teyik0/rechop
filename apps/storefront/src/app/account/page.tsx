@@ -1,99 +1,21 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
-import { defer, defineRoute, notFound } from "@teyik0/furin";
-import { useNavigate } from "@teyik0/furin/link";
+import type { Customer } from "@rechop/sdk";
+import { defineRoute } from "@teyik0/furin";
+import { Link, useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { api, shopHeaders } from "../../lib/api";
-import { authClient } from "../../lib/auth";
-import { formatMonth } from "../../lib/format";
-import { btn } from "../../lib/styles";
+import { useShopper } from "../../components/shopper";
+import { btn, solid } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
-import { Assistants } from "./components/assistants";
 import { Data } from "./components/data";
-import { Orders, PAGE } from "./components/orders";
+import { Orders } from "./components/orders";
 import { Profile } from "./components/profile";
-import { Deferred, Failure, Section } from "./components/row";
+import { Section } from "./components/row";
 import { Security } from "./components/security";
 
 export const route = defineRoute("/account/")
-  .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect, site }) => {
-    const cookie = { cookie: headers.cookie ?? "" };
-    const [session, store] = await Promise.all([
-      authClient.getSession({
-        query: { disableCookieCache: true },
-        fetchOptions: { headers: cookie },
-      }),
-      api.stores.host({ host: site }).get(),
-    ]);
-    if (store.error) {
-      if (store.error.status === 404) {
-        notFound();
-      }
-      throw store.error;
-    }
-    const { id: storeId } = store.data;
-    if (session.error) {
-      throw new Error(session.error.message);
-    }
-    if (!session.data) {
-      throw redirect(`/${locale}/sign-in`);
-    }
-    const { user } = session.data;
-    const orders = (async () => {
-      const { data, error } = await api.stores({ storeId }).orders.get({
-        query: { take: PAGE },
-        headers: { ...cookie, ...shopHeaders(site) },
-      });
-      if (error) {
-        throw error;
-      }
-      return data;
-    })();
-    const hasPassword = (async () => {
-      const { data, error } = await authClient.listAccounts({
-        fetchOptions: { headers: cookie },
-      });
-      if (error) {
-        throw new Error(error.message);
-      }
-      return data.some(({ providerId }) => providerId === "credential");
-    })();
-    const security = (async () => {
-      const [sessions, passkeys] = await Promise.all([
-        api.account.sessions.get({ headers: cookie }),
-        authClient.passkey.listUserPasskeys({
-          fetchOptions: { headers: cookie },
-        }),
-      ]);
-      if (sessions.error) {
-        throw sessions.error;
-      }
-      if (passkeys.error) {
-        throw new Error(passkeys.error.message);
-      }
-      return { passkeys: passkeys.data, sessions: sessions.data };
-    })();
-    const apps = (async () => {
-      const { data, error } = await api.account.apps.get({ headers: cookie });
-      if (error) {
-        throw error;
-      }
-      return data;
-    })();
-    return defer({
-      apps,
-      current: session.data.session.id,
-      hasPassword,
-      mcpUrl: shopMcpResource(site),
-      orders,
-      security,
-      storeId,
-      user,
-    });
-  })
+  .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({
     meta: [
       { title: m.account_meta_title() },
@@ -101,88 +23,85 @@ export const route = defineRoute("/account/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(
-    ({
-      apps,
-      current,
-      hasPassword,
-      mcpUrl,
-      orders,
-      security,
-      storeId,
-      user,
-    }) => (
-      <>
-        <Hero
-          aside={<SignOut />}
-          title={
-            <ParaglideMessage
-              inputs={{ name: user.name }}
-              markup={{ em: ({ children }) => <em>{children}</em> }}
-              message={m.account_greeting}
-            />
-          }
-        >
-          <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
-            <span>
-              {m.account_customer_since({ month: formatMonth(user.createdAt) })}
-            </span>
-            <span
-              className="text-sm font-normal tracking-normal normal-case"
-              translate="no"
-            >
-              {user.email}
-            </span>
-          </p>
-        </Hero>
-        <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
-          <Rail />
-          <div className="grid gap-22">
-            <Section id="orders" title={m.account_section_orders()}>
-              <Deferred resolve={orders}>
-                {(list) => <Orders orders={list} storeId={storeId} />}
-              </Deferred>
-            </Section>
-            <Section id="profile" title={m.account_section_profile()}>
-              <Profile
-                email={user.email}
-                emailVerified={user.emailVerified}
-                hasPassword={hasPassword}
-                name={user.name}
-              />
-            </Section>
-            <Section id="security" title={m.account_section_security()}>
-              <Deferred resolve={security}>
-                {({ passkeys, sessions }) => (
-                  <Security
-                    current={current}
-                    passkeys={passkeys}
-                    sessions={sessions}
-                  />
-                )}
-              </Deferred>
-            </Section>
-            <Section id="assistants" title={m.account_section_assistants()}>
-              <Deferred resolve={apps}>
-                {(list) => <Assistants apps={list} mcpUrl={mcpUrl} />}
-              </Deferred>
-            </Section>
-            <Section id="data" title={m.account_section_data()}>
-              <Data email={user.email} />
-            </Section>
-          </div>
+  .page(() => <Account />);
+
+function Account() {
+  const { customer, rechop } = useShopper();
+  const navigate = useNavigate();
+  const [left, setLeft] = useState<"deleted" | "out">();
+  const signedOut = customer === null && !left;
+  useEffect(() => {
+    if (signedOut) {
+      navigate({ to: "/sign-in?returnTo=/account", replace: true });
+    }
+  }, [navigate, signedOut]);
+  if (left === "deleted") {
+    return <Deleted />;
+  }
+  if (!customer) {
+    return (
+      <div aria-busy="true" className="min-h-svh">
+        <Hero title={m.account_eyebrow()} />
+      </div>
+    );
+  }
+  return (
+    <>
+      <Hero
+        aside={
+          <SignOut
+            onLeave={async () => {
+              setLeft("out");
+              await rechop.account.signOut();
+              await navigate({ to: "/", replace: true });
+            }}
+          />
+        }
+        title={<Greeting customer={customer} />}
+      >
+        <p className="mt-4 text-sm opacity-85 md:mt-5.5" translate="no">
+          {customer.email}
+        </p>
+      </Hero>
+      <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
+        <Rail />
+        <div className="grid gap-22">
+          <Section id="orders" title={m.account_section_orders()}>
+            <Orders key={customer.id} />
+          </Section>
+          <Section id="profile" title={m.account_section_profile()}>
+            <Profile customer={customer} />
+          </Section>
+          <Section id="security" title={m.account_section_security()}>
+            <Security key={customer.id} />
+          </Section>
+          <Section id="data" title={m.account_section_data()}>
+            <Data customer={customer} onDeleted={() => setLeft("deleted")} />
+          </Section>
         </div>
-      </>
-    ),
+      </div>
+    </>
   );
+}
 
 const SECTIONS = [
   ["orders", m.account_section_orders],
   ["profile", m.account_section_profile],
   ["security", m.account_section_security],
-  ["assistants", m.account_section_assistants],
   ["data", m.account_section_data],
 ] as const;
+
+function Greeting({ customer }: { customer: Customer }) {
+  return customer.name ? (
+    <ParaglideMessage
+      inputs={{ name: customer.name }}
+      markup={{ em: ({ children }) => <em>{children}</em> }}
+      message={m.account_greeting}
+    />
+  ) : (
+    m.account_greeting_unnamed()
+  );
+}
 
 function Hero({
   aside,
@@ -250,28 +169,42 @@ function Rail() {
   );
 }
 
-function SignOut() {
-  const navigate = useNavigate();
-  const [error, signOut, pending] = useActionState<string | undefined>(
-    async () => {
-      const { error: failure } = await authClient.signOut();
-      if (failure) {
-        return failure.message ?? m.account_sign_out_failed();
-      }
-      await navigate({ to: "/", replace: true });
-    },
-    undefined,
-  );
+function SignOut({ onLeave }: { onLeave: () => Promise<void> }) {
   return (
-    <form action={signOut} className="grid justify-items-start gap-1.5">
+    <form action={onLeave}>
       <button
         className={`${btn} border-soft not-disabled:hover:bg-soft not-disabled:hover:text-ink border disabled:cursor-wait disabled:opacity-60`}
-        disabled={pending}
         type="submit"
       >
         {m.account_sign_out()}
       </button>
-      {error ? <Failure>{error}</Failure> : null}
     </form>
+  );
+}
+
+function Deleted() {
+  return (
+    <section
+      aria-labelledby="supprime"
+      className="px-gutter min-h-svh pt-30 md:pt-36"
+      data-header="ink"
+    >
+      <div className="fog grid justify-items-start gap-4 bg-(image:--spot-cat) px-6 py-14 md:px-12 md:py-20">
+        <p className="text-label uppercase opacity-80">{m.account_eyebrow()}</p>
+        <h1
+          className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em] text-balance"
+          id="supprime"
+          role="status"
+        >
+          {m.account_delete_done_title()}
+        </h1>
+        <p className="text-ink/80 max-w-[52ch]">
+          {m.account_delete_done_text()}
+        </p>
+        <Link className={solid} to="/">
+          {m.account_delete_home()}
+        </Link>
+      </div>
+    </section>
   );
 }

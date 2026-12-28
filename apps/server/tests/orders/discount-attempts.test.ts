@@ -1,37 +1,27 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  PROXY_SECRET_HEADER,
-  PUBLIC_ORIGIN_HEADER,
-  SHOPPER_IP_HEADER,
-} from "@rechop/server/client";
+import { PROXY_SECRET_HEADER, SHOPPER_IP_HEADER } from "@rechop/server/client";
 
 import { spiceWorldStoreId, testDb } from "../setup";
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
 const {
-  createSession,
   createTestVariant,
   LOCALE,
   randomLowerString,
   delivery,
-  shopOrigin,
-  shopperAt,
+  signInShopper,
 } = await import("../utils/helper");
 
-const shopperFrom = async (ip: string) => {
-  const { cookie } = await createSession(testDb, "customer");
-  return await shopperAt(
-    {
-      cookie,
-      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+const shopperFrom = (ip: string) =>
+  signInShopper({
+    proxyHeaders: {
       [SHOPPER_IP_HEADER]: ip,
       [PROXY_SECRET_HEADER]: PROXY_SECRET,
     },
-    spiceWorldStoreId,
-  );
-};
+    storeId: spiceWorldStoreId,
+  });
 
 describe.concurrent("Checkout code attempts", () => {
   test("limits code attempts per IP across customers", async () => {

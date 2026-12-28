@@ -85,5 +85,6 @@
   "checkout_success_number": "Commande n° {number}",
   "checkout_pickup_closed": "Fermé pour les sept jours à venir.",
   "checkout_pickup_time": "Heure de retrait, {day}",
-  "checkout_collect_at": "À retirer le {time}"
+  "checkout_collect_at": "À retirer le {time}",
+  "checkout_success_account": "Pour la suivre en ligne, {#signUp}créez un compte{/signUp} avec la même adresse e-mail : votre commande y sera."
 }

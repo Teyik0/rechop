@@ -10,9 +10,9 @@ import { testDb } from "../setup";
 import {
   createSessionCookie,
   createTestOrder,
-  createTestUser,
   customerIdOf,
   expectDefined,
+  newBuyer,
 } from "../utils/helper";
 
 const admin = treaty(ordersRouter, {
@@ -45,13 +45,13 @@ const shopDate = (date: Date) =>
 
 describe.concurrent("orders revenue", () => {
   test("sums paid orders per shop day, against the previous period, as the facets do", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const order = (
       status: OrderStatus,
       totalAmount: number,
       days: number,
       createdAt = daysAgo(days),
-    ) => createTestOrder(testDb, userId, status, { totalAmount, createdAt });
+    ) => createTestOrder(testDb, buyer, status, { totalAmount, createdAt });
     const midnight = shopMidnight();
     const windowStart = shopMidnight(daysAgo(29));
     await Promise.all([
@@ -83,7 +83,7 @@ describe.concurrent("orders revenue", () => {
       revenueOf("30d"),
       revenueOf("90d"),
       admin.orders.facets.get({
-        query: { customerId: await customerIdOf(testDb, userId) },
+        query: { customerId: await customerIdOf(testDb, buyer) },
       }),
     ]);
     expect(facets.data).toMatchObject({
@@ -117,27 +117,27 @@ describe.concurrent("orders revenue", () => {
   });
 
   test("takes off refunds and lost disputes, and gives a failed refund back", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const placed = daysAgo(3);
     const gbp = {
       currency: "GBP" as const,
       totalAmount: 1000,
       createdAt: placed,
     };
-    await createTestOrder(testDb, userId, "PAID", {
+    await createTestOrder(testDb, buyer, "PAID", {
       ...gbp,
       refundedAmount: 300,
       lostAmount: 200,
     });
-    await createTestOrder(testDb, userId, "REFUNDED", {
+    await createTestOrder(testDb, buyer, "REFUNDED", {
       ...gbp,
       refundedAmount: 400,
     });
-    await createTestOrder(testDb, userId, "REFUNDED", {
+    await createTestOrder(testDb, buyer, "REFUNDED", {
       ...gbp,
       currency: "CHF",
     });
-    const customerId = await customerIdOf(testDb, userId);
+    const customerId = await customerIdOf(testDb, buyer);
     const [revenue, facets, customer] = await Promise.all([
       admin.orders.revenue.get({ query: { period: "7d" } }),
       admin.orders.facets.get({ query: { customerId } }),
@@ -158,10 +158,10 @@ describe.concurrent("orders revenue", () => {
   });
 
   test("keeps each currency apart, never adding dollars to euros", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     await Promise.all(
       [700, 800].map((totalAmount) =>
-        createTestOrder(testDb, userId, "PAID", {
+        createTestOrder(testDb, buyer, "PAID", {
           currency: "USD",
           totalAmount,
         }),
@@ -170,7 +170,7 @@ describe.concurrent("orders revenue", () => {
     const [revenue, facets] = await Promise.all([
       admin.orders.revenue.get({ query: { period: "7d" } }),
       admin.orders.facets.get({
-        query: { customerId: await customerIdOf(testDb, userId) },
+        query: { customerId: await customerIdOf(testDb, buyer) },
       }),
     ]);
     expect(
@@ -188,8 +188,8 @@ describe.concurrent("orders revenue", () => {
   });
 
   test("keeps a currency last paid before the period, with an empty series", async () => {
-    const userId = await createTestUser(testDb);
-    await createTestOrder(testDb, userId, "PAID", {
+    const buyer = newBuyer();
+    await createTestOrder(testDb, buyer, "PAID", {
       currency: "CHF",
       totalAmount: 900,
       createdAt: daysAgo(200),
@@ -203,10 +203,10 @@ describe.concurrent("orders revenue", () => {
   });
 
   test("sums amounts past the 32-bit integer range", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     await Promise.all(
       [0, 1].map(() =>
-        createTestOrder(testDb, userId, "PAID", {
+        createTestOrder(testDb, buyer, "PAID", {
           currency: "GBP",
           subtotalAmount: 2_000_000_000,
           totalAmount: 2_000_000_000,
@@ -216,7 +216,7 @@ describe.concurrent("orders revenue", () => {
     const [revenue, facets] = await Promise.all([
       admin.orders.revenue.get({ query: { period: "7d" } }),
       admin.orders.facets.get({
-        query: { customerId: await customerIdOf(testDb, userId) },
+        query: { customerId: await customerIdOf(testDb, buyer) },
       }),
     ]);
     expect(

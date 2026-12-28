@@ -1,7 +1,5 @@
 import type { CartItem } from "@rechop/sdk";
 
-export const CART_CHANGE = "panier";
-
 export const withGuestCart = <T>(
   storeId: string,
   run: () => Promise<T>,

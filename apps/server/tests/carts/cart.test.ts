@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
@@ -29,6 +28,7 @@ import {
   sessionOf,
   shopOrigin,
   shopPages,
+  shopperHeaders,
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
 
@@ -37,12 +37,7 @@ const admin = treaty(discountRouter, { headers: adminHeaders });
 const catalog = treaty(productsRouter, { headers: adminHeaders });
 
 const shopper = async () =>
-  treaty(cartRouter, {
-    headers: {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-    },
-  });
+  treaty(cartRouter, { headers: await shopperHeaders() });
 
 const versionOf = async (productId: string) => {
   const [product] = await testDb.db
@@ -1054,12 +1049,8 @@ describe.concurrent("cart", () => {
 
   test("sends Stripe back to the calling shop and refuses other origins", async () => {
     const shop = "http://localhost:4173";
-    const api = treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shop,
-      },
-    });
+    const headers = await shopperHeaders(shop);
+    const api = treaty(cartRouter, { headers });
     const variant = await createTestVariant(testDb);
     await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
@@ -1083,18 +1074,18 @@ describe.concurrent("cart", () => {
         stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
       }),
     );
-    const direct = treaty(cartRouter, {
-      headers: { cookie: await createSessionCookie(testDb, "customer") },
+    const elsewhere = treaty(cartRouter, {
+      headers: { ...headers, origin: shopOrigin },
     });
-    const refused = await direct
+    const refused = await elsewhere
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
         { ...shopPages, termsId, delivery },
         { query: { locale: LOCALE } },
       );
     expect(refused.error).toMatchObject({
-      status: 403,
-      value: { code: "SHOP_ORIGIN_REQUIRED" },
+      status: 401,
+      value: { code: "SESSION_REQUIRED" },
     });
   });
 
@@ -1102,10 +1093,7 @@ describe.concurrent("cart", () => {
     const host = `shop-${randomLowerString(10)}.example.com`;
     await serveDomains(testDb, spiceWorldStoreId, { add: [host] });
     const api = treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: `https://${host}`,
-      },
+      headers: await shopperHeaders(`https://${host}`),
     });
     const variant = await createTestVariant(testDb);
     await api
@@ -1122,8 +1110,8 @@ describe.concurrent("cart", () => {
         { query: { locale: LOCALE } },
       );
     expect(error).toMatchObject({
-      status: 403,
-      value: { code: "SHOP_ORIGIN_REQUIRED" },
+      status: 401,
+      value: { code: "SESSION_REQUIRED" },
     });
   });
 

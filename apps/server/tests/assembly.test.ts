@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
@@ -27,8 +26,8 @@ import {
   randomLowerString,
   sentSlots,
   sessionEvent,
-  shopOrigin,
   shopPages,
+  shopperHeaders,
   translated,
 } from "./utils/helper";
 
@@ -480,10 +479,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
 
   const shopperCart = async () =>
     treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     });
 
   const pay = async (order: { id: string; totalAmount: number }) =>

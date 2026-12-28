@@ -1,10 +1,8 @@
-import { getLocale } from "@teyik0/furin";
-import type { Router } from "@teyik0/furin/link";
+import { messageOf } from "@rechop/sdk";
 import { useSyncExternalStore } from "react";
 
-import { isLocale } from "../paraglide/runtime";
-import { authClient } from "./auth";
-import { CART_CHANGE } from "./cart";
+import { getLocale, isLocale } from "../paraglide/runtime";
+import { sentences } from "./refusals";
 
 const noSubscription = () => () => undefined;
 
@@ -20,15 +18,12 @@ export const useReturnSearch = (): "" | `?${string}` => {
   return returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
 };
 
-export const localURL = (path: string) =>
-  `${window.location.origin}/${getLocale()}${path}`;
-
 const withoutLocale = (pathname: string) => {
   const [, first, ...rest] = pathname.split("/");
   return isLocale(first) ? `/${rest.join("/")}` : pathname;
 };
 
-const returnPath = () => {
+export const returnPath = () => {
   const returnTo = new URLSearchParams(window.location.search).get("returnTo");
   const target = URL.parse(returnTo ?? "/account", window.location.origin);
   const path = target && withoutLocale(target.pathname);
@@ -39,34 +34,18 @@ const returnPath = () => {
     : "/account";
 };
 
-export const afterSignInURL = () => localURL(returnPath());
+const GOOGLE_RETURN = "#rechop_google=";
 
-export const toVerification = async (
-  navigate: Router["navigate"],
-  email: string,
-) => {
-  const search = new URLSearchParams(window.location.search);
-  search.set("email", email);
-  await navigate(`/sign-up/verification?${search.toString()}`);
-};
+const backFromGoogle =
+  typeof window !== "undefined" &&
+  window.location.hash.startsWith(GOOGLE_RETURN);
 
-export const finishSignIn = async (
-  navigate: Router["navigate"],
-  data: object,
-) => {
-  if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
-    await navigate(`/sign-in/2fa${window.location.search}`);
-    return;
-  }
-  window.dispatchEvent(new Event(CART_CHANGE));
-  await navigate(returnPath());
-};
+export const useBackFromGoogle = () =>
+  useSyncExternalStore(
+    noSubscription,
+    () => backFromGoogle,
+    () => false,
+  );
 
-export const signInWithGoogle = async () => {
-  const { error } = await authClient.signIn.social({
-    provider: "google",
-    callbackURL: afterSignInURL(),
-    errorCallbackURL: localURL(`/sign-in${window.location.search}`),
-  });
-  return error?.message;
-};
+export const accountError = (problem: { code?: string; detail?: string }) =>
+  messageOf(problem, getLocale(), sentences());

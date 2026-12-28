@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { ordersRouter } from "@rechop/server/modules/orders";
@@ -422,7 +421,7 @@ describe.concurrent("merchant signup", () => {
     ).toBe(1);
   });
 
-  test("opens no sales channel, even with a product, a price and a shipping rate", async () => {
+  test("a session of the dashboard buys nothing in a store, which no host serves until Rechop gives it one", async () => {
     const merchant = await openStore();
     await enableTwoFactor(testDb, merchant.userId);
     const owner = { headers: { cookie: merchant.cookie } };
@@ -465,7 +464,7 @@ describe.concurrent("merchant signup", () => {
         env.DASHBOARD_URL,
       ].map(async (origin) => {
         const { cart, checkout } = treaty(cartRouter, {
-          headers: { cookie: shopper.cookie, [PUBLIC_ORIGIN_HEADER]: origin },
+          headers: { cookie: shopper.cookie, origin },
         }).stores({ storeId });
         const added = await cart.patch(
           { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
@@ -478,10 +477,14 @@ describe.concurrent("merchant signup", () => {
         return [added.error, paid.error];
       }),
     );
-    for (const error of attempts.flat()) {
-      expect(error).toMatchObject({
-        status: 403,
-        value: { code: "SHOP_ORIGIN_REQUIRED" },
+    for (const [added, paid] of attempts) {
+      expect(added).toMatchObject({
+        status: 401,
+        value: { code: "SESSION_REQUIRED" },
+      });
+      expect(paid).toMatchObject({
+        status: 401,
+        value: { code: "BUYER_REQUIRED" },
       });
     }
     expect(

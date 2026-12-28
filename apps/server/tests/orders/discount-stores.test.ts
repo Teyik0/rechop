@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
@@ -28,10 +27,11 @@ import {
   mockStripe,
   mockUtapi,
   named,
+  newBuyer,
   ownStock,
   payOrder,
   randomLowerString,
-  shopperAt,
+  signInShopper,
   translated,
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
@@ -62,11 +62,15 @@ const open = async (sold: currency, shopper?: string) => {
   });
   const host = `${handle}.example.com`;
   await serveDomains(testDb, id, { add: [host] });
-  const headers = {
-    cookie: shopper ?? (await createSessionCookie(testDb, "customer")),
-    [PUBLIC_ORIGIN_HEADER]: originOf(host),
+  return {
+    id,
+    version,
+    ...(await signInShopper({
+      buyer: shopper,
+      origin: originOf(host),
+      storeId: id,
+    })),
   };
-  return { id, version, ...(await shopperAt(headers, id)) };
 };
 type Shop = Awaited<ReturnType<typeof open>>;
 
@@ -301,7 +305,7 @@ describe.concurrent("Discounts per store", () => {
   });
 
   test("once per customer counts the orders of every store", async () => {
-    const shopper = await createSessionCookie(testDb, "customer");
+    const shopper = newBuyer();
     const [euros, pounds, code] = await Promise.all([
       open("EUR", shopper),
       open("GBP", shopper),

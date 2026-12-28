@@ -2,6 +2,7 @@ import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { eq } from "drizzle-orm";
 
 import { storeTable } from "../../../../drizzle/schema";
+import { googleOffered } from "../../customer-accounts/helpers/google";
 import { freeShippingFrom } from "../../discounts/helpers/redeem";
 import { storePricing } from "../../price-lists/helpers/queries";
 import { StoreNotFound } from "../errors";
@@ -35,6 +36,7 @@ export const readProfile = async ({
             locales,
             shipping: ratesOf(await readRates(tx, [id]), id),
             freeShippingFrom: await freeShippingFrom(tx, pricing),
+            googleSignIn: googleOffered(),
           };
     },
     SNAPSHOT,

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
@@ -26,8 +25,8 @@ import {
   named,
   payOrder,
   randomLowerString,
-  shopOrigin,
   shopPages,
+  shopperHeaders,
   stockOf,
 } from "../utils/helper";
 
@@ -41,10 +40,7 @@ const catalog = treaty(productsRouter, {
 
 const shopper = async () =>
   treaty(cartRouter, {
-    headers: {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-    },
+    headers: await shopperHeaders(),
   });
 
 type Shop = Awaited<ReturnType<typeof shopper>>;

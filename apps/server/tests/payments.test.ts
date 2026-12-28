@@ -28,7 +28,6 @@ import {
   createShop,
   createShopper,
   createTestOrder,
-  createTestUser,
   createTestVariant,
   delivery,
   enableTwoFactor,
@@ -41,6 +40,7 @@ import {
   mockStripe,
   mockUtapi,
   named,
+  newBuyer,
   openPayments,
   ownStock,
   paidSession,
@@ -595,10 +595,10 @@ describe.concurrent("Payment account", () => {
   test("a disconnected account cancels its unpaid orders and refuses refunds", async () => {
     const { cookie, organizationId } = await merchant();
     const { variantId } = await merchantProduct(cookie);
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const pending = await createMerchantOrder(testDb, {
       organizationId,
-      userId,
+      buyer,
       variantId,
     });
     expect(await stockOf(testDb, variantId)).toBe(0);
@@ -650,7 +650,7 @@ describe.concurrent("Payment account", () => {
     });
     const late = await createMerchantOrder(testDb, {
       organizationId,
-      userId: await createTestUser(testDb),
+      buyer: newBuyer(),
       variantId,
     });
     expect(await stockOf(testDb, variantId)).toBe(0);
@@ -692,7 +692,7 @@ describe.concurrent("Payment account", () => {
     const { variantId } = await merchantProduct(ours.cookie);
     const order = await createMerchantOrder(testDb, {
       organizationId: ours.organizationId,
-      userId: await createTestUser(testDb),
+      buyer: newBuyer(),
       variantId,
     });
     const { cookie: theirCookie, organizationId: theirId } = theirs;
@@ -1230,14 +1230,9 @@ describe.concurrent("One unpaid order per customer and store", () => {
       }),
     );
     expect(await Promise.all(placed.map(statusOf))).toEqual(["PENDING"]);
-    const user = await testDb.db.query.user.findFirst({
-      columns: { email: true },
-      where: { id: shopper.userId },
-    });
-    expectDefined(user);
     const sessions = await Promise.all(
       stripe.create.mock.calls.flatMap(([params], index) =>
-        params?.customer_email === user.email
+        params?.customer_email === shopper.email
           ? [
               stripe.create.mock.results[index]?.value as Promise<{
                 id: string;
@@ -1253,7 +1248,7 @@ describe.concurrent("One unpaid order per customer and store", () => {
     expect(open).toHaveLength(1);
     const pending = await testDb.db.query.order.findMany({
       columns: { stripeSessionId: true },
-      where: { status: "PENDING", customer: { userId: shopper.userId } },
+      where: { status: "PENDING", customerId: shopper.customerId },
     });
     expect(pending.map(({ stripeSessionId }) => stripeSessionId)).toEqual(
       open.map(({ id }) => id),
@@ -1460,10 +1455,10 @@ describe.concurrent("One unpaid order per customer and store", () => {
         tx
           .select({ id: customerTable.id })
           .from(customerTable)
-          .where(eq(customerTable.userId, shopper.userId))
+          .where(eq(customerTable.id, shopper.customerId))
           .for("no key update"),
       () => shopper.checkout.post({ delivery }, query),
-      () => createTestOrder(testDb, shopper.userId, "PAID"),
+      () => createTestOrder(testDb, shopper.buyer, "PAID"),
     );
     expect(error).toMatchObject({
       status: 409,

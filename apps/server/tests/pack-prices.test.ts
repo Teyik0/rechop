@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -28,7 +27,7 @@ import {
   randomLowerString,
   runBlocked,
   sentSlots,
-  shopperAt,
+  signInShopper,
   translated,
 } from "./utils/helper";
 import { serveDomains, shopPriceListId } from "./utils/stores";
@@ -205,10 +204,6 @@ describe.concurrent("Pack prices per store", () => {
           },
         ],
       });
-      const headers = {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: originOf(shop.host),
-      };
       const items = [
         {
           variantId: pack.variant.id,
@@ -219,7 +214,10 @@ describe.concurrent("Pack prices per store", () => {
           ],
         },
       ];
-      const shopper = await shopperAt(headers, shop.id);
+      const shopper = await signInShopper({
+        origin: originOf(shop.host),
+        storeId: shop.id,
+      });
       const { data: cart, error } = await shopper.cart.patch(
         { items: { add: items } },
         query,

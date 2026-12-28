@@ -7,7 +7,6 @@
   "common_nav_cart": "Panier",
   "common_footer_tagline": "Épices d’exception, conditionnées à Paris.",
   "common_languages": "Langues",
-  "common_service_unavailable": "Service indisponible. Réessayez dans un instant.",
   "common_nav_packs": "Coffrets",
   "common_shipping": "Livraison",
   "common_shipping_from": "à partir de {amount}",
@@ -27,5 +26,6 @@
   "common_pickup_free": "Gratuit",
   "common_pickup_offered": "Retrait gratuit des commandes, prêtes sous {delay}",
   "common_vat_included": "dont TVA {rate}",
-  "common_vat_export": "Hors TVA française. Des taxes peuvent être dues à l’arrivée."
+  "common_vat_export": "Hors TVA française. Des taxes peuvent être dues à l’arrivée.",
+  "common_close": "Fermer"
 }

@@ -85,5 +85,6 @@
   "checkout_success_number": "Order no. {number}",
   "checkout_pickup_closed": "Closed for the next seven days.",
   "checkout_pickup_time": "Pickup time, {day}",
-  "checkout_collect_at": "To collect on {time}"
+  "checkout_collect_at": "To collect on {time}",
+  "checkout_success_account": "To track it online, {#signUp}create an account{/signUp} with the same email address: your order will be there."
 }

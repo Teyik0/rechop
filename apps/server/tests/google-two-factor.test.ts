@@ -9,12 +9,7 @@ import { eq } from "drizzle-orm";
 import { sessionTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { browserOn, comeBackFromGoogle } from "./utils/browser";
-import {
-  expectDefined,
-  mockStripe,
-  randomLowerString,
-  shopOrigin,
-} from "./utils/helper";
+import { expectDefined, mockStripe, randomLowerString } from "./utils/helper";
 
 const dashboard = new URL(env.BETTER_AUTH_URL).origin;
 
@@ -61,10 +56,7 @@ const protectedAccount = async (origin: string) => {
 };
 
 describe.concurrent("Google sign-in to an account with two-factor", () => {
-  test.each([
-    ["the dashboard", dashboard, false],
-    ["a shop", shopOrigin, true],
-  ])(
+  test.each([["the dashboard", dashboard, false]])(
     "asks for the code on %s, then opens the session",
     async (_, origin, viaDashboard) => {
       const { google, userId } = await protectedAccount(origin);

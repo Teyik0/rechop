@@ -1,87 +1,41 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant } from "@rechop/server/lib/db/tenant";
-import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
-import {
-  customerTable,
-  orderTable,
-  userTable,
-} from "../../../../drizzle/schema";
+import { customerTable, orderTable } from "../../../../drizzle/schema";
 
-const verifiedAccount = (tx: Pick<Tx, "select">, email: string) =>
-  tx
-    .select({ id: userTable.id })
-    .from(userTable)
-    .where(and(eq(userTable.email, email), eq(userTable.emailVerified, true)));
-
-const sheetOf = (userId: string) =>
+const sheetOfEmail = (email: string) =>
   and(
     eq(customerTable.organizationId, currentTenant),
-    eq(customerTable.userId, userId),
+    eq(customerTable.email, email),
   );
-
-export async function customerOf(tx: Pick<Tx, "select">, userId: string) {
-  const [customer] = await tx
-    .select({ id: customerTable.id })
-    .from(customerTable)
-    .where(sheetOf(userId));
-  return customer?.id;
-}
-
-export async function buyerOf(tx: Pick<Tx, "select">, userId: string) {
-  const [buyer] = await tx
-    .select({
-      customerId: customerTable.id,
-      name: userTable.name,
-      email: userTable.email,
-    })
-    .from(customerTable)
-    .innerJoin(userTable, eq(userTable.id, customerTable.userId))
-    .where(sheetOf(userId));
-  return buyer;
-}
 
 export async function hasAccount(tx: Pick<Tx, "select">, customerId: string) {
   const [sheet] = await tx
-    .select({ userId: customerTable.userId })
+    .select({ provenAt: customerTable.emailVerifiedAt })
     .from(customerTable)
     .where(eq(customerTable.id, customerId));
-  return Boolean(sheet?.userId);
+  return Boolean(sheet?.provenAt);
 }
 
 export async function isKnown(tx: Pick<Tx, "select">, customerId: string) {
   const [sheet] = await tx
-    .select({ userId: customerTable.userId, email: customerTable.email })
+    .select({ email: customerTable.email })
     .from(customerTable)
     .where(eq(customerTable.id, customerId));
-  return Boolean(sheet?.userId ?? sheet?.email);
+  return Boolean(sheet?.email);
 }
 
-export async function openCustomer(tx: Tx, userId: string) {
-  const held = await heldCustomer(tx, userId);
-  if (held) {
-    return held;
-  }
-  await tx
-    .select({ id: userTable.id })
-    .from(userTable)
-    .where(eq(userTable.id, userId))
-    .for("key share");
-  const [opened] = await tx
-    .insert(customerTable)
-    .values({ id: Bun.randomUUIDv7(), userId })
-    .onConflictDoNothing({
-      target: [customerTable.organizationId, customerTable.userId],
-    })
-    .returning({ id: customerTable.id });
-  return opened?.id ?? (await heldCustomer(tx, userId));
-}
-
-async function heldCustomer(tx: Tx, userId: string) {
+export async function heldAccount(tx: Tx, customerId: string) {
   const [held] = await tx
     .select({ id: customerTable.id })
     .from(customerTable)
-    .where(sheetOf(userId))
+    .where(
+      and(
+        eq(customerTable.id, customerId),
+        isNotNull(customerTable.emailVerifiedAt),
+      ),
+    )
     .for("key share");
   return held?.id;
 }
@@ -90,17 +44,7 @@ export async function knownBuyer(tx: Pick<Tx, "select">, email: string) {
   const [sheet] = await tx
     .select({ id: customerTable.id })
     .from(customerTable)
-    .where(
-      and(
-        eq(customerTable.organizationId, currentTenant),
-        or(
-          eq(customerTable.email, email),
-          eq(customerTable.userId, sql`(${verifiedAccount(tx, email)})`),
-        ),
-      ),
-    )
-    .orderBy(sql`${customerTable.email} is null`)
-    .limit(1);
+    .where(sheetOfEmail(email));
   return sheet?.id;
 }
 
@@ -115,12 +59,6 @@ export async function openGuest(tx: Tx, email: string) {
     .returning({ id: customerTable.id });
   return sheet?.id;
 }
-
-const sheetOfEmail = (email: string) =>
-  and(
-    eq(customerTable.organizationId, currentTenant),
-    eq(customerTable.email, email),
-  );
 
 export async function holdSheet(tx: Tx, email: string) {
   await tx
@@ -199,17 +137,6 @@ export async function forgetCustomer(tx: Tx, customerId: string) {
     .update(customerTable)
     .set({ email: null, name: null, emailVerifiedAt: null })
     .where(eq(customerTable.id, customerId));
-}
-
-export async function sheetFor(
-  tx: Tx,
-  userId: string,
-  { opens, holds }: { opens: boolean; holds: boolean },
-) {
-  if (opens) {
-    return await openCustomer(tx, userId);
-  }
-  return holds ? await heldCustomer(tx, userId) : await customerOf(tx, userId);
 }
 
 export interface CustomerAt {

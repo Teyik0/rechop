@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
 import type * as ProductModel from "@rechop/server/modules/products/model";
@@ -28,8 +27,8 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shopOrigin,
-  shopperAt,
+  shopperHeaders,
+  signInShopper,
   translated,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
@@ -823,12 +822,11 @@ describe.concurrent("Store prices", () => {
     const { data: hosted } = await anyone.stores.host({ host }).get();
     expect(hosted).toMatchObject({ id: store.id, currency: "USD" });
 
-    const headers = {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: originOf(host),
-    };
     const items = [{ variantId: variant.id, quantity: 1 }];
-    const shopper = await shopperAt(headers, store.id);
+    const shopper = await signInShopper({
+      origin: originOf(host),
+      storeId: store.id,
+    });
     const { data: cart, error } = await shopper.cart.patch(
       { items: { add: items } },
       query,
@@ -884,10 +882,7 @@ describe.concurrent("Store prices", () => {
     expect(hidden?.status).toBe(404);
 
     const { cart } = treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     }).stores({ storeId: spiceWorldStoreId });
     const refused = await cart.patch(
       { items: { add: [{ variantId: unpriced.variant.id, quantity: 1 }] } },

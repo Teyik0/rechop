@@ -17,6 +17,7 @@ import {
   named,
   shopOrigin,
   shopPages,
+  shopperHeaders,
 } from "../utils/helper";
 
 const BOTH_PROMOTIONS =
@@ -90,10 +91,7 @@ describe.concurrent("Cart-wide promotions", () => {
       ]),
     );
     const shopper = treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     });
     const { data: cart } = await shopper
       .stores({ storeId: spiceWorldStoreId })

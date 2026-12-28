@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { localeRouter } from "@rechop/server/modules/locales";
 import type { languageCode } from "@rechop/server/modules/locales/model";
@@ -28,8 +27,8 @@ import {
   LOCALE,
   mockStripe,
   randomLowerString,
-  shopOrigin,
   shopPages,
+  shopperHeaders,
   termsIdOf,
 } from "../utils/helper";
 import { serveLocales } from "../utils/stores";
@@ -44,10 +43,7 @@ const admin = treaty(localeRouter, {
 
 const user = await createShopper(testDb);
 const shopper = treaty(cartRouter, {
-  headers: {
-    cookie: await createSessionCookie(testDb, "customer"),
-    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-  },
+  headers: await shopperHeaders(),
 });
 
 const translatedVariant = async (locale: languageCode = ENABLED) => {
@@ -165,7 +161,7 @@ describe.concurrent("checkout locale", () => {
 
   test("keeps a language orders were placed in", async () => {
     const { variant } = await translatedVariant(RETIRED);
-    await createTestOrder(testDb, user.userId, "PAID", { locale: RETIRED });
+    await createTestOrder(testDb, user.buyer, "PAID", { locale: RETIRED });
     const offline = await admin.locales({ code: RETIRED }).patch({
       enabled: false,
     });

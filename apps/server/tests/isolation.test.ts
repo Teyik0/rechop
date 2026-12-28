@@ -11,8 +11,8 @@ import { APP_ROLE } from "./utils/db-manager";
 import {
   createMember,
   createTestOrder,
-  createTestUser,
   named,
+  newBuyer,
   randomLowerString,
 } from "./utils/helper";
 
@@ -92,11 +92,8 @@ describe.concurrent("Merchant isolation", () => {
   });
 
   it("refuses a sale written for another merchant and hides the merchant's orders", async () => {
-    const [{ organizationId }, userId] = await Promise.all([
-      createMember(testDb),
-      createTestUser(testDb),
-    ]);
-    const order = await createTestOrder(testDb, userId, "PAID");
+    const { organizationId } = await createMember(testDb);
+    const order = await createTestOrder(testDb, newBuyer(), "PAID");
     const { withTenant } = await import("@rechop/server/lib/db");
     const write = withTenant(organizationId, (tx) =>
       tx.insert(cartTable).values({

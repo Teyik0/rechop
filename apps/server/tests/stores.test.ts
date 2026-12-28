@@ -104,6 +104,7 @@ describe.concurrent("Stores", () => {
       locales: [{ code: LOCALE, isDefault: true }],
       shipping: [],
       freeShippingFrom: 5000,
+      googleSignIn: true,
     });
     expect(second.data).toEqual({
       id: bilingual.id,
@@ -116,6 +117,7 @@ describe.concurrent("Stores", () => {
       ],
       shipping: [],
       freeShippingFrom: 5000,
+      googleSignIn: true,
     });
 
     const { data: profile } = await anyone

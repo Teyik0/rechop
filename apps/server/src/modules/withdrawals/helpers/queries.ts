@@ -16,7 +16,6 @@ import {
   customerTable,
   orderItemTable,
   orderTable,
-  userTable,
   withdrawalItemTable,
   withdrawalTable,
 } from "../../../../drizzle/schema";
@@ -94,14 +93,7 @@ const paidOrderOf = (
             tx
               .select({ id: customerTable.id })
               .from(customerTable)
-              .innerJoin(userTable, eq(userTable.id, customerTable.userId))
-              .where(eq(userTable.email, email))
-              .unionAll(
-                tx
-                  .select({ id: customerTable.id })
-                  .from(customerTable)
-                  .where(eq(customerTable.email, email)),
-              ),
+              .where(eq(customerTable.email, email)),
           ),
         ),
       ),

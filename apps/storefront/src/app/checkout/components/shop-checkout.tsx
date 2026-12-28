@@ -5,29 +5,31 @@ import type { country } from "@rechop/server/modules/stores/model";
 import { useNavigate } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
-import { rechopOf } from "../../../lib/api";
+import { useOrders, useShopper } from "../../../components/shopper";
 import { sentences } from "../../../lib/refusals";
 import { rememberCountry } from "../../../lib/shipping";
 import { m } from "../../../paraglide/messages";
 import { Checkout, failureOf } from "./checkout";
 
+const LAST_SHIPPED = { delivery: "HOME", guest: false, take: 1 } as const;
 const INLINE = new Set(["ADDRESS_UNCONFIRMED", "PICKUP_TIME_GONE"]);
 
-export function GuestCheckout({
+export function ShopCheckout({
   locale,
   rates,
   remembered,
-  storeId,
   termsId,
 }: {
   locale: languageCode;
   rates: Data<"profile">["shipping"];
   remembered: country | undefined;
-  storeId: string;
   termsId: string;
 }) {
   const navigate = useNavigate();
-  const checkout = useCheckout(rechopOf(storeId), {
+  const { customer, rechop } = useShopper();
+  const shipped = useOrders(LAST_SHIPPED);
+  const last = shipped?.[0]?.delivery;
+  const checkout = useCheckout(rechop, {
     country: remembered,
     locale,
     store: { shipping: rates },
@@ -55,7 +57,7 @@ export function GuestCheckout({
     }
   }, [gone, navigate]);
 
-  if (!shown) {
+  if (!shown || shipped === undefined) {
     return (
       <section
         aria-busy
@@ -76,7 +78,7 @@ export function GuestCheckout({
     <Checkout
       cart={shown}
       collecting={checkout.method === "PICKUP"}
-      contact={contact}
+      contact={customer ? undefined : contact}
       countries={checkout.countries}
       error={
         failed && failed.message !== refusal?.message
@@ -89,9 +91,11 @@ export function GuestCheckout({
           : undefined
       }
       leaving={checkout.leaving}
+      name={customer?.name ?? undefined}
       onCollect={checkout.collect}
       onContact={setContact}
-      onOrder={async ({ delivery }, buyer) => {
+      onOrder={async ({ delivery }, typed) => {
+        const buyer = customer ? { name: typed.name || undefined } : typed;
         checkout.accept(true);
         if (delivery?.method === "PICKUP") {
           checkout.pickTime(delivery.at);
@@ -109,7 +113,7 @@ export function GuestCheckout({
       }}
       pending={pending}
       place={checkout.locationId ?? shown.pickup?.id}
-      saved={null}
+      saved={last?.method === "HOME" ? last.address : null}
       shipped={checkout.country}
       termsId={checkout.termsId ?? termsId}
       unconfirmed={checkout.confirming}

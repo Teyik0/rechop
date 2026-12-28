@@ -226,8 +226,11 @@ describe("A location told of its orders", () => {
       await sweepOrders();
       expect(sentTo(email)).toHaveLength(2);
       const confirmed = [first, second].map(
-        ({ customer }) =>
-          sentEmails.filter(({ to }) => to === customer.email).length,
+        ({ customer, id }) =>
+          sentEmails.filter(
+            ({ key, to }) =>
+              to === customer.email && key?.endsWith(`order-confirmed/${id}`),
+          ).length,
       );
       expect(confirmed).toEqual([1, 1]);
     },

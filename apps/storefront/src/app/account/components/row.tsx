@@ -1,7 +1,6 @@
-import { Await } from "@teyik0/furin/client";
-import { useRouter } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
-import { useActionState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 
 import { m } from "../../../paraglide/messages";
 
@@ -22,32 +21,49 @@ export function Section({
   );
 }
 
-export function Deferred<T>({
+export function useAnswer<T>(
+  ask: () => Promise<{ data: T | null; error: object | null }>,
+) {
+  const [read, setRead] = useState<{ data?: T; failed?: boolean }>({});
+  const latest = useRef(0);
+  const load = async () => {
+    latest.current += 1;
+    const mine = latest.current;
+    const { data } = await ask();
+    if (mine === latest.current) {
+      setRead(data === null ? { failed: true } : { data });
+    }
+  };
+  const first = useEffectEvent(load);
+  useEffect(() => {
+    first();
+  }, []);
+  return { ...read, reload: load };
+}
+
+export function Loaded<T>({
   children,
-  fallback = (
+  data,
+  failed,
+}: {
+  children: (value: T) => ReactNode;
+  data: T | undefined;
+  failed: boolean | undefined;
+}) {
+  if (failed) {
+    return (
+      <div className="border-ink border-t pt-6">
+        <Failure>{m.account_load_failed()}</Failure>
+      </div>
+    );
+  }
+  return data === undefined ? (
     <div
       aria-busy="true"
       className="border-ink bg-line/40 h-32 animate-pulse border-t"
     />
-  ),
-  resolve,
-}: {
-  children: (value: T) => ReactNode;
-  fallback?: ReactNode;
-  resolve: Promise<T>;
-}) {
-  return (
-    <Await
-      errorElement={
-        <div className="border-ink border-t pt-6">
-          <Failure>{m.account_load_failed()}</Failure>
-        </div>
-      }
-      fallback={fallback}
-      resolve={resolve}
-    >
-      {children}
-    </Await>
+  ) : (
+    children(data)
   );
 }
 
@@ -122,26 +138,31 @@ export function Action({
 }: {
   children: ReactNode;
   className: string;
-  run: () => Promise<{ message?: string } | null | undefined>;
+  run: () => Promise<string | undefined>;
 }) {
-  const { refresh } = useRouter();
-  const [error, action, pending] = useActionState<string | undefined>(
-    async () => {
-      const failure = await run();
-      if (!failure) {
-        await refresh();
-        return;
-      }
-      return failure.message || m.account_action_failed();
-    },
-    undefined,
-  );
+  const [error, setError] = useState<string>();
   return (
-    <form action={action} className="grid justify-items-start gap-1.5">
-      <button className={className} disabled={pending} type="submit">
-        {children}
-      </button>
-      {error && !pending ? <Failure>{error}</Failure> : null}
+    <form
+      action={async () => setError(await run())}
+      className="grid justify-items-start gap-1.5"
+    >
+      <Submit className={className}>{children}</Submit>
+      {error ? <Failure>{error}</Failure> : null}
     </form>
+  );
+}
+
+function Submit({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className: string;
+}) {
+  const { pending } = useFormStatus();
+  return (
+    <button className={className} disabled={pending} type="submit">
+      {children}
+    </button>
   );
 }

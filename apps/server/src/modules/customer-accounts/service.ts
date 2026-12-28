@@ -13,7 +13,6 @@ import {
   organizationTable,
 } from "../../../drizzle/schema";
 import { SessionNotFound } from "../account/errors";
-import { ordersOf } from "../account/helpers/export";
 import {
   forgetCustomer,
   holdSheet,
@@ -42,6 +41,7 @@ import {
 import type { Typed } from "./helpers/codes";
 import { isRight, issueCode, takeCode, tried } from "./helpers/codes";
 import { sendCode, servedIn, tell } from "./helpers/emails";
+import { cartsOf, ordersOf } from "./helpers/export";
 import {
   askedBy,
   attemptOf,
@@ -518,6 +518,7 @@ export const customerAccountService = {
           },
           identities: await identitiesOf(tx, customer.id),
           sessions: await sessionsOf(tx, customer),
+          carts: await cartsOf(tx, customer.id),
           orders: await ordersOf(tx, customer.id),
         };
       },

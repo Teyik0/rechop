@@ -14,30 +14,46 @@ const { SHOP_HOSTS } = await import("./utils/stores");
 
 const shopOrigin = `http://${SHOP_HOSTS[0]}`;
 
-const issuerSeenBy = async (headers: Record<string, string>) => {
-  const response = await authHandler(
+const dashboard = new URL(env.DASHBOARD_URL).origin;
+
+const discovered = (headers: Record<string, string>) =>
+  authHandler(
     new Request(
       "http://api.internal/api/auth/.well-known/openid-configuration",
-      {
-        headers: { [PUBLIC_ORIGIN_HEADER]: shopOrigin, ...headers },
-      },
+      { headers },
     ),
   );
-  return ((await response.json()) as { issuer: string }).issuer;
+
+const issuerSeenBy = async (headers: Record<string, string>) =>
+  ((await (await discovered(headers)).json()) as { issuer: string }).issuer;
+
+const notServed = async (headers: Record<string, string>) => {
+  const response = await discovered(headers);
+  expect(response.status).toBe(404);
+  expect(await response.json()).toMatchObject({ code: "ACCOUNTS_NOT_SERVED" });
 };
 
 describe.concurrent("public origin", () => {
-  test("makes the shop the issuer when its proxy sends the secret", async () => {
-    expect(await issuerSeenBy({ [PROXY_SECRET_HEADER]: PROXY_SECRET })).toBe(
-      authIssuer(shopOrigin),
-    );
+  test("makes the dashboard the issuer when its proxy sends the secret", async () => {
+    expect(
+      await issuerSeenBy({
+        [PROXY_SECRET_HEADER]: PROXY_SECRET,
+        [PUBLIC_ORIGIN_HEADER]: dashboard,
+      }),
+    ).toBe(authIssuer(dashboard));
+    expect(await issuerSeenBy({})).toBe(authIssuer(env.BETTER_AUTH_URL));
   });
 
-  test("ignores a public origin sent without the proxy secret", async () => {
-    expect(await issuerSeenBy({})).toBe(authIssuer(env.BETTER_AUTH_URL));
-    expect(await issuerSeenBy({ [PROXY_SECRET_HEADER]: "forged" })).toBe(
-      authIssuer(env.BETTER_AUTH_URL),
-    );
+  test("answers nothing on a store, nor to a public origin sent without the proxy secret", async () => {
+    await notServed({
+      [PROXY_SECRET_HEADER]: PROXY_SECRET,
+      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+    });
+    await notServed({ [PUBLIC_ORIGIN_HEADER]: dashboard });
+    await notServed({
+      [PROXY_SECRET_HEADER]: "forged",
+      [PUBLIC_ORIGIN_HEADER]: dashboard,
+    });
   });
 
   test("limits visitors by address, never the fronts rendering for all of them", async () => {
@@ -59,7 +75,7 @@ describe.concurrent("public origin", () => {
       await statuses({
         ...secret,
         [EDGE_IP_HEADER]: "203.0.113.60",
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+        [PUBLIC_ORIGIN_HEADER]: dashboard,
       }),
     ).toEqual([401, 429]);
     expect(await statuses({ [PROXY_SECRET_HEADER]: "forged" })).toEqual([

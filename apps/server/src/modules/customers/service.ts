@@ -4,13 +4,12 @@ import type { SQLWrapper } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { log } from "evlog";
 
-import { customerTable, userTable } from "../../../drizzle/schema";
+import { customerTable } from "../../../drizzle/schema";
 import { tell } from "../customer-accounts/helpers/emails";
 import type { Owner } from "../payments/helpers/account";
 import {
   CustomerAlreadyForgotten,
   CustomerEmailMismatch,
-  CustomerHasOwnAccount,
   CustomerNotFound,
   CustomerOrderAwaitingPayment,
   CustomerOwnerRequired,
@@ -55,8 +54,7 @@ export const customerService = {
     const spent = currency && spentIn(currency);
     const page = new QueryBuilder()
       .select({ id: customerTable.id })
-      .from(customerTable)
-      .leftJoin(userTable, eq(userTable.id, customerTable.userId));
+      .from(customerTable);
     const ranked =
       sortBy === "totalSpent" && spent
         ? page
@@ -73,7 +71,6 @@ export const customerService = {
         await tx
           .select(listColumns)
           .from(customerTable)
-          .leftJoin(userTable, eq(userTable.id, customerTable.userId))
           .where(inArray(customerTable.id, ranked.offset(skip).limit(take)))
           .orderBy(
             ...order(
@@ -106,7 +103,6 @@ export const customerService = {
             joined: counted(joinedRecently, orders),
           })
           .from(customerTable)
-          .leftJoin(userTable, eq(userTable.id, customerTable.userId))
           .where(listConditions({ search }).search),
       SNAPSHOT,
     );
@@ -126,7 +122,6 @@ export const customerService = {
         await tx
           .select(listColumns)
           .from(customerTable)
-          .leftJoin(userTable, eq(userTable.id, customerTable.userId))
           .where(eq(customerTable.id, id)),
       SNAPSHOT,
     );
@@ -147,9 +142,6 @@ export const customerService = {
       const sheet = await heldForForget(tx, id);
       if (!sheet) {
         return new CustomerNotFound();
-      }
-      if (sheet.ownAccount) {
-        return new CustomerHasOwnAccount();
       }
       const { email } = sheet;
       if (email === null) {

@@ -20,9 +20,8 @@ const proxy = apiProxy(
 );
 
 const app = new Elysia()
-  .all("/api/*", proxy)
+  .all("/api/stores/*", proxy)
   .all("/shop/mcp", proxy)
-  .all("/.well-known/*", proxy)
   .use(revalidateRoute(env.PROXY_SECRET, revalidateTag))
   .use(
     await furin({

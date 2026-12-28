@@ -5,8 +5,10 @@ import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
+import { GoogleReturn } from "../components/google-return";
 import { languageOf, Languages } from "../components/languages";
 import { OpeningHours } from "../components/opening-hours";
+import { ShopperProvider } from "../components/shopper";
 import { api, pageError, rechopOf } from "../lib/api";
 import { shopLocales } from "../lib/locales";
 import { localBusiness } from "../lib/opening-hours";
@@ -29,6 +31,7 @@ export const route = defineRootRoute()
       throw pageError(places.error);
     }
     return {
+      googleSignIn: store.googleSignIn,
       languages: shopLocales(store.locales).locales.map(languageOf),
       locations: places.data,
       shipping: shippingOf(store),
@@ -48,6 +51,7 @@ export const route = defineRootRoute()
   .layout(
     ({
       children,
+      googleSignIn,
       languages,
       locale,
       locations,
@@ -85,74 +89,77 @@ export const route = defineRootRoute()
           <HeadContent />
         </head>
         <body className="group/body bg-fog text-ink text-[15px]/[1.6] antialiased">
-          <a
-            className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
-            href="#contenu"
-          >
-            {m.common_skip_to_content()}
-          </a>
-          <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
-            <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
-              <Banner shipping={shipping} />
-            </p>
-            <nav
-              aria-label={m.common_main_nav()}
-              className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
+          <ShopperProvider googleOffered={googleSignIn} storeId={storeId}>
+            <a
+              className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
+              href="#contenu"
             >
-              <Link
-                className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
-                to="/"
-                translate="no"
+              {m.common_skip_to_content()}
+            </a>
+            <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
+              <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
+                <Banner shipping={shipping} />
+              </p>
+              <nav
+                aria-label={m.common_main_nav()}
+                className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
               >
-                {storeName}
-              </Link>
-              <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
-                <Link className={navLink} to="/collection">
-                  {m.common_nav_catalog()}
-                </Link>
                 <Link
-                  className={`${navLink} max-sm:hidden`}
-                  search={{ kind: "BUNDLE" }}
-                  to="/collection"
+                  className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
+                  to="/"
+                  translate="no"
                 >
-                  {m.common_nav_packs()}
+                  {storeName}
                 </Link>
-                <Link className={navLink} to="/account">
-                  {m.common_nav_account()}
+                <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
+                  <Link className={navLink} to="/collection">
+                    {m.common_nav_catalog()}
+                  </Link>
+                  <Link
+                    className={`${navLink} max-sm:hidden`}
+                    search={{ kind: "BUNDLE" }}
+                    to="/collection"
+                  >
+                    {m.common_nav_packs()}
+                  </Link>
+                  <Link className={navLink} to="/account">
+                    {m.common_nav_account()}
+                  </Link>
+                  <CartLink className={navLink} storeId={storeId} />
+                  <Languages languages={languages} />
+                </span>
+              </nav>
+            </header>
+            <main id="contenu">{children}</main>
+            <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
+              <OpeningHours locations={locations} />
+              <p className={`${logo} text-bone`} translate="no">
+                {storeName}
+              </p>
+              <p>{m.common_footer_tagline()}</p>
+              <p className="flex flex-wrap gap-x-6">
+                <Link className={navLink} to="/legal">
+                  {m.legal_title()}
                 </Link>
-                <CartLink className={navLink} storeId={storeId} />
-                <Languages languages={languages} />
-              </span>
-            </nav>
-          </header>
-          <main id="contenu">{children}</main>
-          <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
-            <OpeningHours locations={locations} />
-            <p className={`${logo} text-bone`} translate="no">
-              {storeName}
-            </p>
-            <p>{m.common_footer_tagline()}</p>
-            <p className="flex flex-wrap gap-x-6">
-              <Link className={navLink} to="/legal">
-                {m.legal_title()}
-              </Link>
-              <Link className={navLink} to="/terms">
-                {m.legal_terms_title()}
-              </Link>
-              <Link className={navLink} to="/privacy">
-                {m.legal_privacy_title()}
-              </Link>
-            </p>
-            <p>
-              <Link
-                className={`${navLink} text-bone underline`}
-                to="/withdrawal"
-              >
-                {m.withdrawal_open()}
-              </Link>
-            </p>
-            <p className="text-label uppercase">© 2026 {storeName}</p>
-          </footer>
+                <Link className={navLink} to="/terms">
+                  {m.legal_terms_title()}
+                </Link>
+                <Link className={navLink} to="/privacy">
+                  {m.legal_privacy_title()}
+                </Link>
+              </p>
+              <p>
+                <Link
+                  className={`${navLink} text-bone underline`}
+                  to="/withdrawal"
+                >
+                  {m.withdrawal_open()}
+                </Link>
+              </p>
+              <p className="text-label uppercase">© 2026 {storeName}</p>
+            </footer>
+            <GoogleReturn />
+          </ShopperProvider>
           <Scripts />
         </body>
       </html>

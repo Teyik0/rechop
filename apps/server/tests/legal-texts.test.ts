@@ -376,7 +376,9 @@ describe("Terms accepted at checkout", () => {
           .delete(sellerTable)
           .where(eq(sellerTable.id, renamed.data.id));
       }
-      const [sent, ...more] = sentEmails.filter(({ to }) => to.includes(email));
+      const [sent, ...more] = sentEmails.filter(
+        ({ key, to }) => to.includes(email) && key?.includes(order.id),
+      );
       expect(more).toEqual([]);
       expectDefined(sent);
       expect(sent.attachments?.map(({ filename }) => filename)).toEqual([

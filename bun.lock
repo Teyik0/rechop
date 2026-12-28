@@ -123,13 +123,11 @@
       "name": "@rechop/storefront",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
-        "@better-auth/passkey": "catalog:",
         "@inlang/paraglide-js-react": "1.0.5",
         "@rechop/sdk": "workspace:*",
         "@rechop/ui": "workspace:*",
         "@tanstack/react-form": "^1.33.6",
         "@teyik0/furin": "catalog:",
-        "better-auth": "catalog:",
         "elysia": "catalog:",
         "evlog": "catalog:",
         "exact-mirror": "1.2.8",

@@ -16,7 +16,7 @@ import {
   storeTable,
 } from "../../../drizzle/schema";
 import { removeOrdered } from "../carts/helpers/ordered";
-import { customerOf, knownBuyer, openGuest } from "../customers/helpers/sheet";
+import { knownBuyer, openGuest } from "../customers/helpers/sheet";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
@@ -178,7 +178,6 @@ export const orderService = {
     storeId,
     buyer: { customerId, name: buyerName, email: buyerEmail },
     guestId,
-    userId,
     ip,
     locale,
     items,
@@ -203,7 +202,6 @@ export const orderService = {
     origin: string | null;
     placedBy: string | null;
     storeId: string;
-    userId: string | null;
     start: CheckoutStart;
   }) {
     const pages = await admit({ id: storeId, organizationId }, sentPages, {
@@ -334,7 +332,7 @@ export const orderService = {
       }
       return quoted;
     };
-    const limited = discountCode && (await limitAttempts({ ip, userId }));
+    const limited = discountCode && (await limitAttempts({ customerId, ip }));
     if (limited) {
       return await refuse(limited);
     }
@@ -1135,21 +1133,15 @@ export const orderService = {
     guest,
     skip = 0,
     take = 25,
-    ...buyer
+    customerId,
   }: OrderModel.shopperQuery & {
+    customerId: string;
     organizationId: string;
     storeId: string;
-  } & ({ customerId: string } | { userId: string })) {
+  }) {
     return await withTenant(
       organizationId,
       async (tx) => {
-        const customerId =
-          "customerId" in buyer
-            ? buyer.customerId
-            : await customerOf(tx, buyer.userId);
-        if (!customerId) {
-          return [];
-        }
         const ids = await tx
           .select({ id: orderTable.id })
           .from(orderTable)
