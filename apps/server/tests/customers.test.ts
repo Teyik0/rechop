@@ -12,6 +12,7 @@ import { eq, sql } from "drizzle-orm";
 
 import {
   cartTable,
+  customerCodeTable,
   customerTable,
   productVariantTable,
 } from "../drizzle/schema";
@@ -31,6 +32,7 @@ import {
   expectDefined,
   expectSingle,
   file,
+  inTurn,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -357,6 +359,42 @@ describe.concurrent("customer sheets", () => {
     expect(patched.error).toBeNull();
     expect(await cartsOf(shopper.customerId)).toEqual([]);
   });
+
+  test.serial(
+    "a cart written while its account is deleted is refused, and leaves no cart",
+    async () => {
+      const [shopper, merging, cumin] = await Promise.all([
+        createShopper(testDb),
+        createShopper(testDb),
+        createTestVariant(testDb),
+      ]);
+      const item = { variantId: cumin.id, quantity: 1 };
+      const [patchCode, mergeCode] = await Promise.all([
+        shopper.askCode(shopper.email, "deletion"),
+        merging.askCode(merging.email, "deletion"),
+      ]);
+      const [deleted, patched] = await inTurn(
+        testDb,
+        customerCodeTable,
+        patchCode.id,
+        () => shopper.account.deletion.post({ code: patchCode }),
+        () => shopper.cart.patch({ items: { add: [item] } }, query),
+      );
+      const [gone, merged] = await inTurn(
+        testDb,
+        customerCodeTable,
+        mergeCode.id,
+        () => merging.account.deletion.post({ code: mergeCode }),
+        () => merging.cart.merge.post({ items: [item] }, query),
+      );
+      expect([deleted.error, gone.error]).toEqual([null, null]);
+      expect([patched.status, merged.status]).toEqual([401, 401]);
+      expect(patched.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
+      expect(merged.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
+      expect(await cartsOf(shopper.customerId)).toEqual([]);
+      expect(await cartsOf(merging.customerId)).toEqual([]);
+    },
+  );
 
   test("an order keeps the name of its checkout once the account changes it, the next one takes the new one", async () => {
     const shopper = await createShopper(testDb);

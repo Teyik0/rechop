@@ -14,7 +14,7 @@ BEGIN
   -- 1. The sheet of a verified account takes its name and its email, proven. When the merchant
   -- already holds a sheet of that email, the orders join it and the cart of the old sheet goes.
   FOR old IN
-    SELECT c."id", c."organizationId", lower(u."email") AS "email", nullif(btrim(u."name"), '') AS "name"
+    SELECT c."id", c."organizationId", c."createdAt", lower(u."email") AS "email", nullif(btrim(u."name"), '') AS "name"
     FROM "Customer" c JOIN "user" u ON u."id" = c."userId"
     WHERE u."emailVerified"
     ORDER BY c."organizationId", c."createdAt", c."id"
@@ -40,7 +40,8 @@ BEGIN
         WHERE "customerId" = old."id" AND "organizationId" = old."organizationId";
       DELETE FROM "Customer" WHERE "id" = old."id";
       UPDATE "Customer"
-        SET "name" = coalesce("name", old."name"), "emailVerifiedAt" = coalesce("emailVerifiedAt", CURRENT_TIMESTAMP)
+        SET "name" = coalesce("name", old."name"), "emailVerifiedAt" = coalesce("emailVerifiedAt", CURRENT_TIMESTAMP),
+          "createdAt" = least("createdAt", old."createdAt")
         WHERE "id" = kept;
       joined := joined + 1;
     END IF;

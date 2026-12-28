@@ -26,7 +26,7 @@ export function ShopCheckout({
   termsId: string;
 }) {
   const navigate = useNavigate();
-  const { customer, rechop } = useShopper();
+  const { customer, rechop, unread } = useShopper();
   const shipped = useOrders(LAST_SHIPPED);
   const last = shipped?.[0]?.delivery;
   const checkout = useCheckout(rechop, {
@@ -58,21 +58,7 @@ export function ShopCheckout({
   }, [gone, navigate]);
 
   if (!shown || shipped === undefined) {
-    return (
-      <section
-        aria-busy
-        aria-labelledby="titre"
-        className="px-gutter grid min-h-svh content-start gap-6 pt-30 md:pt-36"
-        data-header="ink"
-      >
-        <h1
-          className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em]"
-          id="titre"
-        >
-          {m.checkout_title()}
-        </h1>
-      </section>
-    );
+    return <Waiting unread={unread} />;
   }
   return (
     <Checkout
@@ -118,5 +104,28 @@ export function ShopCheckout({
       termsId={checkout.termsId ?? termsId}
       unconfirmed={checkout.confirming}
     />
+  );
+}
+
+function Waiting({ unread }: { unread: boolean }) {
+  return (
+    <section
+      aria-busy
+      aria-labelledby="titre"
+      className="px-gutter grid min-h-svh content-start gap-6 pt-30 md:pt-36"
+      data-header="ink"
+    >
+      <h1
+        className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em]"
+        id="titre"
+      >
+        {m.checkout_title()}
+      </h1>
+      {unread ? (
+        <p className="text-mute text-sm" role="status">
+          {m.account_unread()}
+        </p>
+      ) : null}
+    </section>
   );
 }

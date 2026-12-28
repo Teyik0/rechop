@@ -34,6 +34,9 @@ export const route = defineRoute("/(auth)/sign-up/")
   }))
   .page(() => <SignUp />);
 
+const WEAK = "PASSWORD_COMPROMISED";
+const EMPTY = { name: "", email: "", password: "" };
+
 interface Typed {
   email: string;
   name: string;
@@ -45,6 +48,8 @@ function SignUp() {
   const linking = useGoogleLink();
   const [skipped, setSkipped] = useState<unknown>();
   const [typed, setTyped] = useState<Typed>();
+  const [refused, setRefused] = useState<string>();
+  const [asked, setAsked] = useState(false);
   useEntered();
   const send = async (email: string) => {
     const { error } = await rechop.account.sendCode(
@@ -61,7 +66,7 @@ function SignUp() {
       </AuthPanel>
     );
   }
-  if (typed) {
+  if (typed && asked) {
     return (
       <AuthPanel>
         <header>
@@ -70,11 +75,17 @@ function SignUp() {
         </header>
         <CodeForm
           email={typed.email}
-          onBack={() => setTyped(undefined)}
+          onBack={() => setAsked(false)}
           resend={() => send(typed.email)}
           submit={m.auth_sign_up_submit()}
           verify={async ({ code }) => {
             const { error } = await rechop.account.signUp({ ...typed, code });
+            if (error && "code" in error && error.code === WEAK) {
+              setTyped({ ...typed, password: "" });
+              setRefused(accountError(error));
+              setAsked(false);
+              return;
+            }
             return error ? accountError(error) : undefined;
           }}
         />
@@ -85,22 +96,30 @@ function SignUp() {
     <AuthPanel tab="/sign-up">
       <GoogleEntry />
       <DetailsForm
+        refused={refused}
         send={async (details) => {
-          const refused = await send(details.email);
-          if (!refused) {
+          const failure = await send(details.email);
+          if (!failure) {
             setTyped(details);
+            setRefused(undefined);
+            setAsked(true);
           }
-          return refused;
+          return failure;
         }}
+        typed={typed}
       />
     </AuthPanel>
   );
 }
 
 function DetailsForm({
+  refused,
   send,
+  typed = EMPTY,
 }: {
+  refused: string | undefined;
   send: (typed: Typed) => Promise<string | undefined>;
+  typed: Typed | undefined;
 }) {
   const locale = getLocale();
   const schema = useMemo(
@@ -114,9 +133,9 @@ function DetailsForm({
       ),
     [locale],
   );
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState(refused);
   const form = useAppForm({
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: typed,
     validators: { onSubmit: schema },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) =>

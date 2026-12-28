@@ -85,7 +85,7 @@ export const customerResult = t.ObjectClosed({
   }),
   email: t.Nullable(t.String(), BUYER_DATA),
   createdAt: t.Date({
-    description: "When they first filled a cart or ordered from this merchant.",
+    description: "When they first signed in or ordered from this merchant.",
   }),
   ordersCount: t.Integer({ description: "Their paid orders." }),
   totalSpent: sales,

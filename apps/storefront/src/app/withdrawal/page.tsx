@@ -3,6 +3,7 @@ import { TAKE_MAX } from "@rechop/server/modules/shared";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
+import { useState } from "react";
 
 import { useOrders, useShopper } from "../../components/shopper";
 import { api } from "../../lib/api";
@@ -56,15 +57,21 @@ export const route = defineRoute("/withdrawal/")
 const WITHDRAWABLE = { take: TAKE_MAX };
 
 function Prefilled({ order, storeId }: { order?: string; storeId: string }) {
-  const { customer } = useShopper();
-  const orders = useOrders(WITHDRAWABLE);
-  if (orders === undefined) {
+  const { customer, unread } = useShopper();
+  const read = useOrders(WITHDRAWABLE);
+  const [alone, setAlone] = useState(false);
+  if (unread && !alone) {
+    setAlone(true);
+  }
+  if (read === undefined && !alone) {
     return <div aria-busy="true" className="min-h-[60svh]" />;
   }
+  const known = alone ? null : customer;
+  const orders = alone ? null : read;
   return (
     <Withdrawal
-      customer={{ email: customer?.email ?? "", name: customer?.name ?? "" }}
-      key={`${order}:${customer?.id}`}
+      customer={{ email: known?.email ?? "", name: known?.name ?? "" }}
+      key={`${order}:${known?.id}`}
       order={order}
       orders={(orders ?? [])
         .filter(({ withdrawable }) => withdrawable)

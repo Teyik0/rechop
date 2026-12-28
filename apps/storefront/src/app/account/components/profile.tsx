@@ -10,7 +10,13 @@ import { m } from "../../../paraglide/messages";
 import { getLocale } from "../../../paraglide/runtime";
 import { Action, Failure, Row, Value } from "./row";
 
-export function Profile({ customer }: { customer: Customer }) {
+export function Profile({
+  customer,
+  onSecured,
+}: {
+  customer: Customer;
+  onSecured: () => void;
+}) {
   return (
     <div className="border-ink border-t">
       <NameRow name={customer.name} />
@@ -21,8 +27,8 @@ export function Profile({ customer }: { customer: Customer }) {
           <span translate="no">{customer.email}</span>
         </Value>
       </Row>
-      <PasswordRow customer={customer} />
-      {customer.google ? <GoogleRow /> : null}
+      <PasswordRow customer={customer} onSecured={onSecured} />
+      {customer.google ? <GoogleRow onSecured={onSecured} /> : null}
     </div>
   );
 }
@@ -116,8 +122,10 @@ function EditForm({
 
 function PasswordRow({
   customer: { email, hasPassword },
+  onSecured,
 }: {
   customer: Customer;
+  onSecured: () => void;
 }) {
   const { rechop } = useShopper();
   const [step, setStep] = useState<"code" | "done">();
@@ -151,6 +159,7 @@ function PasswordRow({
                 return accountError(error);
               }
               setStep("done");
+              onSecured();
             }}
           />
         </div>
@@ -189,7 +198,7 @@ function PasswordRow({
   );
 }
 
-function GoogleRow() {
+function GoogleRow({ onSecured }: { onSecured: () => void }) {
   const { rechop } = useShopper();
   return (
     <Row label={m.account_google()}>
@@ -198,7 +207,10 @@ function GoogleRow() {
         className={textLink}
         run={async () => {
           const { error } = await rechop.account.unlinkGoogle();
-          return error ? accountError(error) : undefined;
+          if (error) {
+            return accountError(error);
+          }
+          onSecured();
         }}
       >
         {m.account_google_unlink()}

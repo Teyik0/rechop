@@ -24,6 +24,7 @@ import {
 import { api, authClient } from "../../../../lib/api";
 import { languageName } from "../../../../lib/format";
 import { m } from "../../../../paraglide/messages";
+import { Leave } from "./leave";
 
 const currencies = CURRENCIES.map((code) => ({ label: code, value: code }));
 
@@ -175,6 +176,7 @@ export function OpenStore({
           <SubmitButton>{m.auth_welcome_submit()}</SubmitButton>
         </FieldGroup>
       </form>
+      <Leave email={email} />
     </>
   );
 }

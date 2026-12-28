@@ -27,9 +27,10 @@ export const route = defineRoute("/account/")
   .page(() => <Account />);
 
 function Account() {
-  const { customer, rechop } = useShopper();
+  const { customer, rechop, unread } = useShopper();
   const navigate = useNavigate();
   const [left, setLeft] = useState<"deleted" | "deleting" | "out">();
+  const [secured, setSecured] = useState(0);
   const signedOut = customer === null && !left;
   useEffect(() => {
     if (signedOut) {
@@ -42,7 +43,13 @@ function Account() {
   if (!customer) {
     return (
       <div aria-busy="true" className="min-h-svh">
-        <Hero title={m.account_eyebrow()} />
+        <Hero title={m.account_eyebrow()}>
+          {unread ? (
+            <p className="mt-4 text-sm opacity-85 md:mt-5.5" role="status">
+              {m.account_unread()}
+            </p>
+          ) : null}
+        </Hero>
       </div>
     );
   }
@@ -71,10 +78,13 @@ function Account() {
             <Orders key={customer.id} />
           </Section>
           <Section id="profile" title={m.account_section_profile()}>
-            <Profile customer={customer} />
+            <Profile
+              customer={customer}
+              onSecured={() => setSecured((times) => times + 1)}
+            />
           </Section>
           <Section id="security" title={m.account_section_security()}>
-            <Security key={customer.id} />
+            <Security key={`${customer.id}:${secured}`} />
           </Section>
           <Section id="data" title={m.account_section_data()}>
             <Data

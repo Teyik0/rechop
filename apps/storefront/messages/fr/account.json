@@ -76,7 +76,7 @@
   "account_device_unknown": "Appareil inconnu",
   "account_export": "Télécharger mes données",
   "account_export_file": "Un fichier JSON",
-  "account_export_hint": "Votre profil, vos connexions, vos commandes et vos rétractations dans cette boutique.",
+  "account_export_hint": "Votre profil, vos connexions, vos paniers, vos commandes et vos rétractations dans cette boutique.",
   "account_export_download": "Télécharger",
   "account_delete": "Supprimer le compte",
   "account_delete_scope": "Dans cette boutique",
@@ -116,5 +116,6 @@
   "account_devices_hint": "Chaque appareil reste connecté 30 jours après sa dernière visite.",
   "account_device_via_code": "Code par e-mail",
   "account_device_via_google": "Google",
-  "account_device_via_password": "Mot de passe"
+  "account_device_via_password": "Mot de passe",
+  "account_unread": "Votre compte ne se charge pas. Nouvel essai en cours…"
 }

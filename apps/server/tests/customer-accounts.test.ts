@@ -1083,6 +1083,14 @@ describe.concurrent("A customer account", () => {
         "ACCOUNT_NAME_REQUIRED",
         "CART_EMPTY",
       ]);
+      const kept = await visitor.cart.patch(
+        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        inFrench,
+      );
+      expect(kept.error).toBeNull();
+      const fromCart = await visitor.checkout.post(body, inFrench);
+      expect(fromCart.status).toBe(422);
+      expect(refusalsOf([fromCart])).toEqual(["ACCOUNT_NAME_REQUIRED"]);
       visitor.carry("rcs_".padEnd(47, "x"));
       const unknown = await visitor.checkout.post(
         { ...body, items: oneOf(variant) },

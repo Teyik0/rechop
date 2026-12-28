@@ -4,12 +4,17 @@ import type { ReactNode } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 
 import { rechopOf } from "../lib/api";
+import { useBackFromGoogle } from "../lib/sign-in";
+
+const RETRY_MS = 5000;
+const RETRY_MAX_MS = 30_000;
 
 interface Shopper extends AccountState {
   googleInline: boolean;
   googleOffered: boolean;
   rechop: Rechop;
   setGoogleInline: (inline: boolean) => void;
+  unread: boolean;
 }
 
 const Held = createContext<Shopper | null>(null);
@@ -26,6 +31,31 @@ export function ShopperProvider({
   const rechop = rechopOf(storeId);
   const { customer, googleError } = useAccount(rechop);
   const [googleInline, setGoogleInline] = useState(false);
+  const back = useBackFromGoogle();
+  const unknown = customer === undefined && !back;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!unknown) {
+      setLate(false);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const again = (wait: number) => {
+      timer = setTimeout(async () => {
+        setLate(true);
+        await rechop.account.refresh();
+        if (timer) {
+          again(Math.min(wait * 2, RETRY_MAX_MS));
+        }
+      }, wait);
+    };
+    again(RETRY_MS);
+    return () => {
+      clearTimeout(timer);
+      timer = undefined;
+    };
+  }, [rechop, unknown]);
+  const unread = unknown && late;
   const held = useMemo(
     () => ({
       customer,
@@ -34,8 +64,9 @@ export function ShopperProvider({
       googleOffered,
       rechop,
       setGoogleInline,
+      unread,
     }),
-    [customer, googleError, googleInline, googleOffered, rechop],
+    [customer, googleError, googleInline, googleOffered, rechop, unread],
   );
   return <Held value={held}>{children}</Held>;
 }

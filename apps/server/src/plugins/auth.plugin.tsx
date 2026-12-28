@@ -549,7 +549,7 @@ export const auth = betterAuth({
       sendDeleteAccountVerification: async ({ user, token }, request?) => {
         const brand = brandOf(request);
         const page = new URL(
-          `/account/delete?token=${token}`,
+          `/${brand.language}/account/delete?token=${token}`,
           (await publicOrigin(request)) ?? env.BETTER_AUTH_URL,
         );
         const { error } = await resend.emails.send({

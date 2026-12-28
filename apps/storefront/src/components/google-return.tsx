@@ -13,7 +13,11 @@ export function GoogleReturn() {
   const { customer, googleError, googleInline } = useShopper();
   const back = useBackFromGoogle();
   const [closed, setClosed] = useState<unknown>();
-  const shown = googleError ?? (back ? customer : undefined);
+  const [landed, setLanded] = useState<{ as: string | null }>();
+  if (back && !landed && customer !== undefined) {
+    setLanded({ as: customer?.id ?? null });
+  }
+  const shown = googleError ?? landed;
   if (closed !== undefined && closed === shown) {
     return null;
   }
@@ -31,8 +35,11 @@ export function GoogleReturn() {
   if (!back) {
     return null;
   }
-  if (customer === undefined) {
+  if (!landed) {
     return <Notice>{m.auth_google_pending()}</Notice>;
+  }
+  if ((customer?.id ?? null) !== landed.as) {
+    return null;
   }
   return customer ? (
     <Notice onClose={close}>
