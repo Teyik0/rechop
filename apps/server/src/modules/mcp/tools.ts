@@ -472,7 +472,7 @@ export const routeTools = (app: AnyElysia): RouteTool[] =>
         ...tool,
         scope: route.method === "GET" ? "mcp:read" : "mcp:write",
         call: async (input, delegation) => {
-          const sent = request(input, delegation);
+          const sent = request(input, {});
           delegatedUsers.set(sent, delegation);
           return await app.handle(sent);
         },

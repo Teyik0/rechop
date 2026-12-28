@@ -1,8 +1,5 @@
 import { storeOfOrigin } from "@rechop/server/lib/hosts";
-import {
-  delegatedUsers,
-  requestOrigin,
-} from "@rechop/server/plugins/auth.plugin";
+import { requestOrigin } from "@rechop/server/plugins/auth.plugin";
 import { Elysia } from "elysia";
 
 import { SessionRequired } from "../customer-accounts/errors";
@@ -24,9 +21,7 @@ import { entryOrigin } from "./helpers/site-proof";
 import { storeParams } from "./model";
 
 export async function originRefusal(request: Request, storeId: string) {
-  const origin =
-    delegatedUsers.get(request)?.origin ?? (await requestOrigin(request));
-  const shop = await storeOfOrigin(origin);
+  const shop = await storeOfOrigin(await requestOrigin(request));
   return shop?.id === storeId ? undefined : new ShopOriginRequired();
 }
 

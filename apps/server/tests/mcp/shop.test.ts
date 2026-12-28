@@ -304,6 +304,22 @@ describe.concurrent("shop MCP without sign-in", () => {
     expect(response.status).toBe(404);
   });
 
+  test("orders for nobody but the guest the agent names", async () => {
+    const variant = await createTestVariant(testDb);
+    expect(
+      await agentAt().call(
+        "checkout_cart",
+        {
+          locale: LOCALE,
+          items: [{ variantId: variant.id, quantity: 1 }],
+          delivery,
+          termsId,
+        },
+        { cookie: await createSessionCookie(testDb, "customer") },
+      ),
+    ).toMatchObject({ isError: true, body: { code: "BUYER_REQUIRED" } });
+  });
+
   test("has no tool that reads a buyer", async () => {
     const { call } = agentAt();
     const calls = await Promise.all(
