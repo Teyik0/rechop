@@ -1,0 +1,27 @@
+apps/server/src/modules/customer-accounts/helpers/expired.ts
+  s_6f4fbc1c796d9a::t_c825cde1742a9d 12
+apps/server/src/modules/mcp/screens.ts
+  s_6f4fbc1c796d9a::t_c825cde1742a9d 23
+apps/server/src/modules/mcp/instructions.ts
+  s_6f4fbc1c796d9a::t_c825cde1742a9d 10
+apps/server/tests/customer-forget.test.ts
+  s_6f4fbc1c796d9a::t_c825cde1742a9d 1,11,36-38,40,44-52,109-117,145-148
+apps/server/src/modules/legal/templates.ts
+  s_6f4fbc1c796d9a::t_c825cde1742a9d 312,370
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "422e350c9addceb090a7c61163dfd4b9331206bf",
+  "prompts": {},
+  "sessions": {
+    "s_6f4fbc1c796d9a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3f10deb-c02e-48a8-94b1-e2d4d73c0e3a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
