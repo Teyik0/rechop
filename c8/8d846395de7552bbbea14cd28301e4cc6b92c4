@@ -1,0 +1,27 @@
+apps/server/src/modules/customers/index.ts
+  s_6f4fbc1c796d9a::t_eda3d9320a640f 4,21,73,76-79,85-86
+apps/dashboard/messages/en/refusal.json
+  s_6f4fbc1c796d9a::t_eda3d9320a640f 208
+apps/server/src/modules/legal/templates.ts
+  s_6f4fbc1c796d9a::t_eda3d9320a640f 340,398
+apps/dashboard/messages/fr/refusal.json
+  s_6f4fbc1c796d9a::t_eda3d9320a640f 208
+packages/emails/src/customer-notice.tsx
+  s_6f4fbc1c796d9a::t_eda3d9320a640f 34,60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c88d846395de7552bbbea14cd28301e4cc6b92c4",
+  "prompts": {},
+  "sessions": {
+    "s_6f4fbc1c796d9a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3f10deb-c02e-48a8-94b1-e2d4d73c0e3a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
