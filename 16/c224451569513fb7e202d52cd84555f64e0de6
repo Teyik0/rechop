@@ -1,0 +1,112 @@
+apps/server/src/modules/customers/helpers/listing.ts
+  s_6f4fbc1c796d9a::t_47c8c55c109204 80-81
+  s_6f4fbc1c796d9a::t_537de0f392fb1c 22-25,70-73,78-79,83-94
+  s_6f4fbc1c796d9a::t_4188c9ff5a9771 76-77,82
+  s_6f4fbc1c796d9a::t_f5582251f3037c 95
+apps/dashboard/messages/en/customers.json
+  s_6f4fbc1c796d9a::t_d2ab0ee62f29a3 57-64,66-68,70-77
+  s_6f4fbc1c796d9a::t_73057b79e3943b 45
+  s_6f4fbc1c796d9a::t_a77c47d2c11cae 65,69
+apps/dashboard/messages/fr/customers.json
+  s_6f4fbc1c796d9a::t_d2ab0ee62f29a3 57-64,66-68,70-77
+  s_6f4fbc1c796d9a::t_a77c47d2c11cae 65,69
+  s_6f4fbc1c796d9a::t_73057b79e3943b 45
+apps/dashboard/src/lib/format.ts
+  s_6f4fbc1c796d9a::t_771ef004e80afd 75,80,85
+apps/dashboard/messages/fr/common.json
+  s_6f4fbc1c796d9a::t_73057b79e3943b 112
+apps/server/src/modules/customer-accounts/helpers/expired.ts
+  s_6f4fbc1c796d9a::t_3078d15ec2375e 1-16
+apps/dashboard/src/app/(dashboard)/customers/components/forget-customer.tsx
+  s_6f4fbc1c796d9a::t_9f3467122ea025 1-158
+apps/dashboard/src/app/platform/components/merchants-table.tsx
+  s_6f4fbc1c796d9a::t_19deaee20087d4 108,154-156
+  s_6f4fbc1c796d9a::t_67ec9ab8cce6f6 22
+apps/dashboard/messages/en/refusal.json
+  s_6f4fbc1c796d9a::t_d2ab0ee62f29a3 205-210
+apps/server/src/modules/platform/helpers/merchants.ts
+  s_6f4fbc1c796d9a::t_0f3e813f18f0e0 63
+apps/dashboard/messages/en/common.json
+  s_6f4fbc1c796d9a::t_73057b79e3943b 112
+apps/server/src/plugins/logger.plugin.ts
+  s_6f4fbc1c796d9a::t_e42b86deca9451 34
+apps/server/src/lib/db/index.ts
+  s_6f4fbc1c796d9a::t_0f3e813f18f0e0 147
+apps/server/src/modules/legal/templates.ts
+  s_6f4fbc1c796d9a::t_393a8465ddce41 296-297,314-315,340,354-355,372-373,398
+apps/server/drizzle/20261227235404_customer_accounts_count/migration.sql
+  s_6f4fbc1c796d9a::t_2a9cf34e84b8e2 1-77
+apps/dashboard/messages/fr/refusal.json
+  s_6f4fbc1c796d9a::t_d2ab0ee62f29a3 205-210
+apps/server/src/modules/customers/helpers/forget.ts
+  s_6f4fbc1c796d9a::t_083e8d79997116 49,77
+  s_6f4fbc1c796d9a::t_a8579687bf009d 1-48,50-76,78-95
+AGENTS.md
+  s_6f4fbc1c796d9a::t_1abadfab6a8678 37
+packages/emails/src/customer-notice.tsx
+  s_6f4fbc1c796d9a::t_83bcff9a1fa235 8,30-32,34-35,56-58,60-61
+  s_6f4fbc1c796d9a::t_cc91e29962b781 33,59
+apps/dashboard/src/app/(dashboard)/customers/components/customers-table.tsx
+  s_6f4fbc1c796d9a::t_771ef004e80afd 1,160-173
+apps/server/src/modules/customer-accounts/helpers/sessions.ts
+  s_6f4fbc1c796d9a::t_537de0f392fb1c 125
+apps/server/tests/customers.test.ts
+  s_6f4fbc1c796d9a::t_be0441bea48890 143-144,473-474
+apps/dashboard/src/app/(dashboard)/customers/[id]/page.tsx
+  s_6f4fbc1c796d9a::t_771ef004e80afd 20,37,58-66,71,109
+apps/server/src/modules/customers/index.ts
+  s_6f4fbc1c796d9a::t_841e61dce267f9 32
+  s_6f4fbc1c796d9a::t_c173db7cd55472 62-81
+apps/server/tests/platform.test.ts
+  s_6f4fbc1c796d9a::t_5d25ab24df47d4 24-25
+  s_6f4fbc1c796d9a::t_3e01fd404d2df7 433-446
+  s_6f4fbc1c796d9a::t_79d91ad62d7564 447-448
+apps/server/src/modules/platform/model.ts
+  s_6f4fbc1c796d9a::t_0f3e813f18f0e0 48-51
+apps/dashboard/src/app/platform/components/merchant-facts.tsx
+  s_6f4fbc1c796d9a::t_19deaee20087d4 33-41,67-68
+  s_6f4fbc1c796d9a::t_6b21b474686c24 69
+apps/dashboard/src/lib/refusals.ts
+  s_6f4fbc1c796d9a::t_d2ab0ee62f29a3 17,78-80,82-86
+apps/server/drizzle/20261227235404_customer_accounts_count/snapshot.json
+  s_6f4fbc1c796d9a::t_e8a80eb41b607a 1-11
+apps/server/src/modules/customer-accounts/helpers/emails.tsx
+  s_6f4fbc1c796d9a::t_83bcff9a1fa235 66,70,76
+infra/README.md
+  s_6f4fbc1c796d9a::t_1abadfab6a8678 131
+apps/server/src/modules/customers/model.ts
+  s_6f4fbc1c796d9a::t_14785c63faae5b 62-64,67-78,94-98,101-119
+  s_6f4fbc1c796d9a::t_5d25ab24df47d4 65-66
+apps/server/tests/customer-forget.test.ts
+  s_6f4fbc1c796d9a::t_5d25ab24df47d4 261
+  s_6f4fbc1c796d9a::t_3c3c3142810a22 1-260,262-319,321-328,330-333,336-342,344-347
+  s_6f4fbc1c796d9a::t_49654b4faa2947 320,329,334-335,343
+apps/dashboard/src/app/(dashboard)/customers/components/customer-header.tsx
+  s_6f4fbc1c796d9a::t_771ef004e80afd 2-8,12,24-52,84-86
+apps/server/src/modules/orders/sweep.ts
+  s_6f4fbc1c796d9a::t_3078d15ec2375e 10,98-106,111
+apps/server/src/modules/customers/errors.ts
+  s_6f4fbc1c796d9a::t_14785c63faae5b 17-65
+apps/server/src/modules/customers/service.ts
+  s_6f4fbc1c796d9a::t_5d25ab24df47d4 5
+  s_6f4fbc1c796d9a::t_8de27e82c8cef9 8,11-19,32,134-141,143-179
+  s_6f4fbc1c796d9a::t_c173db7cd55472 9,142
+  s_6f4fbc1c796d9a::t_537de0f392fb1c 27,70,87,133
+  s_6f4fbc1c796d9a::t_e6df5b88bbaaae 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "16c224451569513fb7e202d52cd84555f64e0de6",
+  "prompts": {},
+  "sessions": {
+    "s_6f4fbc1c796d9a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e3f10deb-c02e-48a8-94b1-e2d4d73c0e3a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
