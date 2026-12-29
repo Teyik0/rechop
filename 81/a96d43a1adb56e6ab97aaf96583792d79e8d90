@@ -1,0 +1,26 @@
+apps/server/tests/mcp/shop.test.ts
+  s_0e99ccfd990ad5::t_b8f23db595bb72 94-104,107,115,522-570
+  s_0e99ccfd990ad5::t_3e05ce9e92dc34 571-574
+apps/server/src/modules/mcp/constants.ts
+  s_0e99ccfd990ad5::t_6f245ae25febb0 36-37
+apps/server/src/modules/mcp/index.ts
+  s_0e99ccfd990ad5::t_6f245ae25febb0 2-5,355-359,361-363,366,368,378-382,401-406
+  s_0e99ccfd990ad5::t_e6c82fd1bfc145 354,360,364-365,367,369,372,374
+  s_0e99ccfd990ad5::t_b6be4ac92d3f17 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81a96d43a1adb56e6ab97aaf96583792d79e8d90",
+  "prompts": {},
+  "sessions": {
+    "s_0e99ccfd990ad5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "59ef9e44-50fa-4350-923b-10e675b98c01",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
