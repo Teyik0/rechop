@@ -64,7 +64,7 @@ function OpenAccount({ replaces }: { replaces: boolean }) {
       <form.Field name="country">
         {(field) => (
           <Field className="w-64">
-            <FieldLabel htmlFor={field.name}>
+            <FieldLabel htmlFor={field.name} required>
               {m.settings_stripe_country()}
               <AiFilled when={aiFilled.has("country")} />
             </FieldLabel>

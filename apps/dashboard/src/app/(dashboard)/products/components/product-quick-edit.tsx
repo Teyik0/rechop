@@ -381,6 +381,7 @@ function QuickEditForm({
                     onChange={(e) =>
                       field.handleChange(typedName(e.target.value))
                     }
+                    required
                     spellCheck={false}
                   />
                 )}
@@ -421,6 +422,7 @@ function QuickEditForm({
               <field.TextareaField
                 className="min-h-24"
                 label={m.common_description()}
+                required
               />
             )}
           </form.AppField>

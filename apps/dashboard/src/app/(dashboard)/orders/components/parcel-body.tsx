@@ -1,8 +1,8 @@
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Button } from "@rechop/ui/components/button";
+import { FieldLabel } from "@rechop/ui/components/field";
 import { Input } from "@rechop/ui/components/input";
-import { Label } from "@rechop/ui/components/label";
 import { Spinner } from "@rechop/ui/components/spinner";
 import { CheckIcon, PackageCheckIcon, TruckIcon } from "lucide-react";
 import type { MouseEvent } from "react";
@@ -182,7 +182,9 @@ function NextStep({
           );
         }}
       >
-        <Label htmlFor={field}>{m.orders_tracking()}</Label>
+        <FieldLabel htmlFor={field} required>
+          {m.orders_tracking()}
+        </FieldLabel>
         <div className="flex gap-2">
           <Input
             autoComplete="off"

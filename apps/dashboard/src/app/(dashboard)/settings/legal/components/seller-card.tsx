@@ -17,6 +17,7 @@ import { toast } from "sonner";
 
 import { AddressField } from "../../../../../components/address-field";
 import { AiFilled, useChatForm } from "../../../../../components/chat";
+import { RequiredNote } from "../../../../../components/required-note";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
@@ -213,6 +214,7 @@ export function SellerCard({
       >
         <fieldset className="border-t px-4 py-5" disabled={!canManage}>
           <FieldGroup>
+            <RequiredNote />
             <FieldSet>
               <FieldLegend>{m.legal_identity()}</FieldLegend>
               <FieldGroup>
@@ -224,6 +226,7 @@ export function SellerCard({
                         value,
                       }))}
                       label={label(m.legal_form(), "legalForm")}
+                      required
                     />
                   )}
                 </form.AppField>
@@ -233,6 +236,7 @@ export function SellerCard({
                       autoComplete="organization"
                       description={m.legal_name_note()}
                       label={label(m.legal_name(), "legalName")}
+                      required
                     />
                   )}
                 </form.AppField>
@@ -257,6 +261,7 @@ export function SellerCard({
                             inputMode="numeric"
                             label={label(m.legal_capital(), "shareCapital")}
                             placeholder="1000"
+                            required
                           />
                         )}
                       </form.AppField>
@@ -270,6 +275,7 @@ export function SellerCard({
                         inputMode="numeric"
                         label={label(m.legal_siren(), "siren")}
                         placeholder="123456789"
+                        required
                       />
                     )}
                   </form.AppField>
@@ -278,6 +284,7 @@ export function SellerCard({
                       <field.TextField
                         label={label(m.legal_registry(), "registry")}
                         placeholder={m.legal_registry_placeholder()}
+                        required
                       />
                     )}
                   </form.AppField>
@@ -288,6 +295,7 @@ export function SellerCard({
                       autoComplete="name"
                       description={m.legal_publisher_note()}
                       label={label(m.legal_publisher(), "publisher")}
+                      required
                     />
                   )}
                 </form.AppField>
@@ -310,6 +318,7 @@ export function SellerCard({
                         label: choice.label(),
                       }))}
                       label={label(m.legal_vat_question(), "vat")}
+                      required
                     />
                   )}
                 </form.AppField>
@@ -364,6 +373,7 @@ export function SellerCard({
                             "vatNumber",
                           )}
                           placeholder={m.legal_vat_number_placeholder()}
+                          required={charged}
                           spellCheck={false}
                         />
                       )}
@@ -395,6 +405,7 @@ export function SellerCard({
                       }
                       onValueChange={handleChange}
                       placeholder={m.legal_address_placeholder()}
+                      required
                       value={state.value}
                     />
                   )}
@@ -423,6 +434,7 @@ export function SellerCard({
                         autoComplete="postal-code"
                         inputMode="numeric"
                         label={m.locations_postal_code()}
+                        required
                       />
                     )}
                   </form.AppField>
@@ -431,6 +443,7 @@ export function SellerCard({
                       <field.TextField
                         autoComplete="address-level2"
                         label={m.locations_city()}
+                        required
                       />
                     )}
                   </form.AppField>
@@ -441,6 +454,7 @@ export function SellerCard({
                       <field.TextField
                         autoComplete="email"
                         label={label(m.legal_email(), "email")}
+                        required
                         type="email"
                       />
                     )}
@@ -450,6 +464,7 @@ export function SellerCard({
                       <field.TextField
                         autoComplete="tel"
                         label={label(m.legal_phone(), "phone")}
+                        required
                         type="tel"
                       />
                     )}
@@ -467,6 +482,7 @@ export function SellerCard({
                       <field.TextField
                         description={m.legal_mediator_note()}
                         label={label(m.legal_mediator(), "mediator")}
+                        required
                       />
                     )}
                   </form.AppField>
@@ -475,6 +491,7 @@ export function SellerCard({
                       <field.TextField
                         label={m.legal_mediator_site()}
                         placeholder={m.legal_mediator_site_placeholder()}
+                        required
                         type="url"
                       />
                     )}

@@ -280,7 +280,7 @@ function RecipeForm({
 
       <div className="grid gap-4 sm:grid-cols-[9rem_1fr] sm:items-start">
         <Field data-invalid={Boolean(quantityProblem) || undefined}>
-          <FieldLabel htmlFor="assemble-quantity">
+          <FieldLabel htmlFor="assemble-quantity" required>
             {m.common_quantity()}
           </FieldLabel>
           <Input
@@ -293,6 +293,7 @@ function RecipeForm({
               setProblem("");
               setQuantity(event.target.valueAsNumber);
             }}
+            required
             type="number"
             value={Number.isNaN(quantity) ? "" : quantity}
           />

@@ -102,6 +102,7 @@ function InviteForm({
               autoComplete="off"
               label={m.team_invite_email()}
               placeholder={m.team_invite_placeholder()}
+              required
               spellCheck={false}
               type="email"
             />

@@ -42,6 +42,7 @@ import { AddressField } from "../../../../../components/address-field";
 import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { ConfirmDelete } from "../../../../../components/confirm-delete";
 import { Page } from "../../../../../components/page";
+import { RequiredNote } from "../../../../../components/required-note";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
 import { api } from "../../../../../lib/api";
 import { countriesByName, countryName } from "../../../../../lib/format";
@@ -54,8 +55,10 @@ import {
 import type { LocationForm } from "./location-chat-form";
 import type { LocationDraft, ReadyUnit, StoreName } from "./location-draft";
 import {
+  addressOf,
   draftOf,
   editsOf,
+  pickupOf,
   problemsOf,
   rebased,
   weekWhen,
@@ -76,6 +79,7 @@ function Picker<Value extends string>({
   label,
   nameOf,
   onChange,
+  required,
   value,
 }: {
   empty: string;
@@ -84,11 +88,14 @@ function Picker<Value extends string>({
   label: ReactNode;
   nameOf: (item: Value) => string;
   onChange: (value: Value) => void;
+  required: boolean;
   value: Value;
 }) {
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id} required={required}>
+        {label}
+      </FieldLabel>
       <Combobox
         items={items}
         itemToStringLabel={nameOf}
@@ -99,7 +106,7 @@ function Picker<Value extends string>({
         }}
         value={value}
       >
-        <ComboboxInput autoComplete="off" id={id} />
+        <ComboboxInput autoComplete="off" id={id} required={required} />
         <ComboboxContent>
           <ComboboxEmpty>{empty}</ComboboxEmpty>
           <ComboboxList>
@@ -218,6 +225,9 @@ export function LocationEditor({
     form.store,
     ({ isDefaultValue }) => isDefaultValue,
   );
+  const addressed = useSelector(form.store, ({ values }) =>
+    Boolean(addressOf(values) ?? pickupOf(values)),
+  );
   const country = useSelector(
     form.store,
     ({ values }) => values.address.country,
@@ -275,11 +285,13 @@ export function LocationEditor({
             </CardHeader>
             <CardContent>
               <FieldGroup>
+                <RequiredNote />
                 <form.AppField name="name">
                   {(field) => (
                     <field.TextField
                       autoComplete="off"
                       label={titled(m.common_name(), "name")}
+                      required
                     />
                   )}
                 </form.AppField>
@@ -292,6 +304,7 @@ export function LocationEditor({
                       label={m.locations_country()}
                       nameOf={countryName}
                       onChange={field.handleChange}
+                      required={addressed}
                       value={field.state.value}
                     />
                   )}
@@ -316,6 +329,7 @@ export function LocationEditor({
                       }
                       onValueChange={handleChange}
                       placeholder={m.locations_address_placeholder()}
+                      required={addressed}
                       value={state.value}
                     />
                   )}
@@ -334,6 +348,7 @@ export function LocationEditor({
                       <field.TextField
                         autoComplete="off"
                         label={m.locations_postal_code()}
+                        required={addressed}
                       />
                     )}
                   </form.AppField>
@@ -342,6 +357,7 @@ export function LocationEditor({
                       <field.TextField
                         autoComplete="off"
                         label={m.locations_city()}
+                        required={addressed}
                       />
                     )}
                   </form.AppField>
@@ -425,6 +441,7 @@ export function LocationEditor({
                           onChange={(timeZone) =>
                             form.setFieldValue("timeZone", timeZone)
                           }
+                          required
                           value={values.timeZone}
                         />
                       </CardContent>
@@ -490,6 +507,7 @@ export function LocationEditor({
                                       m.locations_ready_within(),
                                       "readyTime",
                                     )}
+                                    required
                                   />
                                 )}
                               </form.AppField>
@@ -504,6 +522,7 @@ export function LocationEditor({
                                     onChange={(unit) =>
                                       field.handleChange(unit as ReadyUnit)
                                     }
+                                    required
                                   />
                                 )}
                               </form.AppField>

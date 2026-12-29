@@ -857,7 +857,8 @@ function VariantFields({
   shown: languageCode;
   variant: VariantDraft;
 }) {
-  const { locale, withText } = useLocales();
+  const { locale, locales, withText } = useLocales();
+  const live = locales.some(({ code, enabled }) => enabled && code === shown);
   const lists = usePriceLists();
   const nameError = errorOf(`name.${shown}`);
   return (
@@ -875,7 +876,7 @@ function VariantFields({
         </div>
       </Field>
       <Field data-invalid={Boolean(nameError)}>
-        <FieldLabel htmlFor={`${variant.key}-name`}>
+        <FieldLabel htmlFor={`${variant.key}-name`} required={live}>
           {m.packs_variant_name({ language: languageName(shown) })}
         </FieldLabel>
         <Input
@@ -894,6 +895,7 @@ function VariantFields({
               ? m.packs_variant_name_placeholder()
               : variant.names[locale]
           }
+          required={live}
           spellCheck={false}
           value={variant.names[shown] ?? ""}
         />
@@ -917,7 +919,7 @@ function VariantFields({
         className="sm:col-span-3"
         data-invalid={Boolean(errorOf("prices"))}
       >
-        <FieldLabel>{m.packs_price()}</FieldLabel>
+        <FieldLabel required>{m.packs_price()}</FieldLabel>
         <div className="flex flex-wrap gap-3">
           {lists.map((list, index) => (
             <div className="grid gap-1" key={list.id}>

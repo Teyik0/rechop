@@ -46,7 +46,7 @@ export function SoldLocationsField({
   const empty = chosen.length > 0 && chosen.every((one) => !one.holdsStock);
   return (
     <Field data-invalid={errors.length > 0}>
-      <FieldLabel>{label}</FieldLabel>
+      <FieldLabel required>{label}</FieldLabel>
       <div className="-m-1 grid max-h-72 gap-1 overflow-y-auto p-1">
         {listed.map(({ holdsStock, id, name }) => {
           const index = ids.indexOf(id);

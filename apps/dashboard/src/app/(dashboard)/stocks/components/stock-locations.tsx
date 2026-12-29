@@ -225,16 +225,18 @@ function TransferForm({
       </PopoverHeader>
       <div className="grid grid-cols-2 gap-3">
         <form.AppField name="from">
-          {() => <SelectField items={items} label={m.stocks_from()} />}
+          {() => <SelectField items={items} label={m.stocks_from()} required />}
         </form.AppField>
         <form.AppField name="to">
-          {() => <SelectField items={items} label={m.stocks_to()} />}
+          {() => <SelectField items={items} label={m.stocks_to()} required />}
         </form.AppField>
       </div>
       <form.Field name="quantity">
         {(field) => (
           <Field>
-            <FieldLabel htmlFor={field.name}>{m.common_quantity()}</FieldLabel>
+            <FieldLabel htmlFor={field.name} required>
+              {m.common_quantity()}
+            </FieldLabel>
             <StockInput
               aria-invalid={!field.state.meta.isValid}
               dimension={stock.dimension}
@@ -242,6 +244,7 @@ function TransferForm({
               label={m.common_quantity()}
               name={field.name}
               onChange={field.handleChange}
+              required
               value={field.state.value}
             />
           </Field>
