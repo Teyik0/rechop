@@ -1,0 +1,27 @@
+apps/storefront/src/app/account/page.tsx
+  s_10eb433a929a97::t_2a5d73eb301c6e 12,90-92,114
+apps/storefront/src/app/account/components/connect.tsx
+  s_10eb433a929a97::t_2a5d73eb301c6e 1-91
+apps/storefront/messages/fr/account.json
+  s_10eb433a929a97::t_2a5d73eb301c6e 11
+apps/server/drizzle/20261229230534_storefront_accounts/snapshot.json
+  s_10eb433a929a97::t_a21dbebb50b885 1-157
+apps/storefront/messages/en/account.json
+  s_10eb433a929a97::t_2a5d73eb301c6e 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0002e378f88f043c7423c66e099ee3bde3c3270d",
+  "prompts": {},
+  "sessions": {
+    "s_10eb433a929a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fca89952-b4c5-4374-8ed6-8981f25ff327",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
