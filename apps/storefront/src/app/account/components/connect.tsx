@@ -27,7 +27,7 @@ export function Connect() {
   return (
     <div className="border-ink border-t">
       <Row label={m.account_connect_title()}>
-        <div className="col-span-2 grid gap-3.5">
+        <div className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5">
           <p className="text-mute max-w-[52ch] text-[13px]">
             {m.account_connect_hint()}
           </p>
