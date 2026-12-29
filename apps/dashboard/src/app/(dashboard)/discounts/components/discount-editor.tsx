@@ -82,6 +82,7 @@ import { toast } from "sonner";
 import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { LocalCalendar } from "../../../../components/local-calendar";
+import { RequiredNote } from "../../../../components/required-note";
 import { toastProblem } from "../../../../components/toaster";
 import { UnsavedBar } from "../../../../components/unsaved-bar";
 import { api } from "../../../../lib/api";
@@ -503,6 +504,7 @@ function NumberInput({
   name?: string;
   onChange: (value: number | null) => void;
   placeholder?: string;
+  required?: boolean;
   step?: number;
   suffix: string;
   value: number | null;
@@ -527,6 +529,7 @@ function NumberInput({
           )
         }
         placeholder={props.placeholder}
+        required={props.required}
         step={props.step ?? 1}
         type="number"
         value={value ?? ""}
@@ -691,7 +694,7 @@ function CodesFields({
         <>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
             <Field>
-              <FieldLabel htmlFor="codes-count">
+              <FieldLabel htmlFor="codes-count" required>
                 {m.discounts_how_many()}
               </FieldLabel>
               <NumberInput
@@ -699,6 +702,7 @@ function CodesFields({
                 max={500}
                 min={1}
                 onChange={(count) => onChange({ ...value, count: count ?? 0 })}
+                required
                 suffix={m.discounts_codes_unit()}
                 value={value.count}
               />
@@ -726,7 +730,7 @@ function CodesFields({
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
             <Field>
-              <FieldLabel htmlFor="codes-length">
+              <FieldLabel htmlFor="codes-length" required>
                 {m.discounts_random_part()}
               </FieldLabel>
               <NumberInput
@@ -736,6 +740,7 @@ function CodesFields({
                 onChange={(length) =>
                   onChange({ ...value, length: length ?? 0 })
                 }
+                required
                 suffix={m.discounts_chars_unit()}
                 value={value.length}
               />
@@ -756,7 +761,9 @@ function CodesFields({
       ) : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
           <Field>
-            <FieldLabel htmlFor="codes-code">{m.discounts_code()}</FieldLabel>
+            <FieldLabel htmlFor="codes-code" required>
+              {m.discounts_code()}
+            </FieldLabel>
             <InputGroup>
               <InputGroupInput
                 autoComplete="off"
@@ -768,6 +775,7 @@ function CodesFields({
                   onChange({ ...value, code: codeText(e.target.value) })
                 }
                 placeholder={m.discounts_code_placeholder()}
+                required
                 spellCheck={false}
                 value={value.code}
               />
@@ -1416,7 +1424,7 @@ function ValueFields({
           <div className="grid gap-4 @md/field-group:grid-cols-2">
             {DiscountModel.hasValue(kind) ? (
               <Field data-invalid={money.invalid}>
-                <FieldLabel htmlFor="value">
+                <FieldLabel htmlFor="value" required>
                   {label(
                     kind === "FIXED_PRICE"
                       ? m.discounts_group_price_label()
@@ -1444,7 +1452,7 @@ function ValueFields({
               >
                 {(field) => (
                   <Field data-invalid={!field.state.meta.isValid}>
-                    <FieldLabel htmlFor="percent">
+                    <FieldLabel htmlFor="percent" required>
                       {label(
                         kind === "BUY_GET"
                           ? m.discounts_percent_offered()
@@ -1459,6 +1467,7 @@ function ValueFields({
                       min={1}
                       onChange={field.handleChange}
                       placeholder="10"
+                      required
                       suffix="%"
                       value={field.state.value}
                     />
@@ -1476,7 +1485,7 @@ function ValueFields({
             >
               {(field) => (
                 <Field data-invalid={!field.state.meta.isValid}>
-                  <FieldLabel htmlFor="minQuantity">
+                  <FieldLabel htmlFor="minQuantity" required>
                     {label(QUANTITY_LABELS[kind](), "minQuantity")}
                   </FieldLabel>
                   <NumberInput
@@ -1485,6 +1494,7 @@ function ValueFields({
                     max={100}
                     min={kind === "FIXED_PRICE" ? 2 : 1}
                     onChange={(next) => field.handleChange(next ?? 0)}
+                    required
                     suffix={m.discounts_items_unit()}
                     value={field.state.value}
                   />
@@ -1501,7 +1511,7 @@ function ValueFields({
               >
                 {(field) => (
                   <Field data-invalid={!field.state.meta.isValid}>
-                    <FieldLabel htmlFor="getQuantity">
+                    <FieldLabel htmlFor="getQuantity" required>
                       {label(m.discounts_offered_items(), "getQuantity")}
                     </FieldLabel>
                     <NumberInput
@@ -1510,6 +1520,7 @@ function ValueFields({
                       max={100}
                       min={1}
                       onChange={field.handleChange}
+                      required
                       suffix={m.discounts_items_unit()}
                       value={field.state.value}
                     />
@@ -1742,6 +1753,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
           </CardHeader>
           <CardContent>
             <FieldGroup>
+              <RequiredNote />
               <form.Subscribe selector={(state) => state.fieldMeta}>
                 {(fieldMeta) => (
                   <LanguageSwitch
@@ -1778,6 +1790,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                             ? m.discounts_name_placeholder()
                             : form.getFieldValue("name")[locale]
                         }
+                        required={language.enabled}
                         value={field.state.value ?? ""}
                       />
                     </div>

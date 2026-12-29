@@ -99,9 +99,11 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function FieldLabel({
+  children,
   className,
+  required,
   ...props
-}: React.ComponentProps<typeof Label>) {
+}: React.ComponentProps<typeof Label> & { required?: boolean }) {
   return (
     <Label
       className={cn(
@@ -111,7 +113,14 @@ function FieldLabel({
       )}
       data-slot="field-label"
       {...props}
-    />
+    >
+      {children}
+      {required ? (
+        <span aria-hidden="true" className="text-destructive -ml-1">
+          *
+        </span>
+      ) : null}
+    </Label>
   );
 }
 

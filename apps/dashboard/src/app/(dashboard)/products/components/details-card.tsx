@@ -13,6 +13,7 @@ import { withFieldGroup } from "@rechop/ui/components/form";
 import type { ReactNode } from "react";
 
 import { AiFilled } from "../../../../components/chat";
+import { RequiredNote } from "../../../../components/required-note";
 import { typedName } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import { useLocales } from "../../../../lib/locales";
@@ -62,6 +63,7 @@ export const DetailsCard = withFieldGroup({
         </CardHeader>
         <CardContent>
           <FieldGroup>
+            <RequiredNote />
             {locales.map((language) => (
               <fieldset
                 className="grid gap-4"
@@ -87,6 +89,7 @@ export const DetailsCard = withFieldGroup({
                         )
                       }
                       placeholder={placeholder(language.code, "name")}
+                      required={language.enabled}
                       spellCheck={false}
                       value={field.state.value ?? ""}
                     />
@@ -101,6 +104,7 @@ export const DetailsCard = withFieldGroup({
                         onText(language.code, "description", event.target.value)
                       }
                       placeholder={placeholder(language.code, "description")}
+                      required={language.enabled}
                       value={field.state.value ?? ""}
                     />
                   )}

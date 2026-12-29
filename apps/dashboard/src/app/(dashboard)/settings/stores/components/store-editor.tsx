@@ -39,6 +39,7 @@ import { useCallback, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../../components/chat";
+import { RequiredNote } from "../../../../../components/required-note";
 import { StoreNameFields } from "../../../../../components/store-name-fields";
 import { toastProblem } from "../../../../../components/toaster";
 import { UnsavedBar } from "../../../../../components/unsaved-bar";
@@ -320,6 +321,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
               </CardHeader>
               <CardContent>
                 <FieldGroup>
+                  <RequiredNote />
                   <StoreNameFields
                     aiFilled={aiFilled}
                     fields={{ name: "name", handle: "handle" }}
@@ -363,7 +365,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                   >
                     {({ state }) => (
                       <Field data-invalid={!state.meta.isValid}>
-                        <FieldLabel>
+                        <FieldLabel required>
                           {label(m.stores_served_in(), "locales")}
                         </FieldLabel>
                         <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -402,6 +404,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                                 m.stores_default_language(),
                                 "defaultLocale",
                               )}
+                              required
                             />
                           )}
                         </form.AppField>
@@ -433,6 +436,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                               startingPrices(lists, currency),
                             );
                           }}
+                          required
                         />
                       )}
                     </form.AppField>
@@ -454,6 +458,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                             onChange={(key) =>
                               field.handleChange(pricesOfKey(key))
                             }
+                            required
                             value={priceKey(field.state.value)}
                           />
                         )}
@@ -469,6 +474,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                           label: item.label(),
                         }))}
                         label={label(m.stores_products(), "assortment")}
+                        required
                       />
                     )}
                   </form.AppField>
@@ -542,6 +548,7 @@ export function StoreEditor({ store: loaded }: { store?: OpenStore }) {
                             }
                             maxLength={MAX_LOCATION_NAME}
                             placeholder={m.stores_new_location_placeholder()}
+                            required
                           />
                         )
                       }

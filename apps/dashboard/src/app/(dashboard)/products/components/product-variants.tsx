@@ -1587,7 +1587,7 @@ function Stocks({
     return (
       <div className="grid gap-4 @md/field-group:grid-cols-2 @2xl/field-group:grid-cols-4">
         <Field>
-          <FieldLabel htmlFor={`stock.stocks[${poolIndex}].name`}>
+          <FieldLabel htmlFor={`stock.stocks[${poolIndex}].name`} required>
             {m.common_name()}
           </FieldLabel>
           <Input
@@ -1598,11 +1598,12 @@ function Stocks({
             onChange={(e) =>
               setStock(pool?.key ?? "", { name: e.target.value, named: true })
             }
+            required
             value={pool?.name ?? ""}
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="stock.dimension">
+          <FieldLabel htmlFor="stock.dimension" required>
             {m.products_counted_by()}
           </FieldLabel>
           <DimensionMenu
@@ -1623,7 +1624,7 @@ function Stocks({
         </Field>
         {(["quantity", "lowStockAt"] as const).map((key) => (
           <Field key={`${value.dimension}:${key}`}>
-            <FieldLabel htmlFor={`stock.stocks[${poolIndex}].${key}`}>
+            <FieldLabel htmlFor={`stock.stocks[${poolIndex}].${key}`} required>
               {key === "quantity" ? m.common_in_stock() : m.products_low_at()}
             </FieldLabel>
             <StockInput
@@ -1634,6 +1635,7 @@ function Stocks({
                 key === "quantity" ? m.common_in_stock() : m.products_low_at()
               }
               onChange={(n) => setStock(pool?.key ?? "", { [key]: n })}
+              required
               value={pool?.[key] ?? Number.NaN}
             />
           </Field>
@@ -1645,7 +1647,7 @@ function Stocks({
     <div className="grid gap-4">
       {custom ? null : (
         <Field className="sm:max-w-48">
-          <FieldLabel htmlFor="stock.dimension">
+          <FieldLabel htmlFor="stock.dimension" required>
             {m.products_counted_by()}
           </FieldLabel>
           <DimensionMenu

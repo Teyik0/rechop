@@ -106,6 +106,7 @@ function NewLocationForm({ onDone }: { onDone: () => void }) {
               autoComplete="off"
               label={m.common_name()}
               placeholder={m.locations_name_placeholder()}
+              required
             />
           )}
         </form.AppField>

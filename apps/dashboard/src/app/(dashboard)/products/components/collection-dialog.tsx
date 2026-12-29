@@ -182,6 +182,7 @@ function CollectionForm({
                     ? m.collections_name_placeholder()
                     : form.getFieldValue("name")[locale]
                 }
+                required={language.enabled}
                 value={field.state.value ?? ""}
               />
             )}
@@ -195,6 +196,7 @@ function CollectionForm({
             description={m.collections_handle_hint()}
             label={m.common_handle()}
             placeholder={m.collections_handle_placeholder()}
+            required
             spellCheck={false}
           />
         )}

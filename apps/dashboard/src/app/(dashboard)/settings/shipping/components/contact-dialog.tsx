@@ -101,6 +101,7 @@ function ContactForm({
               autoComplete="email"
               label={m.settings_reply_email()}
               placeholder={m.settings_reply_placeholder()}
+              required
               type="email"
             />
           )}

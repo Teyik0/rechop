@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "common_skip": "Aller au contenu",
   "common_save": "Enregistrer",
+  "common_required": "* Obligatoire",
   "common_cancel": "Annuler",
   "common_back": "Retour",
   "common_discard": "Abandonner",

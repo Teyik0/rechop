@@ -130,6 +130,7 @@ export function OpenStore({
                 <field.SelectField
                   items={currencies}
                   label={m.auth_welcome_currency()}
+                  required
                 />
               )}
             </form.AppField>
@@ -138,6 +139,7 @@ export function OpenStore({
                 <field.SelectField
                   items={languages}
                   label={m.auth_welcome_language()}
+                  required
                 />
               )}
             </form.AppField>
@@ -163,6 +165,7 @@ export function OpenStore({
                       {m.auth_forgot_link()}
                     </Link>
                   }
+                  required
                   type="password"
                 />
               )}

@@ -114,6 +114,7 @@ function ConfirmForm({
             <field.TextareaField
               label={REASON_LABEL}
               placeholder={reasonExample}
+              required
               rows={2}
             />
           )}
