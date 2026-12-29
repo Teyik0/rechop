@@ -33,3 +33,5 @@ export const BUYER_DATA = { "x-buyer-data": true } as const;
 export const ANY_TEXT = String.raw`[\s\S]*`;
 
 export const PATTERN_ONLY_ECMASCRIPT_COMPILES = /\\[pP]\{|\(\?<[^=!]/u;
+
+export const MAX_MCP_BATCH = 100;

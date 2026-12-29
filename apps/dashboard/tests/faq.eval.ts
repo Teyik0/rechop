@@ -56,7 +56,7 @@ if (refused) {
 }
 const ask = asker(api, merchant);
 const writeTools = new Set(
-  routeTools(api, "admin")
+  routeTools(api)
     .filter(({ scope }) => scope === "mcp:write")
     .map(({ name }) => name),
 );

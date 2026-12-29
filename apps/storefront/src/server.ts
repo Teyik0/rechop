@@ -2,7 +2,6 @@ import { apiFetch, apiProxy } from "@rechop/server/client";
 import { tag } from "@rechop/server/lib/cdn/tags";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
-import { oauthPages } from "@rechop/server/oauth-pages";
 import { revalidateRoute } from "@rechop/server/revalidate";
 import { furin, notFound, revalidateTag } from "@teyik0/furin";
 import { Elysia } from "elysia";
@@ -24,13 +23,6 @@ const app = new Elysia()
   .all("/api/*", proxy)
   .all("/shop/mcp", proxy)
   .all("/.well-known/*", proxy)
-  .use(
-    oauthPages({
-      signin: "/sign-in",
-      twoFactor: "/sign-in/2fa",
-      consent: "/consent",
-    }),
-  )
   .use(revalidateRoute(env.PROXY_SECRET, revalidateTag))
   .use(
     await furin({

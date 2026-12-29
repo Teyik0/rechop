@@ -207,6 +207,7 @@ export const orderService = {
     start: CheckoutStart;
   }) {
     const pages = await admit({ id: storeId, organizationId }, sentPages, {
+      agent: placedBy !== null,
       customerId,
       ip,
       origin,

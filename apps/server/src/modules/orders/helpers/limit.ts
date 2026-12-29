@@ -3,13 +3,24 @@ import { overLimit } from "@rechop/server/lib/rate-limit";
 
 import { CheckoutLimitReached } from "../errors";
 
-export async function limitCheckouts(
+const counted = async (
   storeId: string,
-  { customerId, ip }: { customerId: string | null; ip?: string | null },
-) {
-  const guest = ip ? `${storeId}:${networkOf(ip)}` : undefined;
-  const over = customerId
-    ? await overLimit("checkout:customer", customerId)
-    : guest && (await overLimit("checkout:guest", guest));
-  return over ? new CheckoutLimitReached() : undefined;
+  {
+    agent,
+    customerId,
+    ip,
+  }: { agent: boolean; customerId: string | null; ip?: string | null },
+) => {
+  if (customerId) {
+    return await overLimit("checkout:customer", customerId);
+  }
+  const network = `${storeId}:${ip ? networkOf(ip) : ""}`;
+  if (agent) {
+    return await overLimit("checkout:agent", network);
+  }
+  return ip ? await overLimit("checkout:guest", network) : undefined;
+};
+
+export async function limitCheckouts(...asked: Parameters<typeof counted>) {
+  return (await counted(...asked)) ? new CheckoutLimitReached() : undefined;
 }

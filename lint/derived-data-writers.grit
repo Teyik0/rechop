@@ -154,14 +154,13 @@ or {
     writer = `notifyWithdrawn`,
     message = "Withdrawal.receiptEmailAt says the receipt was sent: only notifyWithdrawn writes it, once Resend took the email"
   ),
-  `$db.$write($table)` as $call where {
-    $table <: or { `storeDomainTable`, `oauthResourceTable` },
+  `$db.$write(storeDomainTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {
       JsFunctionDeclaration(id = `addDomains`),
       JsFunctionDeclaration(id = `removeDomains`)
     },
-    register_diagnostic(span=$call, message="A store domain and its shop MCP resource (oauth_resource) are written together: only addDomains and removeDomains write them")
+    register_diagnostic(span=$call, message="A store domain changes the hosts Better Auth trusts: only addDomains and removeDomains write it")
   },
   `$db.$write(storeOrderCounterTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },

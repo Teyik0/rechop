@@ -1,4 +1,3 @@
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { apiFetch, PROXY_SECRET_HEADER } from "@rechop/server/client";
 import { createIsomorphicFn } from "@teyik0/furin";
@@ -44,7 +43,6 @@ const createAuthOptions = (
   plugins: [
     emailOTPClient(),
     magicLinkClient(),
-    oauthProviderClient(),
     passkeyClient(),
     twoFactorClient(),
   ],

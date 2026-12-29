@@ -1,53 +1,31 @@
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  setSystemTime,
-  test,
-} from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
-import { authIssuer, mcpResourceUrl } from "@rechop/server/lib/env";
-import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
-import { cartRouter } from "@rechop/server/modules/carts";
-import { legalRouter } from "@rechop/server/modules/legal";
-import { localeRouter } from "@rechop/server/modules/locales";
-import { aiRouter } from "@rechop/server/modules/mcp";
-import { ordersRouter } from "@rechop/server/modules/orders";
-import { organizationRouter } from "@rechop/server/modules/organizations";
-import { platformRouter } from "@rechop/server/modules/platform";
-import { productsRouter } from "@rechop/server/modules/products";
-import { storeRouter } from "@rechop/server/modules/stores";
-import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
-import { auth } from "@rechop/server/plugins/auth.plugin";
-import { eq, inArray } from "drizzle-orm";
+import { PROXY_SECRET_HEADER, SHOPPER_IP_HEADER } from "@rechop/server/client";
+import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 
-import {
-  localeTable,
-  oauthClientResourceTable,
-  oauthClientTable,
-  oauthConsentTable,
-  oauthRefreshTokenTable,
-  oauthResourceTable,
-} from "../../drizzle/schema";
+import { localeTable, rateLimitTable } from "../../drizzle/schema";
 import { spiceWorldStoreId, termsId, testDb } from "../setup";
-import { browserOn, comeBackFromGoogle } from "../utils/browser";
-import {
-  createSession,
-  createSessionCookie,
-  createTestVariant,
-  delivery,
-  enableTwoFactor,
-  expectDefined,
-  LOCALE,
-  mockStripe,
-  randomLowerString,
-} from "../utils/helper";
-import { serveDomains, SHOP_HOSTS } from "../utils/stores";
+
+const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
+Bun.env.PROXY_SECRET = PROXY_SECRET;
+const { LIMITS } = await import("@rechop/server/lib/rate-limit");
+const { shopMcpResource } = await import("@rechop/server/lib/hosts/origins");
+const { cartRouter } = await import("@rechop/server/modules/carts");
+const { legalRouter } = await import("@rechop/server/modules/legal");
+const { localeRouter } = await import("@rechop/server/modules/locales");
+const { aiRouter } = await import("@rechop/server/modules/mcp");
+const { ordersRouter } = await import("@rechop/server/modules/orders");
+const { productsRouter } = await import("@rechop/server/modules/products");
+const { storeRouter } = await import("@rechop/server/modules/stores");
+const { foreignProduct } = await import("../utils/foreign");
+const { guestAt, guestEmail, orderRow } = await import("../utils/guests");
+const helper = await import("../utils/helper");
+const { createSessionCookie, createTestVariant, delivery, LOCALE, mockStripe } =
+  helper;
+const expectDefined: typeof helper.expectDefined = helper.expectDefined;
+const { serveDomains, SHOP_HOSTS } = await import("../utils/stores");
 
 const app = aiRouter(
   new Elysia()
@@ -62,231 +40,20 @@ const app = aiRouter(
 const stripe = await mockStripe();
 afterAll(() => stripe.restore());
 
-await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
-
-const shopMcpResourceUrls = SHOP_HOSTS.map(shopMcpResource);
-const [shopMcpResourceUrl, otherShopMcpResourceUrl] = shopMcpResourceUrls;
-expectDefined(shopMcpResourceUrl);
-expectDefined(otherShopMcpResourceUrl);
-const REDIRECT_URI = "http://localhost/cb";
+const [shopHost] = SHOP_HOSTS;
+const shopMcp = shopMcpResource(shopHost);
+const shop = new URL(shopMcp).origin;
 const HTTPS_URL = /^https:/u;
 const ENGLISH = "en" as const;
-const ENGLISH_SHOP_HOST = "localhost:4174";
 
-beforeAll(async () => {
-  await testDb.db
-    .insert(localeTable)
-    .values({ code: ENGLISH, searchConfig: "english", enabled: true });
-});
-const RESOURCE_METADATA = /resource_metadata="(?<url>[^"]+)"/u;
-
-const base64url = (bytes: ArrayBuffer) =>
-  Buffer.from(bytes).toString("base64url");
-
-const registerClient = async (extra: string[] = []) => {
-  await auth.handler(new Request(`${authIssuer(mcpResourceUrl)}/ok`));
-  const resources = await testDb.db
-    .select({ identifier: oauthResourceTable.identifier })
-    .from(oauthResourceTable)
-    .where(
-      inArray(oauthResourceTable.identifier, [
-        shopMcpResourceUrl,
-        mcpResourceUrl,
-      ]),
-    );
-  expect(resources).toHaveLength(2);
-  const clientId = crypto.randomUUID();
-  await testDb.db.insert(oauthClientTable).values({
-    id: clientId,
-    clientId,
-    name: "Shopping agent",
-    redirectUris: [REDIRECT_URI],
-    tokenEndpointAuthMethod: "none",
-    grantTypes: ["authorization_code", "refresh_token"],
-    responseTypes: ["code"],
-    requirePKCE: true,
-  });
-  await testDb.db.insert(oauthClientResourceTable).values(
-    [...shopMcpResourceUrls, mcpResourceUrl, ...extra].map((resourceId) => ({
-      id: crypto.randomUUID(),
-      clientId,
-      resourceId,
-      createdAt: new Date(),
-    })),
-  );
-  return clientId;
-};
-
-let caller = 0;
-const newCallerAddress = () => {
-  caller += 1;
-  return `198.22.0.${caller}`;
-};
-
-const authorize = async (
-  cookie: string,
-  clientId: string,
-  {
-    scope,
-    resource,
-    ...prompt
-  }: { prompt?: string; scope: string; resource: string },
-) => {
-  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)).buffer);
-  const challenge = base64url(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
-  );
-  const authorizeUrl = new URL(`${authIssuer(resource)}/oauth2/authorize`);
-  for (const [key, value] of Object.entries({
-    response_type: "code",
-    client_id: clientId,
-    redirect_uri: REDIRECT_URI,
-    scope,
-    resource,
-    state: "state",
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    ...prompt,
-  })) {
-    authorizeUrl.searchParams.set(key, value);
-  }
-  const redirect = await auth.handler(
-    new Request(authorizeUrl.href, {
-      headers: { cookie, "cf-connecting-ip": newCallerAddress() },
-    }),
-  );
-  const pageUrl = new URL(
-    String(redirect.headers.get("location")),
-    authorizeUrl,
-  );
-  return { oauthQuery: pageUrl.search.slice(1), pageUrl, verifier };
-};
-
-const consent = (cookie: string, oauthQuery: string, resource: string) =>
-  auth.handler(
-    new Request(`${authIssuer(resource)}/oauth2/consent`, {
-      method: "POST",
-      headers: {
-        cookie,
-        "content-type": "application/json",
-        "cf-connecting-ip": newCallerAddress(),
-      },
-      body: JSON.stringify({ accept: true, oauth_query: oauthQuery }),
-    }),
-  );
-
-const exchange = async (
-  clientId: string,
-  redirectUrl: string,
-  verifier: string,
-  resource: string,
-  headers: Record<string, string> = {},
-) => {
-  const code = new URL(redirectUrl).searchParams.get("code");
-  expectDefined(code);
-  const response = await auth.handler(
-    new Request(`${authIssuer(resource)}/oauth2/token`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/x-www-form-urlencoded",
-        "cf-connecting-ip": newCallerAddress(),
-        ...headers,
-      },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: REDIRECT_URI,
-        client_id: clientId,
-        code_verifier: verifier,
-        resource,
-      }),
-    }),
-  );
-  const { access_token: token } = (await response.json()) as {
-    access_token: string;
-  };
-  return token;
-};
-
-const dpopProof = async (
-  keys: CryptoKeyPair,
-  htu: string,
-  accessToken?: string,
-) => {
-  const encoded = (value: object) =>
-    Buffer.from(JSON.stringify(value)).toString("base64url");
-  const { crv, kty, x, y } = await crypto.subtle.exportKey(
-    "jwk",
-    keys.publicKey,
-  );
-  const signingInput = `${encoded({ alg: "ES256", typ: "dpop+jwt", jwk: { crv, kty, x, y } })}.${encoded(
-    {
-      htm: "POST",
-      htu,
-      jti: crypto.randomUUID(),
-      iat: Math.floor(Date.now() / 1000),
-      ...(accessToken && {
-        ath: base64url(
-          await crypto.subtle.digest(
-            "SHA-256",
-            new TextEncoder().encode(accessToken),
-          ),
-        ),
-      }),
-    },
-  )}`;
-  const signature = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    keys.privateKey,
-    new TextEncoder().encode(signingInput),
-  );
-  return `${signingInput}.${base64url(signature)}`;
-};
-
-const connectAgent = async (
-  cookie: string,
-  scope: string,
-  resource: string,
-) => {
-  const clientId = await registerClient();
-  const { oauthQuery, verifier } = await authorize(cookie, clientId, {
-    scope,
-    resource,
-  });
-  const consented = await consent(cookie, oauthQuery, resource);
-  const { url } = (await consented.json()) as { url: string };
-  return await exchange(clientId, url, verifier, resource);
-};
-
-const connectCustomer = async (
-  scope = "shop:read shop:write",
-  role: "customer" | "member" = "customer",
-  resource = shopMcpResourceUrl,
-) => {
-  const cookie = await createSessionCookie(testDb, role);
-  const clientId = await registerClient(
-    shopMcpResourceUrls.includes(resource) ? [] : [resource],
-  );
-  const { oauthQuery, verifier } = await authorize(cookie, clientId, {
-    scope,
-    resource,
-  });
-  const consented = await consent(cookie, oauthQuery, resource);
-  expect(consented.status).toBe(200);
-  const { url } = (await consented.json()) as { url: string };
-  return {
-    clientId,
-    cookie,
-    token: await exchange(clientId, url, verifier, resource),
-  };
-};
+const network = () =>
+  `2001:db8:${Array.from({ length: 2 }, () => Math.floor(Math.random() * 65_535).toString(16)).join(":")}`;
 
 const rpc = (
   resource: string,
-  token: string | null,
   method: string,
   params: Record<string, unknown> = {},
-  headers: Record<string, string> = {},
+  { from = `${network()}::1`, headers = {} } = {},
 ) =>
   app.handle(
     new Request(resource, {
@@ -297,7 +64,8 @@ const rpc = (
         "mcp-protocol-version": "2026-07-28",
         "mcp-method": method,
         ...(typeof params.name === "string" && { "mcp-name": params.name }),
-        ...(token && { authorization: `Bearer ${token}` }),
+        [SHOPPER_IP_HEADER]: from,
+        [PROXY_SECRET_HEADER]: PROXY_SECRET,
         ...headers,
       },
       body: JSON.stringify({
@@ -319,68 +87,152 @@ const rpc = (
     }),
   );
 
-describe.concurrent("shop MCP", () => {
-  test("publishes its own protected resource metadata", async () => {
-    const challenge = await rpc(shopMcpResourceUrl, null, "tools/list");
-    expect(challenge.status).toBe(401);
-    const metadataUrl = RESOURCE_METADATA.exec(
-      String(challenge.headers.get("www-authenticate")),
-    )?.groups?.url;
-    expectDefined(metadataUrl);
-    const metadata = await app.handle(new Request(metadataUrl));
-    expect(await metadata.json()).toMatchObject({
-      resource: shopMcpResourceUrl,
-      authorization_servers: [authIssuer(shopMcpResourceUrl)],
-      bearer_methods_supported: ["header"],
-      scopes_supported: ["shop:read", "shop:write"],
-    });
-  });
+const LEGACY = "2025-06-18";
 
-  test("advertises only the admin scopes on the admin resource", async () => {
-    const url = new URL(
-      "/.well-known/oauth-protected-resource/mcp",
-      mcpResourceUrl,
-    ).href;
-    const generated = await auth.handler(new Request(url));
-    const served = await app.handle(new Request(url));
-    expect(await served.json()).toEqual({
-      ...((await generated.json()) as Record<string, unknown>),
-      scopes_supported: ["mcp:read", "mcp:write"],
-    });
-  });
-
-  test("lets a customer consent and fill the cart through an agent", async () => {
-    const { clientId, cookie, token } = await connectCustomer();
-    const list = await rpc(shopMcpResourceUrl, token, "tools/list");
-    const { result } = (await list.json()) as {
-      result: { tools: { name: string; inputSchema: unknown }[] };
-    };
-    expect(
-      result.tools.find(({ name }) => name === "update_cart")?.inputSchema,
-    ).toMatchObject({
-      properties: {
-        items: {
-          properties: {
-            add: {
-              items: {
-                properties: {
-                  selections: {
-                    items: {
-                      properties: { optionId: {}, variantId: {}, quantity: {} },
-                    },
-                  },
-                },
-              },
-            },
-            set: { items: { properties: { id: {}, quantity: {} } } },
-            remove: { items: { format: "uuid" } },
-          },
-        },
+const legacy = (
+  body: unknown,
+  {
+    from = `${network()}::1`,
+    headers = {},
+    method = "POST",
+    resource = shopMcp,
+  }: {
+    from?: string;
+    headers?: Record<string, string>;
+    method?: string;
+    resource?: string;
+  } = {},
+) =>
+  app.handle(
+    new Request(resource, {
+      method,
+      headers: {
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+        ...(method === "POST" && { "mcp-protocol-version": LEGACY }),
+        [SHOPPER_IP_HEADER]: from,
+        [PROXY_SECRET_HEADER]: PROXY_SECRET,
+        ...headers,
       },
-    });
-    expect(result.tools.map(({ name }) => name).sort()).toEqual([
+      ...(method === "POST" && { body: JSON.stringify(body) }),
+    }),
+  );
+
+const answerOf = async (response: Response) => {
+  const text = await response.text();
+  const data = response.headers.get("content-type")?.includes("event-stream")
+    ? text
+        .split("\n")
+        .filter((line) => line.startsWith("data: "))
+        .map((line) => line.slice("data: ".length))
+        .join("")
+    : text;
+  return JSON.parse(data) as {
+    error?: { code: number; data?: { code?: string } };
+    result?: {
+      content?: [{ text: string }];
+      isError?: boolean;
+      protocolVersion?: string;
+      tools?: { name: string }[];
+    };
+  };
+};
+
+const legacyCall = async (
+  from: string,
+  name: string,
+  args: Record<string, unknown>,
+) => {
+  const { result } = await answerOf(
+    await legacy(
+      {
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name, arguments: args },
+      },
+      { from },
+    ),
+  );
+  expectDefined(result?.content);
+  return {
+    isError: Boolean(result.isError),
+    body: JSON.parse(result.content[0].text),
+  };
+};
+
+interface Tool {
+  annotations: { readOnlyHint: boolean };
+  inputSchema: {
+    properties: Record<string, { properties?: Record<string, unknown> }>;
+    required: string[];
+  };
+  name: string;
+}
+
+const toolsOf = async (resource = shopMcp) => {
+  const response = await rpc(resource, "tools/list");
+  expect(response.status).toBe(200);
+  const { result } = (await response.json()) as { result: { tools: Tool[] } };
+  return result.tools;
+};
+
+const agentAt = (resource = shopMcp, from = `${network()}::1`) => {
+  const call = async (
+    name: string,
+    args: Record<string, unknown> = {},
+    headers: Record<string, string> = {},
+  ) => {
+    const response = await rpc(
+      resource,
+      "tools/call",
+      { name, arguments: args },
+      { from, headers },
+    );
+    expect(response.status).toBe(200);
+    const { error, result } = (await response.json()) as {
+      error?: { message: string };
+      result?: { isError?: boolean; content: [{ text: string }] };
+    };
+    if (!result) {
+      return { isError: true, body: error };
+    }
+    const [{ text }] = result.content;
+    const parsed: unknown = text.startsWith("{") ? JSON.parse(text) : text;
+    return { isError: Boolean(result.isError), body: parsed };
+  };
+  return { call, from };
+};
+
+const buyer = () => ({ email: guestEmail(), name: "Camille Durand" });
+
+const servedStore = async (
+  name = "Autre boutique",
+  locale: typeof LOCALE | typeof ENGLISH = LOCALE,
+) => {
+  const handle = `shop-${crypto.randomUUID().slice(0, 8)}`;
+  const { data: store, error } = await treaty(storeRouter, {
+    headers: { cookie: await createSessionCookie(testDb) },
+  }).stores.post({
+    name,
+    currency: "EUR",
+    prices: { shareWith: spiceWorldStoreId },
+    handle,
+    locales: [locale],
+    defaultLocale: locale,
+  });
+  expect(error).toBeNull();
+  expectDefined(store);
+  const host = `${handle}.example.com`;
+  await serveDomains(testDb, store.id, { add: [host] });
+  return { id: store.id, mcp: shopMcpResource(host) };
+};
+
+describe.concurrent("shop MCP without sign-in", () => {
+  test("serves the shop tools to an agent that sends no token", async () => {
+    const tools = await toolsOf();
+    expect(tools.map(({ name }) => name).toSorted()).toEqual([
       "checkout_cart",
-      "get_cart",
       "get_legal",
       "get_product",
       "get_product_by_slug",
@@ -388,942 +240,460 @@ describe.concurrent("shop MCP", () => {
       "list_locations",
       "list_option_picks",
       "list_products",
-      "update_cart",
+      "quote_cart",
     ]);
-    for (const { inputSchema } of result.tools) {
-      expect(inputSchema).not.toMatchObject({ properties: { storeId: {} } });
+    for (const { inputSchema } of tools) {
+      expect(inputSchema.properties).not.toHaveProperty("storeId");
     }
-    const checkout = result.tools.find(({ name }) => name === "checkout_cart");
-    for (const filled of ["guest", "returnUrl", "cancelUrl", "withdrawalUrl"]) {
-      expect(checkout?.inputSchema).not.toMatchObject({
-        properties: { [filled]: {} },
-      });
-      expect(JSON.stringify(checkout?.inputSchema)).not.toContain(
-        `"${filled}"`,
-      );
+    const quote = tools.find(({ name }) => name === "quote_cart");
+    expect(quote?.annotations.readOnlyHint).toBe(true);
+    const checkout = tools.find(({ name }) => name === "checkout_cart");
+    expectDefined(checkout);
+    expect(checkout.annotations.readOnlyHint).toBe(false);
+    expect(checkout.inputSchema.required).toContain("guest");
+    for (const absent of [
+      "items",
+      "discountCode",
+      "returnUrl",
+      "cancelUrl",
+      "withdrawalUrl",
+    ]) {
+      expect(checkout.inputSchema.properties).not.toHaveProperty(absent);
     }
-    for (const ofTheSite of ["items", "discountCode"]) {
-      expect(checkout?.inputSchema).not.toMatchObject({
-        properties: { [ofTheSite]: {} },
-      });
-    }
-    const profile = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "get_shop",
-      arguments: {},
-    });
-    const listed = (await profile.json()) as {
-      result: { isError: boolean; content: [{ text: string }] };
-    };
-    expect(listed.result.isError).toBe(false);
-    expect(JSON.parse(listed.result.content[0].text)).toMatchObject({
-      name: "Spice World",
-      locales: [{ code: LOCALE, isDefault: true }],
-    });
-
-    const variant = await createTestVariant(testDb, { price: 800 });
-    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "update_cart",
-      arguments: {
-        locale: LOCALE,
-        items: { add: [{ variantId: variant.id, quantity: 2 }] },
-      },
-    });
-    const called = (await call.json()) as {
-      result: { isError: boolean; content: [{ text: string }] };
-    };
-    expect(called.result.isError).toBe(false);
-    expect(JSON.parse(called.result.content[0].text)).toMatchObject({
-      lines: [{ variantId: variant.id, quantity: 2, addedBy: clientId }],
-    });
-
-    const shopper = treaty(cartRouter, {
-      headers: {
-        cookie,
-        [PUBLIC_ORIGIN_HEADER]: new URL(shopMcpResourceUrl).origin,
-      },
-    });
-    const { data } = await shopper
-      .stores({ storeId: spiceWorldStoreId })
-      .cart.get({
-        query: { locale: LOCALE },
-      });
-    expect(data).toMatchObject({ lines: [{ addedBy: clientId }] });
+    expect(
+      Object.keys(
+        checkout.inputSchema.properties.guest?.properties ?? {},
+      ).toSorted(),
+    ).toEqual(["discountCode", "email", "items", "name", "replaces"]);
   });
 
-  test("lets an agent check out the cart, and leaves the payment to the customer", async () => {
-    const [{ clientId, cookie, token }, variant] = await Promise.all([
-      connectCustomer(),
-      createTestVariant(testDb, { price: 800 }),
-    ]);
-    const call = async (name: string, args: Record<string, unknown>) => {
-      const response = await rpc(shopMcpResourceUrl, token, "tools/call", {
-        name,
-        arguments: { locale: LOCALE, ...args },
-      });
-      const { result } = (await response.json()) as {
-        result: { isError: boolean; content: [{ text: string }] };
-      };
-      return {
-        isError: result.isError,
-        body: JSON.parse(result.content[0].text),
-      };
+  test("lets an agent find a product, price it and get the payment link of a guest order", async () => {
+    const variant = await createTestVariant(testDb, { price: 800, stock: 5 });
+    const { call } = agentAt();
+    const { body: store } = await call("get_shop");
+    expect(store).toMatchObject({
+      locales: [{ code: LOCALE, isDefault: true }],
+    });
+    const { body: product } = await call("get_product", {
+      locale: LOCALE,
+      id: variant.productId,
+    });
+    expect(product).toMatchObject({
+      variants: [{ id: variant.id, price: 800, stockState: "in" }],
+    });
+    const items = [{ variantId: variant.id, quantity: 2 }];
+    const { body: quote } = await call("quote_cart", {
+      locale: LOCALE,
+      items,
+    });
+    expect(quote).toMatchObject({
+      lines: [{ quantity: 2, totalPrice: 1600 }],
+      currency: "EUR",
+      blockedBy: null,
+    });
+    const { body: legal } = (await call("get_legal", { locale: LOCALE })) as {
+      body: { terms: { id: string } };
     };
-    const fill = () =>
-      call("update_cart", {
-        items: { add: [{ variantId: variant.id, quantity: 1 }] },
-      });
-    const { body: legal } = await call("get_legal", {});
-    const accepted = { termsId: legal.terms.id };
-    expect(
-      await call("checkout_cart", { delivery, ...accepted }),
-    ).toMatchObject({
-      isError: true,
-      body: { code: "CART_EMPTY" },
+    expect(legal.terms.id).toBe(termsId);
+    const quoted = quote as {
+      totalAmount: number;
+      shipping: { maxDays: number };
+    };
+    const guest = { ...buyer(), items };
+    const placed = await call("checkout_cart", {
+      locale: LOCALE,
+      guest,
+      delivery,
+      termsId,
+      expected: {
+        total: quoted.totalAmount,
+        currency: "EUR",
+        maxDays: quoted.shipping.maxDays,
+      },
     });
-    expect((await fill()).isError).toBe(false);
-    expect(await call("checkout_cart", accepted)).toMatchObject({
-      isError: true,
-      body: { code: "SHIPPING_ADDRESS_REQUIRED" },
-    });
-    expect(await call("checkout_cart", { delivery })).toMatchObject({
-      isError: true,
-      body: { code: "validation", property: "/termsId" },
-    });
-    expect(
-      await call("checkout_cart", {
-        delivery,
-        termsId: Bun.randomUUIDv7(),
-      }),
-    ).toMatchObject({
-      isError: true,
-      body: { code: "TERMS_CHANGED", termsId: accepted.termsId },
-    });
-
-    const first = await call("checkout_cart", { delivery, ...accepted });
-    expect(first).toMatchObject({
+    expect(placed).toMatchObject({
       isError: false,
       body: {
         checkoutUrl: expect.stringMatching(HTTPS_URL),
-        order: {
-          status: "PENDING",
-          delivery,
-          ...accepted,
-          maxDays: 30,
-          placedBy: clientId,
-        },
+        order: { status: "PENDING", delivery, termsId, placedBy: "mcp" },
       },
     });
-    const session = await auth.api.getSession({ headers: { cookie } });
-    expectDefined(session);
-    const shop = new URL(shopMcpResourceUrl).origin;
+    const { order } = placed.body as { order: { id: string } };
     expect(stripe.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        customer_email: session.user.email,
+        customer_email: guest.email,
         success_url: `${shop}/${LOCALE}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${shop}/${LOCALE}/cart`,
-        metadata: expect.objectContaining({ orderId: first.body.order.id }),
+        metadata: expect.objectContaining({ orderId: order.id }),
       }),
       expect.objectContaining({
         stripeAccount: `acct_test_${testDb.shopOrganizationId}`,
       }),
     );
-
-    const again = await call("checkout_cart", accepted);
-    expect(again).toMatchObject({
-      isError: false,
-      body: { order: { status: "PENDING", delivery } },
+    expect(await orderRow(order.id)).toMatchObject({
+      status: "PENDING",
+      customerId: null,
+      guestId: expect.any(String),
+      buyerEmail: guest.email,
+      placedBy: "mcp",
+      withdrawalUrl: `${shop}/${LOCALE}/withdrawal`,
     });
+
+    const replaced = await call("checkout_cart", {
+      locale: LOCALE,
+      guest: { ...guest, replaces: order.id },
+      delivery,
+      termsId,
+    });
+    expect(replaced.isError).toBe(false);
+    expect(await orderRow(order.id)).toMatchObject({ status: "CANCELLED" });
   });
 
-  test("keeps the checkout from an agent that may only read", async () => {
-    const { token } = await connectCustomer("shop:read");
-    const refused = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "checkout_cart",
-      arguments: { locale: LOCALE, delivery },
+  test("leaves an order placed on the shop's site to the site", async () => {
+    const variant = await createTestVariant(testDb);
+    const order = await guestAt().order({
+      items: [{ variantId: variant.id, quantity: 1 }],
     });
-    expect(refused.status).toBe(403);
-    expect(refused.headers.get("www-authenticate")).toContain(
-      'error="insufficient_scope"',
+    expect((await orderRow(order.id)).placedBy).toBeNull();
+  });
+
+  test("ignores a token the agent sends", async () => {
+    const { call } = agentAt();
+    expect(
+      await call("get_shop", {}, { authorization: "Bearer not-a-token" }),
+    ).toMatchObject({ isError: false, body: { id: spiceWorldStoreId } });
+  });
+
+  test("publishes no sign-in for the shop", async () => {
+    const metadata = await app.handle(
+      new Request(`${shop}/.well-known/oauth-protected-resource/shop/mcp`),
     );
+    expect(metadata.status).toBe(404);
+    const listed = await rpc(shopMcp, "tools/list");
+    expect(listed.headers.get("www-authenticate")).toBeNull();
   });
 
-  test("tells who sells in the shop, and its terms", async () => {
-    const { token } = await connectCustomer("shop:read");
-    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "get_legal",
-      arguments: { locale: LOCALE },
-    });
-    const { result } = (await call.json()) as {
-      result: { content: [{ text: string }] };
-    };
-    expect(JSON.parse(result.content[0].text)).toMatchObject({
-      seller: { legalName: "Spice World (boutique de démonstration)" },
-      terms: { id: termsId, version: 1 },
-      privacy: { version: 1 },
+  test("serves no shop on a host that is not a store's", async () => {
+    const response = await rpc("http://api.internal/shop/mcp", "tools/list");
+    expect(response.status).toBe(404);
+  });
+
+  test("orders for nobody but the guest the agent names", async () => {
+    const variant = await createTestVariant(testDb);
+    expect(
+      await agentAt().call(
+        "checkout_cart",
+        {
+          locale: LOCALE,
+          items: [{ variantId: variant.id, quantity: 1 }],
+          delivery,
+          termsId,
+        },
+        { cookie: await createSessionCookie(testDb, "customer") },
+      ),
+    ).toMatchObject({ isError: true, body: { code: "BUYER_REQUIRED" } });
+  });
+
+  test("has no tool that reads a buyer", async () => {
+    const { call } = agentAt();
+    const calls = await Promise.all(
+      ["get_cart", "update_cart", "list_account_orders"].map((name) =>
+        call(name),
+      ),
+    );
+    for (const refused of calls) {
+      expect(refused).toMatchObject({ isError: true });
+    }
+  });
+
+  test("keeps the agent in the store of the host it called", async () => {
+    const other = await servedStore();
+    expect(
+      await agentAt().call("get_shop", { storeId: other.id }),
+    ).toMatchObject({ body: { id: spiceWorldStoreId } });
+    expect(
+      await agentAt(other.mcp).call("get_shop", { storeId: spiceWorldStoreId }),
+    ).toMatchObject({ body: { id: other.id } });
+  });
+
+  test("refuses the product of another merchant like an unknown one", async () => {
+    const { variantId } = await foreignProduct();
+    const { call } = agentAt();
+    expect(
+      await call("checkout_cart", {
+        locale: LOCALE,
+        guest: { ...buyer(), items: [{ variantId, quantity: 1 }] },
+        delivery,
+        termsId,
+      }),
+    ).toMatchObject({
+      isError: true,
+      body: { code: "VARIANT_NOT_AVAILABLE" },
     });
   });
 
   test("serves each shop its own languages, on its own domain", async () => {
-    const { data: store, error } = await treaty(storeRouter, {
-      headers: { cookie: await createSessionCookie(testDb) },
-    }).stores.post({
-      name: "English shop",
-      currency: "EUR",
-      prices: { shareWith: spiceWorldStoreId },
-      handle: "english-shop",
-      locales: [ENGLISH],
-      defaultLocale: ENGLISH,
+    await testDb.db
+      .insert(localeTable)
+      .values({ code: ENGLISH, searchConfig: "english", enabled: true })
+      .onConflictDoNothing();
+    const english = await servedStore("English shop", ENGLISH);
+    expect(await agentAt(english.mcp).call("get_shop")).toMatchObject({
+      body: { id: english.id, locales: [{ code: ENGLISH, isDefault: true }] },
     });
-    expect(error).toBeNull();
-    expectDefined(store);
-    await serveDomains(testDb, store.id, { add: [ENGLISH_SHOP_HOST] });
-    const resource = shopMcpResource(ENGLISH_SHOP_HOST);
-    const languagesOf = async (shop: string) => {
-      const { token } = await connectCustomer("shop:read", "customer", shop);
-      const call = await rpc(shop, token, "tools/call", {
-        name: "get_shop",
-        arguments: {},
-      });
-      const { result } = (await call.json()) as {
-        result: { content: [{ text: string }] };
-      };
-      return JSON.parse(result.content[0].text).locales;
-    };
-    expect(await languagesOf(resource)).toEqual([
-      { code: ENGLISH, isDefault: true },
-    ]);
-    expect(await languagesOf(shopMcpResourceUrl)).toEqual([
-      { code: LOCALE, isDefault: true },
-    ]);
+    expect(await agentAt().call("get_shop")).toMatchObject({
+      body: { locales: [{ code: LOCALE, isDefault: true }] },
+    });
   });
 
   test("introduces itself as the store it serves, its name quoted as data", async () => {
-    const handle = `shop-${crypto.randomUUID().slice(0, 8)}`;
-    const name = 'Le "Comptoir" des épices';
-    const { data: store, error } = await treaty(storeRouter, {
-      headers: { cookie: await createSessionCookie(testDb) },
-    }).stores.post({
-      name,
-      currency: "EUR",
-      prices: { shareWith: spiceWorldStoreId },
-      handle,
-      locales: [LOCALE],
-      defaultLocale: LOCALE,
-    });
-    expect(error).toBeNull();
-    expectDefined(store);
-    const host = `${handle}.example.com`;
-    await serveDomains(testDb, store.id, { add: [host] });
-    const resource = shopMcpResource(host);
-    const { token } = await connectCustomer("shop:read", "customer", resource);
-    const discover = await rpc(resource, token, "server/discover");
+    const { mcp } = await servedStore('Le "Comptoir" des épices');
+    const discover = await rpc(mcp, "server/discover");
     const { result } = (await discover.json()) as {
       result: { instructions: string };
     };
     expect(result.instructions).toStartWith(
-      'You shop for the signed-in customer of the store named "Le \\"Comptoir\\" des épices".\n',
+      'You shop for a customer of the store named "Le \\"Comptoir\\" des épices".\n',
     );
+    expect(result.instructions).toContain("\nNobody signs in here");
+    expect(result.instructions).not.toContain("signed-in");
   });
 
-  test("binds the token to the shop resource only", async () => {
-    const { token } = await connectCustomer();
-    const admin = await rpc(mcpResourceUrl, token, "tools/list");
-    expect(admin.status).toBe(401);
-  });
-
-  test("refuses a token issued by another shop", async () => {
-    const { token } = await connectCustomer();
-    const other = await rpc(otherShopMcpResourceUrl, token, "tools/list");
-    expect(other.status).toBe(401);
-  });
-
-  test("keeps a token issued by the other shop to that shop", async () => {
-    const { token } = await connectCustomer(
-      "shop:read",
-      "customer",
-      otherShopMcpResourceUrl,
-    );
-    const own = await rpc(otherShopMcpResourceUrl, token, "tools/list");
-    expect(own.status).toBe(200);
-    const first = await rpc(shopMcpResourceUrl, token, "tools/list");
-    expect(first.status).toBe(401);
-  });
-
-  test("accepts a DPoP proof made for the public shop URL behind the proxy", async () => {
-    const keys = await crypto.subtle.generateKey(
-      { name: "ECDSA", namedCurve: "P-256" },
-      false,
-      ["sign", "verify"],
-    );
-    const cookie = await createSessionCookie(testDb, "customer");
-    const clientId = await registerClient();
-    const { oauthQuery, verifier } = await authorize(cookie, clientId, {
-      scope: "shop:read",
-      resource: shopMcpResourceUrl,
-    });
-    const consented = await consent(cookie, oauthQuery, shopMcpResourceUrl);
-    const { url } = (await consented.json()) as { url: string };
-    const token = await exchange(clientId, url, verifier, shopMcpResourceUrl, {
-      dpop: await dpopProof(
-        keys,
-        `${authIssuer(shopMcpResourceUrl)}/oauth2/token`,
+  test("serves an agent that still speaks the 2025 protocol", async () => {
+    const from = `${network()}::1`;
+    const initialized = await answerOf(
+      await legacy(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: LEGACY,
+            capabilities: {},
+            clientInfo: { name: "old-agent", version: "1.0.0" },
+          },
+        },
+        { from },
       ),
+    );
+    expect(initialized.result?.protocolVersion).toBe(LEGACY);
+    const listed = await answerOf(
+      await legacy(
+        { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+        { from },
+      ),
+    );
+    expect(listed.result?.tools?.map(({ name }) => name)).toContain(
+      "checkout_cart",
+    );
+    expect(listed.result?.tools?.map(({ name }) => name)).not.toContain(
+      "get_cart",
+    );
+    const variant = await createTestVariant(testDb, { price: 700 });
+    const items = [{ variantId: variant.id, quantity: 1 }];
+    expect(
+      await legacyCall(from, "quote_cart", { locale: LOCALE, items }),
+    ).toMatchObject({ isError: false, body: { lines: [{ totalPrice: 700 }] } });
+    const placed = await legacyCall(from, "checkout_cart", {
+      locale: LOCALE,
+      guest: { ...buyer(), items },
+      delivery,
+      termsId,
     });
-    const call = await rpc(
-      "http://api.internal/shop/mcp",
-      null,
+    expect(placed).toMatchObject({
+      isError: false,
+      body: {
+        checkoutUrl: expect.stringMatching(HTTPS_URL),
+        order: { status: "PENDING", placedBy: "mcp" },
+      },
+    });
+    const [agentOrders] = await testDb.db
+      .select()
+      .from(rateLimitTable)
+      .where(
+        eq(
+          rateLimitTable.key,
+          `checkout:agent:${spiceWorldStoreId}:${from.slice(0, -"::1".length)}`,
+        ),
+      );
+    expect(agentOrders?.count).toBe(1);
+  });
+
+  test("keeps each 2025 agent in the store of the host it called", async () => {
+    const other = await servedStore();
+    const shopOf = async (resource: string, storeId: string) => {
+      const { result } = await answerOf(
+        await legacy(
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "get_shop", arguments: { storeId } },
+          },
+          { resource, headers: { authorization: "Bearer someone-else" } },
+        ),
+      );
+      expectDefined(result?.content);
+      return JSON.parse(result.content[0].text).id;
+    };
+    const asked = Array.from({ length: 10 }, (_, index) =>
+      index % 2
+        ? shopOf(other.mcp, spiceWorldStoreId)
+        : shopOf(shopMcp, other.id),
+    );
+    expect(await Promise.all(asked)).toEqual(
+      Array.from({ length: 10 }, (_, index) =>
+        index % 2 ? other.id : spiceWorldStoreId,
+      ),
+    );
+  });
+
+  test("counts a batch no further than the SDK serves it", async () => {
+    const prefix = network();
+    const list = (id: number) => ({
+      jsonrpc: "2.0",
+      id,
+      method: "tools/list",
+      params: {},
+    });
+    await legacy(
+      Array.from({ length: 500 }, (_, id) => list(id)),
+      { from: `${prefix}::1` },
+    );
+    const [row] = await testDb.db
+      .select()
+      .from(rateLimitTable)
+      .where(
+        eq(
+          rateLimitTable.key,
+          `shop-mcp:network:${spiceWorldStoreId}:${prefix}`,
+        ),
+      );
+    expect(row?.count).toBe(100);
+  });
+
+  test("closes the 2025 session routes of the shop", async () => {
+    const [opened, closed] = await Promise.all([
+      legacy(undefined, { method: "GET" }),
+      legacy(undefined, { method: "DELETE" }),
+    ]);
+    expect([opened.status, closed.status]).toEqual([405, 405]);
+  });
+
+  test("counts each message of a batch against the network's calls", async () => {
+    const prefix = network();
+    const key = `shop-mcp:network:${spiceWorldStoreId}:${prefix}`;
+    const list = (id: number) => ({
+      jsonrpc: "2.0",
+      id,
+      method: "tools/list",
+      params: {},
+    });
+    expect((await legacy(list(1), { from: `${prefix}::1` })).status).toBe(200);
+    await testDb.db
+      .update(rateLimitTable)
+      .set({ count: LIMITS["shop-mcp:network"].max - 2 })
+      .where(eq(rateLimitTable.key, key));
+    const batch = await legacy([list(2), list(3), list(4)], {
+      from: `${prefix}::2`,
+    });
+    expect(batch.status).toBe(429);
+    expect(await batch.json()).toMatchObject({
+      error: { data: { code: "SHOP_MCP_LIMIT_REACHED" } },
+    });
+  });
+
+  test("refuses a network over its calls to a shop, and only there", async () => {
+    const prefix = network();
+    const key = `shop-mcp:network:${spiceWorldStoreId}:${prefix}`;
+    const { max } = LIMITS["shop-mcp:network"];
+    const known = await rpc(
+      shopMcp,
       "tools/list",
       {},
-      {
-        [PUBLIC_ORIGIN_HEADER]: new URL(shopMcpResourceUrl).origin,
-        authorization: `DPoP ${token}`,
-        dpop: await dpopProof(keys, shopMcpResourceUrl, token),
-      },
+      { from: `${prefix}::1` },
     );
-    expect(call.status).toBe(200);
+    expect(known.status).toBe(200);
+    const [row] = await testDb.db
+      .select()
+      .from(rateLimitTable)
+      .where(eq(rateLimitTable.key, key));
+    expectDefined(row);
+    await testDb.db
+      .update(rateLimitTable)
+      .set({ count: max })
+      .where(eq(rateLimitTable.key, key));
+    const refused = await rpc(
+      shopMcp,
+      "tools/list",
+      {},
+      { from: `${prefix}::2` },
+    );
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(await refused.json()).toMatchObject({
+      error: { data: { code: "SHOP_MCP_LIMIT_REACHED" } },
+    });
+    const other = await servedStore();
+    const otherShop = await rpc(
+      other.mcp,
+      "tools/list",
+      {},
+      { from: `${prefix}::3` },
+    );
+    expect(otherShop.status).toBe(200);
+    const otherNetwork = await rpc(shopMcp, "tools/list");
+    expect(otherNetwork.status).toBe(200);
   });
 
-  test("signs in and asks consent on the host the agent connects through", async () => {
-    const clientId = await registerClient();
-    const { pageUrl } = await authorize("", clientId, {
-      scope: "shop:read",
-      resource: otherShopMcpResourceUrl,
-    });
-    expect(pageUrl.origin).toBe(new URL(otherShopMcpResourceUrl).origin);
-    expect(pageUrl.pathname).toBe("/oauth/signin");
-    const cookie = await createSessionCookie(testDb, "customer");
-    const { pageUrl: consentUrl } = await authorize(cookie, clientId, {
-      scope: "shop:read",
-      resource: otherShopMcpResourceUrl,
-    });
-    expect(consentUrl.origin).toBe(new URL(otherShopMcpResourceUrl).origin);
-    expect(consentUrl.pathname).toBe("/oauth/consent");
-  });
-
-  test("serves no shop MCP on the back office host", async () => {
-    const shopOnDashboard = new URL("/shop/mcp", mcpResourceUrl).href;
-    const call = await rpc(shopOnDashboard, null, "tools/list");
-    expect(call.status).toBe(404);
-    const metadata = await app.handle(
-      new Request(
-        new URL(
-          "/.well-known/oauth-protected-resource/shop/mcp",
-          mcpResourceUrl,
-        ).href,
-      ),
-    );
-    expect(metadata.status).toBe(404);
-  });
-
-  test("delegates an admin as a customer on the shop server", async () => {
-    const { token } = await connectCustomer("shop:read", "member");
-    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "list_products",
-      arguments: { locale: LOCALE, sortBy: "stock" },
-    });
-    const called = (await call.json()) as {
-      result: { isError: boolean; content: [{ text: string }] };
-    };
-    expect(called.result.isError).toBe(true);
-    expect(JSON.parse(called.result.content[0].text)).toMatchObject({
-      status: 422,
-    });
-  });
-
-  test("refuses a customer the admin resource at consent", async () => {
-    const cookie = await createSessionCookie(testDb, "customer");
-    const clientId = await registerClient();
-    const { oauthQuery } = await authorize(cookie, clientId, {
-      scope: "mcp:read",
-      resource: mcpResourceUrl,
-    });
-    const response = await consent(cookie, oauthQuery, mcpResourceUrl);
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      code: "MCP_MEMBER_REQUIRED",
-    });
-  });
-
-  test("ties a member's admin consent and token to the active organization", async () => {
-    const { cookie, organizationId } = await createSession(testDb);
-    const clientId = await registerClient();
-    const { oauthQuery, verifier } = await authorize(cookie, clientId, {
-      scope: "mcp:read",
-      resource: mcpResourceUrl,
-    });
-    const consented = await consent(cookie, oauthQuery, mcpResourceUrl);
-    expect(consented.status).toBe(200);
-    const { url } = (await consented.json()) as { url: string };
-    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
-    const [, payload] = token.split(".");
-    expectDefined(payload);
-
-    const [consents, tools] = await Promise.all([
-      testDb.db
-        .select({ referenceId: oauthConsentTable.referenceId })
-        .from(oauthConsentTable)
-        .where(eq(oauthConsentTable.clientId, clientId)),
-      rpc(mcpResourceUrl, token, "tools/list"),
-    ]);
-
-    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
-      expect.objectContaining({ org: organizationId }),
-    );
-    expect(consents).toEqual([{ referenceId: organizationId }]);
-    expect(tools.status).toBe(200);
-  });
-
-  test("switches organization on the consent page without restarting the request", async () => {
-    const [member, other] = await Promise.all([
-      createSession(testDb),
-      createSession(testDb, "member", { organization: "own" }),
-    ]);
-    const organizationId = String(other.organizationId);
-    await auth.api.addMember({
-      body: { userId: member.userId, organizationId, role: "member" },
-    });
-    const clientId = await registerClient();
-    const { oauthQuery, verifier } = await authorize(member.cookie, clientId, {
-      prompt: "consent",
-      scope: "mcp:read offline_access",
-      resource: mcpResourceUrl,
-    });
-
-    const switched = await auth.handler(
-      new Request(`${authIssuer(mcpResourceUrl)}/organization/set-active`, {
-        method: "POST",
-        headers: {
-          cookie: member.cookie,
-          "content-type": "application/json",
-          "cf-connecting-ip": newCallerAddress(),
-          origin: new URL(mcpResourceUrl).origin,
-        },
-        body: JSON.stringify({ organizationId, oauth_query: oauthQuery }),
-      }),
-    );
-    expect(switched.status).toBe(200);
-    const organization = (await switched.json()) as object;
-    expect(organization).toMatchObject({ id: organizationId });
-    expect(organization).not.toHaveProperty("redirect");
-
-    const cookie = switched.headers
-      .getSetCookie()
-      .map((one) => one.split(";")[0])
-      .join("; ");
-    const consented = await consent(cookie, oauthQuery, mcpResourceUrl);
-    const { url } = (await consented.json()) as { url: string };
-    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
-    const [, payload] = token.split(".");
-    expectDefined(payload);
-    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
-      expect.objectContaining({ org: organizationId }),
-    );
-  });
-
-  test("serves the shop to a grant that also holds admin scopes", async () => {
-    const { cookie } = await createSession(testDb);
-    const clientId = await registerClient();
-    const { oauthQuery, verifier } = await authorize(cookie, clientId, {
-      scope: "mcp:read shop:read",
-      resource: shopMcpResourceUrl,
-    });
-    const consented = await consent(cookie, oauthQuery, shopMcpResourceUrl);
-    const { url } = (await consented.json()) as { url: string };
-    const token = await exchange(clientId, url, verifier, shopMcpResourceUrl);
-
-    expect((await rpc(shopMcpResourceUrl, token, "tools/list")).status).toBe(
-      200,
-    );
-  });
-
-  test("sends a member without an active organization to pick one before consent", async () => {
-    const [owner, colleague] = await Promise.all([
-      createSession(testDb, "member", { organization: "own" }),
-      createSession(testDb, "customer", { twoFactor: true }),
-    ]);
-    const organizationId = String(owner.organizationId);
-    await auth.api.addMember({
-      body: { userId: colleague.userId, organizationId, role: "member" },
-    });
-    const clientId = await registerClient();
-    const { oauthQuery, pageUrl, verifier } = await authorize(
-      colleague.cookie,
-      clientId,
-      { scope: "mcp:read", resource: mcpResourceUrl },
-    );
-    expect(pageUrl.pathname).toBe(OAUTH_PAGES.selectOrganization);
-
-    const { headers } = await auth.api.setActiveOrganization({
-      body: { organizationId },
-      headers: { cookie: colleague.cookie },
-      returnHeaders: true,
-    });
-    const cookie = headers
-      .getSetCookie()
-      .map((one) => one.split(";")[0])
-      .join("; ");
-    const resumed = await auth.handler(
-      new Request(`${authIssuer(mcpResourceUrl)}/oauth2/continue`, {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ postLogin: true, oauth_query: oauthQuery }),
-      }),
-    );
-    const { url: consentPage } = (await resumed.json()) as { url: string };
-    const consentUrl = new URL(consentPage, mcpResourceUrl);
-    expect(consentUrl.pathname).toBe(OAUTH_PAGES.consent);
-
-    const consented = await consent(
-      cookie,
-      consentUrl.search.slice(1),
-      mcpResourceUrl,
-    );
-    const { url } = (await consented.json()) as { url: string };
-    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
-    const [, payload] = token.split(".");
-    expectDefined(payload);
-    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
-      expect.objectContaining({ org: organizationId }),
-    );
-  });
-
-  test("a member who leaves takes their agents' access to the organization, not their shopping agent", async () => {
-    const [owner, colleague] = await Promise.all([
-      createSession(testDb, "member", { organization: "own" }),
-      createSession(testDb, "customer", { twoFactor: true }),
-    ]);
-    const organizationId = String(owner.organizationId);
-    await auth.api.addMember({
-      body: { userId: colleague.userId, organizationId, role: "member" },
-    });
-    await auth.api.setActiveOrganization({
-      body: { organizationId },
-      headers: { cookie: colleague.cookie },
-    });
-    const agent = await connectAgent(
-      colleague.cookie,
-      "mcp:read offline_access",
-      mcpResourceUrl,
-    );
-    const clientId = await registerClient();
-    const { oauthQuery, verifier } = await authorize(
-      colleague.cookie,
-      clientId,
-      { scope: "mcp:read", resource: mcpResourceUrl },
-    );
-    const { url: unused } = (await (
-      await consent(colleague.cookie, oauthQuery, mcpResourceUrl)
-    ).json()) as { url: string };
-    await connectAgent(
-      colleague.cookie,
-      "shop:read offline_access",
-      shopMcpResourceUrl,
-    );
-    const shopClientId = await registerClient();
-    const shopCode = await authorize(colleague.cookie, shopClientId, {
-      scope: "shop:read",
-      resource: shopMcpResourceUrl,
-    });
-    const { url: unusedShop } = (await (
-      await consent(colleague.cookie, shopCode.oauthQuery, shopMcpResourceUrl)
-    ).json()) as { url: string };
-    const stored = async () => {
-      const [consents, refreshTokens] = await Promise.all([
-        testDb.db
-          .select({ organization: oauthConsentTable.referenceId })
-          .from(oauthConsentTable)
-          .where(eq(oauthConsentTable.userId, colleague.userId)),
-        testDb.db
-          .select({ organization: oauthRefreshTokenTable.referenceId })
-          .from(oauthRefreshTokenTable)
-          .where(eq(oauthRefreshTokenTable.userId, colleague.userId)),
-      ]);
-      return {
-        consents: consents
-          .map(({ organization }) => organization ?? "")
-          .toSorted(),
-        refreshTokens: refreshTokens
-          .map(({ organization }) => organization ?? "")
-          .toSorted(),
-      };
-    };
-    expect(await stored()).toEqual({
-      consents: ["", "", organizationId, organizationId],
-      refreshTokens: ["", organizationId],
-    });
-    expect((await rpc(mcpResourceUrl, agent, "tools/list")).status).toBe(200);
-
-    await auth.api.leaveOrganization({
-      body: { organizationId },
-      headers: { cookie: colleague.cookie },
-    });
-
-    expect(await stored()).toEqual({
-      consents: ["", ""],
-      refreshTokens: [""],
-    });
-    expect((await rpc(mcpResourceUrl, agent, "tools/list")).status).not.toBe(
-      200,
-    );
-    expect(
-      await exchange(clientId, unused, verifier, mcpResourceUrl),
-    ).toBeUndefined();
-    expect(
-      await exchange(
-        shopClientId,
-        unusedShop,
-        shopCode.verifier,
-        shopMcpResourceUrl,
-      ),
-    ).toBeDefined();
-  });
-
-  test("an account signed out, reset or blocked by Rechop loses every agent, for good", async () => {
-    const admin = await createSession(testDb, "customer", {
-      role: "admin",
-      twoFactor: true,
-    });
-    const { platform } = treaty(platformRouter, {
-      headers: { cookie: admin.cookie },
-    });
-    const reason = { reason: "Stolen laptop" };
-    const cut = async (
-      act: (id: string) => PromiseLike<{ error: unknown }>,
-      restore: (id: string) => PromiseLike<unknown>,
-    ) => {
-      const { cookie, userId } = await createSession(testDb, "member");
-      const agents = await Promise.all(
-        (
-          [
-            ["mcp:read offline_access", mcpResourceUrl],
-            ["shop:read offline_access", shopMcpResourceUrl],
-          ] as const
-        ).map(async ([scope, resource]) => ({
-          resource,
-          token: await connectAgent(cookie, scope, resource),
-        })),
-      );
-      const answers = () =>
-        Promise.all(
-          agents.map(
-            async ({ resource, token }) =>
-              (await rpc(resource, token, "tools/list")).status,
-          ),
-        );
-      const pending = await registerClient();
-      const { oauthQuery, verifier } = await authorize(cookie, pending, {
-        scope: "shop:read",
-        resource: shopMcpResourceUrl,
-      });
-      const { url } = (await (
-        await consent(cookie, oauthQuery, shopMcpResourceUrl)
-      ).json()) as { url: string };
-      expect(await answers()).toEqual([200, 200]);
-
-      expect((await act(userId)).error).toBeNull();
-
-      expect(await answers()).toEqual([403, 403]);
-      expect(
-        await exchange(pending, url, verifier, shopMcpResourceUrl),
-      ).toBeUndefined();
-      await restore(userId);
-      expect(await answers()).toEqual([403, 403]);
-      expect(
-        await testDb.db.$count(
-          oauthRefreshTokenTable,
-          eq(oauthRefreshTokenTable.userId, userId),
-        ),
-      ).toBe(0);
-    };
-
-    await Promise.all([
-      cut(
-        (id) => platform.users({ id }).sessions.delete(),
-        () => Promise.resolve(),
-      ),
-      cut(
-        (id) => platform.users({ id })["two-factor"].delete(reason),
-        (id) => enableTwoFactor(testDb, id),
-      ),
-      cut(
-        (id) => platform.users({ id }).block.put(reason),
-        (id) => platform.users({ id }).block.delete(),
-      ),
-    ]);
-  });
-
-  test("a member removed by Rechop loses the agents of that organization only", async () => {
-    const [admin, owner, { cookie, userId }] = await Promise.all([
-      createSession(testDb, "customer", { role: "admin", twoFactor: true }),
-      createSession(testDb, "member", { organization: "own" }),
-      createSession(testDb, "customer", { twoFactor: true }),
-    ]);
-    const organizationId = String(owner.organizationId);
-    await auth.api.addMember({
-      body: { userId, organizationId, role: "member" },
-    });
-    await auth.api.setActiveOrganization({
-      body: { organizationId },
-      headers: { cookie },
-    });
-    const agents = await Promise.all(
-      (
-        [
-          ["mcp:read offline_access", mcpResourceUrl],
-          ["shop:read offline_access", shopMcpResourceUrl],
-        ] as const
-      ).map(async ([scope, resource]) => ({
-        resource,
-        token: await connectAgent(cookie, scope, resource),
-      })),
-    );
-    const answers = () =>
-      Promise.all(
-        agents.map(
-          async ({ resource, token }) =>
-            (await rpc(resource, token, "tools/list")).status,
-        ),
-      );
-    expect(await answers()).toEqual([200, 200]);
-
-    const { error } = await treaty(platformRouter, {
-      headers: { cookie: admin.cookie },
-    })
-      .platform.merchants({ id: organizationId })
-      .members({ userId })
-      .delete({ reason: "Asked by the owner" });
-
-    expect(error).toBeNull();
-    expect(await answers()).toEqual([403, 200]);
-  });
-
-  test("asks a read-only agent to step up before changing the cart", async () => {
-    const { token } = await connectCustomer("shop:read");
-    const variant = await createTestVariant(testDb);
-    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "update_cart",
-      arguments: {
+  test("counts the orders of agents apart from the site's guests", async () => {
+    const prefix = network();
+    const variant = await createTestVariant(testDb, { stock: 10 });
+    const items = [{ variantId: variant.id, quantity: 1 }];
+    const order = (from: string) =>
+      agentAt(shopMcp, from).call("checkout_cart", {
         locale: LOCALE,
-        items: { add: [{ variantId: variant.id, quantity: 1 }] },
-      },
+        guest: { ...buyer(), items },
+        delivery,
+        termsId,
+      });
+    expect((await order(`${prefix}::1`)).isError).toBe(false);
+    const key = `checkout:agent:${spiceWorldStoreId}:${prefix}`;
+    await testDb.db
+      .update(rateLimitTable)
+      .set({ count: LIMITS["checkout:agent"].max })
+      .where(eq(rateLimitTable.key, key));
+    const sessions = stripe.create.mock.calls.length;
+    expect(await order(`${prefix}::2`)).toMatchObject({
+      isError: true,
+      body: { code: "CHECKOUT_LIMIT_REACHED" },
     });
-    expect(call.status).toBe(403);
-    expect(call.headers.get("www-authenticate")).toContain("shop:write");
-  });
-});
-
-const signIn = (email: string, oauthQuery: string, cookie = "") =>
-  auth.handler(
-    new Request(`${authIssuer(mcpResourceUrl)}/sign-in/email`, {
-      method: "POST",
-      headers: {
-        cookie,
-        "content-type": "application/json",
-        "cf-connecting-ip": newCallerAddress(),
-        origin: new URL(mcpResourceUrl).origin,
-      },
-      body: JSON.stringify({
-        email,
-        password: "password",
-        oauth_query: oauthQuery,
-      }),
-    }),
-  );
-
-describe.concurrent("an agent's request in the sign-in pages", () => {
-  test("resumes the agent once a browser without a session signs in", async () => {
-    const { email } = await createSession(testDb, "member", {
-      twoFactor: false,
-    });
-    const { oauthQuery, pageUrl } = await authorize(
-      "",
-      await registerClient(),
-      {
-        scope: "mcp:read",
-        resource: mcpResourceUrl,
-      },
-    );
-    expect(pageUrl.pathname).toBe(OAUTH_PAGES.signin);
-
-    const signedIn = await signIn(email, oauthQuery);
-    expect(signedIn.status).toBe(200);
-    const { url } = (await signedIn.json()) as { url: string };
-    expect(new URL(url, mcpResourceUrl).pathname).toBe(OAUTH_PAGES.consent);
+    expect(stripe.create.mock.calls.length).toBe(sessions);
+    const site = await guestAt(spiceWorldStoreId, {
+      [SHOPPER_IP_HEADER]: `${prefix}::3`,
+      [PROXY_SECRET_HEADER]: PROXY_SECRET,
+    }).ask({ items });
+    expect(site.error).toBeNull();
   });
 
-  test("leaves a signed-in browser where it is when it confirms its password", async () => {
-    const { cookie, email } = await createSession(testDb, "member", {
-      twoFactor: false,
-    });
-    const { oauthQuery } = await authorize(cookie, await registerClient(), {
-      prompt: "consent",
-      scope: "mcp:read",
-      resource: mcpResourceUrl,
-    });
-
-    const confirmed = await signIn(email, oauthQuery, cookie);
-    expect(confirmed.status).toBe(200);
-    expect(await confirmed.json()).toMatchObject({
-      redirect: false,
-      user: { email },
-    });
-  });
-
-  test("asks a signed-in browser to sign in again, then brings it to consent", async () => {
-    const { cookie, email } = await createSession(testDb, "member", {
-      twoFactor: false,
-    });
-    const { oauthQuery, pageUrl } = await authorize(
-      cookie,
-      await registerClient(),
-      { prompt: "login", scope: "mcp:read", resource: mcpResourceUrl },
-    );
-    expect(pageUrl.pathname).toBe(OAUTH_PAGES.signin);
-
-    const signedIn = await signIn(email, oauthQuery, cookie);
-    expect(signedIn.status).toBe(200);
-    const { url } = (await signedIn.json()) as { url: string };
-    expect(new URL(url, mcpResourceUrl).pathname).toBe(OAUTH_PAGES.consent);
-  });
-
-  test("takes a merchant without a store to consent once it is open, never past it", async () => {
-    const { cookie, userId } = await createSession(testDb, "customer");
-    const clientId = await registerClient();
-    const { oauthQuery, pageUrl, verifier } = await authorize(
-      cookie,
-      clientId,
-      { scope: "mcp:read", resource: mcpResourceUrl },
-    );
-    expect(pageUrl.pathname).toBe(OAUTH_PAGES.selectOrganization);
-
-    const { data: opened, error } = await treaty(organizationRouter, {
-      headers: { cookie },
-    }).organization.post({
-      name: "Fromagerie Camille",
-      handle: `fromagerie-${randomLowerString(10)}`,
-      currency: "EUR",
-      locale: LOCALE,
-    });
-    expect(error).toBeNull();
-    expectDefined(opened);
-    const switched = await auth.handler(
-      new Request(`${authIssuer(mcpResourceUrl)}/organization/set-active`, {
-        method: "POST",
-        headers: {
-          cookie,
-          "content-type": "application/json",
-          "cf-connecting-ip": newCallerAddress(),
-          origin: new URL(mcpResourceUrl).origin,
-        },
-        body: JSON.stringify({
-          organizationId: opened.organizationId,
-          oauth_query: oauthQuery,
+  test("refuses an agent that tries many discount codes", async () => {
+    const variant = await createTestVariant(testDb);
+    const { call } = agentAt();
+    const items = [{ variantId: variant.id, quantity: 1 }];
+    const tries = await Promise.all(
+      Array.from({ length: LIMITS["discount:user"].max + 1 }, (_, index) =>
+        call("quote_cart", {
+          locale: LOCALE,
+          items,
+          discountCode: `NOPE${index}X${Date.now()}`,
         }),
+      ),
+    );
+    expect(tries).toContainEqual(
+      expect.objectContaining({
+        isError: true,
+        body: expect.objectContaining({ code: "DISCOUNT_ATTEMPTS_EXCEEDED" }),
       }),
     );
-    expect(switched.status).toBe(200);
-    expect((await switched.json()) as object).not.toHaveProperty("url");
-    const active = switched.headers
-      .getSetCookie()
-      .map((one) => one.split(";")[0])
-      .join("; ");
-
-    const resumed = await auth.handler(
-      new Request(`${authIssuer(mcpResourceUrl)}/oauth2/continue`, {
-        method: "POST",
-        headers: { cookie: active, "content-type": "application/json" },
-        body: JSON.stringify({ postLogin: true, oauth_query: oauthQuery }),
-      }),
-    );
-    const { url: consentPage } = (await resumed.json()) as { url: string };
-    const consentUrl = new URL(consentPage, mcpResourceUrl);
-    expect(consentUrl.pathname).toBe(OAUTH_PAGES.consent);
-    expect(consentUrl.searchParams.has("code")).toBe(false);
-
-    const unprotected = await consent(
-      active,
-      consentUrl.search.slice(1),
-      mcpResourceUrl,
-    );
-    expect(unprotected.status).toBe(403);
-
-    await enableTwoFactor(testDb, userId);
-    const consented = await consent(
-      active,
-      consentUrl.search.slice(1),
-      mcpResourceUrl,
-    );
-    const { url } = (await consented.json()) as { url: string };
-    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
-    const [, payload] = token.split(".");
-    expectDefined(payload);
-    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
-      expect.objectContaining({ org: opened.organizationId }),
-    );
-  });
-});
-
-describe("an agent's request that expired", () => {
-  afterEach(() => {
-    setSystemTime();
-  });
-
-  test.serial(
-    "lets the merchant sign in, and the agent ask again",
-    async () => {
-      const { email } = await createSession(testDb, "member", {
-        twoFactor: false,
-      });
-      const clientId = await registerClient();
-      const { oauthQuery } = await authorize("", clientId, {
-        scope: "mcp:read",
-        resource: mcpResourceUrl,
-      });
-      setSystemTime(new Date(Date.now() + 11 * 60_000));
-
-      const signedIn = await signIn(email, oauthQuery);
-      expect(signedIn.status).toBe(200);
-      expect(await signedIn.json()).toMatchObject({
-        redirect: false,
-        user: { email },
-      });
-      const cookie = signedIn.headers
-        .getSetCookie()
-        .map((one) => one.split(";")[0])
-        .join("; ");
-      const resumed = await auth.handler(
-        new Request(`${authIssuer(mcpResourceUrl)}/oauth2/continue`, {
-          method: "POST",
-          headers: { cookie, "content-type": "application/json" },
-          body: JSON.stringify({ postLogin: true, oauth_query: oauthQuery }),
-        }),
-      );
-      expect(resumed.status).not.toBe(200);
-
-      const { pageUrl } = await authorize(cookie, clientId, {
-        scope: "mcp:read",
-        resource: mcpResourceUrl,
-      });
-      expect(pageUrl.pathname).toBe(OAUTH_PAGES.consent);
-    },
-  );
-
-  test.serial("lets a merchant come back from Google, without it", async () => {
-    const { oauthQuery } = await authorize("", await registerClient(), {
-      scope: "mcp:read",
-      resource: mcpResourceUrl,
-    });
-    setSystemTime(new Date(Date.now() + 11 * 60_000));
-    const welcome = `${new URL(mcpResourceUrl).origin}/welcome?${oauthQuery}`;
-    const browser = browserOn(undefined);
-
-    const { landed } = await comeBackFromGoogle(browser, {
-      callbackURL: welcome,
-      email: `${crypto.randomUUID()}@example.com`,
-      oauthQuery,
-    });
-
-    expect(landed).toBe(welcome);
-    expect(browser.cookie()).toContain("session_token");
   });
 });
