@@ -14,7 +14,6 @@
   "chat_retry": "Retry",
   "chat_message": "Message",
   "chat_placeholder": "Ask the assistant…",
-  "chat_stored": "Stored on this device only",
   "chat_stop": "Stop",
   "chat_send": "Send",
   "chat_approvals": "Changes waiting for approval",
@@ -58,7 +57,6 @@
   "chat_mode_hint": "Whether the assistant asks before it changes something",
   "chat_mode_ask": "Ask first",
   "chat_mode_auto": "Auto-approve",
-  "chat_mode_auto_note": "Applies changes, but asks before deletions, discounts and other sensitive ones.",
   "chat_change_removed": "· removed",
   "chat_change_becomes": "becomes",
   "chat_change_more": [
