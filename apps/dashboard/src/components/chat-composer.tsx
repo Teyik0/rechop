@@ -205,10 +205,11 @@ export function Composer({
           </span>
         </InputGroupAddon>
       </InputGroup>
-      <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
-        {mode === "auto" ? `${m.chat_mode_auto_note()} ` : null}
-        {stored ? m.chat_stored() : m.chat_not_stored()}
-      </p>
+      {stored ? null : (
+        <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
+          {m.chat_not_stored()}
+        </p>
+      )}
     </form>
   );
 }
