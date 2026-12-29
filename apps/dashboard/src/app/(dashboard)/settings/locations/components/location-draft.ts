@@ -74,6 +74,14 @@ export const readyFields = (
     ? { readyTime: String(minutes), readyUnit: "MINUTES" }
     : { readyTime: String(minutes / 60), readyUnit: "HOURS" };
 
+export const readyLabel = ({
+  readyTime,
+  readyUnit,
+}: Pick<LocationDraft, "readyTime" | "readyUnit">) =>
+  readyUnit === "HOURS"
+    ? m.locations_pickup_hours({ shown: readyTime })
+    : m.locations_pickup_minutes({ shown: readyTime });
+
 const NINE_TO_SIX = [{ opens: "09:00", closes: "18:00" }];
 const USUAL_WEEK: Week = {
   mon: NINE_TO_SIX,

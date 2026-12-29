@@ -52,7 +52,7 @@
   "home_step_price": "Price it in this store",
   "home_step_price_hint": "A product sells here once it has a price in this store.",
   "home_step_delivery": "Ship or offer pickup",
-  "home_step_delivery_hint": "One flat rate and one delivery time per country, or order pickup at one of its {#link}locations{/link}, open in the next 7 days.",
+  "home_step_delivery_hint": "Either one is enough: one flat rate and one delivery time per country, or order pickup at one of its {#link}locations{/link}, open in the next 7 days.",
   "home_step_seller": "Say who sells",
   "home_step_seller_hint": "Checkout is refused until your stores can show who sells, a business Rechop can sell for.",
   "home_step_texts": "Publish your terms and privacy policy",

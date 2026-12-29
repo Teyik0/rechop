@@ -52,7 +52,7 @@
   "home_step_price": "Donnez-lui un prix dans cette boutique",
   "home_step_price_hint": "Un produit se vend ici dès qu’il a un prix dans cette boutique.",
   "home_step_delivery": "Livrez ou proposez le retrait",
-  "home_step_delivery_hint": "Un tarif et un délai de livraison par pays, ou le retrait des commandes dans l’un de ses {#link}lieux{/link}, ouvert dans les 7 prochains jours.",
+  "home_step_delivery_hint": "L’un des deux suffit : un tarif et un délai de livraison par pays, ou le retrait des commandes dans l’un de ses {#link}lieux{/link}, ouvert dans les 7 prochains jours.",
   "home_step_seller": "Indiquez qui vend",
   "home_step_seller_hint": "Le paiement est refusé tant que vos boutiques ne peuvent pas afficher le vendeur, une entreprise pour laquelle Rechop peut vendre.",
   "home_step_texts": "Publiez vos conditions de vente et votre politique de confidentialité",
