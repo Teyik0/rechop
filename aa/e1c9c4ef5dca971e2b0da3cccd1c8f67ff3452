@@ -1,0 +1,35 @@
+AGENTS.md
+  s_b7acaf3d47fb91::t_96e6da4e001d84 46
+apps/dashboard/src/components/chat.tsx
+  s_b7acaf3d47fb91::t_20607cca0bed49 536
+apps/server/src/modules/mcp/web-search.ts
+  s_b7acaf3d47fb91::t_1f71c13e5ac0a6 13-14,36-40,54,56-58,63-67,116
+apps/server/tests/mcp/chat-web.test.ts
+  s_b7acaf3d47fb91::t_4e42c2c07f413e 155,197-200
+apps/server/tests/mcp/tools.eval.ts
+  s_fb2240eebb946c::t_c779e6e97059b3 1,15,41-68,209,523,565,615-619,638,657
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aae1c9c4ef5dca971e2b0da3cccd1c8f67ff3452",
+  "prompts": {},
+  "sessions": {
+    "s_b7acaf3d47fb91": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8219ffa1-d41a-4d49-b587-33733bf6c709",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_fb2240eebb946c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8cd20d75-03a5-4356-a8c3-a0626c16991d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
