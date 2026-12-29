@@ -1,0 +1,41 @@
+apps/dashboard/messages/en/home.json
+  s_ebd70d7249c156::t_48b0791ac4f8e4 55
+apps/dashboard/messages/en/settings.json
+  s_ebd70d7249c156::t_60c68e514e14e7 126-127,151-154
+apps/dashboard/messages/fr/home.json
+  s_ebd70d7249c156::t_c557811defee00 55
+apps/dashboard/messages/fr/settings.json
+  s_ebd70d7249c156::t_04854ad0c0db6a 126-127,151-154
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-draft.ts
+  s_ebd70d7249c156::t_28e73cae05e3ae 77-84
+apps/server/src/modules/mcp/instructions.ts
+  s_ebd70d7249c156::t_c8afa3c50c49cd 10
+apps/dashboard/src/app/(dashboard)/settings/locations/components/opening-status.tsx
+  s_fb2240eebb946c::t_b912b5607cdc16 13,128
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/shipping-rates.tsx
+  s_fb2240eebb946c::t_ee58626e61381e 3,22-25,116-157,175-177,184,273-277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fadd7ecb844d012809f3731acc82cfad729781d8",
+  "prompts": {},
+  "sessions": {
+    "s_ebd70d7249c156": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f2a668b-1446-425d-84f2-aa1b6c152894",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_fb2240eebb946c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8cd20d75-03a5-4356-a8c3-a0626c16991d",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
