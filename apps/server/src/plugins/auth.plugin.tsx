@@ -755,12 +755,29 @@ const notServed = () =>
     { status: 404, headers: { "content-type": "application/problem+json" } },
   );
 
+const platformOrigin = async (request: Request) => {
+  const origin = await publicOrigin(request);
+  return origin && platformOrigins.includes(origin) ? origin : undefined;
+};
+
+const servesAccounts = async (request: Request) =>
+  !request.headers.has(PUBLIC_ORIGIN_HEADER) ||
+  Boolean(await platformOrigin(request));
+
+const sessionOf = async (request: Request, disableCookieCache = true) =>
+  (await servesAccounts(request))
+    ? await auth.api.getSession({
+        headers: request.headers,
+        query: { disableCookieCache },
+      })
+    : null;
+
 export const authHandler = async (request: Request) => {
   if (!request.headers.has(PUBLIC_ORIGIN_HEADER)) {
     return auth.handler(request);
   }
-  const origin = await publicOrigin(request);
-  if (!(origin && platformOrigins.includes(origin))) {
+  const origin = await platformOrigin(request);
+  if (!origin) {
     return notServed();
   }
   const proxied = new Request(onOrigin(request.url, origin), request);
@@ -879,14 +896,13 @@ const memberActor = async (
     entry === "session"
       ? null
       : (delegatedUsers.get(request) ??
-        (await apiKeyDelegation(request.headers.get("x-api-key"))));
+        ((await servesAccounts(request))
+          ? await apiKeyDelegation(request.headers.get("x-api-key"))
+          : null));
   if (delegation) {
     return { ...delegation, organizationId: delegation.organizationId ?? null };
   }
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true },
-  });
+  const session = await sessionOf(request);
   return {
     organizationId: session && activeOrganizationOf(session.session),
     user: session?.user,
@@ -912,10 +928,7 @@ export const betterAuthPlugin = new Elysia({
         const delegation = delegatedUsers.get(request);
         const session = delegation
           ? null
-          : await auth.api.getSession({
-              headers: request.headers,
-              query: { disableCookieCache: level !== "optional" },
-            });
+          : await sessionOf(request, level !== "optional");
         const user = delegation?.user ?? session?.user ?? null;
         log.set({
           user: user ? { id: user.id, role: user.role } : { role: "anonymous" },
@@ -940,10 +953,7 @@ export const betterAuthPlugin = new Elysia({
         set.headers["cache-control"] = "private, no-store";
         const session = delegatedUsers.has(request)
           ? null
-          : await auth.api.getSession({
-              headers: request.headers,
-              query: { disableCookieCache: true },
-            });
+          : await sessionOf(request);
         if (!session) {
           return problem("Unauthorized");
         }

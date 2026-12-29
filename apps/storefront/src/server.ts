@@ -1,4 +1,4 @@
-import { apiFetch, apiProxy } from "@rechop/server/client";
+import { apiFetch, apiProxy, MEMBER_CREDENTIALS } from "@rechop/server/client";
 import { tag } from "@rechop/server/lib/cdn/tags";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
@@ -17,6 +17,7 @@ const proxy = apiProxy(
   env.PROXY_SECRET,
   env.BEHIND_EDGE === "1",
   apiFetch(env.API_SOCKETS),
+  MEMBER_CREDENTIALS,
 );
 
 const app = new Elysia()

@@ -1,6 +1,6 @@
-import { visitorOn } from "./customers";
 import type { TestDatabase } from "./db-manager";
 import { BUYER_NAME, buyerEmail, shopOrigin, shopperAt } from "./helper";
+import { visitorOn } from "./visitors";
 
 export const signInShopper = async ({
   buyer = crypto.randomUUID(),

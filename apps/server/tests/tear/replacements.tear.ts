@@ -24,8 +24,7 @@ import { CANCEL_LOST, customerPays, seenOrder, sessionState } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { PUBLIC_ORIGIN_HEADER } = await import("@rechop/server/client");
-const { delivery, shopperAt } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const RIVALS = [0, 1] as const;
 type Rival = (typeof RIVALS)[number];
@@ -66,10 +65,7 @@ const openRivals = async (o: Options) => {
       })
     : null;
   const one = await newShopper(shops[0]);
-  const same = { cookie: one.cookie, [PUBLIC_ORIGIN_HEADER]: shops[1].origin };
-  const two = o.twoStores
-    ? { ...one, ...(await shopperAt(same, shops[1].id)) }
-    : await newShopper(shops[1]);
+  const two = await newShopper(shops[1], o.twoStores ? one.buyer : undefined);
   const rivals = [one, two] as const;
   const items = [{ variantId: item.variantId, quantity: 1 }];
   await fillCart(one, items, discount ? code : undefined);

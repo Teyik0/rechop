@@ -1,5 +1,6 @@
 -- The shoppers leave the accounts of the dashboard: a customer's account is the sheet of their email
--- at one merchant. Run with the API stopped. Nothing is half done: a refusal below rolls it all back.
+-- at one merchant. The release before it cannot read this schema: its deploy is a few minutes of
+-- downtime. Nothing is half done: a refusal below rolls it all back.
 LOCK TABLE "user", "Customer" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
 DO $$
 DECLARE
