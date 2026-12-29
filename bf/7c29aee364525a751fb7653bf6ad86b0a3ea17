@@ -1,0 +1,98 @@
+apps/server/tests/assortment.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 29
+apps/server/tests/orders/guest-checkout.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 47
+apps/server/tests/orders/pickup.test.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 38
+apps/server/tests/orders/reconcile.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 18
+apps/server/tests/customer-privacy.test.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 25
+apps/server/tests/orders/discount-stores.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 36
+apps/server/tests/orders/shipping.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 36
+apps/server/tests/customers.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 45-46
+apps/server/tests/orders/stripe-checkout.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 17
+apps/server/tests/discounts.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 31
+apps/server/tests/inventories.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 41
+apps/server/tests/store-prices.test.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 32
+apps/server/tests/utils/shoppers.ts
+  s_10eb433a929a97::t_f2837e61674ff3 1,3-58
+  s_10eb433a929a97::t_b6cf49fd28ef5e 2
+apps/server/tests/platform-teams.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 30
+apps/server/tests/orders/discounts.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 53-54
+apps/server/tests/orders/locale.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 32
+apps/server/tests/carts/cart.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 32
+apps/server/tests/locations.test.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 50
+apps/server/tests/orders/taxes.test.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 44
+apps/server/tests/utils/parcels.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 28
+apps/server/tests/withdrawals.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 50
+apps/server/tests/orders/cart-wide-promotions.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 21
+apps/server/tests/pack-prices.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 32
+apps/server/tests/carts/choices.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 32
+apps/server/tests/platform-user-actions.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 29
+apps/server/tests/products/pack-only.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 27
+apps/server/tests/platform-users.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 22
+apps/server/tests/orders/bundles.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 27
+apps/server/tests/orders/discount-attempts.test.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 9-11
+apps/server/tests/cdn.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 44
+apps/server/tests/account-privacy.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 30
+apps/server/tests/orders/promotions.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 31
+apps/server/tests/legal-texts.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 38
+apps/server/tests/orders/checkout.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 55
+apps/server/tests/orders/isolation.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 37
+apps/server/tests/orders/refund.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 25
+apps/server/tests/launch.test.ts
+  s_10eb433a929a97::t_2ff8fa98bec18b 40
+apps/server/tests/assembly.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 31
+apps/server/tests/orders/routes.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 38
+apps/server/tests/payments.test.ts
+  s_10eb433a929a97::t_f2837e61674ff3 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf7c29aee364525a751fb7653bf6ad86b0a3ea17",
+  "prompts": {},
+  "sessions": {
+    "s_10eb433a929a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fca89952-b4c5-4374-8ed6-8981f25ff327",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
