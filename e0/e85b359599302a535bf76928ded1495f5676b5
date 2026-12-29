@@ -1,0 +1,22 @@
+apps/storefront/src/app/account/components/data.tsx
+  s_10eb433a929a97::t_1579a6425ff634 23-24,27,30,50,77
+  s_10eb433a929a97::t_4fe128b331d3c0 55
+apps/storefront/src/app/account/page.tsx
+  s_10eb433a929a97::t_1579a6425ff634 9,32,80-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e0e85b359599302a535bf76928ded1495f5676b5",
+  "prompts": {},
+  "sessions": {
+    "s_10eb433a929a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fca89952-b4c5-4374-8ed6-8981f25ff327",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

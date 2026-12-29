@@ -1,0 +1,79 @@
+apps/dashboard/src/app/(login)/account/delete/page.tsx
+  s_10eb433a929a97::t_73027ad107ab05 1-96
+apps/dashboard/messages/fr/auth.json
+  s_10eb433a929a97::t_73027ad107ab05 141-156
+apps/storefront/src/app/account/components/profile.tsx
+  s_10eb433a929a97::t_8215167d617354 13-19,30-31,125,128,162,201,210-213
+apps/storefront/src/app/checkout/components/shop-checkout.tsx
+  s_10eb433a929a97::t_c6e92c54e853e0 29
+  s_10eb433a929a97::t_59d4ce7a751f42 61,109-129
+  s_10eb433a929a97::t_9d9dfccbef517e 130-131
+apps/server/tests/customer-accounts.test.ts
+  s_10eb433a929a97::t_6768472757c160 1086-1093
+packages/emails/src/delete-account.tsx
+  s_10eb433a929a97::t_ce53d9d05877c4 10,12,21,23,45,56-57
+packages/sdk/package.json
+  s_10eb433a929a97::t_e9f41ed02a39e0 3
+apps/server/src/modules/customers/model.ts
+  s_10eb433a929a97::t_ce53d9d05877c4 88
+infra/README.md
+  s_10eb433a929a97::t_ce53d9d05877c4 128
+apps/storefront/src/app/account/page.tsx
+  s_10eb433a929a97::t_c6e92c54e853e0 30,46-52
+  s_10eb433a929a97::t_8215167d617354 33,81-84,87
+AGENTS.md
+  s_10eb433a929a97::t_65fd8d69393e2a 36
+apps/storefront/src/app/withdrawal/page.tsx
+  s_10eb433a929a97::t_1a31c033893181 60-66,69-70,73-74
+  s_10eb433a929a97::t_c6e92c54e853e0 6
+apps/server/drizzle/20261228003232_storefront_accounts/migration.sql
+  s_10eb433a929a97::t_ce53d9d05877c4 17,43-44
+apps/server/tests/customers.test.ts
+  s_10eb433a929a97::t_6768472757c160 15,35,363-397
+  s_10eb433a929a97::t_bda0d24a10b3e0 398
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_10eb433a929a97::t_ce53d9d05877c4 27
+  s_10eb433a929a97::t_73027ad107ab05 176
+apps/storefront/messages/en/account.json
+  s_10eb433a929a97::t_c6e92c54e853e0 79,108-109
+apps/server/src/modules/legal/templates.ts
+  s_10eb433a929a97::t_ce53d9d05877c4 336,394
+apps/storefront/src/components/shopper.tsx
+  s_10eb433a929a97::t_c6e92c54e853e0 42,47-49,53-56
+  s_10eb433a929a97::t_1a31c033893181 7-10,17,34-41,43-46,50-52,57-58,67,69
+apps/dashboard/messages/en/auth.json
+  s_10eb433a929a97::t_73027ad107ab05 141-156
+apps/dashboard/src/app/(login)/welcome/components/leave.tsx
+  s_10eb433a929a97::t_73027ad107ab05 1-42
+apps/server/src/modules/orders/model.ts
+  s_10eb433a929a97::t_ce53d9d05877c4 206
+apps/storefront/src/components/google-return.tsx
+  s_10eb433a929a97::t_ea4ca11157b0d9 16-20,38,41-43
+apps/server/src/plugins/auth.plugin.tsx
+  s_10eb433a929a97::t_587fd10b5024e4 574
+packages/sdk/README.md
+  s_10eb433a929a97::t_e9f41ed02a39e0 133
+apps/storefront/messages/fr/account.json
+  s_10eb433a929a97::t_c6e92c54e853e0 79,108-109
+apps/storefront/src/app/(auth)/sign-up/page.tsx
+  s_10eb433a929a97::t_8215167d617354 37,39,51-52,69,78,83-88,99,101-102,104-105,107,109,116,120,122,136,138
+  s_10eb433a929a97::t_ed6a7cb29aec0f 38,118
+bun.lock
+  s_10eb433a929a97::t_141f8bcacb6ecb 167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "12e4fe665afdb6cf0fc82c81ae2e46f06749f9be",
+  "prompts": {},
+  "sessions": {
+    "s_10eb433a929a97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fca89952-b4c5-4374-8ed6-8981f25ff327",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
