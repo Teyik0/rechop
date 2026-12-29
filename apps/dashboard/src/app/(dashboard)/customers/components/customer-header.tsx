@@ -1,9 +1,15 @@
 import type * as CustomerModel from "@rechop/server/modules/customers/model";
-import { CalendarIcon, CopyIcon, MailIcon } from "lucide-react";
+import {
+  CalendarIcon,
+  CopyIcon,
+  KeyRoundIcon,
+  MailIcon,
+  ShoppingBagIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { UserAvatar } from "../../../../components/user-avatar";
-import { customerName, formatDate } from "../../../../lib/format";
+import { customerName, formatDate, formatList } from "../../../../lib/format";
 import { m } from "../../../../paraglide/messages";
 
 const copy = async (text: string) => {
@@ -14,6 +20,35 @@ const copy = async (text: string) => {
     toast.error(m.common_copy_failed());
   }
 };
+
+const waysOf = ({ password, google }: CustomerModel.customerAccount) =>
+  formatList([
+    m.customers_way_code(),
+    ...(password ? [m.customers_way_password()] : []),
+    ...(google ? [m.customers_way_google()] : []),
+  ]);
+
+function AccountLine({
+  customer: { account, email },
+}: {
+  customer: CustomerModel.customerResult;
+}) {
+  if (account) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <KeyRoundIcon className="size-3.5" />
+        {m.customers_account_since({ date: formatDate(account.since) })} ·{" "}
+        {waysOf(account)}
+      </span>
+    );
+  }
+  return email ? (
+    <span className="inline-flex items-center gap-1.5">
+      <ShoppingBagIcon className="size-3.5" />
+      {m.customers_paid_as_guest()}
+    </span>
+  ) : null;
+}
 
 export function CustomerHeader({
   customer,
@@ -46,6 +81,9 @@ export function CustomerHeader({
             <CalendarIcon className="size-3.5" />
             {m.customers_since_date({ date: formatDate(customer.createdAt) })}
           </span>
+          {customer.forgettable || customer.account ? (
+            <AccountLine customer={customer} />
+          ) : null}
         </div>
       </div>
     </div>

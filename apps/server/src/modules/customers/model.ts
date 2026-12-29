@@ -59,6 +59,23 @@ export const facets = t.ObjectClosed({
 });
 export type facets = UnwrapSchema<typeof facets>;
 
+export const customerAccount = t.ObjectClosed(
+  {
+    since: t.Date({
+      description:
+        "When the customer first proved their email with a code or Google.",
+    }),
+    password: t.Boolean({ description: "They chose a password." }),
+    google: t.Boolean({ description: "A Google account signs them in." }),
+  },
+  {
+    ...BUYER_DATA,
+    description:
+      "The account the customer opened on the merchant's site, null for a guest who only paid. An emailed code always signs it in, whatever else it has.",
+  },
+);
+export type customerAccount = UnwrapSchema<typeof customerAccount>;
+
 export const customerResult = t.ObjectClosed({
   id: uuid,
   name: t.Nullable(t.String(), {
@@ -74,5 +91,29 @@ export const customerResult = t.ObjectClosed({
   ordersCount: t.Integer({ description: "Their paid orders." }),
   totalSpent: sales,
   lastOrderAt: t.Nullable(t.Date()),
+  account: t.Nullable(customerAccount),
+  forgettable: t.Boolean({
+    description:
+      "An owner may forget this customer from the dashboard: they still have an email, and no Rechop account of their own, which they delete themselves.",
+  }),
 });
 export type customerResult = UnwrapSchema<typeof customerResult>;
+
+export const forgetBody = t.ObjectClosed({
+  email: t.String({
+    minLength: 1,
+    maxLength: 254,
+    description:
+      "The customer's email, typed again by the owner: a different one forgets nothing (CUSTOMER_EMAIL_MISMATCH).",
+  }),
+});
+export type forgetBody = UnwrapSchema<typeof forgetBody>;
+
+export const forgotten = t.ObjectClosed({
+  id: uuid,
+  notified: t.Boolean({
+    description:
+      "The email telling the customer their data was erased was accepted for sending.",
+  }),
+});
+export type forgotten = UnwrapSchema<typeof forgotten>;

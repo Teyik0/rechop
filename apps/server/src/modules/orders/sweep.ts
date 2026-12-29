@@ -7,6 +7,7 @@ import {
 import { log } from "evlog";
 
 import { organizationTable } from "../../../drizzle/schema";
+import { dropExpired } from "../customer-accounts/helpers/expired";
 import type { Payee } from "../payments/helpers/account";
 import { reachableAccounts } from "../payments/helpers/account";
 import { followSubscription } from "../subscriptions/helpers/subscription";
@@ -94,8 +95,18 @@ export const rereadPayments = () =>
     );
   });
 
+export const sweepAccounts = () =>
+  attempt("customer accounts", async () => {
+    await inTurn(await everyMerchant(), ({ id }) =>
+      attempt("expired codes and sessions", () => dropExpired(id), {
+        organizationId: id,
+      }),
+    );
+  });
+
 export async function sweep() {
   await sweepOrders();
   await rereadSubscriptions();
   await rereadPayments();
+  await sweepAccounts();
 }

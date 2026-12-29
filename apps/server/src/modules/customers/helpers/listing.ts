@@ -19,6 +19,10 @@ import {
   orderTable,
   userTable,
 } from "../../../../drizzle/schema";
+import {
+  hasGoogle,
+  hasPassword,
+} from "../../customer-accounts/helpers/sessions";
 import { everPaid, keptAmount, perCurrency } from "../../orders/helpers/sales";
 import type { currency, sales } from "../../price-lists/model";
 import { likePattern } from "../../shared";
@@ -63,7 +67,31 @@ export const listColumns = {
   lastOrderAt: sql<Date | null>`${paidOrders({
     value: max(orderTable.createdAt),
   })}`.mapWith(orderTable.createdAt),
+  verifiedAt: customerTable.emailVerifiedAt,
+  password: hasPassword,
+  google: hasGoogle,
+  ownAccount: sql<boolean>`${customerTable.userId} is not null`,
 };
+
+interface Listed {
+  email: string | null;
+  google: boolean;
+  ownAccount: boolean;
+  password: boolean;
+  verifiedAt: Date | null;
+}
+
+export const shown = <TRow extends Listed>({
+  verifiedAt,
+  password,
+  google,
+  ownAccount,
+  ...row
+}: TRow) => ({
+  ...row,
+  account: verifiedAt && { since: verifiedAt, password, google },
+  forgettable: row.email !== null && !ownAccount,
+});
 
 export const paidStats = new QueryBuilder()
   .select({

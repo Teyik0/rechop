@@ -72,15 +72,17 @@ const share = perLocale(
 );
 export const formatRate = (taxRate: number) => share().format(taxRate / 10_000);
 export const customerName = ({
+  account,
   email,
   id,
   name,
 }: {
+  account?: object | null;
   email: string | null;
   id: string | null;
   name: string | null;
 }) => {
-  const isGuest = id === null || (name === null && email !== null);
+  const isGuest = id === null || (name === null && email !== null && !account);
   return (
     name || (isGuest ? m.common_guest() : email) || m.common_deleted_account()
   );

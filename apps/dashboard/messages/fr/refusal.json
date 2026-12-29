@@ -202,5 +202,10 @@
   "refusal_team_owner": "Seuls les propriétaires gèrent l’équipe.",
   "refusal_member_not_found": "Ce membre ne fait plus partie de l’équipe. Rechargez la page.",
   "refusal_two_factor_required": "Activez la double authentification d’abord, dans votre compte.",
-  "refusal_invitation_limit": "Trop d’invitations sont en attente : annulez-en une d’abord."
+  "refusal_invitation_limit": "Trop d’invitations sont en attente : annulez-en une d’abord.",
+  "refusal_customer_owner": "Seul un propriétaire de l’équipe peut oublier un client.",
+  "refusal_customer_email_mismatch": "Ce n’est pas l’e-mail de ce client : tapez-le exactement.",
+  "refusal_customer_forgotten": "Ce client est déjà oublié : sa fiche n’a plus ni nom ni e-mail.",
+  "refusal_customer_own_account": "Ce client achète avec un compte Rechop, qu’il supprime lui-même.",
+  "refusal_customer_awaiting_payment": "Une commande de ce client attend son paiement (n° {orders}) : annulez-la, puis oubliez-le."
 }

@@ -140,6 +140,8 @@ describe.concurrent("customer sheets", () => {
         ordersCount: 0,
         totalSpent: [],
         lastOrderAt: null,
+        account: null,
+        forgettable: false,
       },
     ]);
   });
@@ -468,6 +470,8 @@ describe.concurrent("customers routes", () => {
         },
       ],
       lastOrderAt: delivered.createdAt,
+      account: null,
+      forgettable: false,
     });
   });
 

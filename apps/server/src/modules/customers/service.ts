@@ -2,9 +2,21 @@ import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { and, asc, desc, eq, inArray, not, sql } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
+import { log } from "evlog";
 
 import { customerTable, userTable } from "../../../drizzle/schema";
-import { CustomerNotFound, SpentSortWithoutCurrency } from "./errors";
+import { tell } from "../customer-accounts/helpers/emails";
+import type { Owner } from "../payments/helpers/account";
+import {
+  CustomerAlreadyForgotten,
+  CustomerEmailMismatch,
+  CustomerHasOwnAccount,
+  CustomerNotFound,
+  CustomerOrderAwaitingPayment,
+  CustomerOwnerRequired,
+  SpentSortWithoutCurrency,
+} from "./errors";
+import { awaitingPayment, heldForForget, noticeOf } from "./helpers/forget";
 import {
   counted,
   hasOrders,
@@ -12,10 +24,12 @@ import {
   listColumns,
   listConditions,
   paidStats,
+  shown,
   sortKeys,
   spentBy,
   spentIn,
 } from "./helpers/listing";
+import { forgetCustomer } from "./helpers/sheet";
 import type * as CustomerModel from "./model";
 
 export const customerService = {
@@ -53,7 +67,7 @@ export const customerService = {
             .leftJoin(paidStats, eq(paidStats.customerId, customerTable.id))
             .where(and(...Object.values(listConditions(filters))))
             .orderBy(...order(sortKeys[sortBy as keyof typeof sortKeys]));
-    return await withTenant(
+    const rows = await withTenant(
       organizationId,
       async (tx) =>
         await tx
@@ -70,6 +84,7 @@ export const customerService = {
           ),
       SNAPSHOT,
     );
+    return rows.map(shown);
   },
 
   async facets({
@@ -115,6 +130,52 @@ export const customerService = {
           .where(eq(customerTable.id, id)),
       SNAPSHOT,
     );
-    return customer ?? new CustomerNotFound();
+    return customer ? shown(customer) : new CustomerNotFound();
+  },
+
+  async forget({
+    email: typed,
+    id,
+    organizationId,
+    role,
+    userId,
+  }: CustomerModel.forgetBody & Owner & { id: string; userId: string }) {
+    if (role !== "owner") {
+      return new CustomerOwnerRequired();
+    }
+    const forgotten = await withTenant(organizationId, async (tx) => {
+      const sheet = await heldForForget(tx, id);
+      if (!sheet) {
+        return new CustomerNotFound();
+      }
+      if (sheet.ownAccount) {
+        return new CustomerHasOwnAccount();
+      }
+      const { email } = sheet;
+      if (email === null) {
+        return new CustomerAlreadyForgotten();
+      }
+      if (typed.trim().toLowerCase() !== email.toLowerCase()) {
+        return new CustomerEmailMismatch();
+      }
+      const awaiting = await awaitingPayment(tx, id, email);
+      if (awaiting.length > 0) {
+        return new CustomerOrderAwaitingPayment(awaiting);
+      }
+      const notice = await noticeOf(tx, id);
+      await forgetCustomer(tx, id);
+      log.info({ action: "customer_deleted", customerId: id, by: userId });
+      return { email, notice };
+    });
+    if (forgotten instanceof Error) {
+      return forgotten;
+    }
+    const { email, notice } = forgotten;
+    const notified = await tell(email, notice?.from, {
+      event: "forgotten",
+      key: `customer-forgotten/${id}`,
+      locale: notice?.locale ?? "en",
+    });
+    return { id, notified };
   },
 };
