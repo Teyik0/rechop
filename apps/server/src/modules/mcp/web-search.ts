@@ -10,6 +10,8 @@ import { MAX_WEB_RESULT_CHARS, MAX_WEB_RESULTS, SEARCH_WEB } from "./constants";
 
 const SEARCH_MS = 15_000;
 
+const MAX_DATE_MS = 8_640_000_000_000_000;
+
 const asked = t.ObjectClosed({
   query: t.String({
     minLength: 1,
@@ -31,6 +33,11 @@ const found = t.Object({
   ),
 });
 
+const dayOf = (published = 0) =>
+  published > 0 && published <= MAX_DATE_MS
+    ? new Date(published).toISOString().slice(0, 10)
+    : undefined;
+
 const countSearch = async (organizationId: string) => {
   const { searches } = PLANS[await withTenant(organizationId, planOf)];
   const team = await countUse(
@@ -44,15 +51,20 @@ const countSearch = async (organizationId: string) => {
       `The team has made its ${searches} web searches of the day, the limit of its plan. Do not try again: answer without the web, and say so.`,
     );
   }
-  const refund = () =>
+  const refundTeam = () =>
     giveBack("web-search:organization", organizationId, team.resetAt);
-  if ((await countUse("web-search:platform")).over) {
-    await refund();
+  const everyone = await countUse("web-search:platform");
+  if (everyone.over) {
+    await refundTeam();
     throw new Error(
       "Web search has reached its daily limit for all merchants. Do not try again: answer without the web, and say so.",
     );
   }
-  return refund;
+  return () =>
+    Promise.all([
+      refundTeam(),
+      giveBack("web-search:platform", "", everyone.resetAt),
+    ]);
 };
 
 const search = async (apiKey: string, query: string) => {
@@ -101,9 +113,7 @@ export const searchWeb = (apiKey: string, organizationId: string) =>
       .map(({ content, time, title, url }) => ({
         url,
         title,
-        published:
-          time?.published &&
-          new Date(time.published).toISOString().slice(0, 10),
+        published: dayOf(time?.published),
         content: content?.slice(0, MAX_WEB_RESULT_CHARS),
       }));
   });

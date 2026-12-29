@@ -152,7 +152,7 @@ describe("chat web search", () => {
         Response.json({
           providerID: "opencode",
           results: [
-            { url: "https://example.com/bare" },
+            { url: "https://example.com/bare", time: { published: 1e20 } },
             ...Array.from({ length: 7 }, (_, index) => page(index)),
           ],
         });
@@ -194,9 +194,10 @@ describe("chat web search", () => {
 
       expect(told.content).toContain("Web search does not answer right now");
       expect(told.content).not.toContain("javascript");
-      expect(
-        (await counted(organizationId))["web-search:organization:team"],
-      ).toBe(0);
+      expect(await counted(organizationId)).toEqual({
+        "web-search:organization:team": 0,
+        "web-search:platform:": 0,
+      });
     },
   );
 

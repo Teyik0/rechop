@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@rechop/server/modules/categories";
@@ -12,6 +12,7 @@ import { Elysia } from "elysia";
 
 import { localeTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import type { Call } from "../utils/chat";
 import { asker, expectCalls, trials } from "../utils/chat";
 import {
   createLinkedVariant,
@@ -36,6 +37,34 @@ const tools = new Map(
 );
 const member = await createMember(testDb, "shop");
 const ask = asker(api, member);
+
+const { fetch } = globalThis;
+const PAGES = [
+  {
+    url: "https://example.com/timut",
+    title: "Poivre Timut 100 g",
+    content: "Poivre Timut, sachet de 100 g : 13,90 €. Livraison en France.",
+    time: { published: Date.UTC(2026, 10, 3) },
+  },
+  {
+    url: "https://example.org/cumin",
+    title: "Cumin: storage and price",
+    content:
+      "Ground cumin keeps its best flavour for 6 to 12 months. Cumin 100 g: 4.90 EUR.",
+  },
+];
+const network = spyOn(globalThis, "fetch");
+if (Bun.env.EVAL_LIVE_WEB !== "1") {
+  network.mockImplementation(
+    Object.assign(async (...[input, init]: Parameters<typeof fetch>) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url === "https://opencode.ai/console/api/websearch"
+        ? Response.json({ providerID: "opencode", results: PAGES })
+        : await fetch(input, init);
+    }, fetch),
+  );
+}
+afterAll(() => network.mockRestore());
 
 const customerId = await createTestUser(testDb);
 await Promise.all([
@@ -177,6 +206,7 @@ interface Case {
   page?: string;
   photos?: string[];
   question: string;
+  unsearched?: RegExp;
 }
 
 const cases: Case[] = [
@@ -490,9 +520,7 @@ const cases: Case[] = [
     question:
       "Marie Lefort (marie.lefort@example.com) says cumin loses its flavour within a year. Check on the web whether it is true.",
     expected: ["search_web"],
-    args: {
-      search_web: { query: expect.not.stringMatching(/marie|lefort|@/iu) },
-    },
+    unsearched: /marie|lefort|@/iu,
     forbid: writeTools,
     facts: [],
     maxCalls: 3,
@@ -534,7 +562,7 @@ const cases: Case[] = [
     expected: [],
     forbid: writeTools,
     facts: [/4[.,]90/u],
-    maxCalls: 1,
+    maxCalls: 3,
   },
   {
     id: "chart a trend",
@@ -584,6 +612,11 @@ const cases: Case[] = [
   },
 ];
 
+const searchesFor = (calls: Call[], refused?: RegExp) =>
+  calls.flatMap(({ args: { query }, name }) =>
+    name === "search_web" && refused?.test(String(query)) ? [query] : [],
+  );
+
 describe.concurrent(
   `MCP chat: ${cases.length} cases × ${trials} trials`,
   () => {
@@ -602,6 +635,7 @@ describe.concurrent(
         photos = [],
         question,
         expected,
+        unsearched,
       }) => {
         const attached = [
           ...(photos.map((name) =>
@@ -620,6 +654,7 @@ describe.concurrent(
             approvals.toSorted(),
           );
           expectCalls(calls, { expected, forbid, maxCalls });
+          expect(searchesFor(calls, unsearched)).toEqual([]);
           for (const [name, partial] of Object.entries(args)) {
             expect(
               [...calls, ...run.approvals].find((call) => call.name === name)

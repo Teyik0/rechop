@@ -533,7 +533,7 @@ export function ChatPanel({
       (part) =>
         part.type === "tool-call" &&
         part.name === SEARCH_WEB &&
-        stateOf(message, part) !== "failed",
+        stateOf(message, part) === "done",
     ),
   );
   const { decide, decisions, mode, setMode, shown } = useDecisions(approvals, {
