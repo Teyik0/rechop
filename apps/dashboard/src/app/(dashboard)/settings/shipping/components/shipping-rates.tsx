@@ -1,5 +1,6 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
+import type * as LocationModel from "@rechop/server/modules/locations/model";
 import { paysFrenchVat } from "@rechop/server/modules/orders/vat-area";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Button } from "@rechop/ui/components/button";
@@ -18,6 +19,10 @@ import {
 } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
 import { m } from "../../../../../paraglide/messages";
+import {
+  readyFields,
+  readyLabel,
+} from "../../locations/components/location-draft";
 import { LIVE_FREE_SHIPPING } from "../constants";
 import { ContactDialog } from "./contact-dialog";
 import { RateDialog } from "./rate-dialog";
@@ -108,6 +113,48 @@ const replyAddress = (contactEmail: string | null, business: string | null) =>
     ? m.settings_reply_business({ email: business })
     : m.settings_reply_none());
 
+function PickupLocation({
+  location: { id, name, pickup },
+}: {
+  location: LocationModel.locationResult;
+}) {
+  return (
+    <li className="flex items-center gap-4 border-t px-4 py-3">
+      <p className="grid min-w-0 flex-1 gap-0.5 text-sm">
+        <span className="font-medium wrap-anywhere">
+          {m.settings_pickup_at({ location: name })}
+        </span>
+        <span className="text-muted-foreground text-pretty">
+          {pickup
+            ? readyLabel(readyFields(pickup.readyMinutes))
+            : m.settings_pickup_off()}
+        </span>
+      </p>
+      {pickup ? (
+        <Button
+          aria-label={m.settings_pickup_edit({ location: name })}
+          nativeButton={false}
+          render={<Link params={{ id }} to="/settings/locations/:id" />}
+          size="icon-sm"
+          title={m.common_edit()}
+          variant="ghost"
+        >
+          <PencilIcon />
+        </Button>
+      ) : (
+        <Button
+          nativeButton={false}
+          render={<Link params={{ id }} to="/settings/locations/:id" />}
+          size="sm"
+          variant="outline"
+        >
+          {m.settings_pickup_offer()}
+        </Button>
+      )}
+    </li>
+  );
+}
+
 const nowhereNote = (collects: boolean) =>
   collects ? m.settings_rates_none_collect() : m.settings_rates_none();
 
@@ -125,19 +172,16 @@ function StoreRates({
   vatExempt: boolean;
 }) {
   const { data: locations = [] } = useQuery(api.locations.get.live());
-  const overseas = locations.filter(
-    ({ address, id }) =>
-      !vatExempt &&
-      address &&
-      store.locations.includes(id) &&
-      !paysFrenchVat(address),
+  const sold = locations.filter(({ id }) => store.locations.includes(id));
+  const overseas = sold.filter(
+    ({ address }) => !vatExempt && address && !paysFrenchVat(address),
   );
   const groups = groupsOf(store);
   const collects = useCollects(store);
   return (
     <SettingsCard
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
           {groups.length ? null : <ShipsNowhere store={store} />}
           <RateDialog
             store={store}
@@ -226,6 +270,11 @@ function StoreRates({
           {m.settings_rates_uk()}
         </p>
       ) : null}
+      <ul>
+        {sold.map((location) => (
+          <PickupLocation key={location.id} location={location} />
+        ))}
+      </ul>
       <div className="flex items-center gap-4 border-t px-4 py-3">
         <p className="grid min-w-0 flex-1 gap-0.5 text-sm">
           <span className="font-medium">{m.settings_reply()}</span>
