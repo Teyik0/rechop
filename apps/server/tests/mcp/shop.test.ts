@@ -91,10 +91,20 @@ const LEGACY = "2025-06-18";
 
 const legacy = (
   body: unknown,
-  { from = `${network()}::1`, method = "POST" } = {},
+  {
+    from = `${network()}::1`,
+    headers = {},
+    method = "POST",
+    resource = shopMcp,
+  }: {
+    from?: string;
+    headers?: Record<string, string>;
+    method?: string;
+    resource?: string;
+  } = {},
 ) =>
   app.handle(
-    new Request(shopMcp, {
+    new Request(resource, {
       method,
       headers: {
         accept: "application/json, text/event-stream",
@@ -102,6 +112,7 @@ const legacy = (
         ...(method === "POST" && { "mcp-protocol-version": LEGACY }),
         [SHOPPER_IP_HEADER]: from,
         [PROXY_SECRET_HEADER]: PROXY_SECRET,
+        ...headers,
       },
       ...(method === "POST" && { body: JSON.stringify(body) }),
     }),
@@ -506,6 +517,59 @@ describe.concurrent("shop MCP without sign-in", () => {
         ),
       );
     expect(agentOrders?.count).toBe(1);
+  });
+
+  test("keeps each 2025 agent in the store of the host it called", async () => {
+    const other = await servedStore();
+    const shopOf = async (resource: string, storeId: string) => {
+      const { result } = await answerOf(
+        await legacy(
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "get_shop", arguments: { storeId } },
+          },
+          { resource, headers: { authorization: "Bearer someone-else" } },
+        ),
+      );
+      expectDefined(result?.content);
+      return JSON.parse(result.content[0].text).id;
+    };
+    const asked = Array.from({ length: 10 }, (_, index) =>
+      index % 2
+        ? shopOf(other.mcp, spiceWorldStoreId)
+        : shopOf(shopMcp, other.id),
+    );
+    expect(await Promise.all(asked)).toEqual(
+      Array.from({ length: 10 }, (_, index) =>
+        index % 2 ? other.id : spiceWorldStoreId,
+      ),
+    );
+  });
+
+  test("counts a batch no further than the SDK serves it", async () => {
+    const prefix = network();
+    const list = (id: number) => ({
+      jsonrpc: "2.0",
+      id,
+      method: "tools/list",
+      params: {},
+    });
+    await legacy(
+      Array.from({ length: 500 }, (_, id) => list(id)),
+      { from: `${prefix}::1` },
+    );
+    const [row] = await testDb.db
+      .select()
+      .from(rateLimitTable)
+      .where(
+        eq(
+          rateLimitTable.key,
+          `shop-mcp:network:${spiceWorldStoreId}:${prefix}`,
+        ),
+      );
+    expect(row?.count).toBe(100);
   });
 
   test("closes the 2025 session routes of the shop", async () => {

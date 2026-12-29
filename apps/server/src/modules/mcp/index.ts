@@ -1,5 +1,8 @@
 import { requireMcpAuth } from "@better-auth/mcp";
-import { createMcpHandler } from "@modelcontextprotocol/server";
+import {
+  createMcpHandler,
+  DEFAULT_MAX_REQUEST_BODY_SIZE,
+} from "@modelcontextprotocol/server";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { db, storeShop, withTenant } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
@@ -43,6 +46,7 @@ import type * as SubscriptionModel from "../subscriptions/model";
 import {
   MAX_CHAT_BYTES,
   MAX_CHAT_TURNS,
+  MAX_MCP_BATCH,
   RESUMES_PER_MESSAGE,
 } from "./constants";
 import {
@@ -347,16 +351,33 @@ const servedShop = async (request: Request) => {
   );
 };
 
-const messagesIn = async (call: Request) => {
-  if (call.method !== "POST") {
-    return 1;
+const bodyOf = async (call: Request): Promise<unknown> => {
+  const stream = call.method === "POST" ? call.clone().body : null;
+  if (
+    !stream ||
+    Number(call.headers.get("content-length")) > DEFAULT_MAX_REQUEST_BODY_SIZE
+  ) {
+    return null;
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of stream) {
+    size += chunk.byteLength;
+    if (size > DEFAULT_MAX_REQUEST_BODY_SIZE) {
+      return null;
+    }
+    chunks.push(chunk);
   }
   try {
-    const sent: unknown = JSON.parse(await call.clone().text());
-    return Array.isArray(sent) ? Math.max(1, sent.length) : 1;
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
-    return 1;
+    return null;
   }
+};
+
+const extraMessagesIn = async (call: Request) => {
+  const sent = await bodyOf(call);
+  return Array.isArray(sent) ? Math.min(MAX_MCP_BATCH, sent.length) - 1 : 0;
 };
 
 const openMcp = (api: AnyElysia) => {
@@ -377,11 +398,12 @@ const openMcp = (api: AnyElysia) => {
     call: Request,
     { ip, origin, storeId, storeName }: ShopCall & { storeName: string },
   ) => {
-    const limited = await overLimit(
-      "shop-mcp:network",
-      `${storeId}:${ip ? networkOf(ip) : ""}`,
-      await messagesIn(call),
-    );
+    const network = `${storeId}:${ip ? networkOf(ip) : ""}`;
+    let limited = await overLimit("shop-mcp:network", network);
+    const extra = limited ? 0 : await extraMessagesIn(call);
+    if (extra > 0) {
+      limited = await overLimit("shop-mcp:network", network, extra);
+    }
     if (limited) {
       return Response.json(
         {
