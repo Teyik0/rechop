@@ -132,6 +132,7 @@ apps/server/tests/products/stock.test.ts
   s_10eb433a929a97::t_8260a1bb38188d 167,176
 apps/server/src/modules/customers/helpers/listing.ts
   s_10eb433a929a97::t_46d4d3ef811271 17,40-41,118,143-148
+  s_10eb433a929a97::t_f673c38f4e9cfb 79
 apps/server/src/plugins/auth.plugin.tsx
   s_10eb433a929a97::t_0342b1a38e5c4c 407,468,485,518,551,572,696,711,769-780,782,785-787
   s_10eb433a929a97::t_a8507899a218d8 35
@@ -224,6 +225,7 @@ apps/dashboard/src/app/(dashboard)/customers/components/customer-header.tsx
   s_10eb433a929a97::t_92250a4c523124 60-63
 AGENTS.md
   s_10eb433a929a97::t_35bd703960d204 31-32,36,39,62-63,115-116
+  s_10eb433a929a97::t_2310d16975da63 37
 apps/storefront/src/app/account/page.tsx
   s_10eb433a929a97::t_9caa3724913ed6 35
   s_10eb433a929a97::t_794c8dd50d5fc1 2-4,6,8-9,12,14,18,26-34,36-80,82-83,85,94-105,172,174,184-210
@@ -360,6 +362,10 @@ apps/server/tests/orders/discounts.test.ts
   s_10eb433a929a97::t_5bb5792c8b9bad 404,523
   s_10eb433a929a97::t_7c0eabce4f0882 722,1004
   s_10eb433a929a97::t_8bc54af7efffdd 1172
+apps/server/src/modules/customers/model.ts
+  s_10eb433a929a97::t_2310d16975da63 96
+apps/server/src/modules/customers/helpers/forget.ts
+  s_10eb433a929a97::t_2310d16975da63 16
 ---
 {
   "schema_version": "authorship/3.0.0",
