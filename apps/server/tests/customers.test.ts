@@ -130,8 +130,8 @@ describe.concurrent("customer sheets", () => {
         ordersCount: 0,
         totalSpent: [],
         lastOrderAt: null,
-        account: null,
-        forgettable: false,
+        account: { since: expect.any(Date), password: false, google: false },
+        forgettable: true,
       },
     ]);
   });
@@ -487,8 +487,8 @@ describe.concurrent("customers routes", () => {
         },
       ],
       lastOrderAt: delivered.createdAt,
-      account: null,
-      forgettable: false,
+      account: { since: expect.any(Date), password: false, google: false },
+      forgettable: true,
     });
   });
 
