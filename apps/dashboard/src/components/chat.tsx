@@ -528,8 +528,13 @@ export function ChatPanel({
   const approvals = interrupts.filter(
     (interrupt) => interrupt.kind === "server-tool-approval",
   );
-  const readWeb = messages.some(({ parts }) =>
-    parts.some((part) => part.type === "tool-call" && part.name === SEARCH_WEB),
+  const readWeb = messages.some((message) =>
+    message.parts.some(
+      (part) =>
+        part.type === "tool-call" &&
+        part.name === SEARCH_WEB &&
+        stateOf(message, part) !== "failed",
+    ),
   );
   const { decide, decisions, mode, setMode, shown } = useDecisions(approvals, {
     readWeb,
