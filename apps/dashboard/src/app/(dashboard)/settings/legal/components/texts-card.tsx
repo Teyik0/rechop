@@ -1,28 +1,28 @@
 import type * as LegalModel from "@rechop/server/modules/legal/model";
 import { Badge } from "@rechop/ui/components/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@rechop/ui/components/card";
 import { Link } from "@teyik0/furin/link";
 import { ChevronRightIcon } from "lucide-react";
 
 import { ROW_LINK } from "../../../../../components/row-link";
-import { SettingsCard } from "../../../../../components/settings-card";
 import { formatDate, languageName } from "../../../../../lib/format";
 import { useLocales } from "../../../../../lib/locales";
 import { m } from "../../../../../paraglide/messages";
 import { LEGAL_TEXTS, titleOf } from "../constants";
 
-const stateOf = (
-  outdated: boolean,
-  published?: LegalModel.listResult["texts"][number],
-) => {
-  if (!published) {
-    return m.legal_text_row_draft();
-  }
-  const shown = {
-    date: formatDate(published.createdAt),
-    version: published.version,
-  };
-  return outdated ? m.legal_text_row_outdated(shown) : m.legal_text_row(shown);
-};
+const stateOf = (published?: LegalModel.listResult["texts"][number]) =>
+  published
+    ? m.legal_text_row({
+        date: formatDate(published.createdAt),
+        version: published.version,
+      })
+    : m.legal_text_row_draft();
 
 export function TextsCard({
   identityAt,
@@ -50,7 +50,18 @@ export function TextsCard({
     }),
   );
   return (
-    <SettingsCard description={m.legal_texts_note()} title={m.legal_texts()}>
+    <Card className="pb-0">
+      <CardHeader>
+        <CardTitle>{m.legal_texts()}</CardTitle>
+        <CardDescription>{m.legal_texts_note()}</CardDescription>
+      </CardHeader>
+      {rows.some(({ outdated }) => outdated) ? (
+        <CardContent>
+          <p className="border-warning/40 text-muted-foreground rounded-lg border px-3 py-2 text-xs text-pretty">
+            {m.legal_texts_outdated()}
+          </p>
+        </CardContent>
+      ) : null}
       <ul className="divide-y border-t">
         {rows.map(
           ({ code, missing: needed, outdated, path, published, title }) => (
@@ -58,7 +69,7 @@ export function TextsCard({
               className="hover:bg-muted/50 relative flex items-center gap-4 px-4 py-3 text-sm"
               key={`${path}:${code}`}
             >
-              <div className="grid min-w-0 flex-1 gap-0.5">
+              <div className="grid min-w-0 flex-1 justify-items-start gap-1">
                 <Link
                   className={`font-medium ${ROW_LINK}`}
                   params={{ kind: path, language: code }}
@@ -71,18 +82,18 @@ export function TextsCard({
                   </span>
                 </Link>
                 <span className="text-muted-foreground text-xs">
-                  {stateOf(outdated, published)}
+                  {stateOf(published)}
                 </span>
+                {needed ? (
+                  <Badge variant="destructive">{m.legal_missing()}</Badge>
+                ) : null}
+                {outdated ? (
+                  <Badge variant="secondary">{m.legal_to_check()}</Badge>
+                ) : null}
+                {needed || published ? null : (
+                  <Badge variant="secondary">{m.legal_not_published()}</Badge>
+                )}
               </div>
-              {needed ? (
-                <Badge variant="destructive">{m.legal_missing()}</Badge>
-              ) : null}
-              {outdated ? (
-                <Badge variant="secondary">{m.legal_to_check()}</Badge>
-              ) : null}
-              {needed || published ? null : (
-                <Badge variant="secondary">{m.legal_not_published()}</Badge>
-              )}
               <ChevronRightIcon
                 aria-hidden="true"
                 className="text-muted-foreground size-4"
@@ -91,6 +102,6 @@ export function TextsCard({
           ),
         )}
       </ul>
-    </SettingsCard>
+    </Card>
   );
 }

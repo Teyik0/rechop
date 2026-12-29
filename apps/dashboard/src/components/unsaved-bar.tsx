@@ -17,10 +17,10 @@ export function UnsavedBar({
   return (
     <div
       aria-label={text}
-      className="bg-foreground text-background fixed inset-x-0 bottom-6 z-20 mx-auto flex w-fit items-center gap-1 rounded-xl p-1.5 pl-4 shadow-lg"
+      className="bg-foreground text-background fixed inset-x-0 bottom-6 z-20 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-1 rounded-xl p-1.5 pl-4 shadow-lg"
       role="region"
     >
-      <span className="mr-2 text-sm font-medium whitespace-nowrap">{text}</span>
+      <span className="mr-2 min-w-0 truncate text-sm font-medium">{text}</span>
       {onDiscard ? (
         <Button
           className={ON_DARK}

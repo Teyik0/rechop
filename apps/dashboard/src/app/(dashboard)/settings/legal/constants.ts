@@ -18,6 +18,8 @@ export const CASH_REGISTER_RULE =
 
 export const CAPITAL = /^[1-9]\d{0,8}$/u;
 
+export const POSTAL_CODE = /^\d{5}$/u;
+
 export const VAT_NUMBER = /^FR\d{11}$/u;
 
 export const LEGAL_TEXTS = [
