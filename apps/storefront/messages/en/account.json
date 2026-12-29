@@ -8,6 +8,7 @@
   "account_section_orders": "Orders",
   "account_section_profile": "Profile",
   "account_section_security": "Security",
+  "account_section_assistants": "Assistants",
   "account_section_data": "Your data",
   "account_sign_out": "Sign out",
   "account_load_failed": "Couldn’t load this section. Reload the page.",

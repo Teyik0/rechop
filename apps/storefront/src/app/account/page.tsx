@@ -9,6 +9,7 @@ import { useShopper } from "../../components/shopper";
 import { accountError } from "../../lib/sign-in";
 import { btn, solid } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
+import { Connect } from "./components/connect";
 import { Data } from "./components/data";
 import { Orders } from "./components/orders";
 import { Profile } from "./components/profile";
@@ -86,6 +87,9 @@ function Account() {
           <Section id="security" title={m.account_section_security()}>
             <Security key={`${customer.id}:${secured}`} />
           </Section>
+          <Section id="assistants" title={m.account_section_assistants()}>
+            <Connect />
+          </Section>
           <Section id="data" title={m.account_section_data()}>
             <Data
               customer={customer}
@@ -107,6 +111,7 @@ const SECTIONS = [
   ["orders", m.account_section_orders],
   ["profile", m.account_section_profile],
   ["security", m.account_section_security],
+  ["assistants", m.account_section_assistants],
   ["data", m.account_section_data],
 ] as const;
 
