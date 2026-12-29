@@ -10,7 +10,7 @@ import { Fragment } from "react";
 import { formatDay } from "../../../../../lib/format";
 import { m } from "../../../../../paraglide/messages";
 import type { LocationDraft } from "./location-draft";
-import { addressOf, dayTitle } from "./location-draft";
+import { addressOf, dayTitle, readyLabel } from "./location-draft";
 
 const timeOf = (time: string) =>
   time === "24:00" ? m.locations_midnight() : time;
@@ -125,13 +125,7 @@ export function CustomerView({
         ) : null}
         <OpeningStatus now={now} place={place} />
         {reason ? <span>{reason}</span> : null}
-        {draft.collects ? (
-          <span>
-            {draft.readyUnit === "HOURS"
-              ? m.locations_pickup_hours({ shown: draft.readyTime })
-              : m.locations_pickup_minutes({ shown: draft.readyTime })}
-          </span>
-        ) : null}
+        {draft.collects ? <span>{readyLabel(draft)}</span> : null}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">
         {weekLines(draft.week).map(({ from, ranges, to }) => (
