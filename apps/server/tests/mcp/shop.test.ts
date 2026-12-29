@@ -87,6 +87,69 @@ const rpc = (
     }),
   );
 
+const LEGACY = "2025-06-18";
+
+const legacy = (
+  body: unknown,
+  { from = `${network()}::1`, method = "POST" } = {},
+) =>
+  app.handle(
+    new Request(shopMcp, {
+      method,
+      headers: {
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+        ...(method === "POST" && { "mcp-protocol-version": LEGACY }),
+        [SHOPPER_IP_HEADER]: from,
+        [PROXY_SECRET_HEADER]: PROXY_SECRET,
+      },
+      ...(method === "POST" && { body: JSON.stringify(body) }),
+    }),
+  );
+
+const answerOf = async (response: Response) => {
+  const text = await response.text();
+  const data = response.headers.get("content-type")?.includes("event-stream")
+    ? text
+        .split("\n")
+        .filter((line) => line.startsWith("data: "))
+        .map((line) => line.slice("data: ".length))
+        .join("")
+    : text;
+  return JSON.parse(data) as {
+    error?: { code: number; data?: { code?: string } };
+    result?: {
+      content?: [{ text: string }];
+      isError?: boolean;
+      protocolVersion?: string;
+      tools?: { name: string }[];
+    };
+  };
+};
+
+const legacyCall = async (
+  from: string,
+  name: string,
+  args: Record<string, unknown>,
+) => {
+  const { result } = await answerOf(
+    await legacy(
+      {
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name, arguments: args },
+      },
+      { from },
+    ),
+  );
+  expectDefined(result?.content);
+  return {
+    isError: Boolean(result.isError),
+    body: JSON.parse(result.content[0].text),
+  };
+};
+
 interface Tool {
   annotations: { readOnlyHint: boolean };
   inputSchema: {
@@ -383,6 +446,97 @@ describe.concurrent("shop MCP without sign-in", () => {
     );
     expect(result.instructions).toContain("\nNobody signs in here");
     expect(result.instructions).not.toContain("signed-in");
+  });
+
+  test("serves an agent that still speaks the 2025 protocol", async () => {
+    const from = `${network()}::1`;
+    const initialized = await answerOf(
+      await legacy(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: LEGACY,
+            capabilities: {},
+            clientInfo: { name: "old-agent", version: "1.0.0" },
+          },
+        },
+        { from },
+      ),
+    );
+    expect(initialized.result?.protocolVersion).toBe(LEGACY);
+    const listed = await answerOf(
+      await legacy(
+        { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
+        { from },
+      ),
+    );
+    expect(listed.result?.tools?.map(({ name }) => name)).toContain(
+      "checkout_cart",
+    );
+    expect(listed.result?.tools?.map(({ name }) => name)).not.toContain(
+      "get_cart",
+    );
+    const variant = await createTestVariant(testDb, { price: 700 });
+    const items = [{ variantId: variant.id, quantity: 1 }];
+    expect(
+      await legacyCall(from, "quote_cart", { locale: LOCALE, items }),
+    ).toMatchObject({ isError: false, body: { lines: [{ totalPrice: 700 }] } });
+    const placed = await legacyCall(from, "checkout_cart", {
+      locale: LOCALE,
+      guest: { ...buyer(), items },
+      delivery,
+      termsId,
+    });
+    expect(placed).toMatchObject({
+      isError: false,
+      body: {
+        checkoutUrl: expect.stringMatching(HTTPS_URL),
+        order: { status: "PENDING", placedBy: "mcp" },
+      },
+    });
+    const [agentOrders] = await testDb.db
+      .select()
+      .from(rateLimitTable)
+      .where(
+        eq(
+          rateLimitTable.key,
+          `checkout:agent:${spiceWorldStoreId}:${from.slice(0, -"::1".length)}`,
+        ),
+      );
+    expect(agentOrders?.count).toBe(1);
+  });
+
+  test("closes the 2025 session routes of the shop", async () => {
+    const [opened, closed] = await Promise.all([
+      legacy(undefined, { method: "GET" }),
+      legacy(undefined, { method: "DELETE" }),
+    ]);
+    expect([opened.status, closed.status]).toEqual([405, 405]);
+  });
+
+  test("counts each message of a batch against the network's calls", async () => {
+    const prefix = network();
+    const key = `shop-mcp:network:${spiceWorldStoreId}:${prefix}`;
+    const list = (id: number) => ({
+      jsonrpc: "2.0",
+      id,
+      method: "tools/list",
+      params: {},
+    });
+    expect((await legacy(list(1), { from: `${prefix}::1` })).status).toBe(200);
+    await testDb.db
+      .update(rateLimitTable)
+      .set({ count: LIMITS["shop-mcp:network"].max - 2 })
+      .where(eq(rateLimitTable.key, key));
+    const batch = await legacy([list(2), list(3), list(4)], {
+      from: `${prefix}::2`,
+    });
+    expect(batch.status).toBe(429);
+    expect(await batch.json()).toMatchObject({
+      error: { data: { code: "SHOP_MCP_LIMIT_REACHED" } },
+    });
   });
 
   test("refuses a network over its calls to a shop, and only there", async () => {

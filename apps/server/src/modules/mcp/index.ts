@@ -1,5 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
+import type { AuthInfo } from "@modelcontextprotocol/server";
 import { db, storeShop, withTenant } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
 import { storeOfShopMcp } from "@rechop/server/lib/hosts";
@@ -7,7 +8,7 @@ import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
 import { networkOf } from "@rechop/server/lib/network";
 import { countUse, overLimit, usedOf } from "@rechop/server/lib/rate-limit";
 import { MCP_SCOPES } from "@rechop/server/lib/scopes";
-import { shopperIp } from "@rechop/server/lib/shopper-ip";
+import { SHOP_AGENT, shopperIp } from "@rechop/server/lib/shopper-ip";
 import {
   auth,
   betterAuthPlugin,
@@ -346,18 +347,30 @@ const servedShop = async (request: Request) => {
   );
 };
 
+const messagesIn = async (call: Request) => {
+  if (call.method !== "POST") {
+    return 1;
+  }
+  try {
+    const sent: unknown = JSON.parse(await call.clone().text());
+    return Array.isArray(sent) ? Math.max(1, sent.length) : 1;
+  } catch {
+    return 1;
+  }
+};
+
 const openMcp = (api: AnyElysia) => {
   const tools = shopTools(api);
-  const served = new WeakMap<Request, { caller: ShopCall; guide: string }>();
+  const served = new WeakMap<AuthInfo, { caller: ShopCall; guide: string }>();
   const handler = createMcpHandler(
-    ({ requestInfo }) => {
-      const shop = requestInfo && served.get(requestInfo);
+    ({ authInfo }) => {
+      const shop = authInfo && served.get(authInfo);
       if (!shop) {
         throw new Error("Shop MCP request without its store");
       }
       return createMcpServer(tools, shop.caller, shop.guide);
     },
-    { legacy: "reject", onerror: (error) => log.error(error) },
+    { onerror: (error) => log.error(error) },
   );
 
   return async (
@@ -367,6 +380,7 @@ const openMcp = (api: AnyElysia) => {
     const limited = await overLimit(
       "shop-mcp:network",
       `${storeId}:${ip ? networkOf(ip) : ""}`,
+      await messagesIn(call),
     );
     if (limited) {
       return Response.json(
@@ -392,12 +406,14 @@ const openMcp = (api: AnyElysia) => {
         },
       );
     }
-    const request = new Request(onOrigin(call.url, origin), call);
-    served.set(request, {
+    const anonymous: AuthInfo = { token: "", clientId: SHOP_AGENT, scopes: [] };
+    served.set(anonymous, {
       caller: { ip, origin, storeId },
       guide: shopMcpInstructions(storeName),
     });
-    return await handler.fetch(request);
+    return await handler.fetch(new Request(onOrigin(call.url, origin), call), {
+      authInfo: anonymous,
+    });
   };
 };
 
@@ -425,7 +441,7 @@ export const aiRouter = (api: AnyElysia) => {
         return resource ? fetchMcp(request, resource) : problem(404);
       },
     )
-    .post(
+    .all(
       SHOP_MCP_PATH,
       { parse: "none", detail: { hide: true } },
       async ({ request, problem, server }) => {
