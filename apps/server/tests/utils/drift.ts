@@ -745,8 +745,9 @@ export const accountDrift = async ({ db }: Reader) => {
     .where(
       and(
         isNotNull(customerTable.email),
+        isNotNull(orderTable.guestId),
         or(
-          and(isNotNull(orderTable.guestId), isNull(orderTable.paidAt)),
+          isNull(orderTable.paidAt),
           ne(sql`lower(${orderTable.buyerEmail})`, customerTable.email),
         ),
       ),

@@ -1,60 +1,100 @@
-import { useActionState } from "react";
+import type { Customer } from "@rechop/sdk";
+import { useState } from "react";
 
-import { authClient } from "../../../lib/auth";
-import { deletionFailure } from "../../../lib/delete-account";
+import { CodeForm } from "../../../components/code-form";
+import { useShopper } from "../../../components/shopper";
+import { accountError } from "../../../lib/sign-in";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
-import { Failure, Row, Value } from "./row";
+import { getLocale } from "../../../paraglide/runtime";
+import { Action, Row, Value } from "./row";
 
-export function Data({ email }: { email: string }) {
+const download = (content: unknown) => {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "account-data.json";
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+type Delete = (code: string) => Promise<string | undefined>;
+
+export function Data({
+  customer,
+  onDelete,
+}: {
+  customer: Customer;
+  onDelete: Delete;
+}) {
+  const { rechop } = useShopper();
   return (
     <div className="border-ink border-t">
       <Row label={m.account_export()}>
         <Value note={m.account_export_hint()}>{m.account_export_file()}</Value>
-        <a
+        <Action
           className={textLink}
-          download="account-data.json"
-          href="/api/account/export"
+          run={async () => {
+            const { data, error } = await rechop.account.export();
+            if (error) {
+              return accountError(error);
+            }
+            download(data);
+          }}
         >
           {m.account_export_download()}
-        </a>
+        </Action>
       </Row>
-      <DeleteRow email={email} />
+      <DeleteRow email={customer.email} onDelete={onDelete} />
     </div>
   );
 }
 
-function DeleteRow({ email }: { email: string }) {
-  const [state, ask, pending] = useActionState<{
-    error?: string;
-    sent?: boolean;
-  }>(async () => {
-    const { error } = await authClient.deleteUser();
-    return error ? { error: deletionFailure(error) } : { sent: true };
-  }, {});
+function DeleteRow({ email, onDelete }: { email: string; onDelete: Delete }) {
+  const { rechop } = useShopper();
+  const [asked, setAsked] = useState(false);
+  const send = async () => {
+    const { error } = await rechop.account.sendCode(
+      email,
+      "deletion",
+      getLocale(),
+    );
+    return error ? accountError(error) : undefined;
+  };
+  if (asked) {
+    return (
+      <Row label={m.account_delete()}>
+        <div className="col-span-2 grid max-w-[420px] gap-4">
+          <p className="text-[13px]">{m.account_delete_keeps()}</p>
+          <CodeForm
+            email={email}
+            onBack={() => setAsked(false)}
+            other={m.account_delete_back()}
+            resend={send}
+            submit={m.account_delete_confirm()}
+            verify={({ code }) => onDelete(code)}
+          />
+        </div>
+      </Row>
+    );
+  }
   return (
     <Row label={m.account_delete()}>
-      <Value
-        note={
-          state.sent ? (
-            <span role="status">{m.account_delete_sent({ email })}</span>
-          ) : (
-            m.account_delete_hint()
-          )
-        }
+      <Value note={m.account_delete_hint()}>{m.account_delete_scope()}</Value>
+      <Action
+        className={textLink}
+        run={async () => {
+          const refused = await send();
+          if (!refused) {
+            setAsked(true);
+          }
+          return refused;
+        }}
       >
-        {m.account_delete_scope()}
-      </Value>
-      <form action={ask}>
-        <button className={textLink} disabled={pending} type="submit">
-          {m.account_delete_ask()}
-        </button>
-      </form>
-      {state.error && !pending ? (
-        <div className="col-span-full md:col-start-2">
-          <Failure>{state.error}</Failure>
-        </div>
-      ) : null}
+        {m.account_delete_ask()}
+      </Action>
     </Row>
   );
 }

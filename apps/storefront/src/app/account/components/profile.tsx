@@ -1,48 +1,40 @@
-import { getLocale } from "@teyik0/furin";
-import { useRouter } from "@teyik0/furin/link";
+import type { Customer } from "@rechop/sdk";
 import type { ComponentProps } from "react";
 import { useActionState, useState } from "react";
 
-import { authClient } from "../../../lib/auth";
+import { CodeForm } from "../../../components/code-form";
+import { useShopper } from "../../../components/shopper";
+import { accountError } from "../../../lib/sign-in";
 import { field, solid, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
-import { Deferred, Failure, Row, Value } from "./row";
+import { getLocale } from "../../../paraglide/runtime";
+import { Action, Failure, Row, Value } from "./row";
 
 export function Profile({
-  email,
-  emailVerified,
-  hasPassword,
-  name,
+  customer,
+  onSecured,
 }: {
-  email: string;
-  emailVerified: boolean;
-  hasPassword: Promise<boolean>;
-  name: string;
+  customer: Customer;
+  onSecured: () => void;
 }) {
   return (
     <div className="border-ink border-t">
-      <NameRow name={name} />
-      <EmailRow email={email} verified={emailVerified} />
-      <Deferred
-        fallback={
-          <div aria-busy="true">
-            <Row label={m.account_password()}>
-              <Value>
-                <span className="bg-line/60 inline-block h-4 w-24 animate-pulse align-middle" />
-              </Value>
-            </Row>
-          </div>
-        }
-        resolve={hasPassword}
-      >
-        {(has) => <PasswordRow email={email} hasPassword={has} />}
-      </Deferred>
+      <NameRow name={customer.name} />
+      <Row label={m.account_email()}>
+        <Value
+          note={<span className="text-leaf">{m.account_email_verified()}</span>}
+        >
+          <span translate="no">{customer.email}</span>
+        </Value>
+      </Row>
+      <PasswordRow customer={customer} onSecured={onSecured} />
+      {customer.google ? <GoogleRow onSecured={onSecured} /> : null}
     </div>
   );
 }
 
-function NameRow({ name }: { name: string }) {
-  const { refresh } = useRouter();
+function NameRow({ name }: { name: string | null }) {
+  const { rechop } = useShopper();
   const [editing, setEditing] = useState(false);
   return (
     <Row label={m.account_name()}>
@@ -51,89 +43,34 @@ function NameRow({ name }: { name: string }) {
           field={{
             "aria-label": m.account_name(),
             autoComplete: "name",
-            defaultValue: name,
+            defaultValue: name ?? "",
+            maxLength: 100,
             pattern: ".*\\S.*",
             title: m.account_name_title(),
           }}
           onCancel={() => setEditing(false)}
           save={async (value) => {
-            const { error } = await authClient.updateUser({ name: value });
+            const { error } = await rechop.account.update({
+              name: value.trim(),
+            });
             if (error) {
-              return error.message || m.account_save_failed();
+              return accountError(error);
             }
-            await refresh();
             setEditing(false);
           }}
           submit={m.account_save()}
         />
       ) : (
         <>
-          <Value>{name}</Value>
-          <button
-            className={textLink}
-            onClick={() => setEditing(true)}
-            type="button"
-          >
-            {m.account_edit()}
-          </button>
-        </>
-      )}
-    </Row>
-  );
-}
-
-function EmailRow({ email, verified }: { email: string; verified: boolean }) {
-  const [editing, setEditing] = useState(false);
-  const [sentTo, setSentTo] = useState<string>();
-  return (
-    <Row label={m.account_email()}>
-      {editing ? (
-        <EditForm
-          field={{
-            "aria-label": m.account_email_new(),
-            autoComplete: "email",
-            placeholder: m.account_email_placeholder(),
-            spellCheck: false,
-            type: "email",
-          }}
-          onCancel={() => setEditing(false)}
-          save={async (newEmail) => {
-            const { error } = await authClient.changeEmail({
-              newEmail,
-              callbackURL: `${window.location.origin}/${getLocale()}/account`,
-            });
-            if (error) {
-              return error.message || m.account_send_failed();
-            }
-            setSentTo(newEmail);
-            setEditing(false);
-          }}
-          submit={m.account_email_send_link()}
-        />
-      ) : (
-        <>
-          <Value
-            note={
-              (sentTo && (
-                <span role="status">
-                  {m.account_email_sent({ email, newEmail: sentTo })}
-                </span>
-              )) ||
-              (verified ? (
-                <span className="text-leaf">{m.account_email_verified()}</span>
-              ) : (
-                m.account_email_unverified()
-              ))
-            }
-          >
-            <span translate="no">{email}</span>
+          <Value>
+            {name ?? <span className="text-mute">{m.account_name_none()}</span>}
           </Value>
           <button
             className={textLink}
             onClick={() => setEditing(true)}
             type="button"
           >
-            {m.account_edit()}
+            {name ? m.account_edit() : m.account_name_add()}
           </button>
         </>
       )}
@@ -184,31 +121,59 @@ function EditForm({
 }
 
 function PasswordRow({
-  email,
-  hasPassword,
+  customer: { email, hasPassword },
+  onSecured,
 }: {
-  email: string;
-  hasPassword: boolean;
+  customer: Customer;
+  onSecured: () => void;
 }) {
-  const [state, send, pending] = useActionState<{
-    error?: string;
-    sent?: boolean;
-  }>(async () => {
-    const { error } = await authClient.requestPasswordReset({
+  const { rechop } = useShopper();
+  const [step, setStep] = useState<"code" | "done">();
+  const send = async () => {
+    const { error } = await rechop.account.sendCode(
       email,
-      redirectTo: `${window.location.origin}/${getLocale()}/reset-password`,
-    });
-    if (error) {
-      return { error: error.message || m.account_send_failed() };
-    }
-    return { sent: true };
-  }, {});
+      "password",
+      getLocale(),
+    );
+    return error ? accountError(error) : undefined;
+  };
+  if (step === "code") {
+    return (
+      <Row label={m.account_password()}>
+        <div className="col-span-2 grid max-w-[420px] gap-4">
+          <p className="text-mute text-[13px]">{m.account_password_effect()}</p>
+          <CodeForm
+            email={email}
+            newPassword
+            onBack={() => setStep(undefined)}
+            other={m.account_cancel()}
+            resend={send}
+            submit={m.account_save()}
+            verify={async ({ code, password }) => {
+              const { error } = await rechop.account.resetPassword({
+                email,
+                code,
+                password,
+              });
+              if (error) {
+                return accountError(error);
+              }
+              setStep("done");
+              onSecured();
+            }}
+          />
+        </div>
+      </Row>
+    );
+  }
   return (
     <Row label={m.account_password()}>
       <Value
         note={
-          (state.sent && (
-            <span role="status">{m.account_password_sent({ email })}</span>
+          (step === "done" && (
+            <span className="text-leaf" role="status">
+              {m.account_password_saved()}
+            </span>
           )) ||
           (hasPassword
             ? m.account_password_hint()
@@ -217,12 +182,39 @@ function PasswordRow({
       >
         {hasPassword ? "••••••••••" : m.account_password_none()}
       </Value>
-      <form action={send} className="grid justify-items-end gap-1.5">
-        <button className={textLink} disabled={pending} type="submit">
-          {hasPassword ? m.account_edit() : m.account_password_set()}
-        </button>
-        {state.error && !pending ? <Failure>{state.error}</Failure> : null}
-      </form>
+      <Action
+        className={textLink}
+        run={async () => {
+          const refused = await send();
+          if (!refused) {
+            setStep("code");
+          }
+          return refused;
+        }}
+      >
+        {hasPassword ? m.account_edit() : m.account_password_set()}
+      </Action>
+    </Row>
+  );
+}
+
+function GoogleRow({ onSecured }: { onSecured: () => void }) {
+  const { rechop } = useShopper();
+  return (
+    <Row label={m.account_google()}>
+      <Value note={m.account_google_hint()}>{m.account_google_linked()}</Value>
+      <Action
+        className={textLink}
+        run={async () => {
+          const { error } = await rechop.account.unlinkGoogle();
+          if (error) {
+            return accountError(error);
+          }
+          onSecured();
+        }}
+      >
+        {m.account_google_unlink()}
+      </Action>
     </Row>
   );
 }

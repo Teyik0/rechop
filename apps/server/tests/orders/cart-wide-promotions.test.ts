@@ -18,6 +18,7 @@ import {
   shopOrigin,
   shopPages,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 
 const BOTH_PROMOTIONS =
   /^(?<first>Welcome|Free grinder) \+ (?<second>Welcome|Free grinder)$/u;
@@ -90,10 +91,7 @@ describe.concurrent("Cart-wide promotions", () => {
       ]),
     );
     const shopper = treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     });
     const { data: cart } = await shopper
       .stores({ storeId: spiceWorldStoreId })

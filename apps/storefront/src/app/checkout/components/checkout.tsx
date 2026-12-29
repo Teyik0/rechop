@@ -146,6 +146,7 @@ export function Checkout({
           <PickupForm
             guest={contact}
             leaving={leaving}
+            name={name}
             onContact={onContact}
             onOrder={(collection, typed) =>
               onOrder({ delivery: { method: "PICKUP", ...collection } }, typed)

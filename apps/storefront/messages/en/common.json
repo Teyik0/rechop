@@ -7,7 +7,6 @@
   "common_nav_cart": "Cart",
   "common_footer_tagline": "Exceptional spices, packed in Paris.",
   "common_languages": "Languages",
-  "common_service_unavailable": "Service unavailable. Try again in a moment.",
   "common_nav_packs": "Gift boxes",
   "common_shipping": "Shipping",
   "common_shipping_from": "from {amount}",
@@ -27,5 +26,6 @@
   "common_pickup_free": "Free",
   "common_pickup_offered": "Free order pickup, ready within {delay}",
   "common_vat_included": "incl. {rate} VAT",
-  "common_vat_export": "Without French VAT. Taxes may be due on arrival."
+  "common_vat_export": "Without French VAT. Taxes may be due on arrival.",
+  "common_close": "Close"
 }

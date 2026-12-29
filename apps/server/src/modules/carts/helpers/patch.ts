@@ -2,6 +2,8 @@ import type { Tx } from "@rechop/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { cartItemTable } from "../../../../drizzle/schema";
+import { SessionRequired } from "../../customer-accounts/errors";
+import { heldAccount } from "../../customers/helpers/sheet";
 import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
@@ -18,7 +20,14 @@ import {
 import type * as CartModel from "../model";
 import { lockChoices, reviewChoices } from "./choices";
 import type { CartKey, PricedItem } from "./queries";
-import { keyed, lockCart, ofCart, readHeldLines, readItems } from "./queries";
+import {
+  keyed,
+  lockCart,
+  ofCart,
+  readCode,
+  readHeldLines,
+  readItems,
+} from "./queries";
 import type { CartLineWrite } from "./selections";
 
 export async function patchedItems(
@@ -134,8 +143,23 @@ export async function patchedItems(
   );
 }
 
-export const changesLines = (items: CartModel.patchBody["items"]) =>
+const changesLines = (items: CartModel.patchBody["items"]) =>
   Boolean(items?.add?.length || items?.set?.length || items?.remove?.length);
+
+export async function writesCart(
+  tx: Tx,
+  cart: CartKey,
+  { discountCode, items }: Pick<CartModel.patchBody, "discountCode" | "items">,
+) {
+  const changes = Boolean(discountCode) || changesLines(items);
+  if (!(changes || discountCode === null)) {
+    return false;
+  }
+  if (!(await heldAccount(tx, cart.customerId))) {
+    return new SessionRequired();
+  }
+  return changes || (await readCode(tx, cart)) !== undefined;
+}
 
 export async function editLines(
   tx: Tx,

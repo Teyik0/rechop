@@ -6,9 +6,12 @@ import {
 } from "@rechop/server/lib/db";
 
 import { cartTable } from "../../../drizzle/schema";
-import { AccountNameRequired } from "../customer-accounts/errors";
+import {
+  AccountNameRequired,
+  SessionRequired,
+} from "../customer-accounts/errors";
 import type { SignedIn } from "../customer-accounts/helpers/sessions";
-import { buyerOf, customerOf, sheetFor } from "../customers/helpers/sheet";
+import { heldAccount } from "../customers/helpers/sheet";
 import { countAttempt, limitAttempts } from "../discounts/helpers/attempts";
 import { isLiveCode, readOffers } from "../discounts/helpers/redeem";
 import type { languageCode } from "../locales/model";
@@ -21,7 +24,7 @@ import { storePricing } from "../price-lists/helpers/queries";
 import { shippedPricing } from "../stores/helpers/shipping";
 import { CartEmpty, CartFull, NothingKept } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
-import { changesLines, editLines, patchedItems } from "./helpers/patch";
+import { editLines, patchedItems, writesCart } from "./helpers/patch";
 import type { CartQuery, Shopper } from "./helpers/queries";
 import {
   destinationOf,
@@ -40,7 +43,7 @@ export const cartService = {
   async get({
     organizationId,
     storeId,
-    userId,
+    customerId,
     locale,
     ...to
   }: CartQuery & Shopper) {
@@ -49,7 +52,7 @@ export const cartService = {
       async (tx) =>
         await readPricedCart(
           tx,
-          { storeId, customerId: await customerOf(tx, userId) },
+          { storeId, customerId },
           locale,
           destinationOf(to),
         ),
@@ -125,7 +128,7 @@ export const cartService = {
   async patch({
     organizationId,
     storeId,
-    userId,
+    customerId,
     ip,
     addedBy,
     items,
@@ -139,7 +142,7 @@ export const cartService = {
       addedBy: string | null;
     }) {
     if (discountCode) {
-      const limited = await limitAttempts({ ip, userId });
+      const limited = await limitAttempts({ customerId, ip });
       if (limited) {
         return limited;
       }
@@ -147,24 +150,14 @@ export const cartService = {
     return await catchConstraints(
       [CartFull],
       allOrNothing(organizationId, async (tx) => {
-        const opens = Boolean(discountCode) || changesLines(items);
-        const customerId = await sheetFor(tx, userId, {
-          opens,
-          holds: discountCode === null,
-        });
-        const clears =
-          discountCode === null &&
-          customerId !== undefined &&
-          (await readCode(tx, { storeId, customerId })) !== undefined;
-        if (!(customerId && (opens || clears))) {
-          return await readPricedCart(
-            tx,
-            { storeId, customerId },
-            locale,
-            destinationOf(to),
-          );
-        }
         const cart = { storeId, customerId };
+        const changed = await writesCart(tx, cart, { discountCode, items });
+        if (changed instanceof Error) {
+          return changed;
+        }
+        if (!changed) {
+          return await readPricedCart(tx, cart, locale, destinationOf(to));
+        }
         const patched = await patchedItems(tx, cart, items, locale);
         if (patched instanceof Error) {
           return patched;
@@ -208,7 +201,7 @@ export const cartService = {
   async merge({
     organizationId,
     storeId,
-    userId,
+    customerId,
     items,
     locale,
     ...to
@@ -216,10 +209,9 @@ export const cartService = {
     const merged = await catchConstraints(
       [CartFull],
       allOrNothing(organizationId, async (tx) => {
-        const customerId = await sheetFor(tx, userId, {
-          opens: items.length > 0,
-          holds: true,
-        });
+        if (!(await heldAccount(tx, customerId))) {
+          return new SessionRequired();
+        }
         const locked = await lockChoices(tx, items);
         const live = new Set(
           (
@@ -260,12 +252,10 @@ export const cartService = {
           return new NothingKept(skipped);
         }
         const cart = { storeId, customerId };
-        if (customerId) {
-          await lockCart(tx, { storeId, customerId });
-          await writeCartSelections(tx, {
-            set: { cart: { storeId, customerId }, combine: "max", lines: kept },
-          });
-        }
+        await lockCart(tx, cart);
+        await writeCartSelections(tx, {
+          set: { cart, combine: "max", lines: kept },
+        });
         const priced = await readPricedCart(
           tx,
           cart,
@@ -284,66 +274,11 @@ export const cartService = {
     const cart = await this.get({
       organizationId,
       storeId,
-      userId,
+      customerId,
       locale,
       ...to,
     });
     return cart instanceof Error ? cart : { cart, skipped: merged.skipped };
-  },
-
-  async checkout({
-    organizationId,
-    storeId,
-    userId,
-    delivery: sent,
-    ...order
-  }: Omit<OrderModel.checkoutBody, "guest"> &
-    Shopper & {
-      ip?: string | null;
-      locale: languageCode;
-      origin: string | null;
-      placedBy: string | null;
-    }) {
-    const held = await withTenant(
-      organizationId,
-      async (tx) => {
-        const buyer = await buyerOf(tx, userId);
-        if (!buyer) {
-          return;
-        }
-        const cart = { storeId, customerId: buyer.customerId };
-        return {
-          buyer,
-          items: await readItems(tx, cart),
-          discountCode: await readCode(tx, cart),
-          delivery: sent ?? (await lastDelivery(tx, cart)),
-          start: await checkoutStart(tx, cart),
-        };
-      },
-      SNAPSHOT,
-    );
-    if (!held?.items.length) {
-      return new CartEmpty();
-    }
-    const { buyer, items, discountCode, delivery, start } = held;
-    if (!delivery) {
-      return new ShippingAddressRequired();
-    }
-    return await orderService.createCheckout({
-      ...order,
-      organizationId,
-      storeId,
-      buyer,
-      userId,
-      delivery,
-      items: items.map(({ variantId, quantity, selections }) => ({
-        variantId,
-        quantity,
-        ...(selections.length && { selections }),
-      })),
-      discountCode,
-      start,
-    });
   },
 
   async checkoutCustomer({
@@ -351,7 +286,8 @@ export const cartService = {
     storeId,
     customer: { id: customerId, email, name },
     delivery: sent,
-    items,
+    items: sentItems,
+    discountCode: sentCode,
     ...order
   }: Omit<OrderModel.checkoutBody, "guest"> & {
     customer: SignedIn;
@@ -361,21 +297,34 @@ export const cartService = {
     origin: string | null;
     storeId: string;
   }) {
+    const cart = { storeId, customerId };
+    const { delivery, saved, start } = await withTenant(
+      organizationId,
+      async (tx) => ({
+        saved: sentItems
+          ? undefined
+          : {
+              items: await readItems(tx, cart),
+              discountCode: await readCode(tx, cart),
+            },
+        delivery: sent ?? (await lastDelivery(tx, cart)),
+        start: await checkoutStart(tx, cart),
+      }),
+      SNAPSHOT,
+    );
+    const items =
+      sentItems ??
+      saved?.items.map(({ variantId, quantity, selections }) => ({
+        variantId,
+        quantity,
+        ...(selections.length && { selections }),
+      }));
     if (!items?.length) {
       return new CartEmpty();
     }
     if (!name) {
       return new AccountNameRequired();
     }
-    const cart = { storeId, customerId };
-    const { delivery, start } = await withTenant(
-      organizationId,
-      async (tx) => ({
-        delivery: sent ?? (await lastDelivery(tx, cart)),
-        start: await checkoutStart(tx, cart),
-      }),
-      SNAPSHOT,
-    );
     if (!delivery) {
       return new ShippingAddressRequired();
     }
@@ -384,10 +333,10 @@ export const cartService = {
       organizationId,
       storeId,
       buyer: { customerId, email, name },
-      userId: customerId,
       placedBy: null,
       delivery,
       items,
+      discountCode: saved ? saved.discountCode : sentCode,
       start,
     });
   },
@@ -444,7 +393,6 @@ export const cartService = {
         email: email.toLowerCase(),
         name: name.trim(),
       },
-      userId: null,
       ...held,
     });
   },

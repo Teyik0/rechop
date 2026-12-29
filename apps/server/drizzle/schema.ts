@@ -1815,7 +1815,6 @@ export const userTable = pgTable(
     banExpires: timestamp({ precision: 3, withTimezone: true }),
     twoFactorEnabled: boolean().default(false).notNull(),
     lastLoginMethod: text(),
-    fromDashboard: boolean().default(false).notNull(),
   },
   (table) => [
     uniqueIndex("user_email_key").using("btree", table.email.asc().nullsLast()),
@@ -3421,7 +3420,6 @@ export const customerTable = pgTable(
   {
     id: uuid().primaryKey(),
     organizationId: tenant(),
-    userId: text(),
     email: text(),
     name: text(),
     emailVerifiedAt: timestamp({ precision: 3, withTimezone: true }),
@@ -3430,10 +3428,6 @@ export const customerTable = pgTable(
   (table) => [
     organizationReference(table, "Customer"),
     check(
-      "Customer_guest_check",
-      sql`${table.userId} is null or ${table.email} is null`,
-    ),
-    check(
       "Customer_account_check",
       sql`${table.email} is not null or (${table.name} is null and ${table.emailVerifiedAt} is null)`,
     ),
@@ -3441,27 +3435,15 @@ export const customerTable = pgTable(
       table.email,
       table.organizationId,
     ),
-    foreignKey({
-      columns: [table.userId],
-      foreignColumns: [userTable.id],
-      name: "Customer_userId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("set null"),
     uniqueIndex("Customer_id_organizationId_key").on(
       table.id,
       table.organizationId,
-    ),
-    uniqueIndex("Customer_organizationId_userId_key").on(
-      table.organizationId,
-      table.userId,
     ),
     index("Customer_organizationId_createdAt_id_idx").on(
       table.organizationId,
       table.createdAt,
       table.id,
     ),
-    index("Customer_userId_idx").on(table.userId),
     tenantRows(table),
   ],
 );

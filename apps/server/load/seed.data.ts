@@ -956,7 +956,6 @@ async function seedUsers(tx: Tx) {
       id: nextId(),
       name: `${first} ${last}`,
       email: `${plain(first)}.${plain(last)}.${i}@${SEED_DOMAIN}`,
-      emailVerified: true,
       createdAt: new Date(NOW - ((i + 1) / NUM_CUSTOMERS) * HISTORY_DAYS * DAY),
       address: {
         name: `${first} ${last}`,
@@ -968,12 +967,6 @@ async function seedUsers(tx: Tx) {
     };
   });
   await seedStore(tx);
-  await step(
-    `${customers.length.toLocaleString()} customers`,
-    insertAll(customers, (chunk) =>
-      tx.insert(userTable).values(chunk.map(({ address, ...user }) => user)),
-    ),
-  );
   return customers;
 }
 
@@ -1208,14 +1201,16 @@ function buyerOf(
   const email = guest ? `guest.${customer.email}` : customer.email;
   const sheet = sheets.get(email) ?? {
     id: nextId(),
-    ...(guest ? { email } : { userId: customer.id }),
+    email,
     createdAt: order.createdAt,
   };
+  const createdAt = new Date(
+    Math.min(order.createdAt.getTime(), sheet.createdAt?.getTime() ?? 0),
+  );
   sheets.set(email, {
     ...sheet,
-    createdAt: new Date(
-      Math.min(order.createdAt.getTime(), sheet.createdAt?.getTime() ?? 0),
-    ),
+    createdAt,
+    ...(!guest && { name: customer.name, emailVerifiedAt: createdAt }),
   });
   return {
     customerId: sheet.id,
@@ -1447,27 +1442,35 @@ async function seedCarts(
   await insertAll(shoppers, (chunk) =>
     tx
       .insert(customerTable)
-      .values(chunk.map(({ id }) => ({ id: nextId(), userId: id })))
+      .values(
+        chunk.map(({ createdAt, email, name }) => ({
+          id: nextId(),
+          email,
+          name,
+          emailVerifiedAt: createdAt,
+          createdAt,
+        })),
+      )
       .onConflictDoNothing({
-        target: [customerTable.organizationId, customerTable.userId],
+        target: [customerTable.email, customerTable.organizationId],
       }),
   );
   const sheets = new Map(
     (
       await tx
-        .select({ id: customerTable.id, userId: customerTable.userId })
+        .select({ id: customerTable.id, email: customerTable.email })
         .from(customerTable)
         .where(
           inArray(
-            customerTable.userId,
-            shoppers.map(({ id }) => id),
+            customerTable.email,
+            shoppers.map(({ email }) => email),
           ),
         )
-    ).map(({ id, userId }) => [userId, id]),
+    ).map(({ id, email }) => [email, id]),
   );
   const choicePacks = packIds.filter((id) => packed.choices.has(id));
-  const carts = shoppers.map(({ id: userId }) => ({
-    customerId: sheets.get(userId) as string,
+  const carts = shoppers.map(({ email }) => ({
+    customerId: sheets.get(email) as string,
     lines: Array.from({ length: 1 + Math.floor(random() * 3) }, (_, n) => {
       const variantId =
         n === 0 && choicePacks.length && random() < CART_CHOICE_SHARE

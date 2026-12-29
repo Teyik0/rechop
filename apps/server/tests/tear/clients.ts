@@ -1,7 +1,6 @@
 import { testDb } from "./harness";
 
 const { treaty } = await import("@elysia/eden");
-const { PUBLIC_ORIGIN_HEADER } = await import("@rechop/server/client");
 const { categoryRouter } = await import("@rechop/server/modules/categories");
 const { collectionRouter } = await import("@rechop/server/modules/collections");
 const { discountRouter } = await import("@rechop/server/modules/discounts");
@@ -14,8 +13,9 @@ const { ordersRouter } = await import("@rechop/server/modules/orders");
 const { paymentRouter } = await import("@rechop/server/modules/payments");
 const { productsRouter } = await import("@rechop/server/modules/products");
 const { storeRouter } = await import("@rechop/server/modules/stores");
-const { createMember, createSession, LOCALE, openPayments, shopperAt } =
+const { createMember, createSession, LOCALE, openPayments } =
   await import("../utils/helper");
+const { signInShopper } = await import("../utils/shoppers");
 const { setPlan } = await import("../utils/stores");
 
 export const query = { query: { locale: LOCALE } };
@@ -50,9 +50,8 @@ export const newMerchant = async () => {
   return { account, cookie, organizationId, api: merchantApi(cookie) };
 };
 
-export const newShopper = async (shop: { id: string; origin: string }) => {
-  const { email, cookie } = await createSession(testDb, "customer");
-  const headers = { cookie, [PUBLIC_ORIGIN_HEADER]: shop.origin };
-  return { email, cookie, ...(await shopperAt(headers, shop.id)) };
-};
+export const newShopper = (
+  shop: { id: string; origin: string },
+  buyer?: string,
+) => signInShopper({ buyer, origin: shop.origin, storeId: shop.id });
 export type Shopper = Awaited<ReturnType<typeof newShopper>>;

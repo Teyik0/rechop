@@ -20,11 +20,9 @@ import { listingDrift } from "./utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
-  createShopper,
   createTestCategory,
   createTestOrder,
   createTestStock,
-  createTestUser,
   createTestVariant,
   delivery,
   expectDefined,
@@ -35,10 +33,12 @@ import {
   LOCALE,
   mockStripe,
   mockUtapi,
+  newBuyer,
   payOrder,
   randomLowerString,
   translated,
 } from "./utils/helper";
+import { createShopper } from "./utils/shoppers";
 import { recordPurges } from "./utils/storefront";
 
 await mockUtapi();
@@ -772,10 +772,10 @@ describe.concurrent("Inventory routes", () => {
   });
 
   test("sets a counted quantity minus what pending and paid orders still have to ship", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const [paid, prepared] = await Promise.all([
-      createTestOrder(testDb, userId, "PAID"),
-      createTestOrder(testDb, userId, "PAID", { shipping: "PREPARED" }),
+      createTestOrder(testDb, buyer, "PAID"),
+      createTestOrder(testDb, buyer, "PAID", { shipping: "PREPARED" }),
     ]);
     const stockOf = async (orderId: string) => {
       const [row] = await testDb.db

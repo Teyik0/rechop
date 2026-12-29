@@ -1,15 +1,12 @@
-import { EmailSignInForm } from "@rechop/ui/components/email-sign-in-form";
 import { defineRoute, useLocale } from "@teyik0/furin";
-import { useNavigate } from "@teyik0/furin/link";
+import { useState } from "react";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
-import { authClient } from "../../../../lib/auth";
-import {
-  afterSignInURL,
-  finishSignIn,
-  localURL,
-  useSearch,
-} from "../../../../lib/sign-in";
+import { CodeForm } from "../../../../components/code-form";
+import { EmailForm } from "../../../../components/email-form";
+import { useEntered } from "../../../../components/google-entry";
+import { useShopper } from "../../../../components/shopper";
+import { accountError, useSearch } from "../../../../lib/sign-in";
 import { m } from "../../../../paraglide/messages";
 import { getLocale } from "../../../../paraglide/runtime";
 
@@ -25,47 +22,43 @@ export const route = defineRoute("/(auth)/sign-in/email/")
 
 function EmailSignIn() {
   const locale = useLocale();
-  const navigate = useNavigate();
   const search = useSearch();
+  const { rechop } = useShopper();
+  const [email, setEmail] = useState<string>();
+  useEntered();
+  const send = async (to: string) => {
+    const { error } = await rechop.account.sendCode(to, "signIn", getLocale());
+    return error ? accountError(error) : undefined;
+  };
   return (
     <AuthPanel>
       <header>
         <h2>{m.auth_email_title()}</h2>
         <p>{m.auth_email_text()}</p>
       </header>
-      <EmailSignInForm
-        locale={getLocale()}
-        send={async ({ email, method }) => {
-          const { error } =
-            method === "code"
-              ? await authClient.emailOtp.sendVerificationOtp({
-                  email,
-                  type: "sign-in",
-                })
-              : await authClient.signIn.magicLink({
-                  email,
-                  callbackURL: afterSignInURL(),
-                  errorCallbackURL: localURL(
-                    `/sign-in${window.location.search}`,
-                  ),
-                });
-          return error?.code === "TWO_FACTOR_REQUIRED"
-            ? m.auth_email_two_factor_required()
-            : error?.message;
-        }}
-        verify={async ({ email, code }) => {
-          const { data, error } = await authClient.signIn.emailOtp({
-            email,
-            otp: code,
-          });
-          if (error) {
-            return error.code === "TWO_FACTOR_REQUIRED"
-              ? m.auth_email_two_factor_required()
-              : error.message;
-          }
-          await finishSignIn(navigate, data);
-        }}
-      />
+      {email ? (
+        <CodeForm
+          email={email}
+          onBack={() => setEmail(undefined)}
+          resend={() => send(email)}
+          submit={m.auth_sign_in_submit()}
+          verify={async ({ code }) => {
+            const { error } = await rechop.account.signIn({ email, code });
+            return error ? accountError(error) : undefined;
+          }}
+        />
+      ) : (
+        <EmailForm
+          send={async (typed) => {
+            const refused = await send(typed);
+            if (!refused) {
+              setEmail(typed);
+            }
+            return refused;
+          }}
+          submit={m.auth_email_send()}
+        />
+      )}
       <a className={authLink} href={`/${locale}/sign-in${search}`}>
         {m.auth_back_to_sign_in()}
       </a>

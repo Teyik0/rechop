@@ -46,7 +46,7 @@ export const accountRouter = new Elysia({
       response: { 200: AccountModel.exported },
       detail: {
         description:
-          "Everything held on the signed-in customer, for every merchant, as a JSON file.",
+          "Everything held on the signed-in account of the dashboard, as a JSON file. What a merchant holds on one of its customers is exported from the store (GET /stores/:storeId/account/export).",
       },
     },
     async ({ set, user }) => {

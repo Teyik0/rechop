@@ -2,7 +2,7 @@ import type { CheckWorld, DeepReadonly } from "@anomaly/tear/mbt";
 import { assert, choice, expect, host, test } from "@anomaly/tear/mbt";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 
-import { newMerchant, query, spiceWorldMerchant } from "./clients";
+import { newMerchant, newShopper, query, spiceWorldMerchant } from "./clients";
 import {
   newDiscount,
   newShop,
@@ -10,7 +10,6 @@ import {
   percentOff,
   uniqueName,
 } from "./fixtures";
-import { testDb } from "./harness";
 import type { Outcome } from "./invariants";
 import {
   assertNoDrift,
@@ -26,8 +25,7 @@ import { payWebhook, seenOrder } from "./orders";
 import type { Round } from "./rounds";
 import { newRound, roundOf, startRound } from "./rounds";
 
-const { PUBLIC_ORIGIN_HEADER } = await import("@rechop/server/client");
-const { createSession, delivery, shopperAt } = await import("../utils/helper");
+const { delivery } = await import("../utils/helper");
 
 const PARTIES = [0, 1] as const;
 type Party = (typeof PARTIES)[number];
@@ -224,10 +222,11 @@ const openStores = async () => {
   const shops = [await newShop(api), await newShop(api)] as const;
   const prices = { [shops[0].id]: PRICES[0], [shops[1].id]: PRICES[1] };
   const item = await newSingle(api, { prices, quantity: 500 });
-  const { cookie } = await createSession(testDb, "customer");
-  const at = ({ id, origin }: (typeof shops)[number]) =>
-    shopperAt({ cookie, [PUBLIC_ORIGIN_HEADER]: origin }, id);
-  const shoppers = [await at(shops[0]), await at(shops[1])] as const;
+  const buyer = crypto.randomUUID();
+  const shoppers = [
+    await newShopper(shops[0], buyer),
+    await newShopper(shops[1], buyer),
+  ] as const;
   return { api, item, shops, shoppers, baseline: await driftBaseline() };
 };
 

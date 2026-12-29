@@ -1,7 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { cart } from "@rechop/server/modules/carts/model";
 import { Link } from "@teyik0/furin/link";
-import { BotIcon, GiftIcon } from "lucide-react";
+import { GiftIcon } from "lucide-react";
 
 import { Quantity } from "../../../components/quantity";
 import { formatPrice } from "../../../lib/format";
@@ -19,14 +19,12 @@ const dot =
   "flex items-start gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full";
 
 export function Line({
-  by,
   currency,
   gift,
   line,
   onQuantity,
   pending,
 }: {
-  by: string | null;
   currency: cart["currency"];
   gift: string | null;
   line: cart["lines"][number];
@@ -69,12 +67,6 @@ export function Line({
           })}
         </p>
         <Contents contents={line.contents} />
-        {by ? (
-          <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border border-dashed px-2 py-[3px] uppercase">
-            <BotIcon aria-hidden="true" className="size-3.5 shrink-0" />
-            {m.cart_line_added_by({ name: by })}
-          </p>
-        ) : null}
         {gift === null ? null : (
           <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border px-2 py-[3px] uppercase">
             <GiftIcon aria-hidden="true" className="size-3.5 shrink-0" />

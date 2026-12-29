@@ -12,7 +12,7 @@ const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
 const { withdrawalRouter } = await import("@rechop/server/modules/withdrawals");
 const { sweepOrders } = await import("@rechop/server/modules/orders/sweep");
-const { createTestOrder, createTestUser, LOCALE, randomLowerString, waitFor } =
+const { createTestOrder, newBuyer, LOCALE, randomLowerString, waitFor } =
   await import("./utils/helper");
 
 const anyIp = () =>
@@ -20,11 +20,7 @@ const anyIp = () =>
 const anyEmail = () => `${randomLowerString(14)}@example.com`;
 
 const paidOrder = async () => {
-  const order = await createTestOrder(
-    testDb,
-    await createTestUser(testDb),
-    "PAID",
-  );
+  const order = await createTestOrder(testDb, newBuyer(), "PAID");
   return { email: order.buyerEmail, orderNumber: order.number };
 };
 
@@ -87,9 +83,9 @@ describe.concurrent("Withdrawal limits", () => {
   });
 
   test("withdrawals sent at once from several orders share the 5 receipts of their email", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const placed = await Promise.all(
-      Array.from({ length: 8 }, () => createTestOrder(testDb, userId, "PAID")),
+      Array.from({ length: 8 }, () => createTestOrder(testDb, buyer, "PAID")),
     );
     const answers = await Promise.all(
       placed.map(({ buyerEmail, number }) =>

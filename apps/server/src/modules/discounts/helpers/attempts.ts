@@ -4,12 +4,12 @@ import { countUse, giveBack } from "@rechop/server/lib/rate-limit";
 import { DiscountAttemptsExceeded } from "../errors";
 
 interface Guesser {
+  customerId?: string | null;
   ip?: string | null;
-  userId?: string | null;
 }
 
-export async function countAttempt({ ip, userId }: Guesser) {
-  const guesser = userId ?? (ip ? networkOf(ip) : undefined);
+export async function countAttempt({ customerId, ip }: Guesser) {
+  const guesser = customerId ?? (ip ? networkOf(ip) : undefined);
   const limits = [
     ["discount:user", guesser],
     ["discount:ip", ip],

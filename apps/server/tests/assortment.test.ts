@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { discountRouter } from "@rechop/server/modules/discounts";
@@ -25,9 +24,9 @@ import {
   named,
   ownStock,
   randomLowerString,
-  shopperAt,
   translated,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 import { serveDomains } from "./utils/stores";
 
 await mockUtapi();
@@ -88,15 +87,11 @@ const openShop = async () => {
   expectDefined(store);
   const host = `${handle}.example.com`;
   await serveDomains(testDb, store.id, { add: [host] });
-  const headers = {
-    cookie: await createSessionCookie(testDb, "customer"),
-    [PUBLIC_ORIGIN_HEADER]: originOf(host),
-  };
   return {
     id: store.id,
     version: store.version,
     shop: anyone.stores({ storeId: store.id }),
-    ...(await shopperAt(headers, store.id)),
+    ...(await signInShopper({ origin: originOf(host), storeId: store.id })),
   };
 };
 

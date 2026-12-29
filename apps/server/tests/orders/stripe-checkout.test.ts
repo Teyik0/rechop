@@ -1,10 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import * as stripeCheckoutModule from "@rechop/server/modules/orders/stripe";
 import { productsRouter } from "@rechop/server/modules/products";
-import { auth } from "@rechop/server/plugins/auth.plugin";
 
 import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
@@ -15,10 +13,8 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
-  shopOrigin,
-  shopperAt,
-  verifyEmail,
 } from "../utils/helper";
+import { signInShopper } from "../utils/shoppers";
 
 const filePath1 = `${import.meta.dir}/../public/cumin.webp`;
 
@@ -28,7 +24,7 @@ const productsApi = treaty(productsRouter, {
 });
 
 describe("Stripe Checkout", () => {
-  let shopper: Awaited<ReturnType<typeof shopperAt>>;
+  let shopper: Awaited<ReturnType<typeof signInShopper>>;
   let createStripeCheckoutMock: ReturnType<typeof spyOn>;
 
   beforeAll(async () => {
@@ -46,33 +42,7 @@ describe("Stripe Checkout", () => {
       });
     });
 
-    // Create test user for authenticated requests
-    const testUser = await auth.api.createUser({
-      body: {
-        email: "stripe-test@spiceworld.test",
-        password: "password123",
-        name: "Stripe Test User",
-        role: "user",
-      },
-    });
-    await verifyEmail(testDb, testUser.user.id);
-
-    // Sign in to get cookie
-    const signInResp = await auth.api.signInEmail({
-      body: {
-        email: "stripe-test@spiceworld.test",
-        password: "password123",
-      },
-      returnHeaders: true,
-    });
-    const setCookie = signInResp.headers.get("set-cookie");
-    shopper = await shopperAt(
-      {
-        cookie: setCookie?.split(";")[0] || "",
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
-      spiceWorldStoreId,
-    );
+    shopper = await signInShopper({ storeId: spiceWorldStoreId });
   });
 
   afterAll(() => {

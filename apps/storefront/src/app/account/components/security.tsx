@@ -1,127 +1,77 @@
-import type { sessionItem } from "@rechop/server/modules/account/model";
 import { device } from "@rechop/ui/lib/device";
 
-import { api } from "../../../lib/api";
-import { authClient } from "../../../lib/auth";
+import { useShopper } from "../../../components/shopper";
 import { formatDate } from "../../../lib/format";
-import { ghost, textLink } from "../../../lib/styles";
+import { accountError } from "../../../lib/sign-in";
+import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
-import { Action, Item, Row } from "./row";
+import { Action, Item, Loaded, Row, useAnswer } from "./row";
 
-type Passkey = NonNullable<
-  Awaited<ReturnType<typeof authClient.passkey.listUserPasskeys>>["data"]
->[number];
+const VIA = {
+  code: m.account_device_via_code,
+  google: m.account_device_via_google,
+  password: m.account_device_via_password,
+} as const;
 
-export function Security({
-  current,
-  passkeys,
-  sessions,
-}: {
-  current: string;
-  passkeys: Passkey[];
-  sessions: sessionItem[];
-}) {
-  const ordered = sessions.toSorted(
-    (a, b) =>
-      Number(b.id === current) - Number(a.id === current) ||
-      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-  );
+export function Security() {
+  const { rechop } = useShopper();
+  const { data, failed, reload } = useAnswer(() => rechop.account.sessions());
   return (
-    <div className="border-ink border-t">
-      <Row label={m.account_passkeys()}>
-        <div className="col-span-2 grid gap-3.5">
-          <p className="text-mute max-w-[52ch] text-[13px]">
-            {m.account_passkeys_hint()}
-          </p>
-          {passkeys.length ? (
-            <ul>
-              {passkeys.map((passkey) => (
-                <Item
-                  action={
-                    <Action
-                      className={textLink}
-                      run={async () => {
-                        const { error } =
-                          await authClient.passkey.deletePasskey({
-                            id: passkey.id,
-                          });
-                        return error;
-                      }}
-                    >
-                      {m.account_passkey_delete()}
-                    </Action>
-                  }
-                  detail={m.account_passkey_added_on({
-                    date: formatDate(passkey.createdAt),
-                  })}
-                  key={passkey.id}
-                  name={passkey.name || m.account_passkey()}
-                />
-              ))}
-            </ul>
-          ) : null}
-          <Action
-            className={ghost}
-            run={async () => {
-              const result = await authClient.passkey.addPasskey({
-                name: device(navigator.userAgent, m.account_passkey()),
-              });
-              return result?.error;
-            }}
-          >
-            {m.account_passkey_add()}
-          </Action>
-        </div>
-      </Row>
-      <Row label={m.account_devices()}>
-        <div className="col-span-2 grid gap-3.5">
-          <ul>
-            {ordered.map((session) => (
-              <Item
-                action={
-                  session.id === current ? (
-                    <span className="text-label border-line border px-2 py-[3px] uppercase">
-                      {m.account_device_current()}
-                    </span>
-                  ) : (
-                    <Action
-                      className={textLink}
-                      run={async () => {
-                        const { error } = await api.account
-                          .sessions({ id: session.id })
-                          .delete();
-                        return error && {};
-                      }}
-                    >
-                      {m.account_device_sign_out()}
-                    </Action>
+    <Loaded data={data} failed={failed}>
+      {(sessions) => (
+        <div className="border-ink border-t">
+          <Row label={m.account_devices()}>
+            <div className="col-span-2 grid gap-3.5">
+              <p className="text-mute max-w-[52ch] text-[13px]">
+                {m.account_devices_hint()}
+              </p>
+              <ul>
+                {sessions
+                  .toSorted(
+                    (a, b) =>
+                      Number(b.current) - Number(a.current) ||
+                      b.lastSeenAt.getTime() - a.lastSeenAt.getTime(),
                   )
-                }
-                detail={
-                  session.id === current
-                    ? m.account_device_active_now()
-                    : m.account_device_last_active({
-                        date: formatDate(session.updatedAt),
-                      })
-                }
-                key={session.id}
-                name={device(session.userAgent, m.account_device_unknown())}
-              />
-            ))}
-          </ul>
-          {sessions.length > 1 ? (
-            <Action
-              className={ghost}
-              run={async () => {
-                const { error } = await authClient.revokeOtherSessions();
-                return error;
-              }}
-            >
-              {m.account_devices_sign_out_others()}
-            </Action>
-          ) : null}
+                  .map((session) => (
+                    <Item
+                      action={
+                        session.current ? (
+                          <span className="text-label border-line border px-2 py-[3px] uppercase">
+                            {m.account_device_current()}
+                          </span>
+                        ) : (
+                          <Action
+                            className={textLink}
+                            run={async () => {
+                              const { error } =
+                                await rechop.account.revokeSession(session.id);
+                              await reload();
+                              return error ? accountError(error) : undefined;
+                            }}
+                          >
+                            {m.account_device_sign_out()}
+                          </Action>
+                        )
+                      }
+                      detail={`${VIA[session.via]()} · ${
+                        session.current
+                          ? m.account_device_active_now()
+                          : m.account_device_last_active({
+                              date: formatDate(session.lastSeenAt),
+                            })
+                      }`}
+                      key={session.id}
+                      name={device(
+                        session.userAgent ?? "",
+                        m.account_device_unknown(),
+                      )}
+                    />
+                  ))}
+              </ul>
+            </div>
+          </Row>
         </div>
-      </Row>
-    </div>
+      )}
+    </Loaded>
   );
 }

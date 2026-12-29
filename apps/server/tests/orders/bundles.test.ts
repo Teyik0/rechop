@@ -8,7 +8,6 @@ import { productsRouter } from "@rechop/server/modules/products";
 import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestStock,
   createTestVariant,
   delivery,
@@ -25,6 +24,7 @@ import {
   stockOf,
   translated,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };

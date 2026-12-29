@@ -1,13 +1,13 @@
 import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
+import { loggerPlugin } from "@rechop/server/plugins/logger.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
-import { SessionRequired } from "../customer-accounts/errors";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
-import { originRefusal, storePlugin } from "../stores/plugin";
+import { storePlugin } from "../stores/plugin";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
@@ -19,13 +19,12 @@ export const storeOrdersRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
-  .use(betterAuthPlugin)
+  .use(loggerPlugin)
   .use(storePlugin)
   .get(
     "/",
     {
-      access: "guest",
-      customerIfAny: true,
+      customer: true,
       query: OrderModel.shopperQuery,
       response: { 200: OrderModel.shopperOrders },
       detail: {
@@ -35,27 +34,13 @@ export const storeOrdersRouter = new Elysia({
           "The orders a signed-in customer paid in this store, the latest first, those bought with their email before they had an account included (guest: true): each says where it stands, what it holds and whether it is still withdrawable.",
       },
     },
-    async ({ customer, query, request, set, shop, staleToken, user }) => {
-      set.headers["cache-control"] = "private, no-store";
-      const placed = {
+    async ({ customer, query, shop }) =>
+      await orderService.placedBy({
         ...query,
+        customerId: customer.id,
         organizationId: shop.organizationId,
         storeId: shop.id,
-      };
-      if (customer) {
-        return await orderService.placedBy({
-          ...placed,
-          customerId: customer.id,
-        });
-      }
-      if (staleToken || !user) {
-        return new SessionRequired();
-      }
-      return (
-        (await originRefusal(request, shop.id)) ??
-        (await orderService.placedBy({ ...placed, userId: user.id }))
-      );
-    },
+      }),
   );
 
 export const ordersRouter = new Elysia({

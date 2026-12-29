@@ -77,7 +77,6 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   COUNTRY_REQUIRED: () => m.refusal_payment_country_required(),
   CUSTOMER_ALREADY_FORGOTTEN: () => m.refusal_customer_forgotten(),
   CUSTOMER_EMAIL_MISMATCH: () => m.refusal_customer_email_mismatch(),
-  CUSTOMER_HAS_OWN_ACCOUNT: () => m.refusal_customer_own_account(),
   CUSTOMER_NOT_FOUND: () => m.refusal_customer_not_found(),
   CUSTOMER_ORDER_AWAITING_PAYMENT: ({ orders = [] }) =>
     m.refusal_customer_awaiting_payment({

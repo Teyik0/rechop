@@ -61,14 +61,6 @@ export class OriginNotAllowed extends HTTPError.id(
     "A customer signs in from a page of the store only: call this from their browser, on a domain proven for this store or on http://localhost.";
 }
 
-export class ShopOriginRequired extends HTTPError.id(
-  "SHOP_ORIGIN_REQUIRED",
-  "Forbidden",
-) {
-  override readonly detail =
-    "This request must come from a domain of this store";
-}
-
 export class StoreLocaleIsDefault extends HTTPError.id(
   "STORE_LOCALE_IS_DEFAULT",
   "Conflict",

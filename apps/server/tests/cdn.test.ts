@@ -23,7 +23,6 @@ import {
   createMember,
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   createTestProducts,
   createTestStock,
@@ -42,6 +41,7 @@ import {
   randomLowerString,
   translated,
 } from "./utils/helper";
+import { createShopper } from "./utils/shoppers";
 import { recordPurges } from "./utils/storefront";
 import { serveDomains, SHOP_HOSTS } from "./utils/stores";
 

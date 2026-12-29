@@ -5,8 +5,8 @@ import {
   SHOP_AGENT,
   shopperIp,
 } from "@rechop/server/lib/shopper-ip";
-import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
+import { loggerPlugin } from "@rechop/server/plugins/logger.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
@@ -15,7 +15,7 @@ import { mcpPlugin } from "../mcp/tools";
 import { BuyerRequired } from "../orders/errors";
 import * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
-import { originRefusal, storePlugin } from "../stores/plugin";
+import { storePlugin } from "../stores/plugin";
 import * as CartModel from "./model";
 import { cartService } from "./service";
 
@@ -27,47 +27,45 @@ const storeCartRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
-  .use(betterAuthPlugin)
+  .use(loggerPlugin)
   .use(storePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
-      access: "login",
-      shopper: true,
+      customer: true,
       storeLocale: true,
       query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
+      detail: { hide: true },
     },
-    async ({ query, request, set, shop, user }) => {
-      set.headers["cache-control"] = "private, no-store";
-      return await cartService.get({
+    async ({ customer, query, request, shop }) =>
+      await cartService.get({
         ...query,
         near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
-        userId: user.id,
-      });
-    },
+        customerId: customer.id,
+      }),
   )
   .patch(
     "/",
     {
-      access: "login",
-      shopper: true,
+      customer: true,
       body: CartModel.patchBody,
       storeLocale: true,
       query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
+      detail: { hide: true },
     },
-    async ({ body, query, shop, user, request, server }) =>
+    async ({ body, customer, query, shop, request, server }) =>
       await cartService.patch({
         ...body,
         ...query,
         near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
-        userId: user.id,
+        customerId: customer.id,
         addedBy: null,
         ip: shopperIp(
           request,
@@ -80,21 +78,21 @@ const storeCartRouter = new Elysia({
   .post(
     "/merge",
     {
-      access: "login",
-      shopper: true,
+      customer: true,
       body: CartModel.itemsBody,
       storeLocale: true,
       query: CartModel.cartQuery,
       response: { 200: CartModel.mergeResult },
+      detail: { hide: true },
     },
-    async ({ body, query, request, shop, user }) =>
+    async ({ body, customer, query, request, shop }) =>
       await cartService.merge({
         ...body,
         ...query,
         near: request.headers.get(EDGE_COUNTRY_HEADER),
         organizationId: shop.organizationId,
         storeId: shop.id,
-        userId: user.id,
+        customerId: customer.id,
       }),
   )
   .post(
@@ -143,13 +141,12 @@ const checkoutRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
-  .use(betterAuthPlugin)
+  .use(loggerPlugin)
   .use(storePlugin)
   .use(mcpPlugin)
   .post(
     "/",
     {
-      access: "guest",
       storeLocale: true,
       anySite: true,
       customerIfAny: true,
@@ -179,7 +176,6 @@ const checkoutRouter = new Elysia({
       server,
       shop,
       staleToken,
-      user,
     }) => {
       const order = {
         ...body,
@@ -209,20 +205,7 @@ const checkoutRouter = new Elysia({
           discountCode,
         });
       }
-      if (staleToken || items) {
-        return new SessionRequired();
-      }
-      if (!user) {
-        return new BuyerRequired();
-      }
-      return (
-        (await originRefusal(request, shop.id)) ??
-        (await cartService.checkout({
-          ...order,
-          userId: user.id,
-          placedBy: null,
-        }))
-      );
+      return staleToken || items ? new SessionRequired() : new BuyerRequired();
     },
   )
   .post(

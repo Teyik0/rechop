@@ -93,11 +93,10 @@ const parametersOf = (route: AnyElysia["routes"][number]) => {
 
 const documentOf = (api: AnyElysia) => {
   const { paths } = toOpenAPISchema(api);
-  const open = api.routes.filter(({ hooks }) =>
-    DOCUMENTED.some(
-      (mark) => (hooks.detail as Record<string, unknown> | undefined)?.[mark],
-    ),
-  );
+  const open = api.routes.filter(({ hooks }) => {
+    const detail = hooks.detail as Record<string, unknown> | undefined;
+    return !detail?.hide && DOCUMENTED.some((mark) => detail?.[mark]);
+  });
   const operations: Record<string, Record<string, unknown>> = {};
   for (const route of open) {
     const path = route.path.replace(PATH_PARAM, "{$<name>}");

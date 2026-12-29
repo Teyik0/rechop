@@ -22,16 +22,10 @@ export async function readUsers(
   id?: string,
   reader: Pick<Tx, "query"> = db,
 ): Promise<
-  Pick<
-    PlatformModel.userSheet,
-    "blockReason" | "fromDashboard" | "lastLoginMethod" | "user"
-  >[]
+  Pick<PlatformModel.userSheet, "blockReason" | "lastLoginMethod" | "user">[]
 > {
   const rows = await reader.query.user.findMany({
-    where: {
-      id: id ?? EmptyFilter,
-      OR: [{ fromDashboard: true }, rechopTeam, { members: true }],
-    },
+    where: { id: id ?? EmptyFilter },
     with: {
       members: {
         columns: { role: true, lastActiveAt: true },
@@ -66,7 +60,6 @@ export async function readUsers(
       createdAt: row.createdAt,
     },
     blockReason: isActive(row) ? null : row.banReason,
-    fromDashboard: row.fromDashboard,
     lastLoginMethod: row.lastLoginMethod,
   }));
 }

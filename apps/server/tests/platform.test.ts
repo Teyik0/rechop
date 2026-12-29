@@ -28,11 +28,11 @@ import {
   createMember,
   createMerchantOrder,
   createSession,
-  createTestUser,
   expectDefined,
   LOCALE,
   mockStripe,
   mockUtapi,
+  newBuyer,
   publishTexts,
   randomLowerString,
 } from "./utils/helper";
@@ -88,7 +88,7 @@ const sellingMerchant = async () => {
   const place = async () =>
     await createMerchantOrder(testDb, {
       organizationId: opened.organizationId,
-      userId: await createTestUser(testDb),
+      buyer: newBuyer(),
       variantId: variant.id,
     });
   const sell = async (values: Partial<typeof orderTable.$inferInsert>) => {
@@ -260,7 +260,7 @@ describe.concurrent("what stops a merchant", () => {
 
     const order = await createMerchantOrder(testDb, {
       organizationId,
-      userId: await createTestUser(testDb),
+      buyer: newBuyer(),
       variantId: variant.id,
     });
     expect((await listed(organizationId)).state).toBe("READY");

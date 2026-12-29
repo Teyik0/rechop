@@ -14,11 +14,11 @@ import {
   createSession,
   createSessionCookie,
   createTestOrder,
-  createTestUser,
   expectDefined,
   expectNoDrift,
   mockStripe,
   mockUtapi,
+  newBuyer,
   race,
 } from "../utils/helper";
 import type { Order } from "../utils/parcels";
@@ -407,12 +407,9 @@ describe.concurrent("Parcels of an order", () => {
   ] as const)(
     "refuses a %s parcel %o, and writes nothing",
     async (from, to) => {
-      const order = await createTestOrder(
-        testDb,
-        await createTestUser(testDb),
-        "PAID",
-        { shipping: from },
-      );
+      const order = await createTestOrder(testDb, newBuyer(), "PAID", {
+        shipping: from,
+      });
       const { error } = await advance(order, order.fulfillmentId, to);
       expect(error).toMatchObject({
         status: 409,
@@ -428,11 +425,7 @@ describe.concurrent("Parcels of an order", () => {
   test.each(["PENDING", "CANCELLED", "REFUNDED"] as const)(
     "refuses to prepare a parcel of a %s order",
     async (status) => {
-      const order = await createTestOrder(
-        testDb,
-        await createTestUser(testDb),
-        status,
-      );
+      const order = await createTestOrder(testDb, newBuyer(), status);
       const { error } = await advance(order, order.fulfillmentId, {
         status: "PREPARED",
       });
@@ -446,9 +439,7 @@ describe.concurrent("Parcels of an order", () => {
   test("rejects the bodies that do not match a step, an unknown parcel and the parcel of another order", async () => {
     const id = Bun.randomUUIDv7();
     const [order, other] = await Promise.all(
-      [1, 2].map(async () =>
-        createTestOrder(testDb, await createTestUser(testDb), "PAID"),
-      ),
+      [1, 2].map(async () => createTestOrder(testDb, newBuyer(), "PAID")),
     );
     expectDefined(order);
     expectDefined(other);
@@ -516,15 +507,15 @@ describe.concurrent("Parcels of an order", () => {
   });
 
   test("emails the address of the order, whatever the account became since", async () => {
-    const userId = await createTestUser(testDb);
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const buyer = newBuyer();
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       shipping: "PREPARED",
     });
     const renamed = `${Bun.randomUUIDv7()}@example.com`;
     await testDb.db
       .update(userTable)
       .set({ email: renamed })
-      .where(eq(userTable.id, userId));
+      .where(eq(userTable.id, buyer));
     const { data, error } = await advance(order, order.fulfillmentId, {
       status: "SHIPPED",
       trackingNumber: "TRACK-COPIED",
@@ -537,8 +528,8 @@ describe.concurrent("Parcels of an order", () => {
 
   test("writes the email in the language of the order", async () => {
     expect((await locales.post({ code: "en" })).error).toBeNull();
-    const userId = await createTestUser(testDb);
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const buyer = newBuyer();
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       locale: "en",
       shipping: "PREPARED",
     });
@@ -697,11 +688,7 @@ describe.concurrent("Parcels of an order", () => {
   });
 
   test("keeps the steps of a parcel to the members, each merchant to its own", async () => {
-    const order = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "PAID",
-    );
+    const order = await createTestOrder(testDb, newBuyer(), "PAID");
     const [customer, other] = await Promise.all([
       createSession(testDb, "customer"),
       createSession(testDb, "member", { organization: "own" }),
@@ -722,11 +709,7 @@ describe.concurrent("Parcels of an order", () => {
   });
 
   test("reports the lists to refetch only when a step succeeds", async () => {
-    const order = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "PAID",
-    );
+    const order = await createTestOrder(testDb, newBuyer(), "PAID");
     const prepared = await advance(order, order.fulfillmentId, {
       status: "PREPARED",
     });

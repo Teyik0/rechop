@@ -62,9 +62,7 @@ export const rechopOf = createIsomorphicFn()
 
 const UNREACHED = new Set(["NETWORK_ERROR", "UNEXPECTED_ANSWER"]);
 
-export const pageError = (problem: Problem) => {
-  const code = "code" in problem ? problem.code : problem.title;
-  return problem.status >= 400 && !UNREACHED.has(code)
+export const pageError = (problem: Problem) =>
+  problem.status >= 400 && !UNREACHED.has(problem.code)
     ? new Response(problem.detail, { status: problem.status })
-    : new Error(`${code}: ${problem.detail}`);
-};
+    : new Error(`${problem.code}: ${problem.detail}`);

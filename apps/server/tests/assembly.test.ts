@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
@@ -13,7 +12,6 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { priced, spiceWorldStoreId, termsId, testDb } from "./setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestStock,
   createTestVariant,
   delivery,
@@ -27,10 +25,10 @@ import {
   randomLowerString,
   sentSlots,
   sessionEvent,
-  shopOrigin,
   shopPages,
   translated,
 } from "./utils/helper";
+import { createShopper, shopperHeaders } from "./utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -480,10 +478,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
 
   const shopperCart = async () =>
     treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     });
 
   const pay = async (order: { id: string; totalAmount: number }) =>

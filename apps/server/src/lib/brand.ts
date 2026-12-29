@@ -1,14 +1,9 @@
 import type { Brand } from "@rechop/emails/src/_components/brand";
-import {
-  languageOf,
-  PLATFORM,
-  storeBrandName,
-} from "@rechop/emails/src/_components/brand";
+import { languageOf, PLATFORM } from "@rechop/emails/src/_components/brand";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 
-import { storeShop } from "./db";
 import { env } from "./env";
-import { isTrustedOrigin, storeOfOrigin } from "./hosts";
+import { isTrustedOrigin } from "./hosts";
 import { fromProxy } from "./shopper-ip";
 
 export const publicOrigin = async (request?: Request) => {
@@ -21,13 +16,9 @@ export const publicOrigin = async (request?: Request) => {
     : undefined;
 };
 
-export async function brandOf(request?: Request): Promise<Brand> {
-  const store = await storeOfOrigin(await publicOrigin(request));
-  const shop = store && (await storeShop(store.id));
-  return {
-    language: languageOf(request?.headers.get("accept-language")),
-    name: shop ? storeBrandName(shop.name) : PLATFORM,
-  };
-}
+export const brandOf = (request?: Request): Brand => ({
+  language: languageOf(request?.headers.get("accept-language")),
+  name: PLATFORM,
+});
 
 export const sender = (name: string) => `"${name}" <noreply@rechop.app>`;
