@@ -17,6 +17,7 @@ import { countOf } from "../../orders/components/order-status";
 import { PAID_STATUSES, UNPAID_STATUSES } from "../../orders/constants";
 import { CustomerHeader } from "../components/customer-header";
 import { CustomerOrders } from "../components/customer-orders";
+import { ForgetCustomer } from "../components/forget-customer";
 
 export const route = defineRoute("/(dashboard)/customers/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
@@ -33,6 +34,7 @@ export const route = defineRoute("/(dashboard)/customers/$id/")
         return { error: failure };
       }
     })();
+    const teamRequest = api.organization.team.get({ headers: { cookie } });
     const { data: customer, error } = await api
       .customers({ id: params.id })
       .get({ headers: { cookie } });
@@ -53,12 +55,20 @@ export const route = defineRoute("/(dashboard)/customers/$id/")
       }
       return data;
     })();
-    return defer({ customer, orderFacets });
+    const team = await teamRequest;
+    if (team.error) {
+      throw team.error;
+    }
+    return defer({
+      customer,
+      isOwner: team.data.me.role === "owner",
+      orderFacets,
+    });
   })
   .head(({ customer }) => ({
     meta: [{ title: `${customerName(customer)} — Rechop` }],
   }))
-  .page(({ customer, orderFacets }) => (
+  .page(({ customer, isOwner, orderFacets }) => (
     <Page
       parents={[{ label: m.common_nav_customers(), to: "/customers" }]}
       title={customerName(customer)}
@@ -96,5 +106,6 @@ export const route = defineRoute("/(dashboard)/customers/$id/")
           />
         )}
       </Await>
+      <ForgetCustomer customer={customer} isOwner={isOwner} />
     </Page>
   ));

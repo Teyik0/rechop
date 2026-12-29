@@ -202,5 +202,10 @@
   "refusal_team_owner": "Only owners manage the team.",
   "refusal_member_not_found": "This member is no longer in the team. Reload the page.",
   "refusal_two_factor_required": "Turn on two-factor authentication first, in your account.",
-  "refusal_invitation_limit": "Too many invitations are pending: cancel one first."
+  "refusal_invitation_limit": "Too many invitations are pending: cancel one first.",
+  "refusal_customer_owner": "Only an owner of the team can forget a customer.",
+  "refusal_customer_email_mismatch": "This is not this customer's email: type it exactly.",
+  "refusal_customer_forgotten": "This customer is already forgotten: their sheet no longer holds a name or email.",
+  "refusal_customer_own_account": "This customer shops with a Rechop account, which they delete themselves.",
+  "refusal_customer_awaiting_payment": "An order of this customer awaits its payment (no. {orders}): cancel it, then forget them."
 }

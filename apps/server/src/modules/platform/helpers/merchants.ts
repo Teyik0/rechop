@@ -60,6 +60,7 @@ export async function readMerchants(organizationId?: string) {
       sales: row.sales,
       firstSaleAt: row.firstSaleAt,
       lastSaleAt: row.lastSaleAt,
+      customerAccounts: row.customerAccounts,
     };
     return { merchant, stripeAccountId };
   });

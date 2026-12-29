@@ -1,3 +1,4 @@
+import { Badge } from "@rechop/ui/components/badge";
 import {
   Empty,
   EmptyDescription,
@@ -156,13 +157,20 @@ export function CustomersTable({
                   <div className="flex items-center gap-3">
                     <UserAvatar user={customer} />
                     <div className="grid min-w-0">
-                      <Link
-                        className={`truncate font-medium ${ROW_LINK}`}
-                        params={{ id: customer.id }}
-                        to="/customers/:id"
-                      >
-                        {customerName(customer)}
-                      </Link>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Link
+                          className={`truncate font-medium ${ROW_LINK}`}
+                          params={{ id: customer.id }}
+                          to="/customers/:id"
+                        >
+                          {customerName(customer)}
+                        </Link>
+                        {customer.account ? (
+                          <Badge className="shrink-0" variant="secondary">
+                            {m.customers_account()}
+                          </Badge>
+                        ) : null}
+                      </div>
                       {customer.name !== "" && customer.email ? (
                         <span className="text-muted-foreground truncate text-xs">
                           {customer.email}

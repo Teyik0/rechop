@@ -42,7 +42,7 @@
     }
   ],
   "customers_none_found": "Aucun client trouvé",
-  "customers_account_deleted": "Ce client a supprimé son compte.",
+  "customers_account_deleted": "Son nom et son e-mail sont effacés : son compte a été supprimé, ou vous l’avez oublié.",
   "customers_unpaid": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -54,5 +54,25 @@
     }
   ],
   "customers_no_orders": "Pas encore de commande.",
-  "customers_date": "Date"
+  "customers_date": "Date",
+  "customers_account": "Compte",
+  "customers_account_since": "Compte depuis le {date}",
+  "customers_way_code": "code par e-mail",
+  "customers_way_password": "mot de passe",
+  "customers_way_google": "Google",
+  "customers_paid_as_guest": "A payé sans compte",
+  "customers_forget_section": "Données personnelles",
+  "customers_forget_note": "Si ce client vous demande d’effacer ses données, oubliez-le ici. C’est définitif.",
+  "customers_forget_owner_only": "Si ce client vous demande d’effacer ses données, un propriétaire de l’équipe l’oublie ici.",
+  "customers_forget": "Oublier ce client",
+  "customers_forget_title": "Oublier {name} ?",
+  "customers_forget_intro": "C’est définitif : rien ne pourra être restauré. Un e-mail prévient le client, à l’adresse que vous effacez.",
+  "customers_forget_erased_title": "Ce qui est effacé",
+  "customers_forget_erased": "Son nom et son adresse e-mail, son compte (mot de passe, Google, appareils connectés, codes en cours), ses paniers, et ce que ses commandes jamais payées gardaient de lui. Un compte ouvert plus tard avec la même adresse repart de zéro.",
+  "customers_forget_kept_title": "Ce qui reste",
+  "customers_forget_kept": "Ses commandes payées ou remboursées, avec le nom, l’e-mail et l’adresse de l’achat, et ses rétractations : la loi vous oblige à garder vos pièces comptables 10 ans. Ses achats restent dans vos chiffres.",
+  "customers_forget_type": "Tapez son e-mail pour confirmer : {email}",
+  "customers_forget_confirm": "Oublier définitivement",
+  "customers_forgotten": "Client oublié. Un e-mail l’a prévenu.",
+  "customers_forgotten_unnotified": "Client oublié, mais l’e-mail d’avis n’a pas pu partir : prévenez-le vous-même."
 }

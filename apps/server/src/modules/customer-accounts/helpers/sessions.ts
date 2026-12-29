@@ -122,7 +122,7 @@ export async function closeGoogleSessions(
     );
 }
 
-const hasGoogle = sql<boolean>`exists (select from ${customerIdentityTable} where ${customerIdentityTable.customerId} = ${customerTable.id} and ${customerIdentityTable.provider} = 'google')`;
+export const hasGoogle = sql<boolean>`exists (select from ${customerIdentityTable} where ${customerIdentityTable.customerId} = ${customerTable.id} and ${customerIdentityTable.provider} = 'google')`;
 
 const SEEN_EVERY_MS = SEEN_EVERY_MINUTES * 60_000;
 

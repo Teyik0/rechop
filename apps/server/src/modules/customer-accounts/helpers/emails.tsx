@@ -63,15 +63,16 @@ export async function tell(
   }: { event: CustomerEvent; key: string; locale: languageCode },
 ) {
   if (!from) {
-    return;
+    return false;
   }
   const brand = brandOf(locale, from);
   try {
-    await send(to, brand, key, {
+    return await send(to, brand, key, {
       subject: customerNoticeSubject(brand, event),
       react: <CustomerNotice brand={brand} event={event} />,
     });
   } catch (error) {
     log.error({ message: "Customer notice not sent", key, error });
+    return false;
   }
 }
