@@ -1,0 +1,105 @@
+apps/dashboard/messages/en/common.json
+  s_fb2240eebb946c::t_4f08dfe05be8d3 5
+apps/dashboard/messages/fr/common.json
+  s_fb2240eebb946c::t_917a8f88f44d42 5
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_54826580f867cf::t_f45e9f13cdbd65 85,507,532,697,705,733,743,764-766,778,1427,1455,1470,1488,1497,1514,1523,1756,1793
+apps/dashboard/src/app/(dashboard)/orders/components/move-parcel.tsx
+  s_54826580f867cf::t_fc26a0970cf895 189
+apps/dashboard/src/app/(dashboard)/orders/components/parcel-body.tsx
+  s_54826580f867cf::t_9441876b8bcaea 4,185-187
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_54826580f867cf::t_4b2b671d409bd9 461,488,821-823
+apps/dashboard/src/app/(dashboard)/products/components/collection-dialog.tsx
+  s_54826580f867cf::t_459b5ffa60b70b 185,199
+apps/dashboard/src/app/(dashboard)/products/components/details-card.tsx
+  s_54826580f867cf::t_670bf07aad7e02 16,66,92,107
+apps/dashboard/src/app/(dashboard)/products/components/pack-assembly.tsx
+  s_54826580f867cf::t_70ba209336dea9 283,296
+apps/dashboard/src/app/(dashboard)/products/components/pack-variants.tsx
+  s_54826580f867cf::t_5149649452e1e9 860-861,879,898,922
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_54826580f867cf::t_b0e1fe7e36e79b 1323
+apps/dashboard/src/app/(dashboard)/products/components/product-quick-edit.tsx
+  s_54826580f867cf::t_b38b979eef33c6 384,425
+apps/dashboard/src/app/(dashboard)/products/components/product-variants.tsx
+  s_54826580f867cf::t_7c7f516e3e9296 1590,1601,1606,1627,1638,1650
+apps/dashboard/src/app/(dashboard)/products/components/vat-card.tsx
+  s_54826580f867cf::t_a00d0bf069fa4e 88
+apps/dashboard/src/app/(dashboard)/settings/components/organization-name-card.tsx
+  s_54826580f867cf::t_366c99abc57566 88
+apps/dashboard/src/app/(dashboard)/settings/components/payment-account-card.tsx
+  s_54826580f867cf::t_4fe92b1dc0b10d 67
+apps/dashboard/src/app/(dashboard)/settings/domains/components/store-sites.tsx
+  s_54826580f867cf::t_9b9f1e704274f6 209
+apps/dashboard/src/app/(dashboard)/settings/legal/components/seller-card.tsx
+  s_54826580f867cf::t_db80ce4c966d8a 20,217,229,239,264,278,287,298,321,376,408,437,446,457,467,485,494
+apps/dashboard/src/app/(dashboard)/settings/legal/components/text-editor.tsx
+  s_54826580f867cf::t_157393c3009c76 179
+apps/dashboard/src/app/(dashboard)/settings/locations/components/location-editor.tsx
+  s_7be80827c127fe::t_4009a3f7b427a4 45,58,61,82,91,96-98,109,228-230,288,294,307,332,351,360,444,510,525
+apps/dashboard/src/app/(dashboard)/settings/locations/components/locations-table.tsx
+  s_54826580f867cf::t_a85103d6d3becb 109
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/contact-dialog.tsx
+  s_54826580f867cf::t_e502123186c12b 104
+apps/dashboard/src/app/(dashboard)/settings/shipping/components/rate-dialog.tsx
+  s_54826580f867cf::t_445e8b556054c6 235,273-275,288,323,339
+apps/dashboard/src/app/(dashboard)/settings/stores/components/sold-locations-field.tsx
+  s_fb2240eebb946c::t_0fbbc049a0cf38 49
+apps/dashboard/src/app/(dashboard)/settings/stores/components/store-editor.tsx
+  s_54826580f867cf::t_a182855ca41118 42,324,368,407,439,461,477,551
+apps/dashboard/src/app/(dashboard)/settings/team/components/invite-dialog.tsx
+  s_54826580f867cf::t_1c56ae434a97f5 105
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-locations.tsx
+  s_54826580f867cf::t_bbc5b0f9eede6a 228,231,237-239,247
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_54826580f867cf::t_b1470710efb77f 301,323,338,353,369,595,603-605,613
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_54826580f867cf::t_2dbb11bd98a964 133,142,168
+apps/dashboard/src/app/platform/components/action-dialog.tsx
+  s_54826580f867cf::t_060ea243d95c34 117
+apps/dashboard/src/app/platform/components/invite-dialog.tsx
+  s_54826580f867cf::t_14419e659a92fc 156,176,204-206,217
+apps/dashboard/src/components/address-field.tsx
+  s_54826580f867cf::t_3cc00f0342a00a 14,23,37-39,54
+apps/dashboard/src/components/required-note.tsx
+  s_fb2240eebb946c::t_62757d8f60bd7a 1-5
+apps/dashboard/src/components/store-name-fields.tsx
+  s_54826580f867cf::t_cb27b6d8ee22b9 59,87
+packages/ui/src/components/field.tsx
+  s_fb2240eebb946c::t_e2771693d38fd6 102,104,106,116-123
+packages/ui/src/components/form.tsx
+  s_54826580f867cf::t_f4a24d1c4cedf4 49,56,62-64,93,103,105,113,118-124,136,148-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d9770eca2712b12b6c218a9f7c71db19a85c60e",
+  "prompts": {},
+  "sessions": {
+    "s_54826580f867cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "abb5ce12-6060-49bd-886a-c797ef767b11",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_7be80827c127fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d5d969f9-2e8d-4b7e-929d-542b3a5c1759",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_fb2240eebb946c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8cd20d75-03a5-4356-a8c3-a0626c16991d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
