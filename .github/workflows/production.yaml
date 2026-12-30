@@ -107,6 +107,8 @@ jobs:
       - name: Build
         env:
           API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+          RECHOP_API_URL: http://api.internal
+          RECHOP_STORE_ID: 01a265b4-8b32-7d58-8af9-d177d867c192
         run: bun run build
 
       - name: Resolve the database
