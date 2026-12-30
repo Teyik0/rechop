@@ -1,8 +1,9 @@
 import { MAX_STORE_NAME } from "@rechop/server/modules/stores/constants";
+import { handleOf } from "@rechop/server/modules/stores/handle";
 import { withFieldGroup } from "@rechop/ui/components/form";
 
 import { api } from "../lib/api";
-import { handleFormat, handleOf } from "../lib/handle";
+import { handleFormat } from "../lib/handle";
 import { m } from "../paraglide/messages";
 import { AiFilled } from "./chat";
 

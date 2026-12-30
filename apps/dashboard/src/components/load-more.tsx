@@ -1,4 +1,4 @@
-import { SKIP_MAX } from "@rechop/server/modules/shared";
+import { SKIP_MAX } from "@rechop/server/modules/constants";
 import { Button } from "@rechop/ui/components/button";
 import { Spinner } from "@rechop/ui/components/spinner";
 import { useEffect, useRef } from "react";

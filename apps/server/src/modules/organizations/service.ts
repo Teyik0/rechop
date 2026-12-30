@@ -28,6 +28,7 @@ import {
 } from "./errors";
 import type { Member, MemberRole } from "./helpers/api-keys";
 import { creatorId, grantedScopes, scopesOf } from "./helpers/api-keys";
+import { dashboardOf } from "./helpers/dashboard";
 import { pendingInvitations, provesInvitation } from "./helpers/invitations";
 import { teamMembers } from "./helpers/members";
 import {
@@ -88,7 +89,8 @@ export const organizationService = {
       return opened;
     }
     await fillShelves(opened.organizationId);
-    await sendWelcome(user.email, name, languageOf(locale));
+    const page = await dashboardOf(opened.organizationId);
+    await sendWelcome(user.email, page(""), name, languageOf(locale));
     return status("Created", opened);
   },
 

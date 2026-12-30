@@ -3,7 +3,7 @@ import type { Router } from "@teyik0/furin/link";
 import { m } from "../paraglide/messages";
 import { agentRequest, continueToAgent } from "./agent-request";
 import { landingPath } from "./api";
-import { pageUrl, withoutLocale } from "./links";
+import { openPage, pageUrl, withoutLocale } from "./links";
 
 export const INVITATION_PATH = "/invitation/";
 const API_DOCS_SIGN_IN = "/api/openapi/login?";
@@ -60,5 +60,5 @@ export const finishSignIn = async (
   if ("error" in landing) {
     return landing.error;
   }
-  await navigate(landing.path);
+  openPage(landing.path);
 };

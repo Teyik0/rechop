@@ -1,9 +1,10 @@
 import type { UnwrapSchema } from "elysia";
 
+import { SKIP_MAX } from "../constants";
 import { memberRole, teamInvitation, teamMember } from "../organizations/model";
 import * as PaymentModel from "../payments/model";
 import { currency } from "../price-lists/model";
-import { SKIP_MAX, t, uuid } from "../shared";
+import { t, uuid } from "../shared";
 import { CONTACT_EMAIL, MAX_EMAIL_LENGTH } from "../stores/constants";
 import * as SubscriptionModel from "../subscriptions/model";
 import { MAX_REASON, MERCHANT_STATES, SETUP_STEPS } from "./constants";

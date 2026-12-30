@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { env } from "@rechop/server/lib/env";
+import { currentTenant } from "@rechop/server/lib/db/tenant";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import {
@@ -10,6 +10,7 @@ import {
 import { currentSeller, readyToSell } from "../../legal/helpers/seller";
 import { readPickups } from "../../locations/helpers/pickup";
 import { taxSchemeOf } from "../../orders/helpers/taxes";
+import { dashboardOf } from "../../organizations/helpers/dashboard";
 import { ownAccount } from "../../payments/helpers/account";
 import { storePricing } from "../../price-lists/helpers/queries";
 import { sellsAny } from "../../products/helpers/queries";
@@ -109,6 +110,7 @@ export async function readLaunch(
   if (store instanceof Error) {
     return;
   }
+  const page = await dashboardOf(currentTenant, tx);
   const legal = await legally(tx, storeId);
   const done: Record<StoreModel.launchStep["what"], boolean> = {
     PRODUCT: await sellsPublished(tx, store),
@@ -123,7 +125,7 @@ export async function readLaunch(
     what,
     done: done[what],
     who: LAUNCH_PLAN[what].who,
-    url: new URL(LAUNCH_PLAN[what].screen, env.DASHBOARD_URL).href,
+    url: page(LAUNCH_PLAN[what].screen),
   }));
   return {
     ready: steps.every((step) => step.done),

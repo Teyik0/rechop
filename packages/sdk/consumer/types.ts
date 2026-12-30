@@ -1,5 +1,25 @@
-import type { Customer, Messages, SessionStore } from "@rechop/sdk";
-import { createRechop, messageOf, MESSAGES } from "@rechop/sdk";
+import type {
+  Customer,
+  Data,
+  LegalBlock,
+  Messages,
+  SessionStore,
+} from "@rechop/sdk";
+import {
+  createRechop,
+  hasPostalCode,
+  INLINE_PICKS,
+  legalBlocks,
+  localNow,
+  messageOf,
+  MESSAGES,
+  openState,
+  postalCodePattern,
+  SKIP_MAX,
+  TAKE_MAX,
+  WEEKDAYS,
+  weekLines,
+} from "@rechop/sdk";
 
 const rechop = createRechop({
   storeId: "00000000-0000-7000-8000-0000000000d6",
@@ -77,3 +97,43 @@ export const lastOrder = async (): Promise<Date | undefined> => {
 
 // @ts-expect-error the token never leaves the session store
 export const leaked = () => signedIn.account.get().token;
+
+export const shopMcp = async (): Promise<string | null> => {
+  const { data } = await rechop.store();
+  return data ? data.mcpUrl : null;
+};
+
+export const opensAt = (
+  place: Data<"locations">[number],
+  now: Date,
+): string | undefined => {
+  const state = openState(place, now);
+  if (state.open) {
+    return state.closes;
+  }
+  const today = localNow(place.hours.timeZone, now).date;
+  return state.next ? `${today} ${state.next.on} ${state.next.at}` : undefined;
+};
+
+export const week = (place: Data<"locations">[number]): string[] =>
+  weekLines(place.hours.week).map(
+    ({ from, to, ranges }) =>
+      `${WEEKDAYS.indexOf(from)}-${WEEKDAYS.indexOf(to)}: ${ranges.length}`,
+  );
+
+export const headings = (text: string): LegalBlock[] =>
+  legalBlocks(text).filter(({ kind }) => kind === "heading");
+
+export const postalCode = (country: string): string | undefined =>
+  hasPostalCode(country) ? postalCodePattern(country) : undefined;
+
+export const pages: [number, number, number] = [
+  TAKE_MAX,
+  SKIP_MAX,
+  INLINE_PICKS,
+];
+
+export const frozen = () => {
+  // @ts-expect-error the weekdays are read-only
+  WEEKDAYS.push("mon");
+};

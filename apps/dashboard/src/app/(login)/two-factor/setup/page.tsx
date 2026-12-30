@@ -1,6 +1,5 @@
 import { defineRoute } from "@teyik0/furin";
 
-import { TwoFactorCard } from "../../../(dashboard)/account/components/two-factor-card";
 import { AuthHeading } from "../../../../components/auth-heading";
 import { ContinueToAgent } from "../../../../components/continue-to-agent";
 import { Toaster } from "../../../../components/toaster";
@@ -9,6 +8,7 @@ import { authClient } from "../../../../lib/api";
 import { localized } from "../../../../lib/links";
 import { isPlatformAdmin } from "../../../../lib/platform";
 import { m } from "../../../../paraglide/messages";
+import { TwoFactorCard } from "../../../o/[org]/account/components/two-factor-card";
 
 export const route = defineRoute("/(login)/two-factor/setup/")
   .config({ mode: "ssr" })

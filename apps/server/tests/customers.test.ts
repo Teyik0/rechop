@@ -3,11 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { categoryRouter } from "@rechop/server/modules/categories";
+import { SKIP_MAX } from "@rechop/server/modules/constants";
 import { customerRouter } from "@rechop/server/modules/customers";
 import type * as CustomerModel from "@rechop/server/modules/customers/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
-import { SKIP_MAX } from "@rechop/server/modules/shared";
 
 import { customerTable } from "../drizzle/schema";
 import { testDb } from "./setup";

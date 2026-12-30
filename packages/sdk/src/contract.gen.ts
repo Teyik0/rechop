@@ -158,7 +158,7 @@ export interface Contract {
   profile: {
     body: never;
     query: never;
-    data: { id: string; name: string; locales: ({ code: Locale; isDefault: boolean })[]; currency: "EUR" | "GBP" | "USD" | "CHF"; contactEmail: null | string; shipping: ({ country: Country; maxDays: number; amount: number })[]; freeShippingFrom: null | number; googleSignIn: boolean };
+    data: { id: string; name: string; locales: ({ code: Locale; isDefault: boolean })[]; currency: "EUR" | "GBP" | "USD" | "CHF"; contactEmail: null | string; shipping: ({ country: Country; maxDays: number; amount: number })[]; freeShippingFrom: null | number; googleSignIn: boolean; mcpUrl: null | string };
     refused: { instance?: string; type: undefined | string; title: string; detail: string; code: string; status: 422 } | { instance?: string; type: "validation"; title: "Validation Error"; detail: string; code: "validation"; status: 422; on: string; found?: unknown; property?: string; expected?: unknown; errors?: ({ message?: string; [key: string]: unknown })[] } | { title: string; instance?: string; type: "STORE_NOT_FOUND"; detail: "This store does not exist"; code: "STORE_NOT_FOUND"; status: 404 } | { type: string; title: string; instance?: string; detail: "Database operation temporarily unavailable"; code: "DATABASE_WRITE_UNAVAILABLE"; status: 503 } | { type: string; title: string; instance?: string; detail: "Invalid text value"; code: "INVALID_TEXT"; status: 400 } | { type: string; title: string; instance?: string; detail: "An unexpected database error occurred"; code: "DATABASE_FAILURE"; status: 500 };
   };
   quote: {

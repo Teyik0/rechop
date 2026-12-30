@@ -6,6 +6,9 @@ import ts from "typescript-5";
 const ROOT = import.meta.dir;
 const DIST = `${ROOT}/dist`;
 const INTERNAL = [/@rechop\/server/u, /apps\/server/u, /\bmodules\/[a-z-]+\//u];
+const GENERATED: Record<string, string> = {
+  "src/shared.ts": `${ROOT}/contract/shared.gen.d.ts`,
+};
 const RELATIVE = /(?<quote>["'])(?<path>\.\.?\/[^"']+?)(?<!\.js)\k<quote>/gu;
 
 await rm(DIST, { recursive: true, force: true });
@@ -27,6 +30,12 @@ if (!built.success) {
 const problems: string[] = [];
 for await (const file of new Glob("src/*.ts").scan(ROOT)) {
   const path = `${ROOT}/${file}`;
+  const declaration = `${DIST}/${file.slice("src/".length).replace(/\.ts$/u, ".d.ts")}`;
+  const generated = GENERATED[file];
+  if (generated) {
+    await Bun.write(declaration, Bun.file(generated));
+    continue;
+  }
   const { outputText, diagnostics = [] } = ts.transpileDeclaration(
     await Bun.file(path).text(),
     {
@@ -41,7 +50,7 @@ for await (const file of new Glob("src/*.ts").scan(ROOT)) {
     );
   }
   await Bun.write(
-    `${DIST}/${file.slice("src/".length).replace(/\.ts$/u, ".d.ts")}`,
+    declaration,
     outputText.replace(RELATIVE, "$<quote>$<path>.js$<quote>"),
   );
 }

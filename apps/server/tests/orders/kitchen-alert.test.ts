@@ -23,6 +23,7 @@ import {
   refundEvent,
   sessionEvent,
   sessionOf,
+  slugOf,
 } from "../utils/helper";
 import {
   advance,
@@ -135,7 +136,9 @@ describe("A location told of its orders", () => {
       expect(email?.subject).toContain(`#${order.number}`);
       expect(email?.html).toContain(order.customer.name);
       expect(email?.html).toContain("2 ×");
-      expect(email?.html).toContain(`/orders/${order.id}`);
+      expect(email?.html).toContain(
+        `/o/${await slugOf(testDb, testDb.shopOrganizationId)}/orders/${order.id}`,
+      );
       expect(email?.html).not.toContain(order.customer.email);
       expect(order.fulfillments).toMatchObject([
         { notAlerted: false },

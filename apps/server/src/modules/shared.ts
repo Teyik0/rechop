@@ -4,6 +4,8 @@ import type { TObjectOptions, TProperties, TSchema } from "typebox";
 
 import "../lib/validation";
 
+import { SKIP_MAX, TAKE_MAX } from "./constants";
+
 const NAME_WORD =
   "[\\p{Ll}\\p{Lo}\\p{Nd}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}\\p{Nd}'.-]*";
 
@@ -27,8 +29,6 @@ export const likePattern = (term: string) =>
 export const MAX_ATTRIBUTES = 50;
 export const MAX_ATTRIBUTE_VALUES = 100;
 
-export const SKIP_MAX = 10_000;
-export const TAKE_MAX = 100;
 export const MAX_FILTER_VALUES = 100;
 export const skip = base.Optional(
   base.Integer({ default: 0, minimum: 0, maximum: SKIP_MAX }),

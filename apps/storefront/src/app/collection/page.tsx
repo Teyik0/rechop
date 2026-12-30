@@ -1,7 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
+import { SKIP_MAX } from "@rechop/server/modules/constants";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { publicQuery } from "@rechop/server/modules/products/model";
-import { SKIP_MAX } from "@rechop/server/modules/shared";
 import type { hostResult } from "@rechop/server/modules/stores/model";
 import { defineRoute, notFound, useLocale } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";

@@ -8,7 +8,7 @@ import { Elysia, t } from "elysia";
 import { testDb } from "../../server/tests/setup";
 import { asker, trials } from "../../server/tests/utils/chat";
 import { createMember } from "../../server/tests/utils/helper";
-import { organizationFormTool } from "../src/app/(dashboard)/settings/components/organization-chat-form";
+import { organizationFormTool } from "../src/app/o/[org]/settings/components/organization-chat-form";
 
 const member = await createMember(testDb);
 const { name, description, schema } = organizationFormTool;

@@ -4,8 +4,8 @@ import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { productsRouter } from "@rechop/server/modules/products";
+import { INLINE_PICKS } from "@rechop/server/modules/products/constants";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { INLINE_PICKS } from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 
 import { inList, priced, spiceWorldStoreId, testDb } from "../setup";

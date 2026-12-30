@@ -346,6 +346,14 @@ const joinOrganization = async (
   return id;
 };
 
+export const slugOf = async (testDb: TestDatabase, organizationId: string) => {
+  const organization = await testDb.db.query.organization.findFirst({
+    where: { id: organizationId },
+  });
+  expectDefined(organization);
+  return organization.slug;
+};
+
 export const speakEnglish = async (cookie: string) => {
   const { localeRouter } = await import("@rechop/server/modules/locales");
   const { locales } = treaty(localeRouter, { headers: { cookie } });

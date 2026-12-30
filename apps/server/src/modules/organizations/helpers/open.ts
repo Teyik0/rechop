@@ -10,8 +10,12 @@ import {
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
 import { LANGUAGES } from "../../locales/model";
+import { handleOf } from "../../stores/handle";
 import { CONFIRMED_LOGIN_METHODS, LOGIN_METHOD_COOKIE } from "../constants";
 import { hasUnconfirmedPassword } from "./sign-ins";
+
+const UNNAMED = "organization";
+const SLUG_ID = 8;
 
 export const confirmedSignIn = async (request: Request, userId: string) =>
   CONFIRMED_LOGIN_METHODS.has(
@@ -39,9 +43,20 @@ export async function addOrganization(
 ) {
   const id = crypto.randomUUID();
   const now = new Date();
-  await tx
+  const slug = handleOf(name) || UNNAMED;
+  const [opened] = await tx
     .insert(organizationTable)
-    .values({ id, name, slug: id, createdAt: now });
+    .values({ id, name, slug, createdAt: now })
+    .onConflictDoNothing({ target: organizationTable.slug })
+    .returning({ id: organizationTable.id });
+  if (!opened) {
+    await tx.insert(organizationTable).values({
+      id,
+      name,
+      slug: `${slug}-${id.slice(0, SLUG_ID)}`,
+      createdAt: now,
+    });
+  }
   await tx.insert(memberTable).values({
     id: crypto.randomUUID(),
     organizationId: id,

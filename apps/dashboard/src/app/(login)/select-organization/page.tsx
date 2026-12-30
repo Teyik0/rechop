@@ -11,6 +11,7 @@ import { AuthHeading } from "../../../components/auth-heading";
 import { Logo } from "../../../components/logo";
 import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
+import { localized } from "../../../lib/links";
 import { isPlatformAdmin } from "../../../lib/platform";
 import { m } from "../../../paraglide/messages";
 
@@ -122,7 +123,6 @@ function SelectOrganization({
   oauth: boolean;
   organizations: { id: string; name: string }[];
 }) {
-  const router = useRouter();
   const [error, setError] = useState<string>();
   const [chosen, setChosen] = useState<string>();
   const [isPending, startTransition] = useTransition();
@@ -139,7 +139,7 @@ function SelectOrganization({
         return;
       }
       if (!oauth) {
-        await router.navigate({ to: "/", replace: true });
+        window.location.replace(localized("/"));
         return;
       }
       const { data, error: failure } = await authClient.oauth2.continue({

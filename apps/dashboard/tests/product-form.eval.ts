@@ -27,11 +27,11 @@ import {
   formRecap,
   linkedIds,
   productFormTool,
-} from "../src/app/(dashboard)/products/components/chat-form";
+} from "../src/app/o/[org]/products/components/chat-form";
 import {
   linkedStock,
   stockDraftOf,
-} from "../src/app/(dashboard)/products/components/stock";
+} from "../src/app/o/[org]/products/components/stock";
 
 const api = new Elysia()
   .use(localeRouter)

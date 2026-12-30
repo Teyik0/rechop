@@ -1,4 +1,4 @@
-import { deployment, env } from "@rechop/server/lib/env";
+import { deployment } from "@rechop/server/lib/env";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import Stripe from "stripe";
 
@@ -10,8 +10,6 @@ export interface AccountState {
 }
 
 const INCLUDE = ["configuration.merchant", "requirements"] as const;
-
-const back = () => new URL("/settings", env.DASHBOARD_URL).href;
 
 const COUNTRY_REFUSALS = new Set([
   "capability_not_available_for_entity_type_in_country",
@@ -63,17 +61,21 @@ export const readStripeAccount = (stripeAccountId: string) =>
     include: [...INCLUDE],
   });
 
-export const accountLink = (stripeAccountId: string, active: boolean) =>
+export const accountLink = (
+  stripeAccountId: string,
+  active: boolean,
+  back: string,
+) =>
   stripeClient.v2.core.accountLinks.create({
     account: stripeAccountId,
     use_case: active
       ? {
           type: "account_dashboard",
-          account_dashboard: { refresh_url: back() },
+          account_dashboard: { refresh_url: back },
         }
       : {
           type: "account_onboarding",
-          account_onboarding: { refresh_url: back(), return_url: back() },
+          account_onboarding: { refresh_url: back, return_url: back },
         },
   });
 

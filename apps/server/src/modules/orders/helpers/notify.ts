@@ -1,5 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import { currentTenant } from "@rechop/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
 import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { log } from "evlog";
@@ -16,6 +17,7 @@ import { currentSeller, sellerOf } from "../../legal/helpers/seller";
 import { readText } from "../../legal/helpers/texts";
 import { emailLanguage } from "../../locales/helpers/email-language";
 import { readHours } from "../../locations/helpers/pickup";
+import { dashboardOf } from "../../organizations/helpers/dashboard";
 import type * as OrderModel from "../model";
 import type { Alert, Sender } from "./order-emails";
 import {
@@ -180,9 +182,11 @@ async function readAlert(
   const { email, name, store } = found;
   const order = await find({ id }, tx);
   const language = await emailLanguage(tx);
+  const page = await dashboardOf(currentTenant, tx);
   return (
     order && {
       language,
+      link: page(`/orders/${id}`),
       order,
       place: { email, name },
       store,

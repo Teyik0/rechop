@@ -65,9 +65,19 @@ export const chatStorage: typeof device = {
   },
 };
 
+const KEPT = "chat-kept:";
+
 export const forgetChat = async (userId: string) => {
-  forgotten.add(userId);
-  await chatStorage.removeItem(userId);
+  const conversations = Object.keys(localStorage)
+    .filter((key) => key.startsWith(`${KEPT}${userId}:`))
+    .map((key) => key.slice(KEPT.length));
+  await Promise.all(
+    [userId, ...conversations].map(async (id) => {
+      localStorage.removeItem(`${KEPT}${id}`);
+      forgotten.add(id);
+      await chatStorage.removeItem(id);
+    }),
+  );
 };
 
 export const useChatStored = () =>
@@ -82,13 +92,28 @@ export const useChatStored = () =>
     () => true,
   );
 
-export const keepChatStored = (userId: string) => {
+export const conversationOf = (userId: string, organizationId: string) =>
+  `${userId}:${organizationId}`;
+
+export const keepChatStored = (userId: string, conversation: string) => {
   localStorage.removeItem(`chat:${userId}`);
+  chatStorage.removeItem(userId);
+  localStorage.setItem(`${KEPT}${conversation}`, "true");
   const onHide = () => {
     if (document.visibilityState === "hidden") {
       writeNow();
     }
   };
+  const onSignOut = ({ key, newValue }: StorageEvent) => {
+    if (key === `${KEPT}${conversation}` && newValue === null) {
+      forgotten.add(conversation);
+      chatStorage.removeItem(conversation);
+    }
+  };
   document.addEventListener("visibilitychange", onHide);
-  return () => document.removeEventListener("visibilitychange", onHide);
+  window.addEventListener("storage", onSignOut);
+  return () => {
+    document.removeEventListener("visibilitychange", onHide);
+    window.removeEventListener("storage", onSignOut);
+  };
 };

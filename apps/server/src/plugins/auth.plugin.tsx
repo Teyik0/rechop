@@ -58,7 +58,11 @@ import { Elysia, macroType } from "elysia";
 import { log as events } from "evlog";
 import { Resend } from "resend";
 
-import { memberTable, userTable } from "../../drizzle/schema";
+import {
+  memberTable,
+  organizationTable,
+  userTable,
+} from "../../drizzle/schema";
 import {
   deleteAccount,
   deletionRefusal,
@@ -76,6 +80,7 @@ import {
   INVITATION_DAYS,
   INVITATIONS_PER_MINUTE,
   LOGIN_METHOD_COOKIE,
+  ORGANIZATION_HEADER,
   SIGN_UP_WINDOW,
   SIGN_UPS_PER_WINDOW,
   WITHOUT_TWO_FACTOR,
@@ -875,10 +880,32 @@ const apiKeyDelegation = async (
     : null;
 };
 
-const activeMember = async (
+const organizationOf = async (
+  request: Request,
+  { session, user }: { session: object; user: User },
+) => {
+  const slug = request.headers.get(ORGANIZATION_HEADER);
+  if (slug === null) {
+    return activeOrganizationOf(session);
+  }
+  const [named] = await db
+    .select({ id: organizationTable.id })
+    .from(organizationTable)
+    .innerJoin(
+      memberTable,
+      eq(memberTable.organizationId, organizationTable.id),
+    )
+    .where(
+      and(eq(organizationTable.slug, slug), eq(memberTable.userId, user.id)),
+    );
+  return named?.id ?? null;
+};
+
+const verifiedOrganization = async (
+  request: Request,
   session: { session: object; user: User } | null,
 ) => {
-  const organizationId = session && activeOrganizationOf(session.session);
+  const organizationId = session && (await organizationOf(request, session));
   return session && (await isVerifiedMember(session.user.id, organizationId))
     ? organizationId
     : null;
@@ -904,7 +931,7 @@ const memberActor = async (
   }
   const session = await sessionOf(request);
   return {
-    organizationId: session && activeOrganizationOf(session.session),
+    organizationId: session && (await organizationOf(request, session)),
     user: session?.user,
   };
 };
@@ -941,7 +968,7 @@ export const betterAuthPlugin = new Elysia({
 
         const organizationId = delegation
           ? (delegation.organizationId ?? null)
-          : await activeMember(session);
+          : await verifiedOrganization(request, session);
         if (organizationId) {
           set.headers["cache-control"] = "private, no-store";
         }
@@ -985,7 +1012,7 @@ export const betterAuthPlugin = new Elysia({
         });
 
         if (
-          !organizationId &&
+          !(organizationId || request.headers.has(ORGANIZATION_HEADER)) &&
           (await db.$count(memberTable, eq(memberTable.userId, user.id))) > 0
         ) {
           return problem("Forbidden", {

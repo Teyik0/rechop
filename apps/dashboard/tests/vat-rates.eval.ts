@@ -17,15 +17,15 @@ import {
   createTestCategory,
   insertProducts,
 } from "../../server/tests/utils/helper";
-import { productFormTool } from "../src/app/(dashboard)/products/components/chat-form";
-import { packFormTool } from "../src/app/(dashboard)/products/components/pack-chat-form";
+import { productFormTool } from "../src/app/o/[org]/products/components/chat-form";
+import { packFormTool } from "../src/app/o/[org]/products/components/pack-chat-form";
 import {
   askRate,
   askRates,
   heldText,
   packRateTool,
   productRateTool,
-} from "../src/app/(dashboard)/products/components/vat-rates";
+} from "../src/app/o/[org]/products/components/vat-rates";
 
 const api = new Elysia()
   .use(localeRouter)
