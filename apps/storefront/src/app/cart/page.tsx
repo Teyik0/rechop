@@ -201,7 +201,7 @@ function Basket({
                   )?.name ??
                     "")
                 }
-                key={line.giftOf ?? line.id ?? itemKey(itemOf(line))}
+                key={line.giftOf ?? itemKey(itemOf(line))}
                 line={line}
                 onQuantity={(quantity) => onQuantity(line, quantity)}
                 pending={pending}

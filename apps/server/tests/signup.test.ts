@@ -463,17 +463,19 @@ describe.concurrent("merchant signup", () => {
         `http://${merchant.store.handle}.localhost:4172`,
         env.DASHBOARD_URL,
       ].map(async (origin) => {
-        const { cart, checkout } = treaty(cartRouter, {
+        const { checkout } = treaty(cartRouter, {
           headers: { cookie: shopper.cookie, origin },
         }).stores({ storeId });
-        const added = await cart.patch(
-          { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        const body = {
+          ...shopPages,
+          delivery,
+          termsId: await termsIdOf(storeId),
+        };
+        const added = await checkout.post(
+          { ...body, items: [{ variantId: variant.id, quantity: 1 }] },
           { query },
         );
-        const paid = await checkout.post(
-          { ...shopPages, delivery, termsId: await termsIdOf(storeId) },
-          { query },
-        );
+        const paid = await checkout.post(body, { query });
         return [added.error, paid.error];
       }),
     );

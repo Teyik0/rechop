@@ -39,20 +39,13 @@ import {
 } from "../errors";
 import type { checkoutBody } from "../model";
 import type { Chosen, Plan, Plans } from "./bundles";
-import {
-  chosenKey,
-  chosenStock,
-  packStock,
-  planVariants,
-  readPlans,
-} from "./bundles";
+import { chosenStock, packStock, planVariants, readPlans } from "./bundles";
 import type { Totals } from "./totals";
 
 export type CartLine = Omit<
   typeof orderItemTable.$inferInsert,
   "id" | "orderId" | "productId" | "variantId"
 > & {
-  configKey: string;
   key: string;
   productId: string;
   variantId: string;
@@ -436,7 +429,6 @@ function lineOf(
   const unitPrice = (variant.price ?? 0) + (plan?.surcharge ?? 0);
   return {
     key,
-    configKey: chosenKey(plan),
     productId: variant.productId,
     productName: variant.productName,
     variantId: variant.id,

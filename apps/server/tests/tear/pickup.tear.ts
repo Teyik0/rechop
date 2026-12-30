@@ -94,15 +94,17 @@ const shopHost = host<App, Act, Reply, Snap>({
     if (a.op === "collect" || a.op === "ship") {
       const buyer = app.buyers[a.buyer];
       assert(buyer, "buyer-known", `${a.buyer}`);
-      const { data: cart } = await buyer.cart.get({
-        query: { locale: LOCALE },
-      });
+      const items = [{ variantId: app.item.variantId, quantity: 1 }];
+      const { data: cart } = await buyer.cart.quote.post(
+        { items },
+        { query: { locale: LOCALE } },
+      );
       const at = cart?.pickupLocations
         .find(({ id }) => id === app.far)
         ?.times.at(-1);
       assert(at, "a-place-open-offers-times", app.far);
       const { data, error, status } = await buyer.order({
-        items: [{ variantId: app.item.variantId, quantity: 1 }],
+        items,
         delivery:
           a.op === "ship"
             ? delivery

@@ -123,7 +123,17 @@ const buy = async (
   });
   expect(error).toBeNull();
   expectDefined(data);
-  const { data: cart } = await shopper.cart.get({ query });
+  const { data: cart } = await shopper.cart.quote.post(
+    { items, ...(discountCode && { discountCode }) },
+    {
+      query: {
+        ...query,
+        ...(to.method === "HOME"
+          ? { country: to.address.country }
+          : { delivery: "PICKUP" as const, locationId: to.locationId }),
+      },
+    },
+  );
   expectDefined(cart);
   return { cart, order: data.order, shopper };
 };
@@ -367,9 +377,10 @@ describe.concurrent("VAT of an order", () => {
       codeOf("PERCENT", 100),
     ]);
     const shop = await openPickup();
+    const items = [{ variantId: dish.id, quantity: 1 }];
     const { data, error } = await shop.customer.order({
-      items: [{ variantId: dish.id, quantity: 1 }],
-      delivery: await pickupAt(shop.customer, shop.near),
+      items,
+      delivery: await pickupAt(shop.customer, shop.near, items),
       discountCode: code,
     });
     expect(error).toBeNull();
@@ -417,16 +428,18 @@ describe.concurrent("VAT of an order", () => {
         items: [{ taxRate: taxScheme === "DOMESTIC" ? 2000 : 0 }],
       });
     }
-    const { data: cart } = await shop.customer.cart.get({
-      query: { ...query, country: "US" },
-    });
+    const { data: cart } = await shop.customer.cart.quote.post(
+      { items: [{ variantId: mill.id, quantity: 1 }] },
+      { query: { ...query, country: "US" } },
+    );
     expect(cart).toMatchObject({ taxScheme: "EXPORT", taxes: [] });
   });
 
   test("an order collected overseas is refused, in the cart and at checkout", async () => {
     const shop = await openPickup();
     const dish = await sell(1000, 1000);
-    const collected = await pickupAt(shop.customer, shop.near);
+    const item = { variantId: dish.id, quantity: 1 };
+    const collected = await pickupAt(shop.customer, shop.near, [item]);
     const { error: moved } = await edit(shop.near.id, {
       address: {
         line1: "1 rue de Paris",
@@ -436,7 +449,6 @@ describe.concurrent("VAT of an order", () => {
       },
     });
     expect(moved).toBeNull();
-    const item = { variantId: dish.id, quantity: 1 };
     const refused = await shop.customer.order({
       items: [item],
       delivery: collected,
@@ -445,9 +457,10 @@ describe.concurrent("VAT of an order", () => {
       status: 422,
       value: { code: "PICKUP_VAT_NOT_COMPUTED" },
     });
-    const { data: cart } = await shop.customer.cart.get({
-      query: { ...query, delivery: "PICKUP", locationId: shop.near.id },
-    });
+    const { data: cart } = await shop.customer.cart.quote.post(
+      { items: [item] },
+      { query: { ...query, delivery: "PICKUP", locationId: shop.near.id } },
+    );
     expect(cart).toMatchObject({ taxScheme: null, taxes: [] });
     expect(cart?.blockedBy).toContain("VAT");
   });
@@ -475,8 +488,8 @@ describe.concurrent("VAT of an order", () => {
         value: { code: "SHIPPING_VAT_NOT_COMPUTED" },
       });
     }
-    const { data: added } = await shop.customer.cart.patch(
-      { items: { add: items } },
+    const { data: added } = await shop.customer.cart.quote.post(
+      { items },
       { query },
     );
     expect(added).toMatchObject({
@@ -486,9 +499,10 @@ describe.concurrent("VAT of an order", () => {
       shipping: null,
       taxScheme: "DOMESTIC",
     });
-    const { data: home } = await shop.customer.cart.get({
-      query: { ...query, delivery: "HOME" },
-    });
+    const { data: home } = await shop.customer.cart.quote.post(
+      { items },
+      { query: { ...query, delivery: "HOME" } },
+    );
     expect(home).toMatchObject({ pickup: null, taxScheme: null, taxes: [] });
     expect(home?.blockedBy).toContain("VAT");
     expect(await shop.collect(items)).toMatchObject({
@@ -555,9 +569,10 @@ describe.concurrent("VAT of an order", () => {
       { headers: { "x-version": dish.version } },
     );
     expect(marked).toBeNull();
-    const chosen = await pickupAt(shop.customer, shop.near);
+    const items = [{ variantId: dish.id, quantity: 2 }];
+    const chosen = await pickupAt(shop.customer, shop.near, items);
     const { data, error } = await shop.customer.order({
-      items: [{ variantId: dish.id, quantity: 2 }],
+      items,
       delivery: chosen,
     });
     expect(error).toBeNull();

@@ -102,20 +102,31 @@ describe.concurrent("Checkout with a discount code", () => {
 
   const query = { query: { locale: LOCALE } };
 
+  interface Item {
+    quantity: number;
+    variantId: string;
+  }
+  const browserCarts = new WeakMap<
+    object,
+    { items: Item[]; discountCode?: string }
+  >();
+
   const fill = async (
-    { cart }: Pick<Shopper, "cart">,
+    shopper: Pick<Shopper, "cart">,
     discountCode: string,
-    item: { variantId: string; quantity: number },
+    item: Item,
   ) => {
-    const { error } = await cart.patch(
-      { items: { add: [item] }, discountCode },
+    const { data, error } = await shopper.cart.quote.post(
+      { items: [item], discountCode },
       query,
     );
     expect(error).toBeNull();
+    expect(data?.discount).toMatchObject({ code: discountCode, problem: null });
+    browserCarts.set(shopper, { items: [item], discountCode });
   };
 
-  const payCart = ({ checkout: pay }: Pick<Shopper, "checkout">) =>
-    pay.post({ delivery }, query);
+  const payCart = (shopper: Pick<Shopper, "checkout">) =>
+    shopper.checkout.post({ delivery, ...browserCarts.get(shopper) }, query);
 
   const refused = (problem: string) => ({
     error: { value: { code: problem } },
@@ -628,7 +639,7 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(addError).toBeNull();
     expectDefined(added);
     expect(added.codes).toHaveLength(4);
-    const carts = [
+    const shops = [
       shopper,
       ...(await Promise.all(
         sisters.map(({ id, origin }) => shopper.shopAt(origin, id)),
@@ -636,13 +647,13 @@ describe.concurrent("Checkout with a discount code", () => {
     ];
     await Promise.all(
       items.map(async (item, i) => {
-        const [shop, held] = [carts[i], added.codes[i]];
+        const [shop, held] = [shops[i], added.codes[i]];
         expectDefined(shop);
         expectDefined(held);
         await fill(shop, held.code, item);
       }),
     );
-    const outcomes = await Promise.all(carts.map(payCart));
+    const outcomes = await Promise.all(shops.map(payCart));
     expect(outcomes.filter(({ error }) => !error)).toHaveLength(1);
     expect(outcomes.filter(({ error }) => error)).toMatchObject(
       Array.from({ length: 3 }, () => refused("DISCOUNT_ALREADY_USED")),
@@ -674,7 +685,11 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const late = Promise.resolve(
       shopper.checkout.post(
-        { delivery: deliveryTo({ line1 }), expected },
+        {
+          delivery: deliveryTo({ line1 }),
+          expected,
+          ...browserCarts.get(shopper),
+        },
         query,
       ),
     );
@@ -716,10 +731,11 @@ describe.concurrent("Checkout with a discount code", () => {
       createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
     ]);
     await fill(shopper, discount.code, { variantId: variant.id, quantity: 1 });
+    const spent = { count: 9, resetAt: sql`now() + interval '10 minutes'` };
     await testDb.db
-      .update(rateLimitTable)
-      .set({ count: 9, resetAt: sql`now() + interval '10 minutes'` })
-      .where(eq(rateLimitTable.key, `discount:user:${shopper.customerId}`));
+      .insert(rateLimitTable)
+      .values({ key: `discount:user:${shopper.customerId}`, ...spent })
+      .onConflictDoUpdate({ target: rateLimitTable.key, set: spent });
     const { late } = await overlapPaid(shopper);
     expect(late.status).toBe(409);
     expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
@@ -747,19 +763,22 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     expect(error).toBeNull();
     const item = { variantId: variant.id, quantity: 1 };
-    const { data: cart } = await shopper.cart.patch(
-      { items: { add: [item] } },
+    const { data: cart } = await shopper.cart.quote.post(
+      { items: [item] },
       query,
     );
     expectDefined(cart);
+    browserCarts.set(shopper, { items: [item] });
     const expected = { total: cart.totalAmount, currency: "EUR" as const };
     const { paid, late } = await overlapPaid(shopper, expected);
     expect(paid.totalAmount).toBe(expected.total);
     expect(late.status).toBe(409);
     expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
 
-    await shopper.cart.patch({ items: { add: [item] } }, query);
-    const again = await shopper.checkout.post({ delivery, expected }, query);
+    const again = await shopper.checkout.post(
+      { delivery, expected, items: [item] },
+      query,
+    );
     expect(again).toMatchObject(refused("PRICE_CHANGED"));
   });
 

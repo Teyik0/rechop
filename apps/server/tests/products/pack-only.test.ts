@@ -177,16 +177,15 @@ describe.concurrent("Variants sold only inside packs", () => {
     const cart = await shopper();
     const inStore = cart.stores({ storeId: spiceWorldStoreId }).cart;
     const query = { query: { locale: LOCALE } };
-    const alone = await inStore.patch(
-      { items: { add: [{ variantId: small.id, quantity: 1 }] } },
+    const alone = await inStore.quote.post(
+      { items: [{ variantId: small.id, quantity: 1 }] },
       query,
     );
-    expect(alone.error).toMatchObject({
-      status: 409,
-      value: { code: "VARIANT_NOT_AVAILABLE" },
-    });
-    const { data: added, error } = await inStore.patch(
-      { items: { add: [{ variantId: box.variant.id, quantity: 1 }] } },
+    expect(alone.data?.lines).toMatchObject([
+      { variantId: small.id, issue: "UNAVAILABLE" },
+    ]);
+    const { data: added, error } = await inStore.quote.post(
+      { items: [{ variantId: box.variant.id, quantity: 1 }] },
       query,
     );
     expect(error).toBeNull();

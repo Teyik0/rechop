@@ -41,7 +41,11 @@ type Act =
   | { op: "surcharge"; shop: Shop; to: number[]; slot: string; version: number }
   | { op: "checkout"; shop: Shop; total: number; lines: Seen[] };
 type Reply = Outcome & { placed: Placed | null };
-type CartLine = Seen & { totalPrice: number; surcharges: number[] };
+type CartLine = Seen & {
+  issue: string | null;
+  totalPrice: number;
+  surcharges: number[];
+};
 
 interface Snap {
   bLeft: number;
@@ -112,10 +116,22 @@ const actOn = async (app: App, a: Act): Promise<Reply> => {
       { optionId: app.optionA, quantity: SLOT - a.b },
       { optionId: app.optionB, quantity: a.b },
     ].filter(({ quantity }) => quantity > 0);
-    const item = { variantId: app.pack.variantId, quantity: 1, selections };
-    const { cart } = app.shoppers[a.shop];
-    const add = { items: { add: [item] } };
-    const { error, status } = await cart.patch(add, query);
+    const { basket, cart } = app.shoppers[a.shop];
+    const held = basket.items.find(
+      (line) =>
+        (line.selections?.find(({ optionId }) => optionId === app.optionB)
+          ?.quantity ?? 0) === a.b,
+    );
+    if (held) {
+      held.quantity += 1;
+    } else {
+      basket.items.push({
+        variantId: app.pack.variantId,
+        quantity: 1,
+        selections,
+      });
+    }
+    const { error, status } = await cart.quote.post(basket, query);
     return { status, code: codeOf(error), placed: null };
   }
   if (a.op === "checkout") {
@@ -142,7 +158,11 @@ const observeOn = async (app: App): Promise<Snap> => {
     Promise.all(
       app.shops.map(({ id: storeId }) => list.get({ query: { storeId } })),
     ),
-    ...app.shoppers.map(({ cart }) => cart.get(query)),
+    ...app.shoppers.map(({ basket, cart }) =>
+      basket.items.length
+        ? cart.quote.post(basket, query)
+        : { data: { lines: [], totalAmount: 0 }, error: null },
+    ),
   ]);
   const variant = pack.data?.kind === "BUNDLE" ? pack.data.variants[0] : null;
   const slot = variant?.slots[0];
@@ -161,9 +181,9 @@ const observeOn = async (app: App): Promise<Snap> => {
         const [a, b] = [app.optionA, app.optionB].map((id) =>
           selections.find(({ optionId }) => optionId === id),
         );
-        const { quantity, unitPrice, totalPrice } = line;
+        const { issue, quantity, unitPrice, totalPrice } = line;
         const surcharges = [a?.surcharge ?? 0, b?.surcharge ?? 0];
-        const seen = { quantity, unitPrice, totalPrice, surcharges };
+        const seen = { issue, quantity, unitPrice, totalPrice, surcharges };
         return { ...seen, b: b?.quantity ?? 0 };
       });
       return { total: data.totalAmount, lines };
@@ -195,7 +215,9 @@ const shopping = (
 ): Choice<Act>[] => [
   ...SHOPS.flatMap((shop) => {
     const { total, lines } = s.carts[shop] ?? { total: 0, lines: [] };
-    const seen = lines.map(({ totalPrice, surcharges, ...line }) => line);
+    const seen = lines.map(
+      ({ issue, totalPrice, surcharges, ...line }) => line,
+    );
     const checkout = { op: "checkout" as const, shop, total, lines: seen };
     return lines.length && pay ? [choice<Act>(checkout, pay)] : [];
   }),
@@ -220,7 +242,7 @@ const record = (w: World<State, Hosts>, a: Act, r: Reply, short: string[]) => {
   const total = a.op === "checkout" ? a.total : null;
   const seen = placed?.total === total && placed?.storeId === shopId;
   const allowed = {
-    add: status === 200 || lost(...short),
+    add: status === 200,
     surcharge: status === 200 || lost("VERSION_CONFLICT"),
     checkout:
       (status === 201 && seen) || lost(...short, "PRICE_CHANGED", OVERLAPPED),
@@ -241,15 +263,6 @@ const shortLines = (lines: readonly Need[], left: number) => {
     rest -= short ? 0 : b * quantity;
     return short;
   });
-};
-
-const addShorts = (cart: readonly Need[], b: number, left: number) => {
-  const at = cart.findIndex((line) => line.b === b);
-  const raised = { b, quantity: (cart[at]?.quantity ?? 0) + 1 };
-  const was = shortLines(cart, left);
-  const after = at < 0 ? [...cart, raised] : cart.with(at, raised);
-  const now = shortLines(after, left);
-  return now.at(at) || now.some((short, i) => short && !was[i]);
 };
 
 type Cart = DeepReadonly<Snap["carts"][number]> | undefined;
@@ -359,7 +372,8 @@ export default test<Act, State, Hosts>({
 
 export const lastPicks = test<Act, State, Hosts>({
   id: "pack-cart-last-picks",
-  description: "Two stores' carts compete for the last units of a pick.",
+  description:
+    "Two stores' customers compete for the last units of a pick: the quote shows who is short, the checkout refuses them.",
   maxSteps: 12,
   concurrency: 3,
   cover: { "last-picks-race": 5, "choice-unavailable": 10 },
@@ -380,11 +394,15 @@ export const lastPicks = test<Act, State, Hosts>({
     const [x, y] = replies;
     if (before && x && !y) {
       const left = before.bLeft + heldBy(before, x.shop);
-      const cart = before.carts[x.shop]?.lines ?? [];
-      const short =
-        x.op === "add" ? addShorts(cart, x.need, left) : x.need > left;
-      const met = short ? x.status === 409 && isShort(x) : x.code === null;
-      assert(met, "quiet-call-sees-stock", `${x.need}`);
+      if (x.op === "add") {
+        const lines = s.carts[x.shop]?.lines ?? [];
+        const short = lines.map(({ issue }) => issue !== null);
+        expect(short, "quote-sees-stock").toEqual(shortLines(lines, left));
+      } else {
+        const met =
+          x.need > left ? x.status === 409 && isShort(x) : x.code === null;
+        assert(met, "quiet-checkout-sees-stock", `${x.need}`);
+      }
     }
     const checkouts = of("checkout");
     const both = new Set(checkouts.map(({ shop }) => shop)).size === 2;

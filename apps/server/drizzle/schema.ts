@@ -856,7 +856,6 @@ export const orderItemTable = pgTable(
     discountAmount: integer().default(0).notNull(),
     taxRate: integer().$type<taxRate | 0>(),
     parentId: uuid(),
-    configKey: text().notNull().default(""),
     allocatedAmount: integer(),
     giftOf: uuid(),
     perishable: boolean().default(false).notNull(),
@@ -1524,11 +1523,6 @@ export const bundleSlotTable = pgTable(
       table.bundleVariantId,
       table.position,
     ),
-    unique("BundleSlot_id_bundleVariantId_organizationId_key").on(
-      table.id,
-      table.bundleVariantId,
-      table.organizationId,
-    ),
     unique("BundleSlot_id_organizationId_key").on(
       table.id,
       table.organizationId,
@@ -1631,17 +1625,6 @@ export const bundleSlotOptionTable = pgTable(
       .nullsNotDistinct(),
     unique("BundleSlotOption_id_organizationId_key").on(
       table.id,
-      table.organizationId,
-    ),
-    unique("BundleSlotOption_id_slotId_picks_organizationId_key").on(
-      table.id,
-      table.slotId,
-      table.picks,
-      table.organizationId,
-    ),
-    unique("BundleSlotOption_id_collectionId_organizationId_key").on(
-      table.id,
-      table.collectionId,
       table.organizationId,
     ),
     index("BundleSlotOption_collectionId_idx")
@@ -2519,9 +2502,6 @@ export const collectionProductTable = pgTable(
       table.collectionId,
       table.position,
     ),
-    uniqueIndex(
-      "CollectionProduct_collectionId_productId_organizationId_key",
-    ).on(table.collectionId, table.productId, table.organizationId),
     index("CollectionProduct_productId_idx").on(table.productId),
     tenantRows(table),
   ],
@@ -3555,223 +3535,5 @@ export const customerCodeTable = pgTable(
       table.expiresAt,
     ),
     tenantRows(table),
-  ],
-);
-
-export const cartTable = pgTable(
-  "Cart",
-  {
-    storeId: uuid().notNull(),
-    customerId: uuid().notNull(),
-    organizationId: tenant(),
-    discountCodeId: uuid(),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [
-    primaryKey({
-      columns: [table.storeId, table.customerId],
-      name: "Cart_pkey",
-    }),
-    unique("Cart_storeId_customerId_organizationId_key").on(
-      table.storeId,
-      table.customerId,
-      table.organizationId,
-    ),
-    foreignKey({
-      columns: [table.storeId, table.organizationId],
-      foreignColumns: [storeTable.id, storeTable.organizationId],
-      name: "Cart_storeId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("cascade"),
-    foreignKey({
-      columns: [table.customerId, table.organizationId],
-      foreignColumns: [customerTable.id, customerTable.organizationId],
-      name: "Cart_customerId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("cascade"),
-    foreignKey({
-      columns: [table.discountCodeId, table.organizationId],
-      foreignColumns: [discountCodeTable.id, discountCodeTable.organizationId],
-      name: "Cart_discountCodeId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("set null"),
-    index("Cart_customerId_idx").on(table.customerId),
-    index("Cart_discountCodeId_idx").on(table.discountCodeId),
-    tenantRows(table),
-  ],
-);
-
-export const cartItemTable = pgTable(
-  "CartItem",
-  {
-    id: uuid().primaryKey(),
-    storeId: uuid().notNull(),
-    customerId: uuid().notNull(),
-    organizationId: tenant(),
-    variantId: uuid().notNull(),
-    configKey: text("c_configKey").notNull().default(""),
-    quantity: integer().notNull(),
-    addedBy: text(),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [
-    unique("CartItem_storeId_customerId_variantId_configKey_key").on(
-      table.storeId,
-      table.customerId,
-      table.variantId,
-      table.configKey,
-    ),
-    unique("CartItem_id_variantId_organizationId_key").on(
-      table.id,
-      table.variantId,
-      table.organizationId,
-    ),
-    foreignKey({
-      columns: [table.storeId, table.customerId, table.organizationId],
-      foreignColumns: [
-        cartTable.storeId,
-        cartTable.customerId,
-        cartTable.organizationId,
-      ],
-      name: "CartItem_cart_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("cascade"),
-    foreignKey({
-      columns: [table.variantId, table.organizationId],
-      foreignColumns: [
-        productVariantTable.id,
-        productVariantTable.organizationId,
-      ],
-      name: "CartItem_variantId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("cascade"),
-    index("CartItem_variantId_idx").on(table.variantId),
-    check(
-      "CartItem_quantity_check",
-      sql`${table.quantity} between 1 and 10000`,
-    ),
-    tenantRows(table),
-  ],
-);
-
-export const cartItemSelectionTable = pgTable(
-  "CartItemSelection",
-  {
-    cartItemId: uuid().notNull(),
-    organizationId: tenant(),
-    bundleVariantId: uuid().notNull(),
-    slotId: uuid().notNull(),
-    optionId: uuid().notNull(),
-    picks: boolean().notNull(),
-    collectionId: uuid(),
-    productId: uuid(),
-    productKind: productKind().default("SINGLE").notNull(),
-    variantId: uuid(),
-    quantity: integer().notNull(),
-  },
-  (table) => [
-    foreignKey({
-      columns: [table.cartItemId, table.bundleVariantId, table.organizationId],
-      foreignColumns: [
-        cartItemTable.id,
-        cartItemTable.variantId,
-        cartItemTable.organizationId,
-      ],
-      name: "CartItemSelection_cartItemId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("cascade"),
-    foreignKey({
-      columns: [table.slotId, table.bundleVariantId, table.organizationId],
-      foreignColumns: [
-        bundleSlotTable.id,
-        bundleSlotTable.bundleVariantId,
-        bundleSlotTable.organizationId,
-      ],
-      name: "CartItemSelection_slotId_fkey",
-    }),
-    foreignKey({
-      columns: [
-        table.optionId,
-        table.slotId,
-        table.picks,
-        table.organizationId,
-      ],
-      foreignColumns: [
-        bundleSlotOptionTable.id,
-        bundleSlotOptionTable.slotId,
-        bundleSlotOptionTable.picks,
-        bundleSlotOptionTable.organizationId,
-      ],
-      name: "CartItemSelection_optionId_fkey",
-    }),
-    foreignKey({
-      columns: [table.optionId, table.collectionId, table.organizationId],
-      foreignColumns: [
-        bundleSlotOptionTable.id,
-        bundleSlotOptionTable.collectionId,
-        bundleSlotOptionTable.organizationId,
-      ],
-      name: "CartItemSelection_collectionId_fkey",
-    }),
-    foreignKey({
-      columns: [table.variantId, table.productId, table.organizationId],
-      foreignColumns: [
-        productVariantTable.id,
-        productVariantTable.productId,
-        productVariantTable.organizationId,
-      ],
-      name: "CartItemSelection_variantId_fkey",
-    }),
-    foreignKey({
-      columns: [table.productId, table.productKind, table.organizationId],
-      foreignColumns: [
-        productTable.id,
-        productTable.kind,
-        productTable.organizationId,
-      ],
-      name: "CartItemSelection_productId_fkey",
-    }),
-    foreignKey({
-      columns: [table.collectionId, table.productId, table.organizationId],
-      foreignColumns: [
-        collectionProductTable.collectionId,
-        collectionProductTable.productId,
-        collectionProductTable.organizationId,
-      ],
-      name: "CartItemSelection_membership_fkey",
-    }),
-    tenantRows(table),
-    check(
-      "CartItemSelection_productKind_check",
-      sql`${table.productKind} = 'SINGLE'`,
-    ),
-    check(
-      "CartItemSelection_picks_check",
-      sql`num_nonnulls(${table.collectionId}, ${table.productId}, ${table.variantId}) = case when ${table.picks} then 3 else 0 end`,
-    ),
-    check(
-      "CartItemSelection_quantity_check",
-      sql`${table.quantity} between 1 and 100`,
-    ),
-    unique("CartItemSelection_key")
-      .on(table.cartItemId, table.optionId, table.variantId)
-      .nullsNotDistinct(),
-    index("CartItemSelection_optionId_idx").on(table.optionId),
-    index("CartItemSelection_slotId_idx").on(table.slotId),
-    index("CartItemSelection_bundleVariantId_idx").on(table.bundleVariantId),
-    index("CartItemSelection_productId_idx")
-      .on(table.productId, table.collectionId)
-      .where(sql`${table.productId} is not null`),
-    index("CartItemSelection_variantId_idx")
-      .on(table.variantId)
-      .where(sql`${table.variantId} is not null`),
   ],
 );

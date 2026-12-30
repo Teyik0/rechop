@@ -825,8 +825,8 @@ describe.concurrent("Store prices", () => {
       origin: originOf(host),
       storeId: store.id,
     });
-    const { data: cart, error } = await shopper.cart.patch(
-      { items: { add: items } },
+    const { data: cart, error } = await shopper.cart.quote.post(
+      { items },
       query,
     );
     expect(error).toBeNull();
@@ -839,6 +839,7 @@ describe.concurrent("Store prices", () => {
     const euros = await shopper.checkout.post(
       {
         delivery,
+        items,
         expected: { total: cart?.totalAmount ?? 0, currency: "EUR" },
       },
       query,
@@ -850,6 +851,7 @@ describe.concurrent("Store prices", () => {
     const { data: placed, error: refused } = await shopper.checkout.post(
       {
         delivery,
+        items,
         expected: { total: cart?.totalAmount ?? 0, currency: "USD" },
       },
       query,
@@ -882,27 +884,22 @@ describe.concurrent("Store prices", () => {
     const { cart } = treaty(cartRouter, {
       headers: await shopperHeaders(),
     }).stores({ storeId: spiceWorldStoreId });
-    const refused = await cart.patch(
-      { items: { add: [{ variantId: unpriced.variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(refused.error).toMatchObject({
-      status: 409,
-      value: { code: "VARIANT_NOT_AVAILABLE" },
-    });
-
-    const { error: added } = await cart.patch(
-      { items: { add: [{ variantId: delisted.variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(added).toBeNull();
+    const issuesOf = async (variantId: string) =>
+      (
+        await cart.quote.post({ items: [{ variantId, quantity: 1 }] }, query)
+      ).data?.lines.map(({ issue }) => issue);
+    expect(await issuesOf(unpriced.variant.id)).toEqual(["UNAVAILABLE"]);
+    expect(await issuesOf(delisted.variant.id)).toEqual([null]);
     const { error: unlisted } = await editPrices(
       delisted.product,
       delisted.variant.id,
       { delete: [spiceWorldStoreId] },
     );
     expect(unlisted).toBeNull();
-    const { data: held } = await cart.get(query);
+    const { data: held } = await cart.quote.post(
+      { items: [{ variantId: delisted.variant.id, quantity: 1 }] },
+      query,
+    );
     expect(held).toMatchObject({
       lines: [{ variantId: delisted.variant.id, issue: "UNAVAILABLE" }],
       subtotalAmount: 0,

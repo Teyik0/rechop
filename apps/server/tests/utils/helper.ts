@@ -3,7 +3,6 @@ import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
-import type * as CartModel from "@rechop/server/modules/carts/model";
 import { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal/constants";
 import type * as LegalModel from "@rechop/server/modules/legal/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
@@ -387,7 +386,10 @@ export const pagesOf = (site: string) => ({
 });
 
 type PlacedOrder = CheckoutBody &
-  CartModel.itemsBody & { discountCode?: string; locale?: languageCode };
+  Required<Pick<OrderModel.checkoutBody, "items">> & {
+    discountCode?: string;
+    locale?: languageCode;
+  };
 
 export const termsIdOf = async (
   storeId: string,
@@ -431,33 +433,19 @@ export const shopperAt = async (
   const { orders } = treaty<typeof storeOrdersRouter>(storeOrdersRouter, {
     headers,
   }).stores({ storeId });
-  const replaceCartAndPay = async ({
-    items,
+  const checkOut = async ({
     discountCode,
     locale = LOCALE,
     ...body
-  }: PlacedOrder) => {
-    const query = { locale };
-    const held = await cart.get({ query });
-    if (held.error) {
-      return held;
-    }
-    const filled = await cart.patch(
-      {
-        items: {
-          remove: held.data.lines.flatMap(({ id }) => id ?? []),
-          add: items,
-        },
-        discountCode: discountCode ?? null,
-      },
-      { query },
+  }: PlacedOrder) =>
+    await checkout.post(
+      { ...body, ...(discountCode && { discountCode }) },
+      { query: { locale } },
     );
-    return filled.error ? filled : await checkout.post(body, { query });
-  };
   let last: Promise<unknown> = Promise.resolve();
   const placeAfter = async (previous: typeof last, body: PlacedOrder) => {
     await Promise.allSettled([previous]);
-    return await replaceCartAndPay(body);
+    return await checkOut(body);
   };
   const order = (body: PlacedOrder) => {
     const placed = placeAfter(last, body);

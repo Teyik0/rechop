@@ -175,7 +175,7 @@ export function Checkout({
           {cart.lines.map((line) => (
             <li
               className="grid grid-cols-[minmax(0,1fr)_auto] gap-4"
-              key={line.giftOf ?? line.id ?? itemKey(itemOf(line))}
+              key={line.giftOf ?? itemKey(itemOf(line))}
             >
               <span>
                 {line.productName}

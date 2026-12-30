@@ -325,24 +325,22 @@ describe.concurrent("orders routes", () => {
       createShopper(testDb),
       createShopper(testDb),
     ]);
-    const filled = await user.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
-      inFrench,
-    );
-    expect(filled.error).toBeNull();
+    const items = [{ variantId: variant.id, quantity: 2 }];
+    const quoted = await user.cart.quote.post({ items }, inFrench);
+    expect(quoted.data?.blockedBy).toBeNull();
     const taken = await other.order({
       items: [{ variantId: variant.id, quantity: 1 }],
       delivery,
     });
     expect(taken.error).toBeNull();
-    const { error } = await user.checkout.post({ delivery }, inFrench);
+    const { error } = await user.checkout.post({ delivery, items }, inFrench);
     expect(error).toMatchObject({
       status: 409,
       value: { code: "INSUFFICIENT_STOCK" },
     });
   });
 
-  test("rejects invalid carts", async () => {
+  test("rejects invalid items, and a customer's checkout without any", async () => {
     const [{ id: variantId }, user] = await Promise.all([
       createTestVariant(testDb),
       createShopper(testDb),
@@ -352,7 +350,7 @@ describe.concurrent("orders routes", () => {
         [{ variantId, quantity: 0 }],
         [{ variantId, quantity: 1.5 }],
         [{ variantId: "nope", quantity: 1 }],
-      ].map((add) => user.cart.patch({ items: { add } }, inFrench)),
+      ].map((items) => user.checkout.post({ delivery, items }, inFrench)),
     );
     expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
     const empty = await user.checkout.post({ delivery }, inFrench);
@@ -397,7 +395,10 @@ describe.concurrent("orders routes", () => {
       expect(error).toBeNull();
       expectDefined(data);
       const { data: order } = await admin.orders({ id: data.order.id }).get();
-      const { data: cart } = await user.cart.get(inFrench);
+      const { data: cart } = await user.cart.quote.post(
+        { items: [{ variantId: variant.id, quantity: 1 }] },
+        inFrench,
+      );
       return [
         order?.items.map(({ productImage }) => productImage),
         cart?.lines.map(({ productImage }) => productImage),

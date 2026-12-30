@@ -1173,12 +1173,10 @@ describe.concurrent("One unpaid order per customer and store", () => {
 
   const filledShopper = async (variantId: string) => {
     const shopper = await createShopper(testDb);
-    const { error } = await shopper.cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      query,
-    );
-    expect(error).toBeNull();
-    return shopper;
+    const items = [{ variantId, quantity: 1 }];
+    const post: typeof shopper.checkout.post = (body, options) =>
+      shopper.checkout.post({ items, ...body }, options);
+    return { ...shopper, checkout: { ...shopper.checkout, post } };
   };
 
   test("a second checkout cancels the first and closes its Stripe page at once", async () => {
@@ -1436,11 +1434,6 @@ describe.concurrent("One unpaid order per customer and store", () => {
     expect(await statusOf(order.id)).toBe("PAID");
     expect(await stockOf(testDb, variant.id)).toBe(4);
     stripe.beforeCreate.delete(variant.productName);
-    const { error } = await shopper.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(error).toBeNull();
     const next = await shopper.checkout.post({ delivery }, query);
     expect(next.error).toBeNull();
     expect(await statusOf(order.id)).toBe("PAID");

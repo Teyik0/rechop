@@ -88,16 +88,16 @@ describe.concurrent("Order checkout amounts and stock", () => {
   ) => {
     const query = { query: { locale: LOCALE } };
     const buyers = await Promise.all(
-      carts.map(async (add) => {
-        const buyer = await createShopper(testDb);
-        const { error } = await buyer.cart.patch({ items: { add } }, query);
-        expect(error).toBeNull();
-        return buyer;
-      }),
+      carts.map(async (items) => ({
+        items,
+        buyer: await createShopper(testDb),
+      })),
     );
     return () =>
       Promise.all(
-        buyers.map(({ checkout: pay }) => pay.post({ delivery }, query)),
+        buyers.map(({ buyer, items }) =>
+          buyer.checkout.post({ delivery, items }, query),
+        ),
       );
   };
 

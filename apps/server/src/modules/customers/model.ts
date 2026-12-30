@@ -21,7 +21,7 @@ export const getQuery = t.ObjectClosed({
   joined: t.Optional(
     t.Literal("30d", {
       description:
-        "Customers whose first cart or order is less than 30 days old.",
+        "Customers whose account or first paid order is less than 30 days old.",
     }),
   ),
   sortBy: t.Optional(

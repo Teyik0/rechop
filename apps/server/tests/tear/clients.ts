@@ -1,3 +1,5 @@
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+
 import { testDb } from "./harness";
 
 const { treaty } = await import("@elysia/eden");
@@ -50,8 +52,30 @@ export const newMerchant = async () => {
   return { account, cookie, organizationId, api: merchantApi(cookie) };
 };
 
-export const newShopper = (
+export interface Basket {
+  discountCode?: string;
+  items: OrderModel.cartItem[];
+}
+
+export const newShopper = async (
   shop: { id: string; origin: string },
   buyer?: string,
-) => signInShopper({ buyer, origin: shop.origin, storeId: shop.id });
+) => {
+  const shopper = await signInShopper({
+    buyer,
+    origin: shop.origin,
+    storeId: shop.id,
+  });
+  const basket: Basket = { items: [] };
+  const post: typeof shopper.checkout.post = (body, options) =>
+    shopper.checkout.post(
+      {
+        ...(basket.items.length && { items: basket.items }),
+        ...(basket.discountCode && { discountCode: basket.discountCode }),
+        ...body,
+      },
+      options,
+    );
+  return { ...shopper, basket, checkout: { ...shopper.checkout, post } };
+};
 export type Shopper = Awaited<ReturnType<typeof newShopper>>;

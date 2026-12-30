@@ -26,20 +26,6 @@ export async function isKnown(tx: Pick<Tx, "select">, customerId: string) {
   return Boolean(sheet?.email);
 }
 
-export async function heldAccount(tx: Tx, customerId: string) {
-  const [held] = await tx
-    .select({ id: customerTable.id })
-    .from(customerTable)
-    .where(
-      and(
-        eq(customerTable.id, customerId),
-        isNotNull(customerTable.emailVerifiedAt),
-      ),
-    )
-    .for("key share");
-  return held?.id;
-}
-
 export async function knownBuyer(tx: Pick<Tx, "select">, email: string) {
   const [sheet] = await tx
     .select({ id: customerTable.id })

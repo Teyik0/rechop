@@ -7,68 +7,10 @@ import {
 } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { address, pickup, publicLocation } from "../locations/model";
-import { MAX_QUANTITY } from "../orders/constants";
-import {
-  cartItem,
-  checkoutItems,
-  distinctChoices,
-  replaces,
-  taxes,
-  taxScheme,
-} from "../orders/model";
+import { checkoutItems, replaces, taxes, taxScheme } from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid, UUID_PATTERN } from "../shared";
 import { country, shippingRate } from "../stores/model";
-
-const quantity = t.Integer({ minimum: 1, maximum: MAX_QUANTITY });
-
-export const patchBody = t.Refine(
-  t.ObjectClosed(
-    {
-      items: t.Optional(
-        t.ObjectClosed({
-          add: t.Optional(
-            t.Array(cartItem, {
-              maxItems: 100,
-              description:
-                "Units to add: an item with the same variant and the same choices as a line raises its quantity, any other item becomes a new line.",
-            }),
-          ),
-          set: t.Optional(
-            t.Array(t.ObjectClosed({ id: uuid, quantity }), {
-              maxItems: 100,
-              description: "The total quantity wanted for each line, by id.",
-            }),
-          ),
-          remove: t.Optional(
-            t.Array(uuid, {
-              maxItems: 100,
-              uniqueItems: true,
-              description: "Ids of the lines to remove.",
-            }),
-          ),
-        }),
-      ),
-      discountCode: t.Optional(t.Nullable(discountCode)),
-    },
-    {
-      description:
-        "Each line id at most once across set and remove, and each choice once per item. An empty body or list changes nothing.",
-    },
-  ),
-  ({ items }) => {
-    const ids = [
-      ...(items?.set ?? []).map(({ id }) => id),
-      ...(items?.remove ?? []),
-    ];
-    return (
-      new Set(ids).size === ids.length &&
-      (items?.add ?? []).every(distinctChoices)
-    );
-  },
-  () => "A line can only appear once per patch, and a choice once per item",
-);
-export type patchBody = UnwrapSchema<typeof patchBody>;
 
 export const cartQuery = t.Union([
   t.ObjectClosed({
@@ -90,9 +32,6 @@ export const cartQuery = t.Union([
   }),
 ]);
 export type cartQuery = UnwrapSchema<typeof cartQuery>;
-
-export const itemsBody = t.ObjectClosed({ items: checkoutItems });
-export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
 export const quoteBody = t.ObjectClosed({
   items: checkoutItems,
@@ -159,13 +98,16 @@ const pickupLocation = t.ObjectClosed({
 export const cart = t.ObjectClosed({
   lines: t.ArrayUnbounded(
     t.ObjectClosed({
-      id: t.Nullable(uuid),
+      id: t.Null({
+        description:
+          "Always null: the server keeps no cart, so a line has no id. Find a line by variantId and selections.",
+      }),
       variantId: uuid,
       giftOf: t.Nullable(
         t.String({
           format: "uuid",
           description:
-            "The promotion that adds this line to the cart as a gift; null for a line the customer added. A gift line is not part of the stored cart: it follows its promotion.",
+            "The promotion that adds this line to the cart as a gift; null for a line the customer added. Never send a gift line back in items: it follows its promotion.",
         }),
       ),
       selections: t.ArrayUnbounded(pickedChoice),
@@ -206,7 +148,10 @@ export const cart = t.ObjectClosed({
         description:
           "true for what spoils quickly, such as a cooked dish: tell the customer before they pay that the law gives them no right to withdraw from it.",
       }),
-      addedBy: t.Nullable(t.String()),
+      addedBy: t.Null({
+        description:
+          "Always null: the server keeps no cart to record who added a line.",
+      }),
     }),
   ),
   discount: t.Nullable(
@@ -225,7 +170,7 @@ export const cart = t.ObjectClosed({
   discountAmount: t.Integer(),
   shipping: t.Nullable(shippingRate, {
     description:
-      "The country the cart is priced for and its rate before any free shipping; null when the store does not ship there. Without a country in the request: the one of the customer's last order, then the one they connect from, then the cheapest.",
+      "The country the cart is priced for and its rate before any free shipping; null when the store does not ship there. Without a country in the request: the one they connect from, then the cheapest.",
   }),
   shippingAmount: t.Integer(),
   pickupLocations: t.ArrayUnbounded(pickupLocation, {
@@ -245,9 +190,3 @@ export const cart = t.ObjectClosed({
   blockedBy: t.Nullable(t.String()),
 });
 export type cart = UnwrapSchema<typeof cart>;
-
-export const mergeResult = t.ObjectClosed({
-  cart,
-  skipped: t.ArrayUnbounded(uuid),
-});
-export type mergeResult = UnwrapSchema<typeof mergeResult>;

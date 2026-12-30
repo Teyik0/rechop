@@ -5,7 +5,6 @@ import {
   collectionProductTable,
   productTable,
 } from "../../../../drizzle/schema";
-import { writeCartSelections } from "../../carts/helpers/selections";
 import { VersionConflict } from "../../errors";
 import { nameTexts, textByLocale } from "../../locales/helpers/translations";
 import type { languageCode, textEdits } from "../../locales/model";
@@ -102,8 +101,6 @@ export async function setProducts(
     ...moved.map(({ id }) => membership(id)),
   ]);
   if (removed.length) {
-    const memberships = removed.map((row) => membership(row.productId));
-    await writeCartSelections(tx, { drop: { memberships } });
     await tx.delete(collectionProductTable).where(
       and(
         inCollection,
