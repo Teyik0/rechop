@@ -147,7 +147,7 @@ export const cart = t.ObjectClosed({
     }),
     {
       description:
-        "A line has no id: tell one from another by variantId, selections and giftOf.",
+        "A line has no id: match it by variantId, selections and giftOf. selections leaves out a choice the pack no longer offers, so a line with an issue may differ from the item sent, or look like another line.",
     },
   ),
   discount: t.Nullable(
