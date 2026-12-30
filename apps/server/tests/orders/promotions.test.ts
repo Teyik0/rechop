@@ -284,7 +284,7 @@ describe.concurrent("Promotions", () => {
       totalAmount: 3500,
       lines: [
         {
-          item: { variantId: spice.id, quantity: 1 },
+          item: { variantId: spice.id, quantity: 3 },
           variantId: spice.id,
           giftOf: null,
           discountAmount: 0,
