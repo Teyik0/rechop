@@ -62,16 +62,7 @@ import {
   organization,
   twoFactor,
 } from "better-auth/plugins";
-import {
-  and,
-  asc,
-  eq,
-  getTableColumns,
-  isNull,
-  lt,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, getTableColumns, isNull, or, sql } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
 import { log as events } from "evlog";
@@ -301,6 +292,27 @@ const dropAgentRequest = async (
   if (hasExpired(query) || (!signsInAgain && (await signedIn(ctx)))) {
     ctx.body.oauth_query = undefined;
   }
+};
+
+const consentOfSite = async (
+  userId: string | undefined,
+  clientId: unknown,
+  organizationId: string,
+) => {
+  if (!(userId && typeof clientId === "string")) {
+    return {};
+  }
+  const [consent] = await db
+    .select({ id: oauthConsentTable.id })
+    .from(oauthConsentTable)
+    .where(
+      and(
+        eq(oauthConsentTable.userId, userId),
+        eq(oauthConsentTable.clientId, clientId),
+        eq(oauthConsentTable.referenceId, organizationId),
+      ),
+    );
+  return consent ? { consent: consent.id } : {};
 };
 
 const checkSiteRequest = async (query: URLSearchParams) => {
@@ -697,8 +709,17 @@ export const auth = betterAuth({
             ? (activeOrganizationOf(session) ?? undefined)
             : undefined,
       },
-      customAccessTokenClaims: ({ referenceId }) =>
-        referenceId ? { org: referenceId } : {},
+      customAccessTokenClaims: async ({ metadata, referenceId, user }) =>
+        referenceId
+          ? {
+              org: referenceId,
+              ...(await consentOfSite(
+                user?.id,
+                metadata?.clientId,
+                referenceId,
+              )),
+            }
+          : {},
     }),
     cimd({
       fetchClientMetadataResource,
@@ -989,7 +1010,7 @@ const siteClaims = async (token: string) => {
       verifyOptions: {
         issuer: siteIssuer,
         audience: apiUrl,
-        requiredClaims: ["azp", "sub", "org", "iat"],
+        requiredClaims: ["azp", "sub", "org", "consent"],
       },
     });
   } catch (error) {
@@ -1025,10 +1046,7 @@ const siteDelegation = async (request: Request): Promise<Delegation | null> => {
         eq(oauthConsentTable.userId, userTable.id),
         eq(oauthConsentTable.clientId, clientId),
         eq(oauthConsentTable.referenceId, claims.org),
-        lt(
-          oauthConsentTable.createdAt,
-          new Date((Number(claims.iat) + 1) * 1000),
-        ),
+        eq(oauthConsentTable.id, String(claims.consent)),
       ),
     )
     .innerJoin(

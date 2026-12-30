@@ -327,7 +327,7 @@ export const organizationService = {
         redirectUris: [redirect],
         scopes: clientScopes(scopes),
         referenceId: organizationId,
-        metadata: { createdBy: userId },
+        metadata: { createdBy: userId, clientId },
         tokenEndpointAuthMethod: "client_secret_basic",
         grantTypes: ["authorization_code", "refresh_token"],
         responseTypes: ["code"],
