@@ -1,0 +1,71 @@
+AGENTS.md
+  s_b9b3eb10dbb595::t_42e328b012144c 74
+apps/dashboard/src/app/[org]/account/page.tsx
+  s_b9b3eb10dbb595::t_91d0e07cde6bf2 32
+apps/dashboard/src/app/[org]/customers/[id]/page.tsx
+  s_b9b3eb10dbb595::t_9641060cadde01 25
+apps/dashboard/src/app/[org]/customers/page.tsx
+  s_b9b3eb10dbb595::t_8e4412d2389416 24
+apps/dashboard/src/app/[org]/discounts/[id]/page.tsx
+  s_b9b3eb10dbb595::t_9dd5a37d5a3900 12
+apps/dashboard/src/app/[org]/discounts/new/page.tsx
+  s_b9b3eb10dbb595::t_12656ac5ea213f 9
+apps/dashboard/src/app/[org]/discounts/page.tsx
+  s_b9b3eb10dbb595::t_d024affb9625a3 18
+apps/dashboard/src/app/[org]/layout.tsx
+  s_b9b3eb10dbb595::t_a464d6244f25cb 21
+apps/dashboard/src/app/[org]/orders/[id]/page.tsx
+  s_b9b3eb10dbb595::t_c2a241b0c78746 13
+apps/dashboard/src/app/[org]/orders/page.tsx
+  s_b9b3eb10dbb595::t_8a30afba0761be 72,115
+apps/dashboard/src/app/[org]/page.tsx
+  s_b9b3eb10dbb595::t_2a50fd45cbeefc 57
+apps/dashboard/src/app/[org]/products/[slug]/page.tsx
+  s_b9b3eb10dbb595::t_d530ef5ebe8bcd 19
+apps/dashboard/src/app/[org]/products/new/page.tsx
+  s_b9b3eb10dbb595::t_06e808cb7667af 16
+apps/dashboard/src/app/[org]/products/page.tsx
+  s_b9b3eb10dbb595::t_4e0f183e922111 27
+apps/dashboard/src/app/[org]/settings/domains/page.tsx
+  s_b9b3eb10dbb595::t_152018878e2009 11
+apps/dashboard/src/app/[org]/settings/legal/[kind]/[language]/page.tsx
+  s_b9b3eb10dbb595::t_117ab913696079 18
+apps/dashboard/src/app/[org]/settings/legal/page.tsx
+  s_b9b3eb10dbb595::t_7834f4f07698e3 12
+apps/dashboard/src/app/[org]/settings/locations/[id]/page.tsx
+  s_b9b3eb10dbb595::t_d60f7cc1462634 11
+apps/dashboard/src/app/[org]/settings/locations/page.tsx
+  s_b9b3eb10dbb595::t_c1aab65108e70b 11
+apps/dashboard/src/app/[org]/settings/page.tsx
+  s_b9b3eb10dbb595::t_9da85cd795f693 15
+apps/dashboard/src/app/[org]/settings/shipping/page.tsx
+  s_b9b3eb10dbb595::t_21c9d0ac1f2f7e 13
+apps/dashboard/src/app/[org]/settings/stores/[id]/page.tsx
+  s_b9b3eb10dbb595::t_9c7f95fa1a372d 12
+apps/dashboard/src/app/[org]/settings/stores/new/page.tsx
+  s_b9b3eb10dbb595::t_e826a91be0e818 12
+apps/dashboard/src/app/[org]/settings/stores/page.tsx
+  s_b9b3eb10dbb595::t_24342de7f462c0 11
+apps/dashboard/src/app/[org]/settings/team/page.tsx
+  s_b9b3eb10dbb595::t_bf7b2502ee64f7 13
+apps/dashboard/src/app/[org]/stocks/page.tsx
+  s_b9b3eb10dbb595::t_f07535f8de92d1 20
+apps/dashboard/src/lib/links.ts
+  s_b9b3eb10dbb595::t_127eb244077ae4 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37bff34621874839eae3dc579f883aba79bda4c0",
+  "prompts": {},
+  "sessions": {
+    "s_b9b3eb10dbb595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dda7f88b-9263-4d35-8a4a-d376acb00e6c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
