@@ -1,0 +1,40 @@
+AGENTS.md
+  s_084a02a5a92ffe::t_5db3f36d7e41cf 75
+  s_084a02a5a92ffe::t_18a408207e3678 45
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_084a02a5a92ffe::t_18a408207e3678 34
+apps/dashboard/messages/fr/common.json
+  s_084a02a5a92ffe::t_18a408207e3678 8-12
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_084a02a5a92ffe::t_18a408207e3678 51
+apps/dashboard/src/components/failure.tsx
+  s_084a02a5a92ffe::t_18a408207e3678 1-6,8-10,12,14,16,31,33-34,40,44-47,49-51,56-57,64-65
+  s_084a02a5a92ffe::t_7c9266b05e5f85 7,11,13,15,17-30,32,35-39,41-43,48,52-55,58-63
+apps/dashboard/messages/en/common.json
+  s_084a02a5a92ffe::t_18a408207e3678 8-12
+apps/dashboard/src/app/o/[org]/layout.tsx
+  s_084a02a5a92ffe::t_5db3f36d7e41cf 9,67-68
+  s_084a02a5a92ffe::t_18a408207e3678 10,81,120
+apps/dashboard/src/lib/chat-storage.ts
+  s_084a02a5a92ffe::t_18a408207e3678 68,71-73,75-76,101,108
+apps/dashboard/src/components/one-organization.tsx
+  s_084a02a5a92ffe::t_18a408207e3678 1-32
+apps/dashboard/src/lib/links.ts
+  s_084a02a5a92ffe::t_18a408207e3678 35-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ab933a36a80838b8d4b0cb58b9c098173865c03",
+  "prompts": {},
+  "sessions": {
+    "s_084a02a5a92ffe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23742629-980b-446d-ab1c-8056688daf85",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
