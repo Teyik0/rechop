@@ -1,0 +1,35 @@
+apps/server/src/modules/account/service.ts
+  s_f8e5e2d40578a8::t_be03ff871f88e9 2,182-186
+apps/server/tests/connected-sites.test.ts
+  s_f8e5e2d40578a8::t_711485afb63d93 172,181,668-672,762,764,783-804,807-808,813-823
+AGENTS.md
+  s_f8e5e2d40578a8::t_2a35cc105e1b2f 131
+apps/dashboard/messages/en/auth.json
+  s_f8e5e2d40578a8::t_39070df3a50d06 110,129,155-157
+apps/dashboard/messages/en/team.json
+  s_f8e5e2d40578a8::t_19d690825c06a4 128
+apps/dashboard/messages/fr/auth.json
+  s_f8e5e2d40578a8::t_3c9329b5b1c32e 110,129,155-157
+apps/dashboard/messages/fr/team.json
+  s_f8e5e2d40578a8::t_9a0713eef280ca 128
+apps/dashboard/src/app/[org]/settings/team/components/site-chat-form.ts
+  s_f8e5e2d40578a8::t_77d672712c4192 24
+apps/server/src/plugins/auth.plugin.tsx
+  s_f8e5e2d40578a8::t_0b127ed61c58cd 361,377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81c9385694547d82794d09779ce8f3d35bef4985",
+  "prompts": {},
+  "sessions": {
+    "s_f8e5e2d40578a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0529064-af65-458a-be8b-0dc8444b8eb9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
