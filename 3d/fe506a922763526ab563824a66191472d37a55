@@ -1,0 +1,19 @@
+packages/sdk/src/contract.gen.ts
+  s_f8e5e2d40578a8::t_796e17885682eb 81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3dfe506a922763526ab563824a66191472d37a55",
+  "prompts": {},
+  "sessions": {
+    "s_f8e5e2d40578a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0529064-af65-458a-be8b-0dc8444b8eb9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

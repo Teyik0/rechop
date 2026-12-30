@@ -1,0 +1,131 @@
+apps/server/src/modules/mcp/screens.ts
+  s_f8e5e2d40578a8::t_a0373534b50d70 50-51
+apps/server/tests/connected-sites.test.ts
+  s_f8e5e2d40578a8::t_f6ae1ef961a6bf 1-40,43-214,230-238,241-293,295-296,298-355,357-478,486-504,512-561,566-587,590-594,600-601,624-625
+  s_f8e5e2d40578a8::t_522cc0e22fe47a 356,562-565
+  s_f8e5e2d40578a8::t_f3c85ed482a777 294,297
+  s_f8e5e2d40578a8::t_3839bd95f6796a 602-623
+  s_f8e5e2d40578a8::t_0b23705361f68c 41-42,215-229,239-240,479-485,505-511
+  s_f8e5e2d40578a8::t_f0c6d9de8e117f 595-599
+  s_f8e5e2d40578a8::t_1e012e2501eae6 588-589
+apps/server/src/plugins/auth.plugin.tsx
+  s_f8e5e2d40578a8::t_3a584339323b88 150,655
+  s_f8e5e2d40578a8::t_208d1be0fb96a4 1067
+  s_f8e5e2d40578a8::t_f39ab3b05a6cd4 795-796
+  s_f8e5e2d40578a8::t_3753b614452661 308-323,326-336,401
+  s_f8e5e2d40578a8::t_5336bbebec2ce7 960
+  s_f8e5e2d40578a8::t_e916eb95b8eaac 32-37,39-43,52-56,69-76,78,84-87,89-90,125-126,149,153-161,646-653,910,945-946,948-952,955-959,961-966,968-1000,1002-1016,1048-1052,1055,1066,1139,1143,1183-1187,1190-1193
+  s_f8e5e2d40578a8::t_2d15716761af58 947,953-954
+  s_f8e5e2d40578a8::t_f0c6d9de8e117f 1140-1142
+  s_f8e5e2d40578a8::t_db414b99050d87 77,151,324-325,967,1001
+apps/dashboard/messages/en/auth.json
+  s_f8e5e2d40578a8::t_da3a677ba94245 111
+  s_f8e5e2d40578a8::t_bb648e5c409fe8 154-156
+  s_f8e5e2d40578a8::t_f39ab3b05a6cd4 157
+apps/server/src/modules/organizations/errors.ts
+  s_f8e5e2d40578a8::t_b24259b8de27fa 47-54,59-72
+  s_f8e5e2d40578a8::t_f3c85ed482a777 55-58
+apps/server/src/modules/organizations/helpers/connected-sites.ts
+  s_f8e5e2d40578a8::t_d38b48fd21bfdb 1,4-20,22-25,28-79,81-123
+  s_f8e5e2d40578a8::t_3d9a65f356d819 2-3,21,27,80
+  s_f8e5e2d40578a8::t_c3e8cbad962522 26
+apps/server/src/lib/scopes.ts
+  s_f8e5e2d40578a8::t_0542e3e655512c 3-7
+apps/server/src/modules/products/index.ts
+  s_f8e5e2d40578a8::t_95aeeb0be89392 31,48,61,75,90,118,146,163,177,192,228
+apps/server/src/modules/stores/index.ts
+  s_f8e5e2d40578a8::t_95aeeb0be89392 46,91,121
+apps/dashboard/src/app/[org]/settings/team/components/connected-sites-card.tsx
+  s_f8e5e2d40578a8::t_3604709b8cd23e 99,250
+  s_f8e5e2d40578a8::t_093f77485cd2c4 1-56,62-82,94-98,104-249,251-380,384-409,411-422,426-451
+  s_f8e5e2d40578a8::t_da3a677ba94245 100-103
+  s_f8e5e2d40578a8::t_53bfd346f2d102 83-93,381-383,423-425
+  s_f8e5e2d40578a8::t_d9772bf44b45f3 410
+  s_f8e5e2d40578a8::t_d65f81a6f515f2 57-61
+apps/server/src/plugins/site-scopes.ts
+  s_f8e5e2d40578a8::t_5c8416b35c8370 1-13,15-44
+  s_f8e5e2d40578a8::t_40d12ecc8a8263 14
+apps/server/src/modules/collections/index.ts
+  s_f8e5e2d40578a8::t_95aeeb0be89392 24,53
+apps/dashboard/messages/fr/team.json
+  s_f8e5e2d40578a8::t_f37f65b191b87c 135-136
+  s_f8e5e2d40578a8::t_d9772bf44b45f3 158-159
+  s_f8e5e2d40578a8::t_0aa94a0f455163 128-129,152-156
+  s_f8e5e2d40578a8::t_bb648e5c409fe8 118-127,130-132,143-151
+  s_f8e5e2d40578a8::t_53bfd346f2d102 157
+  s_f8e5e2d40578a8::t_25956ae66f0325 133-134,137-142
+apps/server/drizzle/20261230103936_connected_sites/migration.sql
+  s_f8e5e2d40578a8::t_46042bc24e95ae 1-18
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_f8e5e2d40578a8::t_f39ab3b05a6cd4 27,268
+apps/server/src/modules/organizations/index.ts
+  s_f8e5e2d40578a8::t_9351e79598c21d 120-170
+apps/dashboard/src/app/[org]/account/components/apps-card.tsx
+  s_f8e5e2d40578a8::t_f39ab3b05a6cd4 26-27,29
+apps/dashboard/messages/en/refusal.json
+  s_f8e5e2d40578a8::t_0aa94a0f455163 209-211
+  s_f8e5e2d40578a8::t_b5e47a47d660ee 212-213
+apps/dashboard/messages/fr/account.json
+  s_f8e5e2d40578a8::t_bb648e5c409fe8 159-162
+apps/server/src/modules/mcp/instructions.ts
+  s_f8e5e2d40578a8::t_a0373534b50d70 10-11
+apps/server/src/modules/organizations/constants.ts
+  s_f8e5e2d40578a8::t_b24259b8de27fa 28-33
+apps/dashboard/messages/en/team.json
+  s_f8e5e2d40578a8::t_d9772bf44b45f3 158-159
+  s_f8e5e2d40578a8::t_0aa94a0f455163 128-129,152,154-156
+  s_f8e5e2d40578a8::t_bb648e5c409fe8 118,120-127,130-132,143-151
+  s_f8e5e2d40578a8::t_a0373534b50d70 119,153
+  s_f8e5e2d40578a8::t_f37f65b191b87c 135-136
+  s_f8e5e2d40578a8::t_53bfd346f2d102 157
+  s_f8e5e2d40578a8::t_25956ae66f0325 133-134,137-142
+apps/server/src/modules/organizations/model.ts
+  s_f8e5e2d40578a8::t_b24259b8de27fa 8,48-96,125
+apps/server/src/modules/categories/index.ts
+  s_f8e5e2d40578a8::t_95aeeb0be89392 27,64,74
+apps/dashboard/messages/en/account.json
+  s_f8e5e2d40578a8::t_bb648e5c409fe8 159-162
+apps/dashboard/src/lib/refusals.ts
+  s_f8e5e2d40578a8::t_b5e47a47d660ee 76
+  s_f8e5e2d40578a8::t_0aa94a0f455163 183-184,206
+apps/server/src/modules/locales/index.ts
+  s_f8e5e2d40578a8::t_95aeeb0be89392 24
+apps/dashboard/src/app/(login)/consent/constants.ts
+  s_f8e5e2d40578a8::t_f39ab3b05a6cd4 4-5,7,14-19
+apps/dashboard/messages/fr/refusal.json
+  s_f8e5e2d40578a8::t_0aa94a0f455163 209-211
+  s_f8e5e2d40578a8::t_b5e47a47d660ee 212-213
+apps/dashboard/src/app/[org]/settings/team/page.tsx
+  s_f8e5e2d40578a8::t_53bfd346f2d102 9,34,54-58
+  s_f8e5e2d40578a8::t_e487d121170b54 59
+apps/server/src/modules/organizations/service.ts
+  s_f8e5e2d40578a8::t_9351e79598c21d 13,21,30-32,36-42,153,157,170,280-291,293-294,296-308,311-326,329,331-348,350,354-368,370
+  s_f8e5e2d40578a8::t_2b3c27b1766774 292,295,309-310,327-328,330
+  s_f8e5e2d40578a8::t_f3c85ed482a777 351-353,369
+  s_f8e5e2d40578a8::t_bc843900c5c02f 26
+  s_f8e5e2d40578a8::t_aa938d735d73a5 349
+apps/dashboard/messages/fr/auth.json
+  s_f8e5e2d40578a8::t_f39ab3b05a6cd4 157
+  s_f8e5e2d40578a8::t_da3a677ba94245 111
+  s_f8e5e2d40578a8::t_bb648e5c409fe8 154-156
+apps/server/drizzle/20261230103936_connected_sites/snapshot.json
+  s_f8e5e2d40578a8::t_8435841086d421 1-11
+AGENTS.md
+  s_f8e5e2d40578a8::t_a821b9370564eb 131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bdd298c01e9355af8fc7bc5f6a5a8e308ad6c822",
+  "prompts": {},
+  "sessions": {
+    "s_f8e5e2d40578a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0529064-af65-458a-be8b-0dc8444b8eb9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
