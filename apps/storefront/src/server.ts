@@ -1,16 +1,16 @@
 import { furin, notFound } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import type { EveryLocale } from "./lib/locales";
 import { shopLocales } from "./lib/locales";
 import { pageError } from "./lib/page-error";
 import { env, rechop } from "./lib/rechop";
-import { locales } from "./paraglide/runtime";
 
 const app = new Elysia().use(
   await furin({
     style: "nextjs",
     i18n: {
-      locales,
+      locales: ["fr", "en"] satisfies EveryLocale,
       resolve: async () => {
         const { data, error } = await rechop.store();
         if (error) {
@@ -21,7 +21,7 @@ const app = new Elysia().use(
         }
         return shopLocales(data.locales);
       },
-      ...(env.SITE_URL && { origin: env.SITE_URL }),
+      origin: env.SITE_URL,
       tags: ["locales"],
     },
   }),

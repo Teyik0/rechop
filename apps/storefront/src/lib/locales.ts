@@ -1,6 +1,15 @@
 import { notFound } from "@teyik0/furin";
 
+import type { Locale } from "../paraglide/runtime";
 import { baseLocale, isLocale } from "../paraglide/runtime";
+
+type Ordered<Left, All = Left> = [Left] extends [never]
+  ? []
+  : Left extends Left
+    ? [Left, ...Ordered<Exclude<All, Left>>]
+    : never;
+
+export type EveryLocale = Ordered<Locale>;
 
 export const shopLocales = (
   languages: { code: string; isDefault: boolean }[],
