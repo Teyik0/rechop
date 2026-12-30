@@ -314,7 +314,6 @@ export async function priceItems(
   };
   return {
     lines: shown.map((line) => ({
-      id: null,
       variantId: line.variantId,
       giftOf: giftOf(line.key),
       selections: choicesView(plans.get(line.key)),
@@ -332,7 +331,6 @@ export async function priceItems(
       perishable: line.perishable ?? false,
       issue: issueOf(issues.get(line.key)),
       available: availableOf(line.key),
-      addedBy: null,
     })),
     discount: applied.code ? { code: applied.code, problem, missing } : null,
     promotions: totals.promotions,

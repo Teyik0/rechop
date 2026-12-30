@@ -98,10 +98,6 @@ const pickupLocation = t.ObjectClosed({
 export const cart = t.ObjectClosed({
   lines: t.ArrayUnbounded(
     t.ObjectClosed({
-      id: t.Null({
-        description:
-          "Always null: the server keeps no cart, so a line has no id. Find a line by variantId and selections.",
-      }),
       variantId: uuid,
       giftOf: t.Nullable(
         t.String({
@@ -148,11 +144,11 @@ export const cart = t.ObjectClosed({
         description:
           "true for what spoils quickly, such as a cooked dish: tell the customer before they pay that the law gives them no right to withdraw from it.",
       }),
-      addedBy: t.Null({
-        description:
-          "Always null: the server keeps no cart to record who added a line.",
-      }),
     }),
+    {
+      description:
+        "A line has no id: match it by variantId, selections and giftOf. selections leaves out a choice the pack no longer offers, so a line with an issue may differ from the item sent, or look like another line.",
+    },
   ),
   discount: t.Nullable(
     t.ObjectClosed({
