@@ -291,7 +291,7 @@ La boutique fonctionne avec le logiciel Rechop, qui traite ces données pour le 
 
 ## 2. Quelles données, et pourquoi
 
-Votre compte (nom, email, moyens de connexion), pour vous reconnaître. Votre panier reste dans votre navigateur : la boutique le reçoit pour en calculer le prix, sans le garder.
+Votre compte (nom, email, moyens de connexion), pour vous reconnaître. Votre panier reste dans votre navigateur : la boutique le reçoit pour en calculer le prix.
 
 Votre compte ne vaut que chez ce vendeur, dans toutes ses boutiques. Il garde la date où vous avez prouvé votre adresse email avec un code, votre mot de passe sous une forme qui ne permet pas de le retrouver si vous en choisissez un, et l’identifiant de votre compte Google si vous vous connectez avec Google, qui nous donne alors votre nom et votre email. Chaque appareil connecté garde un jeton de session, et le vendeur voit seulement que vous avez un compte, depuis quand et par quels moyens vous vous connectez.
 
@@ -349,7 +349,7 @@ The shop runs on the Rechop software, which processes these data on behalf of th
 
 ## 2. Which data, and why
 
-Your account (name, email, means of signing in), to recognise you. Your cart stays in your browser: the shop receives it to price it, and keeps nothing of it.
+Your account (name, email, means of signing in), to recognise you. Your cart stays in your browser: the shop receives it to price it.
 
 Your account is valid at this seller only, in all of its shops. It keeps the date you proved your email address with a code, your password in a form that cannot be turned back into it if you choose one, and the identifier of your Google account if you sign in with Google, which then gives us your name and email. Each device signed in keeps a session token, and the seller only sees that you have an account, since when and how you sign in.
 
