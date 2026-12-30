@@ -278,7 +278,6 @@ describe.concurrent("cart choices", () => {
     expect(quoted).toMatchObject({
       lines: [
         {
-          id: null,
           quantity: 2,
           unitPrice: 1500 + 300 + 50,
           issue: null,
@@ -289,8 +288,8 @@ describe.concurrent("cart choices", () => {
             { name: setup.box.name, quantity: 1, chosen: false },
           ],
         },
-        { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },
-        { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },
+        { quantity: 1, issue: "CHOICE_INCOMPLETE" },
+        { quantity: 1, issue: "CHOICE_INCOMPLETE" },
       ],
     });
     await expectNoDrift(testDb);

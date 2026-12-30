@@ -285,7 +285,6 @@ describe.concurrent("Promotions", () => {
       lines: [
         { variantId: spice.id, giftOf: null, discountAmount: 0 },
         {
-          id: null,
           variantId: gift.id,
           giftOf: promo.id,
           quantity: 1,

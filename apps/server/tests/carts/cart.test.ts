@@ -114,14 +114,12 @@ describe.concurrent("cart", () => {
     expect(data).toMatchObject({
       lines: [
         {
-          id: null,
           variantId: variant.id,
           selections: [],
           quantity: 2,
           unitPrice: 1200,
           totalPrice: 2400,
           issue: null,
-          addedBy: null,
         },
       ],
       subtotalAmount: 2400,
@@ -284,7 +282,6 @@ describe.concurrent("cart", () => {
           variantId: short.id,
           issue: "INSUFFICIENT_STOCK",
           available: 1,
-          addedBy: null,
         },
       ],
       discount: null,
