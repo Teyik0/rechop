@@ -1,0 +1,58 @@
+infra/shop-mcp.ts
+  s_953d2ffd25bac1::t_042ee118002142 1-12,14,16,18-32
+  s_953d2ffd25bac1::t_cc77c500e719bd 13,15,17
+infra/server.test.ts
+  s_953d2ffd25bac1::t_29926ef1531506 69-91,144,147,151,160-162,199-209,226-245,342,353-358,431,509-510,512-514,516,518,520-521
+  s_953d2ffd25bac1::t_275ff09cf41919 163-165
+  s_953d2ffd25bac1::t_cc77c500e719bd 511,515,517,519
+sst.config.ts
+  s_953d2ffd25bac1::t_fe787cbbc20e59 197-199,240
+  s_953d2ffd25bac1::t_1293dab7137637 195-196
+infra/pack.sh
+  s_953d2ffd25bac1::t_fe787cbbc20e59 20-21
+infra/gateway.ts
+  s_953d2ffd25bac1::t_042ee118002142 1-2,4-6,43-48,71,98-104,109-111
+AGENTS.md
+  s_953d2ffd25bac1::t_210f5c96a2c7d5 130-131
+infra/previews.ts
+  s_953d2ffd25bac1::t_275ff09cf41919 43-46
+  s_953d2ffd25bac1::t_042ee118002142 1-2,4,17-34,38-39,47-50
+.github/workflows/production.yaml
+  s_953d2ffd25bac1::t_4909702bd76153 86-88,92
+  s_953d2ffd25bac1::t_660760e3fafb14 154-163
+infra/setup.sh
+  s_953d2ffd25bac1::t_04ad5bebaaa3c5 59-70,147
+infra/README.md
+  s_953d2ffd25bac1::t_54a8d53cb94eaf 6-7,10,19,87,156-158,175
+  s_953d2ffd25bac1::t_275ff09cf41919 15-18,20-26
+infra/gateway.test.ts
+  s_953d2ffd25bac1::t_275ff09cf41919 298-300
+  s_953d2ffd25bac1::t_bcb8b861939587 9-10,12-19,52-53,145,275-277,280-297,301-337
+  s_953d2ffd25bac1::t_755987f19880ab 278-279
+  s_953d2ffd25bac1::t_2fef0183cb6fb6 338
+infra/deploy.ts
+  s_953d2ffd25bac1::t_755987f19880ab 124-126
+  s_953d2ffd25bac1::t_92968b7dd8a034 34-45,54-56,65,109-112,116,118-119,127,129,184-189,201-202,209,211-220,440
+  s_953d2ffd25bac1::t_07231a22abacd3 107-108,113-114,117
+  s_953d2ffd25bac1::t_53f0770acc2c30 115,120
+.github/workflows/preview.yaml
+  s_953d2ffd25bac1::t_4909702bd76153 167-171,212
+.github/workflows/ci.yaml
+  s_953d2ffd25bac1::t_4909702bd76153 309-310,331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "54d8c70ceea1fa3aa8ba95f981d37bc79a46b9c3",
+  "prompts": {},
+  "sessions": {
+    "s_953d2ffd25bac1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95a98042-fa10-403e-aef1-ad38be15c56a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
