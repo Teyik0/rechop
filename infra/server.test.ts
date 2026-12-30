@@ -66,6 +66,29 @@ const get = (unix: string, url: string, init: RequestInit = {}) =>
 const preview = (host: string, path = "/", init?: RequestInit) =>
   get(GATEWAY, `http://${host}.rechop.test${path}`, init);
 
+const shopMcp = async (host: string) => {
+  const response = await preview(host, "/shop/mcp", {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/event-stream",
+      "cf-connecting-ip": "203.0.113.9",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2025-06-18",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "server-test", version: "1.0.0" },
+      },
+    }),
+  });
+  return { status: response.status, text: await response.text() };
+};
+
 const active = async (prefix: string) =>
   (
     await $`systemctl list-units --state=active --no-legend --plain ${`${prefix}*`}`.text()
@@ -118,13 +141,14 @@ describe("preview", () => {
       );
       expect(output).toContain("✓ pr-1 runs");
       expect(code).toBe(0);
-      const [app, api, shop, site, missing, unknown] = await Promise.all([
+      const [app, api, shop, site, missing, unknown, mcp] = await Promise.all([
         preview("dashboard-pr-1", "/en/signin"),
         preview("api-pr-1", "/health"),
-        preview("spice-world-pr-1", "/fr/collection"),
+        preview("spice-world-pr-1", "/_furin/health/ready"),
         preview("landing-pr-1", "/fr"),
         preview("dashboard-pr-2"),
         preview("www"),
+        shopMcp("spice-world-pr-1"),
       ]);
       expect([
         app.status,
@@ -133,7 +157,12 @@ describe("preview", () => {
         site.status,
         missing.status,
         unknown.status,
-      ]).toEqual([200, 200, 200, 200, 502, 404]);
+        mcp.status,
+      ]).toEqual([200, 200, 200, 200, 502, 404, 200]);
+      expect(mcp.text).toContain('"protocolVersion":"2025-06-18"');
+      expect(await Bun.file("/etc/rechop-previews/pr-1.secret").text()).toBe(
+        await Bun.file("/etc/rechop/pr-1.secret").text(),
+      );
     },
     SLOW,
   );
@@ -167,7 +196,17 @@ describe("preview", () => {
     async () => {
       const before = await release("pr-1");
       const broken = await changed((folder) =>
-        Bun.write(`${folder}/env.json`, '{"api":{},"front":{}}'),
+        Bun.write(
+          `${folder}/env.json`,
+          JSON.stringify({
+            api: {},
+            front: {},
+            shop: {
+              RECHOP_API_URL: "https://api-pr-1.rechop.test",
+              RECHOP_STORE_ID: crypto.randomUUID(),
+            },
+          }),
+        ),
       );
       const { code, output } = await deploy(
         "preview",
@@ -180,6 +219,26 @@ describe("preview", () => {
       expect(await release("pr-1")).toBe(before);
       expect(await active("rechop-preview@pr-1-")).toHaveLength(4);
       expect((await preview("api-pr-1", "/health")).status).toBe(200);
+    },
+    SLOW,
+  );
+
+  test(
+    "refuses an archive that names no store for the storefront",
+    async () => {
+      const before = await release("pr-1");
+      const unnamed = await changed((folder) =>
+        Bun.write(`${folder}/env.json`, '{"api":{},"front":{}}'),
+      );
+      const { code, output } = await deploy(
+        "preview",
+        ["up", "pr-1", COMMIT],
+        unnamed,
+      );
+      await unnamed.delete();
+      expect(output).toContain("names no store for the storefront");
+      expect(code).toBe(1);
+      expect(await release("pr-1")).toBe(before);
     },
     SLOW,
   );
@@ -280,7 +339,7 @@ describe("production", () => {
   }, SLOW);
 
   const shop = () =>
-    get(`${LINKS}/production/shop.sock`, `http://${SHOP}/fr/collection`);
+    get(`${LINKS}/production/shop.sock`, `http://${SHOP}/_furin/health/ready`);
   const health = (name: string) =>
     get(`${LINKS}/production/${name}.sock`, "http://api.internal/health");
 
@@ -289,6 +348,12 @@ describe("production", () => {
     expect((await shop()).status).toBe(200);
     expect((await health("api-1")).status).toBe(200);
     expect((await health("api-2")).status).toBe(200);
+  });
+
+  test("answers the shop MCP through the gateway, on the shop's own address", async () => {
+    const mcp = await shopMcp(SHOP.replace(".rechop.test", ""));
+    expect(mcp.status).toBe(200);
+    expect(mcp.text).toContain('"protocolVersion":"2025-06-18"');
   });
 
   const answersAgain = async (name: string): Promise<void> => {
@@ -363,11 +428,7 @@ describe("production", () => {
           await $`systemctl kill --signal=KILL ${unit}`;
           await Bun.sleep(8000);
         })(),
-        () =>
-          get(
-            `${LINKS}/production/shop.sock`,
-            `http://${SHOP}/api/stores/host/${SHOP}?x=${crypto.randomUUID()}`,
-          ),
+        () => preview("api", `/stores/host/${SHOP}?x=${crypto.randomUUID()}`),
       );
       const { 200: served = 0, ...failed } = statuses;
       const lost = Object.values(failed).reduce((sum, count) => sum + count, 0);
@@ -445,6 +506,19 @@ describe("server", () => {
       .quiet()
       .nothrow();
     expect(secrets.exitCode).not.toBe(0);
+    const reads = async (user: string, path: string) =>
+      (await $`sudo -u ${user} cat ${path}`.quiet().nothrow()).exitCode === 0;
+    const shared = "/etc/rechop-gateway/production.secret";
+    const own = "/etc/rechop-previews/pr-1.secret";
+    expect(
+      await Promise.all([
+        reads("rechop-gateway", shared),
+        reads("rechop-previews", own),
+        reads("rechop-preview", shared),
+        reads("rechop-preview", own),
+        reads("rechop-previews", shared),
+      ]),
+    ).toEqual([true, true, false, false, false]);
   });
 
   test("leads nowhere when a preview links its socket to production", async () => {

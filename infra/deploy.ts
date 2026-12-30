@@ -31,8 +31,18 @@ const FOLDERS = {
 } as const;
 const FRONTS = ["shop", "app", "site"] as const;
 const SCOPES = {
-  production: { stage: /^production$/u, apis: ["api-1", "api-2"], kept: 3 },
-  preview: { stage: /^pr-\d{1,6}$/u, apis: ["api-1"], kept: 1 },
+  production: {
+    stage: /^production$/u,
+    apis: ["api-1", "api-2"],
+    kept: 3,
+    gateway: "rechop-gateway",
+  },
+  preview: {
+    stage: /^pr-\d{1,6}$/u,
+    apis: ["api-1"],
+    kept: 1,
+    gateway: "rechop-previews",
+  },
 };
 const USAGE = `rechop-deploy <production|preview> <command>
   status                    what runs, per stage
@@ -41,7 +51,9 @@ const USAGE = `rechop-deploy <production|preview> <command>
   rollback <stage>          goes back to the release before the current one, and removes that one
   down <stage>              removes the stage`;
 
-type Settings = Record<"api" | "front", Record<string, string>>;
+type Settings = Record<"api" | "front", Record<string, string>> & {
+  shop?: Record<string, string>;
+};
 
 class Refused extends Error {}
 
@@ -50,7 +62,7 @@ if (!(scope === "production" || scope === "preview")) {
   console.error(USAGE);
   process.exit(2);
 }
-const { apis, kept, stage: allowed } = SCOPES[scope];
+const { apis, gateway, kept, stage: allowed } = SCOPES[scope];
 const [command, stage = "", commit = ""] =
   typed.length > 0 ? typed : (Bun.env.SSH_ORIGINAL_COMMAND ?? "").split(" ");
 
@@ -92,14 +104,29 @@ const quoted = ([name, value]: [string, string]) =>
 const writeSecret = (path: string, content: string) =>
   writeFile(path, content, { mode: 0o600 });
 
+const sharedSecrets = `/etc/${gateway}`;
+const gatewaySecret = () => `${sharedSecrets}/${stage}.secret`;
+
+const shareSecret = async (secret: string) => {
+  const path = gatewaySecret();
+  const next = `${path}.next`;
+  await mkdir(sharedSecrets, { recursive: true });
+  await chmod(sharedSecrets, 0o750);
+  await rm(next, { force: true });
+  await writeFile(next, secret, { mode: 0o640 });
+  await $`chown root:${gateway} ${sharedSecrets} ${next}`;
+  await rename(next, path);
+};
+
 const proxySecret = async () => {
   const path = `${ENVS}/${stage}.secret`;
   const file = Bun.file(path);
-  if (await file.exists()) {
-    return await file.text();
+  const previous = (await file.exists()) && (await file.text());
+  const secret = previous || crypto.randomUUID().repeat(2);
+  if (!previous) {
+    await writeSecret(path, secret);
   }
-  const secret = crypto.randomUUID().repeat(2);
-  await writeSecret(path, secret);
+  await shareSecret(secret);
   return secret;
 };
 
@@ -154,6 +181,12 @@ const unpack = async (release: string) => {
 };
 
 const configure = async (release: string, given: Settings) => {
+  const { RECHOP_API_URL, RECHOP_STORE_ID } = given.shop ?? {};
+  if (!(RECHOP_API_URL && RECHOP_STORE_ID)) {
+    throw new Refused(
+      "env.json names no store for the storefront: shop needs RECHOP_STORE_ID and RECHOP_API_URL",
+    );
+  }
   const shared = { PROXY_SECRET: await proxySecret(), BEHIND_EDGE: "1" };
   const files: { env: Record<string, string>; name: string }[] = [
     ...apis.map((name) => ({
@@ -162,21 +195,29 @@ const configure = async (release: string, given: Settings) => {
         ...given.api,
         ...shared,
         NODE_ENV: scope,
-        STOREFRONT_SOCKET: link("shop"),
         COMMAND: `${home(release)}/server`,
       },
     })),
-    ...(["shop", "app"] as const).map((name) => ({
-      name,
+    {
+      name: "app",
       env: {
         ...given.front,
         ...shared,
         NODE_ENV: "production",
         API_URL: "http://api.internal",
         API_SOCKETS: apis.map(link).join(","),
-        COMMAND: `${home(release)}/${FOLDERS[name]}/server`,
+        COMMAND: `${home(release)}/${FOLDERS.app}/server`,
       },
-    })),
+    },
+    {
+      name: "shop",
+      env: {
+        RECHOP_API_URL,
+        RECHOP_STORE_ID,
+        NODE_ENV: "production",
+        COMMAND: `${home(release)}/${FOLDERS.shop}/server`,
+      },
+    },
   ];
   if (await hasSite(release)) {
     files.push({
@@ -396,6 +437,7 @@ const down = async () => {
       `${RELEASES}/${stage}`,
       `${LINKS}/${stage}`,
       `${ENVS}/${stage}.secret`,
+      gatewaySecret(),
     ].map((path) => rm(path, { force: true, recursive: true })),
   );
   console.log(`✓ ${stage} is gone`);
