@@ -1,6 +1,7 @@
 import { expect } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { api } from "@rechop/server/api";
 import { apiUrl, authIssuer } from "@rechop/server/lib/env";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { auth } from "@rechop/server/plugins/auth.plugin";
@@ -76,3 +77,30 @@ export const consent = (cookie: string, oauthQuery: string, accept = true) =>
       body: JSON.stringify({ accept, oauth_query: oauthQuery }),
     }),
   );
+
+export const PREFIX = new URL(apiUrl).pathname;
+
+export const served = Object.assign(
+  async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const request = new Request(String(input), init);
+    if (request.url.startsWith(issuer)) {
+      request.headers.set("cf-connecting-ip", newCallerAddress());
+      return await auth.handler(request);
+    }
+    const url = new URL(request.url);
+    url.pathname = url.pathname.slice(PREFIX.length);
+    return await api.handle(new Request(url.href, request));
+  },
+  { preconnect: fetch.preconnect },
+);
+
+export const comeBack = async (cookie: string, url: string, accept = true) => {
+  const asked = await served(url, { headers: { cookie } });
+  const page = new URL(String(asked.headers.get("location")), issuer);
+  if (page.searchParams.has("code")) {
+    return page.href;
+  }
+  const answered = await consent(cookie, page.search.slice(1), accept);
+  expect(answered.status).toBe(200);
+  return ((await answered.json()) as { url: string }).url;
+};

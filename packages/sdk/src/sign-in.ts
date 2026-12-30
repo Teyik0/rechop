@@ -8,7 +8,8 @@ export type SignInCode =
   | "SIGN_IN_CANCELLED"
   | "SIGN_IN_ENDED"
   | "SIGN_IN_EXPIRED"
-  | "SITE_NOT_ACCEPTED";
+  | "SITE_NOT_ACCEPTED"
+  | "TWO_FACTOR_SETUP_REQUIRED";
 
 export interface SignInRefusal {
   code: SignInCode;
@@ -93,6 +94,12 @@ const REFUSALS: Record<SignInCode, Omit<SignInRefusal, "code">> = {
     detail:
       "Rechop refused this site itself, not the member: check its client id, secret, return address and scopes.",
   },
+  TWO_FACTOR_SETUP_REQUIRED: {
+    status: 403,
+    title: "Two-factor required",
+    detail:
+      "The member turned two-factor off in their Rechop account: signing in again changes nothing until it is on.",
+  },
 };
 
 const refused = (code: SignInCode, reason = "") => ({
@@ -127,6 +134,7 @@ const pause = (ms: number) =>
 
 interface TokenAnswer {
   access_token?: unknown;
+  code?: unknown;
   error?: unknown;
   expires_in?: unknown;
   refresh_token?: unknown;
@@ -209,9 +217,32 @@ export const rechopSignIn = ({
     if (status >= SERVER_ERROR || status === RATE_LIMITED || !reason) {
       return { data: null, error: unexpected(status) };
     }
+    if (answer.code === "TWO_FACTOR_SETUP_REQUIRED") {
+      return refused("TWO_FACTOR_SETUP_REQUIRED");
+    }
     return reason === "invalid_grant"
       ? refused(ended)
       : refused("SITE_NOT_ACCEPTED", reason);
+  };
+
+  const refreshing = new Map<string, Promise<SignInAnswer<Tokens>>>();
+
+  const refreshOnce = async (refreshToken: string) => {
+    const attempt = () =>
+      requestTokens(
+        { grant_type: "refresh_token", refresh_token: refreshToken },
+        "SIGN_IN_ENDED",
+      );
+    let answer = await attempt();
+    for (const delay of TWIN_REFRESH_DELAYS) {
+      if (answer.error?.code !== "SIGN_IN_ENDED") {
+        break;
+      }
+      // biome-ignore lint/performance/noAwaitInLoops: each try waits for the answer of the one before
+      await pause(delay);
+      answer = await attempt();
+    }
+    return answer;
   };
 
   return {
@@ -255,21 +286,17 @@ export const rechopSignIn = ({
         : refused("SIGN_IN_EXPIRED");
     },
     refresh: async (refreshToken) => {
-      const attempt = () =>
-        requestTokens(
-          { grant_type: "refresh_token", refresh_token: refreshToken },
-          "SIGN_IN_ENDED",
-        );
-      let answer = await attempt();
-      for (const delay of TWIN_REFRESH_DELAYS) {
-        if (answer.error?.code !== "SIGN_IN_ENDED") {
-          break;
-        }
-        // biome-ignore lint/performance/noAwaitInLoops: each try waits for the answer of the one before
-        await pause(delay);
-        answer = await attempt();
+      const running = refreshing.get(refreshToken);
+      if (running) {
+        return await running;
       }
-      return answer;
+      const refresh = refreshOnce(refreshToken);
+      refreshing.set(refreshToken, refresh);
+      try {
+        return await refresh;
+      } finally {
+        refreshing.delete(refreshToken);
+      }
     },
   };
 };

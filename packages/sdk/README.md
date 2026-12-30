@@ -223,20 +223,24 @@ const { data: next, error: ended } = await signIn.refresh(tokens.refreshToken);
 
 `finish` checks the `state` itself: a return this browser did not start is `SIGN_IN_EXPIRED`. The code uses PKCE, and the secret leaves your server for Rechop alone.
 
-Keep the tokens in **a sealed cookie**: encrypted by your server (AES-256-GCM), `HttpOnly`, `Secure`, `SameSite=Lax`, limited to the path of the back-office. Never in `localStorage`, in a page, in a URL or in a log. Check the `Origin` of every request that writes. [`back-office.ts`](https://github.com/Teyik0/rechop/blob/main/packages/sdk/consumer/back-office.ts) is a whole one to copy: the sign-in, the cookie, the refresh and the sign-out, about 200 lines with no dependency.
+Keep the tokens in **a sealed cookie**: encrypted by your server (AES-256-GCM), `HttpOnly`, `Secure`, `SameSite=Lax`, limited to the path of the back-office. Never in `localStorage`, in a page, in a URL or in a log. Send the new cookie whatever the page answers, even when it fails: the refresh token it replaces is dead. Check the `Origin` of every request that writes. [`back-office.ts`](https://github.com/Teyik0/rechop/blob/main/packages/sdk/consumer/back-office.ts) is a whole one to copy: the sign-in, the cookie, the refresh and the sign-out, in one file with no dependency.
 
 ### Which answer signs the member out
 
-| Answer                                                           | What it means                                                 | What to do                                             |
-| ---------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------ |
-| `401`, from any call                                             | the access was withdrawn, or the member left the team         | send them to `start()`                                 |
-| `SIGN_IN_ENDED`, from `refresh`                                  | the same, or 30 days without a visit                          | send them to `start()`                                 |
-| `403` `INSUFFICIENT_SCOPE`                                       | the site was not given this scope                             | say it: neither a refresh nor a new sign-in changes it |
-| `403` `TWO_FACTOR_SETUP_REQUIRED`                                | the member turned two-factor off                              | say it, without refreshing                             |
-| `503`, `NETWORK_ERROR`, `TOO_MANY_REQUESTS`, `UNEXPECTED_ANSWER` | Rechop could not answer (`SITE_SIGN_IN_UNAVAILABLE` included) | **keep the session**, try again later                  |
-| `SITE_NOT_ACCEPTED`                                              | the client id, secret, return address or scopes are wrong     | fix the site, not the member                           |
+| Answer                                                                  | What it means                                                                 | What to do                                                                                    |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `401`, from any call                                                    | the access was withdrawn, or the member left the team                         | send them to `start()`; an access token past its hour answers the same, so refresh it in time |
+| `SIGN_IN_ENDED`, from `refresh`                                         | the same, 30 days without a visit, or an old refresh token sent again (below) | send them to `start()`                                                                        |
+| `403` `INSUFFICIENT_SCOPE`                                              | the site was not given this scope                                             | say it: neither a refresh nor a new sign-in changes it                                        |
+| `TWO_FACTOR_SETUP_REQUIRED`, from a call (`403`), `refresh` or `finish` | the member turned two-factor off                                              | say it: a new sign-in is refused the same way until it is on                                  |
+| `503`, `NETWORK_ERROR`, `TOO_MANY_REQUESTS`, `UNEXPECTED_ANSWER`        | Rechop could not answer (`SITE_SIGN_IN_UNAVAILABLE` included)                 | **keep the session**, try again later                                                         |
+| `SITE_NOT_ACCEPTED`                                                     | the client id, secret, return address or scopes are wrong                     | fix the site, not the member                                                                  |
 
 An access token lasts an hour. A refresh token lasts 30 days and changes at each use: always store the new one. Two requests that refresh at the same time (two tabs, a page and its images) are expected: the same refresh token sent again within 30 seconds gives the same tokens, and when both arrive at the very same instant Rechop refuses one, which `refresh` sends again by itself for a second. So a member is signed out only on `SIGN_IN_ENDED`, and each answer may set its own cookie.
+
+A refresh token sent again after those 30 seconds looks stolen: Rechop then ends **every** session of this member on this site, their other devices included. It happens when an answer that carried the new cookie never reached the browser, so refresh only when the access token is about to end, never at each page.
+
+Signing out removes the cookie of this browser and nothing at Rechop: while the member stays signed in to Rechop there, the next `start()` signs them back in without asking. On a shared device, they sign out of Rechop too. To close an access at once, everywhere, the member removes the site on their Rechop account, or an owner disconnects it in Settings › Team.
 
 ### Change the catalog
 

@@ -129,6 +129,19 @@ describe("the sign-in", () => {
     expect(error?.detail).not.toContain("Call");
   });
 
+  test("two requests of one server that refresh together send one call", async () => {
+    const { send, sent } = answering(() => granted("one"));
+    const signIn = siteOn(send);
+    const [first, second] = await Promise.all([
+      signIn.refresh("old"),
+      signIn.refresh("old"),
+    ]);
+    expect(sent).toHaveLength(1);
+    expect(second).toEqual(first);
+    await signIn.refresh("old");
+    expect(sent).toHaveLength(2);
+  });
+
   test("the refresh that lost to its twin asks again and gets its answer", async () => {
     const { send, sent } = answering(
       () => oauthError("invalid_grant"),

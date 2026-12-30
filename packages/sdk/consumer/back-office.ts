@@ -106,6 +106,17 @@ const comeBack = async (request: Request) => {
 
 type Page = (admin: RechopAdmin, request: Request) => Promise<Response>;
 
+const isOurs = (request: Request) => request.headers.get("origin") === SITE_URL;
+
+const opened = async (page: Page, admin: RechopAdmin, request: Request) => {
+  try {
+    return await page(admin, request);
+  } catch (error) {
+    console.error(error);
+    return new Response(null, { status: 500 });
+  }
+};
+
 const asMember = async (request: Request, page: Page) => {
   const session = kept<Tokens>(request, SESSION);
   if (!session) {
@@ -117,21 +128,26 @@ const asMember = async (request: Request, page: Page) => {
     if (error) {
       return error.code === "SIGN_IN_ENDED"
         ? await goToSignIn()
-        : new Response(messageOf(error, "fr"), { status: 503 });
+        : new Response(messageOf(error, "fr"), {
+            status: error.status || 503,
+          });
     }
     tokens = data;
   }
-  const answer = await page(
+  const answer = await opened(
+    page,
     createRechopAdmin({ ...api, accessToken: tokens.accessToken }),
     request,
   );
   if (answer.status === 401) {
     return await goToSignIn();
   }
+  const headers = new Headers(answer.headers);
+  headers.set("cache-control", "private, no-store");
   if (tokens !== session) {
-    answer.headers.append("set-cookie", sessionCookie(tokens));
+    headers.append("set-cookie", sessionCookie(tokens));
   }
-  return answer;
+  return new Response(answer.body, { status: answer.status, headers });
 };
 
 const dishes: Page = async (admin) => {
@@ -142,9 +158,6 @@ const dishes: Page = async (admin) => {
 };
 
 const draft: Page = async (admin, request) => {
-  if (request.headers.get("origin") !== SITE_URL) {
-    return new Response(null, { status: 403 });
-  }
   const form = await request.formData();
   const { data, error } = await admin.products.update(
     String(form.get("id")),
@@ -157,6 +170,9 @@ const draft: Page = async (admin, request) => {
 };
 
 export const backOffice = async (request: Request): Promise<Response> => {
+  if (request.method !== "GET" && !isOurs(request)) {
+    return new Response(null, { status: 403 });
+  }
   switch (`${request.method} ${new URL(request.url).pathname}`) {
     case "GET /admin/callback":
       return await comeBack(request);

@@ -72,7 +72,8 @@ for await (const file of new Glob("**/*.{js,d.ts}").scan(DIST)) {
   }
 }
 
-const ADMIN_ONLY = /SITE_NOT_ACCEPTED|client_secret|auth\/oauth2/u;
+const ADMIN_ONLY =
+  /SITE_NOT_ACCEPTED|client_secret|auth\/oauth2|runs on your server only/u;
 const shop = await Promise.all(built.outputs.map((output) => output.text()));
 if (shop.some((text) => ADMIN_ONLY.test(text))) {
   problems.push("The admin entry leaked into a bundle a browser loads");

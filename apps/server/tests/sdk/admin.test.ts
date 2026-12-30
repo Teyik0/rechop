@@ -29,32 +29,17 @@ import {
   translated,
 } from "../utils/helper";
 import {
+  comeBack,
   connect,
-  consent,
   createOwner,
-  issuer,
   join,
-  newCallerAddress,
+  PREFIX,
   REDIRECT_URI,
+  served,
 } from "../utils/sites";
 
 const PHOTO = `${import.meta.dir}/../public/cumin.webp`;
 const TRAILING_SLASH = /\/$/u;
-const PREFIX = new URL(apiUrl).pathname;
-
-const served = Object.assign(
-  async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-    const request = new Request(String(input), init);
-    if (request.url.startsWith(issuer)) {
-      request.headers.set("cf-connecting-ip", newCallerAddress());
-      return await auth.handler(request);
-    }
-    const url = new URL(request.url);
-    url.pathname = url.pathname.slice(PREFIX.length);
-    return await api.handle(new Request(url.href, request));
-  },
-  { preconnect: fetch.preconnect },
-);
 
 beforeAll(async () => {
   await mockUtapi();
@@ -67,29 +52,22 @@ afterAll(async () => {
 
 const ALL: SiteScope[] = ["catalog:write", "gallery:write"];
 
+const siteOf = (
+  { clientId, clientSecret }: Awaited<ReturnType<typeof connect>>,
+  scopes: SiteScope[],
+) =>
+  rechopSignIn({
+    clientId,
+    clientSecret,
+    apiUrl,
+    fetch: served,
+    redirectUri: REDIRECT_URI,
+    scopes,
+  });
+
 const signInTo = async (cookie: string, scopes = ALL) => {
   const site = await connect(cookie, scopes);
-  return {
-    site,
-    signIn: rechopSignIn({
-      ...site,
-      apiUrl,
-      fetch: served,
-      redirectUri: REDIRECT_URI,
-      scopes,
-    }),
-  };
-};
-
-const comeBack = async (cookie: string, url: string, accept = true) => {
-  const asked = await served(url, { headers: { cookie } });
-  const page = new URL(String(asked.headers.get("location")), issuer);
-  if (page.searchParams.has("code")) {
-    return page.href;
-  }
-  const answered = await consent(cookie, page.search.slice(1), accept);
-  expect(answered.status).toBe(200);
-  return ((await answered.json()) as { url: string }).url;
+  return { site, signIn: siteOf(site, scopes) };
 };
 
 const enter = async (
@@ -204,10 +182,11 @@ describe.concurrent("the sign-in of a back-office", () => {
     expect((await signIn.refresh(tokens.refreshToken)).error).toBeNull();
   });
 
-  test("tabs that refresh at the same instant all stay signed in, on the same tokens", async () => {
-    const { signIn, tokens } = await openBackOffice();
+  test("tabs that refresh at the same instant, on any of the site's servers, all stay signed in on the same tokens", async () => {
+    const { signIn, site, tokens } = await openBackOffice();
+    const servers = Array.from({ length: 4 }, () => siteOf(site, ALL));
     const tabs = await Promise.all(
-      Array.from({ length: 4 }, () => signIn.refresh(tokens.refreshToken)),
+      servers.map((server) => server.refresh(tokens.refreshToken)),
     );
     expect(tabs.filter((tab) => tab.error)).toEqual([]);
     const [first] = tabs;
@@ -255,17 +234,44 @@ describe.concurrent("the sign-in of a back-office", () => {
     expect((await adminOf(back.accessToken).products.count()).error).toBeNull();
   });
 
-  test("a member without two-factor any more is refused with 403, not signed out", async () => {
-    const { admin, member } = await openBackOffice();
-    await testDb.db
-      .update(userTable)
-      .set({ twoFactorEnabled: false })
-      .where(eq(userTable.id, member.userId));
-    const { error } = await admin.products.count();
-    expect(error).toMatchObject({
-      status: 403,
-      code: "TWO_FACTOR_SETUP_REQUIRED",
-    });
+  test("a member without two-factor any more is told so by every step, and comes back once it is on", async () => {
+    const { admin, member, signIn, tokens } = await openBackOffice();
+    const setTwoFactor = (twoFactorEnabled: boolean) =>
+      testDb.db
+        .update(userTable)
+        .set({ twoFactorEnabled })
+        .where(eq(userTable.id, member.userId));
+    const twoFactor = { status: 403, code: "TWO_FACTOR_SETUP_REQUIRED" };
+
+    const started = await signIn.start();
+    const url = await comeBack(member.cookie, started.url);
+    await setTwoFactor(false);
+    expect((await admin.products.count()).error).toMatchObject(twoFactor);
+    const { error } = await signIn.refresh(tokens.refreshToken);
+    expect(error).toMatchObject(twoFactor);
+    expect(messageOf(error ?? undefined, "fr")).toBe(
+      "Activez la double authentification dans votre compte Rechop, puis revenez.",
+    );
+    expect((await signIn.finish({ ...started, url })).error).toMatchObject(
+      twoFactor,
+    );
+
+    await setTwoFactor(true);
+    expect((await signIn.refresh(tokens.refreshToken)).error).toBeNull();
+  });
+
+  test("a version that is no number is refused without repeating the member's token", async () => {
+    const { admin, tokens } = await openBackOffice();
+    const id = Bun.randomUUIDv7();
+    const refused = await Promise.all([
+      admin.products.update(id, Number.NaN, { status: "DRAFT" }),
+      admin.categories.update(id, Number.NaN, {}),
+      admin.stores.update(id, Number.NaN, { gallery: {} }),
+    ]);
+    for (const { error } of refused) {
+      expect(error).toMatchObject({ status: 422, code: "validation" });
+      expect(JSON.stringify(error)).not.toContain(tokens.accessToken);
+    }
   });
 });
 
