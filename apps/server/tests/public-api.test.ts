@@ -254,11 +254,11 @@ describe.concurrent("The public API of a store", () => {
   });
 
   test("allows no credential from another site, nor the routes of the team", async () => {
-    const [open, admin, team, cart, orders] = await Promise.all([
+    const [open, admin, team, shopper, orders] = await Promise.all([
       preflight(`${STORE}/cart/quote`, "POST"),
       preflight(STORE, "PATCH"),
       call(STORE),
-      call(`${STORE}/cart?locale=${LOCALE}`),
+      call(`${STORE}/orders`),
       call("/orders"),
     ]);
     expect(policy(open)).toMatchObject({
@@ -276,7 +276,7 @@ describe.concurrent("The public API of a store", () => {
     for (const closed of [team, orders]) {
       expect(policy(closed)).toMatchObject({ status: 401, origin: null });
     }
-    expect(policy(cart)).toMatchObject({
+    expect(policy(shopper)).toMatchObject({
       status: 401,
       origin: "*",
       credentials: null,
