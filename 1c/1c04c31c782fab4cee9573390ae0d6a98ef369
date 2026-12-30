@@ -1,0 +1,19 @@
+apps/server/tests/platform-user-actions.test.ts
+  s_73791c8ba16cd4::t_3e9e50961a643d 211,245,312,322
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c1c04c31c782fab4cee9573390ae0d6a98ef369",
+  "prompts": {},
+  "sessions": {
+    "s_73791c8ba16cd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc636217-029c-4336-97b0-82a8d8f39686",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
