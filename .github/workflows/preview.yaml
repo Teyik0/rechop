@@ -164,7 +164,11 @@ jobs:
 
       - name: Serve the PR storefront domain
         working-directory: apps/server
-        run: DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "spice-world-$STAGE.$DOMAIN"
+        run: |
+          DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "spice-world-$STAGE.$DOMAIN"
+          id=$(psql "$PR_DATABASE_URL" --set=ON_ERROR_STOP=1 -tAc "select id from \"Store\" where handle = 'spice-world'")
+          test -n "$id"
+          echo "RECHOP_STORE_ID=$id" >> "$GITHUB_ENV"
 
       # Production's accounts are not for the previews' test key: Spice World sells on a permanent test account, the others not at all.
       - name: Take test payments
@@ -205,6 +209,7 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_CONNECT_WEBHOOK_SECRET: ${{ env.PR_STRIPE_CONNECT_WEBHOOK_SECRET }}
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+          RECHOP_API_URL: https://api-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
 
       - uses: ./.github/actions/server
         env: *server

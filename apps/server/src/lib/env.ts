@@ -27,7 +27,6 @@ const settings = t.Refine(
     ),
     PORT: t.String({ default: "3001" }),
     SOCKET_PATH: t.Optional(t.String({ minLength: 1 })),
-    STOREFRONT_SOCKET: t.Optional(t.String({ minLength: 1 })),
     STRIPE_SECRET_KEY: t.String({ pattern: "^(sk|rk)_(test|live)_" }),
     STRIPE_CONNECT_WEBHOOK_SECRET: t.String({ minLength: 1 }),
     STRIPE_BILLING_WEBHOOK_SECRET: t.Optional(t.String({ minLength: 1 })),
@@ -89,7 +88,6 @@ function validateEnv(): EnvSchema {
     NODE_ENV: Bun.env.NODE_ENV,
     PORT: process.env.PORT,
     SOCKET_PATH: process.env.SOCKET_PATH,
-    STOREFRONT_SOCKET: process.env.STOREFRONT_SOCKET,
   });
   if (!Value.Check(envSchema, values)) {
     const problems = Value.Errors(envSchema, values).map(

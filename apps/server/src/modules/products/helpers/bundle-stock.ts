@@ -10,12 +10,9 @@ import {
 import { choiceVariants } from "./choice";
 import { refreshListing, refreshPerUnit } from "./listing";
 
-export async function refreshBundleStock(
-  tx: Tx,
-  bundleVariantIds: string[],
-): Promise<string[]> {
+export async function refreshBundleStock(tx: Tx, bundleVariantIds: string[]) {
   if (!bundleVariantIds.length) {
-    return [];
+    return;
   }
   const removed = await tx
     .delete(variantInventoryTable)
@@ -84,7 +81,7 @@ export async function refreshBundleStock(
     .selectDistinct({ productId: productVariantTable.productId })
     .from(productVariantTable)
     .where(inArray(productVariantTable.id, bundleVariantIds));
-  return await refreshListing(
+  await refreshListing(
     tx,
     owners.map((owner) => owner.productId),
   );

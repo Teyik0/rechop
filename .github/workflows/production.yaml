@@ -75,8 +75,6 @@ jobs:
           APP_DATABASE_PASSWORD: ${{ secrets.APP_DATABASE_PASSWORD }} # for the app role, not packed
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-          EDGE_PURGE_TOKEN: ${{ secrets.EDGE_PURGE_TOKEN }}
-          EDGE_ZONE_ID: ${{ vars.EDGE_ZONE_ID }}
           GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -85,10 +83,13 @@ jobs:
           STRIPE_BILLING_WEBHOOK_SECRET: ${{ secrets.STRIPE_BILLING_WEBHOOK_SECRET }}
           STRIPE_CONNECT_WEBHOOK_SECRET: ${{ secrets.STRIPE_CONNECT_WEBHOOK_SECRET }}
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+          # Spice World's storefront sells like any merchant's: the id of its store and the public API.
+          RECHOP_API_URL: https://api.${{ vars.DOMAIN }}
+          RECHOP_STORE_ID: 01a265b4-8b32-7d58-8af9-d177d867c192
         run: |
           missing=()
           for name in APP_DATABASE_PASSWORD AXIOM_TOKEN BETTER_AUTH_SECRET BETTER_AUTH_URL DASHBOARD_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
-            RESEND_API_KEY STRIPE_BILLING_WEBHOOK_SECRET STRIPE_CONNECT_WEBHOOK_SECRET STRIPE_SECRET_KEY UPLOADTHING_TOKEN; do
+            RECHOP_API_URL RECHOP_STORE_ID RESEND_API_KEY STRIPE_BILLING_WEBHOOK_SECRET STRIPE_CONNECT_WEBHOOK_SECRET STRIPE_SECRET_KEY UPLOADTHING_TOKEN; do
             test -n "${!name}" || missing+=("$name")
           done
           if test ${#missing[@]} -gt 0; then
@@ -118,6 +119,12 @@ jobs:
           test -n "$url" && test "$url" != null
           echo "::add-mask::$url"
           echo "OWNER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Check the store of the storefront
+        env: *settings
+        run: |
+          id=$(psql "$OWNER_DATABASE_URL" --set=ON_ERROR_STOP=1 -tAc "select id from \"Store\" where handle = 'spice-world'")
+          test "$id" = "$RECHOP_STORE_ID" || { echo "::error::RECHOP_STORE_ID is not the id of Spice World's store ($id)"; exit 1; }
 
       - name: Migrate
         working-directory: apps/server
@@ -149,6 +156,16 @@ jobs:
         run: |
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
             "https://dashboard.$DOMAIN/en/signin" "https://spice-world.$DOMAIN/fr" "https://$DOMAIN/fr"
+
+      # The tunnel sends it to the gateway (sst.config.ts), then to the API: the storefront no longer relays it.
+      - name: Check the shop MCP from the Internet
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 5 --retry-all-errors \
+            --header 'accept: application/json, text/event-stream' --header 'content-type: application/json' \
+            --header 'mcp-protocol-version: 2025-06-18' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-check","version":"1"}}}' \
+            "https://spice-world.$DOMAIN/shop/mcp")
+          test "$status" = 200 || { echo "::error::spice-world.$DOMAIN/shop/mcp answers $status: run infra/setup.sh, then sst deploy (infra/README.md)"; exit 1; }
 
       # Its gateway is installed by infra/setup.sh, not by a deploy: one older than the public API answers "Not Found"
       # in plain text, which this release cannot fix. The API itself never does, so any other answer is a failure.

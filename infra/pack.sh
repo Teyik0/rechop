@@ -17,6 +17,7 @@ jq --null-input '
       DASHBOARD_URL, DATABASE_URL, GOOGLE_ADDRESS_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
       RESEND_API_KEY, STRIPE_BILLING_WEBHOOK_SECRET, STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY, UPLOADTHING_TOKEN
     } | given,
-    front: { DASHBOARD_URL, EDGE_PURGE_TOKEN, EDGE_ZONE_ID } | given
+    front: { DASHBOARD_URL } | given,
+    shop: { RECHOP_API_URL, RECHOP_STORE_ID } | given
   }' >"$tmp/env.json"
 (umask 077 && tar --create --zstd --dereference --hard-dereference --file "$1" --directory "$tmp" env.json server dashboard storefront landing)

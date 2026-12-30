@@ -1,4 +1,3 @@
-import { tag } from "@rechop/server/lib/cdn";
 import type { SQL } from "drizzle-orm";
 import { eq, inArray } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -102,9 +101,4 @@ export const LOCALIZED: (PgTable & {
   ),
   productSlugRedirectTable,
   imageCaptionTable,
-];
-
-export const CATALOG = (organizationId: string) => [
-  tag.products(organizationId),
-  tag.categories(organizationId),
 ];

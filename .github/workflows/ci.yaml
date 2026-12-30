@@ -306,6 +306,8 @@ jobs:
           bun run db:migrate
           bun load/seed.data.ts 100 --offline
           bun load/serve-domain.ts spice-world spice-world.rechop.test spice-world-pr-1.rechop.test
+          id=$(docker exec postgres psql -U postgres -tAc "select id from \"Store\" where handle = 'spice-world'")
+          echo "RECHOP_STORE_ID=$id" >> "$GITHUB_ENV"
           url=$(APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts)
           echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
@@ -326,6 +328,7 @@ jobs:
         run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
           DATABASE_URL: ${{ env.APP_DATABASE_URL }}
+          RECHOP_API_URL: https://api.rechop.test
 
       - name: Set up the server
         run: |

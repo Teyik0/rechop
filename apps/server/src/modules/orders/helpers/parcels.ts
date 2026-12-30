@@ -120,14 +120,12 @@ export async function putBack(
   tx: Tx,
   orderId: string,
   taken: Awaited<ReturnType<typeof lockUnshipped>>,
-  organizationId: string,
 ) {
   await cancelParcels(tx, [orderId]);
-  return await refreshMoved(
+  await refreshMoved(
     tx,
     await shiftEach(tx, taken, ({ status }) =>
       status === "PREPARED" ? "return" : "release",
     ),
-    organizationId,
   );
 }
