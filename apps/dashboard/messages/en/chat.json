@@ -85,6 +85,8 @@
   "chat_start_store_prompt": "Fill the store form: ",
   "chat_start_organization": "Rename my organization",
   "chat_start_organization_prompt": "Rename my organization: ",
+  "chat_start_site": "Connect my website",
+  "chat_start_site_prompt": "Connect my website to Rechop: ",
   "chat_start_payment": "Set up my Stripe account",
   "chat_start_payment_prompt": "Set up my Stripe account, my business is in ",
   "chat_start_hours": "Set my opening hours",

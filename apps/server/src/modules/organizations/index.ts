@@ -117,4 +117,55 @@ export const organizationRouter = new Elysia({
         { organizationId, role },
         params.id,
       ),
+  )
+  .post(
+    "/connected-sites",
+    {
+      member: "session",
+      body: OrganizationModel.connectSiteBody,
+      response: { 200: OrganizationModel.siteSecret },
+      detail: {
+        description:
+          "Owners only. Connect a site's back-office: its server signs the members in with Rechop (OAuth 2.1, PKCE) and writes for them, within its scopes. The secret is shown once.",
+      },
+    },
+    async ({ body, organizationId, role, user }) =>
+      await organizationService.connectSite(
+        { organizationId, role, userId: user.id },
+        body,
+      ),
+  )
+  .post(
+    "/connected-sites/:id/secret",
+    {
+      member: "session",
+      params: idParams,
+      response: { 200: OrganizationModel.siteSecret },
+      detail: {
+        description:
+          "Owners only. Replace the secret of a connected site; the members it signed in stay connected.",
+      },
+    },
+    async ({ organizationId, params, role }) =>
+      await organizationService.newSiteSecret(
+        { organizationId, role },
+        params.id,
+      ),
+  )
+  .delete(
+    "/connected-sites/:id",
+    {
+      member: "session",
+      params: idParams,
+      response: { 200: t.Object({ id: t.String() }) },
+      detail: {
+        description:
+          "Owners only. Disconnect a site: every member it signed in loses its access at once.",
+      },
+    },
+    async ({ organizationId, params, role }) =>
+      await organizationService.disconnectSite(
+        { organizationId, role },
+        params.id,
+      ),
   );

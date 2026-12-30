@@ -24,7 +24,7 @@ import { AuthHeading } from "../../../components/auth-heading";
 import { agentRequestIn } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { m } from "../../../paraglide/messages";
-import { scopeLabels } from "./constants";
+import { scopeLabels, WRITE_SCOPES } from "./constants";
 
 export const route = defineRoute("/(login)/consent/")
   .config({
@@ -265,7 +265,7 @@ function Consent({
         <ul className="mt-2 flex flex-col gap-2">
           {scopes.map((scope) => (
             <li className="flex items-start gap-2 text-sm" key={scope}>
-              {scope === "mcp:write" ? (
+              {WRITE_SCOPES.has(scope) ? (
                 <PencilIcon
                   aria-hidden="true"
                   className="mt-0.5 size-4 shrink-0 text-amber-600"

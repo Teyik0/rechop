@@ -25,7 +25,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: "catalog",
       query: InventoryModel.getQuery,
       response: {
         200: t.Array(InventoryModel.inventoryResult, { maxItems: TAKE_MAX }),
@@ -42,7 +42,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/facets",
     {
-      member: true,
+      member: "catalog",
       query: InventoryModel.facetsQuery,
       response: { 200: InventoryModel.facets },
       mcp: {
@@ -79,7 +79,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/assembly/:variantId",
     {
-      member: true,
+      member: "catalog",
       params: InventoryModel.assemblyParams,
       query: InventoryModel.assemblyQuery,
       response: { 200: InventoryModel.assemblyResult },
@@ -130,7 +130,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       response: { 200: InventoryModel.inventoryResult },
       mcp: {
         name: "get_inventory",
@@ -143,7 +143,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/:id/products",
     {
-      member: true,
+      member: "catalog",
       query: InventoryModel.productsQuery,
       response: {
         200: t.Array(InventoryModel.stockProduct, { maxItems: TAKE_MAX }),
@@ -191,7 +191,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/:id/levels",
     {
-      member: true,
+      member: "catalog",
       response: {
         200: t.Array(InventoryModel.stockLevel, { maxItems: MAX_LOCATIONS }),
       },
