@@ -1,0 +1,25 @@
+apps/server/tests/mcp/api-keys.test.ts
+  s_6fca2eae9aa353::t_fb9761a3032278 7,250-267
+  s_6fca2eae9aa353::t_c46e0be8871289 268-269
+apps/server/tests/connected-sites.test.ts
+  s_6fca2eae9aa353::t_fb9761a3032278 10,598-618
+  s_6fca2eae9aa353::t_657aadddfc5d4f 619-620
+packages/sdk/README.md
+  s_6fca2eae9aa353::t_fb9761a3032278 188-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "68c02cd5862ef6009217570ace083b88113a9677",
+  "prompts": {},
+  "sessions": {
+    "s_6fca2eae9aa353": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a797bef8-d53f-4cb8-b6aa-a47817cf896e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
