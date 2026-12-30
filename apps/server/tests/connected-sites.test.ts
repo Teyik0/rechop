@@ -2,19 +2,20 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { api } from "@rechop/server/api";
-import { apiUrl, authIssuer } from "@rechop/server/lib/env";
+import { apiUrl, authIssuer, env } from "@rechop/server/lib/env";
+import { accountRouter } from "@rechop/server/modules/account";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { auth } from "@rechop/server/plugins/auth.plugin";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import {
-  memberTable,
   oauthClientTable,
   oauthConsentTable,
+  storeSiteTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { proveSite } from "./utils/guests";
@@ -95,16 +96,18 @@ const connect = async (
   return data;
 };
 
-const authorize = async (cookie: string, clientId: string, scope: string) => {
-  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)).buffer);
-  const challenge = base64url(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
-  );
+const authorizing = (
+  cookie: string,
+  clientId: string,
+  scope: string,
+  redirectUri = REDIRECT_URI,
+  challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+) => {
   const url = new URL(`${issuer}/oauth2/authorize`);
   for (const [key, value] of Object.entries({
     response_type: "code",
     client_id: clientId,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri,
     scope,
     resource: apiUrl,
     state: "state",
@@ -113,14 +116,42 @@ const authorize = async (cookie: string, clientId: string, scope: string) => {
   })) {
     url.searchParams.set(key, value);
   }
-  const redirect = await auth.handler(
+  return auth.handler(
     new Request(url.href, {
       headers: { cookie, "cf-connecting-ip": newCallerAddress() },
     }),
   );
-  const page = new URL(String(redirect.headers.get("location")), url);
+};
+
+const authorize = async (cookie: string, clientId: string, scope: string) => {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)).buffer);
+  const challenge = base64url(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+  );
+  const redirect = await authorizing(
+    cookie,
+    clientId,
+    scope,
+    REDIRECT_URI,
+    challenge,
+  );
+  const page = new URL(String(redirect.headers.get("location")), issuer);
   return { oauthQuery: page.search.slice(1), verifier };
 };
+
+const authPost = (path: string, body: object, cookie: string) =>
+  auth.handler(
+    new Request(`${issuer}${path}`, {
+      method: "POST",
+      headers: {
+        cookie,
+        "content-type": "application/json",
+        origin: env.DASHBOARD_URL,
+        "cf-connecting-ip": newCallerAddress(),
+      },
+      body: JSON.stringify(body),
+    }),
+  );
 
 const consent = (cookie: string, oauthQuery: string) =>
   auth.handler(
@@ -296,23 +327,73 @@ describe.concurrent("connected sites", () => {
     expect((await foreign.delete()).error?.value).toMatchObject({
       code: "CONNECTED_SITE_NOT_FOUND",
     });
+    const { error: blank } = await organizationAs(owner.cookie)[
+      "connected-sites"
+    ].post({
+      name: "   ",
+      redirectUri: REDIRECT_URI,
+      scopes: ["catalog:read"],
+    });
+    expect(blank?.status).toBe(422);
     const { data: members } = await organizationAs(member.cookie).team.get();
     expect(members?.connectedSites.map(({ id }) => id)).toEqual([site.id]);
   });
 
-  test("an organization connects ten sites at most", async () => {
+  test("an organization connects ten sites at most, even all at once", async () => {
     const owner = await createOwner();
-    await Promise.all(
-      Array.from({ length: 10 }, () => connect(owner.cookie, ["catalog:read"])),
+    const sites = organizationAs(owner.cookie)["connected-sites"];
+    const results = await Promise.all(
+      Array.from({ length: 11 }, () =>
+        sites.post({
+          name: "Back-office",
+          redirectUri: REDIRECT_URI,
+          scopes: ["catalog:read"],
+        }),
+      ),
     );
-    const { error } = await organizationAs(owner.cookie)[
-      "connected-sites"
-    ].post({
-      name: "One more",
-      redirectUri: REDIRECT_URI,
-      scopes: ["catalog:read"],
+    expect(results.filter(({ error }) => error === null)).toHaveLength(10);
+    expect(
+      results.flatMap(({ error }) => (error ? [error.value] : [])),
+    ).toMatchObject([{ code: "TOO_MANY_SITES" }]);
+  });
+
+  test("a site signs in only to a return address still proven, and asks for the catalog or the gallery", async () => {
+    const owner = await createOwner();
+    const shop = await createShop(owner.cookie);
+    const { host } = await proveSite({
+      organizationId: owner.organizationId,
+      storeId: shop.id,
     });
-    expect(error?.value).toMatchObject({ code: "TOO_MANY_SITES" });
+    const redirectUri = `https://${host}/admin/callback`;
+    const site = await connect(owner.cookie, ["catalog:write"], redirectUri);
+    const scope = "openid offline_access catalog:write";
+    expect(
+      (await authorizing(owner.cookie, site.clientId, scope, redirectUri))
+        .status,
+    ).toBe(302);
+
+    const identityOnly = await authorizing(
+      owner.cookie,
+      site.clientId,
+      "openid offline_access",
+      redirectUri,
+    );
+    expect(identityOnly.status).toBe(400);
+    expect(await identityOnly.json()).toMatchObject({
+      code: "SITE_SCOPE_REQUIRED",
+    });
+
+    await testDb.db.delete(storeSiteTable).where(eq(storeSiteTable.host, host));
+    const released = await authorizing(
+      owner.cookie,
+      site.clientId,
+      scope,
+      redirectUri,
+    );
+    expect(released.status).toBe(400);
+    expect(await released.json()).toMatchObject({
+      code: "SITE_REDIRECT_NOT_ALLOWED",
+    });
   });
 
   test("a member signed in through a site writes the catalog and the gallery for its organization, nothing else", async () => {
@@ -485,17 +566,18 @@ describe.concurrent("connected sites", () => {
       expect(error).toBeNull();
     }
 
-    await testDb.db
-      .delete(memberTable)
-      .where(eq(memberTable.id, leaves.memberId));
-    await testDb.db
-      .delete(oauthConsentTable)
-      .where(
-        and(
-          eq(oauthConsentTable.clientId, site.clientId),
-          eq(oauthConsentTable.userId, revokes.userId),
-        ),
-      );
+    const leaving = await authPost(
+      "/organization/leave",
+      { organizationId: owner.organizationId },
+      leaves.cookie,
+    );
+    expect(leaving.status).toBe(200);
+    const { error: notRevoked } = await treaty(accountRouter, {
+      headers: { cookie: revokes.cookie },
+    })
+      .account.apps({ clientId: site.clientId })
+      .delete();
+    expect(notRevoked).toBeNull();
     const { error: notDisconnected } = await organizationAs(owner.cookie)
       ["connected-sites"]({ id: other.id })
       .delete();
@@ -510,16 +592,38 @@ describe.concurrent("connected sites", () => {
     for (const { error } of after) {
       expect(error?.status).toBe(401);
     }
-    const refreshed = await tokenRequest(site, {
-      grant_type: "refresh_token",
-      refresh_token: left.refresh_token,
-    });
-    expect(refreshed.status).not.toBe(200);
+    const stale = await Promise.all(
+      [left, revoked].map(({ refresh_token: token }) =>
+        tokenRequest(site, {
+          grant_type: "refresh_token",
+          refresh_token: token,
+        }),
+      ),
+    );
+    for (const { status } of stale) {
+      expect(status).not.toBe(200);
+    }
+    await signIn(revokes.cookie, site);
+    expect((await listing(revoked.access_token)).error?.status).toBe(401);
     const renewed = await tokenRequest(site, {
       grant_type: "refresh_token",
       refresh_token: kept.refresh_token,
     });
     expect(renewed.status).toBe(200);
+  });
+
+  test("a consent changes only through the account, which revokes its tokens", async () => {
+    const owner = await createOwner();
+    const site = await connect(owner.cookie);
+    await signIn(owner.cookie, site);
+    const closed = await Promise.all(
+      ["/oauth2/delete-consent", "/oauth2/update-consent"].map((path) =>
+        authPost(path, { id: site.clientId, update: {} }, owner.cookie),
+      ),
+    );
+    for (const { status } of closed) {
+      expect(status).toBe(404);
+    }
   });
 
   test("a new secret stops the old one and keeps the members connected", async () => {

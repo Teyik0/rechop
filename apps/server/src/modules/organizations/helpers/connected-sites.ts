@@ -17,7 +17,7 @@ import {
 } from "../constants";
 import type * as OrganizationModel from "../model";
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
 const SITE_SCOPE_SET = new Set<string>(SITE_SCOPES);
 
 export const siteCreator = sql<string>`(${oauthClientTable.metadata} ->> 'createdBy')`;

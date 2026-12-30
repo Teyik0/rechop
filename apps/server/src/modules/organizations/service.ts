@@ -10,6 +10,7 @@ import { status } from "elysia";
 import {
   apikeyTable,
   invitationTable,
+  memberTable,
   oauthClientTable,
   organizationTable,
   userTable,
@@ -298,6 +299,18 @@ export const organizationService = {
         .from(organizationTable)
         .where(eq(organizationTable.id, organizationId))
         .for("no key update");
+      const [me] = await tx
+        .select({ role: memberTable.role })
+        .from(memberTable)
+        .where(
+          and(
+            eq(memberTable.organizationId, organizationId),
+            eq(memberTable.userId, userId),
+          ),
+        );
+      if (me?.role !== "owner") {
+        return new SiteRoleRequired();
+      }
       const sites = await tx.$count(
         oauthClientTable,
         eq(oauthClientTable.referenceId, organizationId),

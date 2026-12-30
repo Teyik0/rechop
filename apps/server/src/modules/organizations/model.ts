@@ -45,6 +45,8 @@ export const apiKeyItem = t.ObjectClosed({
 });
 export type apiKeyItem = UnwrapSchema<typeof apiKeyItem>;
 
+const CONTROLS = "\\u0000-\\u001f\\u2028\\u2029";
+
 export const siteScope = t.Union([
   t.Literal("catalog:read"),
   t.Literal("catalog:write"),
@@ -53,7 +55,11 @@ export const siteScope = t.Union([
 export type siteScope = UnwrapSchema<typeof siteScope>;
 
 export const connectSiteBody = t.ObjectClosed({
-  name: t.String({ minLength: 1, maxLength: MAX_SITE_NAME }),
+  name: t.String({
+    pattern: `^[^${CONTROLS}]*[^\\s${CONTROLS}][^${CONTROLS}]*$`,
+    maxLength: MAX_SITE_NAME,
+    error: `Enter a name, up to ${MAX_SITE_NAME} characters.`,
+  }),
   redirectUri: t.String({
     minLength: 1,
     maxLength: 2048,
@@ -154,8 +160,6 @@ export const opened = t.ObjectClosed({
   store: storeResult,
 });
 export type opened = UnwrapSchema<typeof opened>;
-
-const CONTROLS = "\\u0000-\\u001f\\u2028\\u2029";
 
 export const renameBody = t.ObjectClosed({
   name: t.String({

@@ -70,3 +70,11 @@ export class SiteRedirectNotAllowed extends HTTPError.id(
 export class TooManySites extends HTTPError.id("TOO_MANY_SITES", "Conflict") {
   override readonly detail = "An organization connects 10 sites at most";
 }
+
+export class SiteSignInUnavailable extends HTTPError.id(
+  "SITE_SIGN_IN_UNAVAILABLE",
+  "Service Unavailable",
+) {
+  override readonly detail =
+    "The sign-in of this connected site could not be checked: try again in a moment.";
+}

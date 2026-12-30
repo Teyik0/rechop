@@ -49,11 +49,7 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
-import {
-  createDpopReplayStore,
-  requestToResourceInput,
-  verifyAccessTokenRequest,
-} from "better-auth/oauth2";
+import { verifyBearerToken } from "better-auth/oauth2";
 import {
   admin,
   emailOTP,
@@ -110,6 +106,8 @@ import {
   SIGN_UPS_PER_WINDOW,
   WITHOUT_TWO_FACTOR,
 } from "../modules/organizations/constants";
+import { SiteSignInUnavailable } from "../modules/organizations/errors";
+import { siteRedirect } from "../modules/organizations/helpers/connected-sites";
 import { sendInvitation } from "../modules/organizations/helpers/invitation-email";
 import {
   dropExpiredInvitation,
@@ -147,7 +145,7 @@ const requiredScope = (method: string) =>
   method === "GET" || method === "HEAD" ? "mcp:read" : "mcp:write";
 
 const SITE_SCOPE_SET = new Set<string>(SITE_SCOPES);
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
 const grantsAdmin = (scopes: readonly string[]) =>
   scopes.some((scope) => scope.startsWith("mcp:") || SITE_SCOPE_SET.has(scope));
@@ -305,6 +303,32 @@ const dropAgentRequest = async (
   }
 };
 
+const checkSiteRequest = async (query: URLSearchParams) => {
+  const clientId = query.get("client_id");
+  const owner = clientId && (await organizationOfClient(clientId));
+  if (!owner) {
+    return null;
+  }
+  if (!(await siteRedirect(owner, query.get("redirect_uri") ?? ""))) {
+    throw new APIError("BAD_REQUEST", {
+      code: "SITE_REDIRECT_NOT_ALLOWED",
+      message:
+        "This site's return address is no longer on a verified domain of its stores.",
+    });
+  }
+  if (
+    !(query.get("scope") ?? "")
+      .split(" ")
+      .some((scope) => SITE_SCOPE_SET.has(scope))
+  ) {
+    throw new APIError("BAD_REQUEST", {
+      code: "SITE_SCOPE_REQUIRED",
+      message: "A connected site asks for catalog or gallery access.",
+    });
+  }
+  return owner;
+};
+
 const checkConsent = async (
   ctx: Parameters<typeof getSessionFromCtx>[0] & {
     body?: { oauth_query?: unknown };
@@ -321,10 +345,8 @@ const checkConsent = async (
         "Agent access requires a member of the organization with two-factor authentication.",
     });
   }
-  const clientId = new URLSearchParams(String(ctx.body?.oauth_query ?? "")).get(
-    "client_id",
-  );
-  const owner = clientId && (await organizationOfClient(clientId));
+  const query = new URLSearchParams(String(ctx.body?.oauth_query ?? ""));
+  const owner = await checkSiteRequest(query);
   if (owner && owner !== organizationId) {
     throw new APIError("FORBIDDEN", {
       code: "SITE_OF_ANOTHER_ORGANIZATION",
@@ -372,6 +394,8 @@ export const auth = betterAuth({
     "/api-key/delete",
     "/delete-user/callback",
     "/oauth-proxy-callback",
+    "/oauth2/delete-consent",
+    "/oauth2/update-consent",
     ...CLOSED_ADMIN_PATHS,
     ...CLOSED_ORGANIZATION_PATHS,
   ],
@@ -399,6 +423,10 @@ export const auth = betterAuth({
       }
       if (ctx.path === "/oauth2/consent") {
         await checkConsent(ctx);
+        return;
+      }
+      if (ctx.path === "/oauth2/authorize") {
+        await checkSiteRequest(new URLSearchParams(ctx.query ?? {}));
         return;
       }
       if (
@@ -792,6 +820,10 @@ export const auth = betterAuth({
           OTP_HAS_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           PROVIDER_NOT_FOUND:
             "La connexion avec Google n’est pas disponible sur ce site. Utilisez votre e-mail.",
+          SITE_REDIRECT_NOT_ALLOWED:
+            "L’adresse de retour de ce site n’est plus sur un domaine vérifié de ses boutiques.",
+          SITE_SCOPE_REQUIRED:
+            "Un site connecté demande l’accès au catalogue ou à la galerie.",
           SITE_OF_ANOTHER_ORGANIZATION:
             "Ce site est connecté à une autre organisation : choisissez-la pour l’autoriser.",
           PASSWORD_COMPROMISED:
@@ -942,14 +974,16 @@ const apiKeyDelegation = async (
     : null;
 };
 
-const SITE_TOKEN = /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/u;
+const SITE_TOKEN = /^Bearer (?<token>[\w-]+\.[\w-]+\.[\w-]+)$/u;
 const siteIssuer = authIssuer(apiUrl);
 const SITE_KEYS = {};
 
-const siteClaims = async (request: Request) => {
-  const context = await auth.$context;
+const isInvalidToken = (error: unknown) =>
+  error instanceof Error && "statusCode" in error && error.statusCode === 401;
+
+const siteClaims = async (token: string) => {
   try {
-    return await verifyAccessTokenRequest(requestToResourceInput(request), {
+    return await verifyBearerToken(token, {
       jwksFetch: () => auth.api.getJwks(),
       jwksCacheKey: SITE_KEYS,
       verifyOptions: {
@@ -957,18 +991,24 @@ const siteClaims = async (request: Request) => {
         audience: apiUrl,
         requiredClaims: ["azp", "sub", "org", "iat"],
       },
-      dpop: { replayStore: createDpopReplayStore(context.internalAdapter) },
     });
-  } catch {
-    return null;
+  } catch (error) {
+    if (isInvalidToken(error)) {
+      return null;
+    }
+    const unavailable = new SiteSignInUnavailable();
+    unavailable.cause = error;
+    throw unavailable;
   }
 };
 
 const siteDelegation = async (request: Request): Promise<Delegation | null> => {
-  if (!SITE_TOKEN.test(request.headers.get("authorization") ?? "")) {
+  const token = SITE_TOKEN.exec(request.headers.get("authorization") ?? "")
+    ?.groups?.token;
+  if (!token) {
     return null;
   }
-  const claims = await siteClaims(request);
+  const claims = await siteClaims(token);
   const scopes = String(claims?.scope ?? "")
     .split(" ")
     .filter((scope) => SITE_SCOPE_SET.has(scope));
