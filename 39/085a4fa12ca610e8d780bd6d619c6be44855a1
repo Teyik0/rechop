@@ -1,0 +1,351 @@
+AGENTS.md
+  s_b9b3eb10dbb595::t_57d394c8d091b0 68,70,75,78-80
+apps/dashboard/biome.jsonc
+  s_b9b3eb10dbb595::t_218e4b6e92ae0a 13-23
+apps/dashboard/src/app/(login)/two-factor/setup/page.tsx
+  s_b9b3eb10dbb595::t_0dd62b5d874cdc 11
+apps/dashboard/src/app/[org]/account/components/account-rail.tsx
+  s_b9b3eb10dbb595::t_4fcfa8eb5c32e0 3-6
+apps/dashboard/src/app/[org]/account/components/apps-card.tsx
+  s_b9b3eb10dbb595::t_4dff336b21ef6c 19-23
+apps/dashboard/src/app/[org]/account/components/connect-card.tsx
+  s_b9b3eb10dbb595::t_e2f2a04b908a30 6-7
+apps/dashboard/src/app/[org]/account/components/passkeys-card.tsx
+  s_b9b3eb10dbb595::t_45be6628d651bf 8-13
+apps/dashboard/src/app/[org]/account/components/password-card.tsx
+  s_b9b3eb10dbb595::t_e87e3a6a88d58a 8-11
+apps/dashboard/src/app/[org]/account/components/profile-cards.tsx
+  s_b9b3eb10dbb595::t_bfbbc24536c16c 11-16
+apps/dashboard/src/app/[org]/account/components/sessions-card.tsx
+  s_b9b3eb10dbb595::t_a1524b320c729e 10-14
+apps/dashboard/src/app/[org]/account/components/two-factor-card.tsx
+  s_b9b3eb10dbb595::t_7e26d3def455f5 21-23
+apps/dashboard/src/app/[org]/account/page.tsx
+  s_b9b3eb10dbb595::t_497600b35066ef 12-16,30,33
+apps/dashboard/src/app/[org]/components/eu-sales.tsx
+  s_b9b3eb10dbb595::t_bfd9a3460d860d 4-5
+apps/dashboard/src/app/[org]/components/open-your-store.tsx
+  s_b9b3eb10dbb595::t_1155617fdd18ca 19-23
+apps/dashboard/src/app/[org]/components/revenue.tsx
+  s_b9b3eb10dbb595::t_4a3f86f31956d4 15-17,28-29
+apps/dashboard/src/app/[org]/constants.ts
+  s_b9b3eb10dbb595::t_5efbc9000d8436 4
+apps/dashboard/src/app/[org]/customers/[id]/page.tsx
+  s_b9b3eb10dbb595::t_300cfb799d5aa3 5-7,14-16,23,26
+apps/dashboard/src/app/[org]/customers/components/customer-header.tsx
+  s_b9b3eb10dbb595::t_40e03e861b9682 11-13
+apps/dashboard/src/app/[org]/customers/components/customer-orders.tsx
+  s_b9b3eb10dbb595::t_de2c8203035ffe 11-14,20-21
+apps/dashboard/src/app/[org]/customers/components/customers-table.tsx
+  s_b9b3eb10dbb595::t_a7a8f7abecdf12 19-25,32-33
+apps/dashboard/src/app/[org]/customers/components/customers-toolbar.tsx
+  s_b9b3eb10dbb595::t_2a7301190b366d 16,24-26
+apps/dashboard/src/app/[org]/customers/components/forget-customer.tsx
+  s_b9b3eb10dbb595::t_ee3c7d66011112 19-23
+apps/dashboard/src/app/[org]/customers/page.tsx
+  s_b9b3eb10dbb595::t_1d76af35a527fb 6-14,22,25
+apps/dashboard/src/app/[org]/discounts/[id]/page.tsx
+  s_b9b3eb10dbb595::t_5d9910acacb456 4-7,10,13
+apps/dashboard/src/app/[org]/discounts/components/amounts.ts
+  s_b9b3eb10dbb595::t_61a0d6557298db 9-11
+apps/dashboard/src/app/[org]/discounts/components/discount-editor.tsx
+  s_b9b3eb10dbb595::t_07b681131528d0 81-88,99-100,108-112
+apps/dashboard/src/app/[org]/discounts/components/discounts-table.tsx
+  s_b9b3eb10dbb595::t_9cb15feb6f13e4 27-32,41-44
+apps/dashboard/src/app/[org]/discounts/new/page.tsx
+  s_b9b3eb10dbb595::t_9220c5db255215 4-6,9-10
+apps/dashboard/src/app/[org]/discounts/page.tsx
+  s_b9b3eb10dbb595::t_0495c1c82fcb19 4-8,16,19
+apps/dashboard/src/app/[org]/layout.tsx
+  s_b9b3eb10dbb595::t_363c99b62e9a57 7-19,21-22
+apps/dashboard/src/app/[org]/orders/[id]/page.tsx
+  s_b9b3eb10dbb595::t_5431144b21785b 5-8,11-15
+apps/dashboard/src/app/[org]/orders/components/accepted-terms.tsx
+  s_b9b3eb10dbb595::t_f55aa7363d0b2b 11-14
+apps/dashboard/src/app/[org]/orders/components/move-parcel.tsx
+  s_b9b3eb10dbb595::t_caecabfb2f11a6 31-34
+apps/dashboard/src/app/[org]/orders/components/order-parcels.tsx
+  s_b9b3eb10dbb595::t_51ae04265a8a30 12-13
+apps/dashboard/src/app/[org]/orders/components/order-row.tsx
+  s_b9b3eb10dbb595::t_202ed3c421398d 5-8
+apps/dashboard/src/app/[org]/orders/components/order-status.tsx
+  s_b9b3eb10dbb595::t_97b2e6775d8d9b 5-6
+apps/dashboard/src/app/[org]/orders/components/order-view.tsx
+  s_b9b3eb10dbb595::t_38463f17ce70b8 25-29,37-38
+apps/dashboard/src/app/[org]/orders/components/parcel-body.tsx
+  s_b9b3eb10dbb595::t_531df31ff1a740 10-12
+apps/dashboard/src/app/[org]/orders/components/parcel-item.tsx
+  s_b9b3eb10dbb595::t_8ae8636f77ce8c 3
+apps/dashboard/src/app/[org]/orders/components/parcels-list.tsx
+  s_b9b3eb10dbb595::t_9a130c0d669498 13-19
+apps/dashboard/src/app/[org]/orders/components/shipping-address.tsx
+  s_b9b3eb10dbb595::t_9c557e6066d591 9-10
+apps/dashboard/src/app/[org]/orders/components/timed.tsx
+  s_b9b3eb10dbb595::t_e37b66e21f60b6 3
+apps/dashboard/src/app/[org]/orders/components/use-new-orders.ts
+  s_b9b3eb10dbb595::t_21c866b6711e5c 5-6
+apps/dashboard/src/app/[org]/orders/components/use-order-pages.ts
+  s_b9b3eb10dbb595::t_01dbc9a738dfd3 3
+apps/dashboard/src/app/[org]/orders/components/use-order.ts
+  s_b9b3eb10dbb595::t_a31cf68f574124 5-8
+apps/dashboard/src/app/[org]/orders/components/withdrawals.tsx
+  s_b9b3eb10dbb595::t_6e82183a4635f6 13-14,19-20
+apps/dashboard/src/app/[org]/orders/constants.ts
+  s_b9b3eb10dbb595::t_25f175444934bb 3-4
+apps/dashboard/src/app/[org]/orders/page.tsx
+  s_b9b3eb10dbb595::t_9363d04ddb46b4 45,54-61,70-73,112,115
+apps/dashboard/src/app/[org]/page.tsx
+  s_b9b3eb10dbb595::t_1da6230529da8a 23-28,36-38,57-58
+apps/dashboard/src/app/[org]/products/[slug]/page.tsx
+  s_b9b3eb10dbb595::t_c2a36ad78cba7f 7-11,17,20
+apps/dashboard/src/app/[org]/products/components/announcements.ts
+  s_b9b3eb10dbb595::t_254901796d441a 5
+apps/dashboard/src/app/[org]/products/components/bulk-actions.tsx
+  s_b9b3eb10dbb595::t_dccfa7973cbc8e 25-30
+apps/dashboard/src/app/[org]/products/components/category-dialog.tsx
+  s_b9b3eb10dbb595::t_adcf073cbc57cd 59-61,66-67,75-76
+apps/dashboard/src/app/[org]/products/components/category-order.tsx
+  s_b9b3eb10dbb595::t_aab1a7c04b721e 17-19
+apps/dashboard/src/app/[org]/products/components/chat-form.ts
+  s_b9b3eb10dbb595::t_8492ea622abc4b 6-7
+apps/dashboard/src/app/[org]/products/components/collection-dialog.tsx
+  s_b9b3eb10dbb595::t_67e787523f421e 35-37,44-45
+apps/dashboard/src/app/[org]/products/components/details-card.tsx
+  s_b9b3eb10dbb595::t_667e0a4abb4aa7 15-20
+apps/dashboard/src/app/[org]/products/components/pack-assembly.tsx
+  s_b9b3eb10dbb595::t_5dad3c215388dc 35-38
+apps/dashboard/src/app/[org]/products/components/pack-chat-form.ts
+  s_b9b3eb10dbb595::t_654ff4fa44217f 7-8
+apps/dashboard/src/app/[org]/products/components/pack-conflict.tsx
+  s_b9b3eb10dbb595::t_1add53c6159176 13-16
+apps/dashboard/src/app/[org]/products/components/pack-draft.ts
+  s_b9b3eb10dbb595::t_429812d268ed4f 10-13,22-23
+apps/dashboard/src/app/[org]/products/components/pack-editor.tsx
+  s_b9b3eb10dbb595::t_d187fa72708c25 27-32,39-40,46-50
+apps/dashboard/src/app/[org]/products/components/pack-only.ts
+  s_b9b3eb10dbb595::t_e5eb3ac5e4ed0d 3-4
+apps/dashboard/src/app/[org]/products/components/pack-variants.tsx
+  s_b9b3eb10dbb595::t_e408124f7f11a6 43-45,55-57,64-65
+apps/dashboard/src/app/[org]/products/components/price-inputs.tsx
+  s_b9b3eb10dbb595::t_c411afd8644bcb 6-7,13-14
+apps/dashboard/src/app/[org]/products/components/product-editor.tsx
+  s_b9b3eb10dbb595::t_b8c44ea90856d5 64-71,79-80,85-88
+apps/dashboard/src/app/[org]/products/components/product-images.tsx
+  s_b9b3eb10dbb595::t_926603dade1cbc 29-31
+apps/dashboard/src/app/[org]/products/components/product-quick-edit.tsx
+  s_b9b3eb10dbb595::t_2d6020f6ee7815 50-52,58-61
+apps/dashboard/src/app/[org]/products/components/product-variants.tsx
+  s_b9b3eb10dbb595::t_f8f11b69b088d3 52-53,60-64
+apps/dashboard/src/app/[org]/products/components/product-view.ts
+  s_b9b3eb10dbb595::t_e8f8829d5d4b88 6-7
+apps/dashboard/src/app/[org]/products/components/products-query.tsx
+  s_b9b3eb10dbb595::t_33773eeb47b719 8-10
+apps/dashboard/src/app/[org]/products/components/products-table.tsx
+  s_b9b3eb10dbb595::t_a288163bb245ba 33,38-42,48-50
+apps/dashboard/src/app/[org]/products/components/products-toolbar.tsx
+  s_b9b3eb10dbb595::t_faa4a88c4b6621 25-28
+apps/dashboard/src/app/[org]/products/components/stock-location.tsx
+  s_b9b3eb10dbb595::t_593cc4d58f5f3b 19
+apps/dashboard/src/app/[org]/products/components/stock.tsx
+  s_b9b3eb10dbb595::t_d0d08193e747be 21-24
+apps/dashboard/src/app/[org]/products/components/use-facets.ts
+  s_b9b3eb10dbb595::t_3939021aa6a4eb 6
+apps/dashboard/src/app/[org]/products/components/variant-images.tsx
+  s_b9b3eb10dbb595::t_6c566b20078245 11-12
+apps/dashboard/src/app/[org]/products/components/vat-card.tsx
+  s_b9b3eb10dbb595::t_6f68f43207019d 9-12
+apps/dashboard/src/app/[org]/products/components/vat-rates.ts
+  s_b9b3eb10dbb595::t_7e64f9cd98dfb6 6-8
+apps/dashboard/src/app/[org]/products/new/page.tsx
+  s_b9b3eb10dbb595::t_7c13016ace1e9b 5-10,14,17
+apps/dashboard/src/app/[org]/products/page.tsx
+  s_b9b3eb10dbb595::t_587660b9b02512 7-13,25,28
+apps/dashboard/src/app/[org]/settings/components/languages-card.tsx
+  s_b9b3eb10dbb595::t_086037f5631e57 21-28
+apps/dashboard/src/app/[org]/settings/components/organization-chat-form.ts
+  s_b9b3eb10dbb595::t_47d2da52bc0740 3
+apps/dashboard/src/app/[org]/settings/components/organization-name-card.tsx
+  s_b9b3eb10dbb595::t_dc61b7480e6e5d 15-19
+apps/dashboard/src/app/[org]/settings/components/payment-account-card.tsx
+  s_b9b3eb10dbb595::t_884551faae70ae 27-30,35-36
+apps/dashboard/src/app/[org]/settings/components/payment-chat-form.ts
+  s_b9b3eb10dbb595::t_52ca5d858a4528 4
+apps/dashboard/src/app/[org]/settings/components/plan-card.tsx
+  s_b9b3eb10dbb595::t_1fa43042aa3686 12-15,24-25
+apps/dashboard/src/app/[org]/settings/constants.ts
+  s_b9b3eb10dbb595::t_b819bf8b397ae0 3
+apps/dashboard/src/app/[org]/settings/domains/components/store-sites.tsx
+  s_b9b3eb10dbb595::t_7f9a7c4f1251c1 17-22
+apps/dashboard/src/app/[org]/settings/domains/page.tsx
+  s_b9b3eb10dbb595::t_a685a0a18e8395 4-8,11-12
+apps/dashboard/src/app/[org]/settings/legal/[kind]/[language]/page.tsx
+  s_b9b3eb10dbb595::t_ff392d6a577399 7-11,15,19
+apps/dashboard/src/app/[org]/settings/legal/components/legal-chat-form.ts
+  s_b9b3eb10dbb595::t_2f58f2246f36f1 5
+apps/dashboard/src/app/[org]/settings/legal/components/seller-form.tsx
+  s_b9b3eb10dbb595::t_b4e17cf233b3d4 25-32
+apps/dashboard/src/app/[org]/settings/legal/components/text-chat-form.ts
+  s_b9b3eb10dbb595::t_21c59f302d8756 5
+apps/dashboard/src/app/[org]/settings/legal/components/text-editor.tsx
+  s_b9b3eb10dbb595::t_8afd8c1c695c90 22-25,30-31
+apps/dashboard/src/app/[org]/settings/legal/components/texts-card.tsx
+  s_b9b3eb10dbb595::t_e68b64b4bb732a 12-16
+apps/dashboard/src/app/[org]/settings/legal/constants.ts
+  s_b9b3eb10dbb595::t_b44e26a9d4d4c6 6
+apps/dashboard/src/app/[org]/settings/legal/page.tsx
+  s_b9b3eb10dbb595::t_7d5bd6577b5a23 4-8,12-13
+apps/dashboard/src/app/[org]/settings/locations/[id]/page.tsx
+  s_b9b3eb10dbb595::t_e08e7239318d05 5-6,9-13
+apps/dashboard/src/app/[org]/settings/locations/components/location-chat-form.ts
+  s_b9b3eb10dbb595::t_0c323180e36c8b 11
+apps/dashboard/src/app/[org]/settings/locations/components/location-draft.ts
+  s_b9b3eb10dbb595::t_0453e50d21ab0a 20-21
+apps/dashboard/src/app/[org]/settings/locations/components/location-editor.tsx
+  s_b9b3eb10dbb595::t_95aaa3164988a8 41-50
+apps/dashboard/src/app/[org]/settings/locations/components/location-refusals.ts
+  s_b9b3eb10dbb595::t_5dd8b524358621 3-4
+apps/dashboard/src/app/[org]/settings/locations/components/locations-table.tsx
+  s_b9b3eb10dbb595::t_928f422b53612d 39-43
+apps/dashboard/src/app/[org]/settings/locations/components/missed-pickups.tsx
+  s_b9b3eb10dbb595::t_0f96ce8731aac7 4-6
+apps/dashboard/src/app/[org]/settings/locations/components/opening-status.tsx
+  s_b9b3eb10dbb595::t_968149f0e5befb 10-11
+apps/dashboard/src/app/[org]/settings/locations/components/sold-by-field.tsx
+  s_b9b3eb10dbb595::t_6a89e28de3f79b 6-7
+apps/dashboard/src/app/[org]/settings/locations/components/special-dates-field.tsx
+  s_b9b3eb10dbb595::t_bd3f3038fa4f8a 22-23
+apps/dashboard/src/app/[org]/settings/locations/components/week-field.tsx
+  s_b9b3eb10dbb595::t_e0678a584f7649 19
+apps/dashboard/src/app/[org]/settings/locations/constants.ts
+  s_b9b3eb10dbb595::t_0686f2ea75f97e 1
+apps/dashboard/src/app/[org]/settings/locations/page.tsx
+  s_b9b3eb10dbb595::t_0d238bfc452745 4-8,11-12
+apps/dashboard/src/app/[org]/settings/page.tsx
+  s_b9b3eb10dbb595::t_4f6a401428b5ee 5-9,15-16
+apps/dashboard/src/app/[org]/settings/shipping/components/contact-dialog.tsx
+  s_b9b3eb10dbb595::t_5dba04db135333 26-28
+apps/dashboard/src/app/[org]/settings/shipping/components/rate-dialog.tsx
+  s_b9b3eb10dbb595::t_d2ae7d270b245c 49-51,59-61
+apps/dashboard/src/app/[org]/settings/shipping/components/shipping-rates.tsx
+  s_b9b3eb10dbb595::t_6cea698b35d730 10-13,19-21
+apps/dashboard/src/app/[org]/settings/shipping/page.tsx
+  s_b9b3eb10dbb595::t_ea255c4f4c394f 5-9,13-14
+apps/dashboard/src/app/[org]/settings/stores/[id]/page.tsx
+  s_b9b3eb10dbb595::t_b96e27ced5a061 4-7,10,13
+apps/dashboard/src/app/[org]/settings/stores/components/gallery-draft.ts
+  s_b9b3eb10dbb595::t_83ee81afca1f20 7-10
+apps/dashboard/src/app/[org]/settings/stores/components/sold-locations-field.tsx
+  s_b9b3eb10dbb595::t_373248932c2a22 13-14
+apps/dashboard/src/app/[org]/settings/stores/components/store-chat-form.ts
+  s_b9b3eb10dbb595::t_5393a1c727abcc 17-19
+apps/dashboard/src/app/[org]/settings/stores/components/store-draft.ts
+  s_b9b3eb10dbb595::t_625e35f20fbfb2 5-7
+apps/dashboard/src/app/[org]/settings/stores/components/store-editor.tsx
+  s_b9b3eb10dbb595::t_446fae82febf5a 41-53
+apps/dashboard/src/app/[org]/settings/stores/components/store-gallery.tsx
+  s_b9b3eb10dbb595::t_865e5c64c24653 36-38
+apps/dashboard/src/app/[org]/settings/stores/components/stores-table.tsx
+  s_b9b3eb10dbb595::t_a74b9c1a02e429 14-19
+apps/dashboard/src/app/[org]/settings/stores/new/page.tsx
+  s_b9b3eb10dbb595::t_2aa113e41e161c 4-9,12-13
+apps/dashboard/src/app/[org]/settings/stores/page.tsx
+  s_b9b3eb10dbb595::t_c7909a095eeb60 4-8,11-12
+apps/dashboard/src/app/[org]/settings/team/components/api-keys-card.tsx
+  s_b9b3eb10dbb595::t_3c80d909dddee3 39-43
+apps/dashboard/src/app/[org]/settings/team/components/invitations-card.tsx
+  s_b9b3eb10dbb595::t_b4b4d14b63991e 8-11
+apps/dashboard/src/app/[org]/settings/team/components/invite-dialog.tsx
+  s_b9b3eb10dbb595::t_26aec4c5dad8df 26-27
+apps/dashboard/src/app/[org]/settings/team/components/members-card.tsx
+  s_b9b3eb10dbb595::t_b3b0466915e7b8 26-31
+apps/dashboard/src/app/[org]/settings/team/components/role-field.tsx
+  s_b9b3eb10dbb595::t_0fbaa30a66d11a 4
+apps/dashboard/src/app/[org]/settings/team/components/team-error.ts
+  s_b9b3eb10dbb595::t_21fcf3fadf5578 3-4
+apps/dashboard/src/app/[org]/settings/team/constants.ts
+  s_b9b3eb10dbb595::t_26c1604d9af95e 3
+apps/dashboard/src/app/[org]/settings/team/page.tsx
+  s_b9b3eb10dbb595::t_bfd1aab7d93dc9 4-8,13-14
+apps/dashboard/src/app/[org]/stocks/components/stock-locations.tsx
+  s_b9b3eb10dbb595::t_e1f8342300947b 26-29
+apps/dashboard/src/app/[org]/stocks/components/stock-products.tsx
+  s_b9b3eb10dbb595::t_fe963639453ac9 21-27
+apps/dashboard/src/app/[org]/stocks/components/stocks-table.tsx
+  s_b9b3eb10dbb595::t_5353ba9b2490c2 73-74,81-87,93-94
+apps/dashboard/src/app/[org]/stocks/page.tsx
+  s_b9b3eb10dbb595::t_5a96d1d0bf0cfa 4-8,18,21
+apps/dashboard/src/app/platform/components/invitation-expiry.tsx
+  s_b9b3eb10dbb595::t_cd8068f9950543 4
+apps/dashboard/src/app/platform/components/invite-dialog.tsx
+  s_b9b3eb10dbb595::t_6bee1c9e60061c 41
+apps/dashboard/src/app/platform/components/merchant-facts.tsx
+  s_b9b3eb10dbb595::t_af27d0301df3e1 13
+apps/dashboard/src/app/platform/components/merchant-team.tsx
+  s_b9b3eb10dbb595::t_6fbf787f1d7ab1 16
+apps/dashboard/src/app/platform/components/team-actions.tsx
+  s_b9b3eb10dbb595::t_5f528016c2df05 7
+apps/dashboard/src/app/platform/users/components/user-organizations.tsx
+  s_b9b3eb10dbb595::t_eaaace74fe6f21 6
+apps/dashboard/src/app/platform/users/components/users-table.tsx
+  s_b9b3eb10dbb595::t_b8423033c2aed9 21
+apps/dashboard/src/components/link.tsx
+  s_b9b3eb10dbb595::t_e42657c0b19d9d 17
+apps/dashboard/src/lib/links.ts
+  s_b9b3eb10dbb595::t_b0a44671251e7c 3-4,6,8,22-29,31-38,46
+apps/dashboard/src/lib/organization.ts
+  s_b9b3eb10dbb595::t_c8bb5548166d09 1-2,5-8
+apps/dashboard/src/server.ts
+  s_b9b3eb10dbb595::t_f8944ffd041127 17-19,22-24
+apps/dashboard/tests/legal-form.eval.ts
+  s_b9b3eb10dbb595::t_ada025d6fcbf38 11-12
+apps/dashboard/tests/legal-text-form.eval.ts
+  s_b9b3eb10dbb595::t_2e81878e03e5d6 15
+apps/dashboard/tests/location-form.eval.ts
+  s_b9b3eb10dbb595::t_2d899b09db6f18 20-22
+apps/dashboard/tests/organization-form.eval.ts
+  s_b9b3eb10dbb595::t_75515994e81545 11
+apps/dashboard/tests/pack-form.eval.ts
+  s_b9b3eb10dbb595::t_557353cee49458 25,30,34
+apps/dashboard/tests/payment-form.eval.ts
+  s_b9b3eb10dbb595::t_d9ddba9b16df8c 13
+apps/dashboard/tests/product-form.eval.ts
+  s_b9b3eb10dbb595::t_fb60387c605a0a 30,34
+apps/dashboard/tests/store-form.eval.ts
+  s_b9b3eb10dbb595::t_1b8cd6f030fdf9 25,29-30
+apps/dashboard/tests/vat-rates.eval.ts
+  s_b9b3eb10dbb595::t_c1147f44edf64f 20-21,28
+apps/server/drizzle/20261230131838_reserved_organization_slugs/migration.sql
+  s_b9b3eb10dbb595::t_b93418ec3f607d 1-5
+apps/server/drizzle/20261230131838_reserved_organization_slugs/snapshot.json
+  s_b9b3eb10dbb595::t_ee3b718caff4ad 1-42
+apps/server/drizzle/schema.ts
+  s_b9b3eb10dbb595::t_1d939a21aee39a 43,1914-1924
+apps/server/src/modules/organizations/constants.ts
+  s_b9b3eb10dbb595::t_570980c0e72d4d 4-24
+apps/server/src/modules/organizations/helpers/dashboard.ts
+  s_b9b3eb10dbb595::t_9f2aa41896bbfe 21
+apps/server/src/modules/organizations/helpers/open.ts
+  s_b9b3eb10dbb595::t_58c32abd9b876e 14-18,50-52,59-61
+apps/server/tests/launch.test.ts
+  s_b9b3eb10dbb595::t_d5e22940089a94 306
+apps/server/tests/orders/kitchen-alert.test.ts
+  s_b9b3eb10dbb595::t_0824d5f9649f2d 140
+apps/server/tests/signup.test.ts
+  s_b9b3eb10dbb595::t_7ddfe8be2328cc 203,232-246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "39085a4fa12ca610e8d780bd6d619c6be44855a1",
+  "prompts": {},
+  "sessions": {
+    "s_b9b3eb10dbb595": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dda7f88b-9263-4d35-8a4a-d376acb00e6c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
