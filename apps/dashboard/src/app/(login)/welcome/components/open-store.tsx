@@ -23,6 +23,7 @@ import {
 } from "../../../../lib/agent-request";
 import { api, authClient } from "../../../../lib/api";
 import { languageName } from "../../../../lib/format";
+import { openPage } from "../../../../lib/links";
 import { m } from "../../../../paraglide/messages";
 import { Leave } from "./leave";
 
@@ -47,7 +48,7 @@ export function OpenStore({
   const [opened, setOpened] = useState(false);
   const enter = async () => {
     if (!agentRequest()) {
-      await navigate({ to: "/", replace: true });
+      openPage("/", { replace: true });
       return;
     }
     setOpened(!(await continueToAgent()));

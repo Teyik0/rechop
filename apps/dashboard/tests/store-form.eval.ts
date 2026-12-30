@@ -22,12 +22,12 @@ import {
   shownStore,
   storeFormSchema,
   storeFormTool,
-} from "../src/app/(dashboard)/settings/stores/components/store-chat-form";
+} from "../src/app/o/[org]/settings/stores/components/store-chat-form";
 import type {
   SavedStore,
   StoreFields,
-} from "../src/app/(dashboard)/settings/stores/components/store-draft";
-import { startingPrices } from "../src/app/(dashboard)/settings/stores/components/store-draft";
+} from "../src/app/o/[org]/settings/stores/components/store-draft";
+import { startingPrices } from "../src/app/o/[org]/settings/stores/components/store-draft";
 
 const api = new Elysia().use(localeRouter).use(locationRouter).use(storeRouter);
 const member = await createMember(testDb);

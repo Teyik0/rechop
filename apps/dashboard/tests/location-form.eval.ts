@@ -17,9 +17,9 @@ import {
   filledFrom,
   locationFormTool,
   locationRecap,
-} from "../src/app/(dashboard)/settings/locations/components/location-chat-form";
-import type { LocationDraft } from "../src/app/(dashboard)/settings/locations/components/location-draft";
-import { draftOf } from "../src/app/(dashboard)/settings/locations/components/location-draft";
+} from "../src/app/o/[org]/settings/locations/components/location-chat-form";
+import type { LocationDraft } from "../src/app/o/[org]/settings/locations/components/location-draft";
+import { draftOf } from "../src/app/o/[org]/settings/locations/components/location-draft";
 
 const api = new Elysia().use(locationRouter).use(storeRouter);
 const writes = routeTools(api)

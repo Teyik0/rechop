@@ -1,5 +1,4 @@
 import { cn } from "@rechop/ui/lib/utils";
-import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 
 import type { Page } from "../lib/chat-records";
@@ -7,6 +6,7 @@ import { writtenBy } from "../lib/chat-records";
 import { stepName } from "../lib/chat-words";
 import { useLocales } from "../lib/locales";
 import { m } from "../paraglide/messages";
+import { Link } from "./link";
 
 const DOTS = {
   done: "bg-success",

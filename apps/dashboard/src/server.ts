@@ -4,6 +4,7 @@ import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
+import { withOrganization } from "./lib/organization-request";
 import { baseLocale, locales } from "./paraglide/runtime";
 
 const proxy = apiProxy(
@@ -14,6 +15,7 @@ const proxy = apiProxy(
 );
 
 const app = new Elysia()
+  .wrap(withOrganization)
   .all("/api/*", proxy)
   .all("/mcp", proxy)
   .all("/.well-known/*", proxy)

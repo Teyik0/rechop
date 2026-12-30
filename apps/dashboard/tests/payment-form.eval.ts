@@ -10,7 +10,7 @@ import { testDb } from "../../server/tests/setup";
 import { asker, trials } from "../../server/tests/utils/chat";
 import { createMember } from "../../server/tests/utils/helper";
 import { openTestPayments } from "../../server/tests/utils/stores";
-import { paymentFormTool } from "../src/app/(dashboard)/settings/components/payment-chat-form";
+import { paymentFormTool } from "../src/app/o/[org]/settings/components/payment-chat-form";
 
 const api = new Elysia().use(paymentRouter);
 const member = await createMember(testDb);

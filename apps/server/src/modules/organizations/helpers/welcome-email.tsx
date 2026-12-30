@@ -10,6 +10,7 @@ const resend = new Resend(env.RESEND_API_KEY);
 
 export async function sendWelcome(
   email: string,
+  dashboardLink: string,
   storeName: string,
   language: Language,
 ) {
@@ -19,7 +20,7 @@ export async function sendWelcome(
     subject: welcomeSubject({ language, storeName }),
     react: (
       <Welcome
-        dashboardLink={env.DASHBOARD_URL}
+        dashboardLink={dashboardLink}
         language={language}
         storeName={storeName}
       />

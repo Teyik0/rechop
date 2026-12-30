@@ -36,9 +36,9 @@ import { useRouter } from "@teyik0/furin/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { RoleField } from "../../(dashboard)/settings/team/components/role-field";
 import { problemLines } from "../../../components/toaster";
 import { api } from "../../../lib/api";
+import { RoleField } from "../../o/[org]/settings/team/components/role-field";
 import { REASON_LABEL } from "./action-dialog";
 import { TEAM_REASON, toastChange } from "./team-actions";
 

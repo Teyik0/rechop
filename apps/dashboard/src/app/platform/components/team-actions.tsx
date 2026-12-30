@@ -2,9 +2,9 @@ import type * as OrganizationModel from "@rechop/server/modules/organizations/mo
 import type * as PlatformModel from "@rechop/server/modules/platform/model";
 import { toast } from "sonner";
 
-import { roleLabel } from "../../(dashboard)/settings/team/constants";
 import { problemLines } from "../../../components/toaster";
 import { api } from "../../../lib/api";
+import { roleLabel } from "../../o/[org]/settings/team/constants";
 import type { Confirmation } from "./action-dialog";
 
 export const ONLY_OWNER = "Only owner: add another one first.";

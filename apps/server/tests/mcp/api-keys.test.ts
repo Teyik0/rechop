@@ -5,6 +5,7 @@ import { env } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
 import { customerRouter } from "@rechop/server/modules/customers";
 import { organizationRouter } from "@rechop/server/modules/organizations";
+import { ORGANIZATION_HEADER } from "@rechop/server/modules/organizations/constants";
 import { productsRouter } from "@rechop/server/modules/products";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
@@ -15,10 +16,13 @@ import {
   createSession,
   createSessionCookie,
   createTestProducts,
+  expectDefined,
   file,
   inTurn,
+  LOCALE,
   mockUtapi,
   race,
+  slugOf,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -201,6 +205,30 @@ describe.concurrent("API keys", () => {
       }),
     ]);
     expect(other.map(({ id }) => id)).toEqual([theirs.id]);
+  });
+
+  test("keeps its organization, whatever the header names", async () => {
+    const [mine, theirs] = await Promise.all([createKey(), createKey()]);
+    const [[own], [other]] = await Promise.all([
+      createTestProducts(testDb, 1, "DRAFT", mine.organizationId),
+      createTestProducts(testDb, 1, "DRAFT", theirs.organizationId),
+    ]);
+    expectDefined(own);
+    expectDefined(other);
+    const { products } = treaty(productsRouter, {
+      headers: {
+        "x-api-key": mine.key,
+        [ORGANIZATION_HEADER]: await slugOf(testDb, theirs.organizationId),
+      },
+    });
+
+    const query = { locale: LOCALE };
+    const [ownRead, otherRead] = [
+      await products({ id: own.id }).get({ query }),
+      await products({ id: other.id }).get({ query }),
+    ];
+    expect(ownRead.data?.id).toBe(own.id);
+    expect(otherRead.status).toBe(404);
   });
 
   test("a read-only key reads but cannot write", async () => {

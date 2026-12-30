@@ -22,16 +22,16 @@ import {
   LOCALE,
   merchantStoreId,
 } from "../../server/tests/utils/helper";
-import type { PackForm } from "../src/app/(dashboard)/products/components/pack-chat-form";
+import type { PackForm } from "../src/app/o/[org]/products/components/pack-chat-form";
 import {
   filledFrom,
   packFormTool,
   packRecap,
-} from "../src/app/(dashboard)/products/components/pack-chat-form";
+} from "../src/app/o/[org]/products/components/pack-chat-form";
 import type {
   FoundComponents,
   VariantDraft,
-} from "../src/app/(dashboard)/products/components/pack-draft";
+} from "../src/app/o/[org]/products/components/pack-draft";
 
 const api = new Elysia()
   .use(localeRouter)

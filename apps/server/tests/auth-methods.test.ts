@@ -5,11 +5,13 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
 import { customerRouter } from "@rechop/server/modules/customers";
+import { locationRouter } from "@rechop/server/modules/locations";
+import { ORGANIZATION_HEADER } from "@rechop/server/modules/organizations/constants";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 
-import { memberTable, userTable } from "../drizzle/schema";
+import { locationTable, memberTable, userTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { COMPROMISED_PASSWORD, lastEmailTo } from "./utils/auth-services";
 import {
@@ -19,6 +21,7 @@ import {
   mockStripe,
   randomLowerString,
   shopOrigin,
+  slugOf,
   verifyEmail,
 } from "./utils/helper";
 
@@ -363,6 +366,58 @@ describe.concurrent("session freshness", () => {
       headers: colleague.headers,
     });
     expect((await api.customers.get({ query: {} })).status).toBe(200);
+  });
+
+  test("the organization a request names wins over the one of the session", async () => {
+    const [member, named, stranger] = await Promise.all([
+      createSession(testDb, "member", { organization: "own" }),
+      createSession(testDb, "member", { organization: "own" }),
+      createSession(testDb, "member", { organization: "own" }),
+    ]);
+    const [mine, theirs, closed] = await Promise.all(
+      [member, named, stranger].map(({ organizationId }) =>
+        slugOf(testDb, String(organizationId)),
+      ),
+    );
+    await auth.api.addMember({
+      body: {
+        userId: member.userId,
+        organizationId: String(named.organizationId),
+        role: "member",
+      },
+    });
+    const add = async (slug?: string) => {
+      const { locations } = treaty(locationRouter, {
+        headers: {
+          cookie: member.cookie,
+          ...(slug !== undefined && { [ORGANIZATION_HEADER]: slug }),
+        },
+      });
+      const { data, error } = await locations.post({
+        name: `lieu ${randomLowerString(8)}`,
+      });
+      if (error) {
+        return error;
+      }
+      const [row] = await testDb.db
+        .select({ organizationId: locationTable.organizationId })
+        .from(locationTable)
+        .where(eq(locationTable.id, data.id));
+      return row?.organizationId;
+    };
+
+    expect(await add(theirs)).toBe(String(named.organizationId));
+    expect(await add(mine)).toBe(String(member.organizationId));
+    expect(await add()).toBe(String(member.organizationId));
+    const refused = { status: 403, value: { code: "MEMBER_REQUIRED" } };
+    const [notMember, unknown, empty] = [
+      await add(closed),
+      await add(randomLowerString(16)),
+      await add(""),
+    ];
+    expect(notMember).toMatchObject(refused);
+    expect(unknown).toMatchObject(refused);
+    expect(empty).toMatchObject(refused);
   });
 
   test("a new sign-in resumes the organization used last", async () => {
