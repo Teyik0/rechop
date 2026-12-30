@@ -1,8 +1,4 @@
-import {
-  MAX_CDN_AGE_MINUTES,
-  purgeOnSuccess,
-  tag,
-} from "@rechop/server/lib/cdn";
+import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
 import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import type { MultiSizeUploadData } from "@rechop/server/lib/images";
 import {
@@ -180,13 +176,7 @@ export const categoryService = {
     if (category instanceof Error) {
       return category;
     }
-    return purgeOnSuccess(
-      organizationId,
-      status("Created", category as CategoryModel.categoryResult),
-      {
-        stale: [tag.categories(organizationId)],
-      },
-    );
+    return status("Created", category as CategoryModel.categoryResult);
   },
 
   async patch({
@@ -334,17 +324,11 @@ export const categoryService = {
         { isolationLevel: "read committed" },
       ),
     );
-    return purgeOnSuccess(organizationId, outcome, {
-      stale: [
-        tag.categories(organizationId),
-        tag.category(id),
-        ...(name === undefined ? [] : [tag.products(organizationId)]),
-      ],
-    });
+    return outcome;
   },
 
   async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {
-    const deleted = await catchConstraints(
+    return await catchConstraints(
       [CategoryInUse],
       withTenant(organizationId, async (tx) => {
         const [deletedCategory] = await tx
@@ -374,10 +358,6 @@ export const categoryService = {
         return { deletedCategory };
       }),
     );
-    return purgeOnSuccess(organizationId, deleted, {
-      stale: [tag.categories(organizationId)],
-      gone: [tag.category(id)],
-    });
   },
 
   async count({ organizationId }: { organizationId: string }) {

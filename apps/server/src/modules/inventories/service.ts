@@ -1,5 +1,3 @@
-import type { Purge } from "@rechop/server/lib/cdn";
-import { purgeOnSuccess, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import {
   and,
@@ -40,7 +38,7 @@ import {
   StockNameTaken,
   StockOwnedByProduct,
 } from "../products/errors";
-import { packsHoldingStock, stockInBundle } from "../products/helpers/bundles";
+import { stockInBundle } from "../products/helpers/bundles";
 import { refreshMoved, refreshPerUnit } from "../products/helpers/listing";
 import type { StockMove } from "../products/helpers/listing";
 import { isReadyStock } from "../products/helpers/ready";
@@ -290,8 +288,7 @@ export const inventoryService = {
         new InventoryNotFound()
       );
     }
-    let moved: Purge = {};
-    const outcome = await catchConstraints(
+    return await catchConstraints(
       [StockNameTaken, InsufficientStock, StockLimitExceeded],
       withTenant(organizationId, async (tx) => {
         const location = await stockLocation(tx, locationId);
@@ -309,14 +306,10 @@ export const inventoryService = {
         if (moves instanceof Error) {
           return moves;
         }
-        const { stale } = await refreshMoved(tx, moves, organizationId);
-        const renamed = "name" in body && body.name !== locked.name;
-        const packs = renamed ? await packsHoldingStock(tx, [id]) : [];
-        moved = { stale: [...stale, ...packs.map(tag.product)] };
+        await refreshMoved(tx, moves);
         return (await find(id, tx)) as InventoryModel.inventoryResult;
       }),
     );
-    return purgeOnSuccess(organizationId, outcome, moved);
   },
 
   async recipe({
@@ -340,8 +333,7 @@ export const inventoryService = {
     organizationId,
   }: InventoryModel.assemblyParams &
     InventoryModel.assembleBody & { organizationId: string }) {
-    let moved: Purge = {};
-    const outcome = await settle(() =>
+    return await settle(() =>
       catchConstraints(
         [StockLimitExceeded, StockNameTaken],
         withTenant(organizationId, async (tx) => {
@@ -372,12 +364,11 @@ export const inventoryService = {
           if (ready.created) {
             await refreshPerUnit(tx, [ready.id]);
           }
-          moved = await refreshMoved(tx, moves, organizationId);
+          await refreshMoved(tx, moves);
           return (await find(ready.id, tx)) as InventoryModel.inventoryResult;
         }),
       ),
     );
-    return purgeOnSuccess(organizationId, outcome, moved);
   },
 
   async levels({ id, organizationId }: uuidGuard & { organizationId: string }) {
@@ -427,8 +418,7 @@ export const inventoryService = {
     if (from === to) {
       return new SameLocation();
     }
-    let moved: Purge = {};
-    const outcome = await withTenant(organizationId, async (tx) => {
+    return await withTenant(organizationId, async (tx) => {
       const known = await lockLocations(tx, [from, to]);
       const [unknown] = (["from", "to"] as const).filter(
         (field) => !known.has({ from, to }[field]),
@@ -452,10 +442,9 @@ export const inventoryService = {
         { inventoryId: id, locationId: from, onHand: -quantity, reserved: 0 },
         { inventoryId: id, locationId: to, onHand: quantity, reserved: 0 },
       ]);
-      moved = await refreshMoved(tx, moves, organizationId);
+      await refreshMoved(tx, moves);
       return (await find(id, tx)) as InventoryModel.inventoryResult;
     });
-    return purgeOnSuccess(organizationId, outcome, moved);
   },
 
   async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {

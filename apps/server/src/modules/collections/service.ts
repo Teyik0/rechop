@@ -1,4 +1,3 @@
-import { purgeOnSuccess, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { status } from "elysia";
@@ -102,10 +101,7 @@ export const collectionService = {
     if (collection instanceof Error) {
       return collection;
     }
-    // product listings filter by collection; collections themselves are never cached
-    return purgeOnSuccess(organizationId, status("Created", collection), {
-      stale: [tag.products(organizationId)],
-    });
+    return status("Created", collection);
   },
 
   async patch({
@@ -119,7 +115,6 @@ export const collectionService = {
   }: uuidGuard &
     CollectionModel.patchBody &
     ExpectedVersion & { organizationId: string }) {
-    let choicePacks: string[] = [];
     const attempt = () =>
       catchConstraints(
         [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
@@ -134,7 +129,6 @@ export const collectionService = {
             return reviewed;
           }
           const { current, packs, productIds } = reviewed;
-          choicePacks = packs;
           if (unchanged(current, { handle, productIds, translations })) {
             return current;
           }
@@ -157,18 +151,11 @@ export const collectionService = {
           if (productIds) {
             await setProducts(tx, id, productIds);
           }
-          await refreshListing(tx, choicePacks);
+          await refreshListing(tx, packs);
           return (await find(id, tx)) as CollectionModel.collectionResult;
         }),
       );
-    const result = await settle(attempt);
-    return purgeOnSuccess(organizationId, result, {
-      stale: [
-        tag.products(organizationId),
-        tag.collection(id),
-        ...choicePacks.map(tag.product),
-      ],
-    });
+    return await settle(attempt);
   },
 
   async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {
@@ -187,8 +174,6 @@ export const collectionService = {
     if (!deleted.length) {
       return new CollectionNotFound();
     }
-    return purgeOnSuccess(organizationId, status("OK"), {
-      stale: [tag.products(organizationId), tag.collection(id)],
-    });
+    return status("OK");
   },
 };

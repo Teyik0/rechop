@@ -1,10 +1,9 @@
-import { purgeOnSuccess, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import { and, asc, eq } from "drizzle-orm";
 import { status } from "elysia";
 
 import { localeTable } from "../../../drizzle/schema";
-import { CATALOG, LOCALIZED } from "./constants";
+import { LOCALIZED } from "./constants";
 import {
   LocaleCodeTaken,
   LocaleDisabled,
@@ -97,31 +96,14 @@ export const localeService = {
         return updated as LocaleModel.localeResult;
       }),
     );
-    if (unchanged) {
-      return outcome;
-    }
-    return purgeOnSuccess(
-      organizationId,
-      outcome,
-      enabled === false
-        ? {
-            stale: CATALOG(organizationId),
-            gone: [tag.locale(organizationId, code)],
-          }
-        : {
-            stale: [
-              ...CATALOG(organizationId),
-              tag.locale(organizationId, code),
-            ],
-          },
-    );
+    return outcome;
   },
 
   async delete({
     organizationId,
     code,
   }: LocaleModel.localeParams & { organizationId: string }) {
-    const outcome = await catchConstraints(
+    return await catchConstraints(
       [LocaleInUse],
       withTenant(organizationId, async (tx) => {
         const locked = await lockLocalesForChange(tx);
@@ -151,8 +133,5 @@ export const localeService = {
         return status(200);
       }),
     );
-    return purgeOnSuccess(organizationId, outcome, {
-      gone: [tag.locale(organizationId, code)],
-    });
   },
 };

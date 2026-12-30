@@ -29,7 +29,6 @@ import {
   translated,
 } from "../utils/helper";
 import { shopperHeaders } from "../utils/shoppers";
-import { recordPurges } from "../utils/storefront";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -445,33 +444,25 @@ describe.concurrent("cart choices", () => {
       .get(query);
     expect(describedMemberError).toBeNull();
     expectDefined(describedMember);
-    const described = await recordPurges(async () =>
-      admin.products({ id: member }).patch(
-        {
-          translations: {
-            update: [{ locale: LOCALE, description: "fresh" }],
-          },
-        },
-        { headers: { "x-version": describedMember.version } },
-      ),
+    const described = await admin.products({ id: member }).patch(
+      {
+        translations: { update: [{ locale: LOCALE, description: "fresh" }] },
+      },
+      { headers: { "x-version": describedMember.version } },
     );
-    expect(described.result.error).toBeNull();
-    expect(described.stale).not.toContain(`product:${setup.pack.id}`);
+    expect(described.error).toBeNull();
     const { data: draftedMember, error: draftedMemberError } = await admin
       .products({ id: member })
       .get(query);
     expect(draftedMemberError).toBeNull();
     expectDefined(draftedMember);
-    const drafted = await recordPurges(async () =>
-      admin
-        .products({ id: member })
-        .patch(
-          { status: "DRAFT" },
-          { headers: { "x-version": draftedMember.version } },
-        ),
-    );
-    expect(drafted.result.error).toBeNull();
-    expect(drafted.stale).toContain(`product:${setup.pack.id}`);
+    const drafted = await admin
+      .products({ id: member })
+      .patch(
+        { status: "DRAFT" },
+        { headers: { "x-version": draftedMember.version } },
+      );
+    expect(drafted.error).toBeNull();
     await expectNoDrift(testDb);
   });
 

@@ -1,4 +1,3 @@
-import { purge, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import { and, count, desc, eq, exists, gt, inArray, sql } from "drizzle-orm";
@@ -284,9 +283,6 @@ export const discountService = {
     if (created instanceof Error) {
       return created;
     }
-    if (created.automatic) {
-      await purge(organizationId, { stale: [tag.discounts(organizationId)] });
-    }
     return status("Created", created);
   },
 
@@ -356,9 +352,6 @@ export const discountService = {
         return (await find(id, tx)) as DiscountModel.discountResult;
       }),
     );
-    if (!(patched instanceof Error) && patched.automatic) {
-      await purge(organizationId, { stale: [tag.discounts(organizationId)] });
-    }
     return patched;
   },
 
@@ -369,15 +362,12 @@ export const discountService = {
         const [discount] = await tx
           .delete(discountTable)
           .where(eq(discountTable.id, id))
-          .returning({ automatic: discountTable.automatic });
+          .returning({ id: discountTable.id });
         return discount ?? new DiscountNotFound();
       }),
     );
     if (deleted instanceof Error) {
       return deleted;
-    }
-    if (deleted.automatic) {
-      await purge(organizationId, { stale: [tag.discounts(organizationId)] });
     }
     return status("OK");
   },

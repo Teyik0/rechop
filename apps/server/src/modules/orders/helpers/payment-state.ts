@@ -28,7 +28,6 @@ export async function readOrderVersion(
 
 export async function writePaymentState(
   tx: Tx,
-  { organizationId }: Payee,
   seen: { id: string; version: string },
   { refunded, disputed, lost }: StripePaymentState,
 ) {
@@ -59,13 +58,10 @@ export async function writePaymentState(
     })
     .where(eq(orderTable.id, seen.id));
   if (!closes) {
-    return { closes, restocked: {} };
+    return { closes };
   }
-  const taken = await lockUnshipped(tx, seen.id);
-  return {
-    closes,
-    restocked: await putBack(tx, seen.id, taken, organizationId),
-  };
+  await putBack(tx, seen.id, await lockUnshipped(tx, seen.id));
+  return { closes };
 }
 
 export async function recordLatePayment(

@@ -1,4 +1,3 @@
-import { purge, tag } from "@rechop/server/lib/cdn";
 import {
   allOrNothing,
   catchConstraints,
@@ -29,7 +28,6 @@ import { dropEmptyLevels } from "./helpers/levels";
 import {
   planExceptions,
   readPublished,
-  storesShowing,
   writeExceptions,
 } from "./helpers/opening";
 import { createLocation, onlySellers, readLocations } from "./helpers/pools";
@@ -145,21 +143,16 @@ export const locationService = {
             })
             .where(eq(locationTable.id, locationId));
         }
-        const shown = Boolean(location.hours ?? next.hours);
         const [read] = await readLocations(tx, locationId);
-        const showing =
-          changed && shown ? await storesShowing(tx, locationId) : [];
         return {
           location: read as LocationModel.locationResult,
           resold: moved.length > 0,
-          stale: [...new Set([...showing, ...moved.map(({ id }) => id)])],
         };
       }),
     );
     if (outcome instanceof Error) {
       return outcome;
     }
-    await purge(organizationId, { stale: outcome.stale.map(tag.store) });
     if (outcome.resold) {
       await fillShelves(organizationId);
     }
@@ -170,11 +163,11 @@ export const locationService = {
     organizationId,
     locationId,
   }: LocationModel.locationParams & { organizationId: string }) {
-    const outcome = await catchConstraints(
+    return await catchConstraints(
       [LocationInUse],
       withTenant(organizationId, async (tx) => {
         const locations = await tx
-          .select({ id: locationTable.id, hours: locationTable.hours })
+          .select({ id: locationTable.id })
           .from(locationTable)
           .orderBy(asc(locationTable.id))
           .for("update");
@@ -206,15 +199,9 @@ export const locationService = {
           return new LocationHoldsStock();
         }
         await dropEmptyLevels(tx, locationId);
-        const stale = location.hours ? await storesShowing(tx, locationId) : [];
         await tx.delete(locationTable).where(eq(locationTable.id, locationId));
-        return { stale };
+        return status("OK");
       }),
     );
-    if (outcome instanceof Error) {
-      return outcome;
-    }
-    await purge(organizationId, { stale: outcome.stale.map(tag.store) });
-    return status("OK");
   },
 };

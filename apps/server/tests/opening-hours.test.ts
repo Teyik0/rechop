@@ -23,7 +23,6 @@ import {
   race,
   randomLowerString,
 } from "./utils/helper";
-import { recordPurges } from "./utils/storefront";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
 const { locations } = treaty(locationRouter, member);
@@ -111,28 +110,22 @@ const periods = (location: { exceptions: LocationModel.exception[] } | null) =>
 
 describe.concurrent("Opening hours", () => {
   test("a store shows a location once it publishes hours, and hides it again without them", async () => {
-    const { location, place, published, store } = await openPlace(false);
+    const { location, place, published } = await openPlace(false);
     expect(location).toMatchObject({
       address: null,
       hours: null,
       exceptions: [],
     });
-    const renamed = await recordPurges(() =>
-      place.patch({ name: `${location.name} bis` }),
-    );
-    expect(renamed.stale).toEqual([]);
+    await place.patch({ name: `${location.name} bis` });
     expect(await published()).toEqual([]);
 
-    const opened = await recordPurges(() =>
-      place.patch({
-        name: location.name,
-        address: ADDRESS,
-        hours: HOURS,
-        exceptions: { create: [closed(3, 17, "Congés")] },
-      }),
-    );
-    expect(opened.result.error).toBeNull();
-    expect(opened.stale).toEqual([`store:${store.id}`]);
+    const opened = await place.patch({
+      name: location.name,
+      address: ADDRESS,
+      hours: HOURS,
+      exceptions: { create: [closed(3, 17, "Congés")] },
+    });
+    expect(opened.error).toBeNull();
     expect(await published()).toEqual([
       {
         id: location.id,
@@ -144,8 +137,7 @@ describe.concurrent("Opening hours", () => {
       },
     ]);
 
-    const hidden = await recordPurges(() => place.patch({ hours: null }));
-    expect(hidden.stale).toEqual([`store:${store.id}`]);
+    await place.patch({ hours: null });
     expect(await published()).toEqual([]);
     const { data: again } = await place.patch({ hours: HOURS });
     expect(again?.exceptions).toEqual([]);
@@ -158,16 +150,13 @@ describe.concurrent("Opening hours", () => {
     });
     const [exception] = before?.exceptions ?? [];
     expectDefined(exception);
-    const same = await recordPurges(() =>
-      place.patch({
-        hours: HOURS,
-        exceptions: { update: [{ id: exception.id, ranges: [] }], delete: [] },
-      }),
-    );
-    expect(same.result.error).toBeNull();
-    expect(same.stale).toEqual([]);
-    expect(same.result.data?.updatedAt).toEqual(before?.updatedAt);
-    expect(same.result.data?.version).toBe(before?.version);
+    const same = await place.patch({
+      hours: HOURS,
+      exceptions: { update: [{ id: exception.id, ranges: [] }], delete: [] },
+    });
+    expect(same.error).toBeNull();
+    expect(same.data?.updatedAt).toEqual(before?.updatedAt);
+    expect(same.data?.version).toBe(before?.version);
   });
 
   test("edits exceptions one by one, and two can swap their dates in one call", async () => {
@@ -429,32 +418,26 @@ describe.concurrent("Opening hours", () => {
     const sellFrom = async (storeId: string, locationIds: string[]) => {
       const { data: read } = await stores({ storeId }).get();
       expectDefined(read);
-      return await recordPurges(() =>
-        stores({ storeId }).patch(
-          { locations: locationIds },
-          { headers: { "x-version": read.version } },
-        ),
+      return await stores({ storeId }).patch(
+        { locations: locationIds },
+        { headers: { "x-version": read.version } },
       );
     };
 
-    const added = await sellFrom(store.id, [other.location.id, location.id]);
-    expect(added.stale).toEqual([`store:${store.id}`]);
+    await sellFrom(store.id, [other.location.id, location.id]);
     expect(await shown()).toEqual([other.location.id, location.id]);
 
-    const left = await sellFrom(store.id, [other.location.id]);
-    expect(left.stale).toEqual([`store:${store.id}`]);
+    await sellFrom(store.id, [other.location.id]);
     expect(await shown()).toEqual([other.location.id]);
 
     await sellFrom(store.id, [other.location.id, location.id]);
-    const removed = await recordPurges(() => place.delete());
-    expect(removed.result.error).toBeNull();
-    expect(removed.stale).toEqual([`store:${store.id}`]);
+    const removed = await place.delete();
+    expect(removed.error).toBeNull();
     expect(await shown()).toEqual([other.location.id]);
 
     const elsewhere = (await openPlace()).location.id;
     const moved = await sellFrom(other.store.id, [elsewhere]);
-    expect(moved.result.error).toBeNull();
-    expect(moved.stale).toEqual([`store:${other.store.id}`]);
+    expect(moved.error).toBeNull();
     expect((await other.published()).map(({ id }) => id)).toEqual([elsewhere]);
   });
 });

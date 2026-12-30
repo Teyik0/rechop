@@ -1,4 +1,3 @@
-import { purge, tag } from "@rechop/server/lib/cdn";
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 
 import { VersionConflict } from "../errors";
@@ -58,9 +57,6 @@ export const legalService = {
             current?.version ?? 0,
           );
     });
-    if (!(seller instanceof Error)) {
-      await purge(organizationId, { stale: [tag.seller(organizationId)] });
-    }
     return seller;
   },
 
@@ -131,9 +127,6 @@ export const legalService = {
             current?.version ?? 0,
           );
     });
-    if (!(published instanceof Error)) {
-      await purge(organizationId, { stale: [tag.seller(organizationId)] });
-    }
     return published;
   },
 };

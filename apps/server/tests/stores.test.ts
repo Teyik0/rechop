@@ -25,7 +25,6 @@ import {
   randomLowerString,
   shopOrigin,
 } from "./utils/helper";
-import { recordPurges } from "./utils/storefront";
 import { serveDomains } from "./utils/stores";
 
 const ENGLISH = "en" as const;
@@ -260,16 +259,11 @@ describe.concurrent("Stores", () => {
 
   test("changes nothing for an empty patch", async () => {
     const store = await createStore();
-    const { result, stale, gone, hosts } = await recordPurges(() =>
-      stores({ storeId: store.id }).patch(
-        {
-          locales: { add: [LOCALE], remove: [] },
-        },
-        { headers: { "x-version": store.version } },
-      ),
+    const { data } = await stores({ storeId: store.id }).patch(
+      { locales: { add: [LOCALE], remove: [] } },
+      { headers: { "x-version": store.version } },
     );
-    expect(result.data).toEqual(store);
-    expect([...stale, ...gone, ...hosts]).toEqual([]);
+    expect(data).toEqual(store);
   });
 
   test("writes a store under the version it was read at, and keeps it when nothing changes", async () => {
@@ -328,7 +322,7 @@ describe.concurrent("Stores", () => {
     ).toBe(false);
   });
 
-  test("keeps the address the store's customers reply to, without purging its pages", async () => {
+  test("keeps the address the store's customers reply to", async () => {
     const store = await createStore();
     expect(store.contactEmail).toBeNull();
     const patch = (contactEmail: string | null, version: number) =>
@@ -338,9 +332,7 @@ describe.concurrent("Stores", () => {
       );
     const address = "hello@shop.example.com";
 
-    const { result, stale, gone, hosts } = await recordPurges(() =>
-      patch(address, store.version),
-    );
+    const result = await patch(address, store.version);
     expect(result.error).toBeNull();
     expectDefined(result.data);
     expect(result.data).toEqual({
@@ -349,7 +341,6 @@ describe.concurrent("Stores", () => {
       updatedAt: result.data.updatedAt,
       version: store.version + 1,
     });
-    expect([...stale, ...gone, ...hosts]).toEqual([]);
 
     const same = await patch(address, result.data.version);
     expect(same.data).toEqual(result.data);
@@ -371,22 +362,6 @@ describe.concurrent("Stores", () => {
     expect(removed.data?.contactEmail).toBeNull();
     const { data: read } = await stores({ storeId: store.id }).get();
     expect(read).toEqual(removed.data);
-  });
-
-  test("purges the store pages, and drops a language it stops serving", async () => {
-    const store = await createStore({ served: [LOCALE, ENGLISH] });
-    const [host] = store.domains;
-    expectDefined(host);
-    const { result, stale, gone, hosts } = await recordPurges(() =>
-      stores({ storeId: store.id }).patch(
-        { locales: { remove: [ENGLISH] } },
-        { headers: { "x-version": store.version } },
-      ),
-    );
-    expect(result.error).toBeNull();
-    expect(hosts).toContain(`host:${host}`);
-    expect(stale).toEqual([`store:${store.id}`]);
-    expect(gone).toEqual([`store:${store.id}:locale:${ENGLISH}`]);
   });
 
   test("takes no domain from a merchant: only the platform writes them", async () => {

@@ -74,7 +74,7 @@ export async function writeProductTranslations(
   tx: Tx,
   changes: TranslationChange[],
   locales: LockedLocales,
-): Promise<string[]> {
+) {
   const removed = changes.flatMap(({ productId, texts }) => {
     const codes = localeEntries(texts).flatMap(([locale, text]) =>
       text ? [] : [locale],
@@ -113,9 +113,9 @@ export async function writeProductTranslations(
       );
   }
   if (!rows.length) {
-    return [];
+    return;
   }
-  const freed = await tx
+  await tx
     .delete(productSlugRedirectTable)
     .where(
       or(
@@ -126,8 +126,7 @@ export async function writeProductTranslations(
           ),
         ),
       ),
-    )
-    .returning({ owner: productSlugRedirectTable.productId });
+    );
   const taken = new Set(rows.map((row) => `${row.locale}:${row.slug}`));
   const moved = rows.flatMap((row) => {
     const before = changes.find((change) => change.productId === row.productId)
@@ -167,10 +166,13 @@ export async function writeProductTranslations(
         description: rowColumn("excluded", productTranslationTable.description),
       },
     });
-  const written = new Set(changes.map((change) => change.productId));
-  return [
-    ...new Set(
-      freed.flatMap(({ owner }) => (written.has(owner) ? [] : [owner])),
-    ),
-  ];
 }
+
+export const renamed = (
+  translations: ProductModel.productTranslationEdits | undefined,
+  current: ProductModel.productResult["translations"] = {},
+) =>
+  Boolean(translations?.create?.length || translations?.delete?.length) ||
+  (translations?.update ?? []).some(
+    ({ locale, name }) => name !== undefined && name !== current[locale]?.name,
+  );
