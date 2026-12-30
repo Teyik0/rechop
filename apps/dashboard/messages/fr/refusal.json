@@ -6,6 +6,7 @@
   "refusal_already_merchant": "Ce compte appartient déjà à une équipe : une seule par compte.",
   "refusal_app_not_found": "Cette application n’a plus accès. Rechargez la page.",
   "refusal_session_not_found": "Cette session est déjà fermée. Rechargez la page.",
+  "refusal_sign_in_required": "Votre session a pris fin. Reconnectez-vous.",
   "refusal_store_handle_taken": "Une autre boutique utilise déjà cet identifiant.",
   "refusal_store_handle_reserved": "Cet identifiant est réservé.",
   "refusal_customer_not_found": "Ce client n’existe plus.",
@@ -206,5 +207,9 @@
   "refusal_customer_owner": "Seul un propriétaire de l’équipe peut oublier un client.",
   "refusal_customer_email_mismatch": "Ce n’est pas l’e-mail de ce client : tapez-le exactement.",
   "refusal_customer_forgotten": "Ce client est déjà oublié : sa fiche n’a plus ni nom ni e-mail.",
-  "refusal_customer_awaiting_payment": "Une commande de ce client attend son paiement (n° {orders}) : annulez-la, puis oubliez-le."
+  "refusal_customer_awaiting_payment": "Une commande de ce client attend son paiement (n° {orders}) : annulez-la, puis oubliez-le.",
+  "refusal_site_owner": "Seuls les propriétaires connectent un site.",
+  "refusal_site_redirect": "Cette adresse n’est pas sur un site vérifié de vos boutiques. Vérifiez le domaine dans Paramètres › Domaines, ou utilisez http://localhost pour développer.",
+  "refusal_too_many_sites": "Une organisation connecte 10 sites au plus. Supprimez-en un d’abord.",
+  "refusal_connected_site_not_found": "Ce site connecté n’existe plus. Rechargez la page."
 }

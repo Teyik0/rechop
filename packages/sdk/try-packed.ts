@@ -6,6 +6,12 @@ import { $ } from "bun";
 const ROOT = import.meta.dir;
 const FIXTURE = `${ROOT}/consumer`;
 const SHIPPED = ["README.md", "LICENSE"];
+const ADMIN_ON_NODE = `
+  import { rechopSignIn } from "@rechop/sdk/admin";
+  const site = { clientId: "id", clientSecret: "secret", redirectUri: "https://shop.example/admin/callback", scopes: ["catalog:read"] };
+  const { url } = await rechopSignIn(site).start();
+  if (!url.startsWith("https://dashboard.rechop.app/api/auth/oauth2/authorize?")) throw new Error(url);
+`;
 const INTERNAL =
   /"(?:elysia|@elysia\/[\w-]+|typebox|@rechop\/(?!sdk")[\w-]+)"/u;
 
@@ -73,4 +79,6 @@ if (problems.length) {
 
 await $`bunx tsc -p .`.cwd(app);
 await $`bunx tsc -p tsconfig.nodenext.json`.cwd(app);
+await $`bunx tsc -p tsconfig.admin.json`.cwd(app);
+await $`node --input-type=module --eval ${ADMIN_ON_NODE}`.cwd(app);
 console.log(`The packed SDK installs and compiles alone in ${app}`);

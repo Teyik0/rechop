@@ -25,6 +25,12 @@ export const RESERVED_SLUGS = {
 export const API_KEY_DEFAULT_DAYS = 30;
 export const API_KEY_MAX_DAYS = 90;
 
+export const MAX_SITE_NAME = 64;
+export const MAX_CONNECTED_SITES = 10;
+export const SITE_CLIENT_PREFIX = "rco_";
+export const SITE_SECRET_PREFIX = "rca_";
+export const SITE_IDENTITY_SCOPES = ["openid", "offline_access"];
+
 export const INVITATION_DAYS = 7;
 export const INVITATIONS_PER_MINUTE = 10;
 export const INVITATION_PATH = "/invitation";

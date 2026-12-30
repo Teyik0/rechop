@@ -506,7 +506,7 @@ export function PackEditor({
               query: { ids },
             });
             if (error) {
-              throw new Error(error.value.detail ?? error.value.title);
+              throw new Error(error.value.detail);
             }
             return data;
           },

@@ -11,6 +11,7 @@
   "files": {
     "includes": [
       "!packages/sdk/src/contract.gen.ts",
+      "!packages/sdk/src/admin.gen.ts",
       "!packages/sdk/contract/shared.gen.d.ts",
     ],
   },

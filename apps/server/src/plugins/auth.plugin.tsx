@@ -29,9 +29,18 @@ import VerifyEmail, {
 import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { brandOf, publicOrigin, sender } from "@rechop/server/lib/brand";
 import { db } from "@rechop/server/lib/db";
-import { env, mcpResourceUrl } from "@rechop/server/lib/env";
+import {
+  apiUrl,
+  authIssuer,
+  env,
+  mcpResourceUrl,
+} from "@rechop/server/lib/env";
 import { allowedHosts, platformOrigins } from "@rechop/server/lib/hosts";
-import { IDENTITY_SCOPES, MCP_SCOPES } from "@rechop/server/lib/scopes";
+import {
+  IDENTITY_SCOPES,
+  MCP_SCOPES,
+  SITE_SCOPES,
+} from "@rechop/server/lib/scopes";
 import { fromProxy } from "@rechop/server/lib/shopper-ip";
 import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
 import {
@@ -40,6 +49,7 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
+import { verifyBearerToken } from "better-auth/oauth2";
 import {
   admin,
   emailOTP,
@@ -52,7 +62,7 @@ import {
   organization,
   twoFactor,
 } from "better-auth/plugins";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, isNull, or, sql } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
 import { log as events } from "evlog";
@@ -60,6 +70,8 @@ import { Resend } from "resend";
 
 import {
   memberTable,
+  oauthClientTable,
+  oauthConsentTable,
   organizationTable,
   userTable,
 } from "../../drizzle/schema";
@@ -85,6 +97,11 @@ import {
   SIGN_UPS_PER_WINDOW,
   WITHOUT_TWO_FACTOR,
 } from "../modules/organizations/constants";
+import { SiteSignInUnavailable } from "../modules/organizations/errors";
+import {
+  LOOPBACK,
+  siteRedirect,
+} from "../modules/organizations/helpers/connected-sites";
 import { sendInvitation } from "../modules/organizations/helpers/invitation-email";
 import {
   dropExpiredInvitation,
@@ -97,6 +114,8 @@ import {
   keepOnlySession,
 } from "../modules/organizations/helpers/sign-ins";
 import { loggerPlugin } from "./logger.plugin";
+import type { SiteDomain } from "./site-scopes";
+import { opensDomain } from "./site-scopes";
 import { socialSecondFactor } from "./social-second-factor";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -119,8 +138,18 @@ export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>
   method === "GET" || method === "HEAD" ? "mcp:read" : "mcp:write";
 
+const SITE_SCOPE_SET = new Set<string>(SITE_SCOPES);
+
 const grantsAdmin = (scopes: readonly string[]) =>
-  scopes.some((scope) => scope.startsWith("mcp:"));
+  scopes.some((scope) => scope.startsWith("mcp:") || SITE_SCOPE_SET.has(scope));
+
+const organizationOfClient = async (clientId: string) => {
+  const [client] = await db
+    .select({ organizationId: oauthClientTable.referenceId })
+    .from(oauthClientTable)
+    .where(eq(oauthClientTable.clientId, clientId));
+  return client?.organizationId ?? null;
+};
 
 interface TeamBody {
   invitationId?: unknown;
@@ -267,6 +296,98 @@ const dropAgentRequest = async (
   }
 };
 
+const consentOfSite = async (
+  userId: string | undefined,
+  clientId: unknown,
+  organizationId: string,
+) => {
+  if (typeof clientId !== "string") {
+    return {};
+  }
+  const [consent] = userId
+    ? await db
+        .select({ id: oauthConsentTable.id })
+        .from(oauthConsentTable)
+        .where(
+          and(
+            eq(oauthConsentTable.userId, userId),
+            eq(oauthConsentTable.clientId, clientId),
+            eq(oauthConsentTable.referenceId, organizationId),
+          ),
+        )
+    : [];
+  const member =
+    consent && userId ? await membership(userId, organizationId) : null;
+  if (!(consent && member)) {
+    throw new APIError("BAD_REQUEST", {
+      error: "invalid_grant",
+      error_description:
+        "This member no longer opens this site: sign in again through Rechop.",
+    });
+  }
+  if (!member.verified) {
+    throw new APIError("BAD_REQUEST", {
+      error: "invalid_grant",
+      error_description: "Members must enable two-factor authentication.",
+      code: "TWO_FACTOR_SETUP_REQUIRED",
+    });
+  }
+  return { consent: consent.id };
+};
+
+const checkSiteRequest = async (query: URLSearchParams) => {
+  const clientId = query.get("client_id");
+  const owner = clientId && (await organizationOfClient(clientId));
+  if (!owner) {
+    return null;
+  }
+  if (!(await siteRedirect(owner, query.get("redirect_uri") ?? ""))) {
+    throw new APIError("BAD_REQUEST", {
+      code: "SITE_REDIRECT_NOT_ALLOWED",
+      message:
+        "This site's return address is no longer on a verified domain of its stores.",
+    });
+  }
+  if (
+    !(query.get("scope") ?? "")
+      .split(" ")
+      .some((scope) => SITE_SCOPE_SET.has(scope))
+  ) {
+    throw new APIError("BAD_REQUEST", {
+      code: "SITE_SCOPE_REQUIRED",
+      message: "A connected site asks for catalog or gallery access.",
+    });
+  }
+  return owner;
+};
+
+const checkConsent = async (
+  ctx: Parameters<typeof getSessionFromCtx>[0] & {
+    body?: { accept?: unknown; oauth_query?: unknown };
+  },
+) => {
+  const session = await getSessionFromCtx<UserRow>(ctx, {
+    disableCookieCache: true,
+  });
+  const organizationId = session && activeOrganizationOf(session.session);
+  if (session && !(await isVerifiedMember(session.user.id, organizationId))) {
+    throw new APIError("FORBIDDEN", {
+      code: "MCP_MEMBER_REQUIRED",
+      message:
+        "An agent or a connected site needs a member of the organization with two-factor authentication.",
+    });
+  }
+  const query = new URLSearchParams(String(ctx.body?.oauth_query ?? ""));
+  const owner = await checkSiteRequest(query);
+  if (ctx.body?.accept !== false && owner && owner !== organizationId) {
+    throw new APIError("FORBIDDEN", {
+      code: "SITE_OF_ANOTHER_ORGANIZATION",
+      message:
+        "This site is connected to another organization: choose that one to authorize it.",
+    });
+  }
+};
+
 const BLOCKED = "BANNED_USER";
 const EMAILED_LINKS = new Set(["/magic-link/verify", "/verify-email"]);
 const refuseBlocked = () => {
@@ -305,6 +426,8 @@ export const auth = betterAuth({
     "/api-key/delete",
     "/delete-user/callback",
     "/oauth-proxy-callback",
+    "/oauth2/delete-consent",
+    "/oauth2/update-consent",
     ...CLOSED_ADMIN_PATHS,
     ...CLOSED_ORGANIZATION_PATHS,
   ],
@@ -331,22 +454,21 @@ export const auth = betterAuth({
         return;
       }
       if (ctx.path === "/oauth2/consent") {
-        const session = await getSessionFromCtx<UserRow>(ctx, {
-          disableCookieCache: true,
-        });
-        if (
-          session &&
-          !(await isVerifiedMember(
-            session.user.id,
-            activeOrganizationOf(session.session),
-          ))
-        ) {
-          throw new APIError("FORBIDDEN", {
-            code: "MCP_MEMBER_REQUIRED",
-            message:
-              "Agent access requires a member of the organization with two-factor authentication.",
-          });
-        }
+        await checkConsent(ctx);
+        return;
+      }
+      if (ctx.path === "/oauth2/authorize") {
+        await checkSiteRequest(
+          new URLSearchParams({
+            ...(ctx.method === "POST" ? ctx.body : ctx.query),
+          }),
+        );
+        return;
+      }
+      if (ctx.path === "/oauth2/continue") {
+        await checkSiteRequest(
+          new URLSearchParams(String(ctx.body?.oauth_query ?? "")),
+        );
         return;
       }
       if (
@@ -591,8 +713,15 @@ export const auth = betterAuth({
       consentPage: OAUTH_PAGES.consent,
       resource: mcpResourceUrl,
       enforcePerClientResources: false,
-      scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES],
-      refreshTokenReuseInterval: 0,
+      scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES, ...SITE_SCOPES],
+      resources: [
+        {
+          identifier: apiUrl,
+          name: "Rechop API",
+          allowedScopes: [...IDENTITY_SCOPES, ...SITE_SCOPES],
+        },
+      ],
+      allowInsecureRedirectUri: ({ hostname }) => LOOPBACK.has(hostname),
       clientRegistrationDefaultScopes: [
         "openid",
         "profile",
@@ -609,8 +738,17 @@ export const auth = betterAuth({
             ? (activeOrganizationOf(session) ?? undefined)
             : undefined,
       },
-      customAccessTokenClaims: ({ referenceId }) =>
-        referenceId ? { org: referenceId } : {},
+      customAccessTokenClaims: async ({ metadata, referenceId, user }) =>
+        referenceId
+          ? {
+              org: referenceId,
+              ...(await consentOfSite(
+                user?.id,
+                metadata?.clientId,
+                referenceId,
+              )),
+            }
+          : {},
     }),
     cimd({
       fetchClientMetadataResource,
@@ -727,11 +865,17 @@ export const auth = betterAuth({
           INVALID_TWO_FACTOR_COOKIE:
             "Session de vérification expirée. Reconnectez-vous.",
           MCP_MEMBER_REQUIRED:
-            "L’accès d’un agent demande un membre de l’organisation avec la double authentification.",
+            "Un agent ou un site connecté demande un membre de l’organisation avec la double authentification.",
           OTP_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           OTP_HAS_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           PROVIDER_NOT_FOUND:
             "La connexion avec Google n’est pas disponible sur ce site. Utilisez votre e-mail.",
+          SITE_REDIRECT_NOT_ALLOWED:
+            "L’adresse de retour de ce site n’est plus sur un domaine vérifié de ses boutiques.",
+          SITE_SCOPE_REQUIRED:
+            "Un site connecté demande l’accès au catalogue ou à la galerie.",
+          SITE_OF_ANOTHER_ORGANIZATION:
+            "Ce site est connecté à une autre organisation : choisissez-la pour l’autoriser.",
           PASSWORD_COMPROMISED:
             "Ce mot de passe figure dans une fuite de données. Choisissez-en un autre.",
           TOO_MANY_ATTEMPTS: "Trop de tentatives. Demandez un nouveau code.",
@@ -845,7 +989,7 @@ export const isVerifiedMember = async (
 ) => (await membership(userId, organizationId))?.verified === true;
 
 export interface Delegation {
-  agent: { id: string; via: "api-key" | "chat" | "mcp" };
+  agent: { id: string; via: "api-key" | "chat" | "mcp" | "site" };
   apiKeyScopes?: ReadonlySet<string>;
   organizationId?: string;
   user: User;
@@ -875,6 +1019,83 @@ const apiKeyDelegation = async (
           (verified.permissions?.mcp ?? []).map((action) => `mcp:${action}`),
         ),
         organizationId: verified.referenceId,
+        user,
+      }
+    : null;
+};
+
+const SITE_TOKEN = /^Bearer (?<token>[\w-]+\.[\w-]+\.[\w-]+)$/u;
+const siteIssuer = authIssuer(apiUrl);
+const SITE_KEYS = {};
+
+const isInvalidToken = (error: unknown) =>
+  error instanceof Error && "statusCode" in error && error.statusCode === 401;
+
+const siteClaims = async (token: string) => {
+  try {
+    return await verifyBearerToken(token, {
+      jwksFetch: () => auth.api.getJwks(),
+      jwksCacheKey: SITE_KEYS,
+      verifyOptions: {
+        issuer: siteIssuer,
+        audience: apiUrl,
+        requiredClaims: ["azp", "sub", "org", "consent"],
+      },
+    });
+  } catch (error) {
+    if (isInvalidToken(error)) {
+      return null;
+    }
+    const unavailable = new SiteSignInUnavailable();
+    unavailable.cause = error;
+    throw unavailable;
+  }
+};
+
+const siteDelegation = async (request: Request): Promise<Delegation | null> => {
+  const token = SITE_TOKEN.exec(request.headers.get("authorization") ?? "")
+    ?.groups?.token;
+  if (!token) {
+    return null;
+  }
+  const claims = await siteClaims(token);
+  const scopes = String(claims?.scope ?? "")
+    .split(" ")
+    .filter((scope) => SITE_SCOPE_SET.has(scope));
+  if (!(claims && typeof claims.org === "string" && scopes.length)) {
+    return null;
+  }
+  const clientId = String(claims.azp);
+  const [user] = await db
+    .select(getTableColumns(userTable))
+    .from(userTable)
+    .innerJoin(
+      oauthConsentTable,
+      and(
+        eq(oauthConsentTable.userId, userTable.id),
+        eq(oauthConsentTable.clientId, clientId),
+        eq(oauthConsentTable.referenceId, claims.org),
+        eq(oauthConsentTable.id, String(claims.consent)),
+      ),
+    )
+    .innerJoin(
+      oauthClientTable,
+      and(
+        eq(oauthClientTable.clientId, clientId),
+        eq(oauthClientTable.referenceId, claims.org),
+        or(
+          isNull(oauthClientTable.disabled),
+          eq(oauthClientTable.disabled, false),
+        ),
+      ),
+    )
+    .where(eq(userTable.id, String(claims.sub)))
+    .limit(1);
+  return user
+    ? {
+        agent: { id: clientId, via: "site" },
+        apiKeyScopes: new Set(scopes),
+        organizationId: claims.org,
         user,
       }
     : null;
@@ -911,9 +1132,14 @@ const verifiedOrganization = async (
     : null;
 };
 
+type MemberEntry = true | "session" | SiteDomain | readonly SiteDomain[];
+
+const domainsOf = (entry: MemberEntry): readonly SiteDomain[] =>
+  entry === true || entry === "session" ? [] : [entry].flat();
+
 const memberActor = async (
   request: Request,
-  entry: true | "session",
+  entry: MemberEntry,
 ): Promise<
   Partial<Omit<Delegation, "organizationId">> & {
     organizationId: string | null;
@@ -924,7 +1150,8 @@ const memberActor = async (
       ? null
       : (delegatedUsers.get(request) ??
         ((await servesAccounts(request))
-          ? await apiKeyDelegation(request.headers.get("x-api-key"))
+          ? ((await apiKeyDelegation(request.headers.get("x-api-key"))) ??
+            (await siteDelegation(request)))
           : null));
   if (delegation) {
     return { ...delegation, organizationId: delegation.organizationId ?? null };
@@ -996,14 +1223,20 @@ export const betterAuthPlugin = new Elysia({
         return { user };
       },
     }),
-    member: (entry: true | "session") => ({
-      async derive({ log, request, problem, set }) {
+    member: (entry: MemberEntry) => ({
+      ...(domainsOf(entry).length > 0 && {
+        detail: { "x-site-domains": domainsOf(entry) },
+      }),
+      async derive({ body, log, request, problem, set }) {
         const { agent, apiKeyScopes, organizationId, user } = await memberActor(
           request,
           entry,
         );
         if (!user) {
-          return problem("Unauthorized");
+          return problem("Unauthorized", {
+            code: "SIGN_IN_REQUIRED",
+            detail: "Sign in as a member of the organization.",
+          });
         }
         log.set({
           user: { id: user.id, role: user.role },
@@ -1037,10 +1270,17 @@ export const betterAuthPlugin = new Elysia({
         }
 
         const scope = requiredScope(request.method);
-        if (apiKeyScopes && !apiKeyScopes.has(scope)) {
+        if (
+          apiKeyScopes &&
+          !apiKeyScopes.has(scope) &&
+          !opensDomain(apiKeyScopes, domainsOf(entry), request.method, body)
+        ) {
           return problem("Forbidden", {
             code: "INSUFFICIENT_SCOPE",
-            detail: `This API key lacks the ${scope} scope.`,
+            detail:
+              agent?.via === "site"
+                ? "This connected site has no access to this route."
+                : `This API key lacks the ${scope} scope.`,
           });
         }
 

@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 
 import ts from "typescript-5";
 
-const [wasPath, nowPath] = Bun.argv.slice(2);
+const [wasPath, nowPath, preview] = Bun.argv.slice(2);
 if (!(wasPath && nowPath)) {
   throw new Error(
-    "Usage: bun contract/compatible.ts <published contract.gen.ts> <new contract.gen.ts>",
+    "Usage: bun contract/compatible.ts <published contract.gen.ts> <new contract.gen.ts> [--preview]",
   );
 }
 
@@ -15,7 +15,7 @@ const SECTIONS = {
   body: "a field sites send is no longer accepted",
   query: "a parameter sites send is no longer accepted",
 } as const;
-const PREVIEW = new Set([
+const ACCOUNT_ROUTES = [
   "account",
   "accountCode",
   "accountDeletion",
@@ -29,7 +29,7 @@ const PREVIEW = new Set([
   "accountUpdate",
   "addressRead",
   "addressSuggestions",
-]);
+];
 const MESSAGE_LENGTH = 600;
 const CHECK = /^export const (?<route>\w+)_(?<section>\w+):/u;
 const ROUTE = /^ {2}(?<route>\w+): \{$/gmu;
@@ -43,6 +43,7 @@ const routesOf = async (path: string) =>
   );
 const was = await routesOf(wasPath);
 const now = new Set(await routesOf(nowPath));
+const PREVIEW = new Set(preview === "--preview" ? was : ACCOUNT_ROUTES);
 const unknown = [...PREVIEW].filter(
   (route) => !(was.includes(route) || now.has(route)),
 );
@@ -209,7 +210,7 @@ const blocking = problems.filter(({ route }) => !PREVIEW.has(route));
 if (previewed.length) {
   console.log(
     [
-      "The account routes are a preview until a merchant's own site uses them: these breaks do not fail the check. Say each one in the pull request, with before and after.",
+      "These routes are a preview until a merchant's own site uses them: these breaks do not fail the check. Say each one in the pull request, with before and after.",
       ...previewed.map(({ text }) => text),
     ].join("\n\n"),
   );
