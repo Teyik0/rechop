@@ -21,7 +21,7 @@ export const siteFormTool = {
     redirectUri,
     catalog: t.Boolean({
       description:
-        "Whether the site creates and changes products, their choices, prices and status.",
+        "Whether the site creates, changes and deletes products and categories, with their choices, prices, stock and status.",
     }),
     gallery: t.Boolean({
       description: "Whether the site changes the photos of the stores.",

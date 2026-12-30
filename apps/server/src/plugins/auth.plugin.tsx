@@ -358,7 +358,7 @@ const checkSiteRequest = async (query: URLSearchParams) => {
 
 const checkConsent = async (
   ctx: Parameters<typeof getSessionFromCtx>[0] & {
-    body?: { oauth_query?: unknown };
+    body?: { accept?: unknown; oauth_query?: unknown };
   },
 ) => {
   const session = await getSessionFromCtx<UserRow>(ctx, {
@@ -374,7 +374,7 @@ const checkConsent = async (
   }
   const query = new URLSearchParams(String(ctx.body?.oauth_query ?? ""));
   const owner = await checkSiteRequest(query);
-  if (owner && owner !== organizationId) {
+  if (ctx.body?.accept !== false && owner && owner !== organizationId) {
     throw new APIError("FORBIDDEN", {
       code: "SITE_OF_ANOTHER_ORGANIZATION",
       message:

@@ -1,5 +1,5 @@
 import { db } from "@rechop/server/lib/db";
-import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, like, sql } from "drizzle-orm";
 
 import {
   accountTable,
@@ -179,7 +179,11 @@ export const accountService = {
       await tx
         .delete(verificationTable)
         .where(
-          sql`CASE WHEN ${verificationTable.value} LIKE ${AUTHORIZATION_CODE} THEN ${verificationTable.value}::jsonb @> ${JSON.stringify({ userId, query: { client_id: clientId } })}::jsonb ELSE false END`,
+          and(
+            like(verificationTable.value, AUTHORIZATION_CODE),
+            sql`strpos(${verificationTable.value}, ${`"userId":${JSON.stringify(userId)}`}) > 0`,
+            sql`strpos(${verificationTable.value}, ${`"client_id":${JSON.stringify(clientId)}`}) > 0`,
+          ),
         );
       return app;
     });

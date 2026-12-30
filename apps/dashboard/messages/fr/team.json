@@ -125,7 +125,7 @@
   "team_site_redirect": "Adresse de retour",
   "team_site_redirect_hint": "Sur un site vérifié de vos boutiques (Réglages › Domaines), ou http://localhost pendant le développement.",
   "team_site_access": "Ce que le site peut faire",
-  "team_site_catalog": "Catalogue : produits, menus, prix, brouillon ou publié",
+  "team_site_catalog": "Catalogue : produits, catégories, prix, stock, publication",
   "team_site_gallery": "Galerie des boutiques",
   "team_site_copy_now": "Copiez ces identifiants maintenant : le secret ne sera plus affiché. Gardez-les dans les secrets du serveur de votre site, jamais dans le navigateur.",
   "team_site_copy": "Copier les identifiants",

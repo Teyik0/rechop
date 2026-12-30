@@ -169,7 +169,7 @@ const authPost = (
     }),
   );
 
-const consent = (cookie: string, oauthQuery: string) =>
+const consent = (cookie: string, oauthQuery: string, accept = true) =>
   auth.handler(
     new Request(`${issuer}/oauth2/consent`, {
       method: "POST",
@@ -178,7 +178,7 @@ const consent = (cookie: string, oauthQuery: string) =>
         "content-type": "application/json",
         "cf-connecting-ip": newCallerAddress(),
       },
-      body: JSON.stringify({ accept: true, oauth_query: oauthQuery }),
+      body: JSON.stringify({ accept, oauth_query: oauthQuery }),
     }),
   );
 
@@ -665,6 +665,11 @@ describe.concurrent("connected sites", () => {
     expect(await refused.json()).toMatchObject({
       code: "SITE_OF_ANOTHER_ORGANIZATION",
     });
+    const denied = await consent(other.cookie, oauthQuery, false);
+    expect(denied.status).toBe(200);
+    expect(((await denied.json()) as { url: string }).url).toContain(
+      "error=access_denied",
+    );
 
     const now = new Date();
     expect(
@@ -754,12 +759,9 @@ describe.concurrent("connected sites", () => {
     expect(renewed.status).toBe(200);
   });
 
-  test("a member without two-factor any more gets 403 and no new token, and a code not exchanged before a revoke opens nothing", async () => {
+  test("a member without two-factor any more gets 403 and no new token", async () => {
     const owner = await createOwner();
-    const [loses, revokes] = await Promise.all([
-      join(owner.organizationId, "member"),
-      join(owner.organizationId, "member"),
-    ]);
+    const loses = await join(owner.organizationId, "member");
     const site = await connect(owner.cookie);
     const tokens = await signIn(loses.cookie, site);
     await testDb.db
@@ -778,21 +780,47 @@ describe.concurrent("connected sites", () => {
     });
     expect(refreshed.status).toBe(400);
     expect(await refreshed.json()).toMatchObject({ error: "invalid_grant" });
+  });
+
+  test("a revoke drops the codes not exchanged yet, even after a new consent, whatever the codes of others hold", async () => {
+    const owner = await createOwner();
+    const [revokes, other] = await Promise.all([
+      join(owner.organizationId, "member"),
+      createOwner(),
+    ]);
+    const site = await connect(owner.cookie);
+    const foreign = await connect(other.cookie);
+    await signIn(other.cookie, foreign);
+    const query = authorizeQuery(foreign.clientId, "openid catalog:write");
+    query.set("state", "a\0b");
+    const hostile = await auth.handler(
+      new Request(`${issuer}/oauth2/authorize?${query}`, {
+        headers: {
+          cookie: other.cookie,
+          "cf-connecting-ip": newCallerAddress(),
+        },
+      }),
+    );
+    expect(hostile.headers.get("location")).toContain("code=");
 
     const pending = await codeOf(revokes.cookie, site);
-    const { error: notRevoked } = await treaty(accountRouter, {
+    const kept = await codeOf(owner.cookie, site);
+    const { error } = await treaty(accountRouter, {
       headers: { cookie: revokes.cookie },
     })
       .account.apps({ clientId: site.clientId })
       .delete();
-    expect(notRevoked).toBeNull();
-    const exchanged = await tokenRequest(site, {
-      grant_type: "authorization_code",
-      code: pending.code,
-      redirect_uri: REDIRECT_URI,
-      code_verifier: pending.verifier,
-    });
-    expect(exchanged.status).not.toBe(200);
+    expect(error).toBeNull();
+    await signIn(revokes.cookie, site);
+    const exchange = ({ code, verifier }: typeof pending) =>
+      tokenRequest(site, {
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: verifier,
+      });
+    expect((await exchange(pending)).status).not.toBe(200);
+    expect((await exchange(kept)).status).toBe(200);
   });
 
   test("an expired token answers 401, keys that cannot be read 503", async () => {
