@@ -4,7 +4,6 @@ import { t } from "elysia";
 import { Page } from "../../../components/page";
 import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
-import { organizationSlug } from "../../../lib/organization";
 import { m } from "../../../paraglide/messages";
 import { StockProducts } from "./components/stock-products";
 import {
@@ -18,7 +17,7 @@ import {
 export const route = defineRoute("/$org/stocks/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug }),
+    params: t.Object({ org: t.String() }),
     query: stocksQuery,
   })
   .loader(({ headers: { cookie }, query }) => {

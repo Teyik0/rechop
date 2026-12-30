@@ -4,14 +4,13 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { ApiKeysCard } from "./components/api-keys-card";
 import { InvitationsCard } from "./components/invitations-card";
 import { MembersCard } from "./components/members-card";
 
 export const route = defineRoute("/$org/settings/team/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(({ headers: { cookie } }) => {
     const team = (async () => {
       const { data, error } = await api.organization.team.get({

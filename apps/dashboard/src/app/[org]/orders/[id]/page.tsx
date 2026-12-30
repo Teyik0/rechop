@@ -4,14 +4,13 @@ import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { OrderView } from "../components/order-view";
 
 export const route = defineRoute("/$org/orders/$id/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug, id: uuid }),
+    params: t.Object({ org: t.String(), id: uuid }),
   })
   .loader(async ({ headers: { cookie }, params }) => {
     const [{ data, error }, locations] = await Promise.all([

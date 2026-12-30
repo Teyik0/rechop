@@ -10,7 +10,6 @@ import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount, formatPercent } from "../../../lib/format";
-import { organizationSlug } from "../../../lib/organization";
 import { m } from "../../../paraglide/messages";
 import { CustomersTable, PAGE_SIZE } from "./components/customers-table";
 import type { CustomersQuery } from "./components/customers-toolbar";
@@ -22,7 +21,7 @@ import {
 export const route = defineRoute("/$org/customers/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug }),
+    params: t.Object({ org: t.String() }),
     query: customersQuery,
   })
   .loader(({ headers: { cookie }, query }) => {

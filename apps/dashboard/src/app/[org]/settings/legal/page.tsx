@@ -4,13 +4,12 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { SellerForm } from "./components/seller-form";
 import { TextsCard } from "./components/texts-card";
 
 export const route = defineRoute("/$org/settings/legal/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(({ headers: { cookie } }) => {
     const legal = (async () => {
       const [seller, texts, team] = await Promise.all([

@@ -7,7 +7,6 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { packView } from "../components/pack-draft";
 import { PackEditor } from "../components/pack-editor";
@@ -17,7 +16,7 @@ import { productView } from "../components/product-view";
 export const route = defineRoute("/$org/products/$slug/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug, slug: t.String() }),
+    params: t.Object({ org: t.String(), slug: t.String() }),
   })
   .loader(async ({ headers: { cookie }, catalogLocale, params }) => {
     const locale = await catalogLocale;

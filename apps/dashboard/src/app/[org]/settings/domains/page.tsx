@@ -4,12 +4,11 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { StoreSites } from "./components/store-sites";
 
 export const route = defineRoute("/$org/settings/domains/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(({ headers: { cookie } }) => {
     const sites = (async () => {
       const { data, error } = await api.stores.get.live({

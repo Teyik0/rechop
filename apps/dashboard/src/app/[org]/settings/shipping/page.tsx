@@ -5,13 +5,12 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { ShippingRates } from "./components/shipping-rates";
 import { LIVE_FREE_SHIPPING } from "./constants";
 
 export const route = defineRoute("/$org/settings/shipping/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(({ headers: { cookie } }) => {
     const rates = (async () => {
       const [stores, discounts, seller, locations] = await Promise.all([

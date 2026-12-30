@@ -9,7 +9,6 @@ import { ListSkeleton, StatsSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount, formatWholePercent, plural } from "../../../lib/format";
-import { organizationSlug } from "../../../lib/organization";
 import { m } from "../../../paraglide/messages";
 import { QuickEditProvider } from "./components/product-quick-edit";
 import type { ProductsQuery } from "./components/products-query";
@@ -25,7 +24,7 @@ import { useFacets } from "./components/use-facets";
 export const route = defineRoute("/$org/products/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug }),
+    params: t.Object({ org: t.String() }),
     query: productsQuery,
   })
   .loader(({ headers: { cookie }, catalogLocale, query }) => {

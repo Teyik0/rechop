@@ -12,7 +12,6 @@ import { useOptimistic, useTransition } from "react";
 import { useNavigate } from "../../../components/link";
 import { Page } from "../../../components/page";
 import { api, authClient } from "../../../lib/api";
-import { organizationSlug } from "../../../lib/organization";
 import { m } from "../../../paraglide/messages";
 import { AccountRail } from "./components/account-rail";
 import { AppsCard } from "./components/apps-card";
@@ -30,7 +29,7 @@ import { TwoFactorCard } from "./components/two-factor-card";
 export const route = defineRoute("/$org/account/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug }),
+    params: t.Object({ org: t.String() }),
     query: t.Object(
       {
         tab: t.Optional(

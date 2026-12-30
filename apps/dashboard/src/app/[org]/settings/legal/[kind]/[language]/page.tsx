@@ -7,7 +7,6 @@ import { t } from "elysia";
 import { Link } from "../../../../../../components/link";
 import { Page } from "../../../../../../components/page";
 import { api } from "../../../../../../lib/api";
-import { organizationSlug } from "../../../../../../lib/organization";
 import { m } from "../../../../../../paraglide/messages";
 import { TextEditor } from "../../components/text-editor";
 import { LEGAL_TEXTS, titleOf } from "../../constants";
@@ -16,7 +15,7 @@ export const route = defineRoute("/$org/settings/legal/$kind/$language/")
   .config({
     mode: "ssr",
     params: t.Object({
-      org: organizationSlug,
+      org: t.String(),
       kind: t.String(),
       language: localeCode,
     }),

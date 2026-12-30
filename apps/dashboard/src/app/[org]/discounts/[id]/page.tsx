@@ -3,14 +3,13 @@ import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { DiscountEditor } from "../components/discount-editor";
 
 export const route = defineRoute("/$org/discounts/$id/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug, id: t.String() }),
+    params: t.Object({ org: t.String(), id: t.String() }),
   })
   .loader(async ({ catalogLocale, headers: { cookie }, params }) => {
     const [{ data, error }, shown] = await Promise.all([

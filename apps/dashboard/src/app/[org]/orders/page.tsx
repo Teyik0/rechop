@@ -69,7 +69,7 @@ import {
   plural,
 } from "../../../lib/format";
 import { localized, organizationPage } from "../../../lib/links";
-import { organizationSlug, useOrganization } from "../../../lib/organization";
+import { useOrganization } from "../../../lib/organization";
 import { m } from "../../../paraglide/messages";
 import { OrderRow } from "./components/order-row";
 import { countOf, OrderBadges, ShippingState } from "./components/order-status";
@@ -112,7 +112,7 @@ import {
 export const route = defineRoute("/$org/orders/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug }),
+    params: t.Object({ org: t.String() }),
     query: ordersQuery,
   })
   .loader(

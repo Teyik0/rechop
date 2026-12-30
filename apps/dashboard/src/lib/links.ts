@@ -1,6 +1,5 @@
 import {
   ORGANIZATION_HEADER,
-  ORGANIZATION_SLUG,
   RESERVED_SLUGS,
 } from "@rechop/server/modules/organizations/constants";
 import type { RoutePattern } from "@teyik0/furin/link";
@@ -30,7 +29,7 @@ type RootName<Pattern extends string> =
 
 const RESERVED: Record<Locale | RootName<RoutePattern>, true> = RESERVED_SLUGS;
 
-const SCOPE = new RegExp(`^/(?<slug>${ORGANIZATION_SLUG})(?=/|$)`, "u");
+const SCOPE = /^\/(?<slug>[^/]+)(?=\/|$)/u;
 
 export const organizationIn = (pathname: string) => {
   const slug = SCOPE.exec(withoutLocale(pathname))?.groups?.slug;

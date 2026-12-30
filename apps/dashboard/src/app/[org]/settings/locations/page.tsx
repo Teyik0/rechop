@@ -4,12 +4,11 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { ListSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { LocationsTable } from "./components/locations-table";
 
 export const route = defineRoute("/$org/settings/locations/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(({ headers: { cookie } }) => {
     const list = (async () => {
       const [locations, stores] = await Promise.all([

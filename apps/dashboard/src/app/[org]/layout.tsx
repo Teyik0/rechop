@@ -12,14 +12,13 @@ import { Toaster } from "../../components/toaster";
 import { api, organizationsOf } from "../../lib/api";
 import { localized, organizationPage, screenOf } from "../../lib/links";
 import { LocalesContext } from "../../lib/locales";
-import { organizationSlug } from "../../lib/organization";
 import { panelOpen } from "../../lib/panel-state";
 import { priceGroups, PriceListsContext } from "../../lib/prices";
 import { StoresContext } from "../../lib/stores";
 import { m } from "../../paraglide/messages";
 
 export const route = defineRoute("/$org")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(async ({ cookie, headers, params, path, redirect }) => {
     const [entry, locales, stores] = await Promise.all([
       organizationsOf(headers.cookie ?? ""),

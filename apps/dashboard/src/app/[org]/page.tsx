@@ -34,7 +34,6 @@ import {
   plural,
   stockAlert,
 } from "../../lib/format";
-import { organizationSlug } from "../../lib/organization";
 import { m } from "../../paraglide/messages";
 import { EuSales } from "./components/eu-sales";
 import type { setupState, storeLaunch } from "./components/open-your-store";
@@ -55,7 +54,7 @@ import { OrderBadges } from "./orders/components/order-status";
 import { ALL_LOCATIONS } from "./orders/constants";
 
 export const route = defineRoute("/$org/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(({ headers: { cookie } }) => {
     const orders = (async () => {
       const { data, error } = await api.orders.facets.get.live({

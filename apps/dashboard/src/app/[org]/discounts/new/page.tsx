@@ -2,12 +2,11 @@ import { defineRoute } from "@teyik0/furin";
 import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { DiscountEditor } from "../components/discount-editor";
 
 export const route = defineRoute("/$org/discounts/new/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .head(() => ({ meta: [{ title: `${m.discounts_new()} — Rechop` }] }))
   .page(() => (
     <Page

@@ -12,7 +12,6 @@ import {
   formatAverages,
   formatCount,
 } from "../../../../lib/format";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { countOf } from "../../orders/components/order-status";
 import { PAID_STATUSES, UNPAID_STATUSES } from "../../orders/constants";
@@ -23,7 +22,7 @@ import { ForgetCustomer } from "../components/forget-customer";
 export const route = defineRoute("/$org/customers/$id/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug, id: t.String() }),
+    params: t.Object({ org: t.String(), id: t.String() }),
   })
   .loader(async ({ headers: { cookie }, params }) => {
     const facetsRequest = (async () => {

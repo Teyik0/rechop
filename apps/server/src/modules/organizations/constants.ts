@@ -2,7 +2,6 @@ export const DAY = 24 * 60 * 60;
 
 export const ORGANIZATION_HEADER = "x-organization";
 
-export const ORGANIZATION_SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*";
 export const RESERVED_SLUGS = {
   account: true,
   api: true,

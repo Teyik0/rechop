@@ -5,7 +5,6 @@ import { t } from "elysia";
 import { Page } from "../../../components/page";
 import { SettingsCard } from "../../../components/settings-card";
 import { api } from "../../../lib/api";
-import { organizationSlug } from "../../../lib/organization";
 import { m } from "../../../paraglide/messages";
 import { LanguagesCard } from "./components/languages-card";
 import { OrganizationNameCard } from "./components/organization-name-card";
@@ -13,7 +12,7 @@ import { PaymentAccountCard } from "./components/payment-account-card";
 import { PlanCard } from "./components/plan-card";
 
 export const route = defineRoute("/$org/settings/")
-  .config({ mode: "ssr", params: t.Object({ org: organizationSlug }) })
+  .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(({ headers: { cookie } }) => {
     const canManage = (async () => {
       const { data, error } = await api.organization.team.get({

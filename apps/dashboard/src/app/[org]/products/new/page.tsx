@@ -6,7 +6,6 @@ import { Page } from "../../../../components/page";
 import { PlanLimit } from "../../../../components/plan-limit";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
-import { organizationSlug } from "../../../../lib/organization";
 import { m } from "../../../../paraglide/messages";
 import { PackEditor } from "../components/pack-editor";
 import { ProductEditor } from "../components/product-editor";
@@ -14,7 +13,7 @@ import { ProductEditor } from "../components/product-editor";
 export const route = defineRoute("/$org/products/new/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug }),
+    params: t.Object({ org: t.String() }),
     query: t.Object({ kind: t.Optional(productKind) }),
   })
   .loader(({ headers: { cookie }, catalogLocale, query }) => {

@@ -3,13 +3,12 @@ import { defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
 import { api } from "../../../../../lib/api";
-import { organizationSlug } from "../../../../../lib/organization";
 import { LocationEditor } from "../components/location-editor";
 
 export const route = defineRoute("/$org/settings/locations/$id/")
   .config({
     mode: "ssr",
-    params: t.Object({ org: organizationSlug, id: uuid }),
+    params: t.Object({ org: t.String(), id: uuid }),
   })
   .loader(async ({ headers: { cookie }, params: { id } }) => {
     const [{ data: locations, error }, stores] = await Promise.all([
