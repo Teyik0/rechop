@@ -1,0 +1,21 @@
+scripts/thread-env.ts
+  s_953d2ffd25bac1::t_ecba413aee232e 2,10-11,35-38,100,183-213,216-231
+.gitignore
+  s_953d2ffd25bac1::t_ecba413aee232e 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38a54a1c49ef4c7458df778de9e152a37d4227c1",
+  "prompts": {},
+  "sessions": {
+    "s_953d2ffd25bac1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95a98042-fa10-403e-aef1-ad38be15c56a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
