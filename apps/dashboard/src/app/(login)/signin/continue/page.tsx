@@ -31,7 +31,7 @@ function Continue() {
           setDenied(landing.error);
           return;
         }
-        openPage(landing.path);
+        openPage(landing.path, { replace: true });
       } catch {
         setDenied(m.auth_check_failed_sign_in());
       }

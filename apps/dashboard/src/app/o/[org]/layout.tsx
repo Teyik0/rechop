@@ -6,11 +6,12 @@ import { t } from "elysia";
 
 import { AppSidebar } from "../../../components/app-sidebar";
 import { ChatPanel, ChatProvider } from "../../../components/chat";
+import { FailedPage, MissingPage } from "../../../components/failure";
+import { OneOrganization } from "../../../components/one-organization";
 import { Toaster } from "../../../components/toaster";
 import { api, organizationsOf } from "../../../lib/api";
 import { localized, organizationPage, screenOf } from "../../../lib/links";
 import { LocalesContext } from "../../../lib/locales";
-import { OrganizationContext } from "../../../lib/organization";
 import { panelOpen } from "../../../lib/panel-state";
 import { priceGroups, PriceListsContext } from "../../../lib/prices";
 import { StoresContext } from "../../../lib/stores";
@@ -63,6 +64,8 @@ export const route = defineRoute("/o/$org")
       catalogLocale: locked ? "en" : defaultLocaleOf(languages),
     };
   })
+  .notFound(MissingPage)
+  .error(FailedPage)
   .layout(
     ({
       children,
@@ -75,7 +78,7 @@ export const route = defineRoute("/o/$org")
       chatOpen,
       user,
     }) => (
-      <OrganizationContext value={organization.slug}>
+      <OneOrganization slug={organization.slug}>
         <LocalesContext value={locales}>
           <PriceListsContext value={priceLists}>
             <StoresContext value={stores}>
@@ -114,6 +117,6 @@ export const route = defineRoute("/o/$org")
             </StoresContext>
           </PriceListsContext>
         </LocalesContext>
-      </OrganizationContext>
+      </OneOrganization>
     ),
   );

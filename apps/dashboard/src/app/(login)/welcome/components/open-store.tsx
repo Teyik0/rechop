@@ -48,7 +48,7 @@ export function OpenStore({
   const [opened, setOpened] = useState(false);
   const enter = async () => {
     if (!agentRequest()) {
-      openPage("/");
+      openPage("/", { replace: true });
       return;
     }
     setOpened(!(await continueToAgent()));

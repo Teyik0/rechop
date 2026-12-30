@@ -65,16 +65,15 @@ export const chatStorage: typeof device = {
   },
 };
 
-const listOf = (userId: string) => `chat-conversations:${userId}`;
-
-const conversationsOf = (userId: string) =>
-  (localStorage.getItem(listOf(userId)) ?? "").split(" ").filter(Boolean);
+const KEPT = "chat-kept:";
 
 export const forgetChat = async (userId: string) => {
-  const conversations = [userId, ...conversationsOf(userId)];
-  localStorage.removeItem(listOf(userId));
+  const conversations = Object.keys(localStorage)
+    .filter((key) => key.startsWith(`${KEPT}${userId}:`))
+    .map((key) => key.slice(KEPT.length));
   await Promise.all(
-    conversations.map(async (id) => {
+    [userId, ...conversations].map(async (id) => {
+      localStorage.removeItem(`${KEPT}${id}`);
       forgotten.add(id);
       await chatStorage.removeItem(id);
     }),
@@ -99,17 +98,14 @@ export const conversationOf = (userId: string, organizationId: string) =>
 export const keepChatStored = (userId: string, conversation: string) => {
   localStorage.removeItem(`chat:${userId}`);
   chatStorage.removeItem(userId);
-  localStorage.setItem(
-    listOf(userId),
-    [...new Set([...conversationsOf(userId), conversation])].join(" "),
-  );
+  localStorage.setItem(`${KEPT}${conversation}`, "true");
   const onHide = () => {
     if (document.visibilityState === "hidden") {
       writeNow();
     }
   };
   const onSignOut = ({ key, newValue }: StorageEvent) => {
-    if (key === listOf(userId) && newValue === null) {
+    if (key === `${KEPT}${conversation}` && newValue === null) {
       forgotten.add(conversation);
       chatStorage.removeItem(conversation);
     }
