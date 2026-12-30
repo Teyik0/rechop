@@ -10,7 +10,6 @@ import {
   productTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
-import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
 import { CatalogBusy, patchProblem } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
@@ -153,17 +152,6 @@ const nameProblems = (
 const namesEdited = (vOps: ProductModel.bundleVariantOperations) =>
   Boolean(vOps.create?.length) ||
   (vOps.update ?? []).some(({ names }) => names);
-
-const droppedChoices = (
-  { delete: deleted = [] }: ProductModel.bundleVariantOperations,
-  changes: ContentChanges,
-) => ({
-  bundleVariantIds: deleted,
-  slotIds: [...changes.values()].flatMap((change) => change.deleted),
-  optionIds: [...changes.values()].flatMap(({ slots }) =>
-    slots.flatMap((slot) => slot.deleted),
-  ),
-});
 
 const recomposedVariants = (
   { delete: deleted = [] }: ProductModel.bundleVariantOperations,
@@ -719,12 +707,6 @@ export async function patchBundle(
         const memberships = collections
           ? await planCollections(tx, [{ productId: id, ...collections }])
           : undefined;
-        await writeCartSelections(tx, {
-          drop: {
-            ...droppedChoices(vOps, changes),
-            memberships: memberships?.removed,
-          },
-        });
         const touched = await writeBundleVariants(
           tx,
           id,

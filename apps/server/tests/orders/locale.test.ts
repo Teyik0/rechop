@@ -246,19 +246,13 @@ describe.concurrent("checkout locale", () => {
     expect(sessionOf(french.data?.order.id)).toMatchObject({ locale: LOCALE });
   });
 
-  test("reads the cart in the requested language and checks it out in it", async () => {
+  test("quotes a customer's cart in the requested language and checks it out in it", async () => {
     const { variant, fr, en, label } = await translatedVariant();
-    const { error } = await shopper
-      .stores({ storeId: spiceWorldStoreId })
-      .cart.patch(
-        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-        { query: { locale: ENABLED } },
-      );
-    expect(error).toBeNull();
+    const items = [{ variantId: variant.id, quantity: 1 }];
     const read = (locale: languageCode) =>
       shopper
         .stores({ storeId: spiceWorldStoreId })
-        .cart.get({ query: { locale } });
+        .cart.quote.post({ items }, { query: { locale } });
     const [english, french, disabled] = await Promise.all([
       read(ENABLED),
       read(LOCALE),
@@ -285,6 +279,7 @@ describe.concurrent("checkout locale", () => {
         {
           ...shopPages,
           delivery,
+          items,
           termsId: await termsIdOf(spiceWorldStoreId, ENABLED),
         },
         { query: { locale: ENABLED } },

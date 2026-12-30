@@ -650,25 +650,31 @@ describe.concurrent("shop MCP without sign-in", () => {
     const prefix = network();
     const variant = await createTestVariant(testDb, { stock: 10 });
     const items = [{ variantId: variant.id, quantity: 1 }];
+    const guest = buyer();
     const order = (from: string) =>
       agentAt(shopMcp, from).call("checkout_cart", {
         locale: LOCALE,
-        guest: { ...buyer(), items },
+        guest: { ...guest, items },
         delivery,
         termsId,
       });
+    const sessionsOf = () =>
+      stripe.create.mock.calls.filter(
+        ([params]) => params?.customer_email === guest.email,
+      ).length;
     expect((await order(`${prefix}::1`)).isError).toBe(false);
     const key = `checkout:agent:${spiceWorldStoreId}:${prefix}`;
     await testDb.db
       .update(rateLimitTable)
       .set({ count: LIMITS["checkout:agent"].max })
       .where(eq(rateLimitTable.key, key));
-    const sessions = stripe.create.mock.calls.length;
+    const sessions = sessionsOf();
+    expect(sessions).toBe(1);
     expect(await order(`${prefix}::2`)).toMatchObject({
       isError: true,
       body: { code: "CHECKOUT_LIMIT_REACHED" },
     });
-    expect(stripe.create.mock.calls.length).toBe(sessions);
+    expect(sessionsOf()).toBe(sessions);
     const site = await guestAt(spiceWorldStoreId, {
       [SHOPPER_IP_HEADER]: `${prefix}::3`,
       [PROXY_SECRET_HEADER]: PROXY_SECRET,

@@ -8,14 +8,8 @@ import { customerRouter } from "@rechop/server/modules/customers";
 import type * as CustomerModel from "@rechop/server/modules/customers/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
-import { eq, sql } from "drizzle-orm";
 
-import {
-  cartTable,
-  customerCodeTable,
-  customerTable,
-  productVariantTable,
-} from "../drizzle/schema";
+import { customerTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { otherMerchant } from "./utils/customers";
 import {
@@ -30,7 +24,6 @@ import {
   expectDefined,
   expectSingle,
   file,
-  inTurn,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -38,9 +31,7 @@ import {
   newBuyer,
   ownStock,
   randomLowerString,
-  runBlocked,
   translated,
-  waitFor,
 } from "./utils/helper";
 import type { Shopper } from "./utils/shoppers";
 import { createShopper, signInShopper } from "./utils/shoppers";
@@ -82,12 +73,6 @@ const insertCustomers = async (
   }));
 };
 
-const cartsOf = (customerId: string) =>
-  testDb.db
-    .select()
-    .from(cartTable)
-    .where(eq(cartTable.customerId, customerId));
-
 const leave = async ({
   account,
   askCode,
@@ -96,26 +81,8 @@ const leave = async ({
   await account.deletion.post({ code: await askCode(email, "deletion") });
 
 describe.concurrent("customer sheets", () => {
-  test("lists a customer from their sign-in, before any cart, and a cart write that changes nothing writes none", async () => {
-    const [shopper, variant] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb, { stock: 1 }),
-    ]);
-    const read = await shopper.cart.get(query);
-    expect(read.error).toBeNull();
-    const refused = await shopper.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
-      query,
-    );
-    expect(refused.error?.status).toBe(409);
-    const ghost = Bun.randomUUIDv7();
-    const noops = await Promise.all([
-      shopper.cart.patch({}, query),
-      shopper.cart.patch({ discountCode: null }, query),
-      shopper.cart.patch({ items: { remove: [ghost] } }, query),
-    ]);
-    expect(noops.map(({ status }) => status)).toEqual([200, 200, 422]);
-    expect(await cartsOf(shopper.customerId)).toEqual([]);
+  test("lists a customer from their sign-in, before any order", async () => {
+    const shopper = await createShopper(testDb);
 
     const { data, error } = await api.customers.get({
       query: { search: shopper.email },
@@ -136,30 +103,7 @@ describe.concurrent("customer sheets", () => {
     ]);
   });
 
-  test("keeps one cart when the first cart writes race", async () => {
-    const [shopper, cumin, paprika] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb),
-      createTestVariant(testDb),
-    ]);
-    const written = await Promise.all(
-      [cumin, paprika].map(
-        async ({ id }) =>
-          await shopper.cart.patch(
-            { items: { add: [{ variantId: id, quantity: 1 }] } },
-            query,
-          ),
-      ),
-    );
-    expect(written.map(({ error }) => error)).toEqual([null, null]);
-    expect(await cartsOf(shopper.customerId)).toHaveLength(1);
-    const { data } = await shopper.cart.get(query);
-    expect(data?.lines.map(({ variantId }) => variantId).sort()).toEqual(
-      [cumin.id, paprika.id].sort(),
-    );
-  });
-
-  test("gives a shopper who fills a cart at two merchants one sheet at each, seen only there", async () => {
+  test("gives a shopper signed in at two merchants one sheet at each, seen only there", async () => {
     const [shopper, foreign, ours] = await Promise.all([
       createShopper(testDb),
       createMember(testDb),
@@ -199,11 +143,11 @@ describe.concurrent("customer sheets", () => {
     await serveDomains(testDb, shop.id, { add: [host] });
     const there = await shopper.shopAt(originOf(host), shop.id);
     const add = (variantId: string) => ({
-      items: { add: [{ variantId, quantity: 1 }] },
+      items: [{ variantId, quantity: 1 }],
     });
     const [here, away] = await Promise.all([
-      shopper.cart.patch(add(ours.id), query),
-      there.cart.patch(add(theirs.id), query),
+      shopper.cart.quote.post(add(ours.id), query),
+      there.cart.quote.post(add(theirs.id), query),
     ]);
     expect(here.data?.lines.map(({ variantId }) => variantId)).toEqual([
       ours.id,
@@ -232,21 +176,14 @@ describe.concurrent("customer sheets", () => {
     expect(crossed.map(({ status }) => status)).toEqual([404, 404]);
   });
 
-  test("keeps the sheet of a deleted account without name or email, its orders with theirs, and drops its carts", async () => {
+  test("keeps the sheet of a deleted account without name or email, and its orders with theirs", async () => {
     const [shopper, variant] = await Promise.all([
       createShopper(testDb),
       createTestVariant(testDb),
     ]);
     const { customerId, email } = shopper;
     const order = await createTestOrder(testDb, shopper.buyer, "PAID");
-    const filled = await shopper.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(filled.error).toBeNull();
-    expect(await cartsOf(customerId)).toHaveLength(1);
     expect((await leave(shopper)).error).toBeNull();
-    expect(await cartsOf(customerId)).toEqual([]);
 
     const sheet = await api.customers({ id: customerId }).get();
     expect(sheet.data).toMatchObject({
@@ -265,146 +202,24 @@ describe.concurrent("customer sheets", () => {
     ]);
     const found = await orders.orders.get({ query: { q: email } });
     expect(found.data?.map(({ id }) => id)).toEqual([order.id]);
-    const closed = await shopper.cart.get(query);
+    const closed = await shopper.cart.quote.post(
+      { items: [{ variantId: variant.id, quantity: 1 }] },
+      query,
+    );
     expect(closed.error).toMatchObject({
       status: 401,
       value: { code: "SESSION_REQUIRED" },
     });
   });
 
-  test("writes no cart for a PATCH that changes nothing on a sheet that has none", async () => {
-    const [shopper, cumin] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb),
-    ]);
-    const first = await shopper.cart.patch(
-      { items: { add: [{ variantId: cumin.id, quantity: 1 }] } },
-      query,
-    );
-    expect(first.error).toBeNull();
-    const cartsOfSheet = () => cartsOf(shopper.customerId);
-    await testDb.db
-      .delete(cartTable)
-      .where(eq(cartTable.customerId, shopper.customerId));
-
-    const calls = await Promise.all([
-      shopper.cart.patch({}, query),
-      shopper.cart.patch({ items: {} }, query),
-      shopper.cart.patch({ discountCode: null }, query),
-    ]);
-    expect(calls.map(({ status }) => status)).toEqual([200, 200, 200]);
-    expect(calls[0].data).toMatchObject({ lines: [] });
-    expect(await cartsOfSheet()).toEqual([]);
-  });
-
-  test("writes no cart for a merge whose every line is skipped", async () => {
-    const shopper = await createShopper(testDb);
-    const missing = Bun.randomUUIDv7();
-
-    const merged = await shopper.cart.merge.post(
-      { items: [{ variantId: missing, quantity: 1 }] },
-      query,
-    );
-    expect(merged.error).toBeNull();
-    expect(merged.data).toMatchObject({
-      cart: { lines: [] },
-      skipped: [missing],
-    });
-    expect(await cartsOf(shopper.customerId)).toEqual([]);
-  });
-
-  test("drops the cart of a write that holds the sheet while its account is deleted", async () => {
-    const [shopper, cumin, paprika] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb),
-      createTestVariant(testDb),
-    ]);
-    const first = await shopper.cart.patch(
-      { items: { add: [{ variantId: cumin.id, quantity: 1 }] } },
-      query,
-    );
-    expect(first.error).toBeNull();
-    const code = await shopper.askCode(shopper.email, "deletion");
-    let deleted: ReturnType<typeof shopper.account.deletion.post> | undefined;
-    let settled = false;
-    const patched = await runBlocked(
-      testDb,
-      (tx) =>
-        tx
-          .select({ id: productVariantTable.id })
-          .from(productVariantTable)
-          .where(eq(productVariantTable.id, paprika.id))
-          .for("update"),
-      () =>
-        shopper.cart.patch(
-          { items: { add: [{ variantId: paprika.id, quantity: 1 }] } },
-          query,
-        ),
-      async () => {
-        deleted = (async () => {
-          const answer = await shopper.account.deletion.post({ code });
-          settled = true;
-          return answer;
-        })();
-        await waitFor(async () => {
-          const waiting = await testDb.db.execute(
-            sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query ilike '%from "Customer"%for update%'`,
-          );
-          expect(settled || waiting.length > 0).toBe(true);
-        });
-      },
-    );
-    expect((await deleted)?.error).toBeNull();
-    expect(patched.error).toBeNull();
-    expect(await cartsOf(shopper.customerId)).toEqual([]);
-  });
-
-  test.serial(
-    "a cart written while its account is deleted is refused, and leaves no cart",
-    async () => {
-      const [shopper, merging, cumin] = await Promise.all([
-        createShopper(testDb),
-        createShopper(testDb),
-        createTestVariant(testDb),
-      ]);
-      const item = { variantId: cumin.id, quantity: 1 };
-      const [patchCode, mergeCode] = await Promise.all([
-        shopper.askCode(shopper.email, "deletion"),
-        merging.askCode(merging.email, "deletion"),
-      ]);
-      const [deleted, patched] = await inTurn(
-        testDb,
-        customerCodeTable,
-        patchCode.id,
-        () => shopper.account.deletion.post({ code: patchCode }),
-        () => shopper.cart.patch({ items: { add: [item] } }, query),
-      );
-      const [gone, merged] = await inTurn(
-        testDb,
-        customerCodeTable,
-        mergeCode.id,
-        () => merging.account.deletion.post({ code: mergeCode }),
-        () => merging.cart.merge.post({ items: [item] }, query),
-      );
-      expect([deleted.error, gone.error]).toEqual([null, null]);
-      expect([patched.status, merged.status]).toEqual([401, 401]);
-      expect(patched.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
-      expect(merged.error?.value).toMatchObject({ code: "SESSION_REQUIRED" });
-      expect(await cartsOf(shopper.customerId)).toEqual([]);
-      expect(await cartsOf(merging.customerId)).toEqual([]);
-    },
-  );
-
   test("an order keeps the name of its checkout once the account changes it, the next one takes the new one", async () => {
     const shopper = await createShopper(testDb);
     const variant = await createTestVariant(testDb, { stock: 3 });
     const place = async () => {
-      const filled = await shopper.cart.patch(
-        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      const { data } = await shopper.checkout.post(
+        { delivery, items: [{ variantId: variant.id, quantity: 1 }] },
         query,
       );
-      expect(filled.error).toBeNull();
-      const { data } = await shopper.checkout.post({ delivery }, query);
       expectDefined(data);
       return data.order.id;
     };

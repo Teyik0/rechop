@@ -216,29 +216,6 @@ export type deletionBody = UnwrapSchema<typeof deletionBody>;
 
 export const deleted = t.ObjectClosed({ id: uuid });
 
-const exportedCart = t.ObjectClosed({
-  storeId: uuid,
-  storeName: t.String(),
-  discountCode: t.Nullable(t.String()),
-  updatedAt: t.Date(),
-  items: t.ArrayUnbounded(
-    t.ObjectClosed({
-      variantId: uuid,
-      productName: t.Nullable(t.String()),
-      quantity: t.Integer(),
-      addedBy: t.Nullable(t.String()),
-      createdAt: t.Date(),
-      choices: t.ArrayUnbounded(
-        t.ObjectClosed({
-          variantId: t.Nullable(uuid),
-          productName: t.Nullable(t.String()),
-          quantity: t.Integer(),
-        }),
-      ),
-    }),
-  ),
-});
-
 export const exported = t.ObjectClosed({
   exportedAt: t.Date(),
   merchant: t.String(),
@@ -261,7 +238,6 @@ export const exported = t.ObjectClosed({
     }),
   ),
   sessions: t.ArrayUnbounded(sessionItem),
-  carts: t.ArrayUnbounded(exportedCart),
   orders: t.ArrayUnbounded(
     t.ObjectClosed({
       ...shopperOrder.properties,

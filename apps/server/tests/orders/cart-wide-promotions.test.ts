@@ -95,8 +95,8 @@ describe.concurrent("Cart-wide promotions", () => {
     });
     const { data: cart } = await shopper
       .stores({ storeId: spiceWorldStoreId })
-      .cart.patch(
-        { items: { add: [{ variantId: spice.id, quantity: 3 }] } },
+      .cart.quote.post(
+        { items: [{ variantId: spice.id, quantity: 3 }] },
         { query: { locale: LOCALE } },
       );
     expect(cart).toMatchObject({
@@ -112,7 +112,12 @@ describe.concurrent("Cart-wide promotions", () => {
     const { data: placed, error } = await shopper
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
-        { ...shopPages, termsId, delivery },
+        {
+          ...shopPages,
+          termsId,
+          delivery,
+          items: [{ variantId: spice.id, quantity: 3 }],
+        },
         { query: { locale: LOCALE } },
       );
     expect(error).toBeNull();

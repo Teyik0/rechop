@@ -460,7 +460,6 @@ interface Taken {
 
 export type ChildLine = Omit<
   CartLine,
-  | "configKey"
   | "currency"
   | "discountAmount"
   | "key"
@@ -643,36 +642,3 @@ export async function insertOrderRows(
   await tx.insert(fulfillmentTable).values(fulfillments);
   await tx.insert(orderItemInventoryTable).values(stock);
 }
-
-export const configKey = (
-  choices: {
-    optionId: string;
-    quantity: number;
-    slotId: string;
-    variantId: string | null;
-  }[],
-) =>
-  choices.length
-    ? new Bun.CryptoHasher("sha256")
-        .update(
-          choices
-            .map(
-              ({ slotId, optionId, variantId, quantity }) =>
-                `${slotId}:${optionId}:${variantId ?? "-"}:${quantity}`,
-            )
-            .toSorted()
-            .join(","),
-        )
-        .digest("hex")
-    : "";
-
-export const chosenKey = (plan: Plan | undefined) =>
-  plan
-    ? configKey(
-        plan.chosen.map((child) => ({
-          ...child,
-          variantId: child.collectionId ? child.variantId : null,
-          quantity: child.perPack,
-        })),
-      )
-    : "";

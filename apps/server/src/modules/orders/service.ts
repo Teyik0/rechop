@@ -15,7 +15,6 @@ import {
   productVariantTable,
   storeTable,
 } from "../../../drizzle/schema";
-import { removeOrdered } from "../carts/helpers/ordered";
 import { knownBuyer, openGuest } from "../customers/helpers/sheet";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
@@ -895,9 +894,7 @@ export const orderService = {
           buyerEmail: orderTable.buyerEmail,
           couponId: orderTable.stripeCouponId,
           currency: orderTable.currency,
-          storeId: orderTable.storeId,
           customerId: orderTable.customerId,
-          discountCodeId: orderTable.discountCodeId,
           pickup: orderTable.pickup,
           pickupAt: orderTable.pickupAt,
           orderedAt: orderTable.createdAt,
@@ -913,8 +910,7 @@ export const orderService = {
       if (!order) {
         return;
       }
-      const { buyerEmail, customerId, orderedAt, pickup, pickupAt, ...cart } =
-        order;
+      const { buyerEmail, customerId, orderedAt, pickup, pickupAt } = order;
       const collectedAt =
         pickup && pickupAt
           ? await pickupKept(tx, pickup, { at: pickupAt, orderedAt })
@@ -929,9 +925,6 @@ export const orderService = {
           customerId: customerId ?? (await openGuest(tx, buyerEmail)),
         })
         .where(eq(orderTable.id, id));
-      if (customerId) {
-        await removeOrdered(tx, { ...cart, customerId, orderId: id });
-      }
       return order;
     });
     if (paid) {

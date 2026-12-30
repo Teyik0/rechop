@@ -1,5 +1,5 @@
-import type * as CartModel from "@rechop/server/modules/carts/model";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
 
@@ -204,22 +204,39 @@ export const waitForShelf = async (api: MerchantApi, storeId: string) => {
 
 export const fillCart = async (
   shopper: Shopper,
-  items: CartModel.itemsBody["items"],
+  items: OrderModel.cartItem[],
   discountCode?: string,
 ) => {
-  const { data, error } = await shopper.cart.patch(
-    { items: { add: items }, ...(discountCode && { discountCode }) },
-    { query: { locale: LOCALE } },
-  );
+  const { basket } = shopper;
+  for (const item of items) {
+    const held = basket.items.find(
+      (line) => line.variantId === item.variantId && !line.selections,
+    );
+    if (held && !item.selections) {
+      held.quantity += item.quantity;
+    } else {
+      basket.items.push({ ...item });
+    }
+  }
+  if (discountCode) {
+    basket.discountCode = discountCode;
+  }
+  const { data, error } = await shopper.cart.quote.post(basket, {
+    query: { locale: LOCALE },
+  });
   if (error) {
     throw failed("fillCart", error);
+  }
+  const short = data.lines.find(({ issue }) => issue);
+  if (short) {
+    throw new Error(`fillCart: ${short.variantId} is ${short.issue}`);
   }
   return data;
 };
 
 export const placeOrder = async (
   shopper: Shopper,
-  items: CartModel.itemsBody["items"],
+  items: OrderModel.cartItem[],
 ) => {
   const { data, error } = await shopper.order({ items, delivery });
   if (error) {

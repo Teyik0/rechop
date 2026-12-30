@@ -2,10 +2,6 @@ import type { Tx } from "@rechop/server/lib/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import {
-  cartItemSelectionTable,
-  cartItemTable,
-  cartTable,
-  discountCodeTable,
   imageTable,
   productTable,
   productTranslationTable,
@@ -32,7 +28,6 @@ import {
   atLocation,
   inStock,
   quoteLines,
-  readLines,
   readOffered,
   readStockAt,
   refusal,
@@ -46,9 +41,7 @@ import { paysFrenchVat } from "../../orders/vat-area";
 import type { StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import { coverOf } from "../../products/helpers/covers";
-import type { StoreNotFound } from "../../stores/errors";
 import type { Destination } from "../../stores/helpers/shipping";
-import { shippedPricing } from "../../stores/helpers/shipping";
 import type * as CartModel from "../model";
 
 export const liveVariants = (tx: Tx, variantIds: string[]) =>
@@ -64,11 +57,6 @@ export const liveVariants = (tx: Tx, variantIds: string[]) =>
     )
     .orderBy(asc(productVariantTable.id));
 
-export interface CartKey {
-  customerId: string;
-  storeId: string;
-}
-
 export type CartQuery = CartModel.cartQuery & Pick<Destination, "near">;
 
 type Priced<Query> = Query extends CartQuery ? Omit<Query, "locale"> : never;
@@ -77,115 +65,6 @@ export const destinationOf = (to: Priced<CartQuery>): Destination =>
   to.delivery === "PICKUP"
     ? { near: to.near, pickupLocationId: to.locationId }
     : { country: to.country, delivery: to.delivery, near: to.near };
-
-export interface Shopper {
-  customerId: string;
-  organizationId: string;
-  storeId: string;
-}
-
-export const ofCart = (
-  table:
-    | {
-        storeId: typeof cartTable.storeId;
-        customerId: typeof cartTable.customerId;
-      }
-    | typeof cartItemTable,
-  { storeId, customerId }: CartKey,
-) => and(eq(table.storeId, storeId), eq(table.customerId, customerId));
-
-export async function readItems(tx: Tx, cart: CartKey) {
-  const lines = await tx
-    .select({
-      id: cartItemTable.id,
-      variantId: cartItemTable.variantId,
-      configKey: cartItemTable.configKey,
-      quantity: cartItemTable.quantity,
-      addedBy: cartItemTable.addedBy,
-    })
-    .from(cartItemTable)
-    .where(ofCart(cartItemTable, cart))
-    .orderBy(asc(cartItemTable.createdAt), asc(cartItemTable.id));
-  const chosen = lines.some(({ configKey }) => configKey)
-    ? await tx
-        .select({
-          cartItemId: cartItemSelectionTable.cartItemId,
-          optionId: cartItemSelectionTable.optionId,
-          variantId: cartItemSelectionTable.variantId,
-          quantity: cartItemSelectionTable.quantity,
-        })
-        .from(cartItemSelectionTable)
-        .where(
-          inArray(
-            cartItemSelectionTable.cartItemId,
-            lines.map(({ id }) => id),
-          ),
-        )
-        .orderBy(
-          asc(cartItemSelectionTable.cartItemId),
-          asc(cartItemSelectionTable.optionId),
-          asc(cartItemSelectionTable.variantId),
-        )
-    : [];
-  const byLine = Map.groupBy(chosen, ({ cartItemId }) => cartItemId);
-  return lines.map((line) => ({
-    ...line,
-    selections: (byLine.get(line.id) ?? []).map(
-      ({ optionId, variantId, quantity }) => ({
-        optionId,
-        quantity,
-        ...(variantId && { variantId }),
-      }),
-    ),
-  }));
-}
-
-export interface PricedItem {
-  addedBy: string | null;
-  id: string | null;
-  quantity: number;
-  selections?: OrderModel.choice[];
-  variantId: string;
-}
-
-export const keyed = (items: PricedItem[]) =>
-  items.map((item, index) => ({ ...item, key: item.id ?? String(index) }));
-
-export async function lockCart(tx: Tx, cart: CartKey) {
-  await tx.insert(cartTable).values(cart).onConflictDoNothing();
-  await tx
-    .select({ customerId: cartTable.customerId })
-    .from(cartTable)
-    .where(ofCart(cartTable, cart))
-    .for("no key update");
-}
-
-export const readCode = async (tx: Tx, key: CartKey) => {
-  const [cart] = await tx
-    .select({ code: discountCodeTable.code })
-    .from(cartTable)
-    .innerJoin(
-      discountCodeTable,
-      eq(discountCodeTable.id, cartTable.discountCodeId),
-    )
-    .where(ofCart(cartTable, key));
-  return cart?.code;
-};
-
-export const readHeldLines = async (
-  tx: Tx,
-  items: (CartItem & { selections?: OrderModel.choice[] })[],
-  locale: languageCode,
-  pricing: ShippedPricing,
-  cart: CartKey,
-) =>
-  await readLines(
-    tx,
-    items,
-    locale,
-    pricing,
-    await heldBy(tx, cart, pricing.stockPoolId),
-  );
 
 const readShown = (tx: Tx, variantIds: string[], locale: languageCode) =>
   tx
@@ -253,30 +132,6 @@ const contentsView = (plan: Plan | undefined) =>
     chosen: plan?.chosen.includes(child) ?? false,
   }));
 
-export async function readPricedCart(
-  tx: Tx,
-  { storeId, customerId }: Partial<CartKey> & Pick<CartKey, "storeId">,
-  locale: languageCode,
-  destination: Destination,
-): Promise<CartModel.cart | StoreNotFound> {
-  const pricing = await shippedPricing(tx, storeId, {
-    ...destination,
-    customerId,
-  });
-  if (pricing instanceof Error) {
-    return pricing;
-  }
-  if (!customerId) {
-    return await priceItems(tx, [], locale, pricing);
-  }
-  const cart = { storeId, customerId };
-  const code = await readCode(tx, cart);
-  return await priceItems(tx, await readItems(tx, cart), locale, pricing, {
-    code,
-    holder: cart,
-  });
-}
-
 interface Applied {
   code?: string;
   holder: Holder;
@@ -287,17 +142,17 @@ async function readCartOffers(
   items: CartItem[],
   locale: languageCode,
   store: StorePricing,
-  applied?: Applied,
+  { code, holder }: Applied,
 ) {
   const query = {
     locale,
     store,
-    customerId: applied?.holder.customerId,
-    guest: applied?.holder.customerId === null,
+    customerId: holder.customerId,
+    guest: holder.customerId === null,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
-    releasing: applied && replaceable(applied.holder),
+    releasing: replaceable(holder),
   };
-  const offers = await readOffers(tx, { ...query, code: applied?.code });
+  const offers = await readOffers(tx, { ...query, code });
   if (!(offers instanceof Error)) {
     return { offers, codeError: undefined };
   }
@@ -316,12 +171,11 @@ async function readDelivery(
   offers: Offers,
   locale: languageCode,
   { pickupLocationId, ...pricing }: ShippedPricing,
-  applied?: Applied,
+  { holder }: Applied,
 ) {
-  const held =
-    applied && items.length
-      ? await heldBy(tx, applied.holder, pricing.stockPoolId)
-      : [];
+  const held = items.length
+    ? await heldBy(tx, holder, pricing.stockPoolId)
+    : [];
   const read = await readOffered(tx, items, offers, locale, pricing, held);
   const places = await readPickups(tx, pricing.id);
   const stock = await readStockAt(
@@ -395,12 +249,12 @@ const cartTaxes = (
 
 export async function priceItems(
   tx: Tx,
-  held: PricedItem[],
+  asked: OrderModel.cartItem[],
   locale: languageCode,
   pricing: ShippedPricing,
-  applied?: Applied,
+  applied: Applied,
 ): Promise<CartModel.cart> {
-  const items = keyed(held);
+  const items = asked.map((item, index) => ({ ...item, key: String(index) }));
   const { offers, codeError } = await readCartOffers(
     tx,
     items,
@@ -444,7 +298,6 @@ export async function priceItems(
   const variantOf = new Map(
     variants.map((variant) => [variant.variantId, variant]),
   );
-  const itemOf = new Map(items.map((item) => [item.key, item]));
   const kept = code?.unused
     ? "Collecting the order is already free: this code is not used"
     : outranked && "A better promotion applies instead of this code";
@@ -461,7 +314,7 @@ export async function priceItems(
   };
   return {
     lines: shown.map((line) => ({
-      id: itemOf.get(line.key)?.id ?? null,
+      id: null,
       variantId: line.variantId,
       giftOf: giftOf(line.key),
       selections: choicesView(plans.get(line.key)),
@@ -479,9 +332,9 @@ export async function priceItems(
       perishable: line.perishable ?? false,
       issue: issueOf(issues.get(line.key)),
       available: availableOf(line.key),
-      addedBy: itemOf.get(line.key)?.addedBy ?? null,
+      addedBy: null,
     })),
-    discount: applied?.code ? { code: applied.code, problem, missing } : null,
+    discount: applied.code ? { code: applied.code, problem, missing } : null,
     promotions: totals.promotions,
     currency: pricing.currency,
     subtotalAmount: totals.subtotalAmount,

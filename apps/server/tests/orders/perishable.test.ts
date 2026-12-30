@@ -114,8 +114,8 @@ describe.concurrent("Perishable products", () => {
     const shop = await openPickup();
     const dish = await shop.stockAt({ near: 3 });
     await mark(dish.productId, true);
-    const { data: cart } = await shop.customer.cart.patch(
-      { items: { add: [{ variantId: dish.id, quantity: 1 }] } },
+    const { data: cart } = await shop.customer.cart.quote.post(
+      { items: [{ variantId: dish.id, quantity: 1 }] },
       { query: { locale: LOCALE } },
     );
     expect(cart?.lines).toMatchObject([{ perishable: true }]);

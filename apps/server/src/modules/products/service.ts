@@ -19,7 +19,6 @@ import {
   productTranslationTable,
   productVariantTable,
 } from "../../../drizzle/schema";
-import { writeCartSelections } from "../carts/helpers/selections";
 import { categoryTaxRate, readCategory } from "../categories/helpers/queries";
 import { CollectionFull } from "../collections/errors";
 import { patchProblem, VersionConflict } from "../errors";
@@ -840,12 +839,6 @@ export const productService = {
             tx,
             collections ? [{ productId: id, ...collections }] : [],
           );
-          await writeCartSelections(tx, {
-            drop: {
-              variantIds: vOps?.delete,
-              memberships: memberships.removed,
-            },
-          });
           consumers = await writeStock(tx, id, {
             vOps,
             stockOps,
@@ -1088,9 +1081,6 @@ export const productService = {
           if (ready instanceof Error) {
             return ready;
           }
-          await writeCartSelections(tx, {
-            drop: { variantIds, bundleVariantIds: variantIds },
-          });
           const images = await tx
             .delete(imageTable)
             .where(eq(imageTable.productId, id))

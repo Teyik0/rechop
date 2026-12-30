@@ -77,7 +77,7 @@
   "account_device_unknown": "Unknown device",
   "account_export": "Download my data",
   "account_export_file": "A JSON file",
-  "account_export_hint": "Your profile, sign-ins, carts, orders and withdrawals in this store.",
+  "account_export_hint": "Your profile, sign-ins, orders and withdrawals in this store.",
   "account_export_download": "Download",
   "account_delete": "Delete the account",
   "account_delete_scope": "In this store",

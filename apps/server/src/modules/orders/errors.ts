@@ -178,7 +178,7 @@ export class BuyerRequired extends HTTPError.id(
   "Unauthorized",
 ) {
   override readonly detail =
-    "Say who buys: send guest with an email, a name and the items, or sign in on a storefront of this store to order the cart of the account";
+    "Say who buys: send guest with an email, a name and the items, or the token of a signed-in customer of this store with the items";
 }
 
 export class ReturnUrlNotAllowed extends HTTPError.id(

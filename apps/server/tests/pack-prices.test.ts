@@ -218,8 +218,8 @@ describe.concurrent("Pack prices per store", () => {
         origin: originOf(shop.host),
         storeId: shop.id,
       });
-      const { data: cart, error } = await shopper.cart.patch(
-        { items: { add: items } },
+      const { data: cart, error } = await shopper.cart.quote.post(
+        { items },
         query,
       );
       expect(error).toBeNull();
@@ -236,6 +236,7 @@ describe.concurrent("Pack prices per store", () => {
       const { data: placed, error: refused } = await shopper.checkout.post(
         {
           delivery,
+          items,
           expected: { total: cart?.totalAmount ?? 0, currency: shop.currency },
         },
         query,

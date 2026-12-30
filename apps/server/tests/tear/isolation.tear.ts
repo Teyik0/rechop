@@ -205,17 +205,15 @@ type Order = SeenOrder & { storeId: string };
 type StoreAct =
   | { op: "add"; shop: Party }
   | { op: "checkout"; shop: Party; total: number }
-  | { op: "pay"; shop: Party; order: Order }
-  | { op: "foreignSet"; shop: Party; lineId: string };
+  | { op: "pay"; shop: Party; order: Order };
 type StoreReply = Outcome & { storeId: string | null };
-type Line = { id: string; quantity: number; unitPrice: number };
+type Line = { quantity: number; unitPrice: number };
 type Sold = { orders: Order[]; listed: string[] };
 type Shelf = Sold & { lines: Line[]; total: number };
 type StoreSnap = { shops: Shelf[]; drifts: Record<string, string> };
 type Moved = Outcome & { op: StoreAct["op"]; shop: Party };
 type StoreState = { round: Round<Moved, StoreSnap> };
 const PRICES = [1000, 1300] as const;
-const FOREIGN_QUANTITY = 99;
 
 const openStores = async () => {
   const { api } = await spiceWorldMerchant();
@@ -234,7 +232,7 @@ type Stores = Awaited<ReturnType<typeof openStores>>;
 const storeHost = host<Stores, StoreAct, StoreReply, StoreSnap>({
   open: openStores,
   async act(app, a) {
-    const { cart, checkout } = app.shoppers[a.shop];
+    const { basket, cart, checkout } = app.shoppers[a.shop];
     if (a.op === "pay") {
       return { status: await payWebhook(a.order), code: null, storeId: null };
     }
@@ -245,28 +243,31 @@ const storeHost = host<Stores, StoreAct, StoreReply, StoreSnap>({
       const storeId = data?.order.storeId ?? null;
       return { status, code: codeOf(error), storeId };
     }
-    const items =
-      a.op === "add"
-        ? { add: [{ variantId: app.item.variantId, quantity: 1 }] }
-        : { set: [{ id: a.lineId, quantity: FOREIGN_QUANTITY }] };
-    const { error, status } = await cart.patch({ items }, query);
+    const [held] = basket.items;
+    if (held) {
+      held.quantity += 1;
+    } else {
+      basket.items.push({ variantId: app.item.variantId, quantity: 1 });
+    }
+    const { error, status } = await cart.quote.post(basket, query);
     return { status, code: codeOf(error), storeId: null };
   },
   async observe(app) {
     const shops = await Promise.all(
       PARTIES.map(async (shop) => {
-        const { cart, orders } = app.shoppers[shop];
+        const { basket, cart, orders } = app.shoppers[shop];
         const storeId = app.shops[shop].id;
         const [mine, all, listed] = await Promise.all([
-          cart.get(query),
+          basket.items.length
+            ? cart.quote.post(basket, query)
+            : { data: { lines: [], totalAmount: 0 }, error: null },
           app.api.orders.get({ query: { storeId, take: 100 } }),
           orders.get({ query: {} }),
         ]);
         const error = [mine, all, listed].map((read) => read.error?.value);
         assert(mine.data && all.data && listed.data, "read-shop", `${error}`);
         return {
-          lines: mine.data.lines.map(({ id, quantity, unitPrice }) => ({
-            id: id ?? "",
+          lines: mine.data.lines.map(({ quantity, unitPrice }) => ({
             quantity,
             unitPrice,
           })),
@@ -293,8 +294,6 @@ const checkStores = (w: CheckWorld<DeepReadonly<StoreState>, StoreHosts>) => {
     const prices = lines.map(({ unitPrice }) => unitPrice);
     const price = PRICES[shop] ?? 0;
     expect(prices, "priced-by-its-store").toEqual(lines.map(() => price));
-    const foreign = lines.some((line) => line.quantity === FOREIGN_QUANTITY);
-    assert(!foreign, "foreign-set-never-lands");
     const stores = orders.map((order) => order.storeId);
     expect(stores, "orders-of-the-store").toEqual(orders.map(() => storeId));
     const pending = orders.filter(({ status }) => status === "PENDING");
@@ -308,10 +307,6 @@ const checkStores = (w: CheckWorld<DeepReadonly<StoreState>, StoreHosts>) => {
     const run = orders.map((_, index) => FIRST_NUMBER + index);
     expect(numbers, "order-numbers-per-store").toEqual(run);
   }
-  const [one = [], two = []] = s.shops.map(({ lines }) =>
-    lines.map(({ id }) => id),
-  );
-  assert(!one.some((id) => two.includes(id)), "carts-apart", `${one} ${two}`);
 };
 
 const heldIn = (shelf: DeepReadonly<Shelf> | undefined) =>
@@ -321,7 +316,7 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
   id: "isolation-stores",
   maxSteps: 10,
   concurrency: 2,
-  cover: { "checkout-both": 10, "paid-in-both": 10, "foreign-set": 20 },
+  cover: { "checkout-both": 10, "paid-in-both": 10 },
   hosts: { stores: storeHost },
   state: () => ({ round: newRound() }),
   choices: ({ snapshots: { stores: s } }) => {
@@ -339,11 +334,6 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
           .orders.filter(({ status }) => status === "PENDING")
           .map((order) => choice<StoreAct>({ op: "pay", shop: i, order }, 3)),
       ),
-      ...PARTIES.flatMap((i) =>
-        shop(other(i)).lines.map(({ id }) =>
-          choice<StoreAct>({ op: "foreignSet", shop: i, lineId: id }),
-        ),
-      ),
     ];
   },
   act(w, a) {
@@ -355,12 +345,11 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
     w.state.round.replies.push({ op: a.op, shop: a.shop, ...r });
     const storeId = w.apps.stores.shops[a.shop].id;
     const placed = r.status === 201 && r.storeId === storeId;
-    const late = ["PRICE_CHANGED", "CART_EMPTY", OVERLAPPED];
+    const late = ["PRICE_CHANGED", OVERLAPPED];
     const allowed = {
       add: r.status === 200,
       checkout: placed || (r.status === 409 && late.includes(r.code ?? "")),
       pay: r.status === 200 || r.status === null,
-      foreignSet: r.status === 422 && r.code === "PATCH_REJECTED",
     };
     assert(allowed[a.op], `${a.op}-outcome`, JSON.stringify(r));
   },
@@ -371,17 +360,13 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
     const buys = of("checkout");
     const unpaid = buys.filter(({ shop }) => !paid.has(shop));
     onePerCustomer(unpaid, ({ shop }) => shop);
-    const emptied = unpaid.some(({ code }) => code === "CART_EMPTY");
-    assert(!emptied, "cart-emptied-only-by-its-payment");
     for (const shop of before ? PARTIES : []) {
       const [was, now] = [before?.shops[shop], w.snapshots.stores.shops[shop]];
       const [kept, held] = [was, now].map((one) => JSON.stringify(one?.orders));
       const own = of("checkout", "pay").some((r) => r.shop === shop);
       assert(own || kept === held, "other-store-keeps-its-orders", `${held}`);
       const added = of("add").filter((r) => r.shop === shop).length;
-      if (!paid.size) {
-        expect(heldIn(now), "adds-stored").toEqual(heldIn(was) + added);
-      }
+      expect(heldIn(now), "adds-kept").toEqual(heldIn(was) + added);
     }
     const won = buys.filter(({ status }) => status === 201);
     if (new Set(won.map(({ shop }) => shop)).size === 2) {
@@ -389,9 +374,6 @@ export const stores = test<StoreAct, StoreState, StoreHosts>({
     }
     if (w.snapshots.stores.shops.every(({ listed }) => listed.length)) {
       w.collect("paid-in-both");
-    }
-    if (of("foreignSet").length) {
-      w.collect("foreign-set");
     }
   },
 });

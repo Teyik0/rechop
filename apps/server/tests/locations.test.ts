@@ -929,23 +929,18 @@ describe.concurrent("Stock locations", () => {
     ).toBeNull();
     expect(await stateIn(central, product.id)).toBe("in");
     expect(await stateIn(local, product.id)).toBe("low");
-    expect(
+    const quoted = async (quantity: number) =>
       (
-        await local.cart.patch(
-          { items: { add: [{ variantId: product.variantId, quantity: 4 }] } },
+        await local.cart.quote.post(
+          { items: [{ variantId: product.variantId, quantity }] },
           query,
         )
-      ).error,
-    ).toMatchObject({
-      status: 409,
-      value: { code: "INSUFFICIENT_STOCK", available: 3 },
+      ).data?.lines[0];
+    expect(await quoted(4)).toMatchObject({
+      issue: "INSUFFICIENT_STOCK",
+      available: 3,
     });
-    const { data: held, error: full } = await local.cart.patch(
-      { items: { add: [{ variantId: product.variantId, quantity: 3 }] } },
-      query,
-    );
-    expect(full).toBeNull();
-    expect(held?.lines[0]).toMatchObject({ issue: null, quantity: 3 });
+    expect(await quoted(3)).toMatchObject({ issue: null, quantity: 3 });
     expect((await buy(local, product.variantId, 4)).error).toMatchObject({
       status: 409,
       value: { code: "INSUFFICIENT_STOCK" },
@@ -1388,21 +1383,15 @@ describe.concurrent("Stock locations", () => {
       .post({ quantity: 1, locationId: place.id });
     expect(assembled).toBeNull();
 
-    const fill = ({ cart }: Shop) =>
-      cart.patch(
-        { items: { add: [{ variantId: packVariant.id, quantity: 2 }] } },
-        query,
-      );
-    const issueIn = async ({ cart }: Shop) => {
-      const { data } = await cart.get(query);
-      expectDefined(data);
-      return data.lines.map(({ issue, available }) => ({ issue, available }));
-    };
-    await Promise.all([fill(store), fill(neighbour)]);
     const packOrder = {
       items: [{ variantId: packVariant.id, quantity: 2 }],
       delivery,
       locale: LOCALE,
+    };
+    const issueIn = async ({ cart }: Shop) => {
+      const { data } = await cart.quote.post({ items: packOrder.items }, query);
+      expectDefined(data);
+      return data.lines.map(({ issue, available }) => ({ issue, available }));
     };
     const { data: left } = await store.order(packOrder);
     expectDefined(left);

@@ -4,32 +4,26 @@ import { originOf } from "@rechop/server/lib/hosts/origins";
 import { eq } from "drizzle-orm";
 
 import { customerTable, orderTable } from "../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "./setup";
+import { testDb } from "./setup";
 import { foreignProduct } from "./utils/foreign";
 import {
   BUYER_NAME,
   createMerchantOrder,
   createTestOrder,
-  createTestStock,
-  createTestVariant,
   expectDefined,
   expireOrder,
-  LOCALE,
   mockStripe,
   mockUtapi,
   newBuyer,
   payOrder,
   runBlocked,
 } from "./utils/helper";
-import { postPack } from "./utils/parcels";
 import { createShopper } from "./utils/shoppers";
 import { serveDomains } from "./utils/stores";
 
 await mockUtapi();
 const stripe = await mockStripe();
 afterAll(() => stripe.restore());
-
-const query = { query: { locale: LOCALE } };
 
 const orderRow = async (id: string) => {
   const [order] = await testDb.db
@@ -56,18 +50,11 @@ const FORGOTTEN = { buyerEmail: "", buyerName: "", shippingAddress: null };
 
 describe("What a merchant keeps on a customer", () => {
   test("exports all that this merchant holds on them, and nothing of another merchant nor of another customer", async () => {
-    const [customer, other, foreign, variant] = await Promise.all([
+    const [customer, other, foreign] = await Promise.all([
       createShopper(),
       createShopper(),
       foreignProduct(undefined, 5),
-      createTestVariant(testDb, { stock: 10 }),
     ]);
-    const add = { items: { add: [{ variantId: variant.id, quantity: 2 }] } };
-    const filled = await Promise.all([
-      customer.cart.patch(add, query),
-      other.cart.patch(add, query),
-    ]);
-    expect(filled.map(({ status }) => status)).toEqual([200, 200]);
     const own = [
       await createTestOrder(testDb, customer.buyer, "PAID"),
       await createTestOrder(testDb, customer.buyer, "CANCELLED"),
@@ -100,14 +87,7 @@ describe("What a merchant keeps on a customer", () => {
         }),
       ),
     );
-    expect(data.carts).toMatchObject([
-      {
-        storeId: spiceWorldStoreId,
-        items: [
-          { variantId: variant.id, quantity: 2, addedBy: null, choices: [] },
-        ],
-      },
-    ]);
+    expect(data).not.toHaveProperty("carts");
 
     const text = JSON.stringify(data);
     for (const secret of [
@@ -147,69 +127,6 @@ describe("What a merchant keeps on a customer", () => {
     expect(away.data?.orders.map(({ id }) => id)).toEqual([theirs.id]);
     expect(away.data?.account.id).toBe(there.customerId);
     expect(there.customerId).not.toBe(customer.customerId);
-  });
-
-  test("names what a customer chose in a pack, a variant or a stock", async () => {
-    const [customer, first, second, box, bag] = await Promise.all([
-      createShopper(),
-      createTestVariant(testDb, { stock: 20 }),
-      createTestVariant(testDb, { stock: 20 }),
-      createTestStock(testDb, { onHand: 20 }),
-      createTestStock(testDb, { onHand: 20 }),
-    ]);
-    const pack = await postPack([
-      {
-        quantity: 1,
-        options: [{ variantId: first.id }, { variantId: second.id }],
-      },
-      {
-        quantity: 1,
-        options: [{ inventoryId: box.id }, { inventoryId: bag.id }],
-      },
-    ]);
-    if (!("slots" in pack)) {
-      throw new Error("Expected a pack");
-    }
-    const options = pack.slots.flatMap((slot) => slot.options);
-    const chosen = options.filter(
-      (option) =>
-        ("variantId" in option && option.variantId === second.id) ||
-        ("inventoryId" in option && option.inventoryId === bag.id),
-    );
-    expect(chosen).toHaveLength(2);
-    const added = await customer.cart.patch(
-      {
-        items: {
-          add: [
-            {
-              variantId: pack.id,
-              quantity: 1,
-              selections: chosen.map(({ id }) => ({
-                optionId: id,
-                quantity: 1,
-              })),
-            },
-          ],
-        },
-      },
-      query,
-    );
-    expect(added.error).toBeNull();
-
-    const { data } = await customer.account.export.get();
-
-    const [item] = data?.carts[0]?.items ?? [];
-    expect(item?.choices).toHaveLength(2);
-    expect(item?.choices).toEqual(
-      expect.arrayContaining([
-        {
-          variantId: second.id,
-          productName: expect.any(String),
-          quantity: 1,
-        },
-        { variantId: null, productName: bag.name, quantity: 1 },
-      ]),
-    );
   });
 });
 

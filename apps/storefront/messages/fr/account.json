@@ -77,7 +77,7 @@
   "account_device_unknown": "Appareil inconnu",
   "account_export": "Télécharger mes données",
   "account_export_file": "Un fichier JSON",
-  "account_export_hint": "Votre profil, vos connexions, vos paniers, vos commandes et vos rétractations dans cette boutique.",
+  "account_export_hint": "Votre profil, vos connexions, vos commandes et vos rétractations dans cette boutique.",
   "account_export_download": "Télécharger",
   "account_delete": "Supprimer le compte",
   "account_delete_scope": "Dans cette boutique",
