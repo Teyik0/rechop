@@ -200,7 +200,7 @@ describe.concurrent("merchant signup", () => {
     const welcome = lastEmailTo(email);
     expect(welcome?.subject).toBe("Rechop - Épices du Sud est créée");
     expect(welcome?.html).toContain(
-      `href="${env.DASHBOARD_URL}/o/${organization?.slug}"`,
+      `href="${env.DASHBOARD_URL}/${organization?.slug}"`,
     );
     expect((await organizationAs(cookie).team.get()).error).toMatchObject({
       status: 403,
@@ -227,6 +227,21 @@ describe.concurrent("merchant signup", () => {
     expect(slugs).toContain(readable);
     const suffixed = ids[slugs.indexOf(readable) === 0 ? 1 : 0];
     expect(slugs).toContain(`${readable}-${suffixed?.slice(0, 8)}`);
+  });
+
+  test("never gives an organization the address of a page of the dashboard", async () => {
+    const { cookie } = await signUp();
+    const { data, error } = await organizationAs(cookie).post({
+      ...store(),
+      name: "Platform",
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    const { organizationId } = data;
+
+    expect(await slugOf(testDb, organizationId)).toBe(
+      `platform-${organizationId.slice(0, 8)}`,
+    );
   });
 
   test("welcomes the owner in the language of their store", async () => {

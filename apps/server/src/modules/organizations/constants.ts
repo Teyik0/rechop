@@ -1,7 +1,27 @@
 export const DAY = 24 * 60 * 60;
 
 export const ORGANIZATION_HEADER = "x-organization";
-export const ORGANIZATION_PATH = "/o";
+
+export const ORGANIZATION_SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*";
+export const RESERVED_SLUGS = {
+  account: true,
+  api: true,
+  consent: true,
+  en: true,
+  "forgot-password": true,
+  fr: true,
+  invitation: true,
+  mcp: true,
+  oauth: true,
+  platform: true,
+  public: true,
+  "reset-password": true,
+  "select-organization": true,
+  signin: true,
+  signup: true,
+  "two-factor": true,
+  welcome: true,
+} as const;
 
 export const API_KEY_DEFAULT_DAYS = 30;
 export const API_KEY_MAX_DAYS = 90;

@@ -1,4 +1,3 @@
-import type { ORGANIZATION_PATH } from "@rechop/server/modules/organizations/constants";
 import type {
   LinkProps,
   RouteParamsOf,
@@ -15,7 +14,7 @@ import { useMemo } from "react";
 import { organizationPage } from "../lib/links";
 import { useOrganization } from "../lib/organization";
 
-type Scope = `${typeof ORGANIZATION_PATH}/:org`;
+type Scope = "/:org";
 
 export type OrganizationPage = {
   [Pattern in RoutePattern]: Pattern extends Scope

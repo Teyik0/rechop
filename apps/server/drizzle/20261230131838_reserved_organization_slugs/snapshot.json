@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "89604431-e949-445a-af3a-cca0f844a944",
+  "prevIds": [
+    "0df05ab6-747a-41c3-bdbf-a9b13054c74d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "organization"
+      ],
+      "writes": [
+        "s|ck|public.organization.organization_slug_check",
+        "n|ck|public.organization.organization_slug_check",
+        "e|ck|public.organization.organization_slug_check",
+        "n|con|public.organization.organization_slug_check"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.organization.slug"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization",
+        "name": "organization_slug_check",
+        "value": "\"slug\" not in ('account', 'api', 'consent', 'en', 'forgot-password', 'fr', 'invitation', 'mcp', 'oauth', 'platform', 'public', 'reset-password', 'select-organization', 'signin', 'signup', 'two-factor', 'welcome')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

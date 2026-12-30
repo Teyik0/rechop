@@ -13,7 +13,7 @@ import { useState } from "react";
 import { Panel } from "../../../components/panel";
 import { ROW_LINK } from "../../../components/row-link";
 import { UserAvatar } from "../../../components/user-avatar";
-import { roleLabel } from "../../o/[org]/settings/team/constants";
+import { roleLabel } from "../../[org]/settings/team/constants";
 import type { Confirmation } from "./action-dialog";
 import { ActionDialog, ConfirmDialog } from "./action-dialog";
 import { InvitationExpiry } from "./invitation-expiry";

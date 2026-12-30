@@ -1,7 +1,7 @@
 import type * as OrganizationModel from "@rechop/server/modules/organizations/model";
 
 import { formatDate } from "../../../lib/format";
-import { roleLabel } from "../../o/[org]/settings/team/constants";
+import { roleLabel } from "../../[org]/settings/team/constants";
 
 export const InvitationExpiry = ({
   expiresAt,

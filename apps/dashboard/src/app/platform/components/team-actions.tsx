@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { problemLines } from "../../../components/toaster";
 import { api } from "../../../lib/api";
-import { roleLabel } from "../../o/[org]/settings/team/constants";
+import { roleLabel } from "../../[org]/settings/team/constants";
 import type { Confirmation } from "./action-dialog";
 
 export const ONLY_OWNER = "Only owner: add another one first.";

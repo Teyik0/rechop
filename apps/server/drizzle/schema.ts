@@ -40,6 +40,7 @@ import {
 import type * as LocationModel from "../src/modules/locations/model";
 import { TAX_SCHEMES } from "../src/modules/orders/constants";
 import type { deliveryAddress, orderPickup } from "../src/modules/orders/model";
+import { RESERVED_SLUGS } from "../src/modules/organizations/constants";
 import { PAYMENT_ACCOUNT_STATUSES } from "../src/modules/payments/constants";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import { DEFAULT_TAX_RATE, TAX_RATES } from "../src/modules/products/constants";
@@ -1910,7 +1911,17 @@ export const organizationTable = pgTable(
     metadata: text(),
     createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
   },
-  (table) => [uniqueIndex("organization_slug_key").on(table.slug)],
+  (table) => [
+    uniqueIndex("organization_slug_key").on(table.slug),
+    check(
+      "organization_slug_check",
+      sql`${table.slug} not in (${sql.raw(
+        Object.keys(RESERVED_SLUGS)
+          .map((slug) => `'${slug}'`)
+          .join(", "),
+      )})`,
+    ),
+  ],
 );
 
 export const memberTable = pgTable(

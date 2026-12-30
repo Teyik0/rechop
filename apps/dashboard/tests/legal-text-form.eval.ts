@@ -12,7 +12,7 @@ import { business, createMember } from "../../server/tests/utils/helper";
 import {
   editedText,
   textFormTool,
-} from "../src/app/o/[org]/settings/legal/components/text-chat-form";
+} from "../src/app/[org]/settings/legal/components/text-chat-form";
 
 const THIRTY_DAYS = /trente jours|30 jours/u;
 const FOURTEEN_DAYS = /14 jours|quatorze jours/u;

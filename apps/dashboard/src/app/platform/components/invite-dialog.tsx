@@ -38,7 +38,7 @@ import { toast } from "sonner";
 
 import { problemLines } from "../../../components/toaster";
 import { api } from "../../../lib/api";
-import { RoleField } from "../../o/[org]/settings/team/components/role-field";
+import { RoleField } from "../../[org]/settings/team/components/role-field";
 import { REASON_LABEL } from "./action-dialog";
 import { TEAM_REASON, toastChange } from "./team-actions";
 

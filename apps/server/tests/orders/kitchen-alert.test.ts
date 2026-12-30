@@ -137,7 +137,7 @@ describe("A location told of its orders", () => {
       expect(email?.html).toContain(order.customer.name);
       expect(email?.html).toContain("2 ×");
       expect(email?.html).toContain(
-        `/o/${await slugOf(testDb, testDb.shopOrganizationId)}/orders/${order.id}`,
+        `/${await slugOf(testDb, testDb.shopOrganizationId)}/orders/${order.id}`,
       );
       expect(email?.html).not.toContain(order.customer.email);
       expect(order.fulfillments).toMatchObject([

@@ -3,7 +3,7 @@ import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 
 import { Panel } from "../../../../components/panel";
-import { roleLabel } from "../../../o/[org]/settings/team/constants";
+import { roleLabel } from "../../../[org]/settings/team/constants";
 import { ActionDialog } from "../../components/action-dialog";
 import { InvitationExpiry } from "../../components/invitation-expiry";
 import { InviteDialog } from "../../components/invite-dialog";
