@@ -1,0 +1,25 @@
+apps/dashboard/messages/fr/team.json
+  s_f8e5e2d40578a8::t_03dd8275f6dc83 126
+apps/dashboard/messages/fr/refusal.json
+  s_f8e5e2d40578a8::t_03dd8275f6dc83 211
+apps/dashboard/messages/en/account.json
+  s_f8e5e2d40578a8::t_ec2bf4ee2164d6 128,141-143,148
+apps/dashboard/messages/fr/account.json
+  s_f8e5e2d40578a8::t_ec2bf4ee2164d6 128,141-143,148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8b48560c2a076d124183657ec2200632870b2aa",
+  "prompts": {},
+  "sessions": {
+    "s_f8e5e2d40578a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0529064-af65-458a-be8b-0dc8444b8eb9",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
