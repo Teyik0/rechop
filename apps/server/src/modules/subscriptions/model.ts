@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
-import { SKIP_MAX, t } from "../shared";
+import { SKIP_MAX } from "../constants";
+import { t } from "../shared";
 import {
   PAID_PLANS,
   PLAN_NAMES,

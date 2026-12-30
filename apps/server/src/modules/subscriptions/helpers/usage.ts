@@ -2,7 +2,7 @@ import type { Tx } from "@rechop/server/lib/db";
 import { sql } from "drizzle-orm";
 
 import { productTable, storeTable } from "../../../../drizzle/schema";
-import { SKIP_MAX } from "../../shared";
+import { SKIP_MAX } from "../../constants";
 import { PLANS } from "../constants";
 import { planOf } from "./plan";
 

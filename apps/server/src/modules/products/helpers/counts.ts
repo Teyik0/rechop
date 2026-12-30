@@ -9,7 +9,7 @@ import {
   productTranslationTable,
   shelfListingTable,
 } from "../../../../drizzle/schema";
-import { SKIP_MAX } from "../../shared";
+import { SKIP_MAX } from "../../constants";
 import { carries } from "../../stores/helpers/assortment";
 import type * as ProductModel from "../model";
 import type { StoreShelf } from "./queries";

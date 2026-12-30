@@ -1,5 +1,5 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { TAKE_MAX } from "@rechop/server/modules/shared";
+import { TAKE_MAX } from "@rechop/server/modules/constants";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";

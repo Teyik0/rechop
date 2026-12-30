@@ -108,6 +108,7 @@ describe.concurrent("Stores", () => {
       shipping: [],
       freeShippingFrom: 5000,
       googleSignIn: true,
+      mcpUrl: `https://${frenchHost}/shop/mcp`,
     });
     expect(second.data).toEqual({
       id: bilingual.id,
@@ -121,6 +122,7 @@ describe.concurrent("Stores", () => {
       shipping: [],
       freeShippingFrom: 5000,
       googleSignIn: true,
+      mcpUrl: `https://${bilingualHost}/shop/mcp`,
     });
 
     const { data: profile } = await anyone
@@ -141,6 +143,30 @@ describe.concurrent("Stores", () => {
       value: { code: "STORE_LOCALE_NOT_SERVED" },
     });
     expect(englishToo.error).toBeNull();
+  });
+
+  test("gives the shop's MCP server on the domain added last, and none without a domain", async () => {
+    const store = await createStore({ domains: [] });
+    const { profile } = anyone.stores({ storeId: store.id });
+    expect((await profile.get()).data?.mcpUrl).toBeNull();
+
+    const [first, second] = [domain(), domain()];
+    await serveDomains(testDb, store.id, { add: [first] });
+    expect((await profile.get()).data?.mcpUrl).toBe(
+      `https://${first}/shop/mcp`,
+    );
+    await serveDomains(testDb, store.id, { add: [second] });
+    const [byId, byFirst] = await Promise.all([
+      profile.get(),
+      anyone.stores.host({ host: first }).get(),
+    ]);
+    expect(byId.data?.mcpUrl).toBe(`https://${second}/shop/mcp`);
+    expect(byFirst.data?.mcpUrl).toBe(`https://${second}/shop/mcp`);
+
+    await serveDomains(testDb, store.id, { remove: [second] });
+    expect((await profile.get()).data?.mcpUrl).toBe(
+      `https://${first}/shop/mcp`,
+    );
   });
 
   test("finds no store for an unknown domain", async () => {

@@ -4,9 +4,8 @@ import type { languageCode } from "../../locales/model";
 import { costingMore } from "../../price-lists/helpers/prices";
 import type { LoadedPrice, priceMap } from "../../price-lists/model";
 import { priceMapOf } from "../../price-lists/model";
-import { DEFAULT_TAX_RATE } from "../constants";
+import { DEFAULT_TAX_RATE, INLINE_PICKS } from "../constants";
 import type * as ProductModel from "../model";
-import { INLINE_PICKS } from "../model";
 import type { ChoiceFill } from "./fill";
 import { isChoiceSlot } from "./slots";
 

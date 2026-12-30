@@ -189,6 +189,13 @@ export const hostResult = t.ObjectClosed({
     description:
       "Whether customers can sign in with Google here: false on a preview, where a site hides its button.",
   }),
+  mcpUrl: t.Nullable(
+    t.String({
+      format: "uri",
+      description:
+        "The address of this shop's MCP server, where an AI assistant buys for its customer without an account: on the domain Rechop added last for this store, null while it serves none.",
+    }),
+  ),
 });
 export type hostResult = UnwrapSchema<typeof hostResult>;
 

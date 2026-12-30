@@ -1,5 +1,5 @@
+import { SKIP_MAX } from "@rechop/server/modules/constants";
 import * as InventoryModel from "@rechop/server/modules/inventories/model";
-import { SKIP_MAX } from "@rechop/server/modules/shared";
 import { Button } from "@rechop/ui/components/button";
 import {
   Combobox,

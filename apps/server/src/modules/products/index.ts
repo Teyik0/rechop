@@ -5,10 +5,11 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { TAKE_MAX } from "../constants";
 import { readFormNull } from "../form-body";
 import { localeQuery } from "../locales/model";
 import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX, uuid, uuidGuard, versionHeaders } from "../shared";
+import { t, uuid, uuidGuard, versionHeaders } from "../shared";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 

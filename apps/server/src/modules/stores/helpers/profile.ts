@@ -1,7 +1,8 @@
 import { SNAPSHOT, withTenant } from "@rechop/server/lib/db";
-import { eq } from "drizzle-orm";
+import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
+import { desc, eq } from "drizzle-orm";
 
-import { storeTable } from "../../../../drizzle/schema";
+import { storeDomainTable, storeTable } from "../../../../drizzle/schema";
 import { googleOffered } from "../../customer-accounts/helpers/google";
 import { freeShippingFrom } from "../../discounts/helpers/redeem";
 import { storePricing } from "../../price-lists/helpers/queries";
@@ -19,11 +20,17 @@ export const readProfile = async ({
   await withTenant(
     organizationId,
     async (tx) => {
-      const [[contact], pricing] = await Promise.all([
+      const [[contact], [domain], pricing] = await Promise.all([
         tx
           .select({ email: storeTable.contactEmail })
           .from(storeTable)
           .where(eq(storeTable.id, id)),
+        tx
+          .select({ host: storeDomainTable.host })
+          .from(storeDomainTable)
+          .where(eq(storeDomainTable.storeId, id))
+          .orderBy(desc(storeDomainTable.createdAt), storeDomainTable.host)
+          .limit(1),
         storePricing(tx, id),
       ]);
       return !contact || pricing instanceof Error
@@ -37,6 +44,7 @@ export const readProfile = async ({
             shipping: ratesOf(await readRates(tx, [id]), id),
             freeShippingFrom: await freeShippingFrom(tx, pricing),
             googleSignIn: googleOffered(),
+            mcpUrl: domain ? shopMcpResource(domain.host) : null,
           };
     },
     SNAPSHOT,

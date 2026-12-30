@@ -2,7 +2,9 @@ import ts from "typescript-5";
 
 const ROOT = `${import.meta.dir}/..`;
 const ROUTES = `${import.meta.dir}/routes.ts`;
+const SHARED = `${ROOT}/src/shared.ts`;
 const OUTPUT = Bun.argv[2] ?? `${ROOT}/src/contract.gen.ts`;
+const SHARED_OUTPUT = Bun.argv[3] ?? `${import.meta.dir}/shared.gen.d.ts`;
 const ALIASED_MEMBERS = 8;
 const ALIAS_NAMES: Record<string, string> = { code: "Locale" };
 const DEPTH_LIMIT = 40;
@@ -26,7 +28,7 @@ const config = ts.getParsedCommandLineOfConfigFile(
 if (!config) {
   throw new Error("packages/sdk/tsconfig.json cannot be read");
 }
-const program = ts.createProgram([ROUTES], {
+const program = ts.createProgram([ROUTES, SHARED], {
   ...config.options,
   noEmit: true,
   incremental: false,
@@ -126,7 +128,8 @@ const printTuple = (type: ts.TypeReference, walk: Walk) => {
     }
     return flags & ts.ElementFlags.Optional ? `(${printed})?` : printed;
   });
-  return `[${elements.join(", ")}]`;
+  const readonly = (type.target as ts.TupleType).readonly ? "readonly " : "";
+  return `${readonly}[${elements.join(", ")}]`;
 };
 
 const printObject = (type: ts.Type, walk: Walk) => {
@@ -217,6 +220,66 @@ const contract = checker
     return `  ${route.name}: {\n${printed.join("\n")}\n  };`;
   });
 
+const printSignature = (name: string, signature: ts.Signature) => {
+  const walk: Walk = {
+    key: name,
+    path: [name],
+    dates: undefined,
+    seen: new Set(),
+  };
+  if (signature.typeParameters?.length) {
+    unreadable.push(`${name}: a generic function`);
+  }
+  const parameters = signature.getParameters().map((parameter) => {
+    const declaration = parameter.valueDeclaration;
+    const optional = Boolean(
+      declaration &&
+      ts.isParameter(declaration) &&
+      (declaration.questionToken || declaration.initializer),
+    );
+    const printed = print(
+      checker.getTypeOfSymbol(parameter),
+      step(walk, parameter.name, parameter.name),
+      optional,
+    );
+    return `${parameter.name}${optional ? "?" : ""}: ${printed}`;
+  });
+  const returned = print(
+    signature.getReturnType(),
+    step(walk, "return", "return"),
+  );
+  return `export declare function ${name}(${parameters.join(", ")}): ${returned};`;
+};
+
+const sharedModule = program.getSourceFile(SHARED);
+const sharedSymbol = sharedModule && checker.getSymbolAtLocation(sharedModule);
+if (!sharedSymbol) {
+  throw new Error("src/shared.ts cannot be read");
+}
+const shared = checker.getExportsOfModule(sharedSymbol).flatMap((exported) => {
+  const symbol =
+    exported.flags & ts.SymbolFlags.Alias
+      ? checker.getAliasedSymbol(exported)
+      : exported;
+  const { name } = exported;
+  const walk: Walk = {
+    key: name,
+    path: [name],
+    dates: undefined,
+    seen: new Set(),
+  };
+  if (symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) {
+    return [
+      `export type ${name} = ${print(checker.getDeclaredTypeOfSymbol(symbol), walk)};`,
+    ];
+  }
+  const type = checker.getTypeOfSymbol(symbol);
+  const signatures = type.getCallSignatures();
+  return signatures.length
+    ? signatures.map((signature) => printSignature(name, signature))
+    : [`export declare const ${name}: ${print(type, walk)};`];
+});
+
 if (unreadable.length) {
   throw new Error(
     `These types cannot be written out:\n${unreadable.join("\n")}`,
@@ -245,5 +308,18 @@ const text = [
   `export const DATES = ${JSON.stringify(uniquePaths)} as const;\n`,
 ].join("\n");
 
+const sharedBody = shared.join("\n");
+const aliased = [...aliases.keys()].filter((name) =>
+  new RegExp(`\\b${name}\\b`, "u").test(sharedBody),
+);
+const sharedText = [
+  ...(aliased.length
+    ? [`import type { ${aliased.join(", ")} } from "./contract.gen.js";\n`]
+    : []),
+  `${sharedBody}\n`,
+].join("\n");
+
 await Bun.write(OUTPUT, text);
+await Bun.write(SHARED_OUTPUT, sharedText);
 console.log(`${OUTPUT}: ${text.length} bytes, ${aliases.size} aliases`);
+console.log(`${SHARED_OUTPUT}: ${shared.length} declarations`);
