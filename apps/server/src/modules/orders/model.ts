@@ -1,12 +1,13 @@
 import type { UnwrapSchema } from "elysia";
 
+import { TAKE_MAX } from "../constants";
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { BUYER_DATA } from "../mcp/constants";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
 import { TAX_RATES } from "../products/constants";
-import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
+import { skip, t, take, uuid, UUID_PATTERN } from "../shared";
 import { postalCodePattern } from "../stores/constants";
 import { country } from "../stores/model";
 import { withdrawalResult } from "../withdrawals/model";

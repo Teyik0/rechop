@@ -189,12 +189,16 @@ jobs:
       - name: The committed contract is the one the server gives
         working-directory: packages/sdk
         run: |
-          bun run contract "$RUNNER_TEMP/contract.gen.ts"
-          if ! diff -q "$RUNNER_TEMP/contract.gen.ts" src/contract.gen.ts; then
-            echo "::error file=packages/sdk/src/contract.gen.ts::The public routes changed: run 'bun run --cwd packages/sdk contract' and commit src/contract.gen.ts"
-            diff "$RUNNER_TEMP/contract.gen.ts" src/contract.gen.ts | head -40
-            exit 1
-          fi
+          bun run contract "$RUNNER_TEMP/contract.gen.ts" "$RUNNER_TEMP/shared.gen.d.ts"
+          stale=0
+          for generated in src/contract.gen.ts contract/shared.gen.d.ts; do
+            if ! diff -q "$RUNNER_TEMP/$(basename "$generated")" "$generated"; then
+              echo "::error file=packages/sdk/$generated::The server changed what the SDK shares: run 'bun run --cwd packages/sdk contract' and commit $generated"
+              diff "$RUNNER_TEMP/$(basename "$generated")" "$generated" | head -40
+              stale=1
+            fi
+          done
+          exit "$stale"
 
       - name: Sites on the SDK of main keep working
         working-directory: packages/sdk

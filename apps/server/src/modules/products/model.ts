@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { SKIP_MAX } from "../constants";
 import {
   locationId,
   quantityPerUnit,
@@ -41,12 +42,11 @@ import {
   oneSourceMessage,
   repeated,
   skip,
-  SKIP_MAX,
   t,
   take,
   uuid,
 } from "../shared";
-import { TAX_RATES } from "./constants";
+import { INLINE_PICKS, TAX_RATES } from "./constants";
 
 export const MAX_IMAGES_PER_PRODUCT = 50;
 export const MAX_BULK_PRODUCTS = 100;
@@ -55,7 +55,6 @@ export const MAX_BUNDLE_SLOTS = 20;
 export const MAX_SLOT_QUANTITY = 100;
 export const MAX_SLOT_OPTIONS = 20;
 export const MAX_PICKABLE_VARIANTS = 100;
-export const INLINE_PICKS = 12;
 export const MAX_DESCRIPTION = 5000;
 
 const productName = t.String({

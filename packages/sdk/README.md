@@ -132,6 +132,36 @@ if (googleError && "email" in googleError) {
 
 The sign-in needs the tab to keep a secret while the customer is at Google (`sessionStorage`): a return that this tab did not start is ignored, and its code is removed from the address bar. Where the browser keeps nothing, `signInWithGoogle()` answers `GOOGLE_UNAVAILABLE` without leaving the page. With `session: "memory"`, or when the browser refuses `localStorage`, the customer stays on the home page, signed in until they leave it: a session kept in memory would not survive the way back. A page left for another part of the home page (`/#menu`, or a router that lives in the hash) gets its hash back and its answer in place. Offer the code by email beside Google, since Google can be unavailable (on a preview of Rechop, for example): `googleSignIn` of `rechop.store()` says whether to show its button.
 
+## What the pages show
+
+The rules the server follows, shipped as they are, so a page reads the store the way it does:
+
+```ts
+import {
+  hasPostalCode,
+  INLINE_PICKS,
+  legalBlocks,
+  localNow,
+  openState,
+  postalCodePattern,
+  SKIP_MAX,
+  TAKE_MAX,
+  WEEKDAYS,
+  weekLines,
+} from "@rechop/sdk";
+
+const { data: places } = await rechop.locations();
+const place = places?.[0];
+const state = place && openState(place, new Date()); // { open: true, closes } or { open: false, next: { on, at } }
+```
+
+- `openState(place, now)`, `weekLines(week)`, `localNow(timeZone, now)` and `WEEKDAYS`: whether a place of `locations()` is open, when it opens next, its week with the days of equal hours grouped, in its own time zone.
+- `legalBlocks(text)`: the headings and paragraphs of a text of `legal()`.
+- `hasPostalCode(country)` and `postalCodePattern(country)`: whether an address there needs a postal code, and the `pattern` of its field.
+- `TAKE_MAX` (the longest page of a list), `SKIP_MAX` (how far `skip` goes) and `INLINE_PICKS` (the choices of a pack option a product carries, before `products.picks`).
+
+`store()` also gives `mcpUrl`, the address of the store's MCP server, where an AI assistant buys for its customer without an account: link it from the site, for those who shop through an assistant. It is null while Rechop serves no domain for the store.
+
 ## React
 
 ```tsx

@@ -1,9 +1,9 @@
+import { SKIP_MAX } from "@rechop/server/modules/constants";
 import type { inventoryResult } from "@rechop/server/modules/inventories/model";
 import { STOCK_UNITS } from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 import type { amounts } from "@rechop/server/modules/price-lists/model";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { SKIP_MAX } from "@rechop/server/modules/shared";
 import { COUNTRIES } from "@rechop/server/modules/stores/constants";
 
 import { m } from "../paraglide/messages";

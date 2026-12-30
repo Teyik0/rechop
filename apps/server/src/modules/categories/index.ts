@@ -4,8 +4,9 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { Elysia, status } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { TAKE_MAX } from "../constants";
 import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
+import { t, uuidGuard, versionHeaders } from "../shared";
 import * as CategoryModel from "./model";
 import { categoryService } from "./service";
 

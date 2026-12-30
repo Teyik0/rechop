@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { SKIP_MAX } from "@rechop/server/modules/constants";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { SKIP_MAX } from "@rechop/server/modules/shared";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { inArray, sql } from "drizzle-orm";
 
