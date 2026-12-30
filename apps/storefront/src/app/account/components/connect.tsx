@@ -4,10 +4,7 @@ import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 import { Failure, Row } from "./row";
 
-const SHOP_MCP_PATH = "/shop/mcp";
-
-export function Connect() {
-  const mcpUrl = new URL(SHOP_MCP_PATH, window.location.origin).href;
+export function Connect({ mcpUrl }: { mcpUrl: string }) {
   const [copied, setCopied] = useState<"prompt" | "url">();
   const [failed, setFailed] = useState<"prompt" | "url">();
   const prompt = m.account_connect_prompt_text({

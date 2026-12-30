@@ -37,6 +37,7 @@
     "LICENSE"
   ],
   "scripts": {
+    "postinstall": "bun build.ts",
     "build": "bun build.ts",
     "contract": "bun contract/extract.ts",
     "compatible": "bun contract/compatible.ts",
@@ -55,6 +56,7 @@
     "@elysia/eden": "catalog:",
     "@rechop/server": "workspace:*",
     "@types/react": "catalog:",
+    "elysia": "catalog:",
     "react": "catalog:",
     "typescript-5": "npm:typescript@5.9.3"
   },

@@ -1,6 +1,5 @@
-import { device } from "@rechop/ui/lib/device";
-
 import { useShopper } from "../../../components/shopper";
+import { device } from "../../../lib/device";
 import { formatDate } from "../../../lib/format";
 import { accountError } from "../../../lib/sign-in";
 import { textLink } from "../../../lib/styles";

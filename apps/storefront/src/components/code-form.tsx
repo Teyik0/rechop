@@ -1,14 +1,13 @@
-import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
-import { standardSchema } from "@rechop/ui/lib/schema";
 import { t } from "elysia";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 
+import { standardSchema } from "../lib/schema";
 import { textLink } from "../lib/styles";
 import { m } from "../paraglide/messages";
 import type { Locale } from "../paraglide/runtime";
 import { getLocale } from "../paraglide/runtime";
-import { SubmitButton, useAppForm } from "./form";
+import { focusFirstError, SubmitButton, submitOnce, useAppForm } from "./form";
 
 export const emailField = (locale: Locale) =>
   t.String({ format: "email", error: m.auth_email_error({}, { locale }) });

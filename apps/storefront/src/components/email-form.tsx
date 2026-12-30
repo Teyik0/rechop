@@ -1,12 +1,11 @@
-import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
-import { standardSchema } from "@rechop/ui/lib/schema";
 import { t } from "elysia";
 import { useMemo, useState } from "react";
 
+import { standardSchema } from "../lib/schema";
 import { m } from "../paraglide/messages";
 import { getLocale } from "../paraglide/runtime";
 import { emailField, Refusal } from "./code-form";
-import { SubmitButton, useAppForm } from "./form";
+import { focusFirstError, SubmitButton, submitOnce, useAppForm } from "./form";
 
 export function EmailForm({
   send,

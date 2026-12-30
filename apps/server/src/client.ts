@@ -1,12 +1,4 @@
-import { treaty } from "@elysia/eden";
-import { furinSync } from "@teyik0/furin/client";
-
-import type { App } from "./index";
 import { originOf } from "./lib/hosts/origins";
-
-/** Typed Eden client for apps that cannot share this package's Elysia version. */
-export const createApiClient = (url: string, fetcher?: typeof fetch) =>
-  treaty<App>(url, { fetcher }).use(furinSync);
 
 const UNREACHABLE = new Set([
   "ConnectionRefused",

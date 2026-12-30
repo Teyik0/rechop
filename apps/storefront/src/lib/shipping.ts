@@ -1,11 +1,12 @@
-import type { country, hostResult } from "@rechop/server/modules/stores/model";
+import type { Country } from "@rechop/sdk";
 
 import { m } from "../paraglide/messages";
 import { formatRoundPrice } from "./format";
+import type { Store } from "./types";
 
 export const COUNTRY_COOKIE = "country";
 
-export const rememberCountry = (value: country) =>
+export const rememberCountry = (value: Country) =>
   window.cookieStore?.set({
     name: COUNTRY_COOKIE,
     value,
@@ -14,16 +15,16 @@ export const rememberCountry = (value: country) =>
     expires: Date.now() + 31_536_000_000,
   });
 
-export const countriesOf = ({ shipping }: Pick<hostResult, "shipping">) =>
+export const countriesOf = ({ shipping }: Pick<Store, "shipping">) =>
   shipping.map((rate) => rate.country);
 
 export const chosenCountry = (
-  store: Pick<hostResult, "shipping">,
+  store: Pick<Store, "shipping">,
   remembered: unknown,
 ) => countriesOf(store).find((code) => code === remembered);
 
 export interface ShippingOffer {
-  currency: hostResult["currency"];
+  currency: Store["currency"];
   freeFrom: number | null;
   from: number | null;
 }
@@ -32,7 +33,7 @@ export const shippingOf = ({
   currency,
   freeShippingFrom,
   shipping,
-}: hostResult): ShippingOffer => {
+}: Store): ShippingOffer => {
   const amounts = shipping.map(({ amount }) => amount);
   return {
     currency,

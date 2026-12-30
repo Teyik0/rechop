@@ -1,9 +1,8 @@
-import type { publicListItem } from "@rechop/server/modules/products/model";
-import type { hostResult } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 
 import { formatPrice } from "../lib/format";
 import { shot } from "../lib/styles";
+import type { ListedProduct, Store } from "../lib/types";
 import { m } from "../paraglide/messages";
 
 export function ProductCard({
@@ -12,11 +11,11 @@ export function ProductCard({
   fresh = false,
   product,
 }: {
-  currency: hostResult["currency"];
+  currency: Store["currency"];
   family?: string;
   fresh?: boolean;
   product: Pick<
-    publicListItem,
+    ListedProduct,
     | "img"
     | "imgMedium"
     | "kind"
@@ -89,7 +88,7 @@ function Badge({
   pieces,
 }: {
   fresh: boolean;
-  kind: publicListItem["kind"];
+  kind: ListedProduct["kind"];
   out: boolean;
   pieces: number | null;
 }) {
@@ -119,7 +118,7 @@ function Price({
   max,
   min,
 }: {
-  currency: hostResult["currency"];
+  currency: Store["currency"];
   max: number | null;
   min: number | null;
 }) {

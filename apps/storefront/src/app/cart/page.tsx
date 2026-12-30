@@ -1,17 +1,16 @@
+import type { Country, Locale } from "@rechop/sdk";
 import { itemKey } from "@rechop/sdk";
 import { useQuote } from "@rechop/sdk/react";
-import type { cart as Cart } from "@rechop/server/modules/carts/model";
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { useShopper } from "../../components/shopper";
-import { api, rechopOf } from "../../lib/api";
 import { codeOf, countOf, itemOf, withGuestCart } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
+import { pageError } from "../../lib/page-error";
+import { rechop } from "../../lib/rechop";
 import { cartError, sentences } from "../../lib/refusals";
 import {
   chosenCountry,
@@ -20,25 +19,25 @@ import {
   rememberCountry,
 } from "../../lib/shipping";
 import { ghost, solid, textLink } from "../../lib/styles";
+import type { Quote } from "../../lib/types";
 import { m } from "../../paraglide/messages";
 import { Line } from "./components/line";
 import { CheckoutLink, codeOutranked, Summary } from "./components/summary";
 
 export const route = defineRoute("/cart/")
   .config({ mode: "ssr" })
-  .loader(async ({ cookie: cookies, site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
+  .loader(async ({ cookie: cookies }) => {
+    const { data: store, error } = await rechop.store();
     if (error) {
       if (error.status === 404) {
         notFound();
       }
-      throw error;
+      throw pageError(error);
     }
     return {
       countries: countriesOf(store),
       country: chosenCountry(store, cookies[COUNTRY_COOKIE]?.value),
       freeFrom: store.freeShippingFrom,
-      storeId: store.id,
     };
   })
   .head(() => ({
@@ -48,33 +47,30 @@ export const route = defineRoute("/cart/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ countries, country, freeFrom, locale, storeId }) => (
+  .page(({ countries, country, freeFrom, locale }) => (
     <div className="min-h-svh">
       <LocalCart
         countries={countries}
         freeFrom={freeFrom}
         locale={locale}
         remembered={country}
-        storeId={storeId}
       />
     </div>
   ));
 
 interface Shop {
-  countries: StoreModel.country[];
+  countries: Country[];
   freeFrom: number | null;
-  locale: languageCode;
-  remembered: StoreModel.country | undefined;
-  storeId: string;
+  locale: Locale;
+  remembered: Country | undefined;
 }
 
 function LocalCart({ remembered, ...shop }: Shop) {
-  const rechop = rechopOf(shop.storeId);
-  const { customer } = useShopper();
+  const { customer, rechop: client } = useShopper();
   const [country, setCountry] = useState(remembered);
   const [error, setError] = useState<string>();
   const [queued, setQueued] = useState(0);
-  const { failed, pending, quote } = useQuote(rechop, {
+  const { failed, pending, quote } = useQuote(client, {
     locale: shop.locale,
     delivery: country ? { country } : {},
     messages: sentences(),
@@ -100,10 +96,10 @@ function LocalCart({ remembered, ...shop }: Shop) {
       error={failed?.message ?? error}
       onCode={async (code) => {
         if (!code) {
-          return rechop.cart.setCode(undefined) ? undefined : cartError();
+          return client.cart.setCode(undefined) ? undefined : cartError();
         }
-        const { data, error: refused } = await rechop.quote(
-          { ...rechop.cart.get(), discountCode: code },
+        const { data, error: refused } = await client.quote(
+          { ...client.cart.get(), discountCode: code },
           { locale: shop.locale },
         );
         if (refused) {
@@ -117,15 +113,15 @@ function LocalCart({ remembered, ...shop }: Shop) {
         ) {
           return cartError("DISCOUNT_NOT_APPLICABLE");
         }
-        return rechop.cart.setCode(code) ? undefined : cartError();
+        return client.cart.setCode(code) ? undefined : cartError();
       }}
       onCountry={setCountry}
       onQuantity={async (line, quantity) => {
         setQueued((count) => count + 1);
         try {
-          await withGuestCart(shop.storeId, async () =>
+          await withGuestCart(client.storeId, async () =>
             setError(
-              rechop.cart.setQuantity(itemOf(line), quantity)
+              client.cart.setQuantity(itemOf(line), quantity)
                 ? undefined
                 : cartError(),
             ),
@@ -151,11 +147,11 @@ function Basket({
   pending,
   signedIn,
 }: Omit<Shop, "locale" | "remembered"> & {
-  cart: Cart;
+  cart: Quote;
   error: string | undefined;
   onCode: (code?: string) => Promise<string | undefined>;
-  onCountry: (country: StoreModel.country) => void;
-  onQuantity: (line: Cart["lines"][number], quantity: number) => void;
+  onCountry: (country: Country) => void;
+  onQuantity: (line: Quote["lines"][number], quantity: number) => void;
   pending: boolean;
   signedIn: boolean;
 }) {

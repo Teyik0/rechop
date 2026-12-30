@@ -1,13 +1,12 @@
-import type { shopperOrder } from "@rechop/server/modules/orders/model";
-
 import { m } from "../paraglide/messages";
+import type { Order } from "./types";
 
 type OrderLine = Pick<
-  shopperOrder["items"][number],
+  Order["items"][number],
   "giftOf" | "productName" | "quantity" | "variantName"
 > & {
   children: Pick<
-    shopperOrder["items"][number]["children"][number],
+    Order["items"][number]["children"][number],
     "productName" | "quantity" | "variantName"
   >[];
 };

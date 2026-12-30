@@ -1,10 +1,4 @@
-import type * as LocationModel from "@rechop/server/modules/locations/model";
-import type { Place } from "@rechop/server/modules/locations/opening-hours";
-import {
-  localNow,
-  weekLines,
-} from "@rechop/server/modules/locations/opening-hours";
-import { useMinute } from "@rechop/ui/hooks/use-minute";
+import { localNow, weekLines } from "@rechop/sdk";
 import { Fragment } from "react";
 
 import { countryName, formatDelay } from "../lib/format";
@@ -14,9 +8,9 @@ import {
   formatTime,
   statusOf,
 } from "../lib/opening-hours";
+import type { Location, Place, Range } from "../lib/types";
+import { useMinute } from "../lib/use-minute";
 import { m } from "../paraglide/messages";
-
-type Location = LocationModel.publicLocation;
 
 export function PlaceStatus({ place }: { place: Place }) {
   const now = useMinute();
@@ -63,7 +57,7 @@ export function OpeningHours({ locations }: { locations: Location[] }) {
   ) : null;
 }
 
-const Ranges = ({ ranges }: { ranges: LocationModel.range[] }) =>
+const Ranges = ({ ranges }: { ranges: Range[] }) =>
   ranges.length
     ? ranges.map(({ opens, closes }, index) => (
         <Fragment key={opens}>

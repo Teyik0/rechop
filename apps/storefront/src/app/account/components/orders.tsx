@@ -1,5 +1,4 @@
 import type { Data } from "@rechop/sdk";
-import type { FulfillmentStatus } from "@rechop/server/modules/orders/model";
 import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
@@ -9,6 +8,7 @@ import { TaxLines } from "../../../components/tax-lines";
 import { formatDate, formatPickup, formatPrice } from "../../../lib/format";
 import { contentsOf } from "../../../lib/order-line";
 import { ghost, shot, textLink } from "../../../lib/styles";
+import type { FulfillmentStatus } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 import { Failure, Loaded, useAnswer } from "./row";
 

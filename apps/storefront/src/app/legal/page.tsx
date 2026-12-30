@@ -1,23 +1,20 @@
-import type { publicSeller } from "@rechop/server/modules/legal/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import type { ReactNode } from "react";
 
-import { api, pageError, rechopOf } from "../../lib/api";
+import { pageError } from "../../lib/page-error";
+import { rechop } from "../../lib/rechop";
+import type { Seller } from "../../lib/types";
 import { m } from "../../paraglide/messages";
 import { HOST } from "./constants";
 
 export const route = defineRoute("/legal/")
-  .config({ mode: "isr", revalidate: 600 })
-  .loader(async ({ locale, site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
-    if (error) {
-      if (error.status === 404) {
+  .config({ mode: "isr", revalidate: 60, expire: 120 })
+  .loader(async ({ locale }) => {
+    const legal = await rechop.legal({ locale });
+    if (legal.error) {
+      if (legal.error.status === 404) {
         notFound();
       }
-      throw error;
-    }
-    const legal = await rechopOf(store.id).legal({ locale });
-    if (legal.error) {
       throw pageError(legal.error);
     }
     return { seller: legal.data.seller };
@@ -38,10 +35,7 @@ export const route = defineRoute("/legal/")
 
 const spaced = (digits: string) => digits.replace(/\d{3}(?=\d)/gu, "$& ");
 
-const formOf = (
-  { legalForm, shareCapital }: publicSeller,
-  locale: string,
-): string =>
+const formOf = ({ legalForm, shareCapital }: Seller, locale: string): string =>
   shareCapital === null
     ? m.legal_sole_trader()
     : m.legal_company({
@@ -53,7 +47,7 @@ const formOf = (
         }).format(shareCapital),
       });
 
-function Notice({ locale, seller }: { locale: string; seller: publicSeller }) {
+function Notice({ locale, seller }: { locale: string; seller: Seller }) {
   const { address, mediator } = seller;
   return (
     <dl className="mt-10 grid gap-8">

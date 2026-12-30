@@ -1,18 +1,16 @@
-import type { CartItem } from "@rechop/sdk";
+import type { CartItem, Locale, Rechop } from "@rechop/sdk";
 import { itemKey, sameItem, withItem } from "@rechop/sdk";
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import type { publicProductResult } from "@rechop/server/modules/products/model";
-import type { hostResult } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
-import { rechopOf } from "../lib/api";
 import { itemOf, withGuestCart } from "../lib/cart";
 import { formatPrice } from "../lib/format";
 import { cartError, stockError } from "../lib/refusals";
 import { solid, textLink } from "../lib/styles";
+import type { Product, Store } from "../lib/types";
 import { m } from "../paraglide/messages";
 import { Quantity } from "./quantity";
+import { useShopper } from "./shopper";
 
 type Outcome = { added: number } | { error: string } | undefined;
 
@@ -52,10 +50,9 @@ const tooMany = (available: number, held: number): Refusal => ({
 
 async function addToCart(
   item: CartItem,
-  locale: languageCode,
-  storeId: string,
+  locale: Locale,
+  rechop: Rechop,
 ): Promise<Refusal> {
-  const rechop = rechopOf(storeId);
   const { items, replaces } = rechop.cart.get();
   const saved = { items, replaces };
   const held = heldOf(items, item);
@@ -102,18 +99,17 @@ export function AddToCart({
   name,
   price,
   selections = [],
-  storeId,
   variant,
 }: {
-  currency: hostResult["currency"];
-  locale: languageCode;
+  currency: Store["currency"];
+  locale: Locale;
   missing?: string;
   name: string;
   price?: number;
   selections?: readonly Chosen[];
-  storeId: string;
-  variant?: publicProductResult["variants"][number];
+  variant?: Product["variants"][number];
 }) {
+  const { rechop } = useShopper();
   const [quantity, setQuantity] = useState(1);
   const out = variant?.stockState === "out";
   const blocked = !variant || out || Boolean(missing);
@@ -123,8 +119,8 @@ export function AddToCart({
       return;
     }
     const item = itemOf({ quantity, selections, variantId: variant.id });
-    const refusal = await withGuestCart(storeId, () =>
-      addToCart(item, locale, storeId),
+    const refusal = await withGuestCart(rechop.storeId, () =>
+      addToCart(item, locale, rechop),
     );
     if (refusal?.room) {
       setQuantity(refusal.room);

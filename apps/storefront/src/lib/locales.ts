@@ -1,10 +1,9 @@
-import type { languageCode } from "@rechop/server/modules/locales/model";
 import { notFound } from "@teyik0/furin";
 
 import { baseLocale, isLocale } from "../paraglide/runtime";
 
 export const shopLocales = (
-  languages: { code: languageCode; isDefault: boolean }[],
+  languages: { code: string; isDefault: boolean }[],
 ) => {
   const locales = languages.map(({ code }) => code).filter(isLocale);
   const [first] = locales;

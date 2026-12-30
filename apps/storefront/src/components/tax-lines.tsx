@@ -1,7 +1,7 @@
-import type { shopperOrder } from "@rechop/server/modules/orders/model";
 import { Fragment } from "react";
 
 import { formatPrice, formatRate } from "../lib/format";
+import type { Order } from "../lib/types";
 import { m } from "../paraglide/messages";
 
 export function TaxLines({
@@ -9,9 +9,9 @@ export function TaxLines({
   currency,
   taxes,
   taxScheme,
-}: Pick<shopperOrder, "currency" | "taxes"> & {
+}: Pick<Order, "currency" | "taxes"> & {
   className?: string;
-  taxScheme: shopperOrder["taxScheme"] | null;
+  taxScheme: Order["taxScheme"] | null;
 }) {
   if (taxScheme === "EXPORT") {
     return (
