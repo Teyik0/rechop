@@ -5,7 +5,6 @@ import type { SQL } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 
 import { organizationTable } from "../../../../drizzle/schema";
-import { ORGANIZATION_PATH } from "../constants";
 
 export async function dashboardOf(
   organizationId: string | SQL<string>,
@@ -19,8 +18,5 @@ export async function dashboardOf(
     throw new Error("No organization to open the dashboard of");
   }
   return (page: string) =>
-    new URL(
-      `${ORGANIZATION_PATH}/${organization.slug}${page}`,
-      env.DASHBOARD_URL,
-    ).href;
+    new URL(`/${organization.slug}${page}`, env.DASHBOARD_URL).href;
 }

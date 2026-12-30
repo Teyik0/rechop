@@ -8,7 +8,7 @@ import { authClient } from "../../../../lib/api";
 import { localized } from "../../../../lib/links";
 import { isPlatformAdmin } from "../../../../lib/platform";
 import { m } from "../../../../paraglide/messages";
-import { TwoFactorCard } from "../../../o/[org]/account/components/two-factor-card";
+import { TwoFactorCard } from "../../../[org]/account/components/two-factor-card";
 
 export const route = defineRoute("/(login)/two-factor/setup/")
   .config({ mode: "ssr" })

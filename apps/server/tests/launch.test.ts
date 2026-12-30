@@ -303,7 +303,7 @@ describe.concurrent("Launch status", () => {
     const launch = await merchant.launch();
     const slug = await slugOf(testDb, merchant.organizationId);
     const screen = (path: string) =>
-      new URL(`/o/${slug}${path}`, env.DASHBOARD_URL).href;
+      new URL(`/${slug}${path}`, env.DASHBOARD_URL).href;
     expect(launch).toEqual({
       ready: false,
       steps: [

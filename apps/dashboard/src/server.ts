@@ -14,11 +14,14 @@ const proxy = apiProxy(
   apiFetch(env.API_SOCKETS),
 );
 
+const relay = (path: string) =>
+  new Elysia().get(path, proxy).head(path, proxy).all(path, proxy);
+
 const app = new Elysia()
   .wrap(withOrganization)
-  .all("/api/*", proxy)
-  .all("/mcp", proxy)
-  .all("/.well-known/*", proxy)
+  .use(relay("/api/*"))
+  .use(relay("/mcp"))
+  .use(relay("/.well-known/*"))
   .use(
     oauthPages({
       signin: "/signin",

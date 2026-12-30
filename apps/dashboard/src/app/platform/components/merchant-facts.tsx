@@ -10,7 +10,7 @@ import {
   formatUsed,
   label,
 } from "../../../lib/format";
-import { ACCOUNT_STATUS } from "../../o/[org]/settings/constants";
+import { ACCOUNT_STATUS } from "../../[org]/settings/constants";
 
 export function Fact({
   children,
