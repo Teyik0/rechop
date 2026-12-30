@@ -11,19 +11,16 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@rechop/ui/components/sidebar";
-import { Link, useRouter } from "@teyik0/furin/link";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
+import type { Organization } from "../lib/api";
 import { authClient } from "../lib/api";
+import { localized, organizationPage } from "../lib/links";
 import { m } from "../paraglide/messages";
-import { useHoldMessages } from "./chat";
+import { Link } from "./link";
 import { Logo } from "./logo";
-
-export type Organization = NonNullable<
-  Awaited<ReturnType<typeof authClient.organization.list>>["data"]
->[number];
 
 function OrganizationName({ organization }: { organization: Organization }) {
   return (
@@ -46,12 +43,9 @@ export function OrganizationSwitcher({
   organization: Organization;
   organizations: Organization[];
 }) {
-  const { refresh } = useRouter();
-  const holdMessages = useHoldMessages();
   const [pending, startTransition] = useTransition();
 
-  const select = (organizationId: string) => {
-    holdMessages();
+  const select = ({ id: organizationId, slug }: Organization) => {
     startTransition(async () => {
       const { error } = await authClient.organization.setActive({
         organizationId,
@@ -60,7 +54,7 @@ export function OrganizationSwitcher({
         toast.error(error.message ?? m.common_switch_failed());
         return;
       }
-      await refresh();
+      window.location.assign(localized(organizationPage(slug, "/")));
     });
   };
 
@@ -80,13 +74,15 @@ export function OrganizationSwitcher({
                 <DropdownMenuLabel>
                   {m.common_organizations()}
                 </DropdownMenuLabel>
-                {organizations.map(({ id, name }) => (
+                {organizations.map((one) => (
                   <DropdownMenuItem
-                    key={id}
-                    onClick={() => (id === organization.id ? null : select(id))}
+                    key={one.id}
+                    onClick={() =>
+                      one.id === organization.id ? null : select(one)
+                    }
                   >
-                    <span className="truncate">{name}</span>
-                    {id === organization.id ? (
+                    <span className="truncate">{one.name}</span>
+                    {one.id === organization.id ? (
                       <CheckIcon className="ml-auto" />
                     ) : null}
                   </DropdownMenuItem>

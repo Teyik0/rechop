@@ -9,11 +9,11 @@ import {
   EmptyTitle,
 } from "@rechop/ui/components/empty";
 import { cn } from "@rechop/ui/lib/utils";
-import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 
 import { formatCount } from "../lib/format";
 import { m } from "../paraglide/messages";
+import { Link } from "./link";
 
 const PLAN_NAMES = {
   FREE: m.common_plan_free,

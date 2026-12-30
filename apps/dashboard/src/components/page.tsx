@@ -8,12 +8,12 @@ import {
 } from "@rechop/ui/components/breadcrumb";
 import { Separator } from "@rechop/ui/components/separator";
 import { SidebarTrigger } from "@rechop/ui/components/sidebar";
-import type { RoutePattern } from "@teyik0/furin/link";
-import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 
 import { ChatTrigger } from "./chat";
+import type { OrganizationPage } from "./link";
+import { Link } from "./link";
 
 export function Page({
   children,
@@ -23,7 +23,7 @@ export function Page({
   children: ReactNode;
   parents?: {
     label: string;
-    to: Exclude<RoutePattern, `${string}:${string}`>;
+    to: Exclude<OrganizationPage, `${string}:${string}`>;
   }[];
   title: string;
 }) {

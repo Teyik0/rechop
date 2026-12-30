@@ -10,6 +10,7 @@ import { log } from "evlog";
 import type Stripe from "stripe";
 
 import { stripeEvents } from "../orders/metrics";
+import { dashboardOf } from "../organizations/helpers/dashboard";
 import { isReplaceable } from "./constants";
 import {
   CountryNotSupported,
@@ -97,10 +98,12 @@ export const paymentService = {
     if (!account) {
       return new PaymentAccountNotFound();
     }
+    const page = await dashboardOf(organizationId);
     try {
       const { url } = await accountLink(
         account.stripeAccountId,
         account.status === "ACTIVE",
+        page("/settings"),
       );
       return { url };
     } catch (error) {

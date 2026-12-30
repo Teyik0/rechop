@@ -39,6 +39,7 @@ import {
   runBlocked,
   shopOrigin,
   shopPages,
+  slugOf,
   termsIdOf,
   translated,
   waitFor,
@@ -163,7 +164,7 @@ describe.concurrent("merchant signup", () => {
       .select()
       .from(organizationTable)
       .where(eq(organizationTable.id, organizationId));
-    expect(organization).toMatchObject({ name: "Épices du Sud" });
+    expect(organization?.name).toBe("Épices du Sud");
     expect(
       await testDb.db
         .select({ role: memberTable.role })
@@ -204,6 +205,27 @@ describe.concurrent("merchant signup", () => {
       status: 403,
       value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
     });
+  });
+
+  test("names the organization in its address, apart from another of the same name", async () => {
+    const name = `Café & Épices ${randomLowerString(10)}`;
+    const open = async () => {
+      const { cookie } = await signUp();
+      const { data, error } = await organizationAs(cookie).post({
+        ...store(),
+        name,
+      });
+      expect(error).toBeNull();
+      expectDefined(data);
+      return data.organizationId;
+    };
+    const ids = await Promise.all([open(), open()]);
+    const slugs = await Promise.all(ids.map((id) => slugOf(testDb, id)));
+    const readable = `cafe-epices-${name.split(" ").at(-1)}`;
+
+    expect(slugs).toContain(readable);
+    const suffixed = ids[slugs.indexOf(readable) === 0 ? 1 : 0];
+    expect(slugs).toContain(`${readable}-${suffixed?.slice(0, 8)}`);
   });
 
   test("welcomes the owner in the language of their store", async () => {

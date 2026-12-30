@@ -2,8 +2,8 @@ import type * as PlatformModel from "@rechop/server/modules/platform/model";
 import { Link, useRouter } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 
-import { roleLabel } from "../../../(dashboard)/settings/team/constants";
 import { Panel } from "../../../../components/panel";
+import { roleLabel } from "../../../o/[org]/settings/team/constants";
 import { ActionDialog } from "../../components/action-dialog";
 import { InvitationExpiry } from "../../components/invitation-expiry";
 import { InviteDialog } from "../../components/invite-dialog";

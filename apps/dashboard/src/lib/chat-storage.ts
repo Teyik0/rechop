@@ -65,9 +65,20 @@ export const chatStorage: typeof device = {
   },
 };
 
+const listOf = (userId: string) => `chat-conversations:${userId}`;
+
+const conversationsOf = (userId: string) =>
+  (localStorage.getItem(listOf(userId)) ?? "").split(" ").filter(Boolean);
+
 export const forgetChat = async (userId: string) => {
-  forgotten.add(userId);
-  await chatStorage.removeItem(userId);
+  const conversations = [userId, ...conversationsOf(userId)];
+  await Promise.all(
+    conversations.map(async (id) => {
+      forgotten.add(id);
+      await chatStorage.removeItem(id);
+    }),
+  );
+  localStorage.removeItem(listOf(userId));
 };
 
 export const useChatStored = () =>
@@ -82,8 +93,16 @@ export const useChatStored = () =>
     () => true,
   );
 
-export const keepChatStored = (userId: string) => {
+export const conversationOf = (userId: string, organizationId: string) =>
+  `${userId}:${organizationId}`;
+
+export const keepChatStored = (userId: string, conversation: string) => {
   localStorage.removeItem(`chat:${userId}`);
+  chatStorage.removeItem(userId);
+  localStorage.setItem(
+    listOf(userId),
+    [...new Set([...conversationsOf(userId), conversation])].join(" "),
+  );
   const onHide = () => {
     if (document.visibilityState === "hidden") {
       writeNow();

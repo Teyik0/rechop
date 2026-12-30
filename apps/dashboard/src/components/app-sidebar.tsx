@@ -22,7 +22,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@rechop/ui/components/sidebar";
-import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
+import { Link as PlainLink, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftIcon,
@@ -48,13 +48,13 @@ import {
   WarehouseIcon,
 } from "lucide-react";
 
-import type { authClient } from "../lib/api";
-import { pageOf } from "../lib/links";
+import type { authClient, Organization } from "../lib/api";
+import { screenOf } from "../lib/links";
 import { isPlatformAdmin } from "../lib/platform";
 import { signOut } from "../lib/sign-out";
 import { m } from "../paraglide/messages";
 import { LanguageMenu } from "./language-menu";
-import type { Organization } from "./organization-switcher";
+import { Link } from "./link";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { useTheme } from "./theme";
 
@@ -127,7 +127,7 @@ export function AppSidebar({
   organizations: Organization[];
   user: (typeof authClient.$Infer.Session)["user"];
 }) {
-  const path = pageOf(useRouter().currentHref);
+  const path = screenOf(useRouter().currentHref);
   const locked = !user.twoFactorEnabled;
   const inSettings = path === "/settings" || path.startsWith("/settings/");
   const navigate = useNavigate();
@@ -218,7 +218,7 @@ export function AppSidebar({
                     {m.common_nav_settings()}
                   </DropdownMenuItem>
                   {!locked && isPlatformAdmin(user) ? (
-                    <DropdownMenuItem render={<Link to="/platform" />}>
+                    <DropdownMenuItem render={<PlainLink to="/platform" />}>
                       <ShieldIcon />
                       {m.common_nav_platform()}
                     </DropdownMenuItem>

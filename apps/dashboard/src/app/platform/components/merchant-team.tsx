@@ -10,10 +10,10 @@ import { Link } from "@teyik0/furin/link";
 import { EllipsisIcon, MailIcon, ShieldCheckIcon } from "lucide-react";
 import { useState } from "react";
 
-import { roleLabel } from "../../(dashboard)/settings/team/constants";
 import { Panel } from "../../../components/panel";
 import { ROW_LINK } from "../../../components/row-link";
 import { UserAvatar } from "../../../components/user-avatar";
+import { roleLabel } from "../../o/[org]/settings/team/constants";
 import type { Confirmation } from "./action-dialog";
 import { ActionDialog, ConfirmDialog } from "./action-dialog";
 import { InvitationExpiry } from "./invitation-expiry";

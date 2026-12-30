@@ -33,6 +33,7 @@ import {
   pagesOf,
   randomLowerString,
   sendStripeEvent,
+  slugOf,
   termsIdOf,
   translated,
 } from "./utils/helper";
@@ -299,7 +300,9 @@ describe.concurrent("Launch status", () => {
   test("a new store lists every step as left, and a store of another merchant is not found", async () => {
     const merchant = await newMerchant();
     const launch = await merchant.launch();
-    const screen = (path: string) => new URL(path, env.DASHBOARD_URL).href;
+    const slug = await slugOf(testDb, merchant.organizationId);
+    const screen = (path: string) =>
+      new URL(`/o/${slug}${path}`, env.DASHBOARD_URL).href;
     expect(launch).toEqual({
       ready: false,
       steps: [

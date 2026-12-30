@@ -12,6 +12,7 @@ import type Stripe from "stripe";
 
 import { currentSeller } from "../legal/helpers/seller";
 import { stripeEvents } from "../orders/metrics";
+import { dashboardOf } from "../organizations/helpers/dashboard";
 import type { Owner } from "../payments/helpers/account";
 import { PLANS } from "./constants";
 import {
@@ -86,15 +87,19 @@ export const subscriptionService = {
       return new SellerRequired();
     }
     try {
+      const page = await dashboardOf(organizationId);
+      const back = page("/settings");
       const customer = await billingCustomer(organizationId);
       await billTo(customer, seller);
       await followSubscription(organizationId);
       const { billed, status } = await this.get(organizationId);
       if (status === "INACTIVE" && plan) {
-        const url = await checkoutUrl(customer, plan);
-        return { url: url ?? (await portalUrl(customer)) };
+        const url = await checkoutUrl(customer, plan, back);
+        return { url: url ?? (await portalUrl(customer, back)) };
       }
-      return billed ? { url: await portalUrl(customer) } : new PlanRequired();
+      return billed
+        ? { url: await portalUrl(customer, back) }
+        : new PlanRequired();
     } catch (error) {
       log.error({ message: "Subscription link failed", error });
       return new BillingUnavailable();

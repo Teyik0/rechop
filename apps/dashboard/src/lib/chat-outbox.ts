@@ -6,7 +6,6 @@ import { hasAnswer, messageOf, redoable } from "./chat-draft";
 
 export interface Outgoing extends Draft {
   key: string;
-  organizationId: string;
   replaces?: string;
 }
 
@@ -21,7 +20,6 @@ export function useOutbox({
   busy,
   failed,
   messages,
-  organizationId,
   reload,
   sendMessage,
   setMessages,
@@ -29,7 +27,6 @@ export function useOutbox({
   busy: boolean;
   failed: boolean;
   messages: readonly UIMessage[];
-  organizationId: string;
   reload: () => Promise<unknown>;
   sendMessage: (message: ReturnType<typeof messageOf>) => Promise<unknown>;
   setMessages: (messages: UIMessage[]) => void;
@@ -40,9 +37,7 @@ export function useOutbox({
   const [delivering, setDelivering] = useState(false);
   const [replaced, setReplaced] = useState<Replaced | null>(null);
   const idle = !(busy || delivering);
-  const own = (message: Outgoing) => message.organizationId === organizationId;
-  const waiting = queued.filter(own);
-  const [first] = waiting;
+  const [first] = queued;
   const blocked = first !== undefined && first.key === editing;
 
   const restore = ({ message, messages: previous }: Replaced) => {
@@ -84,7 +79,7 @@ export function useOutbox({
     setPaused(false);
     setQueued(updated);
     if (now) {
-      deliver(updated.find(own));
+      deliver(updated[0]);
     }
   };
 
@@ -124,9 +119,9 @@ export function useOutbox({
   return {
     again,
     editing,
-    held: idle && (failed || paused) && waiting.length > 0,
+    held: idle && (failed || paused) && queued.length > 0,
     idle,
-    waiting,
+    waiting: queued,
     edit: setEditing,
     pause: () => setPaused(true),
     release: () => deliver(first),
@@ -140,19 +135,14 @@ export function useOutbox({
       setEditing(undefined);
       submit(
         queued.map((message) =>
-          message.key === editing
-            ? { ...message, ...draft, organizationId }
-            : message,
+          message.key === editing ? { ...message, ...draft } : message,
         ),
         idle,
       );
     },
     send: (draft: Draft, replaces?: string) =>
       submit(
-        [
-          ...queued,
-          { ...draft, key: crypto.randomUUID(), organizationId, replaces },
-        ],
+        [...queued, { ...draft, key: crypto.randomUUID(), replaces }],
         idle && !blocked,
       ),
   };
