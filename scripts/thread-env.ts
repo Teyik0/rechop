@@ -210,7 +210,7 @@ async function writeStorefrontEnv(url: string) {
     local,
     withSettings(text, {
       RECHOP_API_URL: `http://localhost:${port}`,
-      ...(storeId && { RECHOP_STORE_ID: storeId }),
+      RECHOP_STORE_ID: storeId,
     }),
   );
   if (!storeId) {
@@ -228,7 +228,10 @@ function withSettings(text: string, settings: Record<string, string>) {
         line &&
         !Object.keys(settings).some((name) => line.startsWith(`${name}=`)),
     );
-  return `${[...kept, ...Object.entries(settings).map(([name, value]) => `${name}=${value}`)].join("\n")}\n`;
+  const given = Object.entries(settings).flatMap(([name, value]) =>
+    value ? [`${name}=${value}`] : [],
+  );
+  return `${[...kept, ...given].join("\n")}\n`;
 }
 
 async function copyDevDatabase(url: string) {

@@ -120,6 +120,12 @@ jobs:
           echo "::add-mask::$url"
           echo "OWNER_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
+      - name: Check the store of the storefront
+        env: *settings
+        run: |
+          id=$(psql "$OWNER_DATABASE_URL" --set=ON_ERROR_STOP=1 -tAc "select id from \"Store\" where handle = 'spice-world'")
+          test "$id" = "$RECHOP_STORE_ID" || { echo "::error::RECHOP_STORE_ID is not the id of Spice World's store ($id)"; exit 1; }
+
       - name: Migrate
         working-directory: apps/server
         run: DATABASE_URL=$OWNER_DATABASE_URL bun run db:migrate
@@ -159,7 +165,7 @@ jobs:
             --header 'mcp-protocol-version: 2025-06-18' \
             --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-check","version":"1"}}}' \
             "https://spice-world.$DOMAIN/shop/mcp")
-          test "$status" = 200 || { echo "::error::spice-world.$DOMAIN/shop/mcp answers $status: run sst deploy and infra/setup.sh (infra/README.md)"; exit 1; }
+          test "$status" = 200 || { echo "::error::spice-world.$DOMAIN/shop/mcp answers $status: run infra/setup.sh, then sst deploy (infra/README.md)"; exit 1; }
 
       # Its gateway is installed by infra/setup.sh, not by a deploy: one older than the public API answers "Not Found"
       # in plain text, which this release cannot fix. The API itself never does, so any other answer is a failure.
