@@ -862,9 +862,7 @@ export function ProductEditor({
           }
           const { data, error } = await api.inventories({ id }).get();
           if (error) {
-            throw new Error(
-              `Inventory ${id}: ${error.value.detail ?? error.value.title}`,
-            );
+            throw new Error(`Inventory ${id}: ${error.value.detail}`);
           }
           return linkedStock(data);
         }),

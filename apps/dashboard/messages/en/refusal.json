@@ -6,6 +6,7 @@
   "refusal_already_merchant": "This account already belongs to a team: one per account.",
   "refusal_app_not_found": "This app no longer has access. Reload the page.",
   "refusal_session_not_found": "This session is already signed out. Reload the page.",
+  "refusal_sign_in_required": "Your session ended. Sign in again.",
   "refusal_store_handle_taken": "Another store already uses this handle.",
   "refusal_store_handle_reserved": "This handle is reserved.",
   "refusal_customer_not_found": "This customer no longer exists.",

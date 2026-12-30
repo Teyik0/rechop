@@ -1,10 +1,13 @@
 import ts from "typescript-5";
 
 const ROOT = `${import.meta.dir}/..`;
-const ROUTES = `${import.meta.dir}/routes.ts`;
 const SHARED = `${ROOT}/src/shared.ts`;
-const OUTPUT = Bun.argv[2] ?? `${ROOT}/src/contract.gen.ts`;
-const SHARED_OUTPUT = Bun.argv[3] ?? `${import.meta.dir}/shared.gen.d.ts`;
+const [, , outDir] = Bun.argv;
+const ROUTES = `${import.meta.dir}/routes.ts`;
+const ADMIN_ROUTES = `${import.meta.dir}/admin-routes.ts`;
+const OUTPUT = `${outDir ?? `${ROOT}/src`}/contract.gen.ts`;
+const ADMIN_OUTPUT = `${outDir ?? `${ROOT}/src`}/admin.gen.ts`;
+const SHARED_OUTPUT = `${outDir ?? import.meta.dir}/shared.gen.d.ts`;
 const ALIASED_MEMBERS = 8;
 const ALIAS_NAMES: Record<string, string> = { code: "Locale" };
 const DEPTH_LIMIT = 40;
@@ -28,23 +31,15 @@ const config = ts.getParsedCommandLineOfConfigFile(
 if (!config) {
   throw new Error("packages/sdk/tsconfig.json cannot be read");
 }
-const program = ts.createProgram([ROUTES, SHARED], {
+const program = ts.createProgram([ROUTES, SHARED, ADMIN_ROUTES], {
   ...config.options,
   noEmit: true,
   incremental: false,
 });
 const checker = program.getTypeChecker();
-const source = program.getSourceFile(ROUTES);
-const routes = source?.statements.find(
-  (statement): statement is ts.InterfaceDeclaration =>
-    ts.isInterfaceDeclaration(statement) && statement.name.text === "Routes",
-);
-if (!routes) {
-  throw new Error("contract/routes.ts has no Routes interface");
-}
 
-const aliases = new Map<string, string>();
-const aliasNames = new Map<string, string>();
+let aliases = new Map<string, string>();
+let aliasNames = new Map<string, string>();
 const unreadable: string[] = [];
 
 const pascal = (name: string) =>
@@ -82,6 +77,7 @@ interface Walk {
 }
 
 const isDate = (type: ts.Type) => type.getSymbol()?.getName() === "Date";
+const isFile = (type: ts.Type) => type.getSymbol()?.getName() === "File";
 
 const step = (walk: Walk, key: string, segment: string | 0): Walk => ({
   ...walk,
@@ -172,6 +168,9 @@ function print(type: ts.Type, walk: Walk, optional = false): string {
     walk.dates?.push(walk.path);
     return "Date";
   }
+  if (isFile(type)) {
+    return "File";
+  }
   const seen = { ...walk, seen: new Set([...walk.seen, type]) };
   if (checker.isTupleType(type)) {
     return printTuple(type as ts.TypeReference, seen);
@@ -195,30 +194,77 @@ function print(type: ts.Type, walk: Walk, optional = false): string {
   return text;
 }
 
-const datePaths: Record<string, Record<string, Path[]>> = {};
-const contract = checker
-  .getPropertiesOfType(checker.getTypeAtLocation(routes))
-  .map((route) => {
-    const sections = checker.getTypeOfSymbol(route);
-    const printed = SECTIONS.map((section) => {
-      const symbol = sections.getProperty(section);
-      if (!symbol) {
-        throw new Error(`${route.name} has no ${section}`);
-      }
-      const dates: Path[] | undefined = REVIVED.has(section) ? [] : undefined;
-      const text = print(checker.getTypeOfSymbol(symbol), {
-        key: section,
-        path: [],
-        dates,
-        seen: new Set(),
+const printRoutes = (file: string) => {
+  const routes = program
+    .getSourceFile(file)
+    ?.statements.find(
+      (statement): statement is ts.InterfaceDeclaration =>
+        ts.isInterfaceDeclaration(statement) &&
+        statement.name.text === "Routes",
+    );
+  if (!routes) {
+    throw new Error(`${file} has no Routes interface`);
+  }
+  aliases = new Map();
+  aliasNames = new Map();
+  const datePaths: Record<string, Record<string, Path[]>> = {};
+  const contract = checker
+    .getPropertiesOfType(checker.getTypeAtLocation(routes))
+    .map((route) => {
+      const sections = checker.getTypeOfSymbol(route);
+      const known = unreadable.length;
+      const printed = SECTIONS.map((section) => {
+        const symbol = sections.getProperty(section);
+        if (!symbol) {
+          throw new Error(`${route.name} has no ${section}`);
+        }
+        const dates: Path[] | undefined = REVIVED.has(section) ? [] : undefined;
+        const text = print(checker.getTypeOfSymbol(symbol), {
+          key: section,
+          path: [],
+          dates,
+          seen: new Set(),
+        });
+        if (dates?.length) {
+          datePaths[route.name] = {
+            ...datePaths[route.name],
+            [section]: dates,
+          };
+        }
+        return `    ${section}: ${section === "query" && text === "{}" ? "never" : text};`;
       });
-      if (dates?.length) {
-        datePaths[route.name] = { ...datePaths[route.name], [section]: dates };
-      }
-      return `    ${section}: ${section === "query" && text === "{}" ? "never" : text};`;
+      unreadable.splice(
+        known,
+        unreadable.length,
+        ...unreadable.slice(known).map((line) => `${route.name}.${line}`),
+      );
+      return `  ${route.name}: {\n${printed.join("\n")}\n  };`;
     });
-    return `  ${route.name}: {\n${printed.join("\n")}\n  };`;
-  });
+
+  const uniquePaths = Object.fromEntries(
+    Object.entries(datePaths).map(([route, sections]) => [
+      route,
+      Object.fromEntries(
+        Object.entries(sections).map(([section, paths]) => [
+          section,
+          [
+            ...new Map(
+              paths.map((path) => [JSON.stringify(path), path]),
+            ).values(),
+          ],
+        ]),
+      ),
+    ]),
+  );
+
+  return [
+    ...[...aliases].map(([name, union]) => `export type ${name} = ${union};\n`),
+    `export interface Contract {\n${contract.join("\n")}\n}\n`,
+    `export const DATES = ${JSON.stringify(uniquePaths)} as const;\n`,
+  ].join("\n");
+};
+
+const publicContract = printRoutes(ROUTES);
 
 const printSignature = (name: string, signature: ts.Signature) => {
   const walk: Walk = {
@@ -280,34 +326,6 @@ const shared = checker.getExportsOfModule(sharedSymbol).flatMap((exported) => {
     : [`export declare const ${name}: ${print(type, walk)};`];
 });
 
-if (unreadable.length) {
-  throw new Error(
-    `These types cannot be written out:\n${unreadable.join("\n")}`,
-  );
-}
-
-const uniquePaths = Object.fromEntries(
-  Object.entries(datePaths).map(([route, sections]) => [
-    route,
-    Object.fromEntries(
-      Object.entries(sections).map(([section, paths]) => [
-        section,
-        [
-          ...new Map(
-            paths.map((path) => [JSON.stringify(path), path]),
-          ).values(),
-        ],
-      ]),
-    ),
-  ]),
-);
-
-const text = [
-  ...[...aliases].map(([name, union]) => `export type ${name} = ${union};\n`),
-  `export interface Contract {\n${contract.join("\n")}\n}\n`,
-  `export const DATES = ${JSON.stringify(uniquePaths)} as const;\n`,
-].join("\n");
-
 const sharedBody = shared.join("\n");
 const aliased = [...aliases.keys()].filter((name) =>
   new RegExp(`\\b${name}\\b`, "u").test(sharedBody),
@@ -319,7 +337,20 @@ const sharedText = [
   `${sharedBody}\n`,
 ].join("\n");
 
-await Bun.write(OUTPUT, text);
-await Bun.write(SHARED_OUTPUT, sharedText);
-console.log(`${OUTPUT}: ${text.length} bytes, ${aliases.size} aliases`);
-console.log(`${SHARED_OUTPUT}: ${shared.length} declarations`);
+const adminContract = printRoutes(ADMIN_ROUTES);
+
+if (unreadable.length) {
+  throw new Error(
+    `These types cannot be written out:\n${unreadable.join("\n")}`,
+  );
+}
+
+const written = [
+  { output: OUTPUT, text: publicContract },
+  { output: SHARED_OUTPUT, text: sharedText },
+  { output: ADMIN_OUTPUT, text: adminContract },
+];
+await Promise.all(written.map(({ output, text }) => Bun.write(output, text)));
+for (const { output, text } of written) {
+  console.log(`${output}: ${text.length} bytes`);
+}

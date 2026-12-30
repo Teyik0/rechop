@@ -23,8 +23,18 @@ const built = await Bun.build({
   minify: true,
   naming: { chunk: "[name]-[hash].js" },
 });
-if (!built.success) {
-  throw new AggregateError(built.logs, "The SDK does not build");
+const admin = await Bun.build({
+  entrypoints: [`${ROOT}/src/admin.ts`],
+  outdir: DIST,
+  target: "node",
+  format: "esm",
+  minify: true,
+});
+if (!(built.success && admin.success)) {
+  throw new AggregateError(
+    [...built.logs, ...admin.logs],
+    "The SDK does not build",
+  );
 }
 
 const problems: string[] = [];
@@ -62,12 +72,18 @@ for await (const file of new Glob("**/*.{js,d.ts}").scan(DIST)) {
   }
 }
 
+const ADMIN_ONLY = /SITE_NOT_ACCEPTED|client_secret|auth\/oauth2/u;
+const shop = await Promise.all(built.outputs.map((output) => output.text()));
+if (shop.some((text) => ADMIN_ONLY.test(text))) {
+  problems.push("The admin entry leaked into a bundle a browser loads");
+}
+
 if (problems.length) {
   throw new Error(`The SDK cannot be published:\n${problems.join("\n")}`);
 }
 
 const sizes = await Promise.all(
-  built.outputs.map(async (output) => {
+  [...built.outputs, ...admin.outputs].map(async (output) => {
     const bytes = new Uint8Array(await output.arrayBuffer());
     return `${output.path.slice(ROOT.length + 1)}: ${bytes.byteLength} bytes, ${Bun.gzipSync(bytes).byteLength} gzipped`;
   }),

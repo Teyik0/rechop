@@ -177,6 +177,7 @@ export const REFUSALS: Partial<Record<string, (problem: Problem) => string>> = {
   SHIPPING_CURRENCY_MISMATCH: () => m.refusal_shipping_changed(),
   SHIPPING_RATE_EXISTS: () => m.refusal_shipping_changed(),
   SHIPPING_RATE_NOT_FOUND: () => m.refusal_shipping_changed(),
+  SIGN_IN_REQUIRED: () => m.refusal_sign_in_required(),
   SITE_NOT_ALLOWED: () => m.refusal_site_not_allowed(),
   SITE_NOT_FOUND: () => m.refusal_site_not_found(),
   SITE_NOT_PROVEN: () => m.refusal_site_not_proven(),

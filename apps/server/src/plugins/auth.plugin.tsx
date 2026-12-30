@@ -1228,7 +1228,10 @@ export const betterAuthPlugin = new Elysia({
           entry,
         );
         if (!user) {
-          return problem("Unauthorized");
+          return problem("Unauthorized", {
+            code: "SIGN_IN_REQUIRED",
+            detail: "Sign in as a member of the organization.",
+          });
         }
         log.set({
           user: { id: user.id, role: user.role },

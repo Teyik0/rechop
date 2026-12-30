@@ -16,7 +16,6 @@ import {
 } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { alias } from "drizzle-orm/pg-core";
-import type { HTTPError } from "elysia";
 
 import {
   bundleSlotOptionTable,
@@ -54,11 +53,12 @@ export async function lockPricedStores(
   tx: Pick<Tx, "select">,
   variants: PricedVariants = {},
   held: readonly string[] = [],
-): Promise<StoreLists | HTTPError> {
+) {
   const ids = pricedStores(variants);
   const locked = [...new Set([...ids, ...held])];
   if (!locked.length) {
-    return new Map();
+    const none: StoreLists = new Map();
+    return none;
   }
   const stores = await tx
     .select({ id: storeTable.id, priceListId: storeTable.priceListId })

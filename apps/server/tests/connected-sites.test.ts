@@ -2,13 +2,12 @@ import { describe, expect, spyOn, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { api } from "@rechop/server/api";
-import { apiUrl, authIssuer, env } from "@rechop/server/lib/env";
+import { apiUrl, env } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { organizationRouter } from "@rechop/server/modules/organizations";
 import { ORGANIZATION_HEADER } from "@rechop/server/modules/organizations/constants";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -25,7 +24,6 @@ import {
 import { testDb } from "./setup";
 import { proveSite } from "./utils/guests";
 import {
-  createSession,
   createShop,
   createTestCategory,
   expectDefined,
@@ -37,69 +35,27 @@ import {
   randomLowerString,
   translated,
 } from "./utils/helper";
+import {
+  connect,
+  consent,
+  createOwner,
+  issuer,
+  join,
+  newCallerAddress,
+  organizationAs,
+  REDIRECT_URI,
+} from "./utils/sites";
 
 await mockUtapi();
 await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
 
 const photo = `${import.meta.dir}/public/cumin.webp`;
-const REDIRECT_URI = "http://localhost:3000/admin/callback";
-const issuer = authIssuer(apiUrl);
 const CLIENT_ID = /^rco_/u;
 const CLIENT_SECRET = /^rca_/u;
 const at = (version: number) => ({ headers: { "x-version": version } });
 
-let caller = 0;
-const newCallerAddress = () => {
-  caller += 1;
-  return `198.23.${Math.floor(caller / 250)}.${caller % 250}`;
-};
-
 const base64url = (bytes: ArrayBuffer) =>
   Buffer.from(bytes).toString("base64url");
-
-const organizationAs = (cookie: string) =>
-  treaty(organizationRouter, { headers: { cookie } }).organization;
-
-const createOwner = async () => {
-  const { cookie, organizationId, userId } = await createSession(
-    testDb,
-    "member",
-    { organization: "own" },
-  );
-  expectDefined(organizationId);
-  return { cookie, organizationId, userId };
-};
-
-const join = async (organizationId: string, role: "owner" | "member") => {
-  const { cookie, userId } = await createSession(testDb, "customer", {
-    twoFactor: true,
-  });
-  const member = await auth.api.addMember({
-    body: { userId, organizationId, role },
-  });
-  await auth.api.setActiveOrganization({
-    body: { organizationId },
-    headers: new Headers({ cookie }),
-  });
-  return { cookie, userId, memberId: member.id };
-};
-
-type Scope = "catalog:read" | "catalog:write" | "gallery:write";
-
-const connect = async (
-  cookie: string,
-  scopes: Scope[] = ["catalog:write", "gallery:write"],
-  redirectUri = REDIRECT_URI,
-) => {
-  const { data, error } = await organizationAs(cookie)["connected-sites"].post({
-    name: "Back-office",
-    redirectUri,
-    scopes,
-  });
-  expect(error).toBeNull();
-  expectDefined(data);
-  return data;
-};
 
 const authorizeQuery = (
   clientId: string,
@@ -166,19 +122,6 @@ const authPost = (
         "cf-connecting-ip": newCallerAddress(),
       },
       body: body instanceof URLSearchParams ? body : JSON.stringify(body),
-    }),
-  );
-
-const consent = (cookie: string, oauthQuery: string, accept = true) =>
-  auth.handler(
-    new Request(`${issuer}/oauth2/consent`, {
-      method: "POST",
-      headers: {
-        cookie,
-        "content-type": "application/json",
-        "cf-connecting-ip": newCallerAddress(),
-      },
-      body: JSON.stringify({ accept, oauth_query: oauthQuery }),
     }),
   );
 
