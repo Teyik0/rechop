@@ -1,5 +1,5 @@
 import { db } from "@rechop/server/lib/db";
-import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 
 import {
   accountTable,
@@ -13,7 +13,9 @@ import {
   passkeyTable,
   sessionTable,
   userTable,
+  verificationTable,
 } from "../../../drizzle/schema";
+import { AUTHORIZATION_CODE } from "./constants";
 import { AccountNotFound, AppNotFound, SessionNotFound } from "./errors";
 
 export const accountService = {
@@ -173,6 +175,11 @@ export const accountService = {
             eq(oauthAccessTokenTable.clientId, clientId),
             isNull(oauthAccessTokenTable.revoked),
           ),
+        );
+      await tx
+        .delete(verificationTable)
+        .where(
+          sql`CASE WHEN ${verificationTable.value} LIKE ${AUTHORIZATION_CODE} THEN ${verificationTable.value}::jsonb @> ${JSON.stringify({ userId, query: { client_id: clientId } })}::jsonb ELSE false END`,
         );
       return app;
     });

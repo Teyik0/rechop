@@ -1,12 +1,15 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { api } from "@rechop/server/api";
 import { apiUrl, authIssuer, env } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
 import { categoryRouter } from "@rechop/server/modules/categories";
+import { collectionRouter } from "@rechop/server/modules/collections";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
+import { ORGANIZATION_HEADER } from "@rechop/server/modules/organizations/constants";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { auth } from "@rechop/server/plugins/auth.plugin";
@@ -15,7 +18,9 @@ import { eq } from "drizzle-orm";
 import {
   oauthClientTable,
   oauthConsentTable,
+  organizationTable,
   storeSiteTable,
+  userTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { proveSite } from "./utils/guests";
@@ -96,15 +101,13 @@ const connect = async (
   return data;
 };
 
-const authorizing = (
-  cookie: string,
+const authorizeQuery = (
   clientId: string,
   scope: string,
   redirectUri = REDIRECT_URI,
   challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
-) => {
-  const url = new URL(`${issuer}/oauth2/authorize`);
-  for (const [key, value] of Object.entries({
+) =>
+  new URLSearchParams({
     response_type: "code",
     client_id: clientId,
     redirect_uri: redirectUri,
@@ -113,15 +116,21 @@ const authorizing = (
     state: "state",
     code_challenge: challenge,
     code_challenge_method: "S256",
-  })) {
-    url.searchParams.set(key, value);
-  }
-  return auth.handler(
-    new Request(url.href, {
-      headers: { cookie, "cf-connecting-ip": newCallerAddress() },
-    }),
+  });
+
+const authorizing = (
+  cookie: string,
+  clientId: string,
+  scope: string,
+  redirectUri = REDIRECT_URI,
+  challenge?: string,
+) =>
+  auth.handler(
+    new Request(
+      `${issuer}/oauth2/authorize?${authorizeQuery(clientId, scope, redirectUri, challenge)}`,
+      { headers: { cookie, "cf-connecting-ip": newCallerAddress() } },
+    ),
   );
-};
 
 const authorize = async (cookie: string, clientId: string, scope: string) => {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)).buffer);
@@ -139,17 +148,24 @@ const authorize = async (cookie: string, clientId: string, scope: string) => {
   return { oauthQuery: page.search.slice(1), verifier };
 };
 
-const authPost = (path: string, body: object, cookie: string) =>
+const authPost = (
+  path: string,
+  body: object | URLSearchParams,
+  cookie: string,
+) =>
   auth.handler(
     new Request(`${issuer}${path}`, {
       method: "POST",
       headers: {
         cookie,
-        "content-type": "application/json",
+        "content-type":
+          body instanceof URLSearchParams
+            ? "application/x-www-form-urlencoded"
+            : "application/json",
         origin: env.DASHBOARD_URL,
         "cf-connecting-ip": newCallerAddress(),
       },
-      body: JSON.stringify(body),
+      body: body instanceof URLSearchParams ? body : JSON.stringify(body),
     }),
   );
 
@@ -188,9 +204,9 @@ interface Tokens {
   scope: string;
 }
 
-const signIn = async (
+const codeOf = async (
   cookie: string,
-  site: { clientId: string; clientSecret: string },
+  site: { clientId: string },
   scope = "openid offline_access catalog:write gallery:write",
 ) => {
   const { oauthQuery, verifier } = await authorize(
@@ -203,6 +219,15 @@ const signIn = async (
   const { url } = (await consented.json()) as { url: string };
   const code = new URL(url).searchParams.get("code");
   expectDefined(code);
+  return { code, verifier };
+};
+
+const signIn = async (
+  cookie: string,
+  site: { clientId: string; clientSecret: string },
+  scope = "openid offline_access catalog:write gallery:write",
+) => {
+  const { code, verifier } = await codeOf(cookie, site, scope);
   const response = await tokenRequest(site, {
     grant_type: "authorization_code",
     code,
@@ -383,20 +408,40 @@ describe.concurrent("connected sites", () => {
       code: "SITE_SCOPE_REQUIRED",
     });
 
-    await testDb.db.delete(storeSiteTable).where(eq(storeSiteTable.host, host));
-    const released = await authorizing(
+    const started = await authorizing(
       owner.cookie,
       site.clientId,
       scope,
       redirectUri,
     );
-    expect(released.status).toBe(400);
-    expect(await released.json()).toMatchObject({
-      code: "SITE_REDIRECT_NOT_ALLOWED",
-    });
+    const oauthQuery = new URL(
+      String(started.headers.get("location")),
+      issuer,
+    ).search.slice(1);
+
+    await testDb.db.delete(storeSiteTable).where(eq(storeSiteTable.host, host));
+    const released = await Promise.all([
+      authorizing(owner.cookie, site.clientId, scope, redirectUri),
+      authPost(
+        "/oauth2/authorize",
+        authorizeQuery(site.clientId, scope, redirectUri),
+        owner.cookie,
+      ),
+      authPost(
+        "/oauth2/continue",
+        { selected: true, oauth_query: oauthQuery },
+        owner.cookie,
+      ),
+      consent(owner.cookie, oauthQuery),
+    ]);
+    expect(released.map(({ status }) => status)).toEqual([400, 400, 400, 400]);
+    const bodies = await Promise.all(released.map((refused) => refused.json()));
+    for (const body of bodies) {
+      expect(body).toMatchObject({ code: "SITE_REDIRECT_NOT_ALLOWED" });
+    }
   });
 
-  test("a member signed in through a site writes the catalog and the gallery for its organization, nothing else", async () => {
+  test("a member signed in through a site makes a dish with its choices, prices and publishes it, and hangs photos, nothing else", async () => {
     const owner = await createOwner();
     const shop = await createShop(owner.cookie);
     const member = await join(owner.organizationId, "member");
@@ -408,33 +453,75 @@ describe.concurrent("connected sites", () => {
       "offline_access",
       "openid",
     ]);
-    const { products } = treaty(productsRouter, bearer(tokens.access_token));
-    const { stores } = treaty(storeRouter, bearer(tokens.access_token));
+    const as = bearer(tokens.access_token);
+    const { products } = treaty(productsRouter, as);
+    const { stores } = treaty(storeRouter, as);
 
-    const { data: dish, error } = await products.post(
-      await newDish(owner.organizationId, shop.id),
-    );
+    const { data: category, error: noCategory } = await treaty(
+      categoryRouter,
+      as,
+    ).categories.post({
+      translations: named(`plats ${randomLowerString(8)}`),
+      file: file(photo),
+      attributes: [
+        {
+          translations: named("taille"),
+          values: [
+            { translations: named("petit") },
+            { translations: named("grand") },
+          ],
+        },
+      ],
+    });
+    expect(noCategory).toBeNull();
+    const sizes = category?.attributes[0]?.values.map(({ id }) => id) ?? [];
+    expect(sizes).toHaveLength(2);
+
+    const { data: dish, error } = await products.post({
+      translations: translated(`dal ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      categoryId: category?.id ?? "",
+      images: [{ position: 0, file: file(photo) }],
+      ...ownStock(
+        sizes.map((size, index) => ({
+          prices: [{ storeId: shop.id, amount: 990 + index * 300 }],
+          inventory: { quantity: 5 },
+          attributeValueIds: [size],
+        })),
+      ),
+    });
     expect(error).toBeNull();
     expectDefined(dish);
-    const [variant] = dish.variants;
-    expectDefined(variant);
-    const { data: priced, error: notPriced } = await products({
+    expect(dish.status).toBe("PUBLISHED");
+    const [small] = dish.variants;
+    expectDefined(small);
+    const { data: drafted, error: notDrafted } = await products({
       id: dish.id,
     }).patch(
       {
+        status: "DRAFT",
         variants: {
           update: [
             {
-              id: variant.id,
-              prices: { update: [{ storeId: shop.id, amount: 1590 }] },
+              id: small.id,
+              prices: { update: [{ storeId: shop.id, amount: 1090 }] },
             },
           ],
         },
       },
       at(dish.version),
     );
-    expect(notPriced).toBeNull();
-    expect(priced?.variants[0]?.prices).toEqual({ [shop.id]: 1590 });
+    expect(notDrafted).toBeNull();
+    expect(drafted?.status).toBe("DRAFT");
+    expect(drafted?.variants.find(({ id }) => id === small.id)?.prices).toEqual(
+      { [shop.id]: 1090 },
+    );
+    const { data: stock, error: noStock } = await treaty(
+      inventoryRouter,
+      as,
+    ).inventories.get({ query: {} });
+    expect(noStock).toBeNull();
+    expect(stock?.length).toBeGreaterThan(0);
 
     const store = stores({ storeId: shop.id });
     const { data: current } = await store.get();
@@ -462,12 +549,15 @@ describe.concurrent("connected sites", () => {
         { name: "Renamed", gallery: { delete: [hung?.gallery[0]?.id ?? ""] } },
         at(hung?.version ?? 0),
       ),
-      treaty(ordersRouter, bearer(tokens.access_token)).orders.get({
-        query: {},
+      treaty(ordersRouter, as).orders.get({ query: {} }),
+      treaty(collectionRouter, as).collections.post({
+        handle: `menus-${randomLowerString(8)}`,
+        translations: named("menus"),
       }),
-      treaty(categoryRouter, bearer(tokens.access_token)).categories.post({
-        translations: named(`desserts ${randomLowerString(8)}`),
-        file: file(photo),
+      treaty(inventoryRouter, as).inventories.post({
+        name: `stock ${randomLowerString(8)}`,
+        dimension: "COUNT",
+        quantity: 1,
       }),
     ]);
     for (const { error: refused } of outside) {
@@ -475,13 +565,65 @@ describe.concurrent("connected sites", () => {
       expect(refused?.value).toMatchObject({ code: "INSUFFICIENT_SCOPE" });
     }
 
-    const { data: kept } = await store.get();
+    const { data: kept } = await treaty(storeRouter, {
+      headers: { cookie: owner.cookie },
+    })
+      .stores({ storeId: shop.id })
+      .get();
     expect(kept?.name).toBe(shop.name);
+    expect(kept?.gallery).toHaveLength(1);
     const [consented] = await testDb.db
       .select({ referenceId: oauthConsentTable.referenceId })
       .from(oauthConsentTable)
       .where(eq(oauthConsentTable.clientId, site.clientId));
     expect(consented?.referenceId).toBe(owner.organizationId);
+  });
+
+  test("a site token of one organization finds nothing of another one its member belongs to", async () => {
+    const owner = await createOwner();
+    const other = await createOwner();
+    const [shop, foreignShop] = await Promise.all([
+      createShop(owner.cookie),
+      createShop(other.cookie),
+    ]);
+    const member = await join(owner.organizationId, "member");
+    await auth.api.addMember({
+      body: {
+        userId: member.userId,
+        organizationId: other.organizationId,
+        role: "owner",
+      },
+    });
+    const site = await connect(owner.cookie);
+    const tokens = await signIn(member.cookie, site);
+    const { data: foreignDish } = await treaty(productsRouter, {
+      headers: { cookie: other.cookie },
+    }).products.post(await newDish(other.organizationId, foreignShop.id));
+    expectDefined(foreignDish);
+
+    const as = bearer(tokens.access_token);
+    const { stores } = treaty(storeRouter, as);
+    const { products } = treaty(productsRouter, as);
+    const found = await Promise.all([
+      products({ id: foreignDish.id }).get({ query: { locale: LOCALE } }),
+      products({ id: foreignDish.id }).delete(),
+      stores({ storeId: foreignShop.id }).get(),
+      stores({ storeId: foreignShop.id }).patch(
+        { gallery: {} },
+        at(foreignShop.version),
+      ),
+    ]);
+    for (const { error } of found) {
+      expect(error?.status).toBe(404);
+    }
+    const [foreign] = await testDb.db
+      .select({ slug: organizationTable.slug })
+      .from(organizationTable)
+      .where(eq(organizationTable.id, other.organizationId));
+    const { data: listed } = await treaty(storeRouter, {
+      headers: { ...as.headers, [ORGANIZATION_HEADER]: String(foreign?.slug) },
+    }).stores.get();
+    expect(listed?.map(({ id }) => id)).toEqual([shop.id]);
   });
 
   test("a site that reads the catalog cannot write it", async () => {
@@ -612,6 +754,108 @@ describe.concurrent("connected sites", () => {
     expect(renewed.status).toBe(200);
   });
 
+  test("a member without two-factor any more gets 403 and no new token, and a code not exchanged before a revoke opens nothing", async () => {
+    const owner = await createOwner();
+    const [loses, revokes] = await Promise.all([
+      join(owner.organizationId, "member"),
+      join(owner.organizationId, "member"),
+    ]);
+    const site = await connect(owner.cookie);
+    const tokens = await signIn(loses.cookie, site);
+    await testDb.db
+      .update(userTable)
+      .set({ twoFactorEnabled: false })
+      .where(eq(userTable.id, loses.userId));
+    const { error } = await treaty(
+      productsRouter,
+      bearer(tokens.access_token),
+    ).products.get({ query: { locale: LOCALE } });
+    expect(error?.status).toBe(403);
+    expect(error?.value).toMatchObject({ code: "TWO_FACTOR_SETUP_REQUIRED" });
+    const refreshed = await tokenRequest(site, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+    expect(refreshed.status).toBe(400);
+    expect(await refreshed.json()).toMatchObject({ error: "invalid_grant" });
+
+    const pending = await codeOf(revokes.cookie, site);
+    const { error: notRevoked } = await treaty(accountRouter, {
+      headers: { cookie: revokes.cookie },
+    })
+      .account.apps({ clientId: site.clientId })
+      .delete();
+    expect(notRevoked).toBeNull();
+    const exchanged = await tokenRequest(site, {
+      grant_type: "authorization_code",
+      code: pending.code,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: pending.verifier,
+    });
+    expect(exchanged.status).not.toBe(200);
+  });
+
+  test("an expired token answers 401, keys that cannot be read 503", async () => {
+    const owner = await createOwner();
+    const site = await connect(owner.cookie);
+    const tokens = await signIn(owner.cookie, site);
+    const [header = "", payload = ""] = tokens.access_token.split(".");
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+    const now = Math.floor(Date.now() / 1000);
+    const expired = await auth.api.signJWT({
+      body: { payload: { ...claims, iat: now - 7200, exp: now - 3600 } },
+    });
+    const listing = (token: string) =>
+      treaty(productsRouter, bearer(token)).products.get({
+        query: { locale: LOCALE },
+      });
+    expect((await listing(expired.token)).error?.status).toBe(401);
+
+    const rotated = Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(Buffer.from(header, "base64url").toString()),
+        kid: crypto.randomUUID(),
+      }),
+    ).toString("base64url");
+    const keys = spyOn(auth.api, "getJwks").mockRejectedValue(
+      new Error("database down"),
+    );
+    try {
+      const { error } = await listing(
+        `${rotated}.${payload}.${tokens.access_token.split(".")[2]}`,
+      );
+      expect(error?.status).toBe(503);
+      expect(error?.value).toMatchObject({ code: "SITE_SIGN_IN_UNAVAILABLE" });
+    } finally {
+      keys.mockRestore();
+    }
+  });
+
+  test("a refresh sent again within 30 seconds, or two at once, keep the member signed in", async () => {
+    const owner = await createOwner();
+    const site = await connect(owner.cookie);
+    const tokens = await signIn(owner.cookie, site);
+    const refresh = (token: string) =>
+      tokenRequest(site, { grant_type: "refresh_token", refresh_token: token });
+    const first = await refresh(tokens.refresh_token);
+    expect(first.status).toBe(200);
+    const renewed = (await first.json()) as Tokens;
+    const again = await refresh(tokens.refresh_token);
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as Tokens).refresh_token).toBe(
+      renewed.refresh_token,
+    );
+
+    const both = await Promise.all([
+      refresh(renewed.refresh_token),
+      refresh(renewed.refresh_token),
+    ]);
+    const winner = both.find(({ status }) => status === 200);
+    expectDefined(winner);
+    const latest = (await winner.json()) as Tokens;
+    expect((await refresh(latest.refresh_token)).status).toBe(200);
+  });
+
   test("a consent changes only through the account, which revokes its tokens", async () => {
     const owner = await createOwner();
     const site = await connect(owner.cookie);
@@ -704,12 +948,19 @@ describe.concurrent("connected sites", () => {
       })
       .sort();
     expect(open).toEqual([
+      "DELETE /categories/:id catalog",
       "DELETE /products/:id catalog",
       "GET /categories/ catalog",
       "GET /categories/:id catalog",
       "GET /categories/count catalog",
       "GET /collections/ catalog",
       "GET /collections/:id catalog",
+      "GET /inventories/ catalog",
+      "GET /inventories/:id catalog",
+      "GET /inventories/:id/levels catalog",
+      "GET /inventories/:id/products catalog",
+      "GET /inventories/assembly/:variantId catalog",
+      "GET /inventories/facets catalog",
       "GET /locales/ catalog",
       "GET /products/ catalog",
       "GET /products/:id catalog",
@@ -720,9 +971,11 @@ describe.concurrent("connected sites", () => {
       "GET /products/slug/:slug catalog",
       "GET /stores/ catalog,gallery",
       "GET /stores/:storeId catalog,gallery",
+      "PATCH /categories/:id catalog",
       "PATCH /products/:id catalog",
       "PATCH /products/bulk catalog",
       "PATCH /stores/:storeId gallery",
+      "POST /categories/ catalog",
       "POST /products/ catalog",
     ]);
   });

@@ -98,7 +98,10 @@ import {
   WITHOUT_TWO_FACTOR,
 } from "../modules/organizations/constants";
 import { SiteSignInUnavailable } from "../modules/organizations/errors";
-import { siteRedirect } from "../modules/organizations/helpers/connected-sites";
+import {
+  LOOPBACK,
+  siteRedirect,
+} from "../modules/organizations/helpers/connected-sites";
 import { sendInvitation } from "../modules/organizations/helpers/invitation-email";
 import {
   dropExpiredInvitation,
@@ -136,7 +139,6 @@ const requiredScope = (method: string) =>
   method === "GET" || method === "HEAD" ? "mcp:read" : "mcp:write";
 
 const SITE_SCOPE_SET = new Set<string>(SITE_SCOPES);
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
 const grantsAdmin = (scopes: readonly string[]) =>
   scopes.some((scope) => scope.startsWith("mcp:") || SITE_SCOPE_SET.has(scope));
@@ -299,20 +301,33 @@ const consentOfSite = async (
   clientId: unknown,
   organizationId: string,
 ) => {
-  if (!(userId && typeof clientId === "string")) {
+  if (typeof clientId !== "string") {
     return {};
   }
-  const [consent] = await db
-    .select({ id: oauthConsentTable.id })
-    .from(oauthConsentTable)
-    .where(
-      and(
-        eq(oauthConsentTable.userId, userId),
-        eq(oauthConsentTable.clientId, clientId),
-        eq(oauthConsentTable.referenceId, organizationId),
-      ),
-    );
-  return consent ? { consent: consent.id } : {};
+  const [consent] = userId
+    ? await db
+        .select({ id: oauthConsentTable.id })
+        .from(oauthConsentTable)
+        .where(
+          and(
+            eq(oauthConsentTable.userId, userId),
+            eq(oauthConsentTable.clientId, clientId),
+            eq(oauthConsentTable.referenceId, organizationId),
+          ),
+        )
+    : [];
+  if (!(
+    consent &&
+    userId &&
+    (await isVerifiedMember(userId, organizationId))
+  )) {
+    throw new APIError("BAD_REQUEST", {
+      error: "invalid_grant",
+      error_description:
+        "This member no longer opens this site: sign in again through Rechop.",
+    });
+  }
+  return { consent: consent.id };
 };
 
 const checkSiteRequest = async (query: URLSearchParams) => {
@@ -354,7 +369,7 @@ const checkConsent = async (
     throw new APIError("FORBIDDEN", {
       code: "MCP_MEMBER_REQUIRED",
       message:
-        "Agent access requires a member of the organization with two-factor authentication.",
+        "An agent or a connected site needs a member of the organization with two-factor authentication.",
     });
   }
   const query = new URLSearchParams(String(ctx.body?.oauth_query ?? ""));
@@ -438,7 +453,17 @@ export const auth = betterAuth({
         return;
       }
       if (ctx.path === "/oauth2/authorize") {
-        await checkSiteRequest(new URLSearchParams(ctx.query ?? {}));
+        await checkSiteRequest(
+          new URLSearchParams({
+            ...(ctx.method === "POST" ? ctx.body : ctx.query),
+          }),
+        );
+        return;
+      }
+      if (ctx.path === "/oauth2/continue") {
+        await checkSiteRequest(
+          new URLSearchParams(String(ctx.body?.oauth_query ?? "")),
+        );
         return;
       }
       if (
@@ -691,8 +716,7 @@ export const auth = betterAuth({
           allowedScopes: [...IDENTITY_SCOPES, ...SITE_SCOPES],
         },
       ],
-      refreshTokenReuseInterval: 0,
-      allowInsecureRedirectUri: ({ hostname }) => LOOPBACK_HOSTS.has(hostname),
+      allowInsecureRedirectUri: ({ hostname }) => LOOPBACK.has(hostname),
       clientRegistrationDefaultScopes: [
         "openid",
         "profile",
@@ -836,7 +860,7 @@ export const auth = betterAuth({
           INVALID_TWO_FACTOR_COOKIE:
             "Session de vérification expirée. Reconnectez-vous.",
           MCP_MEMBER_REQUIRED:
-            "L’accès d’un agent demande un membre de l’organisation avec la double authentification.",
+            "Un agent ou un site connecté demande un membre de l’organisation avec la double authentification.",
           OTP_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           OTP_HAS_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
           PROVIDER_NOT_FOUND:
@@ -1062,7 +1086,7 @@ const siteDelegation = async (request: Request): Promise<Delegation | null> => {
     )
     .where(eq(userTable.id, String(claims.sub)))
     .limit(1);
-  return user && (await isVerifiedMember(user.id, claims.org))
+  return user
     ? {
         agent: { id: clientId, via: "site" },
         apiKeyScopes: new Set(scopes),

@@ -51,15 +51,17 @@ import {
   RefreshCwIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { AiFilled, useChatForm } from "../../../../../components/chat";
 import { SettingsCard } from "../../../../../components/settings-card";
 import { problemLines, toastProblem } from "../../../../../components/toaster";
 import { api } from "../../../../../lib/api";
 import { formatDate, plural } from "../../../../../lib/format";
 import { m } from "../../../../../paraglide/messages";
 import { scopeLabels } from "../../../account/components/apps-card";
+import { siteFormTool } from "./site-chat-form";
 
 type Site = OrganizationModel.connectedSite;
 type Credentials = OrganizationModel.siteSecret;
@@ -366,6 +368,8 @@ function ConnectSiteForm({
     onSubmit,
     onSubmitInvalid: focusFirstError,
   });
+  const recap = useCallback(() => form.state.values, [form]);
+  const aiFilled = useChatForm(form, { ...siteFormTool, recap });
 
   return (
     <form {...submitOnce(form)} className="grid gap-6" noValidate>
@@ -386,7 +390,12 @@ function ConnectSiteForm({
           {(field) => (
             <field.TextField
               autoComplete="off"
-              label={m.team_site_name()}
+              label={
+                <>
+                  {m.team_site_name()}
+                  <AiFilled when={aiFilled.has("name")} />
+                </>
+              }
               maxLength={MAX_NAME}
               placeholder={m.team_site_placeholder()}
               required
@@ -406,7 +415,12 @@ function ConnectSiteForm({
             <field.TextField
               autoComplete="off"
               description={m.team_site_redirect_hint()}
-              label={m.team_site_redirect()}
+              label={
+                <>
+                  {m.team_site_redirect()}
+                  <AiFilled when={aiFilled.has("redirectUri")} />
+                </>
+              }
               placeholder={m.team_site_redirect_placeholder()}
               required
               spellCheck={false}
@@ -427,7 +441,14 @@ function ConnectSiteForm({
           >
             {(field) => (
               <>
-                <field.CheckboxField label={m.team_site_catalog()} />
+                <field.CheckboxField
+                  label={
+                    <>
+                      {m.team_site_catalog()}
+                      <AiFilled when={aiFilled.has("catalog")} />
+                    </>
+                  }
+                />
                 {field.state.meta.errors.length > 0 ? (
                   <FieldError errors={field.state.meta.errors} />
                 ) : null}
@@ -435,7 +456,16 @@ function ConnectSiteForm({
             )}
           </form.AppField>
           <form.AppField name="gallery">
-            {(field) => <field.CheckboxField label={m.team_site_gallery()} />}
+            {(field) => (
+              <field.CheckboxField
+                label={
+                  <>
+                    {m.team_site_gallery()}
+                    <AiFilled when={aiFilled.has("gallery")} />
+                  </>
+                }
+              />
+            )}
           </form.AppField>
         </FieldSet>
         {error ? <FieldError>{error}</FieldError> : null}

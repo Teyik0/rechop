@@ -43,7 +43,7 @@ export const categoryRouter = new Elysia({
   .post(
     "/",
     {
-      member: true,
+      member: "catalog",
       body: CategoryModel.postBody,
       response: {
         201: CategoryModel.categoryResult,
@@ -85,7 +85,7 @@ export const categoryRouter = new Elysia({
   .delete(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       imageCleanup: true,
       mcp: {
         name: "delete_category",
@@ -103,7 +103,7 @@ export const categoryRouter = new Elysia({
   .patch(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       body: CategoryModel.patchBody,
       headers: versionHeaders,
       response: {
