@@ -45,8 +45,8 @@
     },
     "packages/sdk": {
       "entry": [
-        "src/{index,react}.ts",
-        "contract/{compatible,extract,routes}.ts",
+        "src/{index,react,admin}.ts",
+        "contract/{compatible,extract,routes,admin-routes}.ts",
         "tests/**/*.test.ts"
       ],
       "project": ["src/**/*.ts", "contract/*.ts", "tests/**/*.ts", "*.ts"]

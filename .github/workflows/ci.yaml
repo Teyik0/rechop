@@ -189,9 +189,9 @@ jobs:
       - name: The committed contract is the one the server gives
         working-directory: packages/sdk
         run: |
-          bun run contract "$RUNNER_TEMP/contract.gen.ts" "$RUNNER_TEMP/shared.gen.d.ts"
+          bun run contract "$RUNNER_TEMP"
           stale=0
-          for generated in src/contract.gen.ts contract/shared.gen.d.ts; do
+          for generated in src/contract.gen.ts src/admin.gen.ts contract/shared.gen.d.ts; do
             if ! diff -q "$RUNNER_TEMP/$(basename "$generated")" "$generated"; then
               echo "::error file=packages/sdk/$generated::The server changed what the SDK shares: run 'bun run --cwd packages/sdk contract' and commit $generated"
               diff "$RUNNER_TEMP/$(basename "$generated")" "$generated" | head -40
@@ -212,6 +212,16 @@ jobs:
             bun run compatible "$RUNNER_TEMP/base.gen.ts" src/contract.gen.ts
           else
             echo "origin/${{ github.base_ref }} has no SDK contract yet"
+          fi
+
+      # A preview until a merchant's own back-office uses it: it warns, without failing.
+      - name: Back-offices on the SDK of main keep working
+        working-directory: packages/sdk
+        run: |
+          if git show "origin/${{ github.base_ref }}:packages/sdk/src/admin.gen.ts" > "$RUNNER_TEMP/base-admin.gen.ts" 2>/dev/null; then
+            bun run compatible "$RUNNER_TEMP/base-admin.gen.ts" src/admin.gen.ts --preview
+          else
+            echo "origin/${{ github.base_ref }} has no admin contract yet"
           fi
 
       - name: Test

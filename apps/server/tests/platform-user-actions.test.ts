@@ -208,7 +208,7 @@ describe.concurrent("sign out everywhere", () => {
     expect(data).toEqual({ id: owner.userId });
 
     expect(await sessionsOf(owner.userId)).toBe(0);
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await keyStatus(owner.key)).toBe(200);
     expect(await signIn(owner.email)).toMatchObject({
       status: 200,
@@ -242,7 +242,7 @@ describe.concurrent("reset two-factor", () => {
       ["two-factor"].delete(reason);
     expect(data).toEqual({ emailed: true });
 
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await keyStatus(owner.key)).toBe(401);
     expect(
       await send(
@@ -309,7 +309,7 @@ describe.concurrent("block", () => {
     await platform.users({ id: owner.userId }).block.put(reason);
 
     expect(await sessionsOf(owner.userId)).toBe(0);
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await keyStatus(owner.key)).toBe(401);
     expect(await signIn(owner.email)).toMatchObject(BANNED);
     expect(
@@ -319,7 +319,7 @@ describe.concurrent("block", () => {
     await platform.users({ id: owner.userId }).block.delete();
 
     expect(await keyStatus(owner.key)).toBe(200);
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await signIn(owner.email)).toMatchObject({
       status: 200,
       twoFactorRedirect: true,

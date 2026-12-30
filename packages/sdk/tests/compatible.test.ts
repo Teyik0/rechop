@@ -3,17 +3,21 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 const PUBLISHED = `${import.meta.dir}/../src/contract.gen.ts`;
+const ADMIN = `${import.meta.dir}/../src/admin.gen.ts`;
 const CHECK = `${import.meta.dir}/../contract/compatible.ts`;
 const ACCOUNT_NAME = "data: { id: string; name: null | string; email: string;";
 const PROFILE_NAME = "data: { id: string; name: string; locales:";
 
-const checked = async (change: (contract: string) => string) => {
-  const published = await Bun.file(PUBLISHED).text();
+const checked = async (
+  change: (contract: string) => string,
+  { file = PUBLISHED, flags = [] }: { file?: string; flags?: string[] } = {},
+) => {
+  const published = await Bun.file(file).text();
   const changed = change(published);
   expect(changed).not.toBe(published);
   const next = `${await mkdtemp(`${tmpdir()}/rechop-compatible-`)}/next.ts`;
   await Bun.write(next, changed);
-  const run = Bun.spawn(["bun", CHECK, PUBLISHED, next], {
+  const run = Bun.spawn(["bun", CHECK, file, next, ...flags], {
     stderr: "pipe",
     stdout: "pipe",
   });
@@ -67,5 +71,14 @@ describe("the compatibility check of the contract", () => {
     expect(both.refused).toContain("legal: the route is gone");
     expect(both.refused).not.toContain("account.data.name");
     expect(both.code).toBe(1);
+  }, 60_000);
+
+  test("warns only, for every admin route, while no back-office uses them", async () => {
+    const admin = { file: ADMIN, flags: ["--preview"] };
+    const gone = await checked(without("productCreate"), admin);
+    expect(gone.out).toContain(
+      "::warning title=A preview route of @rechop/sdk broke::productCreate: the route is gone",
+    );
+    expect(gone.code).toBe(0);
   }, 60_000);
 });

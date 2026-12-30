@@ -24,6 +24,10 @@ const detailsOf = (error: ValidationError) => {
 
 const diagnose = (error: ValidationError) => {
   const { status: _, ...payload } = error.payload;
+  if (error.type === "headers" || error.type === "cookie") {
+    Reflect.deleteProperty(payload, "found");
+    return { ...payload, detail: error.message };
+  }
   const found =
     error.type === "body" || (error.schema as Node).anyOf
       ? firstProblem(error.schema as Node, error.value)

@@ -316,15 +316,20 @@ const consentOfSite = async (
           ),
         )
     : [];
-  if (!(
-    consent &&
-    userId &&
-    (await isVerifiedMember(userId, organizationId))
-  )) {
+  const member =
+    consent && userId ? await membership(userId, organizationId) : null;
+  if (!(consent && member)) {
     throw new APIError("BAD_REQUEST", {
       error: "invalid_grant",
       error_description:
         "This member no longer opens this site: sign in again through Rechop.",
+    });
+  }
+  if (!member.verified) {
+    throw new APIError("BAD_REQUEST", {
+      error: "invalid_grant",
+      error_description: "Members must enable two-factor authentication.",
+      code: "TWO_FACTOR_SETUP_REQUIRED",
     });
   }
   return { consent: consent.id };
@@ -1228,7 +1233,10 @@ export const betterAuthPlugin = new Elysia({
           entry,
         );
         if (!user) {
-          return problem("Unauthorized");
+          return problem("Unauthorized", {
+            code: "SIGN_IN_REQUIRED",
+            detail: "Sign in as a member of the organization.",
+          });
         }
         log.set({
           user: { id: user.id, role: user.role },

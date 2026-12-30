@@ -1,5 +1,7 @@
 import type { Route, Unreached } from "./client";
 import type { Contract } from "./contract.gen";
+import type { Language } from "./phrase";
+import { phraseOf } from "./phrase";
 
 type CodeOf<Refused> = Refused extends { code: infer Named extends string }
   ? string extends Named
@@ -19,7 +21,7 @@ export type LocalCode =
   | "ACCOUNT_CHANGED";
 export type Code = ServerCode | LineIssue | Unreached["code"] | LocalCode;
 export type Messages = { readonly [Name in Code]: string };
-export type Language = "fr" | "en";
+export type { Language } from "./phrase";
 
 const fr: Messages = {
   ACCOUNT_CHANGED:
@@ -267,25 +269,8 @@ const en: Messages = {
 
 export const MESSAGES: { readonly [Name in Language]: Messages } = { fr, en };
 
-export const languageOf = (locale: string): Language =>
-  locale === "fr" ? "fr" : "en";
-
 export const messageOf = (
   problem: { code?: string; detail?: string } | undefined,
   locale: string,
   overrides?: Partial<Messages>,
-): string => {
-  const messages = MESSAGES[languageOf(locale)];
-  const code =
-    problem?.code !== undefined && Object.hasOwn(messages, problem.code)
-      ? (problem.code as Code)
-      : undefined;
-  return (
-    (code &&
-      ((overrides && Object.hasOwn(overrides, code) && overrides[code]) ||
-        messages[code])) ||
-    problem?.detail ||
-    overrides?.UNEXPECTED_ANSWER ||
-    messages.UNEXPECTED_ANSWER
-  );
-};
+): string => phraseOf(MESSAGES, problem, locale, overrides);
