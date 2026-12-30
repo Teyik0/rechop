@@ -156,5 +156,8 @@
   "account_scope_offline_access": "Hors connexion",
   "account_scope_openid": "Identification",
   "account_scope_profile": "Profil",
-  "account_passkey_known": "Cet appareil a déjà une clé d’accès de ce compte."
+  "account_passkey_known": "Cet appareil a déjà une clé d’accès de ce compte.",
+  "account_scope_catalog_read": "Catalogue (lecture)",
+  "account_scope_catalog_write": "Catalogue",
+  "account_scope_gallery_write": "Galerie"
 }

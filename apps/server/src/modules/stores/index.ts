@@ -43,7 +43,7 @@ const adminRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: ["catalog", "gallery"],
       response: { 200: StoreModel.storeList },
       mcp: {
         name: "list_stores",
@@ -88,7 +88,7 @@ const adminRouter = new Elysia({
   .get(
     "/:storeId",
     {
-      member: true,
+      member: ["catalog", "gallery"],
       params: StoreModel.storeParams,
       response: { 200: StoreModel.storeResult },
       mcp: {
@@ -118,7 +118,7 @@ const adminRouter = new Elysia({
   .patch(
     "/:storeId",
     {
-      member: true,
+      member: "gallery",
       params: StoreModel.storeParams,
       body: StoreModel.patchBody,
       transform: readFormNull("contactEmail"),

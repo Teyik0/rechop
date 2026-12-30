@@ -24,7 +24,7 @@ export const categoryRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: "catalog",
       query: CategoryModel.getQuery,
       response: {
         200: t.Array(CategoryModel.listedCategory, {
@@ -61,7 +61,7 @@ export const categoryRouter = new Elysia({
   .get(
     "/count",
     {
-      member: true,
+      member: "catalog",
       mcp: { name: "count_categories", description: "Count categories." },
     },
     async ({ organizationId }) =>
@@ -71,7 +71,7 @@ export const categoryRouter = new Elysia({
   .get(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       response: { 200: CategoryModel.categoryResult },
       mcp: {
         name: "get_category",

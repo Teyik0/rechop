@@ -10,6 +10,7 @@ import { status } from "elysia";
 import {
   apikeyTable,
   invitationTable,
+  oauthClientTable,
   organizationTable,
   userTable,
 } from "../../../drizzle/schema";
@@ -17,17 +18,28 @@ import { fillShelves } from "../products/helpers/shelf-fill";
 import { PREVIEW_MARK, RESERVED_HANDLES } from "../stores/constants";
 import { StoreHandleReserved, StoreHandleTaken } from "../stores/errors";
 import { createStore } from "../stores/helpers/create";
-import { DAY } from "./constants";
+import { DAY, MAX_CONNECTED_SITES } from "./constants";
 import {
   AlreadyMerchant,
   ApiKeyNotFound,
   ApiKeyRoleRequired,
+  ConnectedSiteNotFound,
   InvitationNotFound,
   OrganizationOwnerRequired,
   SignInConfirmationRequired,
+  SiteRedirectNotAllowed,
+  SiteRoleRequired,
+  TooManySites,
 } from "./errors";
 import type { Member, MemberRole } from "./helpers/api-keys";
 import { creatorId, grantedScopes, scopesOf } from "./helpers/api-keys";
+import {
+  clientScopes,
+  connectedSitesOf,
+  newClientId,
+  newSecret,
+  siteRedirect,
+} from "./helpers/connected-sites";
 import { dashboardOf } from "./helpers/dashboard";
 import { pendingInvitations, provesInvitation } from "./helpers/invitations";
 import { teamMembers } from "./helpers/members";
@@ -138,10 +150,11 @@ export const organizationService = {
       .leftJoin(userTable, eq(userTable.id, creatorId))
       .where(eq(apikeyTable.referenceId, organizationId))
       .orderBy(desc(apikeyTable.createdAt), desc(apikeyTable.id));
-    const [people, pending, rows] = await Promise.all([
+    const [people, pending, rows, sites] = await Promise.all([
       teamMembers(organizationId),
       role === "owner" ? pendingInvitations(organizationId) : [],
       keys,
+      connectedSitesOf(organizationId),
     ]);
     return {
       me: { id: userId, role },
@@ -154,6 +167,7 @@ export const organizationService = {
           createdBy: id && creatorName ? { id, name: creatorName } : null,
         }),
       ),
+      connectedSites: sites,
     };
   },
 
@@ -262,5 +276,96 @@ export const organizationService = {
       )
       .returning({ id: apikeyTable.id });
     return deleted ?? new ApiKeyNotFound();
+  },
+
+  async connectSite(
+    { organizationId, role, userId }: Member,
+    { name, redirectUri, scopes }: OrganizationModel.connectSiteBody,
+  ) {
+    if (role !== "owner") {
+      return new SiteRoleRequired();
+    }
+    const redirect = await siteRedirect(organizationId, redirectUri);
+    if (!redirect) {
+      return new SiteRedirectNotAllowed();
+    }
+    const id = crypto.randomUUID();
+    const clientId = newClientId();
+    const { secret, stored } = await newSecret();
+    const refused = await db.transaction(async (tx) => {
+      await tx
+        .select({ id: organizationTable.id })
+        .from(organizationTable)
+        .where(eq(organizationTable.id, organizationId))
+        .for("no key update");
+      const sites = await tx.$count(
+        oauthClientTable,
+        eq(oauthClientTable.referenceId, organizationId),
+      );
+      if (sites >= MAX_CONNECTED_SITES) {
+        return new TooManySites();
+      }
+      const now = new Date();
+      await tx.insert(oauthClientTable).values({
+        id,
+        clientId,
+        clientSecret: stored,
+        name: name.trim(),
+        redirectUris: [redirect],
+        scopes: clientScopes(scopes),
+        referenceId: organizationId,
+        metadata: { createdBy: userId },
+        tokenEndpointAuthMethod: "client_secret_basic",
+        grantTypes: ["authorization_code", "refresh_token"],
+        responseTypes: ["code"],
+        requirePKCE: true,
+        applicationType: "web",
+        disabled: false,
+        skipConsent: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return null;
+    });
+    return refused ?? { id, clientId, clientSecret: secret };
+  },
+
+  async newSiteSecret({ organizationId, role }: MemberRole, id: string) {
+    if (role !== "owner") {
+      return new SiteRoleRequired();
+    }
+    const { secret, stored } = await newSecret();
+    const [site] = await db
+      .update(oauthClientTable)
+      .set({ clientSecret: stored, updatedAt: new Date() })
+      .where(
+        and(
+          eq(oauthClientTable.id, id),
+          eq(oauthClientTable.referenceId, organizationId),
+        ),
+      )
+      .returning({
+        id: oauthClientTable.id,
+        clientId: oauthClientTable.clientId,
+      });
+    return site
+      ? { ...site, clientSecret: secret }
+      : new ConnectedSiteNotFound();
+  },
+
+  async disconnectSite({ organizationId, role }: MemberRole, id: string) {
+    if (role !== "owner") {
+      return new SiteRoleRequired();
+    }
+    const [deleted] = await db
+      .delete(oauthClientTable)
+      .where(
+        and(
+          eq(oauthClientTable.id, id),
+          eq(oauthClientTable.referenceId, organizationId),
+        ),
+      )
+      .returning({ id: oauthClientTable.id });
+    return deleted ?? new ConnectedSiteNotFound();
   },
 };

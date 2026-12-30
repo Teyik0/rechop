@@ -156,5 +156,8 @@
   "account_scope_offline_access": "Offline",
   "account_scope_openid": "Sign in",
   "account_scope_profile": "Profile",
-  "account_passkey_known": "This device already holds a passkey of this account."
+  "account_passkey_known": "This device already holds a passkey of this account.",
+  "account_scope_catalog_read": "Catalog (read)",
+  "account_scope_catalog_write": "Catalog",
+  "account_scope_gallery_write": "Gallery"
 }
