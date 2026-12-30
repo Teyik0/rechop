@@ -68,7 +68,7 @@ async function addToCart(
     return { error: cartError() };
   }
   const line = data.lines.find(
-    (quoted) => !quoted.giftOf && sameItem(itemOf(quoted), item),
+    (quoted) => quoted.item && sameItem(quoted.item, item),
   );
   if (line?.issue === "INSUFFICIENT_STOCK") {
     return tooMany(line.available ?? 0, held);
@@ -78,13 +78,13 @@ async function addToCart(
   }
   const short = new Set(
     (before?.data.lines ?? []).flatMap((quoted) =>
-      quoted.issue ? [itemKey(itemOf(quoted))] : [],
+      quoted.issue && quoted.item ? [itemKey(quoted.item)] : [],
     ),
   );
   if (
     data.lines.some(
       (quoted) =>
-        !quoted.giftOf && quoted.issue && !short.has(itemKey(itemOf(quoted))),
+        quoted.item && quoted.issue && !short.has(itemKey(quoted.item)),
     )
   ) {
     return { error: cartError("INSUFFICIENT_STOCK") };

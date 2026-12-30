@@ -1,3 +1,4 @@
+import type { CartItem } from "@rechop/sdk";
 import { itemKey } from "@rechop/sdk";
 import { useQuote } from "@rechop/sdk/react";
 import type { cart as Cart } from "@rechop/server/modules/carts/model";
@@ -10,7 +11,7 @@ import { useState } from "react";
 
 import { useShopper } from "../../components/shopper";
 import { api, rechopOf } from "../../lib/api";
-import { codeOf, countOf, itemOf, withGuestCart } from "../../lib/cart";
+import { codeOf, countOf, withGuestCart } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { cartError, sentences } from "../../lib/refusals";
 import {
@@ -120,14 +121,12 @@ function LocalCart({ remembered, ...shop }: Shop) {
         return rechop.cart.setCode(code) ? undefined : cartError();
       }}
       onCountry={setCountry}
-      onQuantity={async (line, quantity) => {
+      onQuantity={async (item, quantity) => {
         setQueued((count) => count + 1);
         try {
           await withGuestCart(shop.storeId, async () =>
             setError(
-              rechop.cart.setQuantity(itemOf(line), quantity)
-                ? undefined
-                : cartError(),
+              rechop.cart.setQuantity(item, quantity) ? undefined : cartError(),
             ),
           );
         } finally {
@@ -155,7 +154,7 @@ function Basket({
   error: string | undefined;
   onCode: (code?: string) => Promise<string | undefined>;
   onCountry: (country: StoreModel.country) => void;
-  onQuantity: (line: Cart["lines"][number], quantity: number) => void;
+  onQuantity: (item: CartItem, quantity: number) => void;
   pending: boolean;
   signedIn: boolean;
 }) {
@@ -201,9 +200,13 @@ function Basket({
                   )?.name ??
                     "")
                 }
-                key={line.giftOf ?? itemKey(itemOf(line))}
+                key={line.item ? itemKey(line.item) : line.giftOf}
                 line={line}
-                onQuantity={(quantity) => onQuantity(line, quantity)}
+                onQuantity={(quantity) => {
+                  if (line.item) {
+                    onQuantity(line.item, quantity);
+                  }
+                }}
                 pending={pending}
               />
             ))}

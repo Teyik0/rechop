@@ -405,6 +405,8 @@ describe.concurrent("cart choices", () => {
       { quantity: 1, issue: "CHOICE_INCOMPLETE" },
       { quantity: 3, issue: null },
     ]);
+    expect(incomplete.data?.lines[0]?.selections).toHaveLength(1);
+    expect(incomplete.data?.lines.map((line) => line.item)).toEqual(items);
     expect(incomplete.data?.blockedBy).toContain("no longer fill its slots");
 
     const refused = await api

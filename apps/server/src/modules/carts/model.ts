@@ -7,7 +7,13 @@ import {
 } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { address, pickup, publicLocation } from "../locations/model";
-import { checkoutItems, replaces, taxes, taxScheme } from "../orders/model";
+import {
+  cartItem,
+  checkoutItems,
+  replaces,
+  taxes,
+  taxScheme,
+} from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid, UUID_PATTERN } from "../shared";
 import { country, shippingRate } from "../stores/model";
@@ -98,6 +104,10 @@ const pickupLocation = t.ObjectClosed({
 export const cart = t.ObjectClosed({
   lines: t.ArrayUnbounded(
     t.ObjectClosed({
+      item: t.Nullable(cartItem, {
+        description:
+          "The item of items this line prices, as sent: change or remove that one. null for a gift, which follows its promotion. selections, below, leaves out a choice the pack no longer offers.",
+      }),
       variantId: uuid,
       giftOf: t.Nullable(
         t.String({
@@ -145,10 +155,6 @@ export const cart = t.ObjectClosed({
           "true for what spoils quickly, such as a cooked dish: tell the customer before they pay that the law gives them no right to withdraw from it.",
       }),
     }),
-    {
-      description:
-        "A line has no id: match it by variantId, selections and giftOf. selections leaves out a choice the pack no longer offers, so a line with an issue may differ from the item sent, or look like another line.",
-    },
   ),
   discount: t.Nullable(
     t.ObjectClosed({

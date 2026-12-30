@@ -314,6 +314,7 @@ export async function priceItems(
   };
   return {
     lines: shown.map((line) => ({
+      item: isGift(line.key) ? null : (asked[Number(line.key)] ?? null),
       variantId: line.variantId,
       giftOf: giftOf(line.key),
       selections: choicesView(plans.get(line.key)),
