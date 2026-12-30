@@ -1,0 +1,46 @@
+apps/server/tests/utils/sites.ts
+  s_73791c8ba16cd4::t_c86553e98a1681 4,80-106
+packages/sdk/src/sign-in.ts
+  s_73791c8ba16cd4::t_659d6c15a11770 11-12,97-102,137,220-222,228-247,289-298
+packages/sdk/consumer/back-office.ts
+  s_73791c8ba16cd4::t_c86553e98a1681 109
+  s_73791c8ba16cd4::t_659d6c15a11770 110-119,131-133,137-138,145-146,148,150,173-175
+apps/server/src/plugins/validation.plugin.ts
+  s_73791c8ba16cd4::t_90795bb1b4a6b5 27-30
+apps/server/src/plugins/auth.plugin.tsx
+  s_73791c8ba16cd4::t_659d6c15a11770 319-321,328-332
+  s_73791c8ba16cd4::t_bf1333b7cfe8cb 333-334
+apps/server/tests/sdk/back-office.test.ts
+  s_73791c8ba16cd4::t_97796926240a10 83-92
+  s_73791c8ba16cd4::t_c86553e98a1681 1-12,14-24,26-66,68,75-82,93-173
+  s_73791c8ba16cd4::t_3b49ac6d92930d 13,25,67,69-74
+apps/server/tests/sdk/admin.test.ts
+  s_73791c8ba16cd4::t_c86553e98a1681 32,36,38,55-67,70,185-187,189,237-274
+packages/sdk/build.ts
+  s_73791c8ba16cd4::t_659d6c15a11770 76
+  s_73791c8ba16cd4::t_c86553e98a1681 75
+packages/sdk/README.md
+  s_73791c8ba16cd4::t_659d6c15a11770 226,241-243
+  s_73791c8ba16cd4::t_c86553e98a1681 230-237
+  s_73791c8ba16cd4::t_a3f2e5edf497e1 244
+AGENTS.md
+  s_73791c8ba16cd4::t_546e7423dadbef 134
+packages/sdk/tests/admin.test.ts
+  s_73791c8ba16cd4::t_4efc6d00db871d 132-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae0b4e61ffc8159ca0262ffda12efb1119549869",
+  "prompts": {},
+  "sessions": {
+    "s_73791c8ba16cd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc636217-029c-4336-97b0-82a8d8f39686",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
