@@ -1,0 +1,97 @@
+apps/server/src/modules/locales/service.ts
+  s_953d2ffd25bac1::t_623b03823f2987 6,99,106
+apps/server/src/modules/orders/helpers/payment-state.ts
+  s_953d2ffd25bac1::t_8d75d067a790ea 61,63-64
+apps/server/load/serve-domain.ts
+  s_953d2ffd25bac1::t_769c2539830545 26,44-47
+  s_953d2ffd25bac1::t_33e0ce210857ca 35-37
+apps/server/src/modules/stores/service.ts
+  s_953d2ffd25bac1::t_131b3fd52c48d3 283,290
+apps/server/src/modules/products/helpers/bundle-stock.ts
+  s_953d2ffd25bac1::t_6d4409b4dd3b12 15,84
+  s_953d2ffd25bac1::t_44e242880f7d96 13
+apps/server/src/modules/collections/service.ts
+  s_953d2ffd25bac1::t_f2a749bdb820de 104,154,158,177
+apps/server/src/modules/locations/service.ts
+  s_953d2ffd25bac1::t_a5f44cb18e116b 166
+  s_953d2ffd25bac1::t_131b3fd52c48d3 170,203
+apps/server/src/modules/products/helpers/stock.ts
+  s_953d2ffd25bac1::t_6d4409b4dd3b12 434,536,539
+apps/server/src/modules/orders/service.ts
+  s_953d2ffd25bac1::t_8d75d067a790ea 485-488,1046-1062,1519-1521,1523-1524,1559
+apps/server/tests/orders/checkout.test.ts
+  s_953d2ffd25bac1::t_97d779618af652 562-565,878-881,883
+apps/server/tests/tear/README.md
+  s_953d2ffd25bac1::t_769c2539830545 28
+apps/server/tests/opening-hours.test.ts
+  s_953d2ffd25bac1::t_ef9875a3383b00 113
+  s_953d2ffd25bac1::t_74736d24312537 119,122-128,140,153-159,421-423,427,430,434-435,440
+apps/server/src/modules/discounts/service.ts
+  s_953d2ffd25bac1::t_d4f8ff3f880066 365
+apps/server/tests/stores.test.ts
+  s_953d2ffd25bac1::t_14e36d683add84 262-264,266,325,335
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_953d2ffd25bac1::t_edf0d395999426 346,376,634,643,675,708
+  s_953d2ffd25bac1::t_b184ee6e0b21d8 623
+apps/server/src/modules/orders/helpers/parcels.ts
+  s_953d2ffd25bac1::t_8d75d067a790ea 125
+apps/server/src/modules/inventories/service.ts
+  s_953d2ffd25bac1::t_d633e008770ee4 291,336,421
+  s_953d2ffd25bac1::t_3ce9bc89787549 41,309,367,445
+apps/server/tests/orders/isolation.test.ts
+  s_953d2ffd25bac1::t_43e692cad1da3d 82
+  s_953d2ffd25bac1::t_c58de035db6d2f 74
+apps/server/tests/orders/refund.test.ts
+  s_953d2ffd25bac1::t_43e692cad1da3d 63
+apps/server/src/modules/products/helpers/choice.ts
+  s_953d2ffd25bac1::t_d39f088f61212a 503,583,588
+apps/server/src/lib/cdn/index.ts
+  s_953d2ffd25bac1::t_d7d86a3aa17e6d 2
+apps/server/src/modules/products/service.ts
+  s_953d2ffd25bac1::t_2b3472612cb90f 67,622
+  s_953d2ffd25bac1::t_9b28bfe4fd3f81 1,517-519,531,560,751,801,818,835,862,904,921,931,1016
+  s_953d2ffd25bac1::t_62312884fff874 119
+apps/server/src/modules/products/helpers/translations.ts
+  s_953d2ffd25bac1::t_a7982b0de9de51 77,116,118,129
+  s_953d2ffd25bac1::t_edf0d395999426 170-178
+apps/server/tests/locations.test.ts
+  s_953d2ffd25bac1::t_14feceda8c47b1 1554-1556,2347,2356,2360,2393
+apps/server/tests/categories/images.test.ts
+  s_953d2ffd25bac1::t_056a928dfbab3d 4,10,55-86
+apps/server/src/modules/orders/helpers/move.ts
+  s_953d2ffd25bac1::t_8d75d067a790ea 214
+apps/server/tests/carts/choices.test.ts
+  s_953d2ffd25bac1::t_8d1fe74b5f7ae1 447-450,453,459-465
+  s_953d2ffd25bac1::t_93609848c060d0 451
+apps/server/src/modules/categories/service.ts
+  s_953d2ffd25bac1::t_0102034a39ca21 1,179,327,331
+apps/server/src/modules/products/helpers/bulk.ts
+  s_953d2ffd25bac1::t_edf0d395999426 519
+apps/server/tests/inventories.test.ts
+  s_953d2ffd25bac1::t_ef9875a3383b00 286,297
+  s_953d2ffd25bac1::t_b184ee6e0b21d8 9
+apps/server/load/README.md
+  s_953d2ffd25bac1::t_769c2539830545 55,62
+apps/server/src/modules/products/helpers/listing.ts
+  s_953d2ffd25bac1::t_d39f088f61212a 326-327,329,348
+  s_953d2ffd25bac1::t_92af2636ad4120 61,104,130-131,196,325,330
+  s_953d2ffd25bac1::t_ea778e7bd65782 132-148,151,154-155,328
+AGENTS.md
+  s_953d2ffd25bac1::t_c4cbef9b4d1e05 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f088f634a09d09a83a8d213c0a3c42587bdb1638",
+  "prompts": {},
+  "sessions": {
+    "s_953d2ffd25bac1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95a98042-fa10-403e-aef1-ad38be15c56a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
