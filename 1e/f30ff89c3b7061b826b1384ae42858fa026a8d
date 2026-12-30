@@ -41,6 +41,7 @@ apps/dashboard/src/app/o/[org]/settings/team/components/connected-sites-card.tsx
   s_f8e5e2d40578a8::t_da3a677ba94245 100-103
   s_f8e5e2d40578a8::t_53bfd346f2d102 83-93,381-383,423-425
   s_f8e5e2d40578a8::t_d9772bf44b45f3 410
+  s_f8e5e2d40578a8::t_7435d985711f1f 57-61
 apps/server/src/plugins/site-scopes.ts
   s_f8e5e2d40578a8::t_5c8416b35c8370 1-13,15-44
   s_f8e5e2d40578a8::t_40d12ecc8a8263 14
