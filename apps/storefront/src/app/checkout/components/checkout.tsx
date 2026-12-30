@@ -8,7 +8,7 @@ import type { country } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { Activity } from "react";
 
-import { countOf, itemOf } from "../../../lib/cart";
+import { countOf } from "../../../lib/cart";
 import { formatPrice } from "../../../lib/format";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
@@ -175,7 +175,7 @@ export function Checkout({
           {cart.lines.map((line) => (
             <li
               className="grid grid-cols-[minmax(0,1fr)_auto] gap-4"
-              key={line.giftOf ?? itemKey(itemOf(line))}
+              key={line.item ? itemKey(line.item) : line.giftOf}
             >
               <span>
                 {line.productName}
