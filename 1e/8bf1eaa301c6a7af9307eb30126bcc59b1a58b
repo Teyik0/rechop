@@ -1,0 +1,22 @@
+apps/server/src/plugins/auth.plugin.tsx
+  s_f8e5e2d40578a8::t_fc4f7448900315 712-717
+  s_f8e5e2d40578a8::t_e16409f157a0fe 65,297-317,718-722,1013,1049
+apps/server/src/modules/organizations/service.ts
+  s_f8e5e2d40578a8::t_fc4f7448900315 330
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e8bf1eaa301c6a7af9307eb30126bcc59b1a58b",
+  "prompts": {},
+  "sessions": {
+    "s_f8e5e2d40578a8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0529064-af65-458a-be8b-0dc8444b8eb9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
