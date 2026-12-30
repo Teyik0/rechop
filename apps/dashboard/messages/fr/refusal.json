@@ -208,7 +208,7 @@
   "refusal_customer_forgotten": "Ce client est déjà oublié : sa fiche n’a plus ni nom ni e-mail.",
   "refusal_customer_awaiting_payment": "Une commande de ce client attend son paiement (n° {orders}) : annulez-la, puis oubliez-le.",
   "refusal_site_owner": "Seuls les propriétaires connectent un site.",
-  "refusal_site_redirect": "Cette adresse n’est pas sur un site vérifié de vos boutiques. Vérifiez le domaine dans Réglages › Domaines, ou utilisez http://localhost pour développer.",
+  "refusal_site_redirect": "Cette adresse n’est pas sur un site vérifié de vos boutiques. Vérifiez le domaine dans Paramètres › Domaines, ou utilisez http://localhost pour développer.",
   "refusal_too_many_sites": "Une organisation connecte 10 sites au plus. Supprimez-en un d’abord.",
   "refusal_connected_site_not_found": "Ce site connecté n’existe plus. Rechargez la page."
 }

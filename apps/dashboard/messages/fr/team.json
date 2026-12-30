@@ -123,7 +123,7 @@
   "team_site_name": "Nom du site",
   "team_site_placeholder": "Back-office du restaurant",
   "team_site_redirect": "Adresse de retour",
-  "team_site_redirect_hint": "Sur un site vérifié de vos boutiques (Réglages › Domaines), ou http://localhost pendant le développement.",
+  "team_site_redirect_hint": "Sur un site vérifié de vos boutiques (Paramètres › Domaines), ou http://localhost pendant le développement.",
   "team_site_access": "Ce que le site peut faire",
   "team_site_catalog": "Catalogue : produits, catégories, prix, stock, publication",
   "team_site_gallery": "Galerie des boutiques",
