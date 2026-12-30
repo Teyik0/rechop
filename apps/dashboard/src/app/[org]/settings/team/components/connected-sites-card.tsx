@@ -12,16 +12,6 @@ import {
 import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@rechop/ui/components/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -41,6 +31,15 @@ import {
   useActionResult,
   useAppForm,
 } from "@rechop/ui/components/form";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@rechop/ui/components/sheet";
 import { useRouter } from "@teyik0/furin/link";
 import {
   CheckIcon,
@@ -188,20 +187,30 @@ export function ConnectedSitesCard({
       ].join(" ")}
       footer={
         canManage ? (
-          <Dialog onOpenChange={setAdding} open={adding}>
-            <DialogTrigger render={<Button size="sm" />}>
+          <>
+            <Button onClick={() => setAdding(true)} size="sm">
               <PlusIcon data-icon="inline-start" />
               {m.team_site_add()}
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <ConnectSiteForm
-                onDone={(credentials) => {
-                  setAdding(false);
-                  show(credentials);
-                }}
-              />
-            </DialogContent>
-          </Dialog>
+            </Button>
+            <Sheet
+              disablePointerDismissal
+              modal={false}
+              onOpenChange={setAdding}
+              open={adding}
+            >
+              <SheetContent
+                className="gap-0 rounded-xl border data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-auto data-[side=right]:w-[calc(100%-1rem)] data-[side=right]:sm:max-w-md"
+                overlay={false}
+              >
+                <ConnectSiteForm
+                  onDone={(credentials) => {
+                    setAdding(false);
+                    show(credentials);
+                  }}
+                />
+              </SheetContent>
+            </Sheet>
+          </>
         ) : null
       }
       title={m.team_sites()}
@@ -372,12 +381,16 @@ function ConnectSiteForm({
   const aiFilled = useChatForm(form, { ...siteFormTool, recap });
 
   return (
-    <form {...submitOnce(form)} className="grid gap-6" noValidate>
-      <DialogHeader>
-        <DialogTitle>{m.team_site_add()}</DialogTitle>
-        <DialogDescription>{m.team_site_add_detail()}</DialogDescription>
-      </DialogHeader>
-      <FieldGroup>
+    <form
+      {...submitOnce(form)}
+      className="flex min-h-0 flex-1 flex-col"
+      noValidate
+    >
+      <SheetHeader className="border-b pr-12">
+        <SheetTitle>{m.team_site_add()}</SheetTitle>
+        <SheetDescription>{m.team_site_add_detail()}</SheetDescription>
+      </SheetHeader>
+      <FieldGroup className="flex-1 overflow-y-auto overscroll-contain p-4">
         <form.AppField
           name="name"
           validators={{
@@ -470,12 +483,12 @@ function ConnectSiteForm({
         </FieldSet>
         {error ? <FieldError>{error}</FieldError> : null}
       </FieldGroup>
-      <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>
+      <SheetFooter className="flex-row justify-end border-t">
+        <SheetClose render={<Button type="button" variant="outline" />}>
           {m.common_cancel()}
-        </DialogClose>
+        </SheetClose>
         <SubmitButton>{m.team_site_create()}</SubmitButton>
-      </DialogFooter>
+      </SheetFooter>
     </form>
   );
 }
