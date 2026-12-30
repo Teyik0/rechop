@@ -1,4 +1,4 @@
-import type { Country, Locale } from "@rechop/sdk";
+import type { CartItem, Country, Locale } from "@rechop/sdk";
 import { itemKey } from "@rechop/sdk";
 import { useQuote } from "@rechop/sdk/react";
 import { defineRoute, notFound } from "@teyik0/furin";
@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { useShopper } from "../../components/shopper";
-import { codeOf, countOf, itemOf, withGuestCart } from "../../lib/cart";
+import { codeOf, countOf, withGuestCart } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { pageError } from "../../lib/page-error";
 import { rechop } from "../../lib/rechop";
@@ -116,14 +116,12 @@ function LocalCart({ remembered, ...shop }: Shop) {
         return client.cart.setCode(code) ? undefined : cartError();
       }}
       onCountry={setCountry}
-      onQuantity={async (line, quantity) => {
+      onQuantity={async (item, quantity) => {
         setQueued((count) => count + 1);
         try {
           await withGuestCart(client.storeId, async () =>
             setError(
-              client.cart.setQuantity(itemOf(line), quantity)
-                ? undefined
-                : cartError(),
+              client.cart.setQuantity(item, quantity) ? undefined : cartError(),
             ),
           );
         } finally {
@@ -151,7 +149,7 @@ function Basket({
   error: string | undefined;
   onCode: (code?: string) => Promise<string | undefined>;
   onCountry: (country: Country) => void;
-  onQuantity: (line: Quote["lines"][number], quantity: number) => void;
+  onQuantity: (item: CartItem, quantity: number) => void;
   pending: boolean;
   signedIn: boolean;
 }) {
@@ -197,9 +195,13 @@ function Basket({
                   )?.name ??
                     "")
                 }
-                key={line.giftOf ?? itemKey(itemOf(line))}
+                key={line.item ? itemKey(line.item) : line.giftOf}
                 line={line}
-                onQuantity={(quantity) => onQuantity(line, quantity)}
+                onQuantity={(quantity) => {
+                  if (line.item) {
+                    onQuantity(line.item, quantity);
+                  }
+                }}
                 pending={pending}
               />
             ))}

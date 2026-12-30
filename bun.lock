@@ -124,7 +124,7 @@
       "dependencies": {
         "@base-ui/react": "1.9.0",
         "@inlang/paraglide-js-react": "1.0.5",
-        "@rechop/sdk": "0.6.0",
+        "@rechop/sdk": "0.7.1",
         "@standard-schema/spec": "1.1.0",
         "@tanstack/react-form": "1.33.6",
         "@teyik0/furin": "0.9.0-alpha.21",
@@ -166,7 +166,7 @@
     },
     "packages/sdk": {
       "name": "@rechop/sdk",
-      "version": "0.6.0",
+      "version": "0.7.1",
       "devDependencies": {
         "@elysia/eden": "catalog:",
         "@rechop/server": "workspace:*",

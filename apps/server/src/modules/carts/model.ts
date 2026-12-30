@@ -7,7 +7,13 @@ import {
 } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { address, pickup, publicLocation } from "../locations/model";
-import { checkoutItems, replaces, taxes, taxScheme } from "../orders/model";
+import {
+  cartItem,
+  checkoutItems,
+  replaces,
+  taxes,
+  taxScheme,
+} from "../orders/model";
 import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid, UUID_PATTERN } from "../shared";
 import { country, shippingRate } from "../stores/model";
@@ -98,9 +104,9 @@ const pickupLocation = t.ObjectClosed({
 export const cart = t.ObjectClosed({
   lines: t.ArrayUnbounded(
     t.ObjectClosed({
-      id: t.Null({
+      item: t.Nullable(cartItem, {
         description:
-          "Always null: the server keeps no cart, so a line has no id. Find a line by variantId and selections.",
+          "The item of items this line prices, as sent: change or remove that one. null for a gift, which follows its promotion. selections, below, leaves out a choice the pack no longer offers.",
       }),
       variantId: uuid,
       giftOf: t.Nullable(
@@ -147,10 +153,6 @@ export const cart = t.ObjectClosed({
       perishable: t.Boolean({
         description:
           "true for what spoils quickly, such as a cooked dish: tell the customer before they pay that the law gives them no right to withdraw from it.",
-      }),
-      addedBy: t.Null({
-        description:
-          "Always null: the server keeps no cart to record who added a line.",
       }),
     }),
   ),
