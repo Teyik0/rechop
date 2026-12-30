@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { env } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
 import { customerRouter } from "@rechop/server/modules/customers";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { organizationRouter } from "@rechop/server/modules/organizations";
 import { ORGANIZATION_HEADER } from "@rechop/server/modules/organizations/constants";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -244,6 +245,26 @@ describe.concurrent("API keys", () => {
     expect(read.status).toBe(200);
     expect(write.status).toBe(403);
     expect(await write.json()).toMatchObject({ code: "INSUFFICIENT_SCOPE" });
+  });
+
+  test("reads and changes every field of a location, the address told of its orders included", async () => {
+    const { key } = await createKey();
+    const { locations } = treaty(locationRouter, {
+      headers: { "x-api-key": key },
+    });
+    const [place] = (await locations.get()).data ?? [];
+    expectDefined(place);
+    const alertEmail = "cuisine@example.com";
+    const { data: saved, error } = await locations({
+      locationId: place.id,
+    }).patch(
+      { name: "Cuisine", alertEmail },
+      { headers: { "x-version": place.version } },
+    );
+    expect(error).toBeNull();
+    expect(saved).toMatchObject({ name: "Cuisine", alertEmail });
+    const { data: listed } = await locations.get();
+    expect(listed).toEqual(saved ? [saved] : []);
   });
 
   test("mcp:write also grants mcp:read", async () => {

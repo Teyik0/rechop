@@ -185,12 +185,12 @@ It is a preview: its routes may change from one minor version to the next, so pi
 
 An owner opens **Settings › Team** on the dashboard and connects the site: its name, its return address (`https://your-site/admin/callback`, on a domain proven for a store, or `http://localhost`) and what it may do. The client secret is shown once: keep it, and a random 32-byte key to seal your cookies, in the environment of your server.
 
-| Scope           | Opens                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------- |
-| `catalog:read`  | reading products, categories, collections and stock                                   |
-| `catalog:write` | the same, and changing products and categories, **with their prices and their stock** |
-| `gallery:write` | the photos of the stores, and nothing else of a store                                 |
-| `hours:write`   | the opening hours of the locations and their exceptions, and nothing else of them     |
+| Scope           | Opens                                                                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog:read`  | reading products, categories, collections and stock                                                                                                             |
+| `catalog:write` | the same, and changing products and categories, **with their prices and their stock**                                                                           |
+| `gallery:write` | the photos of the stores, and nothing else of a store                                                                                                           |
+| `hours:write`   | changing the opening hours and the exceptions of the locations, nothing else of them; reading them with their name, address, pickup, stores and `missedPickups` |
 
 Rechop has no scope that changes a dish without its stock: `inventories` in the body of a product moves the real quantities.
 
