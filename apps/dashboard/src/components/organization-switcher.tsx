@@ -17,7 +17,7 @@ import { toast } from "sonner";
 
 import type { Organization } from "../lib/api";
 import { authClient } from "../lib/api";
-import { localized, organizationPage } from "../lib/links";
+import { openPage, organizationPage } from "../lib/links";
 import { m } from "../paraglide/messages";
 import { Link } from "./link";
 import { Logo } from "./logo";
@@ -54,7 +54,7 @@ export function OrganizationSwitcher({
         toast.error(error.message ?? m.common_switch_failed());
         return;
       }
-      window.location.assign(localized(organizationPage(slug, "/")));
+      openPage(organizationPage(slug, "/"));
     });
   };
 

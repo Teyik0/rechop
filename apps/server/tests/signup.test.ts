@@ -198,8 +198,10 @@ describe.concurrent("merchant signup", () => {
         .where(eq(sessionTable.userId, String(owner?.userId))),
     ).toEqual([{ activeOrganizationId: organizationId }]);
     expect(await sessionOf(mailbox)).toBeNull();
-    expect(lastEmailTo(email)?.subject).toBe(
-      "Rechop - Épices du Sud est créée",
+    const welcome = lastEmailTo(email);
+    expect(welcome?.subject).toBe("Rechop - Épices du Sud est créée");
+    expect(welcome?.html).toContain(
+      `href="${env.DASHBOARD_URL}/o/${organization?.slug}"`,
     );
     expect((await organizationAs(cookie).team.get()).error).toMatchObject({
       status: 403,

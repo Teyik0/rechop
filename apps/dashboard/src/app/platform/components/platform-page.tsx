@@ -1,9 +1,10 @@
 import { Button } from "@rechop/ui/components/button";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { Link } from "@teyik0/furin/link";
 import { ArrowLeftIcon, LogOutIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Logo } from "../../../components/logo";
+import { openPage } from "../../../lib/links";
 import { useHasDashboard } from "../../../lib/platform";
 import { signOut } from "../../../lib/sign-out";
 
@@ -69,8 +70,7 @@ function BackToDashboard() {
   return (
     <Button
       aria-label="Back to Dashboard"
-      nativeButton={false}
-      render={<Link to="/" />}
+      onClick={() => openPage("/")}
       variant="outline"
     >
       <ArrowLeftIcon data-icon="inline-start" />
@@ -80,13 +80,12 @@ function BackToDashboard() {
 }
 
 function LogOut() {
-  const navigate = useNavigate();
   return (
     <Button
       aria-label="Log Out"
       onClick={async () => {
         await signOut();
-        await navigate({ to: "/signin" });
+        openPage("/signin");
       }}
       variant="outline"
     >

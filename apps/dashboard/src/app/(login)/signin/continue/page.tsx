@@ -1,12 +1,13 @@
 import { Spinner } from "@rechop/ui/components/spinner";
 import { defineRoute } from "@teyik0/furin";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { Link } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { AuthHeading } from "../../../../components/auth-heading";
 import { AgentWaiting } from "../../../../components/continue-to-agent";
 import { agentRequest, continueToAgent } from "../../../../lib/agent-request";
 import { landingPath } from "../../../../lib/api";
+import { openPage } from "../../../../lib/links";
 import { m } from "../../../../paraglide/messages";
 
 export const route = defineRoute("/(login)/signin/continue/")
@@ -15,7 +16,6 @@ export const route = defineRoute("/(login)/signin/continue/")
   .page(() => <Continue />);
 
 function Continue() {
-  const navigate = useNavigate();
   const [denied, setDenied] = useState<string>();
   const [agentWaits, setAgentWaits] = useState(false);
 
@@ -31,13 +31,13 @@ function Continue() {
           setDenied(landing.error);
           return;
         }
-        await navigate({ to: landing.path, replace: true });
+        openPage(landing.path);
       } catch {
         setDenied(m.auth_check_failed_sign_in());
       }
     };
     check();
-  }, [navigate]);
+  }, []);
 
   if (agentWaits) {
     return <AgentWaiting title={m.auth_signed_in()} />;

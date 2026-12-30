@@ -72,13 +72,13 @@ const conversationsOf = (userId: string) =>
 
 export const forgetChat = async (userId: string) => {
   const conversations = [userId, ...conversationsOf(userId)];
+  localStorage.removeItem(listOf(userId));
   await Promise.all(
     conversations.map(async (id) => {
       forgotten.add(id);
       await chatStorage.removeItem(id);
     }),
   );
-  localStorage.removeItem(listOf(userId));
 };
 
 export const useChatStored = () =>
@@ -108,6 +108,16 @@ export const keepChatStored = (userId: string, conversation: string) => {
       writeNow();
     }
   };
+  const onSignOut = ({ key, newValue }: StorageEvent) => {
+    if (key === listOf(userId) && newValue === null) {
+      forgotten.add(conversation);
+      chatStorage.removeItem(conversation);
+    }
+  };
   document.addEventListener("visibilitychange", onHide);
-  return () => document.removeEventListener("visibilitychange", onHide);
+  window.addEventListener("storage", onSignOut);
+  return () => {
+    document.removeEventListener("visibilitychange", onHide);
+    window.removeEventListener("storage", onSignOut);
+  };
 };

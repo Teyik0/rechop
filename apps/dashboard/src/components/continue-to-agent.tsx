@@ -1,9 +1,9 @@
 import { Button } from "@rechop/ui/components/button";
 import { Spinner } from "@rechop/ui/components/spinner";
-import { Link } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { continueToAgent } from "../lib/agent-request";
+import { openPage } from "../lib/links";
 import { m } from "../paraglide/messages";
 import { AuthHeading } from "./auth-heading";
 
@@ -11,7 +11,7 @@ export function AgentWaiting({ title }: { title: string }) {
   return (
     <>
       <AuthHeading title={title}>{m.auth_agent_waiting()}</AuthHeading>
-      <Button nativeButton={false} render={<Link to="/" />} variant="outline">
+      <Button onClick={() => openPage("/")} variant="outline">
         {m.auth_agent_open_dashboard()}
       </Button>
     </>

@@ -67,7 +67,8 @@ export const NOTHING_AT = {
   SHIPPED: m.orders_nothing_shipped,
 } satisfies Record<Step | "PICKUP", () => string>;
 
-export const LOCATION_COOKIE = "orders_location";
+export const locationCookie = (organization: string) =>
+  `orders_location_${organization}`;
 export const ALL_LOCATIONS = "all";
 
 export const PERIODS = {

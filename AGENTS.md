@@ -68,12 +68,12 @@ The Rechop team's view of every merchant. A route opens to it only with the `pla
 
 ## The organization of a page (`/o/<slug>`)
 
-Every screen of a merchant is under `/<language>/o/<slug>`, so a link, a tab or a reload always shows the same merchant.
+Every screen of a merchant is under `/<language>/o/<slug>`, so a tab or a reload always shows the same merchant, and so does a link opened by someone signed in.
 
 - The dashboard sends the slug of its URL in `x-organization` (`ORGANIZATION_HEADER`), and `organizationOf` alone reads it: it finds the organization only among those of the account. One it is not in and one that does not exist answer the same 403 (`MEMBER_REQUIRED`), and so does an empty header: the header never falls back to the session.
 - An API key and an agent keep the organization they were opened for: the header changes nothing for them. No website may send it to the API (CORS).
 - The header is in the configuration of the one `api` client (`lib/api.ts`), never in a call: Furin finds what the server already read by the URL and the options of the call. The browser reads the slug from its address, the server from the request it is rendering (`withOrganization`, around every request).
-- Furin's cache in the browser does not know the organization: changing it always loads a new page (`window.location.assign`), never a navigation inside the app.
+- Furin's cache in the browser does not know the organization: changing it always loads a new page, never a navigation inside the app. Whatever can lead to another merchant goes through `openPage`: the switcher, `/`, signing in or out, opening a store, going to `/platform` and back.
 - The organization of the session (`activeOrganizationId`) is only the last one chosen. It decides where `/` leads, and what an agent gets on the consent page.
 - A slug comes from the name when the organization opens (`addOrganization`), with the start of its id when it is taken, and never changes, not even with the name: links already sent keep working.
 - Inside `o/[org]`, `Link` and `useNavigate` come from `components/link.tsx` and take the page alone (`/orders`). On the server, `dashboardOf` alone writes a link to a merchant's screen, for an email, Stripe or an agent.

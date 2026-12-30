@@ -83,7 +83,7 @@ import {
   ALL_LOCATIONS,
   dateSorts,
   dueSorts,
-  LOCATION_COOKIE,
+  locationCookie,
   NUMBER_SIGN,
   PERIOD_KEYS,
   PERIODS,
@@ -124,7 +124,7 @@ export const route = defineRoute("/o/$org/orders/")
       query,
       redirect,
     }) => {
-      const remembered = cookies[LOCATION_COOKIE]?.value;
+      const remembered = cookies[locationCookie(params.org)]?.value;
       if (remembered && isBare(query)) {
         const { data: locations } = await api.locations.get.live({
           headers: { cookie },
@@ -505,13 +505,16 @@ function PeriodFilter({
   );
 }
 
-const remember = async (locationId: string | undefined) => {
+const remember = async (
+  organization: string,
+  locationId: string | undefined,
+) => {
   if (!locationId) {
-    await cookieStore.delete(LOCATION_COOKIE);
+    await cookieStore.delete(locationCookie(organization));
     return;
   }
   await cookieStore.set({
-    name: LOCATION_COOKIE,
+    name: locationCookie(organization),
     value: locationId,
     path: "/",
     sameSite: "lax",
@@ -585,7 +588,7 @@ function OrdersToolbar({
         />
         <LocationFilter
           onChange={async (locationId) => {
-            await remember(locationId);
+            await remember(organization, locationId);
             invalidatePrefetch(
               localized(organizationPage(organization, "/orders")),
               "page",

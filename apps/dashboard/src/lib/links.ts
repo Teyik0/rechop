@@ -32,5 +32,8 @@ export const organizationPage = (organization: string, page: string) =>
 export const screenOf = (href: string) =>
   pageOf(href).replace(SCOPE, "") || "/";
 
+export const openPage = (page: string) =>
+  window.location.assign(localized(page));
+
 export const pageUrl = (page: string) =>
   `${window.location.origin}${localized(page)}`;

@@ -22,7 +22,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@rechop/ui/components/sidebar";
-import { Link as PlainLink, useNavigate, useRouter } from "@teyik0/furin/link";
+import { useRouter } from "@teyik0/furin/link";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftIcon,
@@ -49,7 +49,7 @@ import {
 } from "lucide-react";
 
 import type { authClient, Organization } from "../lib/api";
-import { screenOf } from "../lib/links";
+import { openPage, screenOf } from "../lib/links";
 import { isPlatformAdmin } from "../lib/platform";
 import { signOut } from "../lib/sign-out";
 import { m } from "../paraglide/messages";
@@ -130,7 +130,6 @@ export function AppSidebar({
   const path = screenOf(useRouter().currentHref);
   const locked = !user.twoFactorEnabled;
   const inSettings = path === "/settings" || path.startsWith("/settings/");
-  const navigate = useNavigate();
   const { isMobile } = useSidebar();
   const { theme, setTheme } = useTheme();
   const initials = user.name
@@ -218,7 +217,7 @@ export function AppSidebar({
                     {m.common_nav_settings()}
                   </DropdownMenuItem>
                   {!locked && isPlatformAdmin(user) ? (
-                    <DropdownMenuItem render={<PlainLink to="/platform" />}>
+                    <DropdownMenuItem onClick={() => openPage("/platform")}>
                       <ShieldIcon />
                       {m.common_nav_platform()}
                     </DropdownMenuItem>
@@ -236,7 +235,7 @@ export function AppSidebar({
                   <DropdownMenuItem
                     onClick={async () => {
                       await signOut();
-                      await navigate({ to: "/signin" });
+                      openPage("/signin");
                     }}
                   >
                     <LogOutIcon />
