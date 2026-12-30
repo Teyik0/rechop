@@ -1,0 +1,50 @@
+AGENTS.md
+  s_084a02a5a92ffe::t_68f08eff8d0ece 71,76
+apps/server/src/modules/organizations/service.ts
+  s_084a02a5a92ffe::t_68f08eff8d0ece 31
+  s_084a02a5a92ffe::t_209fa80faf589f 92-93
+apps/dashboard/src/components/app-sidebar.tsx
+  s_084a02a5a92ffe::t_209fa80faf589f 25,220,238
+  s_084a02a5a92ffe::t_68f08eff8d0ece 52
+apps/dashboard/src/lib/links.ts
+  s_084a02a5a92ffe::t_209fa80faf589f 35-37
+apps/dashboard/src/app/o/[org]/orders/page.tsx
+  s_084a02a5a92ffe::t_68f08eff8d0ece 86,127,508-511,513,517,591
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_084a02a5a92ffe::t_68f08eff8d0ece 26
+  s_084a02a5a92ffe::t_209fa80faf589f 50
+apps/dashboard/src/app/platform/components/platform-page.tsx
+  s_084a02a5a92ffe::t_209fa80faf589f 2,7,73,88
+apps/server/tests/signup.test.ts
+  s_084a02a5a92ffe::t_68f08eff8d0ece 201-204
+apps/dashboard/src/app/o/[org]/orders/constants.ts
+  s_084a02a5a92ffe::t_68f08eff8d0ece 70-71
+apps/dashboard/src/lib/chat-storage.ts
+  s_084a02a5a92ffe::t_209fa80faf589f 75,111-116,118-122
+apps/dashboard/src/lib/sign-in.ts
+  s_084a02a5a92ffe::t_209fa80faf589f 6,63
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_084a02a5a92ffe::t_209fa80faf589f 3,10,34,40
+apps/dashboard/src/components/organization-switcher.tsx
+  s_084a02a5a92ffe::t_209fa80faf589f 20,57
+apps/server/src/modules/organizations/helpers/welcome-email.tsx
+  s_084a02a5a92ffe::t_209fa80faf589f 13,23
+apps/dashboard/src/components/continue-to-agent.tsx
+  s_084a02a5a92ffe::t_209fa80faf589f 6,14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e386be2c4b0c39090903671042987b27c8ef8b61",
+  "prompts": {},
+  "sessions": {
+    "s_084a02a5a92ffe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23742629-980b-446d-ab1c-8056688daf85",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
