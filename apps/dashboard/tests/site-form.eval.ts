@@ -16,6 +16,7 @@ const { name, description, schema } = siteFormTool;
 interface SiteForm {
   catalog?: boolean;
   gallery?: boolean;
+  hours?: boolean;
   name?: string;
   redirectUri?: string;
 }
@@ -52,6 +53,20 @@ const cases: {
         gallery: true,
       });
       expect(form.name?.toLowerCase()).toContain("indian coffee");
+      expect(form.hours ?? false).toBe(false);
+    },
+  },
+  {
+    id: "a site that edits the opening hours and the holidays",
+    request:
+      "Connecte le back-office de mon restaurant, retour sur https://www.indian-coffee.fr/admin/callback : il change la carte, nos horaires et nos fermetures pour congés.",
+    check: (form) => {
+      expect(form).toMatchObject({
+        redirectUri: "https://www.indian-coffee.fr/admin/callback",
+        catalog: true,
+        hours: true,
+      });
+      expect(form.gallery ?? false).toBe(false);
     },
   },
   {

@@ -12,7 +12,7 @@ export const siteFormTool = {
     prompt: m.chat_start_site_prompt,
   },
   description:
-    "Fill the form open in the dashboard that connects the merchant's own website to Rechop, so that the back-office of that site signs in a member of the team and edits the catalog or the photos of the stores for them. It does not save: the owner reviews it, creates the site and copies its client id and secret once. Connecting an AI agent or an API key is not this form. Fill it as soon as the user asks to connect their website, its back-office or its admin, even without a name: send only what they said, catalog and gallery only when they say what the site edits.",
+    "Fill the form open in the dashboard that connects the merchant's own website to Rechop, so that the back-office of that site signs in a member of the team and edits the catalog, the photos of the stores or the opening hours of the locations for them. It does not save: the owner reviews it, creates the site and copies its client id and secret once. Connecting an AI agent or an API key is not this form. Fill it as soon as the user asks to connect their website, its back-office or its admin, even without a name: send only what they said, catalog, gallery and hours only when they say what the site edits.",
   schema: t.Object({
     name: t.With(name, {
       description:
@@ -25,6 +25,10 @@ export const siteFormTool = {
     }),
     gallery: t.Boolean({
       description: "Whether the site changes the photos of the stores.",
+    }),
+    hours: t.Boolean({
+      description:
+        "Whether the site changes the opening hours of the locations and their special dates, such as holidays.",
     }),
   }),
 };

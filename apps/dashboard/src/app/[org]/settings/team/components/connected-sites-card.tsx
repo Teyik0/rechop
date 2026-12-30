@@ -68,6 +68,7 @@ type Credentials = OrganizationModel.siteSecret;
 interface Values {
   catalog: boolean;
   gallery: boolean;
+  hours: boolean;
   name: string;
   redirectUri: string;
 }
@@ -75,6 +76,7 @@ interface Values {
 const blank: Values = {
   catalog: true,
   gallery: true,
+  hours: false,
   name: "",
   redirectUri: "",
 };
@@ -85,10 +87,14 @@ const oneAccess = ({
   fieldApi,
   value,
 }: {
-  fieldApi: { form: { getFieldValue: (name: "gallery") => boolean } };
+  fieldApi: {
+    form: { getFieldValue: (name: "gallery" | "hours") => boolean };
+  };
   value: boolean;
 }) =>
-  value || fieldApi.form.getFieldValue("gallery")
+  value ||
+  fieldApi.form.getFieldValue("gallery") ||
+  fieldApi.form.getFieldValue("hours")
     ? undefined
     : { message: m.team_site_scopes_none() };
 
@@ -354,7 +360,7 @@ function ConnectSiteForm({
 }) {
   const { refresh } = useRouter();
   const [{ error }, onSubmit] = useActionResult(
-    async ({ catalog, gallery, name, redirectUri }: Values) => {
+    async ({ catalog, gallery, hours, name, redirectUri }: Values) => {
       const { data, error: failure } = await api.organization[
         "connected-sites"
       ].post({
@@ -363,6 +369,7 @@ function ConnectSiteForm({
         scopes: [
           ...(catalog ? (["catalog:write"] as const) : []),
           ...(gallery ? (["gallery:write"] as const) : []),
+          ...(hours ? (["hours:write"] as const) : []),
         ],
       });
       if (failure) {
@@ -448,7 +455,7 @@ function ConnectSiteForm({
             name="catalog"
             validators={{
               onChange: oneAccess,
-              onChangeListenTo: ["gallery"],
+              onChangeListenTo: ["gallery", "hours"],
               onSubmit: oneAccess,
             }}
           >
@@ -475,6 +482,18 @@ function ConnectSiteForm({
                   <>
                     {m.team_site_gallery()}
                     <AiFilled when={aiFilled.has("gallery")} />
+                  </>
+                }
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="hours">
+            {(field) => (
+              <field.CheckboxField
+                label={
+                  <>
+                    {m.team_site_hours()}
+                    <AiFilled when={aiFilled.has("hours")} />
                   </>
                 }
               />

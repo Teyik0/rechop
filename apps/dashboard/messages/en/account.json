@@ -159,5 +159,6 @@
   "account_passkey_known": "This device already holds a passkey of this account.",
   "account_scope_catalog_read": "Catalog (read)",
   "account_scope_catalog_write": "Catalog",
-  "account_scope_gallery_write": "Gallery"
+  "account_scope_gallery_write": "Gallery",
+  "account_scope_hours_write": "Opening hours"
 }

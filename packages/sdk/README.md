@@ -177,7 +177,7 @@ They render on a server without `window` and pick up the cart and the customer a
 
 ## A back-office on the merchant's site
 
-`@rechop/sdk/admin` lets the back-office of your own site write in Rechop in the name of a member of the merchant's team: dishes, menus, prices, stock and the photos of a store. It runs **on your server only** (Node 20 or later, Bun, or any runtime with `fetch` and `crypto`): it holds a client secret and the tokens of a person, so both of its functions throw in a browser. Its code is in neither `@rechop/sdk` nor `@rechop/sdk/react`.
+`@rechop/sdk/admin` lets the back-office of your own site write in Rechop in the name of a member of the merchant's team: dishes, menus, prices, stock, the photos of a store and the opening hours of a location. It runs **on your server only** (Node 20 or later, Bun, or any runtime with `fetch` and `crypto`): it holds a client secret and the tokens of a person, so both of its functions throw in a browser. Its code is in neither `@rechop/sdk` nor `@rechop/sdk/react`.
 
 It is a preview: its routes may change from one minor version to the next, so pin the exact version of `@rechop/sdk`.
 
@@ -190,8 +190,11 @@ An owner opens **Settings › Team** on the dashboard and connects the site: its
 | `catalog:read`  | reading products, categories, collections and stock                                   |
 | `catalog:write` | the same, and changing products and categories, **with their prices and their stock** |
 | `gallery:write` | the photos of the stores, and nothing else of a store                                 |
+| `hours:write`   | the opening hours of the locations and their exceptions, and nothing else of them     |
 
 Rechop has no scope that changes a dish without its stock: `inventories` in the body of a product moves the real quantities.
+
+What a site may do is fixed when it is connected. To give it one more scope, the owner deletes it, connects it again with every box it needs, and you replace its client id and secret; each member then signs in again and agrees to the new access. A site connected before a scope existed never gets it by itself.
 
 ### Sign a member in
 
@@ -273,6 +276,7 @@ One method per route of the dashboard, with the body and the answer of that rout
 - `categories.{list, count, get, create, update, delete}`, `collections.{list, get}`, `locales.list`
 - `inventories.{list, facets, get, levels, products, assembly}`, to read the stock
 - `stores.{list, get, update}`, where `update` takes `gallery` alone
+- `locations.{list, get, update}`, where `update` takes `hours` and `exceptions` alone
 
 A change names the version it was read at, and only what changes:
 
@@ -331,6 +335,43 @@ await admin.stores.update(store.id, store.version, {
   },
 });
 ```
+
+### Change the opening hours
+
+```ts
+const { data: places } = await admin.locations.list();
+const [place] = places ?? [];
+
+// closed for two weeks in August, and the whole week again
+const { data: saved, error } = await admin.locations.update(
+  place.id,
+  place.version,
+  {
+    hours: { timeZone: "Europe/Paris", week }, // every day, [] for a closed one
+    exceptions: {
+      create: [
+        {
+          startsOn: "2027-08-02",
+          endsOn: "2027-08-15", // included
+          label: "Congés d’été", // shown to customers
+          ranges: [], // closed; [{ opens: "10:00", closes: "13:00" }] opens then
+        },
+      ],
+      update: [{ id: easter, endsOn: "2027-03-29" }],
+      delete: [old],
+    },
+  },
+);
+// orders already paid, to collect at a time the place is now closed
+saved?.missedPickups; // [{ orderId, number, pickupAt, timeZone }]
+```
+
+- Show `missedPickups` after each change: nobody moves these orders nor tells their customers. Open at their time, call the customers, or refund them on the dashboard.
+- `hours` replaces the whole week: send back the days you leave alone. A place without hours starts to show on the sites of its stores once it has some.
+- `hours: null`, which hides a place and deletes its exceptions, is refused (`INSUFFICIENT_SCOPE`), and so is any other field, even beside `hours`: they stay on the dashboard.
+- `EXCEPTIONS_OVERLAP`, `EXCEPTION_DATES`, `EXCEPTION_LIMIT` and `HOURS_MISSING` are codes of `error`; `EXCEPTION_PAST` and `EXCEPTION_NOT_FOUND` come in `error.details.problems` of a `PATCH_REJECTED`.
+
+### In every change
 
 - Amounts are in cents, VAT included; `taxRate` is in hundredths of a percent (`1000` is 10 %).
 - `products.list`, `get`, `bySlug`, `picks`, `facets` and `categories.list` need a `locale`.

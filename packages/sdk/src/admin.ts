@@ -86,6 +86,15 @@ export interface RechopAdmin {
   locales: {
     list: () => Promise<Answer<"locales">>;
   };
+  locations: {
+    get: (id: string) => Promise<Answer<"location">>;
+    list: () => Promise<Answer<"locations">>;
+    update: (
+      id: string,
+      version: number,
+      body: Body<"locationUpdate">,
+    ) => Promise<Answer<"locationUpdate">>;
+  };
   products: {
     bySlug: (
       slug: string,
@@ -148,12 +157,19 @@ export const createRechopAdmin = ({
   fetch,
 }: AdminOptions): RechopAdmin => {
   refuseBrowser("createRechopAdmin");
-  const { categories, collections, inventories, locales, products, stores } =
-    treaty<typeof api>(apiUrl, {
-      parseDate: false,
-      headers: { authorization: `Bearer ${accessToken}` },
-      ...(fetch && { fetcher: fetch }),
-    });
+  const {
+    categories,
+    collections,
+    inventories,
+    locales,
+    locations,
+    products,
+    stores,
+  } = treaty<typeof api>(apiUrl, {
+    parseDate: false,
+    headers: { authorization: `Bearer ${accessToken}` },
+    ...(fetch && { fetcher: fetch }),
+  });
   return {
     categories: {
       count: () => settle("categoriesCount", () => categories.count.get()),
@@ -190,6 +206,15 @@ export const createRechopAdmin = ({
     },
     locales: {
       list: () => settle("locales", () => locales.get()),
+    },
+    locations: {
+      get: (id) =>
+        settle("location", () => locations({ locationId: id }).get()),
+      list: () => settle("locations", () => locations.get()),
+      update: (id, version, body) =>
+        settle("locationUpdate", () =>
+          locations({ locationId: id }).patch(body, at(version)),
+        ),
     },
     products: {
       bySlug: (slug, query) =>

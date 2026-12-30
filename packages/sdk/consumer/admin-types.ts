@@ -59,6 +59,50 @@ export const renamed = (store: Data<"store">) =>
     name: "Autre nom",
   });
 
+export const closedOn = async (
+  place: Data<"location">,
+  day: string,
+): Promise<number[] | string> => {
+  const { data, error } = await admin.locations.update(
+    place.id,
+    place.version,
+    { exceptions: { create: [{ startsOn: day, endsOn: day, ranges: [] }] } },
+  );
+  if (data) {
+    return data.missedPickups.map(({ number }) => number);
+  }
+  if (error.status === 409 && error.code === "EXCEPTIONS_OVERLAP") {
+    return messageOf(error, "fr");
+  }
+  if (error.status === 422 && error.code === "EXCEPTION_DATES") {
+    return messageOf(error, "fr");
+  }
+  if (error.status === 409 && error.code === "HOURS_MISSING") {
+    return messageOf(error, "fr");
+  }
+  if (error.status === 409 && error.code === "EXCEPTION_LIMIT") {
+    return messageOf(error, "fr");
+  }
+  return messageOf(error, "en");
+};
+
+export const moved = (place: Data<"location">) =>
+  admin.locations.update(place.id, place.version, {
+    exceptions: {},
+    // @ts-expect-error a connected site changes the hours of a location alone
+    address: null,
+  });
+
+export const hidden = (place: Data<"location">) =>
+  admin.locations.update(place.id, place.version, {
+    // @ts-expect-error a connected site never hides a location
+    hours: null,
+  });
+
+export const alerted = (place: Data<"location">) =>
+  // @ts-expect-error the address told of the orders never leaves Rechop
+  place.alertEmail;
+
 // @ts-expect-error the catalog reads in one language
 export const unspoken = () => admin.products.list({ take: 5 });
 

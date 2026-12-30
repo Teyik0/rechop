@@ -48,7 +48,8 @@ export const join = async (
   return { cookie, userId, memberId: member.id };
 };
 
-export type Scope = "catalog:read" | "catalog:write" | "gallery:write";
+export type Scope =
+  "catalog:read" | "catalog:write" | "gallery:write" | "hours:write";
 
 export const connect = async (
   cookie: string,

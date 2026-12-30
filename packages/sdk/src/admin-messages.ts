@@ -20,6 +20,8 @@ export type PatchCode =
   | "BUNDLE_SLOT_NOT_FOUND"
   | "CATEGORY_ATTRIBUTE_NOT_FOUND"
   | "CATEGORY_ATTRIBUTE_VALUE_NOT_FOUND"
+  | "EXCEPTION_NOT_FOUND"
+  | "EXCEPTION_PAST"
   | "GALLERY_FULL"
   | "INVALID_PHOTO_POSITIONS"
   | "PHOTO_NOT_FOUND"
@@ -87,7 +89,17 @@ const fr: Messages = {
     "Le service est occupé. Réessayez dans un instant.",
   DUPLICATE_VARIANT_COMBINATION:
     "Deux variantes ont les mêmes valeurs d’attribut.",
+  EXCEPTIONS_OVERLAP:
+    "Deux dates spéciales de ce lieu couvrent le même jour : modifiez ou supprimez l’une des deux.",
+  EXCEPTION_DATES: "Le dernier jour est avant le premier.",
+  EXCEPTION_LIMIT:
+    "Ce lieu a trop de dates spéciales : supprimez-en une d’abord.",
+  EXCEPTION_NOT_FOUND:
+    "Une date spéciale a changé entre-temps. Rechargez la page.",
+  EXCEPTION_PAST: "Ces dates sont déjà passées : vérifiez l’année.",
   GALLERY_FULL: "La galerie est pleine : retirez d’abord des photos.",
+  HOURS_MISSING:
+    "Une date spéciale remplace les horaires de la semaine, et ce lieu n’en a pas : ajoutez-les aussi.",
   IMAGE_URL_LIMIT_REACHED:
     "Trop d’images ont été demandées par adresse web. Réessayez plus tard, ou envoyez les fichiers.",
   IMAGE_URL_UNREACHABLE:
@@ -108,7 +120,10 @@ const fr: Messages = {
   INVALID_TEXT:
     "Un texte contient un caractère qui ne peut pas être enregistré.",
   INVENTORY_NOT_FOUND: "Ce stock n’existe plus.",
+  LAST_STORE_LOCATION:
+    "Une boutique ne vend que depuis ce lieu : choisissez-lui d’abord un autre lieu.",
   LOCALE_NOT_AVAILABLE: "Cette langue n’est pas disponible.",
+  LOCATION_NAME_TAKEN: "Un autre lieu a déjà ce nom.",
   LOCATION_NOT_FOUND: "Ce lieu n’existe plus. Rechargez la page.",
   MEMBER_REQUIRED:
     "Vous ne faites plus partie de l’équipe de cette organisation.",
@@ -124,6 +139,8 @@ const fr: Messages = {
     "Rien n’a été enregistré : certains éléments ont changé ou n’existent plus. Rechargez la page, puis réessayez.",
   PHOTO_NOT_FOUND:
     "Une photo de la galerie a changé entre-temps. Rechargez la page.",
+  PICKUP_NEEDS_PLACE:
+    "Vos clients ne retirent leurs commandes que dans un lieu qui a une adresse et des horaires.",
   PRICE_ALREADY_EXISTS: "Un prix a changé entre-temps. Rechargez la page.",
   PRICE_NOT_FOUND: "Un prix a changé entre-temps. Rechargez la page.",
   PRICE_SORT_WITHOUT_STORE: "Choisissez une boutique pour trier par prix.",
@@ -280,7 +297,17 @@ const en: Messages = {
   DATABASE_FAILURE: "Something went wrong. Try again in a moment.",
   DATABASE_WRITE_UNAVAILABLE: "The service is busy. Try again in a moment.",
   DUPLICATE_VARIANT_COMBINATION: "Two variants have the same attribute values.",
+  EXCEPTIONS_OVERLAP:
+    "Two special dates of this location share a day: change or delete one of them.",
+  EXCEPTION_DATES: "The last day comes before the first one.",
+  EXCEPTION_LIMIT:
+    "This location has too many special dates: delete one first.",
+  EXCEPTION_NOT_FOUND:
+    "A special date changed in the meantime. Reload the page.",
+  EXCEPTION_PAST: "These dates are already over: check the year.",
   GALLERY_FULL: "The gallery is full: remove some photos first.",
+  HOURS_MISSING:
+    "A special date replaces the weekly hours, and this location has none: add them too.",
   IMAGE_URL_LIMIT_REACHED:
     "Too many images were fetched from the web. Try again later, or send the files.",
   IMAGE_URL_UNREACHABLE:
@@ -300,7 +327,10 @@ const en: Messages = {
     "The stocks no longer match the variants: link, delete or release each stock no variant uses, and unlink one before deleting it.",
   INVALID_TEXT: "A text holds a character that cannot be saved.",
   INVENTORY_NOT_FOUND: "This stock no longer exists.",
+  LAST_STORE_LOCATION:
+    "A store sells from this location alone: pick another location for it first.",
   LOCALE_NOT_AVAILABLE: "This language is not available.",
+  LOCATION_NAME_TAKEN: "Another location already has this name.",
   LOCATION_NOT_FOUND: "This location no longer exists. Reload the page.",
   MEMBER_REQUIRED: "You are no longer in the team of this organization.",
   NETWORK_ERROR: "Rechop cannot be reached. Try again in a moment.",
@@ -316,6 +346,8 @@ const en: Messages = {
     "Nothing was saved: some items changed or no longer exist. Reload the page and try again.",
   PHOTO_NOT_FOUND:
     "A photo of the gallery changed in the meantime. Reload the page.",
+  PICKUP_NEEDS_PLACE:
+    "Customers collect orders only at a location with an address and opening hours.",
   PRICE_ALREADY_EXISTS: "A price changed in the meantime. Reload the page.",
   PRICE_NOT_FOUND: "A price changed in the meantime. Reload the page.",
   PRICE_SORT_WITHOUT_STORE: "Choose a store to sort by price.",
