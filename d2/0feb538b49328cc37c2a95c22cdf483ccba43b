@@ -1,0 +1,37 @@
+apps/server/src/modules/carts/helpers/queries.ts
+  s_3b525c4215e90f::t_ad1dea467209d1 317
+apps/server/src/modules/carts/model.ts
+  s_3b525c4215e90f::t_28fd483df81421 10-16,107-110
+apps/server/tests/carts/choices.test.ts
+  s_3b525c4215e90f::t_bf7b3c9e6bb1a2 408-409
+apps/server/tests/orders/promotions.test.ts
+  s_3b525c4215e90f::t_5684c9e0bb497b 287-293
+apps/storefront/src/app/cart/page.tsx
+  s_3b525c4215e90f::t_dc5614d5c5b583 1,14,124,129,157,203,205-209
+apps/storefront/src/app/checkout/components/checkout.tsx
+  s_3b525c4215e90f::t_c0afc4331df99a 11,178
+apps/storefront/src/components/add-to-cart.tsx
+  s_3b525c4215e90f::t_a87bbca70a3c52 71,81,87
+packages/sdk/README.md
+  s_3b525c4215e90f::t_fbcd09f9940928 40
+packages/sdk/package.json
+  s_3b525c4215e90f::t_abdffb7d06325f 3
+packages/sdk/src/contract.gen.ts
+  s_3b525c4215e90f::t_6d518b186b0c2a 167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d20feb538b49328cc37c2a95c22cdf483ccba43b",
+  "prompts": {},
+  "sessions": {
+    "s_3b525c4215e90f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9aa89c76-aa2f-407c-a0e3-df0e5f322c13",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
