@@ -1,10 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import {
-  EDGE_COUNTRY_HEADER,
-  PUBLIC_ORIGIN_HEADER,
-} from "@rechop/server/client";
+import { EDGE_COUNTRY_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
@@ -20,7 +17,6 @@ import { IRISH_STREET, UNKNOWN_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   delivery,
   deliveryTo,
@@ -35,9 +31,9 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shopperAt,
   translated,
 } from "../utils/helper";
+import { createShopper, signInShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 await mockUtapi();
@@ -78,12 +74,11 @@ const open = async (
   const host = `${handle}.example.com`;
   await serveDomains(testDb, id, { add: [host] });
   const customer = async (headers: Record<string, string> = {}) => {
-    const signedIn = {
-      ...headers,
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: originOf(host),
-    };
-    const shopper = await shopperAt(signedIn, id);
+    const shopper = await signInShopper({
+      origin: originOf(host),
+      proxyHeaders: headers,
+      storeId: id,
+    });
     return {
       ...shopper,
       pay: (country: StoreModel.country, expected?: number, maxDays?: number) =>

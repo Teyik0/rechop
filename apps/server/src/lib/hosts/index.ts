@@ -16,23 +16,14 @@ export const platformOrigins = [
     [env.DASHBOARD_URL, env.BETTER_AUTH_URL].map((url) => new URL(url).origin),
   ),
 ];
-const platformHosts = platformOrigins.map((origin) => new URL(origin).host);
+export const allowedHosts = platformOrigins.map(
+  (origin) => new URL(origin).host,
+);
 
 const served = new Map<string, { expires: number; store: HostStore }>();
 const unserved = new Map<string, number>();
 
-export const allowedHosts = [...platformHosts];
-
-const syncAllowed = () => {
-  allowedHosts.splice(
-    platformHosts.length,
-    allowedHosts.length,
-    ...served.keys(),
-  );
-};
-
 let generation = 0;
-let nextExpiry = Number.POSITIVE_INFINITY;
 
 const evictOldest = (map: Map<string, unknown>, max: number) => {
   const [oldest] = map.keys();
@@ -42,18 +33,14 @@ const evictOldest = (map: Map<string, unknown>, max: number) => {
 };
 
 function remember(host: string, store: HostStore | undefined, expires: number) {
-  const wasServed = served.delete(host);
+  served.delete(host);
   unserved.delete(host);
-  nextExpiry = Math.min(nextExpiry, expires);
   if (store) {
     evictOldest(served, MAX_SERVED);
     served.set(host, { expires, store });
   } else {
     evictOldest(unserved, MAX_UNSERVED);
     unserved.set(host, expires);
-  }
-  if (store || wasServed) {
-    syncAllowed();
   }
 }
 
@@ -77,33 +64,6 @@ export async function storeOfHost(
   }
   remember(key, store, expires);
   return store;
-}
-
-export function sweepHosts() {
-  const now = Date.now();
-  if (nextExpiry > now) {
-    return;
-  }
-  nextExpiry = Number.POSITIVE_INFINITY;
-  let changed = false;
-  for (const [host, { expires }] of served) {
-    if (expires > now) {
-      nextExpiry = Math.min(nextExpiry, expires);
-    } else {
-      served.delete(host);
-      changed = true;
-    }
-  }
-  for (const [host, expires] of unserved) {
-    if (expires > now) {
-      nextExpiry = Math.min(nextExpiry, expires);
-    } else {
-      unserved.delete(host);
-    }
-  }
-  if (changed) {
-    syncAllowed();
-  }
 }
 
 const parse = (origin: string | null | undefined) => {
@@ -130,7 +90,6 @@ export const forgetHosts = (written: readonly string[]) => {
     served.delete(host);
     unserved.delete(host);
   }
-  syncAllowed();
 };
 
 export async function storeOfShopMcp(resource: string) {

@@ -38,14 +38,6 @@ export class CustomerAlreadyForgotten extends HTTPError.id(
     "This customer was already forgotten, or deleted their account: nothing names them any more.";
 }
 
-export class CustomerHasOwnAccount extends HTTPError.id(
-  "CUSTOMER_HAS_OWN_ACCOUNT",
-  "Conflict",
-) {
-  override readonly detail =
-    "This customer shops with a Rechop account of their own, which only they delete.";
-}
-
 export class CustomerOrderAwaitingPayment extends HTTPError.id(
   "CUSTOMER_ORDER_AWAITING_PAYMENT",
   "Conflict",

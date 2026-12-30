@@ -37,10 +37,8 @@ const SENTENCES: Partial<Record<Code, () => string>> = {
   WITHDRAWAL_ORDER_NOT_FOUND: m.withdrawal_unknown,
 };
 
-const ACCOUNT_SENTENCES: Record<string, () => string> = {
+const LOCAL_SENTENCES: Record<string, () => string> = {
   CART_FULL: m.cart_error_full,
-  PATCH_REJECTED: m.cart_error_patch_rejected,
-  QUANTITY_TOO_LARGE: m.cart_error_quantity_too_large,
 };
 
 export const sentences = (): Partial<Messages> =>
@@ -49,7 +47,7 @@ export const sentences = (): Partial<Messages> =>
   );
 
 export const cartError = (code?: string) =>
-  (code && ACCOUNT_SENTENCES[code]?.()) ||
+  (code && LOCAL_SENTENCES[code]?.()) ||
   messageOf(code ? { code } : undefined, getLocale(), sentences());
 
 export const withdrawalError = (problem: { code?: string }) =>

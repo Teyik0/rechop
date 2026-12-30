@@ -212,7 +212,6 @@ export const relations = defineRelations(tables, (r) => ({
   },
   user: {
     accounts: r.many.account(),
-    customers: r.many.customer(),
     sessions: r.many.session(),
     twoFactors: r.many.twoFactor(),
     passkeys: r.many.passkey(),
@@ -274,10 +273,6 @@ export const relations = defineRelations(tables, (r) => ({
     }),
   },
   customer: {
-    user: r.one.user({
-      from: r.customer.userId,
-      to: r.user.id,
-    }),
     orders: r.many.order(),
   },
   order: {

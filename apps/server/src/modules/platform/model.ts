@@ -119,10 +119,6 @@ export type user = UnwrapSchema<typeof user>;
 export const userSheet = t.ObjectClosed({
   user,
   blockReason: t.Nullable(t.String()),
-  fromDashboard: t.Boolean({
-    description:
-      "Signed up from the dashboard. False too for an account older than this fact.",
-  }),
   lastLoginMethod: t.Nullable(t.String()),
   onlyOwnerOf: t.ArrayUnbounded(t.String(), {
     description:

@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
+import { accountRouter } from "@rechop/server/modules/account";
 import { customerRouter } from "@rechop/server/modules/customers";
 import { locationRouter } from "@rechop/server/modules/locations";
 import { ORGANIZATION_HEADER } from "@rechop/server/modules/organizations/constants";
@@ -11,7 +12,7 @@ import { symmetricDecrypt } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 
 import { locationTable, memberTable, userTable } from "../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "./setup";
+import { testDb } from "./setup";
 import { COMPROMISED_PASSWORD, lastEmailTo } from "./utils/auth-services";
 import {
   createSession,
@@ -20,12 +21,12 @@ import {
   mockStripe,
   randomLowerString,
   shopOrigin,
-  shopperAt,
   slugOf,
   verifyEmail,
 } from "./utils/helper";
 
 const password = "a-long-unique-test-passphrase";
+const dashboard = new URL(env.DASHBOARD_URL).origin;
 const OTP = /\b\d{6}\b/u;
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;
 const VERIFY_LINK = /href="(?<link>[^"]*verify-email[^"]*)"/u;
@@ -191,43 +192,48 @@ describe.concurrent("auth methods", () => {
     expect(lastEmailTo(email)).toBeUndefined();
   });
 
-  test("links emails to the site the customer signed up on", async () => {
+  test("links emails to the dashboard the account signed up on, and signs nobody up from another site", async () => {
     const signUp = async (origin: string) => {
       const email = `${randomLowerString()}@example.com`;
-      await authHandler(
+      const { status } = await authHandler(
         new Request("http://api.internal/api/auth/sign-up/email", {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            origin: "http://localhost:4172",
+            origin,
             [PUBLIC_ORIGIN_HEADER]: origin,
           },
-          body: JSON.stringify({ email, password, name: "Customer" }),
+          body: JSON.stringify({ email, password, name: "Merchant" }),
         }),
       );
-      return lastEmailTo(email)?.html.match(VERIFY_LINK)?.groups?.link;
+      return {
+        link: lastEmailTo(email)?.html.match(VERIFY_LINK)?.groups?.link,
+        status,
+      };
     };
 
-    expect(await signUp("http://localhost:4172")).toStartWith(
-      "http://localhost:4172/api/auth/verify-email?",
+    expect((await signUp(dashboard)).link).toStartWith(
+      `${dashboard}/api/auth/verify-email?`,
     );
-    expect(await signUp("https://evil.example")).toStartWith(
-      `${env.BETTER_AUTH_URL}/api/auth/verify-email?`,
-    );
+    expect(await signUp(shopOrigin)).toEqual({ link: undefined, status: 404 });
+    expect(await signUp("https://evil.example")).toEqual({
+      link: undefined,
+      status: 404,
+    });
   });
 
-  test("brings a Google sign-in back to the site it started on", async () => {
+  test("brings a Google sign-in back to the dashboard it started on", async () => {
     const response = await authHandler(
       new Request("http://api.internal/api/auth/sign-in/social", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          origin: "http://localhost:4172",
-          [PUBLIC_ORIGIN_HEADER]: "http://localhost:4172",
+          origin: dashboard,
+          [PUBLIC_ORIGIN_HEADER]: dashboard,
         },
         body: JSON.stringify({
           provider: "google",
-          callbackURL: "http://localhost:4172/compte",
+          callbackURL: `${dashboard}/compte`,
         }),
       }),
     );
@@ -240,7 +246,7 @@ describe.concurrent("auth methods", () => {
     expectDefined(row);
 
     expect(JSON.parse(row.value)).toMatchObject({
-      callbackURL: `http://localhost:4172/api/auth/callback/google/oauth-proxy?callbackURL=${encodeURIComponent("http://localhost:4172/compte")}`,
+      callbackURL: `${dashboard}/api/auth/callback/google/oauth-proxy?callbackURL=${encodeURIComponent(`${dashboard}/compte`)}`,
     });
   });
 
@@ -552,14 +558,10 @@ describe.concurrent("session freshness", () => {
     ).toMatchObject({ activeOrganizationId: other.id });
   });
 
-  test("a banned customer loses access at once", async () => {
+  test("a banned account loses access at once", async () => {
     const cookie = await createSessionCookie(testDb, "customer");
-    const { orders } = await shopperAt(
-      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-      spiceWorldStoreId,
-    );
-    const query = { take: 1 };
-    expect((await orders.get({ query })).status).toBe(200);
+    const { account } = treaty(accountRouter, { headers: { cookie } });
+    expect((await account.export.get()).status).toBe(200);
     const session = await auth.api.getSession({ headers: { cookie } });
     expectDefined(session);
 
@@ -569,6 +571,6 @@ describe.concurrent("session freshness", () => {
       headers: { cookie: staff.cookie },
     });
 
-    expect((await orders.get({ query })).status).toBe(401);
+    expect((await account.export.get()).status).toBe(401);
   });
 });

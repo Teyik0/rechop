@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   apiFetch,
   apiProxy,
+  MEMBER_CREDENTIALS,
   PROXY_SECRET_HEADER,
   PUBLIC_ORIGIN_HEADER,
   SHOPPER_IP_HEADER,
@@ -20,6 +21,9 @@ const upstream = Bun.serve({
       origin: request.headers.get(PUBLIC_ORIGIN_HEADER),
       shopper: request.headers.get(SHOPPER_IP_HEADER),
       secret: request.headers.get(PROXY_SECRET_HEADER),
+      cookie: request.headers.get("cookie"),
+      key: request.headers.get("x-api-key"),
+      token: request.headers.get("authorization"),
     }),
 });
 const secret = crypto.randomUUID().repeat(2);
@@ -94,6 +98,27 @@ describe.concurrent("api proxy", () => {
         apiProxy(upstream.url.origin, secret, true),
       ),
     ).toMatchObject({ origin: "https://shop.example", secret, shopper: null });
+  });
+
+  test("forwards a customer's token from a store's site, never a cookie nor an API key of the dashboard", async () => {
+    const sent = {
+      authorization: "Bearer rcs_token",
+      cookie: "better-auth.session_token=stolen",
+      "x-api-key": "sw_key",
+    };
+    const url = "http://shop.example/api/stores/1/account";
+    expect(
+      await forward(
+        url,
+        sent,
+        apiProxy(upstream.url.origin, secret, true, fetch, MEMBER_CREDENTIALS),
+      ),
+    ).toMatchObject({ cookie: null, key: null, token: sent.authorization });
+    expect(await forward(url, sent)).toMatchObject({
+      cookie: sent.cookie,
+      key: sent["x-api-key"],
+      token: sent.authorization,
+    });
   });
 
   test("drops a shopper address the client sends itself", async () => {

@@ -13,7 +13,6 @@ import { sentEmails } from "../utils/auth-services";
 import {
   business,
   createSessionCookie,
-  createShopper,
   createTestCategory,
   createTestStock,
   delivery,
@@ -42,6 +41,7 @@ import {
   send,
   stores,
 } from "../utils/parcels";
+import { createShopper } from "../utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };

@@ -10,7 +10,6 @@ import { testDb } from "../setup";
 import { sentEmails } from "../utils/auth-services";
 import {
   createSessionCookie,
-  createShopper,
   delivery,
   expectDefined,
   expectNoDrift,
@@ -36,6 +35,7 @@ import {
   stores,
 } from "../utils/parcels";
 import { hours, pickup, place } from "../utils/pickup-place";
+import { createShopper } from "../utils/shoppers";
 
 await mockUtapi();
 

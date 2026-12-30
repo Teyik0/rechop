@@ -30,7 +30,7 @@ import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { brandOf, publicOrigin, sender } from "@rechop/server/lib/brand";
 import { db } from "@rechop/server/lib/db";
 import { env, mcpResourceUrl } from "@rechop/server/lib/env";
-import { allowedHosts, sweepHosts } from "@rechop/server/lib/hosts";
+import { allowedHosts, platformOrigins } from "@rechop/server/lib/hosts";
 import { IDENTITY_SCOPES, MCP_SCOPES } from "@rechop/server/lib/scopes";
 import { fromProxy } from "@rechop/server/lib/shopper-ip";
 import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
@@ -114,9 +114,6 @@ const publicLink = async (url: string, request?: Request) => {
   const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
-const dashboardOrigin = new URL(env.DASHBOARD_URL).origin;
-const calledFromDashboard = async (request?: Request) =>
-  (await publicOrigin(request)) === dashboardOrigin;
 
 export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>
@@ -314,10 +311,6 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       await dropAgentRequest(ctx);
-      if (ctx.path === "/passkey/generate-register-options") {
-        ctx.context.appName = (await brandOf(ctx.request)).name;
-        return;
-      }
       if (ctx.request && ctx.path.startsWith("/organization/")) {
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
@@ -394,12 +387,7 @@ export const auth = betterAuth({
               user.email,
               ctx.body.proof,
             ));
-          return {
-            data: {
-              emailVerified: invited || user.emailVerified,
-              fromDashboard: await calledFromDashboard(ctx?.request),
-            },
-          };
+          return { data: { emailVerified: invited || user.emailVerified } };
         },
       },
     },
@@ -460,7 +448,7 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }, request?) => {
-      const brand = await brandOf(request);
+      const brand = brandOf(request);
       const { error } = await resend.emails.send({
         from: sender(brand.name),
         to: [user.email],
@@ -477,7 +465,7 @@ export const auth = betterAuth({
       }
     },
     onPasswordReset: async ({ user }, request) => {
-      const brand = await brandOf(request);
+      const brand = brandOf(request);
       const { error } = await resend.emails.send({
         from: sender(brand.name),
         to: [user.email],
@@ -510,7 +498,7 @@ export const auth = betterAuth({
       ) {
         return;
       }
-      const brand = await brandOf(request);
+      const brand = brandOf(request);
       const { error } = await resend.emails.send({
         from: sender(brand.name),
         to: [user.email],
@@ -536,13 +524,6 @@ export const auth = betterAuth({
         input: false,
         returned: true,
       },
-      fromDashboard: {
-        type: "boolean",
-        required: false,
-        defaultValue: false,
-        input: false,
-        returned: false,
-      },
     },
     changeEmail: {
       enabled: true,
@@ -550,7 +531,7 @@ export const auth = betterAuth({
         { user, newEmail, url },
         request?,
       ) => {
-        const brand = await brandOf(request);
+        const brand = brandOf(request);
         const { error } = await resend.emails.send({
           from: sender(brand.name),
           to: [user.email],
@@ -571,9 +552,9 @@ export const auth = betterAuth({
     deleteUser: {
       enabled: true,
       sendDeleteAccountVerification: async ({ user, token }, request?) => {
-        const brand = await brandOf(request);
+        const brand = brandOf(request);
         const page = new URL(
-          `/account/delete?token=${token}`,
+          `/${brand.language}/account/delete?token=${token}`,
           (await publicOrigin(request)) ?? env.BETTER_AUTH_URL,
         );
         const { error } = await resend.emails.send({
@@ -694,7 +675,7 @@ export const auth = betterAuth({
     emailOTP({
       disableSignUp: true,
       sendVerificationOTP: async ({ email, otp, type }, ctx) => {
-        const brand = await brandOf(ctx?.request);
+        const brand = brandOf(ctx?.request);
         const { error } = await resend.emails.send({
           from: sender(brand.name),
           to: [email],
@@ -709,7 +690,7 @@ export const auth = betterAuth({
     magicLink({
       disableSignUp: true,
       sendMagicLink: async ({ email, url }, ctx) => {
-        const brand = await brandOf(ctx?.request);
+        const brand = brandOf(ctx?.request);
         const { error } = await resend.emails.send({
           from: sender(brand.name),
           to: [email],
@@ -767,11 +748,42 @@ export const auth = betterAuth({
 export const requestOrigin = async (request: Request) =>
   (await publicOrigin(request)) ?? new URL(request.url).origin;
 
-export const authHandler = async (request: Request) => {
-  sweepHosts();
+const notServed = () =>
+  Response.json(
+    {
+      status: 404,
+      title: "Not Found",
+      code: "ACCOUNTS_NOT_SERVED",
+      detail:
+        "The accounts of the dashboard are not served on this domain. A customer of a store signs in on /stores/:storeId/account.",
+    },
+    { status: 404, headers: { "content-type": "application/problem+json" } },
+  );
+
+const platformOrigin = async (request: Request) => {
   const origin = await publicOrigin(request);
-  if (!origin) {
+  return origin && platformOrigins.includes(origin) ? origin : undefined;
+};
+
+const servesAccounts = async (request: Request) =>
+  !request.headers.has(PUBLIC_ORIGIN_HEADER) ||
+  Boolean(await platformOrigin(request));
+
+const sessionOf = async (request: Request, disableCookieCache = true) =>
+  (await servesAccounts(request))
+    ? await auth.api.getSession({
+        headers: request.headers,
+        query: { disableCookieCache },
+      })
+    : null;
+
+export const authHandler = async (request: Request) => {
+  if (!request.headers.has(PUBLIC_ORIGIN_HEADER)) {
     return auth.handler(request);
+  }
+  const origin = await platformOrigin(request);
+  if (!origin) {
+    return notServed();
   }
   const proxied = new Request(onOrigin(request.url, origin), request);
   proxied.headers.set("host", new URL(origin).host);
@@ -911,14 +923,13 @@ const memberActor = async (
     entry === "session"
       ? null
       : (delegatedUsers.get(request) ??
-        (await apiKeyDelegation(request.headers.get("x-api-key"))));
+        ((await servesAccounts(request))
+          ? await apiKeyDelegation(request.headers.get("x-api-key"))
+          : null));
   if (delegation) {
     return { ...delegation, organizationId: delegation.organizationId ?? null };
   }
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true },
-  });
+  const session = await sessionOf(request);
   return {
     organizationId: session && (await organizationOf(request, session)),
     user: session?.user,
@@ -944,10 +955,7 @@ export const betterAuthPlugin = new Elysia({
         const delegation = delegatedUsers.get(request);
         const session = delegation
           ? null
-          : await auth.api.getSession({
-              headers: request.headers,
-              query: { disableCookieCache: level !== "optional" },
-            });
+          : await sessionOf(request, level !== "optional");
         const user = delegation?.user ?? session?.user ?? null;
         log.set({
           user: user ? { id: user.id, role: user.role } : { role: "anonymous" },
@@ -972,10 +980,7 @@ export const betterAuthPlugin = new Elysia({
         set.headers["cache-control"] = "private, no-store";
         const session = delegatedUsers.has(request)
           ? null
-          : await auth.api.getSession({
-              headers: request.headers,
-              query: { disableCookieCache: true },
-            });
+          : await sessionOf(request);
         if (!session) {
           return problem("Unauthorized");
         }

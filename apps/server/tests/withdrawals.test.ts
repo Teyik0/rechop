@@ -9,9 +9,7 @@ import {
 } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { deployment } from "@rechop/server/lib/env";
-import { accountRouter } from "@rechop/server/modules/account";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { sweepOrders } from "@rechop/server/modules/orders/sweep";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -22,9 +20,9 @@ import { Elysia } from "elysia";
 import { initLogger } from "evlog";
 
 import {
+  customerTable,
   fulfillmentTable,
   localeTable,
-  userTable,
   withdrawalTable,
 } from "../drizzle/schema";
 import { priced, spiceWorldStoreId, testDb } from "./setup";
@@ -32,10 +30,8 @@ import { sentEmails, unreachable } from "./utils/auth-services";
 import { foreignProduct } from "./utils/foreign";
 import {
   createMerchantOrder,
-  createSession,
   createSessionCookie,
   createTestOrder,
-  createTestUser,
   createTestVariant,
   delivery,
   expectDefined,
@@ -44,14 +40,14 @@ import {
   mockStripe,
   mockUtapi,
   named,
+  newBuyer,
   payOrder,
   randomLowerString,
   refundEvent,
-  shopOrigin,
-  shopperAt,
   translated,
   waitFor,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 import { serveDomains, serveLocales } from "./utils/stores";
 
 const DAY = 86_400_000;
@@ -100,23 +96,26 @@ const receiptTo = async (email: string) => {
   return receipt;
 };
 
+const signedIn = () => signInShopper({ storeId: spiceWorldStoreId });
+
 const paidOrder = async () => {
-  const { cookie, email, userId } = await createSession(testDb, "customer");
-  const order = await createTestOrder(testDb, userId, "PAID");
-  return { cookie, email, order, userId };
+  const shopper = await signedIn();
+  const order = await createTestOrder(testDb, shopper.buyer, "PAID");
+  return { ...shopper, order, placed: shopper.orders };
 };
 
 const paidFor = async (items: { quantity: number; variantId: string }[]) => {
-  const { cookie, email, userId } = await createSession(testDb, "customer");
-  const shopper = await shopperAt(
-    { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-    spiceWorldStoreId,
-  );
+  const shopper = await signedIn();
   const { data, error } = await shopper.order({ items, delivery });
   expect(error).toBeNull();
   expectDefined(data);
   await payOrder(data.order);
-  return { cookie, email, order: data.order, userId };
+  return {
+    account: shopper.account,
+    askCode: shopper.askCode,
+    email: shopper.email,
+    order: data.order,
+  };
 };
 
 const mixedOrder = async () => {
@@ -141,7 +140,7 @@ const merchantOrder = async () => {
   const { cookie, organizationId, variantId } = await foreignProduct();
   const order = await createMerchantOrder(testDb, {
     organizationId,
-    userId: await createTestUser(testDb),
+    buyer: newBuyer(),
     variantId,
   });
   await payOrder(order);
@@ -174,21 +173,20 @@ const set = (
     .set(values)
     .where(eq(withdrawalTable.email, email));
 
-describe.concurrent("Withdrawals", () => {
-  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+const stripe = await mockStripe();
+afterAll(() => stripe.restore());
 
-  beforeAll(async () => {
+describe.concurrent("Withdrawals", () => {
+  beforeAll(() => {
     initLogger({
       silent: true,
       drain: ({ event }) => {
         logged.push(event);
       },
     });
-    stripe = await mockStripe();
   });
 
   afterAll(() => {
-    stripe.restore();
     initLogger({ enabled: false });
   });
 
@@ -238,11 +236,7 @@ describe.concurrent("Withdrawals", () => {
 
   test("refuses a withdrawal that matches no paid order: nothing is recorded, nothing is sent", async () => {
     const { email, order } = await paidOrder();
-    const unpaid = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "CANCELLED",
-    );
+    const unpaid = await createTestOrder(testDb, newBuyer(), "CANCELLED");
     const stranger = anyEmail();
     const refused = [
       await declare({ email, orderNumber: 999_999 }),
@@ -392,12 +386,12 @@ describe.concurrent("Withdrawals", () => {
   });
 
   test("matches the email the account has today as well as the one of the order", async () => {
-    const { email, order, userId } = await paidOrder();
+    const { customerId, email, order } = await paidOrder();
     const changed = anyEmail();
     await testDb.db
-      .update(userTable)
+      .update(customerTable)
       .set({ email: changed })
-      .where(eq(userTable.id, userId));
+      .where(eq(customerTable.id, customerId));
     await declare({ email, orderNumber: order.number });
     await declare({ email: changed, orderNumber: order.number });
     expect((await read(order.id)).withdrawals.map((one) => one.email)).toEqual([
@@ -481,8 +475,8 @@ describe.concurrent("Withdrawals", () => {
   });
 
   test("the filter and the counter hold the order until it is refunded in full", async () => {
-    const userId = await createTestUser(testDb);
-    const order = await createTestOrder(testDb, userId);
+    const buyer = newBuyer();
+    const order = await createTestOrder(testDb, buyer);
     const { id } = order;
     await payOrder(order);
     const listed = async () => {
@@ -550,12 +544,8 @@ describe.concurrent("Withdrawals", () => {
   });
 
   test("the customer sees on their order that they withdrew, and nothing of the merchant's side", async () => {
-    const { cookie, email, order } = await paidOrder();
+    const { email, order, placed } = await paidOrder();
     const { data: sent } = await declare({ email, orderNumber: order.number });
-    const { orders: placed } = await shopperAt(
-      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-      spiceWorldStoreId,
-    );
     const { data, error } = await placed.get({ query: {} });
     expect(error).toBeNull();
     expect(data?.[0]).toMatchObject({ withdrawnAt: sent?.receivedAt });
@@ -563,11 +553,7 @@ describe.concurrent("Withdrawals", () => {
   });
 
   test("an order can be withdrawn from until 14 days after its last parcel is delivered", async () => {
-    const { cookie, order } = await paidOrder();
-    const { orders: placed } = await shopperAt(
-      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-      spiceWorldStoreId,
-    );
+    const { order, placed } = await paidOrder();
     const withdrawable = async () => {
       const { data, error } = await placed.get({ query: {} });
       expect(error).toBeNull();
@@ -610,30 +596,26 @@ describe.concurrent("Withdrawals", () => {
   });
 
   test("an order refunded can no longer be withdrawn from", async () => {
-    const { cookie, userId } = await createSession(testDb, "customer");
-    await createTestOrder(testDb, userId, "REFUNDED");
-    const { orders: placed } = await shopperAt(
-      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-      spiceWorldStoreId,
-    );
+    const { buyer, orders: placed } = await signedIn();
+    await createTestOrder(testDb, buyer, "REFUNDED");
     const { data } = await placed.get({ query: {} });
     expect(data).toMatchObject([{ withdrawable: false }]);
   });
 
   test("the account exports the withdrawals of its orders, and leaves them once deleted", async () => {
-    const { cookie, email, order, pepper, userId } = await mixedOrder();
+    const { account, askCode, email, order, pepper } = await mixedOrder();
     const items = [{ orderItemId: pepper.id, quantity: 1 }];
     await declare({ email, items, orderNumber: order.number });
-    const { data } = await treaty(accountRouter, {
-      headers: { cookie },
-    }).account.export.get();
-    expect(data?.merchants.flatMap((one) => one.orders)).toMatchObject([
+    const { data } = await account.export.get();
+    expect(data?.orders).toMatchObject([
       {
         number: order.number,
         withdrawals: [{ email, handledAt: null, items }],
       },
     ]);
-    await testDb.db.delete(userTable).where(eq(userTable.id, userId));
+    const code = await askCode(email, "deletion");
+    const { error } = await account.deletion.post({ code });
+    expect(error).toBeNull();
     expect(await rowsOf(email)).toMatchObject([{ orderId: order.id }]);
   });
 });
@@ -650,15 +632,11 @@ describe("The last day to withdraw", () => {
     ["on Easter Monday", "2026-03-23T10:00:00Z", "2026-04-07T21:59:00Z"],
     ["on Ascension Day", "2026-04-30T10:00:00Z", "2026-05-15T21:59:00Z"],
   ])("14 days that end %s", async (_day, delivered, lastMinute) => {
-    const { cookie, order } = await paidOrder();
+    const { order, placed } = await paidOrder();
     await testDb.db
       .update(fulfillmentTable)
       .set({ deliveredAt: new Date(delivered) })
       .where(eq(fulfillmentTable.orderId, order.id));
-    const { orders: placed } = await shopperAt(
-      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-      spiceWorldStoreId,
-    );
     setSystemTime(new Date(lastMinute));
     const during = await placed.get({ query: {} });
     expect(during.data).toMatchObject([{ withdrawable: true }]);
@@ -702,10 +680,10 @@ describe("Withdrawal receipts", () => {
       await Bun.sleep(300);
       expect(receiptsTo(email)).toEqual([]);
       unreachable.delete(email);
-      const userId = await createTestUser(testDb);
-      await payOrder(await createTestOrder(testDb, userId));
+      const buyer = newBuyer();
+      await payOrder(await createTestOrder(testDb, buyer));
       await receiptTo(email);
-      const other = await createTestUser(testDb);
+      const other = newBuyer();
       await payOrder(await createTestOrder(testDb, other));
       await Bun.sleep(300);
       expect(receiptsTo(email)).toHaveLength(1);

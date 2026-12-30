@@ -3,9 +3,10 @@ import { TAKE_MAX } from "@rechop/server/modules/shared";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
+import { useState } from "react";
 
-import { api, shopHeaders } from "../../lib/api";
-import { authClient } from "../../lib/auth";
+import { useOrders, useShopper } from "../../components/shopper";
+import { api } from "../../lib/api";
 import { lineName } from "../../lib/order-line";
 import { m } from "../../paraglide/messages";
 import { Withdrawal } from "./components/withdrawal";
@@ -15,55 +16,15 @@ export const route = defineRoute("/withdrawal/")
     mode: "ssr",
     query: t.Object({ order: t.Optional(t.String()) }),
   })
-  .loader(async ({ headers, log, site }) => {
-    const [store, session] = await Promise.all([
-      api.stores.host({ host: site }).get(),
-      authClient.getSession({
-        fetchOptions: { headers: { cookie: headers.cookie ?? "" } },
-      }),
-    ]);
-    if (store.error) {
-      if (store.error.status === 404) {
+  .loader(async ({ site }) => {
+    const { data: store, error } = await api.stores.host({ host: site }).get();
+    if (error) {
+      if (error.status === 404) {
         notFound();
       }
-      throw store.error;
+      throw error;
     }
-    if (session.error) {
-      log.warn("The withdrawal form could not be prefilled", {
-        session: { status: session.error.status },
-      });
-    }
-    const orders = session.data
-      ? await api.stores({ storeId: store.data.id }).orders.get({
-          query: { take: TAKE_MAX },
-          headers: { cookie: headers.cookie ?? "", ...shopHeaders(site) },
-        })
-      : undefined;
-    if (orders?.error) {
-      log.warn("The orders to withdraw from could not be listed", {
-        orders: { status: orders.error.status },
-      });
-    }
-    return {
-      customer: {
-        email: session.data?.user.email ?? "",
-        name: session.data?.user.name ?? "",
-      },
-      orders: (orders?.data ?? [])
-        .filter(({ withdrawable }) => withdrawable)
-        .map(({ createdAt, items, number, withdrawnAt }) => ({
-          createdAt,
-          items: items.map((line) => ({
-            id: line.id,
-            name: lineName(line),
-            perishable: line.perishable,
-            quantity: line.quantity,
-          })),
-          number,
-          withdrawnAt,
-        })),
-      storeId: store.data.id,
-    };
+    return { storeId: store.id };
   })
   .head(() => ({
     meta: [
@@ -71,15 +32,9 @@ export const route = defineRoute("/withdrawal/")
       { name: "description", content: m.withdrawal_meta_description() },
     ],
   }))
-  .page(({ customer, orders, query: { order }, storeId }) => (
+  .page(({ query: { order }, storeId }) => (
     <div className="px-gutter mx-auto max-w-3xl pt-40" data-header="ink">
-      <Withdrawal
-        customer={customer}
-        key={order}
-        order={order}
-        orders={orders}
-        storeId={storeId}
-      />
+      <Prefilled order={order} storeId={storeId} />
       <p className="text-mute mt-10 text-[13px]">
         <ParaglideMessage
           inputs={{}}
@@ -98,3 +53,40 @@ export const route = defineRoute("/withdrawal/")
       </p>
     </div>
   ));
+
+const WITHDRAWABLE = { take: TAKE_MAX };
+
+function Prefilled({ order, storeId }: { order?: string; storeId: string }) {
+  const { customer, unread } = useShopper();
+  const read = useOrders(WITHDRAWABLE);
+  const [alone, setAlone] = useState(false);
+  if (unread && !alone) {
+    setAlone(true);
+  }
+  if (read === undefined && !alone) {
+    return <div aria-busy="true" className="min-h-[60svh]" />;
+  }
+  const known = alone ? null : customer;
+  const orders = alone ? null : read;
+  return (
+    <Withdrawal
+      customer={{ email: known?.email ?? "", name: known?.name ?? "" }}
+      key={`${order}:${known?.id}`}
+      order={order}
+      orders={(orders ?? [])
+        .filter(({ withdrawable }) => withdrawable)
+        .map(({ createdAt, items, number, withdrawnAt }) => ({
+          createdAt,
+          items: items.map((line) => ({
+            id: line.id,
+            name: lineName(line),
+            perishable: line.perishable,
+            quantity: line.quantity,
+          })),
+          number,
+          withdrawnAt,
+        }))}
+      storeId={storeId}
+    />
+  );
+}

@@ -18,11 +18,11 @@ import {
   createMember,
   createTestCategory,
   createTestOrder,
-  createTestUser,
   createTestVariant,
   expectDefined,
   insertVariant,
   LOCALE,
+  newBuyer,
 } from "../utils/helper";
 
 const api = new Elysia()
@@ -35,7 +35,7 @@ const tools = new Map(routeTools(api).map((tool) => [tool.name, tool]));
 const member = await createMember(testDb, "shop");
 const ask = asker(api, member);
 
-const customerId = await createTestUser(testDb);
+const customerId = newBuyer();
 await Promise.all([
   ...[37, 4, 120].map((stock) => createTestVariant(testDb, { stock })),
   ...[2450, 8990, 4120, 15_670, 3300].map((totalAmount, index) =>

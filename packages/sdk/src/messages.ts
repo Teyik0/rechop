@@ -123,8 +123,6 @@ const fr: Messages = {
     "Indiquez l’adresse de livraison, ou choisissez le retrait sur place.",
   SHIPPING_VAT_NOT_COMPUTED:
     "La boutique ne peut pas expédier pour le moment. Choisissez le retrait sur place, ou réessayez plus tard.",
-  SHOP_ORIGIN_REQUIRED:
-    "Ce site n’est pas encore relié à la boutique : la commande est refusée.",
   SIGN_IN_EXPIRED: "Cette connexion a expiré ou a déjà servi. Recommencez.",
   SIGN_IN_LIMIT_REACHED:
     "Trop de mots de passe faux. Connectez-vous avec un code reçu par e-mail, ou réessayez dans une heure.",
@@ -244,8 +242,6 @@ const en: Messages = {
   SHIPPING_ADDRESS_REQUIRED: "Give the delivery address, or choose pickup.",
   SHIPPING_VAT_NOT_COMPUTED:
     "The shop cannot ship for now. Choose pickup, or try again later.",
-  SHOP_ORIGIN_REQUIRED:
-    "This site is not linked to the store yet: the order is refused.",
   SIGN_IN_EXPIRED: "This sign-in expired or was already used. Start again.",
   SIGN_IN_LIMIT_REACHED:
     "Too many wrong passwords. Sign in with a code sent by email, or try again in an hour.",

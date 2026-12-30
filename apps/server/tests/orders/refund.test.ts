@@ -9,7 +9,6 @@ import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestVariant,
   delivery,
   expectDefined,
@@ -23,6 +22,7 @@ import {
   stripeAccountOf,
   WHOLE_PAYMENT,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 import { recordPurges } from "../utils/storefront";
 
 const headers = { cookie: await createSessionCookie(testDb) };

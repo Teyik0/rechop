@@ -458,6 +458,7 @@ function CategoryForm({
                       ? m.categories_name_placeholder()
                       : form.getFieldValue("name")[locale]
                   }
+                  required={language.enabled}
                   spellCheck={false}
                   value={field.state.value ?? ""}
                 />
@@ -484,6 +485,7 @@ function CategoryForm({
               onChange={(key) =>
                 field.handleChange(rateOf(key) ?? DEFAULT_TAX_RATE)
               }
+              required
               value={String(field.state.value)}
             />
           )}
@@ -816,7 +818,9 @@ function CategoryImage({
   const invalid = errors.length > 0;
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel htmlFor="file">{m.common_image()}</FieldLabel>
+      <FieldLabel htmlFor="file" required>
+        {m.common_image()}
+      </FieldLabel>
       <label className="group border-input bg-muted/30 text-muted-foreground hover:bg-accent/50 has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive relative mx-auto flex aspect-square max-w-44 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
         {src ? (
           <>

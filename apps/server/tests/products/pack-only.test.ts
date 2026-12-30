@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -12,7 +11,6 @@ import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   createTestStock,
   delivery,
@@ -24,9 +22,9 @@ import {
   mockUtapi,
   named,
   randomLowerString,
-  shopOrigin,
   translated,
 } from "../utils/helper";
+import { createShopper, shopperHeaders } from "../utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -37,10 +35,7 @@ const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
 const shopper = async () =>
   treaty(cartRouter, {
-    headers: {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-    },
+    headers: await shopperHeaders(),
   });
 
 const read = async (id: string) => {

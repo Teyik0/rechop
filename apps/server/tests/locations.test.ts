@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
@@ -39,15 +38,16 @@ import {
   mockStripe,
   mockUtapi,
   named,
+  newBuyer,
   ownStock,
   payOrder,
   race,
   randomLowerString,
-  shopperAt,
   translated,
   waitFor,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
+import { signInShopper } from "./utils/shoppers";
 import { recordPurges } from "./utils/storefront";
 import { serveDomains, setPlan } from "./utils/stores";
 
@@ -174,25 +174,16 @@ const openShop = async (
   expectDefined(store);
   const host = `${handle}.example.com`;
   await serveDomains(testDb, store.id, { add: [host] });
-  const headers = {
-    cookie: customer ?? (await createSessionCookie(testDb, "customer")),
-    [PUBLIC_ORIGIN_HEADER]: originOf(host),
-  };
-  const newcomer = async () =>
-    await shopperAt(
-      {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: originOf(host),
-      },
-      store.id,
-    );
+  const enter = (buyer?: string) =>
+    signInShopper({ buyer, origin: originOf(host), storeId: store.id });
+  const newcomer = () => enter();
   return {
     id: store.id,
     version: store.version,
     locations: store.locations,
     shop: anyone.stores({ storeId: store.id }),
     newcomer,
-    ...(await shopperAt(headers, store.id)),
+    ...(await enter(customer)),
   };
 };
 
@@ -1365,7 +1356,7 @@ describe.concurrent("Stock locations", () => {
       createLocation(),
       createProduct(2),
       createStock(2),
-      createSessionCookie(testDb, "customer"),
+      newBuyer(),
     ]);
     const [store, neighbour] = await Promise.all([
       openShop([place.id], false, customer),

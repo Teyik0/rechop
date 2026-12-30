@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { authIssuer, env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { localeRouter } from "@rechop/server/modules/locales";
+import { organizationRouter } from "@rechop/server/modules/organizations";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
@@ -21,6 +23,7 @@ import {
   expectNoDrift,
   LOCALE,
   randomLowerString,
+  shopOrigin,
 } from "./utils/helper";
 import { recordPurges } from "./utils/storefront";
 import { serveDomains } from "./utils/stores";
@@ -104,6 +107,7 @@ describe.concurrent("Stores", () => {
       locales: [{ code: LOCALE, isDefault: true }],
       shipping: [],
       freeShippingFrom: 5000,
+      googleSignIn: true,
     });
     expect(second.data).toEqual({
       id: bilingual.id,
@@ -116,6 +120,7 @@ describe.concurrent("Stores", () => {
       ],
       shipping: [],
       freeShippingFrom: 5000,
+      googleSignIn: true,
     });
 
     const { data: profile } = await anyone
@@ -382,22 +387,16 @@ describe.concurrent("Stores", () => {
     expect(error).toMatchObject({ status: 404 });
   });
 
-  test("lets Better Auth trust a domain only while a store serves it", async () => {
+  test("never lets Better Auth take the domain of a store as its own, served or not", async () => {
     const store = await createStore({ domains: [] });
     const host = domain();
     const platform = authIssuer(env.BETTER_AUTH_URL);
-    expect(await anyone.stores.host({ host }).get()).toMatchObject({
-      status: 404,
-    });
     expect(await issuerOn(host)).toBe(platform);
 
     await serveDomains(testDb, store.id, { add: [host] });
     expect(await anyone.stores.host({ host }).get()).toMatchObject({
       status: 200,
     });
-    expect(await issuerOn(host)).toBe(authIssuer(originOf(host)));
-
-    await serveDomains(testDb, store.id, { remove: [host] });
     expect(await issuerOn(host)).toBe(platform);
   });
 
@@ -604,6 +603,35 @@ describe.concurrent("Stores", () => {
     });
     expect(listed.data).toEqual([]);
     expect(refused.error).toMatchObject({ status: 403 });
+  });
+
+  test("opens nothing of a member through a store's domain: neither their session nor their API key", async () => {
+    const { cookie } = member.headers;
+    const { data: key } = await treaty(organizationRouter, member).organization[
+      "api-keys"
+    ].post({ name: "agent", scopes: ["mcp:read"], expiresInDays: 30 });
+    expectDefined(key);
+    const listedOn = async (
+      origin: string,
+      credential: Record<string, string>,
+    ) => {
+      const { data, error } = await treaty(storeRouter, {
+        headers: { ...credential, [PUBLIC_ORIGIN_HEADER]: origin },
+      }).stores.get();
+      return error
+        ? error.status
+        : data.some(({ id }) => id === spiceWorldStoreId);
+    };
+    const dashboard = new URL(env.DASHBOARD_URL).origin;
+    expect(
+      await Promise.all([
+        listedOn(dashboard, { cookie }),
+        listedOn(dashboard, { "x-api-key": key.key }),
+        listedOn(shopOrigin, { cookie }),
+        listedOn(shopOrigin, { "x-api-key": key.key }),
+        listedOn("https://unknown.example", { cookie }),
+      ]),
+    ).toEqual([true, true, 401, 401, 401]);
   });
 });
 

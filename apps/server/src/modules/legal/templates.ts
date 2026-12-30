@@ -333,7 +333,7 @@ Vos données ne sont ni vendues ni utilisées pour de la publicité.
 
 ## 5. Les cookies
 
-La boutique n’utilise que des cookies nécessaires : votre connexion, votre langue et votre pays de livraison. Avant votre connexion, votre panier est gardé dans la mémoire de votre navigateur. Elle ne mesure pas votre navigation, donc elle ne demande pas de consentement.
+La boutique n’utilise que des cookies nécessaires : votre langue, votre pays de livraison et, le temps d’une connexion avec Google, un cookie de sécurité. Votre connexion et votre panier sont gardés dans la mémoire de votre navigateur. Elle ne mesure pas votre navigation, donc elle ne demande pas de consentement.
 
 ## 6. Vos droits
 
@@ -391,7 +391,7 @@ Your data are neither sold nor used for advertising.
 
 ## 5. Cookies
 
-The shop only uses necessary cookies: your session, your language and your shipping country. Before you sign in, your cart is kept in the storage of your browser. It does not track your browsing, so it asks for no consent.
+The shop only uses necessary cookies: your language, your shipping country and, while you sign in with Google, a security cookie. Your session and your cart are kept in the storage of your browser. It does not track your browsing, so it asks for no consent.
 
 ## 6. Your rights
 

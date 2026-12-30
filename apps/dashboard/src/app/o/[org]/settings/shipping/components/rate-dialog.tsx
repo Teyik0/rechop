@@ -232,7 +232,7 @@ function RateForm({
             );
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="countries">
+                <FieldLabel htmlFor="countries" required>
                   {m.settings_rate_countries()}
                 </FieldLabel>
                 <Countries
@@ -270,7 +270,9 @@ function RateForm({
             const invalid = !field.state.meta.isValid;
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="amount">{m.settings_rate()}</FieldLabel>
+                <FieldLabel htmlFor="amount" required>
+                  {m.settings_rate()}
+                </FieldLabel>
                 <InputGroup>
                   <InputGroupInput
                     aria-invalid={invalid}
@@ -283,6 +285,7 @@ function RateForm({
                       field.handleChange(event.target.valueAsNumber)
                     }
                     placeholder={formatAmount(490)}
+                    required
                     step={0.01}
                     type="number"
                     value={
@@ -317,7 +320,7 @@ function RateForm({
             const invalid = !field.state.meta.isValid;
             return (
               <Field data-invalid={invalid}>
-                <FieldLabel htmlFor="maxDays">
+                <FieldLabel htmlFor="maxDays" required>
                   {m.settings_rate_within()}
                 </FieldLabel>
                 <InputGroup>
@@ -333,6 +336,7 @@ function RateForm({
                       field.handleChange(event.target.valueAsNumber)
                     }
                     placeholder="5"
+                    required
                     step={1}
                     type="number"
                     value={

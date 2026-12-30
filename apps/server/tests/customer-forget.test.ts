@@ -14,7 +14,6 @@ import {
   customerCodeTable,
   customerSessionTable,
   customerTable,
-  userTable,
 } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import { sentEmails } from "./utils/auth-services";
@@ -151,7 +150,6 @@ describe.concurrent("Forgetting a customer", () => {
       email: null,
       emailVerifiedAt: null,
       name: null,
-      userId: null,
     });
     expect(await heldOn(customer.id, email)).toEqual({
       logins: 0,
@@ -298,41 +296,6 @@ describe.concurrent("Forgetting a customer", () => {
     });
     expect((await visitor.account.get()).status).toBe(200);
     expect(await noticeTo(customer.id)).toBeUndefined();
-  });
-
-  test("never takes the sheet of a Rechop account, which its owner deletes", async () => {
-    const [user] = await testDb.db
-      .insert(userTable)
-      .values({
-        id: crypto.randomUUID(),
-        name: "Compte Rechop",
-        email: customerEmail(),
-      })
-      .returning();
-    expectDefined(user);
-    const [own] = await testDb.db
-      .insert(customerTable)
-      .values({
-        id: Bun.randomUUIDv7(),
-        userId: user.id,
-        organizationId: testDb.shopOrganizationId,
-      })
-      .returning();
-    expectDefined(own);
-    const read = await merchant.customers({ id: own.id }).get();
-    expect(read.data).toMatchObject({
-      email: user.email,
-      account: null,
-      forgettable: false,
-    });
-    const refused = await merchant
-      .customers({ id: own.id })
-      .delete({ email: user.email });
-    expect(refused.status).toBe(409);
-    expect(refused.error?.value).toMatchObject({
-      code: "CUSTOMER_HAS_OWN_ACCOUNT",
-    });
-    expect((await sheet(own.id)).userId).toBe(user.id);
   });
 });
 

@@ -156,7 +156,7 @@ export function CustomersTable({
               <TableRow className="relative" key={customer.id}>
                 <TableCell className="max-w-0 min-w-64 py-2.5 pl-4">
                   <div className="flex items-center gap-3">
-                    <UserAvatar user={customer} />
+                    <UserAvatar user={{ ...customer, image: null }} />
                     <div className="grid min-w-0">
                       <div className="flex min-w-0 items-center gap-2">
                         <Link

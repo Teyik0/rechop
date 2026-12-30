@@ -46,18 +46,22 @@ function LabeledField({
   htmlFor,
   label,
   labelEnd,
+  required,
 }: {
   children: ReactNode;
   description?: ReactNode;
   htmlFor?: string;
   label: ReactNode;
   labelEnd?: ReactNode;
+  required?: boolean;
 }) {
   const { name, state } = useFieldContext<unknown>();
   return (
     <Field data-invalid={isInvalid(state)}>
       <div className="flex items-center">
-        <FieldLabel htmlFor={htmlFor ?? name}>{label}</FieldLabel>
+        <FieldLabel htmlFor={htmlFor ?? name} required={required}>
+          {label}
+        </FieldLabel>
         <span className="text-foreground contents">{labelEnd}</span>
       </div>
       {children}
@@ -86,6 +90,7 @@ function TextField({
   description,
   label,
   labelEnd,
+  required,
   ...props
 }: ComponentProps<typeof Input> & Labels) {
   const control = useTextControl();
@@ -95,8 +100,9 @@ function TextField({
       htmlFor={control.id}
       label={label}
       labelEnd={labelEnd}
+      required={required}
     >
-      <Input {...control} {...props} />
+      <Input {...control} required={required} {...props} />
     </LabeledField>
   );
 }
@@ -104,12 +110,18 @@ function TextField({
 function TextareaField({
   description,
   label,
+  required,
   ...props
 }: ComponentProps<typeof Textarea> & Labels) {
   const control = useTextControl();
   return (
-    <LabeledField description={description} htmlFor={control.id} label={label}>
-      <Textarea {...control} {...props} />
+    <LabeledField
+      description={description}
+      htmlFor={control.id}
+      label={label}
+      required={required}
+    >
+      <Textarea {...control} required={required} {...props} />
     </LabeledField>
   );
 }
@@ -121,6 +133,7 @@ export function SelectField({
   labelEnd,
   onChange,
   placeholder,
+  required,
   value: shown,
 }: Labels & {
   items: { label: string; value: string }[];
@@ -132,7 +145,12 @@ export function SelectField({
   const selected = shown ?? field.state.value;
   const picked = items.find(({ value }) => value === selected);
   return (
-    <LabeledField description={description} label={label} labelEnd={labelEnd}>
+    <LabeledField
+      description={description}
+      label={label}
+      labelEnd={labelEnd}
+      required={required}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger
           render={

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
@@ -27,10 +26,10 @@ import {
   payOrder,
   randomLowerString,
   sentSlots,
-  shopOrigin,
   shopPages,
   translated,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 import { recordPurges } from "../utils/storefront";
 
 await mockUtapi();
@@ -42,12 +41,7 @@ const cumin = `${import.meta.dir}/../public/cumin.webp`;
 const query = { query: { locale: LOCALE } };
 
 const shopper = async () =>
-  treaty(cartRouter, {
-    headers: {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-    },
-  });
+  treaty(cartRouter, { headers: await shopperHeaders() });
 
 const collectionBody = (productIds: string[]) => ({
   handle: `picks-${randomLowerString(10)}`,

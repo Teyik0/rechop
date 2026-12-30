@@ -1,5 +1,4 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { currentTenant } from "@rechop/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -10,11 +9,9 @@ import {
   cartItemSelectionTable,
   cartItemTable,
   cartTable,
-  customerTable,
   discountCodeTable,
   inventoryTable,
   orderTable,
-  organizationTable,
   productTranslationTable,
   productVariantTable,
   storeTable,
@@ -39,7 +36,7 @@ const chosenVariantId = sql<
   string | null
 >`coalesce(${cartItemSelectionTable.variantId}, ${bundleSlotOptionTable.componentVariantId})`;
 
-const cartsOf = async (tx: Tx, customerId: string) => {
+export const cartsOf = async (tx: Tx, customerId: string) => {
   const carts = await tx
     .select({
       storeId: cartTable.storeId,
@@ -134,31 +131,4 @@ export const ordersOf = async (tx: Tx, customerId: string) => {
       }),
     ),
   }));
-};
-
-export const heldByMerchant = async (tx: Tx, userId: string) => {
-  const [sheet] = await tx
-    .select({
-      id: customerTable.id,
-      name: organizationTable.name,
-      customerSince: customerTable.createdAt,
-    })
-    .from(customerTable)
-    .innerJoin(
-      organizationTable,
-      eq(organizationTable.id, customerTable.organizationId),
-    )
-    .where(
-      and(
-        eq(customerTable.organizationId, currentTenant),
-        eq(customerTable.userId, userId),
-      ),
-    );
-  if (!sheet) {
-    return [];
-  }
-  const { id, ...merchant } = sheet;
-  const carts = await cartsOf(tx, id);
-  const orders = await ordersOf(tx, id);
-  return [{ ...merchant, carts, orders }];
 };

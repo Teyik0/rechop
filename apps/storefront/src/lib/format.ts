@@ -68,17 +68,6 @@ const moment = perLocale(
 
 export const formatMoment = (date: Date) => moment().format(new Date(date));
 
-const month = perLocale(
-  (locale) =>
-    new Intl.DateTimeFormat(locale, {
-      month: "long",
-      year: "numeric",
-      timeZone: "Europe/Paris",
-    }),
-);
-
-export const formatMonth = (date: Date) => month().format(new Date(date));
-
 const round = perLocale(
   () => new Map<hostResult["currency"], Intl.NumberFormat>(),
 );

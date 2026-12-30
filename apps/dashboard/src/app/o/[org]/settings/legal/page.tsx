@@ -2,10 +2,10 @@ import { Await, defer, defineRoute } from "@teyik0/furin";
 import { t } from "elysia";
 
 import { Page } from "../../../../../components/page";
-import { ListSkeleton } from "../../../../../components/skeletons";
+import { EditorSkeleton } from "../../../../../components/skeletons";
 import { api } from "../../../../../lib/api";
 import { m } from "../../../../../paraglide/messages";
-import { SellerCard } from "./components/seller-card";
+import { SellerForm } from "./components/seller-form";
 import { TextsCard } from "./components/texts-card";
 
 export const route = defineRoute("/o/$org/settings/legal/")
@@ -40,19 +40,19 @@ export const route = defineRoute("/o/$org/settings/legal/")
       parents={[{ label: m.common_nav_settings(), to: "/settings" }]}
       title={m.common_nav_legal()}
     >
-      <div className="grid max-w-3xl gap-4">
-        <Await fallback={<ListSkeleton />} resolve={legal}>
-          {({ canManage, seller, texts }) => (
-            <>
-              <SellerCard
-                canManage={canManage}
-                key={`${organization.id}:${seller?.version ?? 0}`}
-                seller={seller}
-              />
+      <Await fallback={<EditorSkeleton />} resolve={legal}>
+        {({ canManage, seller, texts }) => (
+          <div className="mx-auto grid w-full max-w-6xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]">
+            <SellerForm
+              canManage={canManage}
+              key={`${organization.id}:${seller?.version ?? 0}`}
+              seller={seller}
+            />
+            <aside className="@3xl/main:sticky @3xl/main:top-16">
               <TextsCard {...texts} identityAt={seller?.createdAt} />
-            </>
-          )}
-        </Await>
-      </div>
+            </aside>
+          </div>
+        )}
+      </Await>
     </Page>
   ));

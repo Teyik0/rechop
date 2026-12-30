@@ -204,7 +204,7 @@ const accountRouter = new Elysia({
       detail: {
         operationId: "export_account",
         description:
-          "Everything this merchant holds on the customer, as a JSON file: their account, where they are signed in, their orders and their withdrawals.",
+          "Everything this merchant holds on the customer, as a JSON file: their account, where they are signed in, their orders, their withdrawals and their carts.",
       },
     },
     async ({ customer, set, shop }) => {

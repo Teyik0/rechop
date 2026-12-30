@@ -57,6 +57,7 @@ export const StoreNameFields = withFieldGroup({
                 }
               }}
               placeholder={placeholder}
+              required
             />
           )}
         </group.AppField>
@@ -84,6 +85,7 @@ export const StoreNameFields = withFieldGroup({
                   </>
                 }
                 placeholder={handleOf(placeholder)}
+                required
                 spellCheck={false}
               />
             )}

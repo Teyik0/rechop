@@ -1320,6 +1320,7 @@ function CategoryCard({
             />
           }
           placeholder={m.categories_pick_placeholder()}
+          required
         />
         {selected ? <CategoryAttributes category={selected} /> : null}
       </CardContent>

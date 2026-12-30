@@ -50,7 +50,7 @@ const lastSeen = (user: PlatformModel.user) => {
 };
 
 export function SignIn({ sheet }: { sheet: PlatformModel.userSheet }) {
-  const { fromDashboard, lastLoginMethod, user } = sheet;
+  const { lastLoginMethod, user } = sheet;
   return (
     <Panel title="Sign-In">
       <dl className="divide-y">
@@ -64,10 +64,7 @@ export function SignIn({ sheet }: { sheet: PlatformModel.userSheet }) {
             : "None yet"}
         </Fact>
         <Fact term="Last seen">{lastSeen(user)}</Fact>
-        <Fact term="Joined">
-          {formatDate(user.createdAt)}
-          {fromDashboard ? " from the dashboard" : ""}
-        </Fact>
+        <Fact term="Joined">{formatDate(user.createdAt)}</Fact>
       </dl>
     </Panel>
   );

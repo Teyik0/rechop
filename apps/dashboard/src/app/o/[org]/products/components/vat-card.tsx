@@ -85,6 +85,7 @@ export function VatCard({
               onChange(item.rate);
             }
           }}
+          required
           value={keyOf(value)}
         />
         {category && category.defaultTaxRate !== value ? (

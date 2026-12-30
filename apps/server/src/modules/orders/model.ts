@@ -203,7 +203,7 @@ export const guest = t.ObjectClosed(
   },
   {
     description:
-      "Who buys and what, for a customer without an account: always sent from a merchant's own site. Without it, the order is the cart of the signed-in account, on a storefront Rechop serves.",
+      "Who buys and what, for a customer without an account: always sent from a merchant's own site. Without it, the order is the one of the signed-in customer, whose token the request carries.",
   },
 );
 export type guest = UnwrapSchema<typeof guest>;

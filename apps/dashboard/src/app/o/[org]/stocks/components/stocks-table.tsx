@@ -298,6 +298,7 @@ function StockForm({
               autoComplete="off"
               label={m.common_name()}
               placeholder={m.stocks_name_placeholder()}
+              required
             />
           )}
         </form.AppField>
@@ -319,6 +320,7 @@ function StockForm({
                   value: dimension,
                 }))}
                 label={m.products_counted_by()}
+                required
               />
             )}
           </form.AppField>
@@ -333,6 +335,7 @@ function StockForm({
                   value: location.id,
                 }))}
                 label={m.common_location_one()}
+                required
               />
             )}
           </form.AppField>
@@ -347,7 +350,7 @@ function StockForm({
                 <form.Field key={`${dimension}:${key}`} name={key}>
                   {(field) => (
                     <Field>
-                      <FieldLabel htmlFor={field.name}>
+                      <FieldLabel htmlFor={field.name} required>
                         {key === "quantity"
                           ? m.common_in_stock()
                           : m.products_low_at()}
@@ -363,6 +366,7 @@ function StockForm({
                         }
                         name={field.name}
                         onChange={field.handleChange}
+                        required
                         value={field.state.value}
                       />
                     </Field>
@@ -588,6 +592,7 @@ function RestockForm({
                 value: level.locationId,
               }))}
               label={m.common_location_one()}
+              required
             />
           )}
         </form.AppField>
@@ -595,7 +600,9 @@ function RestockForm({
       <form.Field name="amount">
         {(field) => (
           <Field>
-            <FieldLabel htmlFor={field.name}>{MOVES[move].field()}</FieldLabel>
+            <FieldLabel htmlFor={field.name} required>
+              {MOVES[move].field()}
+            </FieldLabel>
             <StockInput
               aria-invalid={!field.state.meta.isValid}
               dimension={stock.dimension}
@@ -603,6 +610,7 @@ function RestockForm({
               label={MOVES[move].field()}
               name={field.name}
               onChange={field.handleChange}
+              required
               value={field.state.value}
             />
           </Field>

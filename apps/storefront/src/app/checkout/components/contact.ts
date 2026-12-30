@@ -16,9 +16,13 @@ export const emailField = (locale: Locale, signedIn: boolean) =>
     ? t.String()
     : { ...email, error: m.checkout_email_error({}, { locale }) };
 
-export const contactForm = (locale: Locale, signedIn: boolean) => ({
+export const contactForm = (
+  locale: Locale,
+  signedIn: boolean,
+  named: boolean,
+) => ({
   email: emailField(locale, signedIn),
-  name: signedIn
+  name: named
     ? t.String()
     : { ...name, error: m.checkout_contact_name_error({}, { locale }) },
 });

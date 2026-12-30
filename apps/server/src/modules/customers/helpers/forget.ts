@@ -13,10 +13,7 @@ import { senderOf } from "../../orders/helpers/notify";
 
 export async function heldForForget(tx: Tx, id: string) {
   const [sheet] = await tx
-    .select({
-      email: customerTable.email,
-      ownAccount: sql<boolean>`${customerTable.userId} is not null`,
-    })
+    .select({ email: customerTable.email })
     .from(customerTable)
     .where(eq(customerTable.id, id))
     .for("update");

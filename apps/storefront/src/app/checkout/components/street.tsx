@@ -5,8 +5,8 @@ import type { ComponentProps } from "react";
 import { useId } from "react";
 
 import { FormField } from "../../../components/form";
+import { useShopper } from "../../../components/shopper";
 import { Input } from "../../../components/ui/input";
-import { api } from "../../../lib/api";
 import { m } from "../../../paraglide/messages";
 
 export function Street({
@@ -24,6 +24,7 @@ export function Street({
 }) {
   const id = useId();
   const locale = useLocale();
+  const { rechop } = useShopper();
   return (
     <FormField
       errors={errors}
@@ -40,7 +41,7 @@ export function Street({
         placeholder={m.checkout_street_placeholder()}
         popupClassName="rounded-none"
         read={async (placeId, session) => {
-          const { data } = await api.addresses.read.post({
+          const { data } = await rechop.account.addresses.read({
             placeId,
             language: locale,
             session,
@@ -49,7 +50,7 @@ export function Street({
         }}
         render={<Input />}
         suggest={async (typed, session) => {
-          const { data } = await api.addresses.suggestions.post({
+          const { data } = await rechop.account.addresses.suggest({
             input: typed,
             country,
             language: locale,

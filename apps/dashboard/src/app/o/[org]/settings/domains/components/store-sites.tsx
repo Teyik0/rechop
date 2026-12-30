@@ -206,6 +206,7 @@ function AddSite({ store }: { store: Store }) {
                 id={`site-${store.id}`}
                 onChange={(event) => field.handleChange(event.target.value)}
                 placeholder={m.settings_site_placeholder()}
+                required
                 spellCheck={false}
                 value={field.state.value}
               />

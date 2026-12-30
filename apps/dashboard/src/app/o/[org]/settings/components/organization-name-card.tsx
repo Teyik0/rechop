@@ -85,6 +85,7 @@ export function OrganizationNameCard({
                   </>
                 }
                 maxLength={MAX_STORE_NAME}
+                required
               />
             )}
           </form.AppField>

@@ -9,12 +9,12 @@ import {
   createSessionCookie,
   createTestCategory,
   createTestOrder,
-  createTestUser,
   expectDefined,
   expectNoDrift,
   file,
   LOCALE,
   mockUtapi,
+  newBuyer,
   ownStock,
   translated,
 } from "../utils/helper";
@@ -88,12 +88,9 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
   });
 
   it("keeps the lines of a shipped order once its product is deleted", async () => {
-    const order = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "PAID",
-      { shipping: "SHIPPED" },
-    );
+    const order = await createTestOrder(testDb, newBuyer(), "PAID", {
+      shipping: "SHIPPED",
+    });
     const { data: placed, error } = await ordersApi
       .orders({ id: order.id })
       .get();

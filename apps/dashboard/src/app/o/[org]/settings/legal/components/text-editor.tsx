@@ -176,6 +176,7 @@ export function TextEditor({
                         </>
                       }
                       maxLength={MAX_LEGAL_TEXT}
+                      required
                     />
                   )}
                 </form.AppField>

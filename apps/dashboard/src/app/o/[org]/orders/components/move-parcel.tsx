@@ -186,6 +186,7 @@ function MoveForm({
                   )}
                   label={m.orders_move_to()}
                   placeholder={m.orders_move_to_placeholder()}
+                  required
                 />
               )}
             </form.AppField>

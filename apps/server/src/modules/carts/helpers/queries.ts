@@ -79,9 +79,9 @@ export const destinationOf = (to: Priced<CartQuery>): Destination =>
     : { country: to.country, delivery: to.delivery, near: to.near };
 
 export interface Shopper {
+  customerId: string;
   organizationId: string;
   storeId: string;
-  userId: string;
 }
 
 export const ofCart = (

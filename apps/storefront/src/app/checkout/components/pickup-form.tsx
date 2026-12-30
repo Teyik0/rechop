@@ -33,6 +33,7 @@ const timesOf = ({ times }: Place) =>
 export function PickupForm({
   guest,
   leaving,
+  name: known,
   onContact,
   onOrder,
   onPick,
@@ -43,6 +44,7 @@ export function PickupForm({
 }: {
   guest: Contact | undefined;
   leaving: boolean;
+  name?: string;
   onContact: (typed: Contact) => void;
   onOrder: (
     collection: { at: Date; locationId: string },
@@ -61,15 +63,16 @@ export function PickupForm({
   const at = gone ? undefined : chosen || times[0];
   const uiLocale = getLocale();
   const signedIn = !guest;
+  const named = Boolean(known);
   const schema = useMemo(
     () =>
       standardSchema(
         t.Object({
-          ...contactForm(uiLocale, signedIn),
+          ...contactForm(uiLocale, signedIn, named),
           accepted: acceptedTerms(uiLocale, termsId),
         }),
       ),
-    [signedIn, termsId, uiLocale],
+    [named, signedIn, termsId, uiLocale],
   );
   const [typed] = useState(guest);
   const form = useAppForm({
@@ -120,27 +123,27 @@ export function PickupForm({
           </PlaceChoice>
         ))}
       </fieldset>
+      {named ? null : (
+        <form.AppField name="name">
+          {(field) => (
+            <field.TextField
+              autoComplete="name"
+              label={m.checkout_name_label()}
+            />
+          )}
+        </form.AppField>
+      )}
       {signedIn ? null : (
-        <>
-          <form.AppField name="name">
-            {(field) => (
-              <field.TextField
-                autoComplete="name"
-                label={m.checkout_name_label()}
-              />
-            )}
-          </form.AppField>
-          <form.AppField name="email">
-            {(field) => (
-              <field.TextField
-                autoComplete="email"
-                hint={m.checkout_email_hint()}
-                label={m.checkout_email_label()}
-                type="email"
-              />
-            )}
-          </form.AppField>
-        </>
+        <form.AppField name="email">
+          {(field) => (
+            <field.TextField
+              autoComplete="email"
+              hint={m.checkout_email_hint()}
+              label={m.checkout_email_label()}
+              type="email"
+            />
+          )}
+        </form.AppField>
       )}
       <p className="text-mute text-[13px]">{m.checkout_pickup_note()}</p>
       <form.AppField name="accepted">

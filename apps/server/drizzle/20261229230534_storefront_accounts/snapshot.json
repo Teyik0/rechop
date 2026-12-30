@@ -1,0 +1,157 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5e5d441a-71ee-422d-ae66-425a325ce5fe",
+  "prevIds": [
+    "69311f21-36e4-4c18-9692-8177756432c7"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Customer"
+      ],
+      "writes": [
+        "s|fk|public.Customer.Customer_userId_fkey",
+        "n|fk|public.Customer.Customer_userId_fkey",
+        "e|fk|public.Customer.Customer_userId_fkey",
+        "n|con|public.Customer.Customer_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Customer",
+        "n|sch|public",
+        "e|col|public.Customer.userId"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Customer"
+      ],
+      "writes": [
+        "s|ck|public.Customer.Customer_guest_check",
+        "n|ck|public.Customer.Customer_guest_check",
+        "e|ck|public.Customer.Customer_guest_check",
+        "n|con|public.Customer.Customer_guest_check"
+      ],
+      "reads": [
+        "n|tbl|public.Customer",
+        "n|sch|public",
+        "e|col|public.Customer.userId",
+        "e|col|public.Customer.email"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Customer",
+        "Customer_organizationId_userId_key"
+      ],
+      "writes": [
+        "s|idx|public.Customer_organizationId_userId_key",
+        "n|idx|public.Customer_organizationId_userId_key",
+        "e|idx|public.Customer_organizationId_userId_key",
+        "n|rel|public.Customer_organizationId_userId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Customer",
+        "n|sch|public",
+        "e|col|public.Customer.organizationId",
+        "e|col|public.Customer.userId"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Customer.organizationId.userId"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Customer",
+        "Customer_userId_idx"
+      ],
+      "writes": [
+        "s|idx|public.Customer_userId_idx",
+        "n|idx|public.Customer_userId_idx",
+        "e|idx|public.Customer_userId_idx",
+        "n|rel|public.Customer_userId_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Customer",
+        "n|sch|public",
+        "e|col|public.Customer.userId"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Customer",
+        "userId"
+      ],
+      "writes": [
+        "s|col|public.Customer.userId",
+        "n|col|public.Customer.userId",
+        "e|col|public.Customer.userId"
+      ],
+      "reads": [
+        "n|tbl|public.Customer",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "fromDashboard"
+      ],
+      "writes": [
+        "s|col|public.user.fromDashboard",
+        "n|col|public.user.fromDashboard",
+        "e|col|public.user.fromDashboard"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Customer\",\"userId\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"user\",\"fromDashboard\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Customer_organizationId_userId_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Customer_userId_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"Customer\",\"Customer_userId_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"Customer\",\"Customer_guest_check\"]"
+    }
+  ]
+}

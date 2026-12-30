@@ -23,12 +23,10 @@ import {
 } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import { beforeValidation } from "../utils/address-validation";
-import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
   createSessionCookie,
   createShop,
-  createShopper,
   createTestStock,
   createTestVariant,
   delivery,
@@ -52,6 +50,8 @@ import {
   stripeAccountOf,
   waitFor,
 } from "../utils/helper";
+import type { Shopper } from "../utils/shoppers";
+import { createShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
@@ -401,9 +401,7 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(outcomes).toMatchObject(
       Array.from({ length: 2 }, () => refused("DISCOUNT_NOT_APPLICABLE")),
     );
-    expect(await testDb.db.$count(orderTable, placedBy(shopper.userId))).toBe(
-      0,
-    );
+    expect(await testDb.db.$count(orderTable, placedBy(shopper.buyer))).toBe(0);
     expect(
       await checkout(shopper, shipping.code, {
         variantId: cheap.id,
@@ -522,9 +520,7 @@ describe.concurrent("Checkout with a discount code", () => {
       refused("DISCOUNT_NOT_APPLICABLE"),
       invalid,
     ]);
-    expect(await testDb.db.$count(orderTable, placedBy(shopper.userId))).toBe(
-      0,
-    );
+    expect(await testDb.db.$count(orderTable, placedBy(shopper.buyer))).toBe(0);
   });
 
   test("a single-use code goes to exactly one of many concurrent checkouts", async () => {
@@ -723,7 +719,7 @@ describe.concurrent("Checkout with a discount code", () => {
     await testDb.db
       .update(rateLimitTable)
       .set({ count: 9, resetAt: sql`now() + interval '10 minutes'` })
-      .where(eq(rateLimitTable.key, `discount:user:${shopper.userId}`));
+      .where(eq(rateLimitTable.key, `discount:user:${shopper.customerId}`));
     const { late } = await overlapPaid(shopper);
     expect(late.status).toBe(409);
     expect(late).toMatchObject(refused("CHECKOUT_IN_PROGRESS"));
@@ -1005,7 +1001,7 @@ describe.concurrent("Checkout with a discount code", () => {
     await testDb.db
       .update(rateLimitTable)
       .set({ resetAt: sql`now()` })
-      .where(eq(rateLimitTable.key, `discount:user:${shopper.userId}`));
+      .where(eq(rateLimitTable.key, `discount:user:${shopper.customerId}`));
     const stale = `discount:ip:stale-${randomLowerString()}`;
     await testDb.db.insert(rateLimitTable).values({
       key: stale,
@@ -1173,7 +1169,7 @@ describe.concurrent("Checkout with a discount code", () => {
       await testDb.db.$count(
         orderTable,
         placedBy(
-          ...[shopper, otherShopper, thirdShopper].map(({ userId }) => userId),
+          ...[shopper, otherShopper, thirdShopper].map(({ buyer }) => buyer),
         ),
       ),
     ).toBe(0);
