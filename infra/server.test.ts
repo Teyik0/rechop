@@ -517,8 +517,10 @@ describe("server", () => {
         reads("rechop-preview", shared),
         reads("rechop-preview", own),
         reads("rechop-previews", shared),
+        reads("rechop-tunnel", shared),
+        reads("rechop-tunnel", own),
       ]),
-    ).toEqual([true, true, false, false, false]);
+    ).toEqual([true, true, false, false, false, false, false]);
   });
 
   test("leads nowhere when a preview links its socket to production", async () => {

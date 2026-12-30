@@ -146,6 +146,7 @@
         "@types/react-dom": "19.3.0",
         "bun-plugin-tailwind": "0.1.2",
         "tailwindcss": "4.3.5",
+        "typescript": "7.0.2",
       },
     },
     "packages/emails": {

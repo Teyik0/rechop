@@ -7,7 +7,7 @@ const DEMO_STORE = "01a265b4-8b32-7d58-8af9-d177d867c192";
 
 const storeId =
   Bun.env.RECHOP_STORE_ID ||
-  (Bun.env.NODE_ENV === "production" ? undefined : DEMO_STORE);
+  (process.env.NODE_ENV === "production" ? undefined : DEMO_STORE);
 if (!storeId) {
   throw new Error(
     "RECHOP_STORE_ID is missing: set the id of your store (list_stores gives it) in .env.local or in your host's variables.",

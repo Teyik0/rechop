@@ -210,6 +210,7 @@ jobs:
           STRIPE_CONNECT_WEBHOOK_SECRET: ${{ env.PR_STRIPE_CONNECT_WEBHOOK_SECRET }}
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
           RECHOP_API_URL: https://api-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
+          SITE_URL: https://spice-world-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
 
       - uses: ./.github/actions/server
         env: *server

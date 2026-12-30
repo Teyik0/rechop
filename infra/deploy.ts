@@ -111,10 +111,10 @@ const shareSecret = async (secret: string) => {
   const path = gatewaySecret();
   const next = `${path}.next`;
   await mkdir(sharedSecrets, { recursive: true });
-  await chmod(sharedSecrets, 0o750);
+  await chmod(sharedSecrets, 0o700);
   await rm(next, { force: true });
-  await writeFile(next, secret, { mode: 0o640 });
-  await $`chown root:${gateway} ${sharedSecrets} ${next}`;
+  await writeFile(next, secret, { mode: 0o600 });
+  await $`chown ${gateway}:${gateway} ${sharedSecrets} ${next}`;
   await rename(next, path);
 };
 
@@ -181,7 +181,7 @@ const unpack = async (release: string) => {
 };
 
 const configure = async (release: string, given: Settings) => {
-  const { RECHOP_API_URL, RECHOP_STORE_ID } = given.shop ?? {};
+  const { RECHOP_API_URL, RECHOP_STORE_ID, SITE_URL } = given.shop ?? {};
   if (!(RECHOP_API_URL && RECHOP_STORE_ID)) {
     throw new Refused(
       "env.json names no store for the storefront: shop needs RECHOP_STORE_ID and RECHOP_API_URL",
@@ -214,6 +214,7 @@ const configure = async (release: string, given: Settings) => {
       env: {
         RECHOP_API_URL,
         RECHOP_STORE_ID,
+        ...(SITE_URL ? { SITE_URL } : {}),
         NODE_ENV: "production",
         COMMAND: `${home(release)}/${FOLDERS.shop}/server`,
       },

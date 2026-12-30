@@ -60,12 +60,12 @@ install -m 644 deploy.ts gateway.ts previews.ts shop-mcp.ts /opt/rechop/infra/
 
 # The gateways send each stage's proxy secret with /shop/mcp: deploy.ts shares a copy with the one that serves the
 # stage, since /etc/rechop stays closed to them. These copy the secrets a deploy made before.
-install -d -m 750 -o root -g rechop-gateway /etc/rechop-gateway
-install -d -m 750 -o root -g rechop-previews /etc/rechop-previews
+install -d -m 700 -o rechop-gateway -g rechop-gateway /etc/rechop-gateway
+install -d -m 700 -o rechop-previews -g rechop-previews /etc/rechop-previews
 for secret in /etc/rechop/*.secret; do
   case $secret in
-    */production.secret) install -m 640 -o root -g rechop-gateway "$secret" /etc/rechop-gateway/ ;;
-    */pr-*.secret) install -m 640 -o root -g rechop-previews "$secret" /etc/rechop-previews/ ;;
+    */production.secret) install -m 600 -o rechop-gateway -g rechop-gateway "$secret" /etc/rechop-gateway/ ;;
+    */pr-*.secret) install -m 600 -o rechop-previews -g rechop-previews "$secret" /etc/rechop-previews/ ;;
   esac
 done
 

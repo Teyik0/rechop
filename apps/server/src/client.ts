@@ -69,15 +69,12 @@ export const callerIp = (
   (behindEdge ? request.headers.get(EDGE_IP_HEADER) : undefined) ||
   server?.requestIP(request)?.address;
 
-export const MEMBER_CREDENTIALS = ["cookie", "x-api-key"] as const;
-
 export const apiProxy =
   (
     apiUrl: string,
     proxySecret?: string,
     behindEdge = false,
     callApi: typeof fetch = fetch,
-    neverForwarded: readonly string[] = [],
   ) =>
   ({
     request,
@@ -98,9 +95,6 @@ export const apiProxy =
     proxied.headers.delete("host");
     proxied.headers.delete(SHOPPER_IP_HEADER);
     proxied.headers.delete(PROXY_SECRET_HEADER);
-    for (const name of neverForwarded) {
-      proxied.headers.delete(name);
-    }
     proxied.headers.set(PUBLIC_ORIGIN_HEADER, originOf(host));
     const ip = callerIp(request, server, behindEdge);
     if (proxySecret) {

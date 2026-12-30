@@ -18,6 +18,6 @@ jq --null-input '
       RESEND_API_KEY, STRIPE_BILLING_WEBHOOK_SECRET, STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY, UPLOADTHING_TOKEN
     } | given,
     front: { DASHBOARD_URL } | given,
-    shop: { RECHOP_API_URL, RECHOP_STORE_ID } | given
+    shop: { RECHOP_API_URL, RECHOP_STORE_ID, SITE_URL } | given
   }' >"$tmp/env.json"
 (umask 077 && tar --create --zstd --dereference --hard-dereference --file "$1" --directory "$tmp" env.json server dashboard storefront landing)

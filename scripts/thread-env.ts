@@ -191,9 +191,12 @@ async function writeStorefrontEnv(url: string) {
   const storefront = `${worktree}/apps/storefront`;
   const old = `${storefront}/.env`;
   if (existsSync(old) && OLD_STOREFRONT_ENV.test(await Bun.file(old).text())) {
-    await rename(old, `${old}.old`);
+    const kept = existsSync(`${old}.old`)
+      ? `${old}.old.${Date.now()}`
+      : `${old}.old`;
+    await rename(old, kept);
     console.log(
-      "apps/storefront/.env named the API the old way: kept as apps/storefront/.env.old",
+      `apps/storefront/.env named the API the old way: kept as ${kept.slice(worktree.length + 1)}`,
     );
   }
   const serverEnv = `${worktree}/apps/server/.env`;
@@ -220,7 +223,10 @@ async function writeStorefrontEnv(url: string) {
   }
 }
 
-function withSettings(text: string, settings: Record<string, string>) {
+function withSettings(text: string, given: Record<string, string>) {
+  const settings = Object.fromEntries(
+    Object.entries(given).filter(([, value]) => value),
+  );
   const kept = text
     .split("\n")
     .filter(
@@ -228,10 +234,10 @@ function withSettings(text: string, settings: Record<string, string>) {
         line &&
         !Object.keys(settings).some((name) => line.startsWith(`${name}=`)),
     );
-  const given = Object.entries(settings).flatMap(([name, value]) =>
-    value ? [`${name}=${value}`] : [],
+  const lines = Object.entries(settings).map(
+    ([name, value]) => `${name}=${value}`,
   );
-  return `${[...kept, ...given].join("\n")}\n`;
+  return `${[...kept, ...lines].join("\n")}\n`;
 }
 
 async function copyDevDatabase(url: string) {

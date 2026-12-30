@@ -8,7 +8,8 @@
     "i18n:check": "inlang check --project ./project.inlang --missing-translations --empty-translations --missing-markup --unknown-variables",
     "dev": "bun run i18n && bun --hot src/server.ts",
     "build": "bun run i18n && furin build --target bun",
-    "start": "NODE_ENV=production .furin/build/bun/server"
+    "start": "NODE_ENV=production .furin/build/bun/server",
+    "check": "tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -34,6 +35,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "bun-plugin-tailwind": "0.1.2",
-    "tailwindcss": "4.3.5"
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2"
   }
 }

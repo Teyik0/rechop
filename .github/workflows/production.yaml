@@ -83,9 +83,9 @@ jobs:
           STRIPE_BILLING_WEBHOOK_SECRET: ${{ secrets.STRIPE_BILLING_WEBHOOK_SECRET }}
           STRIPE_CONNECT_WEBHOOK_SECRET: ${{ secrets.STRIPE_CONNECT_WEBHOOK_SECRET }}
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
-          # Spice World's storefront sells like any merchant's: the id of its store and the public API.
           RECHOP_API_URL: https://api.${{ vars.DOMAIN }}
           RECHOP_STORE_ID: 01a265b4-8b32-7d58-8af9-d177d867c192
+          SITE_URL: https://spice-world.${{ vars.DOMAIN }}
         run: |
           missing=()
           for name in APP_DATABASE_PASSWORD AXIOM_TOKEN BETTER_AUTH_SECRET BETTER_AUTH_URL DASHBOARD_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
@@ -157,7 +157,6 @@ jobs:
           curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
             "https://dashboard.$DOMAIN/en/signin" "https://spice-world.$DOMAIN/fr" "https://$DOMAIN/fr"
 
-      # The tunnel sends it to the gateway (sst.config.ts), then to the API: the storefront no longer relays it.
       - name: Check the shop MCP from the Internet
         run: |
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' --retry 5 --retry-all-errors \
