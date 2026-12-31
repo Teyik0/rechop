@@ -1,8 +1,3 @@
-import { storeOfOrigin } from "@rechop/server/lib/hosts";
-import {
-  delegatedUsers,
-  requestOrigin,
-} from "@rechop/server/plugins/auth.plugin";
 import { Elysia } from "elysia";
 
 import { SessionRequired } from "../customer-accounts/errors";
@@ -15,20 +10,12 @@ import { t } from "../shared";
 import { CATALOG_CACHE } from "./constants";
 import {
   OriginNotAllowed,
-  ShopOriginRequired,
   StoreLocaleNotServed,
   StoreNotFound,
 } from "./errors";
 import { liveShop } from "./helpers/queries";
 import { entryOrigin } from "./helpers/site-proof";
 import { storeParams } from "./model";
-
-export async function originRefusal(request: Request, storeId: string) {
-  const origin =
-    delegatedUsers.get(request)?.origin ?? (await requestOrigin(request));
-  const shop = await storeOfOrigin(origin);
-  return shop?.id === storeId ? undefined : new ShopOriginRequired();
-}
 
 async function signedIn(request: Request, storeId: string) {
   const shop = await liveShop(storeId);
@@ -81,12 +68,6 @@ export const storePlugin = new Elysia({
     },
     error({ set }) {
       Reflect.deleteProperty(set.headers, "cache-control");
-    },
-  },
-  shopper: {
-    params: storeParams,
-    async derive({ params, request }) {
-      return (await originRefusal(request, params.storeId)) ?? {};
     },
   },
   customer: {

@@ -21,7 +21,7 @@ export const collectionRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: "catalog",
       response: { 200: t.ArrayUnbounded(CollectionModel.collectionResult) },
       mcp: {
         name: "list_collections",
@@ -50,7 +50,7 @@ export const collectionRouter = new Elysia({
   .get(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       response: {
         200: CollectionModel.collectionResult,
       },

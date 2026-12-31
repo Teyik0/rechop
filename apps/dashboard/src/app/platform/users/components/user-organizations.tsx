@@ -1,9 +1,9 @@
 import type * as PlatformModel from "@rechop/server/modules/platform/model";
-import { Link, useRouter } from "@teyik0/furin/link";
+import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 
-import { roleLabel } from "../../../(dashboard)/settings/team/constants";
 import { Panel } from "../../../../components/panel";
+import { roleLabel } from "../../../[org]/settings/team/constants";
 import { ActionDialog } from "../../components/action-dialog";
 import { InvitationExpiry } from "../../components/invitation-expiry";
 import { InviteDialog } from "../../components/invite-dialog";
@@ -15,10 +15,8 @@ import {
 } from "../../components/team-actions";
 
 export function Organizations({ sheet }: { sheet: PlatformModel.userSheet }) {
-  const { fromDashboard, invitations, joinable, lastOwnerOf, user } = sheet;
+  const { invitations, joinable, lastOwnerOf, user } = sheet;
   const { admin, email, name, organizations } = user;
-  const { navigate } = useRouter();
-  const disappears = !fromDashboard && organizations.length === 1;
   return (
     <Panel title="Organizations">
       {organizations.length || invitations.length ? (
@@ -50,11 +48,7 @@ export function Organizations({ sheet }: { sheet: PlatformModel.userSheet }) {
                       disabled={lastOwner}
                     />
                     <ActionDialog
-                      {...removal(membership, async () => {
-                        if (disappears) {
-                          await navigate("/platform/users");
-                        }
-                      })}
+                      {...removal(membership)}
                       disabled={lastOwner}
                     />
                   </>

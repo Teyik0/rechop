@@ -8,8 +8,8 @@ import { Elysia, t } from "elysia";
 import { testDb } from "../../server/tests/setup";
 import { asker, trials } from "../../server/tests/utils/chat";
 import { createMember } from "../../server/tests/utils/helper";
-import type { LegalForm } from "../src/app/(dashboard)/settings/legal/components/legal-chat-form";
-import { legalFormTool } from "../src/app/(dashboard)/settings/legal/components/legal-chat-form";
+import type { LegalForm } from "../src/app/[org]/settings/legal/components/legal-chat-form";
+import { legalFormTool } from "../src/app/[org]/settings/legal/components/legal-chat-form";
 
 const member = await createMember(testDb);
 const { name, description, schema } = legalFormTool;

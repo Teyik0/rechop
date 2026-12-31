@@ -115,5 +115,46 @@
   "team_key_unnamed": "Unnamed",
   "team_other_keys": "The other API keys keep working: roll the ones they know.",
   "team_changed": "The team changed in the meantime. Reload the page and try again.",
-  "team_key_placeholder": "Claude Code…"
+  "team_key_placeholder": "Claude Code…",
+  "team_sites": "Connected Sites",
+  "team_sites_note": "Your own site’s back-office writes to Rechop for {organization}, as the member who signs in to it with their Rechop account and two-factor authentication. It never touches orders, customers, payments or the team.",
+  "team_sites_owner": "Only owners connect a site.",
+  "team_sites_none": "No connected site yet.",
+  "team_site_name": "Site name",
+  "team_site_placeholder": "Restaurant back-office",
+  "team_site_redirect": "Return address",
+  "team_site_redirect_hint": "On a verified site of your stores (Settings › Domains), or http://localhost while developing.",
+  "team_site_access": "What the site may do",
+  "team_site_catalog": "Catalog: products, categories, prices, stock, publication",
+  "team_site_gallery": "Stores’ gallery",
+  "team_site_copy_now": "Copy these credentials now: the secret won’t be shown again. Keep them in your site’s server secrets, never in the browser.",
+  "team_site_copy": "Copy the credentials",
+  "team_site_copied": "Credentials copied",
+  "team_site_members": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} member connected",
+        "countPlural=other": "{count} members connected"
+      }
+    }
+  ],
+  "team_site_created": "Added {date}",
+  "team_site_created_by": "Added by {name} on {date}",
+  "team_site_actions": "Actions for {name}",
+  "team_site_renew": "New secret",
+  "team_site_renew_title": "New secret for {name}?",
+  "team_site_renew_detail": "The old secret stops working: replace it in the site’s secrets. Connected members stay connected.",
+  "team_site_renewed": "New secret created",
+  "team_site_delete_detail": "Every member connected through this site loses their access at once.",
+  "team_site_deleted": "Site disconnected",
+  "team_site_delete_action": "Disconnect",
+  "team_site_add": "Add a Site",
+  "team_site_add_detail": "Rechop sends the member back to this address after they sign in. The site gets an ID and a secret to keep on its server.",
+  "team_site_redirect_wrong": "Enter a full address, like https://mysite.com/admin/callback.",
+  "team_site_scopes_none": "Choose at least one access.",
+  "team_site_create": "Create the site",
+  "team_site_name_missing": "Give the site a name.",
+  "team_site_redirect_placeholder": "https://mysite.com/admin/callback"
 }

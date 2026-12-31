@@ -1,62 +1,69 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import { publicQuery } from "@rechop/server/modules/products/model";
-import { SKIP_MAX } from "@rechop/server/modules/shared";
-import type { hostResult } from "@rechop/server/modules/stores/model";
+import type { Locale, Query } from "@rechop/sdk";
+import { SKIP_MAX } from "@rechop/sdk";
 import { defineRoute, notFound, useLocale } from "@teyik0/furin";
-import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ProductCard } from "../../components/product-card";
-import { api, pageError, rechopOf } from "../../lib/api";
+import { useShopper } from "../../components/shopper";
+import { pageError } from "../../lib/page-error";
+import { rechop } from "../../lib/rechop";
 import { chip, ghost } from "../../lib/styles";
+import type { ListedProduct, Store } from "../../lib/types";
 import { m } from "../../paraglide/messages";
 
 export const route = defineRoute("/collection/")
   .config({
     mode: "isr",
-    revalidate: 600,
+    revalidate: 60,
+    expire: 120,
     query: t.Object(
       {
-        ...t.Pick(publicQuery, ["name", "kind", "sortBy", "sortDir"])
-          .properties,
+        name: t.Optional(t.String({ maxLength: 100 })),
+        kind: t.Optional(t.Union([t.Literal("SINGLE"), t.Literal("BUNDLE")])),
+        sortBy: t.Optional(
+          t.Union([
+            t.Literal("name"),
+            t.Literal("createdAt"),
+            t.Literal("updatedAt"),
+            t.Literal("priceMin"),
+            t.Literal("priceMax"),
+          ]),
+        ),
+        sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
         categories: t.Optional(t.Array(t.String({ maxLength: 100 }))),
       },
       { additionalProperties: false },
     ),
   })
-  .loader(async ({ locale, query, site }) => {
-    const { data: store, error: unknown } = await api.stores
-      .host({ host: site })
-      .get();
+  .loader(async ({ locale, query }) => {
+    const listed = rechop.categories.list({ locale, take: 100 });
+    const [{ data: store, error: unknown }, categories, first] =
+      await Promise.all([
+        rechop.store(),
+        listed,
+        (async () => {
+          const families =
+            query.categories &&
+            familyIds((await listed).data ?? [], query.categories);
+          return families?.length === 0
+            ? null
+            : await rechop.products.list(listQuery(query, locale, families, 0));
+        })(),
+      ]);
     if (unknown) {
       if (unknown.status === 404) {
         notFound();
       }
-      throw unknown;
+      throw pageError(unknown);
     }
-    const shop = rechopOf(store.id);
-    const listed = shop.categories.list({ locale, take: 100 });
-    const [categories, first] = await Promise.all([
-      listed,
-      (async () => {
-        const families =
-          query.categories &&
-          familyIds((await listed).data ?? [], query.categories);
-        return families?.length === 0
-          ? null
-          : await api.stores({ storeId: store.id }).products.get.live({
-              query: listQuery(query, locale, families, 0),
-            });
-      })(),
-    ]);
     if (categories.error) {
       throw pageError(categories.error);
     }
     if (first?.error) {
-      throw first.error;
+      throw pageError(first.error);
     }
     const products = first?.data ?? [];
     const since = Date.now() - RECENT;
@@ -66,11 +73,10 @@ export const route = defineRoute("/collection/")
         currency: store.currency,
         products,
         since,
-        storeId: store.id,
         suggestions: [],
       };
     }
-    const { data: suggestions, error } = await shop.products.list({
+    const { data: suggestions, error } = await rechop.products.list({
       locale,
       collection: "featured",
       kind: "SINGLE",
@@ -84,7 +90,6 @@ export const route = defineRoute("/collection/")
       currency: store.currency,
       products,
       since,
-      storeId: store.id,
       suggestions,
     };
   })
@@ -98,16 +103,7 @@ export const route = defineRoute("/collection/")
     ],
   }))
   .page(
-    ({
-      categories,
-      currency,
-      locale,
-      products,
-      query,
-      since,
-      storeId,
-      suggestions,
-    }) => {
+    ({ categories, currency, locale, products, query, since, suggestions }) => {
       const family = query.categories?.[0];
       const packs = query.kind === "BUNDLE";
       const sort = sortOf(query);
@@ -250,11 +246,11 @@ export const route = defineRoute("/collection/")
                 categoryIds={familyIds(categories, query.categories)}
                 currency={currency}
                 families={families}
+                first={products}
                 key={JSON.stringify([locale, query])}
                 locale={locale}
                 query={query}
                 since={since}
-                storeId={storeId}
               />
             )}
           </section>
@@ -267,7 +263,7 @@ const PAGE = 24;
 const RECENT = 30 * 24 * 3600 * 1000;
 
 type CatalogQuery = Pick<
-  publicQuery,
+  Query<"products">,
   "name" | "categories" | "kind" | "sortBy" | "sortDir"
 >;
 
@@ -292,7 +288,7 @@ const familyIds = (
 
 const listQuery = (
   query: CatalogQuery,
-  locale: languageCode,
+  locale: Locale,
   categories: string[] | undefined,
   index: number,
 ) => ({
@@ -309,30 +305,40 @@ function Results({
   categoryIds,
   currency,
   families,
+  first,
   locale,
   query,
   since,
-  storeId,
 }: {
   categoryIds: string[] | undefined;
-  currency: hostResult["currency"];
+  currency: Store["currency"];
   families: Map<string, string>;
-  locale: languageCode;
+  first: ListedProduct[];
+  locale: Locale;
   query: CatalogQuery;
   since: number;
-  storeId: string;
 }) {
-  const infinite = useInfiniteQuery(
-    (index) =>
-      api.stores({ storeId }).products.get.live({
-        query: listQuery(query, locale, categoryIds, index),
-      }),
-    { next: (last) => last.length > PAGE },
-  );
+  const { rechop: client } = useShopper();
+  const [pages, setPages] = useState([first]);
+  const [isFetching, setFetching] = useState(false);
+  const [error, setError] = useState(false);
+  const fetchNext = useCallback(async () => {
+    setFetching(true);
+    setError(false);
+    const next = await client.products.list(
+      listQuery(query, locale, categoryIds, pages.length),
+    );
+    setFetching(false);
+    if (next.error) {
+      setError(true);
+      return;
+    }
+    setPages((held) => [...held, next.data]);
+  }, [categoryIds, client, locale, pages.length, query]);
   const sentinel = useRef<HTMLDivElement>(null);
-  const { pages, fetchNext, isFetching, error } = infinite;
   const products = pages.flatMap((page) => page.slice(0, PAGE));
-  const hasNext = infinite.hasNext && products.length <= SKIP_MAX;
+  const hasNext =
+    (pages.at(-1)?.length ?? 0) > PAGE && products.length <= SKIP_MAX;
   useEffect(() => {
     const target = sentinel.current;
     if (!(target && hasNext) || isFetching || error) {

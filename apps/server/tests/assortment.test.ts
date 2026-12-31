@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { discountRouter } from "@rechop/server/modules/discounts";
@@ -25,9 +24,9 @@ import {
   named,
   ownStock,
   randomLowerString,
-  shopperAt,
   translated,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 import { serveDomains } from "./utils/stores";
 
 await mockUtapi();
@@ -88,15 +87,11 @@ const openShop = async () => {
   expectDefined(store);
   const host = `${handle}.example.com`;
   await serveDomains(testDb, store.id, { add: [host] });
-  const headers = {
-    cookie: await createSessionCookie(testDb, "customer"),
-    [PUBLIC_ORIGIN_HEADER]: originOf(host),
-  };
   return {
     id: store.id,
     version: store.version,
     shop: anyone.stores({ storeId: store.id }),
-    ...(await shopperAt(headers, store.id)),
+    ...(await signInShopper({ origin: originOf(host), storeId: store.id })),
   };
 };
 
@@ -126,11 +121,6 @@ describe.concurrent("Store assortment", () => {
     ]);
     const both = [kept.id, removed.id].toSorted();
     expect(await shelved(store, both)).toEqual(both);
-    const { error: held } = await store.cart.patch(
-      { items: { add: [{ variantId: removed.variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(held).toBeNull();
 
     const { data: edited, error } = await stores({ storeId: store.id }).patch(
       {
@@ -158,18 +148,13 @@ describe.concurrent("Store assortment", () => {
     expect(await pageStatus(store, kept.id)).toBe(200);
     expect(await pageStatus(other, removed.id)).toBe(200);
 
-    const { data: cart } = await store.cart.get(query);
+    const { data: cart } = await store.cart.quote.post(
+      { items: [{ variantId: removed.variant.id, quantity: 1 }] },
+      query,
+    );
     expect(cart).toMatchObject({
       lines: [{ variantId: removed.variant.id, issue: "UNAVAILABLE" }],
       subtotalAmount: 0,
-    });
-    const added = await store.cart.patch(
-      { items: { add: [{ variantId: removed.variant.id, quantity: 2 }] } },
-      query,
-    );
-    expect(added.error).toMatchObject({
-      status: 409,
-      value: { code: "VARIANT_NOT_AVAILABLE" },
     });
     const refused = await store.order({
       items: [{ variantId: removed.variant.id, quantity: 1 }],
@@ -245,19 +230,19 @@ describe.concurrent("Store assortment", () => {
     expect(await pageStatus(store, later.id)).toBe(404);
     const { data: count } = await store.shop.products.count.get();
     expect(count).toBe(1);
-    const refused = await store.cart.patch(
-      { items: { add: [{ variantId: left.variant.id, quantity: 1 }] } },
+    const { data: quoted } = await store.cart.quote.post(
+      {
+        items: [
+          { variantId: left.variant.id, quantity: 1 },
+          { variantId: chosen.variant.id, quantity: 1 },
+        ],
+      },
       query,
     );
-    expect(refused.error).toMatchObject({
-      status: 409,
-      value: { code: "VARIANT_NOT_AVAILABLE" },
-    });
-    const { error: taken } = await store.cart.patch(
-      { items: { add: [{ variantId: chosen.variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(taken).toBeNull();
+    expect(quoted?.lines).toMatchObject([
+      { variantId: left.variant.id, issue: "UNAVAILABLE" },
+      { variantId: chosen.variant.id, issue: null },
+    ]);
 
     const { data: emptied } = await stores({ storeId: store.id }).patch(
       {
@@ -416,14 +401,6 @@ describe.concurrent("Store assortment", () => {
       promotions.find(({ discountId }) => discountId === promoId)?.status;
     expect(statusIn(await quote(1))).toBe("almost");
     expect(statusIn(await quote(2))).toBe("applied");
-    const { error: held } = await store.cart.patch(
-      {
-        items: { add: [{ variantId: spice.variant.id, quantity: 2 }] },
-        discountCode: code,
-      },
-      query,
-    );
-    expect(held).toBeNull();
 
     await stores({ storeId: store.id }).patch(
       {
@@ -436,7 +413,13 @@ describe.concurrent("Store assortment", () => {
     expect(statusIn(reached)).toBeUndefined();
     expect(reached).toMatchObject({ blockedBy: null, discountAmount: 0 });
     expect(reached.lines).toHaveLength(1);
-    const { data: cart } = await store.cart.get(query);
+    const { data: cart } = await store.cart.quote.post(
+      {
+        items: [{ variantId: spice.variant.id, quantity: 2 }],
+        discountCode: code,
+      },
+      query,
+    );
     expect(cart?.discount).toMatchObject({
       code,
       problem: "This store does not sell the gift of this code",

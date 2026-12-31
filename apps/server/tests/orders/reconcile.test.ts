@@ -6,7 +6,6 @@ import { eq, inArray } from "drizzle-orm";
 import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
-  createShopper,
   createTestVariant,
   delivery,
   expectDefined,
@@ -16,6 +15,7 @@ import {
   sessionOf,
   stockOf,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 
 describe("Expired checkout reconciliation", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -44,12 +44,8 @@ describe("Expired checkout reconciliation", () => {
       stock: STALE_BATCH + 1,
     });
     const query = { query: { locale: LOCALE } };
-    const { cart, checkout: pay } = await createShopper(testDb);
-    const { error } = await cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(error).toBeNull();
+    const { checkout: pay } = await createShopper(testDb);
+    const items = [{ variantId: variant.id, quantity: 1 }];
     const [expired, ...open] = await Promise.all(
       Array.from(
         { length: STALE_BATCH + 1 },
@@ -72,7 +68,7 @@ describe("Expired checkout reconciliation", () => {
       .where(eq(orderTable.id, expired.id));
     stripe.statuses.set(await sessionOf(testDb, expired.id), "expired");
     const settle = async (passes: number): Promise<string | undefined> => {
-      const { data } = await pay.post({ delivery }, query);
+      const { data } = await pay.post({ delivery, items }, query);
       const order = await testDb.db.query.order.findFirst({
         where: { id: expired.id },
       });

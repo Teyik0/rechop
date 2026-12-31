@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
 import type * as ProductModel from "@rechop/server/modules/products/model";
@@ -14,7 +13,6 @@ import {
   createMember,
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   delivery,
   expectDefined,
@@ -28,11 +26,10 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shopOrigin,
-  shopperAt,
   translated,
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
+import { createShopper, shopperHeaders, signInShopper } from "./utils/shoppers";
 import { serveDomains, setPlan, shopPriceListId } from "./utils/stores";
 
 await mockUtapi();
@@ -823,14 +820,13 @@ describe.concurrent("Store prices", () => {
     const { data: hosted } = await anyone.stores.host({ host }).get();
     expect(hosted).toMatchObject({ id: store.id, currency: "USD" });
 
-    const headers = {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: originOf(host),
-    };
     const items = [{ variantId: variant.id, quantity: 1 }];
-    const shopper = await shopperAt(headers, store.id);
-    const { data: cart, error } = await shopper.cart.patch(
-      { items: { add: items } },
+    const shopper = await signInShopper({
+      origin: originOf(host),
+      storeId: store.id,
+    });
+    const { data: cart, error } = await shopper.cart.quote.post(
+      { items },
       query,
     );
     expect(error).toBeNull();
@@ -843,6 +839,7 @@ describe.concurrent("Store prices", () => {
     const euros = await shopper.checkout.post(
       {
         delivery,
+        items,
         expected: { total: cart?.totalAmount ?? 0, currency: "EUR" },
       },
       query,
@@ -854,6 +851,7 @@ describe.concurrent("Store prices", () => {
     const { data: placed, error: refused } = await shopper.checkout.post(
       {
         delivery,
+        items,
         expected: { total: cart?.totalAmount ?? 0, currency: "USD" },
       },
       query,
@@ -884,32 +882,24 @@ describe.concurrent("Store prices", () => {
     expect(hidden?.status).toBe(404);
 
     const { cart } = treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     }).stores({ storeId: spiceWorldStoreId });
-    const refused = await cart.patch(
-      { items: { add: [{ variantId: unpriced.variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(refused.error).toMatchObject({
-      status: 409,
-      value: { code: "VARIANT_NOT_AVAILABLE" },
-    });
-
-    const { error: added } = await cart.patch(
-      { items: { add: [{ variantId: delisted.variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(added).toBeNull();
+    const issuesOf = async (variantId: string) =>
+      (
+        await cart.quote.post({ items: [{ variantId, quantity: 1 }] }, query)
+      ).data?.lines.map(({ issue }) => issue);
+    expect(await issuesOf(unpriced.variant.id)).toEqual(["UNAVAILABLE"]);
+    expect(await issuesOf(delisted.variant.id)).toEqual([null]);
     const { error: unlisted } = await editPrices(
       delisted.product,
       delisted.variant.id,
       { delete: [spiceWorldStoreId] },
     );
     expect(unlisted).toBeNull();
-    const { data: held } = await cart.get(query);
+    const { data: held } = await cart.quote.post(
+      { items: [{ variantId: delisted.variant.id, quantity: 1 }] },
+      query,
+    );
     expect(held).toMatchObject({
       lines: [{ variantId: delisted.variant.id, issue: "UNAVAILABLE" }],
       subtotalAmount: 0,

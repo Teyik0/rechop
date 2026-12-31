@@ -1,10 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import {
-  EDGE_COUNTRY_HEADER,
-  PUBLIC_ORIGIN_HEADER,
-} from "@rechop/server/client";
+import { EDGE_COUNTRY_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
@@ -20,7 +17,6 @@ import { IRISH_STREET, UNKNOWN_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   delivery,
   deliveryTo,
@@ -35,9 +31,9 @@ import {
   ownStock,
   randomLowerString,
   runBlocked,
-  shopperAt,
   translated,
 } from "../utils/helper";
+import { createShopper, signInShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 await mockUtapi();
@@ -66,6 +62,16 @@ const EUROPE: StoreModel.shippingRate[] = [
   { country: "CH", amount: 1500, maxDays: 5 },
 ];
 
+interface Line {
+  quantity: number;
+  variantId: string;
+}
+
+interface CartQuery {
+  country?: StoreModel.country;
+  locale: typeof LOCALE;
+}
+
 const open = async (
   shipping: StoreModel.shippingRate[] = EUROPE,
   sold: currency = "EUR",
@@ -78,17 +84,36 @@ const open = async (
   const host = `${handle}.example.com`;
   await serveDomains(testDb, id, { add: [host] });
   const customer = async (headers: Record<string, string> = {}) => {
-    const signedIn = {
-      ...headers,
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: originOf(host),
+    const shopper = await signInShopper({
+      origin: originOf(host),
+      proxyHeaders: headers,
+      storeId: id,
+    });
+    const held: { items: Line[]; discountCode?: string } = { items: [] };
+    const read = (asked: CartQuery = query) =>
+      shopper.cart.quote.post(held, { query: asked });
+    const add = (lines: Line[], asked?: CartQuery, discountCode?: string) => {
+      for (const line of lines) {
+        const same = held.items.find((one) => one.variantId === line.variantId);
+        if (same) {
+          same.quantity += line.quantity;
+        } else {
+          held.items.push({ ...line });
+        }
+      }
+      if (discountCode) {
+        held.discountCode = discountCode;
+      }
+      return read(asked);
     };
-    const shopper = await shopperAt(signedIn, id);
     return {
       ...shopper,
+      add,
+      read,
       pay: (country: StoreModel.country, expected?: number, maxDays?: number) =>
         shopper.checkout.post(
           {
+            ...held,
             delivery: deliveryTo({ country }),
             ...(expected !== undefined && {
               expected: { total: expected, currency: sold, maxDays },
@@ -131,14 +156,14 @@ const refused = (status: number, code: string) => ({
 describe.concurrent("Shipping per store and country", () => {
   test("charges the rate of the country, once, until the cart reaches the free shipping", async () => {
     const shop = await open();
-    const [{ variantId }, { cart, pay }] = await Promise.all([
+    const [{ variantId }, { add, pay }] = await Promise.all([
       sell(shop.id, 2500),
       shop.customer(),
     ]);
-    const first = await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query: { ...query, country: "BE" } },
-    );
+    const first = await add([{ variantId, quantity: 1 }], {
+      ...query,
+      country: "BE",
+    });
     expect(first.data).toMatchObject({
       shipping: { country: "BE", amount: 790, maxDays: 5 },
       shippingAmount: 790,
@@ -155,10 +180,10 @@ describe.concurrent("Shipping per store and country", () => {
       delivery: { address: { country: "BE" } },
     });
 
-    const reached = await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query: { ...query, country: "CH" } },
-    );
+    const reached = await add([{ variantId, quantity: 1 }], {
+      ...query,
+      country: "CH",
+    });
     expect(reached.data).toMatchObject({
       shipping: { country: "CH", amount: 1500, maxDays: 5 },
       subtotalAmount: 5000,
@@ -184,19 +209,9 @@ describe.concurrent("Shipping per store and country", () => {
         shop.customer(),
         closed.customer(),
       ]);
-    await Promise.all([
-      shopper.cart.patch(
-        { items: { add: [{ variantId, quantity: 1 }] } },
-        { query },
-      ),
-      stuck.cart.patch(
-        { items: { add: [{ variantId: kept, quantity: 1 }] } },
-        { query },
-      ),
-    ]);
     const [abroad, nowhere] = await Promise.all([
-      shopper.cart.get({ query: { ...query, country: "US" } }),
-      stuck.cart.get({ query }),
+      shopper.add([{ variantId, quantity: 1 }], { ...query, country: "US" }),
+      stuck.add([{ variantId: kept, quantity: 1 }]),
     ]);
     expect(abroad.data).toMatchObject({ shipping: null, shippingAmount: 0 });
     expect(abroad.data?.blockedBy).toContain("US");
@@ -246,7 +261,7 @@ describe.concurrent("Shipping per store and country", () => {
     });
   });
 
-  test("prices a cart for the last address, then the country of the visitor, then the cheapest one", async () => {
+  test("prices a cart for the country of the visitor, then the cheapest one", async () => {
     const shop = await open([
       { country: "FR", amount: 600, maxDays: 5 },
       { country: "BE", amount: 790, maxDays: 5 },
@@ -257,29 +272,22 @@ describe.concurrent("Shipping per store and country", () => {
       shop.customer({ [EDGE_COUNTRY_HEADER]: "FR" }),
       shop.customer({ [EDGE_COUNTRY_HEADER]: "T1" }),
     ]);
-    const add = { items: { add: [{ variantId, quantity: 1 }] } };
+    const items = [{ variantId, quantity: 1 }];
     const [near, cheapest] = await Promise.all([
-      traveller.cart.patch(add, { query }),
-      unknown.cart.patch(add, { query }),
+      traveller.add(items),
+      unknown.add(items),
     ]);
     expect(near.data?.shipping?.country).toBe("FR");
     expect(cheapest.data?.shipping?.country).toBe("LU");
-    const { error } = await traveller.pay("BE");
-    expect(error).toBeNull();
-    const back = await traveller.cart.get({ query });
-    expect(back.data?.shipping?.country).toBe("BE");
   });
 
   test("refuses the payment when the rate or a longer delivery changed after the cart was read", async () => {
     const shop = await open();
-    const [{ variantId, name }, { cart, pay }] = await Promise.all([
+    const [{ variantId, name }, { add, pay }] = await Promise.all([
       sell(shop.id, 1000),
       shop.customer(),
     ]);
-    await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query },
-    );
+    await add([{ variantId, quantity: 1 }]);
     let { version } = shop;
     const raise = async (amount: number, maxDays = 5) => {
       const { data, error } = await stores({ storeId: shop.id }).patch(
@@ -315,14 +323,11 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("a checkout waits for the rate being written, then refuses the old total", async () => {
     const shop = await open();
-    const [{ variantId }, { cart, pay }] = await Promise.all([
+    const [{ variantId }, { add, pay }] = await Promise.all([
       sell(shop.id, 1000),
       shop.customer(),
     ]);
-    await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query },
-    );
+    await add([{ variantId, quantity: 1 }]);
     const outcome = await runBlocked(
       testDb,
       (tx) =>
@@ -344,7 +349,7 @@ describe.concurrent("Shipping per store and country", () => {
   test("free shipping adds to a code that stacks with nothing", async () => {
     const shop = await open();
     const code = `S${randomLowerString(12).toUpperCase()}`;
-    const [{ variantId }, { cart }, created] = await Promise.all([
+    const [{ variantId }, { add }, created] = await Promise.all([
       sell(shop.id, 6000),
       shop.customer(),
       discounts.post({
@@ -357,9 +362,10 @@ describe.concurrent("Shipping per store and country", () => {
       }),
     ]);
     expect(created.error).toBeNull();
-    const { data } = await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] }, discountCode: code },
-      { query: { ...query, country: "FR" } },
+    const { data } = await add(
+      [{ variantId, quantity: 1 }],
+      { ...query, country: "FR" },
+      code,
     );
     expect(data).toMatchObject({
       discount: { code, problem: null },
@@ -371,14 +377,14 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("a free shipping only counts in its currencies, and a store says from which amount", async () => {
     const [euros, pounds] = await Promise.all([open(), open(EUROPE, "GBP")]);
-    const [{ variantId }, { cart }] = await Promise.all([
+    const [{ variantId }, { add }] = await Promise.all([
       sell(pounds.id, 9000),
       pounds.customer(),
     ]);
-    const { data } = await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query: { ...query, country: "FR" } },
-    );
+    const { data } = await add([{ variantId, quantity: 1 }], {
+      ...query,
+      country: "FR",
+    });
     expect(data).toMatchObject({ shippingAmount: 490, promotions: [] });
     const own = await discounts.post({
       translations: named("free from 30"),
@@ -402,36 +408,27 @@ describe.concurrent("Shipping per store and country", () => {
 
   test("a card payment is at least 1.00", async () => {
     const shop = await open([{ country: "FR", amount: 0, maxDays: 5 }]);
-    const [{ variantId }, { cart, pay }] = await Promise.all([
+    const [{ variantId }, { add, pay }] = await Promise.all([
       sell(shop.id, 99),
       shop.customer(),
     ]);
-    const { data } = await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query },
-    );
+    const { data } = await add([{ variantId, quantity: 1 }]);
     expect(data).toMatchObject({ totalAmount: 99 });
     expect(data?.blockedBy).not.toBeNull();
     expect(await pay("FR")).toMatchObject(
       refused(422, "ORDER_AMOUNT_TOO_SMALL"),
     );
-    await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query },
-    );
+    await add([{ variantId, quantity: 1 }]);
     expect(await pay("FR")).toMatchObject({ status: 201 });
   });
 
   test("a cart free of shipping holds items up to the highest amount", async () => {
     const shop = await open([{ country: "FR", amount: 500, maxDays: 5 }]);
-    const [{ variantId }, { cart }] = await Promise.all([
+    const [{ variantId }, { add }] = await Promise.all([
       sell(shop.id, MAX_PRICE),
       shop.customer(),
     ]);
-    const { data, error } = await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query },
-    );
+    const { data, error } = await add([{ variantId, quantity: 1 }]);
     expect(error).toBeNull();
     expect(data).toMatchObject({
       shippingAmount: 0,
@@ -445,16 +442,13 @@ describe.concurrent("Shipping per store and country", () => {
       { country: "FR", amount: 0, maxDays: 5 },
       { country: "BE", amount: 790, maxDays: 5 },
     ]);
-    const [{ variantId }, { cart }] = await Promise.all([
+    const [{ variantId }, { add, read }] = await Promise.all([
       sell(shop.id, 2000),
       shop.customer(),
     ]);
-    await cart.patch(
-      { items: { add: [{ variantId, quantity: 1 }] } },
-      { query },
-    );
+    await add([{ variantId, quantity: 1 }]);
     const hints = async (country: StoreModel.country) => {
-      const { data } = await cart.get({ query: { ...query, country } });
+      const { data } = await read({ ...query, country });
       return data?.promotions.filter(({ kind }) => kind === "FREE_SHIPPING");
     };
     expect(await hints("FR")).toEqual([]);

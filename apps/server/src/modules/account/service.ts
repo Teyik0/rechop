@@ -1,10 +1,5 @@
-import {
-  customerTenants,
-  db,
-  SNAPSHOT,
-  withTenant,
-} from "@rechop/server/lib/db";
-import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
+import { db } from "@rechop/server/lib/db";
+import { and, asc, desc, eq, gt, isNull, like, sql } from "drizzle-orm";
 
 import {
   accountTable,
@@ -18,66 +13,62 @@ import {
   passkeyTable,
   sessionTable,
   userTable,
+  verificationTable,
 } from "../../../drizzle/schema";
+import { AUTHORIZATION_CODE } from "./constants";
 import { AccountNotFound, AppNotFound, SessionNotFound } from "./errors";
-import { heldByMerchant } from "./helpers/export";
 
 export const accountService = {
   async export(userId: string) {
-    const [
-      [account],
-      signInMethods,
-      passkeys,
-      sessions,
-      apps,
-      teams,
-      organizationIds,
-    ] = await Promise.all([
-      db
-        .select({
-          id: userTable.id,
-          name: userTable.name,
-          email: userTable.email,
-          emailVerified: userTable.emailVerified,
-          image: userTable.image,
-          twoFactorEnabled: userTable.twoFactorEnabled,
-          lastLoginMethod: userTable.lastLoginMethod,
-          createdAt: userTable.createdAt,
-          updatedAt: userTable.updatedAt,
-        })
-        .from(userTable)
-        .where(eq(userTable.id, userId)),
-      db
-        .select({
-          provider: accountTable.providerId,
-          accountId: accountTable.accountId,
-          createdAt: accountTable.createdAt,
-        })
-        .from(accountTable)
-        .where(eq(accountTable.userId, userId))
-        .orderBy(asc(accountTable.createdAt)),
-      db
-        .select({ name: passkeyTable.name, createdAt: passkeyTable.createdAt })
-        .from(passkeyTable)
-        .where(eq(passkeyTable.userId, userId))
-        .orderBy(asc(passkeyTable.createdAt)),
-      accountService.sessions(userId),
-      accountService.apps(userId),
-      db
-        .select({
-          name: organizationTable.name,
-          role: memberTable.role,
-          since: memberTable.createdAt,
-        })
-        .from(memberTable)
-        .innerJoin(
-          organizationTable,
-          eq(organizationTable.id, memberTable.organizationId),
-        )
-        .where(eq(memberTable.userId, userId))
-        .orderBy(asc(memberTable.createdAt)),
-      customerTenants(db, userId),
-    ]);
+    const [[account], signInMethods, passkeys, sessions, apps, teams] =
+      await Promise.all([
+        db
+          .select({
+            id: userTable.id,
+            name: userTable.name,
+            email: userTable.email,
+            emailVerified: userTable.emailVerified,
+            image: userTable.image,
+            twoFactorEnabled: userTable.twoFactorEnabled,
+            lastLoginMethod: userTable.lastLoginMethod,
+            createdAt: userTable.createdAt,
+            updatedAt: userTable.updatedAt,
+          })
+          .from(userTable)
+          .where(eq(userTable.id, userId)),
+        db
+          .select({
+            provider: accountTable.providerId,
+            accountId: accountTable.accountId,
+            createdAt: accountTable.createdAt,
+          })
+          .from(accountTable)
+          .where(eq(accountTable.userId, userId))
+          .orderBy(asc(accountTable.createdAt)),
+        db
+          .select({
+            name: passkeyTable.name,
+            createdAt: passkeyTable.createdAt,
+          })
+          .from(passkeyTable)
+          .where(eq(passkeyTable.userId, userId))
+          .orderBy(asc(passkeyTable.createdAt)),
+        accountService.sessions(userId),
+        accountService.apps(userId),
+        db
+          .select({
+            name: organizationTable.name,
+            role: memberTable.role,
+            since: memberTable.createdAt,
+          })
+          .from(memberTable)
+          .innerJoin(
+            organizationTable,
+            eq(organizationTable.id, memberTable.organizationId),
+          )
+          .where(eq(memberTable.userId, userId))
+          .orderBy(asc(memberTable.createdAt)),
+      ]);
     if (!account) {
       return new AccountNotFound();
     }
@@ -95,15 +86,6 @@ export const accountService = {
       )
       .where(eq(invitationTable.email, account.email))
       .orderBy(asc(invitationTable.createdAt));
-    const merchants = await Promise.all(
-      organizationIds.map((organizationId) =>
-        withTenant(
-          organizationId,
-          (tx) => heldByMerchant(tx, userId),
-          SNAPSHOT,
-        ),
-      ),
-    );
     return {
       exportedAt: new Date(),
       account,
@@ -113,7 +95,6 @@ export const accountService = {
       apps,
       teams,
       invitations,
-      merchants: merchants.flat(),
     };
   },
 
@@ -193,6 +174,15 @@ export const accountService = {
             eq(oauthAccessTokenTable.userId, userId),
             eq(oauthAccessTokenTable.clientId, clientId),
             isNull(oauthAccessTokenTable.revoked),
+          ),
+        );
+      await tx
+        .delete(verificationTable)
+        .where(
+          and(
+            like(verificationTable.value, AUTHORIZATION_CODE),
+            sql`strpos(${verificationTable.value}, ${`"userId":${JSON.stringify(userId)}`}) > 0`,
+            sql`strpos(${verificationTable.value}, ${`"client_id":${JSON.stringify(clientId)}`}) > 0`,
           ),
         );
       return app;

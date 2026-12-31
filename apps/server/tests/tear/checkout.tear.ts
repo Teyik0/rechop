@@ -161,7 +161,9 @@ const shopHost = (o: { stock: number; code: boolean }) =>
         app.api.products({ id: app.item.productId }).get(query),
         app.api.orders.get({ query: { storeId: app.shop.id, take: 100 } }),
         app.code && app.api.discounts({ id: app.code.id }).get(),
-        ...app.buyers.map((shopper) => shopper.cart.get(query)),
+        ...app.buyers.map((shopper) =>
+          shopper.cart.quote.post(shopper.basket, query),
+        ),
       ]);
       assert(stock.data, "read-stock", JSON.stringify(stock.error?.value));
       assert(product.data, "read-product", `${product.status}`);

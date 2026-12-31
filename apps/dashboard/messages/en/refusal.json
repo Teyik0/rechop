@@ -6,6 +6,7 @@
   "refusal_already_merchant": "This account already belongs to a team: one per account.",
   "refusal_app_not_found": "This app no longer has access. Reload the page.",
   "refusal_session_not_found": "This session is already signed out. Reload the page.",
+  "refusal_sign_in_required": "Your session ended. Sign in again.",
   "refusal_store_handle_taken": "Another store already uses this handle.",
   "refusal_store_handle_reserved": "This handle is reserved.",
   "refusal_customer_not_found": "This customer no longer exists.",
@@ -206,6 +207,9 @@
   "refusal_customer_owner": "Only an owner of the team can forget a customer.",
   "refusal_customer_email_mismatch": "This is not this customer's email: type it exactly.",
   "refusal_customer_forgotten": "This customer is already forgotten: their sheet no longer holds a name or email.",
-  "refusal_customer_own_account": "This customer shops with a Rechop account, which they delete themselves.",
-  "refusal_customer_awaiting_payment": "An order of this customer awaits its payment (no. {orders}): cancel it, then forget them."
+  "refusal_customer_awaiting_payment": "An order of this customer awaits its payment (no. {orders}): cancel it, then forget them.",
+  "refusal_site_owner": "Only owners connect a site.",
+  "refusal_site_redirect": "This address is not on a verified site of your stores. Verify the domain in Settings › Domains, or use http://localhost while developing.",
+  "refusal_too_many_sites": "An organization connects 10 sites at most. Delete one first.",
+  "refusal_connected_site_not_found": "This connected site no longer exists. Reload the page."
 }

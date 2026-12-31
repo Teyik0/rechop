@@ -291,7 +291,7 @@ La boutique fonctionne avec le logiciel Rechop, qui traite ces données pour le 
 
 ## 2. Quelles données, et pourquoi
 
-Votre compte (nom, email, moyens de connexion) et votre panier, pour vous reconnaître et préparer votre commande.
+Votre compte (nom, email, moyens de connexion), pour vous reconnaître. Votre panier reste dans votre navigateur : la boutique le reçoit pour en calculer le prix.
 
 Votre compte ne vaut que chez ce vendeur, dans toutes ses boutiques. Il garde la date où vous avez prouvé votre adresse email avec un code, votre mot de passe sous une forme qui ne permet pas de le retrouver si vous en choisissez un, et l’identifiant de votre compte Google si vous vous connectez avec Google, qui nous donne alors votre nom et votre email. Chaque appareil connecté garde un jeton de session, et le vendeur voit seulement que vous avez un compte, depuis quand et par quels moyens vous vous connectez.
 
@@ -309,7 +309,7 @@ Le paiement se fait sur la page de Stripe : ni le vendeur ni Rechop ne voient le
 
 Une commande payée, avec votre nom, votre email et votre adresse, est gardée pendant les 10 ans de conservation des pièces comptables, comptés à partir de la clôture de l’exercice, même si vous supprimez votre compte.
 
-Votre compte, votre panier et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte, ou que le vendeur l’efface à votre demande.
+Votre compte et vos informations dans une commande jamais payée sont gardés jusqu’à ce que vous supprimiez votre compte, ou que le vendeur l’efface à votre demande.
 
 Un code envoyé par email vaut 10 minutes. Une session se ferme après 30 jours sans visite, et au plus tard après 180 jours.
 
@@ -333,7 +333,7 @@ Vos données ne sont ni vendues ni utilisées pour de la publicité.
 
 ## 5. Les cookies
 
-La boutique n’utilise que des cookies nécessaires : votre connexion, votre langue et votre pays de livraison. Avant votre connexion, votre panier est gardé dans la mémoire de votre navigateur. Elle ne mesure pas votre navigation, donc elle ne demande pas de consentement.
+La boutique n’utilise que des cookies nécessaires : votre langue, votre pays de livraison et, le temps d’une connexion avec Google, un cookie de sécurité. Votre connexion et votre panier sont gardés dans la mémoire de votre navigateur. Elle ne mesure pas votre navigation, donc elle ne demande pas de consentement.
 
 ## 6. Vos droits
 
@@ -349,7 +349,7 @@ The shop runs on the Rechop software, which processes these data on behalf of th
 
 ## 2. Which data, and why
 
-Your account (name, email, means of signing in) and your cart, to recognise you and prepare your order.
+Your account (name, email, means of signing in), to recognise you. Your cart stays in your browser: the shop receives it to price it.
 
 Your account is valid at this seller only, in all of its shops. It keeps the date you proved your email address with a code, your password in a form that cannot be turned back into it if you choose one, and the identifier of your Google account if you sign in with Google, which then gives us your name and email. Each device signed in keeps a session token, and the seller only sees that you have an account, since when and how you sign in.
 
@@ -367,7 +367,7 @@ You pay on the page of Stripe: neither the seller nor Rechop sees your card numb
 
 A paid order, with your name, email and address, is kept for the 10 years accounting records must be kept, counted from the end of the financial year, even if you delete your account.
 
-Your account, your cart and your details in an order never paid are kept until you delete your account, or the seller erases it at your request.
+Your account and your details in an order never paid are kept until you delete your account, or the seller erases it at your request.
 
 A code sent by email is valid for 10 minutes. A session closes after 30 days without a visit, and after 180 days at the latest.
 
@@ -391,7 +391,7 @@ Your data are neither sold nor used for advertising.
 
 ## 5. Cookies
 
-The shop only uses necessary cookies: your session, your language and your shipping country. Before you sign in, your cart is kept in the storage of your browser. It does not track your browsing, so it asks for no consent.
+The shop only uses necessary cookies: your language, your shipping country and, while you sign in with Google, a security cookie. Your session and your cart are kept in the storage of your browser. It does not track your browsing, so it asks for no consent.
 
 ## 6. Your rights
 

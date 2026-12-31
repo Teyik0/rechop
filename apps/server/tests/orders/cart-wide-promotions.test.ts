@@ -18,6 +18,7 @@ import {
   shopOrigin,
   shopPages,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 
 const BOTH_PROMOTIONS =
   /^(?<first>Welcome|Free grinder) \+ (?<second>Welcome|Free grinder)$/u;
@@ -90,15 +91,12 @@ describe.concurrent("Cart-wide promotions", () => {
       ]),
     );
     const shopper = treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     });
     const { data: cart } = await shopper
       .stores({ storeId: spiceWorldStoreId })
-      .cart.patch(
-        { items: { add: [{ variantId: spice.id, quantity: 3 }] } },
+      .cart.quote.post(
+        { items: [{ variantId: spice.id, quantity: 3 }] },
         { query: { locale: LOCALE } },
       );
     expect(cart).toMatchObject({
@@ -114,7 +112,12 @@ describe.concurrent("Cart-wide promotions", () => {
     const { data: placed, error } = await shopper
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
-        { ...shopPages, termsId, delivery },
+        {
+          ...shopPages,
+          termsId,
+          delivery,
+          items: [{ variantId: spice.id, quantity: 3 }],
+        },
         { query: { locale: LOCALE } },
       );
     expect(error).toBeNull();

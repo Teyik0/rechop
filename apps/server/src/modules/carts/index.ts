@@ -1,11 +1,12 @@
 import { EDGE_COUNTRY_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
-import { shopperIp } from "@rechop/server/lib/shopper-ip";
 import {
-  betterAuthPlugin,
-  delegatedUsers,
-} from "@rechop/server/plugins/auth.plugin";
+  agentCalls,
+  SHOP_AGENT,
+  shopperIp,
+} from "@rechop/server/lib/shopper-ip";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
+import { loggerPlugin } from "@rechop/server/plugins/logger.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
@@ -14,7 +15,7 @@ import { mcpPlugin } from "../mcp/tools";
 import { BuyerRequired } from "../orders/errors";
 import * as OrderModel from "../orders/model";
 import { orderService } from "../orders/service";
-import { originRefusal, storePlugin } from "../stores/plugin";
+import { storePlugin } from "../stores/plugin";
 import * as CartModel from "./model";
 import { cartService } from "./service";
 
@@ -26,88 +27,9 @@ const storeCartRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
-  .use(betterAuthPlugin)
+  .use(loggerPlugin)
   .use(storePlugin)
   .use(mcpPlugin)
-  .get(
-    "/",
-    {
-      access: "login",
-      shopper: true,
-      storeLocale: true,
-      query: CartModel.cartQuery,
-      response: { 200: CartModel.cart },
-      mcp: {
-        name: "get_cart",
-        audience: ["shop"],
-        description:
-          "Return the user's cart priced now: lines with their id, the choices of a pack with choices (selections, each surcharge included in unitPrice) and their issue (UNAVAILABLE, INSUFFICIENT_STOCK, CHOICE_INCOMPLETE when the pack changed and the line must be chosen again, CHOICE_UNAVAILABLE when a chosen item is no longer for sale or out of stock) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the amount of eligible items still missing (0: add any eligible item), totals, all in the smallest unit of the cart's currency, shipping (the country the cart is priced for and its rate; pass country, an ISO code such as FR, for another one), pickupLocations (where the user can collect the order for free instead, and the times when they can come; pass delivery PICKUP and its id as locationId to price it so, then pickup is that place) and blockedBy, the reason checkout would refuse (null when ready).",
-      },
-    },
-    async ({ query, request, set, shop, user }) => {
-      set.headers["cache-control"] = "private, no-store";
-      return await cartService.get({
-        ...query,
-        near: request.headers.get(EDGE_COUNTRY_HEADER),
-        organizationId: shop.organizationId,
-        storeId: shop.id,
-        userId: user.id,
-      });
-    },
-  )
-  .patch(
-    "/",
-    {
-      access: "login",
-      shopper: true,
-      body: CartModel.patchBody,
-      storeLocale: true,
-      query: CartModel.cartQuery,
-      response: { 200: CartModel.cart },
-      mcp: {
-        name: "update_cart",
-        audience: ["shop"],
-        description:
-          "Change the user's cart in one call. items.add adds units: an item with the same variant and the same choices as a line raises its quantity, any other becomes a new line. For a pack with choices (get_product shows choice: true), send selections: for every slot with several options or a collection, the optionIds picked with their quantities summing to the slot quantity, and for a collection option the picked variantId. items.set gives the total quantity wanted for a line, by its id from get_cart (not an increment); items.remove drops lines by id; discountCode applies a code the user gave you, null removes it. All or nothing: the whole call is refused when a line it adds or raises is not for sale or short of stock, or when it would take the stock another line holds (lines get stock in cart order); INSUFFICIENT_STOCK then gives in available the quantity that line can reach. A line already short does not block changes to the others, and lowering it is accepted. Every wrong line id or choice is listed in details.problems. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
-      },
-    },
-    async ({ body, query, shop, user, request, server }) =>
-      await cartService.patch({
-        ...body,
-        ...query,
-        near: request.headers.get(EDGE_COUNTRY_HEADER),
-        organizationId: shop.organizationId,
-        storeId: shop.id,
-        userId: user.id,
-        addedBy: delegatedUsers.get(request)?.agent.id ?? null,
-        ip: shopperIp(
-          request,
-          server,
-          env.PROXY_SECRET,
-          env.BEHIND_EDGE === "1",
-        ),
-      }),
-  )
-  .post(
-    "/merge",
-    {
-      access: "login",
-      shopper: true,
-      body: CartModel.itemsBody,
-      storeLocale: true,
-      query: CartModel.cartQuery,
-      response: { 200: CartModel.mergeResult },
-    },
-    async ({ body, query, request, shop, user }) =>
-      await cartService.merge({
-        ...body,
-        ...query,
-        near: request.headers.get(EDGE_COUNTRY_HEADER),
-        organizationId: shop.organizationId,
-        storeId: shop.id,
-        userId: user.id,
-      }),
-  )
   .post(
     "/quote",
     {
@@ -117,9 +39,13 @@ const storeCartRouter = new Elysia({
       customerIfAny: true,
       query: CartModel.cartQuery,
       response: { 200: CartModel.cart },
-      detail: {
-        operationId: "quote_cart",
+      mcp: {
+        name: "quote_cart",
+        audience: ["shop"],
+        readOnly: true,
         description:
+          "Price the cart you keep for the customer, without saving anything: items (variantId, quantity and, for a pack with choices, selections), discountCode only when the customer gave you one, and replaces, the order.id of their earlier unpaid order, whose stock and code then count as free. Returns the lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK with the quantity still available, CHOICE_INCOMPLETE or CHOICE_UNAVAILABLE: choose it again), the promotions, the discount code and why it does not apply, shipping (the country the cart is priced for and its rate, maxDays the longest delivery; pass country, an ISO code such as FR, for another one), pickupLocations (where the customer can collect the order for free and the times when they can come; pass delivery PICKUP and its id as locationId to price it so), the totals in the smallest unit of the currency, and blockedBy, the reason checkout_cart would refuse (null when ready). Price it again after every change and right before checkout_cart. Trying many codes is refused for a minute (DISCOUNT_ATTEMPTS_EXCEEDED).",
+        publicDescription:
           "Price a cart kept by the site, without saving anything: its lines with their issue, promotions, shipping, pickup places and total. With the token of a signed-in customer, it is priced as their order will be: what they alone are offered, and their own unpaid order counted as free (replaces is then ignored). discountCode applies a code the customer typed: discount.problem says why it does not apply, and trying many codes is refused for a minute (DISCOUNT_ATTEMPTS_EXCEEDED). Read it again before each payment: a price or a stock read from the catalog can be a minute old. blockedBy says why the order would be refused, null when it would not.",
       },
     },
@@ -150,13 +76,12 @@ const checkoutRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
-  .use(betterAuthPlugin)
+  .use(loggerPlugin)
   .use(storePlugin)
   .use(mcpPlugin)
   .post(
     "/",
     {
-      access: "guest",
       storeLocale: true,
       anySite: true,
       customerIfAny: true,
@@ -165,7 +90,8 @@ const checkoutRouter = new Elysia({
       mcp: {
         name: "checkout_cart",
         audience: ["shop"],
-        hidden: ["guest", "items", "discountCode"],
+        hidden: ["items", "discountCode"],
+        required: ["guest"],
         pages: {
           returnUrl: "checkout/success",
           cancelUrl: "cart",
@@ -174,7 +100,7 @@ const checkoutRouter = new Elysia({
         publicDescription:
           "Order for a customer and return checkoutUrl, the Stripe page where they pay: send them there. Without an account, send guest. With the token of a signed-in customer, send items and discountCode at the root instead: the order takes the name and the email of the account (ACCOUNT_NAME_REQUIRED while it has no name, SESSION_REQUIRED once the session ended), and replaces their earlier unpaid order by itself. Call it from the customer's browser, never from your server: orders are limited by network, so all the customers of a server would share one limit. Send guest, delivery, the three pages of the site, termsId (terms.id of /legal, once the customer accepted those terms) and expected, what they saw. To collect, delivery takes at, one of the times of the place in the cart. The stock is held until order.expiresAt. Keep order.id: if the customer comes back without paying, send it as guest.replaces in the next order, and as replaces when pricing the cart. Nothing is recorded about an abandoned order's customer. The refusals to show: RETURN_URL_NOT_ALLOWED (prove the site first), PRICE_CHANGED (price the cart again), PICKUP_TIME_GONE (let them pick one of its times: none means the place is closed for now), TERMS_CHANGED, ADDRESS_NOT_FOUND, ADDRESS_UNCONFIRMED, CHECKOUT_IN_PROGRESS (the earlier order is being paid, or could not be closed yet: send the same request again in a moment), ORDER_NOT_REPLACEABLE (the earlier order was paid: forget its id and tell the customer), CHECKOUT_LIMIT_REACHED (20 orders an hour from one network without an account, or with one account).",
         description:
-          "First give the user the terms of sale of the store (get_legal, in the same locale), and once they said they accept them, send terms.id as termsId. TERMS_CHANGED: read them again, the merchant has just published others. Order the user's cart and return checkoutUrl, the Stripe page where they pay: give them that link, you never pay. The stock is held until order.expiresAt; a new call cancels the earlier unpaid order of this store and closes its link, so only the latest link works. CHECKOUT_IN_PROGRESS: the earlier link was just paid, and that order is now paid (list their orders), or another checkout runs at the same time: ask them to finish it. PAYMENTS_NOT_READY or STORE_NOT_READY: the store cannot take orders yet, nothing to retry. CHECKOUT_LIMIT_REACHED: this account started 20 orders in an hour, tell the user to try again later. Send delivery { method: HOME, address } to ship the order, or { method: PICKUP, locationId, at } (an id from pickupLocations of get_cart, and one of its times, chosen by the user) for the user to collect it for free: they get an email once it is ready. PICKUP_NOT_OFFERED: that place no longer offers it, read the cart again. PICKUP_TIME_GONE: that time is no longer possible, ask the user to pick one of the times it returns. Without delivery, the order ships to the address of their last delivery in this store: read order.delivery.address back to them with the total and the longest delivery time (order.maxDays, in days), or when it is ready to collect (order.pickupAt, in the time zone of order.delivery): an order paid too late for that time gets the next one possible, which the confirmation email gives. SHIPPING_ADDRESS_REQUIRED: nothing was ever shipped to them, ask for the address or where to collect. ADDRESS_UNCONFIRMED: read the address back, and send addressConfirmed only once they confirm it.",
+          "Order for the customer and return checkoutUrl, the Stripe page where they pay: give them that link with the total, you never pay and never ask for a card. Send guest: their email (the order and its emails go there) and name, the items you priced with quote_cart and the discountCode the customer gave you, and replaces, the order.id of their earlier unpaid order once they change their mind, which this one then replaces. Send delivery { method: HOME, address } to ship it, or { method: PICKUP, locationId, at } (a place of pickupLocations of the quote, and one of its times, chosen by the customer) for them to collect it for free; termsId, terms.id of get_legal, only once they said they accept those terms; and expected, the total, currency and shipping.maxDays of the last quote. The stock is held until order.expiresAt. Refusals: PRICE_CHANGED (quote again and show the new total), TERMS_CHANGED (show the new terms and ask again), PICKUP_TIME_GONE (let them pick one of the times it returns), PICKUP_NOT_OFFERED, ADDRESS_NOT_FOUND, ADDRESS_UNCONFIRMED (read the address back and send addressConfirmed once they confirm it), CHECKOUT_IN_PROGRESS (the earlier order is being paid: send the same request again in a moment), ORDER_NOT_REPLACEABLE (the earlier order was paid: drop replaces and tell them), PAYMENTS_NOT_READY or STORE_NOT_READY (the store cannot take orders yet), CHECKOUT_LIMIT_REACHED (too many orders from agents on this network this hour: try again later, or order on the shop's site).",
       },
     },
     async ({
@@ -185,7 +111,6 @@ const checkoutRouter = new Elysia({
       server,
       shop,
       staleToken,
-      user,
     }) => {
       const order = {
         ...body,
@@ -201,7 +126,11 @@ const checkoutRouter = new Elysia({
         ),
       };
       if (guest) {
-        return await cartService.checkoutGuest({ ...order, guest });
+        return await cartService.checkoutGuest({
+          ...order,
+          guest,
+          placedBy: agentCalls.has(request) ? SHOP_AGENT : null,
+        });
       }
       if (customer) {
         return await cartService.checkoutCustomer({
@@ -211,20 +140,7 @@ const checkoutRouter = new Elysia({
           discountCode,
         });
       }
-      if (staleToken || items) {
-        return new SessionRequired();
-      }
-      if (!user) {
-        return new BuyerRequired();
-      }
-      return (
-        (await originRefusal(request, shop.id)) ??
-        (await cartService.checkout({
-          ...order,
-          userId: user.id,
-          placedBy: delegatedUsers.get(request)?.agent.id ?? null,
-        }))
-      );
+      return staleToken || items ? new SessionRequired() : new BuyerRequired();
     },
   )
   .post(

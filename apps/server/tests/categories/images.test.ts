@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { crc32, deflateSync } from "node:zlib";
 
+import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import {
   categoryTranslationTable,
   imageDeletionTable,
+  imageTable,
 } from "../../drizzle/schema";
 import type { MultiSizeUploadData, utapi } from "../../src/lib/images";
 import { testDb } from "../setup";
@@ -50,6 +52,38 @@ const widePng = (width: number) => {
 };
 
 describe.concurrent("category images", () => {
+  test("keeps a replaced file as long as a cached page can show it", async () => {
+    const category = await createTestCategory({ testDb });
+    const [old] = await db
+      .select()
+      .from(imageTable)
+      .where(eq(imageTable.id, category.imageId));
+    expectDefined(old);
+    const { error } = await api
+      .categories({ id: category.id })
+      .patch(
+        { file: file(filePath2) },
+        { headers: { "x-version": category.version } },
+      );
+    expect(error).toBeNull();
+    const queued = await db
+      .select({ notBefore: imageDeletionTable.notBefore })
+      .from(imageDeletionTable)
+      .where(
+        inArray(imageDeletionTable.fileKey, [
+          old.keyThumb,
+          old.keyMedium,
+          old.keyLarge,
+        ]),
+      );
+    expect(queued).toHaveLength(3);
+    for (const { notBefore } of queued) {
+      expect(notBefore.getTime()).toBeGreaterThan(
+        Date.now() + (MAX_CDN_AGE_MINUTES - 1) * 60_000,
+      );
+    }
+  });
+
   test("should refuse to claim uploads the cleanup may already have deleted", async () => {
     const { claimUploads } = await import("@rechop/server/lib/images");
     const ids = Array.from({ length: 3 }, () => Bun.randomUUIDv7());

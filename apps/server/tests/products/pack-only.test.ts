@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -12,7 +11,6 @@ import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createShop,
-  createShopper,
   createTestCategory,
   createTestStock,
   delivery,
@@ -24,9 +22,9 @@ import {
   mockUtapi,
   named,
   randomLowerString,
-  shopOrigin,
   translated,
 } from "../utils/helper";
+import { createShopper, shopperHeaders } from "../utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -37,10 +35,7 @@ const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
 const shopper = async () =>
   treaty(cartRouter, {
-    headers: {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-    },
+    headers: await shopperHeaders(),
   });
 
 const read = async (id: string) => {
@@ -182,16 +177,15 @@ describe.concurrent("Variants sold only inside packs", () => {
     const cart = await shopper();
     const inStore = cart.stores({ storeId: spiceWorldStoreId }).cart;
     const query = { query: { locale: LOCALE } };
-    const alone = await inStore.patch(
-      { items: { add: [{ variantId: small.id, quantity: 1 }] } },
+    const alone = await inStore.quote.post(
+      { items: [{ variantId: small.id, quantity: 1 }] },
       query,
     );
-    expect(alone.error).toMatchObject({
-      status: 409,
-      value: { code: "VARIANT_NOT_AVAILABLE" },
-    });
-    const { data: added, error } = await inStore.patch(
-      { items: { add: [{ variantId: box.variant.id, quantity: 1 }] } },
+    expect(alone.data?.lines).toMatchObject([
+      { variantId: small.id, issue: "UNAVAILABLE" },
+    ]);
+    const { data: added, error } = await inStore.quote.post(
+      { items: [{ variantId: box.variant.id, quantity: 1 }] },
       query,
     );
     expect(error).toBeNull();

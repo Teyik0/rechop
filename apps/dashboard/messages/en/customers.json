@@ -68,7 +68,7 @@
   "customers_forget_title": "Forget {name}?",
   "customers_forget_intro": "It cannot be undone: nothing can be restored. An email tells the customer, at the address you erase.",
   "customers_forget_erased_title": "What is erased",
-  "customers_forget_erased": "Their name and email address, their account (password, Google, signed-in devices, pending codes), their carts, and what their orders never paid kept of them. An account opened later with the same address starts from nothing.",
+  "customers_forget_erased": "Their name and email address, their account (password, Google, signed-in devices, pending codes), and what their orders never paid kept of them. An account opened later with the same address starts from nothing.",
   "customers_forget_kept_title": "What stays",
   "customers_forget_kept": "Their paid or refunded orders, with the name, email and address of the purchase, and their withdrawals: the law requires you to keep your accounting records for 10 years. Their purchases stay in your figures.",
   "customers_forget_type": "Type their email to confirm: {email}",

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
@@ -28,12 +27,13 @@ import {
   mockStripe,
   mockUtapi,
   named,
+  newBuyer,
   ownStock,
   payOrder,
   randomLowerString,
-  shopperAt,
   translated,
 } from "../utils/helper";
+import { signInShopper } from "../utils/shoppers";
 import { serveDomains } from "../utils/stores";
 
 await mockUtapi();
@@ -62,11 +62,15 @@ const open = async (sold: currency, shopper?: string) => {
   });
   const host = `${handle}.example.com`;
   await serveDomains(testDb, id, { add: [host] });
-  const headers = {
-    cookie: shopper ?? (await createSessionCookie(testDb, "customer")),
-    [PUBLIC_ORIGIN_HEADER]: originOf(host),
+  return {
+    id,
+    version,
+    ...(await signInShopper({
+      buyer: shopper,
+      origin: originOf(host),
+      storeId: id,
+    })),
   };
-  return { id, version, ...(await shopperAt(headers, id)) };
 };
 type Shop = Awaited<ReturnType<typeof open>>;
 
@@ -132,15 +136,15 @@ const edit = async (
     { headers: { "x-version": discount.version } },
   );
 
-const apply = async (
+const quote = async (
   { cart }: Shop,
   variantId: string,
   quantity: number,
   discountCode?: string,
 ) =>
-  await cart.patch(
+  await cart.quote.post(
     {
-      items: { add: [{ variantId, quantity }] },
+      items: [{ variantId, quantity }],
       ...(discountCode && { discountCode }),
     },
     query,
@@ -164,6 +168,13 @@ const notInStore = {
   value: { code: "DISCOUNT_NOT_IN_STORE" },
 };
 
+const NOT_IN_STORE = "This discount code is not valid in this store";
+
+const quotedNotInStore = {
+  discount: { problem: NOT_IN_STORE },
+  blockedBy: NOT_IN_STORE,
+};
+
 const welcome = {
   kind: "AMOUNT",
   appliesTo: "ORDER",
@@ -182,9 +193,9 @@ describe.concurrent("Discounts per store", () => {
     ]);
     const variantId = await sell([euros, pounds]);
     const [short, inEuros, inPounds] = [
-      await apply(euros, variantId, 2, code.code),
-      await apply(euros, variantId, 1),
-      await apply(pounds, variantId, 2, code.code),
+      await quote(euros, variantId, 2, code.code),
+      await quote(euros, variantId, 3, code.code),
+      await quote(pounds, variantId, 2, code.code),
     ];
     expect(short.data).toMatchObject({
       discountAmount: 0,
@@ -234,7 +245,7 @@ describe.concurrent("Discounts per store", () => {
       }),
       offer({ ...targeted, kind: "PERCENT", percent: 10 }),
     ]);
-    const { data: cart } = await apply(francs, variantId, 5);
+    const { data: cart } = await quote(francs, variantId, 5);
     expect(cart).toMatchObject({ currency: "CHF", discountAmount: 500 });
     const shown = cart?.promotions.map(({ discountId }) => discountId);
     expect(shown).toContain(percent.id);
@@ -242,10 +253,10 @@ describe.concurrent("Discounts per store", () => {
       expect(shown).not.toContain(id);
     }
     const [inCart, atCheckout] = [
-      await apply(francs, variantId, 1, coded.code),
+      await quote(francs, variantId, 6, coded.code),
       await checkout(francs, variantId, 5, coded.code),
     ];
-    expect(inCart.error).toMatchObject(notInStore);
+    expect(inCart.data).toMatchObject(quotedNotInStore);
     expect(atCheckout.error).toMatchObject(notInStore);
 
     const { error } = await edit(coded, {
@@ -255,7 +266,7 @@ describe.concurrent("Discounts per store", () => {
       ],
     });
     expect(error).toBeNull();
-    const { data: opened } = await apply(francs, variantId, 1, coded.code);
+    const { data: opened } = await quote(francs, variantId, 6, coded.code);
     expect(opened).toMatchObject({ discountAmount: 700 });
   });
 
@@ -283,17 +294,17 @@ describe.concurrent("Discounts per store", () => {
       storeIds: [chosen.id],
     });
     const [accepted, refused, late, open10] = [
-      await apply(chosen, variantId, 1, limited.code),
-      await apply(other, variantId, 1, limited.code),
-      await apply(later, variantId, 1, limited.code),
-      await apply(later, variantId, 1, everywhere.code),
+      await quote(chosen, variantId, 1, limited.code),
+      await quote(other, variantId, 1, limited.code),
+      await quote(later, variantId, 1, limited.code),
+      await quote(later, variantId, 1, everywhere.code),
     ];
     expect(accepted.data).toMatchObject({ discountAmount: 200 });
     expect(
       accepted.data?.promotions.map(({ discountId }) => discountId),
     ).toContain(automatic.id);
-    expect(refused.error).toMatchObject(notInStore);
-    expect(late.error).toMatchObject(notInStore);
+    expect(refused.data).toMatchObject(quotedNotInStore);
+    expect(late.data).toMatchObject(quotedNotInStore);
     expect(open10.data).toMatchObject({ discountAmount: 100 });
     expect(
       open10.data?.promotions.map(({ discountId }) => discountId),
@@ -301,7 +312,7 @@ describe.concurrent("Discounts per store", () => {
   });
 
   test("once per customer counts the orders of every store", async () => {
-    const shopper = await createSessionCookie(testDb, "customer");
+    const shopper = newBuyer();
     const [euros, pounds, code] = await Promise.all([
       open("EUR", shopper),
       open("GBP", shopper),
@@ -319,32 +330,26 @@ describe.concurrent("Discounts per store", () => {
     });
   });
 
-  test("a code already in the cart stops there once its discount leaves the store", async () => {
+  test("a code in the cart stops there once its discount leaves the store", async () => {
     const [shop, elsewhere, code] = await Promise.all([
       open("EUR"),
       open("EUR"),
       offer(welcome),
     ]);
     const variantId = await sell([shop, elsewhere]);
-    const { data: held } = await apply(shop, variantId, 3, code.code);
+    const { data: held } = await quote(shop, variantId, 3, code.code);
     expect(held).toMatchObject({ discountAmount: 500 });
     const { data: moved } = await edit(code, { storeIds: [elsewhere.id] });
     expect(moved).toMatchObject({ storeIds: [elsewhere.id], version: 2 });
-    const { data: cart } = await shop.cart.get(query);
+    const { data: cart } = await quote(shop, variantId, 3, code.code);
     expect(cart).toMatchObject({
       discountAmount: 0,
-      discount: {
-        code: code.code,
-        problem: "This discount code is not valid in this store",
-      },
-      blockedBy: "This discount code is not valid in this store",
+      discount: { code: code.code, problem: NOT_IN_STORE },
+      blockedBy: NOT_IN_STORE,
     });
-    const refused = await shop.checkout.post({ delivery }, query);
+    const refused = await checkout(shop, variantId, 3, code.code);
     expect(refused.error).toMatchObject(notInStore);
-    const { data: freed } = await shop.cart.patch(
-      { discountCode: null },
-      query,
-    );
+    const { data: freed } = await quote(shop, variantId, 3);
     expect(freed).toMatchObject({ discount: null, blockedBy: null });
   });
 
@@ -471,10 +476,10 @@ describe.concurrent("Discounts per store", () => {
     );
     expect(error).toBeNull();
     const variantId = await sell([shop]);
-    const { data: cart } = await apply(shop, variantId, 3);
+    const { data: cart } = await quote(shop, variantId, 3);
     expect(cart).toMatchObject({ currency: "CHF", discountAmount: 0 });
-    const coded = await apply(shop, variantId, 1, code.code);
-    expect(coded.error).toMatchObject(notInStore);
+    const coded = await quote(shop, variantId, 3, code.code);
+    expect(coded.data).toMatchObject(quotedNotInStore);
   });
 
   test("the database keeps a store a discount names, so the discount never opens to every store", async () => {

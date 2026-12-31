@@ -9,7 +9,11 @@
     "./lint/project-type-builder.grit",
   ],
   "files": {
-    "includes": ["!packages/sdk/src/contract.gen.ts"],
+    "includes": [
+      "!packages/sdk/src/contract.gen.ts",
+      "!packages/sdk/src/admin.gen.ts",
+      "!packages/sdk/contract/shared.gen.d.ts",
+    ],
   },
   "formatter": {
     "enabled": false,

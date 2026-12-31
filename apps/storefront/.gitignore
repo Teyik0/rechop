@@ -1,3 +1,6 @@
 .furin/
 furin-env.d.ts
 src/paraglide/
+node_modules/
+.env.local
+.env

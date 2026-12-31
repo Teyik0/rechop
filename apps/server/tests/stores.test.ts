@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { authIssuer, env } from "@rechop/server/lib/env";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { localeRouter } from "@rechop/server/modules/locales";
+import { organizationRouter } from "@rechop/server/modules/organizations";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
@@ -21,8 +23,8 @@ import {
   expectNoDrift,
   LOCALE,
   randomLowerString,
+  shopOrigin,
 } from "./utils/helper";
-import { recordPurges } from "./utils/storefront";
 import { serveDomains } from "./utils/stores";
 
 const ENGLISH = "en" as const;
@@ -104,6 +106,8 @@ describe.concurrent("Stores", () => {
       locales: [{ code: LOCALE, isDefault: true }],
       shipping: [],
       freeShippingFrom: 5000,
+      googleSignIn: true,
+      mcpUrl: `https://${frenchHost}/shop/mcp`,
     });
     expect(second.data).toEqual({
       id: bilingual.id,
@@ -116,6 +120,8 @@ describe.concurrent("Stores", () => {
       ],
       shipping: [],
       freeShippingFrom: 5000,
+      googleSignIn: true,
+      mcpUrl: `https://${bilingualHost}/shop/mcp`,
     });
 
     const { data: profile } = await anyone
@@ -136,6 +142,30 @@ describe.concurrent("Stores", () => {
       value: { code: "STORE_LOCALE_NOT_SERVED" },
     });
     expect(englishToo.error).toBeNull();
+  });
+
+  test("gives the shop's MCP server on the domain added last, and none without a domain", async () => {
+    const store = await createStore({ domains: [] });
+    const { profile } = anyone.stores({ storeId: store.id });
+    expect((await profile.get()).data?.mcpUrl).toBeNull();
+
+    const [first, second] = [domain(), domain()];
+    await serveDomains(testDb, store.id, { add: [first] });
+    expect((await profile.get()).data?.mcpUrl).toBe(
+      `https://${first}/shop/mcp`,
+    );
+    await serveDomains(testDb, store.id, { add: [second] });
+    const [byId, byFirst] = await Promise.all([
+      profile.get(),
+      anyone.stores.host({ host: first }).get(),
+    ]);
+    expect(byId.data?.mcpUrl).toBe(`https://${second}/shop/mcp`);
+    expect(byFirst.data?.mcpUrl).toBe(`https://${second}/shop/mcp`);
+
+    await serveDomains(testDb, store.id, { remove: [second] });
+    expect((await profile.get()).data?.mcpUrl).toBe(
+      `https://${first}/shop/mcp`,
+    );
   });
 
   test("finds no store for an unknown domain", async () => {
@@ -229,16 +259,11 @@ describe.concurrent("Stores", () => {
 
   test("changes nothing for an empty patch", async () => {
     const store = await createStore();
-    const { result, stale, gone, hosts } = await recordPurges(() =>
-      stores({ storeId: store.id }).patch(
-        {
-          locales: { add: [LOCALE], remove: [] },
-        },
-        { headers: { "x-version": store.version } },
-      ),
+    const { data } = await stores({ storeId: store.id }).patch(
+      { locales: { add: [LOCALE], remove: [] } },
+      { headers: { "x-version": store.version } },
     );
-    expect(result.data).toEqual(store);
-    expect([...stale, ...gone, ...hosts]).toEqual([]);
+    expect(data).toEqual(store);
   });
 
   test("writes a store under the version it was read at, and keeps it when nothing changes", async () => {
@@ -297,7 +322,7 @@ describe.concurrent("Stores", () => {
     ).toBe(false);
   });
 
-  test("keeps the address the store's customers reply to, without purging its pages", async () => {
+  test("keeps the address the store's customers reply to", async () => {
     const store = await createStore();
     expect(store.contactEmail).toBeNull();
     const patch = (contactEmail: string | null, version: number) =>
@@ -307,9 +332,7 @@ describe.concurrent("Stores", () => {
       );
     const address = "hello@shop.example.com";
 
-    const { result, stale, gone, hosts } = await recordPurges(() =>
-      patch(address, store.version),
-    );
+    const result = await patch(address, store.version);
     expect(result.error).toBeNull();
     expectDefined(result.data);
     expect(result.data).toEqual({
@@ -318,7 +341,6 @@ describe.concurrent("Stores", () => {
       updatedAt: result.data.updatedAt,
       version: store.version + 1,
     });
-    expect([...stale, ...gone, ...hosts]).toEqual([]);
 
     const same = await patch(address, result.data.version);
     expect(same.data).toEqual(result.data);
@@ -340,22 +362,6 @@ describe.concurrent("Stores", () => {
     expect(removed.data?.contactEmail).toBeNull();
     const { data: read } = await stores({ storeId: store.id }).get();
     expect(read).toEqual(removed.data);
-  });
-
-  test("purges the store pages, and drops a language it stops serving", async () => {
-    const store = await createStore({ served: [LOCALE, ENGLISH] });
-    const [host] = store.domains;
-    expectDefined(host);
-    const { result, stale, gone, hosts } = await recordPurges(() =>
-      stores({ storeId: store.id }).patch(
-        { locales: { remove: [ENGLISH] } },
-        { headers: { "x-version": store.version } },
-      ),
-    );
-    expect(result.error).toBeNull();
-    expect(hosts).toContain(`host:${host}`);
-    expect(stale).toEqual([`store:${store.id}`]);
-    expect(gone).toEqual([`store:${store.id}:locale:${ENGLISH}`]);
   });
 
   test("takes no domain from a merchant: only the platform writes them", async () => {
@@ -382,22 +388,16 @@ describe.concurrent("Stores", () => {
     expect(error).toMatchObject({ status: 404 });
   });
 
-  test("lets Better Auth trust a domain only while a store serves it", async () => {
+  test("never lets Better Auth take the domain of a store as its own, served or not", async () => {
     const store = await createStore({ domains: [] });
     const host = domain();
     const platform = authIssuer(env.BETTER_AUTH_URL);
-    expect(await anyone.stores.host({ host }).get()).toMatchObject({
-      status: 404,
-    });
     expect(await issuerOn(host)).toBe(platform);
 
     await serveDomains(testDb, store.id, { add: [host] });
     expect(await anyone.stores.host({ host }).get()).toMatchObject({
       status: 200,
     });
-    expect(await issuerOn(host)).toBe(authIssuer(originOf(host)));
-
-    await serveDomains(testDb, store.id, { remove: [host] });
     expect(await issuerOn(host)).toBe(platform);
   });
 
@@ -604,6 +604,35 @@ describe.concurrent("Stores", () => {
     });
     expect(listed.data).toEqual([]);
     expect(refused.error).toMatchObject({ status: 403 });
+  });
+
+  test("opens nothing of a member through a store's domain: neither their session nor their API key", async () => {
+    const { cookie } = member.headers;
+    const { data: key } = await treaty(organizationRouter, member).organization[
+      "api-keys"
+    ].post({ name: "agent", scopes: ["mcp:read"], expiresInDays: 30 });
+    expectDefined(key);
+    const listedOn = async (
+      origin: string,
+      credential: Record<string, string>,
+    ) => {
+      const { data, error } = await treaty(storeRouter, {
+        headers: { ...credential, [PUBLIC_ORIGIN_HEADER]: origin },
+      }).stores.get();
+      return error
+        ? error.status
+        : data.some(({ id }) => id === spiceWorldStoreId);
+    };
+    const dashboard = new URL(env.DASHBOARD_URL).origin;
+    expect(
+      await Promise.all([
+        listedOn(dashboard, { cookie }),
+        listedOn(dashboard, { "x-api-key": key.key }),
+        listedOn(shopOrigin, { cookie }),
+        listedOn(shopOrigin, { "x-api-key": key.key }),
+        listedOn("https://unknown.example", { cookie }),
+      ]),
+    ).toEqual([true, true, 401, 401, 401]);
   });
 });
 

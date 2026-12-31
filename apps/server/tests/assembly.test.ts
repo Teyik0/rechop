@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
@@ -13,7 +12,6 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { priced, spiceWorldStoreId, termsId, testDb } from "./setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestStock,
   createTestVariant,
   delivery,
@@ -27,10 +25,10 @@ import {
   randomLowerString,
   sentSlots,
   sessionEvent,
-  shopOrigin,
   shopPages,
   translated,
 } from "./utils/helper";
+import { createShopper, shopperHeaders } from "./utils/shoppers";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -480,10 +478,7 @@ describe.concurrent("Checkout of ready-made packs", () => {
 
   const shopperCart = async () =>
     treaty(cartRouter, {
-      headers: {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-      },
+      headers: await shopperHeaders(),
     });
 
   const pay = async (order: { id: string; totalAmount: number }) =>
@@ -528,24 +523,22 @@ describe.concurrent("Checkout of ready-made packs", () => {
     await expectNoDrift(testDb);
   });
 
-  it("empties the cart of a paid line taken partly from ready-made packs, then ships it", async () => {
+  it("pays a line taken partly from ready-made packs, then ships it", async () => {
     const box = await twoSpicesAndABox({ a: 20, b: 20, box: 20 });
     const { data: ready } = await api.inventories
       .assembly({ variantId: box.variantId })
       .post({ quantity: 2 });
     expectDefined(ready);
     const cart = await shopperCart();
-    const { error: added } = await cart
-      .stores({ storeId: spiceWorldStoreId })
-      .cart.patch(
-        { items: { add: [{ variantId: box.variantId, quantity: 5 }] } },
-        { query: { locale: LOCALE } },
-      );
-    expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
-        { ...shopPages, termsId, delivery },
+        {
+          ...shopPages,
+          termsId,
+          delivery,
+          items: [{ variantId: box.variantId, quantity: 5 }],
+        },
         { query: { locale: LOCALE } },
       );
     expect(error).toBeNull();
@@ -554,12 +547,6 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(order.items.map(({ quantity }) => quantity)).toEqual([5]);
 
     expect(await pay(order)).toBe(200);
-    const { data: after } = await cart
-      .stores({ storeId: spiceWorldStoreId })
-      .cart.get({
-        query: { locale: LOCALE },
-      });
-    expect(after?.lines).toEqual([]);
 
     const [parcel] = order.fulfillments;
     expectDefined(parcel);
@@ -604,17 +591,15 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(promoted).toBeNull();
     expectDefined(promo);
     const cart = await shopperCart();
-    const { error: added } = await cart
-      .stores({ storeId: spiceWorldStoreId })
-      .cart.patch(
-        { items: { add: [{ variantId: spice.id, quantity: 1 }] } },
-        { query: { locale: LOCALE } },
-      );
-    expect(added).toBeNull();
     const { data, error } = await cart
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
-        { ...shopPages, termsId, delivery },
+        {
+          ...shopPages,
+          termsId,
+          delivery,
+          items: [{ variantId: spice.id, quantity: 1 }],
+        },
         { query: { locale: LOCALE } },
       );
     expect(error).toBeNull();

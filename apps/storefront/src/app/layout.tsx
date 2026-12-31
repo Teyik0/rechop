@@ -1,40 +1,46 @@
 import "./globals.css";
 import "../lib/i18n";
-import { originOf } from "@rechop/server/lib/hosts/origins";
 import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
+import { GoogleReturn } from "../components/google-return";
 import { languageOf, Languages } from "../components/languages";
 import { OpeningHours } from "../components/opening-hours";
-import { api, pageError, rechopOf } from "../lib/api";
+import { ShopperProvider } from "../components/shopper";
 import { shopLocales } from "../lib/locales";
 import { localBusiness } from "../lib/opening-hours";
+import { pageError } from "../lib/page-error";
+import { env, rechop } from "../lib/rechop";
 import type { ShippingOffer } from "../lib/shipping";
 import { shippingOf, shippingPromise } from "../lib/shipping";
 import { m } from "../paraglide/messages";
 
 export const route = defineRootRoute()
-  .config({ mode: "ssg" })
-  .loader(async ({ site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
+  .config({ mode: "isr", revalidate: 60, expire: 120 })
+  .loader(async () => {
+    const [{ data: store, error }, places] = await Promise.all([
+      rechop.store(),
+      rechop.locations(),
+    ]);
     if (error) {
       if (error.status === 404) {
         notFound();
       }
-      throw error;
+      throw pageError(error);
     }
-    const places = await rechopOf(store.id).locations();
     if (places.error) {
       throw pageError(places.error);
     }
     return {
+      apiUrl: env.RECHOP_API_URL,
+      googleSignIn: store.googleSignIn,
       languages: shopLocales(store.locales).locales.map(languageOf),
       locations: places.data,
       shipping: shippingOf(store),
       storeId: store.id,
       storeName: store.name,
-      url: originOf(site),
+      url: env.SITE_URL,
     };
   })
   .head(({ locations, storeName, url }) => ({
@@ -47,7 +53,9 @@ export const route = defineRootRoute()
   }))
   .layout(
     ({
+      apiUrl,
       children,
+      googleSignIn,
       languages,
       locale,
       locations,
@@ -85,74 +93,81 @@ export const route = defineRootRoute()
           <HeadContent />
         </head>
         <body className="group/body bg-fog text-ink text-[15px]/[1.6] antialiased">
-          <a
-            className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
-            href="#contenu"
+          <ShopperProvider
+            apiUrl={apiUrl}
+            googleOffered={googleSignIn}
+            storeId={storeId}
           >
-            {m.common_skip_to_content()}
-          </a>
-          <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
-            <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
-              <Banner shipping={shipping} />
-            </p>
-            <nav
-              aria-label={m.common_main_nav()}
-              className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
+            <a
+              className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
+              href="#contenu"
             >
-              <Link
-                className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
-                to="/"
-                translate="no"
+              {m.common_skip_to_content()}
+            </a>
+            <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
+              <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
+                <Banner shipping={shipping} />
+              </p>
+              <nav
+                aria-label={m.common_main_nav()}
+                className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
               >
-                {storeName}
-              </Link>
-              <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
-                <Link className={navLink} to="/collection">
-                  {m.common_nav_catalog()}
-                </Link>
                 <Link
-                  className={`${navLink} max-sm:hidden`}
-                  search={{ kind: "BUNDLE" }}
-                  to="/collection"
+                  className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
+                  to="/"
+                  translate="no"
                 >
-                  {m.common_nav_packs()}
+                  {storeName}
                 </Link>
-                <Link className={navLink} to="/account">
-                  {m.common_nav_account()}
+                <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
+                  <Link className={navLink} to="/collection">
+                    {m.common_nav_catalog()}
+                  </Link>
+                  <Link
+                    className={`${navLink} max-sm:hidden`}
+                    search={{ kind: "BUNDLE" }}
+                    to="/collection"
+                  >
+                    {m.common_nav_packs()}
+                  </Link>
+                  <Link className={navLink} to="/account">
+                    {m.common_nav_account()}
+                  </Link>
+                  <CartLink className={navLink} />
+                  <Languages languages={languages} />
+                </span>
+              </nav>
+            </header>
+            <main id="contenu">{children}</main>
+            <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
+              <OpeningHours locations={locations} />
+              <p className={`${logo} text-bone`} translate="no">
+                {storeName}
+              </p>
+              <p>{m.common_footer_tagline()}</p>
+              <p className="flex flex-wrap gap-x-6">
+                <Link className={navLink} to="/legal">
+                  {m.legal_title()}
                 </Link>
-                <CartLink className={navLink} storeId={storeId} />
-                <Languages languages={languages} />
-              </span>
-            </nav>
-          </header>
-          <main id="contenu">{children}</main>
-          <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
-            <OpeningHours locations={locations} />
-            <p className={`${logo} text-bone`} translate="no">
-              {storeName}
-            </p>
-            <p>{m.common_footer_tagline()}</p>
-            <p className="flex flex-wrap gap-x-6">
-              <Link className={navLink} to="/legal">
-                {m.legal_title()}
-              </Link>
-              <Link className={navLink} to="/terms">
-                {m.legal_terms_title()}
-              </Link>
-              <Link className={navLink} to="/privacy">
-                {m.legal_privacy_title()}
-              </Link>
-            </p>
-            <p>
-              <Link
-                className={`${navLink} text-bone underline`}
-                to="/withdrawal"
-              >
-                {m.withdrawal_open()}
-              </Link>
-            </p>
-            <p className="text-label uppercase">© 2026 {storeName}</p>
-          </footer>
+                <Link className={navLink} to="/terms">
+                  {m.legal_terms_title()}
+                </Link>
+                <Link className={navLink} to="/privacy">
+                  {m.legal_privacy_title()}
+                </Link>
+              </p>
+              <p>
+                <Link
+                  className={`${navLink} text-bone underline`}
+                  to="/withdrawal"
+                >
+                  {m.withdrawal_open()}
+                </Link>
+              </p>
+              <p className="text-label uppercase">© 2026 {storeName}</p>
+            </footer>
+            <GoogleReturn />
+          </ShopperProvider>
           <Scripts />
         </body>
       </html>

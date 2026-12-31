@@ -9,24 +9,23 @@ import type { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createTestOrder,
-  createTestUser,
   expectDefined,
   expectNoDrift,
   mockStripe,
+  newBuyer,
   sendStripeEvent,
   stripeAccountOf,
   WHOLE_PAYMENT,
 } from "../utils/helper";
-import { recordPurges } from "../utils/storefront";
 
 describe.concurrent("Stripe webhook", () => {
-  let userId: string;
+  let buyer: string;
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
 
   beforeAll(async () => {
     expect(Bun.env.NODE_ENV).not.toBe("production");
     stripe = await mockStripe();
-    userId = await createTestUser(testDb);
+    buyer = newBuyer();
   });
 
   afterAll(() => {
@@ -34,7 +33,7 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   const createOrder = async (status?: OrderStatus) =>
-    createTestOrder(testDb, await createTestUser(testDb), status);
+    createTestOrder(testDb, newBuyer(), status);
 
   const send = async (
     type: string,
@@ -119,24 +118,6 @@ describe.concurrent("Stripe webhook", () => {
     expect(await send(type, sessionOf(paid))).toBe(200);
     await expectOrder(pending.id, { status: "CANCELLED" });
     await expectOrder(paid.id, { status: "PAID" });
-  });
-
-  test("an expired checkout of the last unit refreshes its page and the listings", async () => {
-    const order = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "PENDING",
-      {},
-      1,
-    );
-    const { result, stale } = await recordPurges(() =>
-      send("checkout.session.expired", sessionOf(order)),
-    );
-    expect(result).toBe(200);
-    expect(stale).toEqual([
-      `org:${testDb.shopOrganizationId}:products`,
-      expect.stringContaining("product:"),
-    ]);
   });
 
   test("a duplicate completed event does not revert a refund", async () => {
@@ -259,7 +240,7 @@ describe.concurrent("Stripe webhook", () => {
   };
 
   test("a succeeded refund marks the order REFUNDED, also when delivered twice", async () => {
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       shipping: "SHIPPED",
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
@@ -269,7 +250,7 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("a pending refund waits for Stripe to confirm it", async () => {
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
     expect(await send("refund.created", refundOf(order, "pending"))).toBe(200);
@@ -287,7 +268,7 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("a partial refund keeps the order PAID until the balance is refunded too", async () => {
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
     const part = refundOf(order, "succeeded", 100);
@@ -305,7 +286,7 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("a refund that fails after it succeeded is owed again", async () => {
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
     expect(await send("refund.created", refundOf(order))).toBe(200);
@@ -314,7 +295,7 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("a dispute is open, then won, or lost for what the bank took back", async () => {
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
     const { stripePaymentIntentId } = order;
@@ -379,7 +360,7 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("a slow read of Stripe never overwrites a newer one", async () => {
-    const order = await createTestOrder(testDb, userId, "PAID", {
+    const order = await createTestOrder(testDb, buyer, "PAID", {
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
     const { stripePaymentIntentId } = order;
@@ -420,12 +401,9 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("a late payment that carried no fee is refunded without one", async () => {
-    const order = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "CANCELLED",
-      { applicationFeeAmount: 0 },
-    );
+    const order = await createTestOrder(testDb, newBuyer(), "CANCELLED", {
+      applicationFeeAmount: 0,
+    });
     const session = sessionOf(order);
     expect(await send("checkout.session.completed", session)).toBe(200);
     expect(refundsOf(session.payment_intent)).toEqual([

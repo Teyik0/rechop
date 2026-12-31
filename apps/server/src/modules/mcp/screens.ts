@@ -47,6 +47,8 @@ export const FRENCH_LABELS = {
   Gallery: "Galerie",
   Team: "Équipe",
   "API Keys": "Clés API",
+  "Connected Sites": "Sites connectés",
+  "Add a Site": "Ajouter un site",
   Legal: "Juridique",
   Locations: "Lieux de stock",
   "Show opening hours": "Afficher les horaires d’ouverture",

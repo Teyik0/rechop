@@ -25,13 +25,17 @@ see the server's errors.
 ## Modules
 
 - `harness.ts`: import it first, statically. It creates the database, releases tear's boot hooks,
-  then loads the third-party stubs (storefront purge, address validation, email, Pwned Passwords)
+  then loads the third-party stubs (address validation, email, Pwned Passwords)
   and the Stripe and UploadThing mocks, opens Spice World's Stripe account and puts it on Max. Exports `testDb`,
   `stripe` and `spiceWorldStoreId`. The mock refuses a call that names no merchant account.
 - `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()` (on Max, with
   an active Stripe account, whose id is `account`), `newShopper(shop)`, `query` (the locale).
+  The server keeps no cart: a shopper holds its `basket`, as a site keeps it in the browser with
+  `@rechop/sdk`, and its `checkout.post` sends it as `items` and `discountCode`. Price it with
+  `cart.quote.post(basket)`.
 - `fixtures.ts`: setup for `open` only, which throws on any refusal: `uniqueName`, `newShop`,
-  `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart`, `placeOrder`,
+  `newSingle`, `newPack`, `newDiscount`, `percentOff`, `waitForShelf`, `fillCart` (adds to the
+  basket, then quotes it and throws on a line short), `placeOrder`,
   `homeOf` (the merchant's first location), `newLocation`, `sendStock`,
   `inStores` (amounts by store id, as a body sends them), `failed` (the error a setup call throws).
 - `rounds.ts`: a round's replies, in `State.round: Round<Reply, Before>`. `newRound()` in `state`,
@@ -86,4 +90,4 @@ see the server's errors.
 14. Actions never write the database nor call `src` internals; the one exception is
     `travel` in `orders.ts`, which puts an order's expiry in the past.
 15. `maxSteps` at most 12, and no step cutoff in `choices`. A shopper may try 10 discount codes a
-    minute, counting each cart fill and checkout with a code: `maxSteps` keeps a trial under it.
+    minute, counting each quote and checkout with a code: `maxSteps` keeps a trial under it.

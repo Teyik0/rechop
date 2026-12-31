@@ -56,7 +56,18 @@ done
 id rechop-deploy >/dev/null 2>&1 || useradd --system --user-group --create-home --shell /bin/sh rechop-deploy
 
 install -d -m 755 /opt/rechop /opt/rechop/infra /opt/rechop/releases /var/lib/rechop
-install -m 644 deploy.ts gateway.ts previews.ts /opt/rechop/infra/
+install -m 644 deploy.ts gateway.ts previews.ts shop-mcp.ts /opt/rechop/infra/
+
+# The gateways send each stage's proxy secret with /shop/mcp: deploy.ts shares a copy with the one that serves the
+# stage, since /etc/rechop stays closed to them. These copy the secrets a deploy made before.
+install -d -m 700 -o rechop-gateway -g rechop-gateway /etc/rechop-gateway
+install -d -m 700 -o rechop-previews -g rechop-previews /etc/rechop-previews
+for secret in /etc/rechop/*.secret; do
+  case $secret in
+    */production.secret) install -m 600 -o rechop-gateway -g rechop-gateway "$secret" /etc/rechop-gateway/ ;;
+    */pr-*.secret) install -m 600 -o rechop-previews -g rechop-previews "$secret" /etc/rechop-previews/ ;;
+  esac
+done
 
 # One deploy at a time: two at once would double the memory twice. The archive is received
 # before the lock, so a stuck upload cannot keep production from deploying.
@@ -133,7 +144,7 @@ systemctl enable --quiet rechop-previews rechop-gateway
 # an older one may have.
 gateways() {
   systemctl show --property=InvocationID --value rechop-previews rechop-gateway
-  cat /usr/local/bin/bun gateway.ts previews.ts systemd/rechop-{gateway,previews}.service | sha256sum
+  cat /usr/local/bin/bun gateway.ts previews.ts shop-mcp.ts systemd/rechop-{gateway,previews}.service | sha256sum
 }
 started=/etc/rechop/gateways.started
 if [ "$(cat "$started" 2>/dev/null || true)" != "$(gateways)" ]; then

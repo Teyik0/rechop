@@ -1,14 +1,14 @@
-import { legalBlocks } from "@rechop/server/modules/legal/format";
-import type { publicText } from "@rechop/server/modules/legal/model";
+import { legalBlocks } from "@rechop/sdk";
 
 import { formatDate } from "../lib/format";
+import type { PublicText } from "../lib/types";
 import { m } from "../paraglide/messages";
 
 export function LegalText({
   text,
   title,
 }: {
-  text: publicText | null;
+  text: PublicText | null;
   title: string;
 }) {
   return (

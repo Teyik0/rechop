@@ -4,8 +4,9 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { TAKE_MAX } from "../constants";
 import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX, uuidGuard } from "../shared";
+import { t, uuidGuard } from "../shared";
 import * as CustomerModel from "./model";
 import { customerService } from "./service";
 
@@ -70,7 +71,7 @@ export const customerRouter = new Elysia({
       response: { 200: CustomerModel.forgotten },
       detail: {
         description:
-          "Forget a customer who asked the merchant to erase their data, from the dashboard only, by an owner who types their email again: their name, their email, their account with its password, Google, sessions and codes, their carts and what their orders never paid held of them go at once, and an email tells them. Their paid orders stay, with the buyer they were placed by, as the law requires, and so do their withdrawals. Refused while one of their orders awaits its payment (CUSTOMER_ORDER_AWAITING_PAYMENT, with the order numbers to cancel first).",
+          "Forget a customer who asked the merchant to erase their data, from the dashboard only, by an owner who types their email again: their name, their email, their account with its password, Google, sessions and codes, and what their orders never paid held of them go at once, and an email tells them. Their paid orders stay, with the buyer they were placed by, as the law requires, and so do their withdrawals. Refused while one of their orders awaits its payment (CUSTOMER_ORDER_AWAITING_PAYMENT, with the order numbers to cancel first).",
       },
     },
     async ({ body, invalidate, params, organizationId, role, user }) => {

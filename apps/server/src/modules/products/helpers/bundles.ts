@@ -359,24 +359,6 @@ export async function lockSinglePatch(
   return { bundleVariants, locationId: location };
 }
 
-export async function packsHoldingStock(
-  tx: Pick<Tx, "selectDistinct">,
-  inventoryIds: string[],
-) {
-  if (!inventoryIds.length) {
-    return [];
-  }
-  const rows = await tx
-    .selectDistinct({ productId: bundleSlotTable.bundleProductId })
-    .from(bundleSlotOptionTable)
-    .innerJoin(
-      bundleSlotTable,
-      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
-    )
-    .where(inArray(bundleSlotOptionTable.inventoryId, inventoryIds));
-  return rows.map((row) => row.productId);
-}
-
 export async function stockInBundle(
   tx: Pick<Tx, "select">,
   inventoryId: string,

@@ -21,7 +21,7 @@ export const getQuery = t.ObjectClosed({
   joined: t.Optional(
     t.Literal("30d", {
       description:
-        "Customers whose first cart or order is less than 30 days old.",
+        "Customers whose account or first paid order is less than 30 days old.",
     }),
   ),
   sortBy: t.Optional(
@@ -84,9 +84,8 @@ export const customerResult = t.ObjectClosed({
       "Null for a guest, who bought without an account, and once the customer deleted theirs: only the guest still has an email.",
   }),
   email: t.Nullable(t.String(), BUYER_DATA),
-  image: t.Nullable(t.String()),
   createdAt: t.Date({
-    description: "When they first filled a cart or ordered from this merchant.",
+    description: "When they first signed in or ordered from this merchant.",
   }),
   ordersCount: t.Integer({ description: "Their paid orders." }),
   totalSpent: sales,
@@ -94,7 +93,7 @@ export const customerResult = t.ObjectClosed({
   account: t.Nullable(customerAccount),
   forgettable: t.Boolean({
     description:
-      "An owner may forget this customer from the dashboard: they still have an email, and no Rechop account of their own, which they delete themselves.",
+      "An owner may forget this customer from the dashboard: they still have an email.",
   }),
 });
 export type customerResult = UnwrapSchema<typeof customerResult>;

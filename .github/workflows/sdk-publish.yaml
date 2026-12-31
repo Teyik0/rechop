@@ -89,8 +89,9 @@ jobs:
         if: steps.version.outputs.published == 'false'
         working-directory: packages/sdk
         run: |
-          bun run contract "$RUNNER_TEMP/contract.gen.ts"
+          bun run contract "$RUNNER_TEMP"
           diff -q "$RUNNER_TEMP/contract.gen.ts" src/contract.gen.ts
+          diff -q "$RUNNER_TEMP/admin.gen.ts" src/admin.gen.ts
 
       - name: Test
         if: steps.version.outputs.published == 'false'

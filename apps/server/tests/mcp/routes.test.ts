@@ -9,7 +9,11 @@ import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
-import { mcpPlugin, routeTools } from "@rechop/server/modules/mcp/tools";
+import {
+  mcpPlugin,
+  routeTools,
+  shopTools,
+} from "@rechop/server/modules/mcp/tools";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -364,21 +368,22 @@ describe.concurrent("MCP", () => {
     expect(languages).toContainEqual(added.body);
   });
 
-  test("keeps the shop tools out of the admin server, with shop scopes", () => {
-    const shop = routeTools(api, "shop");
-    expect(
-      Object.fromEntries(shop.map(({ name, scope }) => [name, scope])),
-    ).toEqual({
-      get_shop: "shop:read",
-      list_locations: "shop:read",
-      list_products: "shop:read",
-      get_product_by_slug: "shop:read",
-      get_product: "shop:read",
-      list_option_picks: "shop:read",
-      get_cart: "shop:read",
-      update_cart: "shop:write",
-      checkout_cart: "shop:write",
-    });
+  test("keeps the shop tools out of the admin server, without a scope", () => {
+    const shop = shopTools(api);
+    expect(shop.map(({ name }) => name).toSorted()).toEqual([
+      "checkout_cart",
+      "get_product",
+      "get_product_by_slug",
+      "get_shop",
+      "list_locations",
+      "list_option_picks",
+      "list_products",
+      "quote_cart",
+    ]);
+    expect(shop.some((tool) => "scope" in tool)).toBe(false);
+    const admin = routeTools(api).map(({ name }) => name);
+    expect(admin).not.toContain("quote_cart");
+    expect(admin).not.toContain("checkout_cart");
   });
 
   test("asks a read token to step up before a write tool", async () => {

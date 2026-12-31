@@ -29,10 +29,10 @@ import {
   createMerchantOrder,
   createSessionCookie,
   createTestOrder,
-  createTestUser,
   expectDefined,
   expectNoDrift,
   mockStripe,
+  newBuyer,
   payOrder,
   refundEvent,
   sessionEvent,
@@ -91,7 +91,7 @@ describe("Order sweep", () => {
   };
 
   const placed = async (status: "PAID" | "PENDING" = "PENDING") =>
-    await createTestOrder(testDb, await createTestUser(testDb), status);
+    await createTestOrder(testDb, newBuyer(), status);
 
   const payUnsent = async (order: {
     buyerEmail: string;
@@ -183,7 +183,7 @@ describe("Order sweep", () => {
       const merchant = await foreignProduct();
       const gone = await createMerchantOrder(testDb, {
         organizationId: merchant.organizationId,
-        userId: await createTestUser(testDb),
+        buyer: newBuyer(),
         variantId: merchant.variantId,
       });
       stripe.unreadable.add(gone.stripeSessionId);
@@ -279,7 +279,7 @@ describe("Order sweep", () => {
         }
         const order = await createMerchantOrder(testDb, {
           organizationId,
-          userId: await createTestUser(testDb),
+          buyer: newBuyer(),
           variantId,
         });
         await payOrder(order);
@@ -594,7 +594,7 @@ describe("Order sweep", () => {
       const merchant = await foreignProduct();
       const order = await createMerchantOrder(testDb, {
         organizationId: merchant.organizationId,
-        userId: await createTestUser(testDb),
+        buyer: newBuyer(),
         variantId: merchant.variantId,
       });
       await payUnsent(order);
@@ -732,7 +732,7 @@ describe("Order sweep", () => {
       const merchant = await foreignProduct();
       const order = await createMerchantOrder(testDb, {
         organizationId: merchant.organizationId,
-        userId: await createTestUser(testDb),
+        buyer: newBuyer(),
         variantId: merchant.variantId,
       });
       await payOrder(order);

@@ -1,4 +1,3 @@
-import { purgeOnSuccess, tag } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
@@ -10,7 +9,6 @@ import {
   productTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
-import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
 import { CatalogBusy, patchProblem } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
@@ -76,7 +74,6 @@ import {
   setCollections,
 } from "./collections";
 import { refreshListing, refreshPerUnit } from "./listing";
-import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
 import { emptyReadyStocks } from "./ready";
 import { missingReferences } from "./references";
@@ -153,17 +150,6 @@ const nameProblems = (
 const namesEdited = (vOps: ProductModel.bundleVariantOperations) =>
   Boolean(vOps.create?.length) ||
   (vOps.update ?? []).some(({ names }) => names);
-
-const droppedChoices = (
-  { delete: deleted = [] }: ProductModel.bundleVariantOperations,
-  changes: ContentChanges,
-) => ({
-  bundleVariantIds: deleted,
-  slotIds: [...changes.values()].flatMap((change) => change.deleted),
-  optionIds: [...changes.values()].flatMap(({ slots }) =>
-    slots.flatMap((slot) => slot.deleted),
-  ),
-});
 
 const recomposedVariants = (
   { delete: deleted = [] }: ProductModel.bundleVariantOperations,
@@ -307,7 +293,6 @@ export async function postBundle(
     return uploaded;
   }
   const id = Bun.randomUUIDv7();
-  let freed: string[] = [];
   const product = await settle(() =>
     catchConstraints(
       BUNDLE_FAILURES,
@@ -358,11 +343,7 @@ export async function postBundle(
           perishable,
           status: requestedStatus,
         });
-        freed = await writeProductTranslations(
-          tx,
-          [{ productId: id, texts }],
-          locales,
-        );
+        await writeProductTranslations(tx, [{ productId: id, texts }], locales);
         const imageRefs = await writeImages(
           tx,
           { productId: id },
@@ -392,17 +373,7 @@ export async function postBundle(
   if (product instanceof Error) {
     return product;
   }
-  const held = publishing
-    ? [...new Set(components.map(({ productId }) => tag.product(productId)))]
-    : [];
-  return purgeOnSuccess(organizationId, status("Created", product), {
-    stale: [
-      tag.products(organizationId),
-      ...held,
-      ...offered.map(tag.collection),
-    ],
-    gone: freed.map(tag.product),
-  });
+  return status("Created", product);
 }
 
 async function readLocales(tx: Pick<Tx, "select">, read: boolean) {
@@ -649,7 +620,7 @@ export async function patchBundle(
   body: BundlePatch,
 ) {
   const { id } = current;
-  const { translations, status: requestedStatus, taxRate, images: iOps } = body;
+  const { status: requestedStatus, taxRate, images: iOps } = body;
   const { collections, expectedVersion, perishable } = body;
   const reviewed = await reviewBundlePatch(
     organizationId,
@@ -660,8 +631,7 @@ export async function patchBundle(
   if (reviewed instanceof Error || reviewed === current) {
     return reviewed;
   }
-  const { vOps, changes, texts, sent, componentProductIds, targets } =
-    reviewed as Reviewed;
+  const { vOps, changes, texts, sent } = reviewed as Reviewed;
   const uploaded = await uploadImages(
     organizationId,
     firstName({ ...current.translations, ...texts }),
@@ -670,9 +640,7 @@ export async function patchBundle(
   if (uploaded instanceof Error) {
     return uploaded;
   }
-  let freed: string[] = [];
-  let shown: string[] = [];
-  const outcome = await settle(() =>
+  return await settle(() =>
     catchConstraints(
       BUNDLE_FAILURES,
       withTenant(organizationId, async (tx) => {
@@ -704,7 +672,7 @@ export async function patchBundle(
         if (!updated) {
           return await staleProduct(tx, id, expectedVersion);
         }
-        freed = await writeProductTranslations(
+        await writeProductTranslations(
           tx,
           [{ productId: id, texts, current: current.translations }],
           ready.locales,
@@ -719,12 +687,6 @@ export async function patchBundle(
         const memberships = collections
           ? await planCollections(tx, [{ productId: id, ...collections }])
           : undefined;
-        await writeCartSelections(tx, {
-          drop: {
-            ...droppedChoices(vOps, changes),
-            memberships: memberships?.removed,
-          },
-        });
         const touched = await writeBundleVariants(
           tx,
           id,
@@ -743,7 +705,7 @@ export async function patchBundle(
             .delete(inventoryTable)
             .where(inArray(inventoryTable.id, ready.emptied));
         }
-        shown = await refreshBundleStock(tx, touched);
+        await refreshBundleStock(tx, touched);
         await refreshPerUnit(tx, [...ready.locked]);
         await refreshListing(tx, [id]);
         if (memberships) {
@@ -753,32 +715,4 @@ export async function patchBundle(
       }),
     ),
   );
-  const purged = productPurge(
-    organizationId,
-    [id],
-    renamed(translations, current.translations) ||
-      requestedStatus !== undefined ||
-      shown.length > 0,
-    freed,
-  );
-  const components = current.variants.flatMap(({ slots }) =>
-    slots.flatMap(({ options }) =>
-      options.flatMap((option) =>
-        "variantId" in option ? [option.productId] : [],
-      ),
-    ),
-  );
-  return purgeOnSuccess(organizationId, outcome, {
-    ...purged,
-    stale: [
-      ...purged.stale,
-      ...new Set([...components, ...componentProductIds].map(tag.product)),
-      ...new Set(
-        [
-          ...resultingTargets(current.variants).collectionIds,
-          ...targets.collectionIds,
-        ].map(tag.collection),
-      ),
-    ],
-  });
 }

@@ -107,6 +107,10 @@ export function Composer({
   remove: (key: string) => void;
 }) {
   const stored = useChatStored();
+  const notes = [
+    mode === "auto" && readWeb && m.chat_mode_web_note(),
+    !stored && m.chat_not_stored(),
+  ].filter(Boolean);
   return (
     <form
       className="p-2 pt-0"
@@ -207,12 +211,11 @@ export function Composer({
           </span>
         </InputGroupAddon>
       </InputGroup>
-      <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
-        {mode === "auto"
-          ? `${readWeb ? m.chat_mode_web_note() : m.chat_mode_auto_note()} `
-          : null}
-        {stored ? m.chat_stored() : m.chat_not_stored()}
-      </p>
+      {notes.length > 0 ? (
+        <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
+          {notes.join(" ")}
+        </p>
+      ) : null}
     </form>
   );
 }

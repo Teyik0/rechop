@@ -19,8 +19,6 @@ import {
   bundleOptionPriceTable,
   bundleSlotOptionTable,
   bundleSlotTable,
-  cartItemSelectionTable,
-  cartItemTable,
   collectionProductTable,
   customerLoginTable,
   customerSessionTable,
@@ -745,8 +743,9 @@ export const accountDrift = async ({ db }: Reader) => {
     .where(
       and(
         isNotNull(customerTable.email),
+        isNotNull(orderTable.guestId),
         or(
-          and(isNotNull(orderTable.guestId), isNull(orderTable.paidAt)),
+          isNull(orderTable.paidAt),
           ne(sql`lower(${orderTable.buyerEmail})`, customerTable.email),
         ),
       ),
@@ -775,28 +774,6 @@ export const accountDrift = async ({ db }: Reader) => {
   return [...misplaced, ...entered, ...secured, ...miscased].map(
     ({ id }) => id,
   );
-};
-
-export const cartKeyDrift = async ({ db }: Reader) => {
-  const { cartItemId, slotId, optionId, variantId, quantity } =
-    cartItemSelectionTable;
-  const entry = sql`${slotId}::text || ':' || ${optionId}::text || ':' || coalesce(${variantId}::text, '-') || ':' || ${quantity}::text`;
-  const keys = db
-    .select({
-      cartItemId,
-      key: sql<string>`encode(sha256(convert_to(string_agg(${entry}, ',' order by ${entry} collate "C"), 'UTF8')), 'hex')`.as(
-        "key",
-      ),
-    })
-    .from(cartItemSelectionTable)
-    .groupBy(cartItemId)
-    .as("keys");
-  const rows = await db
-    .select({ id: cartItemTable.id })
-    .from(cartItemTable)
-    .leftJoin(keys, eq(keys.cartItemId, cartItemTable.id))
-    .where(ne(cartItemTable.configKey, sql`coalesce(${keys.key}, '')`));
-  return rows.map(({ id }) => id);
 };
 
 const expectedShelves = async ({ db }: Reader) => {
@@ -961,7 +938,6 @@ export const allDrifts = async (reader: Pick<TestDatabase, "db">) => ({
   orderNumber: await orderNumberDrift(reader),
   tax: await taxDrift(reader),
   account: await accountDrift(reader),
-  cartKey: await cartKeyDrift(reader),
   storeStock: await storeStockDrift(reader),
   stockPool: await stockPoolDrift(reader),
 });

@@ -3,25 +3,21 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { categoryRouter } from "@rechop/server/modules/categories";
+import { SKIP_MAX } from "@rechop/server/modules/constants";
 import { customerRouter } from "@rechop/server/modules/customers";
 import type * as CustomerModel from "@rechop/server/modules/customers/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
-import { SKIP_MAX } from "@rechop/server/modules/shared";
-import { eq, sql } from "drizzle-orm";
 
-import {
-  cartTable,
-  customerTable,
-  productVariantTable,
-  userTable,
-} from "../drizzle/schema";
+import { customerTable } from "../drizzle/schema";
 import { testDb } from "./setup";
+import { otherMerchant } from "./utils/customers";
 import {
+  BUYER_NAME,
+  buyerEmail,
   createMember,
   createSessionCookie,
   createShop,
-  createShopper,
   createTestOrder,
   createTestVariant,
   delivery,
@@ -32,12 +28,13 @@ import {
   mockStripe,
   mockUtapi,
   named,
+  newBuyer,
   ownStock,
   randomLowerString,
-  runBlocked,
   translated,
-  waitFor,
 } from "./utils/helper";
+import type { Shopper } from "./utils/shoppers";
+import { createShopper, signInShopper } from "./utils/shoppers";
 import { serveDomains } from "./utils/stores";
 
 const stripe = await mockStripe();
@@ -46,126 +43,67 @@ const image = `${import.meta.dir}/public/cumin.webp`;
 
 const cookie = await createSessionCookie(testDb);
 const api = treaty(customerRouter, { headers: { cookie } });
-const removeAccount = (userId: string) =>
-  testDb.db.transaction((tx) =>
-    tx.delete(userTable).where(eq(userTable.id, userId)),
-  );
 const orders = treaty(ordersRouter, { headers: { cookie } });
 const query = { query: { locale: LOCALE } };
 
 const insertCustomers = async (
   tag: string,
-  users: Partial<typeof userTable.$inferInsert>[],
+  sheets: Partial<typeof customerTable.$inferInsert>[],
 ) => {
   const inserted = await testDb.db
-    .insert(userTable)
+    .insert(customerTable)
     .values(
-      users.map((user, index) => {
-        const id = crypto.randomUUID();
+      sheets.map((sheet, index) => {
+        const buyer = newBuyer();
         return {
-          id,
+          id: Bun.randomUUIDv7(),
           name: `${tag} ${index}`,
-          email: `${id}@example.com`,
-          ...user,
+          email: buyerEmail(buyer),
+          emailVerifiedAt: new Date(),
+          organizationId: testDb.shopOrganizationId,
+          ...sheet,
         };
       }),
     )
     .returning();
-  await testDb.db.insert(customerTable).values(
-    inserted.map(({ id, createdAt }) => ({
-      id: Bun.randomUUIDv7(),
-      userId: id,
-      organizationId: testDb.shopOrganizationId,
-      createdAt,
-    })),
-  );
-  return inserted;
+  return inserted.map((sheet) => ({
+    ...sheet,
+    buyer: String(sheet.email).replace("@example.com", ""),
+    email: String(sheet.email),
+  }));
 };
 
-const sheetsOf = async (userId: string) =>
-  await testDb.db
-    .select({ id: customerTable.id })
-    .from(customerTable)
-    .where(eq(customerTable.userId, userId));
-
-const emailOf = async (userId: string) => {
-  const [user] = await testDb.db
-    .select({ email: userTable.email })
-    .from(userTable)
-    .where(eq(userTable.id, userId));
-  expectDefined(user);
-  return user.email;
-};
+const leave = async ({
+  account,
+  askCode,
+  email,
+}: Pick<Shopper, "account" | "askCode" | "email">) =>
+  await account.deletion.post({ code: await askCode(email, "deletion") });
 
 describe.concurrent("customer sheets", () => {
-  test("opens a sheet at the first cart write, not on a read nor a refused write", async () => {
-    const [shopper, variant] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb, { stock: 1 }),
-    ]);
-    const read = await shopper.cart.get(query);
-    expect(read.error).toBeNull();
-    const refused = await shopper.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
-      query,
-    );
-    expect(refused.error?.status).toBe(409);
-    const ghost = Bun.randomUUIDv7();
-    const noops = await Promise.all([
-      shopper.cart.patch({}, query),
-      shopper.cart.patch({ discountCode: null }, query),
-      shopper.cart.patch({ items: { remove: [ghost] } }, query),
-    ]);
-    expect(noops.map(({ status }) => status)).toEqual([200, 200, 422]);
-    expect(await sheetsOf(shopper.userId)).toEqual([]);
+  test("lists a customer from their sign-in, before any order", async () => {
+    const shopper = await createShopper(testDb);
 
-    const added = await shopper.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-      query,
-    );
-    expect(added.error).toBeNull();
-    const [sheet] = await sheetsOf(shopper.userId);
-    expectDefined(sheet);
     const { data, error } = await api.customers.get({
-      query: { search: await emailOf(shopper.userId) },
+      query: { search: shopper.email },
     });
     expect(error).toBeNull();
     expect(data).toEqual([
       {
-        id: sheet.id,
-        name: "customer",
-        email: await emailOf(shopper.userId),
-        image: null,
+        id: shopper.customerId,
+        name: BUYER_NAME,
+        email: shopper.email,
         createdAt: expect.any(Date),
         ordersCount: 0,
         totalSpent: [],
         lastOrderAt: null,
-        account: null,
-        forgettable: false,
+        account: { since: expect.any(Date), password: false, google: false },
+        forgettable: true,
       },
     ]);
   });
 
-  test("opens one sheet when the first cart writes race", async () => {
-    const [shopper, cumin, paprika] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb),
-      createTestVariant(testDb),
-    ]);
-    const written = await Promise.all(
-      [cumin, paprika].map(
-        async ({ id }) =>
-          await shopper.cart.patch(
-            { items: { add: [{ variantId: id, quantity: 1 }] } },
-            query,
-          ),
-      ),
-    );
-    expect(written.map(({ error }) => error)).toEqual([null, null]);
-    expect(await sheetsOf(shopper.userId)).toHaveLength(1);
-  });
-
-  test("gives a shopper who fills a cart at two merchants one sheet at each, seen only there", async () => {
+  test("gives a shopper signed in at two merchants one sheet at each, seen only there", async () => {
     const [shopper, foreign, ours] = await Promise.all([
       createShopper(testDb),
       createMember(testDb),
@@ -205,11 +143,11 @@ describe.concurrent("customer sheets", () => {
     await serveDomains(testDb, shop.id, { add: [host] });
     const there = await shopper.shopAt(originOf(host), shop.id);
     const add = (variantId: string) => ({
-      items: { add: [{ variantId, quantity: 1 }] },
+      items: [{ variantId, quantity: 1 }],
     });
     const [here, away] = await Promise.all([
-      shopper.cart.patch(add(ours.id), query),
-      there.cart.patch(add(theirs.id), query),
+      shopper.cart.quote.post(add(ours.id), query),
+      there.cart.quote.post(add(theirs.id), query),
     ]);
     expect(here.data?.lines.map(({ variantId }) => variantId)).toEqual([
       ours.id,
@@ -218,7 +156,7 @@ describe.concurrent("customer sheets", () => {
       theirs.id,
     ]);
 
-    const search = await emailOf(shopper.userId);
+    const search = shopper.email;
     const foreignApi = treaty(customerRouter, headers);
     const [mine, theirsListed] = await Promise.all([
       api.customers.get({ query: { search } }),
@@ -238,165 +176,58 @@ describe.concurrent("customer sheets", () => {
     expect(crossed.map(({ status }) => status)).toEqual([404, 404]);
   });
 
-  test("keeps the sheet of a deleted account without name or email, its orders with theirs, and drops its carts", async () => {
-    const tag = randomLowerString();
-    const [user] = await insertCustomers(tag, [{}]);
-    expectDefined(user);
-    const order = await createTestOrder(testDb, user.id, "PAID");
-    await testDb.db.insert(cartTable).values({
-      storeId: order.storeId,
-      customerId: order.customerId,
-      organizationId: testDb.shopOrganizationId,
-    });
-    await removeAccount(user.id);
-    expect(
-      await testDb.db
-        .select()
-        .from(cartTable)
-        .where(eq(cartTable.customerId, order.customerId)),
-    ).toEqual([]);
+  test("keeps the sheet of a deleted account without name or email, and its orders with theirs", async () => {
+    const [shopper, variant] = await Promise.all([
+      createShopper(testDb),
+      createTestVariant(testDb),
+    ]);
+    const { customerId, email } = shopper;
+    const order = await createTestOrder(testDb, shopper.buyer, "PAID");
+    expect((await leave(shopper)).error).toBeNull();
 
-    const sheet = await api.customers({ id: order.customerId }).get();
+    const sheet = await api.customers({ id: customerId }).get();
     expect(sheet.data).toMatchObject({
-      id: order.customerId,
+      id: customerId,
       name: null,
       email: null,
       ordersCount: 1,
       totalSpent: [{ currency: "EUR", amount: order.totalAmount, orders: 1 }],
     });
-    const listed = await orders.orders.get({
-      query: { customerId: order.customerId },
-    });
+    const listed = await orders.orders.get({ query: { customerId } });
     expect(listed.data).toEqual([
       expect.objectContaining({
         id: order.id,
-        customer: {
-          id: order.customerId,
-          name: user.name,
-          email: user.email,
-        },
+        customer: { id: customerId, name: BUYER_NAME, email },
       }),
     ]);
-    const found = await orders.orders.get({ query: { q: user.email } });
+    const found = await orders.orders.get({ query: { q: email } });
     expect(found.data?.map(({ id }) => id)).toEqual([order.id]);
-  });
-
-  test("writes no cart for a PATCH that changes nothing on a sheet that has none", async () => {
-    const [shopper, cumin] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb),
-    ]);
-    const first = await shopper.cart.patch(
-      { items: { add: [{ variantId: cumin.id, quantity: 1 }] } },
+    const closed = await shopper.cart.quote.post(
+      { items: [{ variantId: variant.id, quantity: 1 }] },
       query,
     );
-    expect(first.error).toBeNull();
-    const [sheet] = await sheetsOf(shopper.userId);
-    expectDefined(sheet);
-    const cartsOfSheet = () =>
-      testDb.db
-        .select()
-        .from(cartTable)
-        .where(eq(cartTable.customerId, sheet.id));
-    await testDb.db.delete(cartTable).where(eq(cartTable.customerId, sheet.id));
-
-    const calls = await Promise.all([
-      shopper.cart.patch({}, query),
-      shopper.cart.patch({ items: {} }, query),
-      shopper.cart.patch({ discountCode: null }, query),
-    ]);
-    expect(calls.map(({ status }) => status)).toEqual([200, 200, 200]);
-    expect(calls[0].data).toMatchObject({ lines: [] });
-    expect(await cartsOfSheet()).toEqual([]);
-  });
-
-  test("opens no sheet and writes no cart for a merge whose every line is skipped", async () => {
-    const shopper = await createShopper(testDb);
-    const missing = Bun.randomUUIDv7();
-
-    const merged = await shopper.cart.merge.post(
-      { items: [{ variantId: missing, quantity: 1 }] },
-      query,
-    );
-    expect(merged.error).toBeNull();
-    expect(merged.data).toMatchObject({
-      cart: { lines: [] },
-      skipped: [missing],
+    expect(closed.error).toMatchObject({
+      status: 401,
+      value: { code: "SESSION_REQUIRED" },
     });
-    expect(await sheetsOf(shopper.userId)).toEqual([]);
   });
 
-  test("drops the cart of a write that holds the sheet while its account is deleted", async () => {
-    const [shopper, cumin, paprika] = await Promise.all([
-      createShopper(testDb),
-      createTestVariant(testDb),
-      createTestVariant(testDb),
-    ]);
-    const first = await shopper.cart.patch(
-      { items: { add: [{ variantId: cumin.id, quantity: 1 }] } },
-      query,
-    );
-    expect(first.error).toBeNull();
-    const [sheet] = await sheetsOf(shopper.userId);
-    expectDefined(sheet);
-    let deleted: Promise<unknown> | undefined;
-    let settled = false;
-    const patched = await runBlocked(
-      testDb,
-      (tx) =>
-        tx
-          .select({ id: productVariantTable.id })
-          .from(productVariantTable)
-          .where(eq(productVariantTable.id, paprika.id))
-          .for("update"),
-      () =>
-        shopper.cart.patch(
-          { items: { add: [{ variantId: paprika.id, quantity: 1 }] } },
-          query,
-        ),
-      async () => {
-        deleted = (async () => {
-          await removeAccount(shopper.userId);
-          settled = true;
-        })();
-        await waitFor(async () => {
-          const waiting = await testDb.db.execute(
-            sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'delete from "user"%'`,
-          );
-          expect(settled || waiting.length > 0).toBe(true);
-        });
-      },
-    );
-    await deleted;
-    expect(patched.error).toBeNull();
-    expect(
-      await testDb.db
-        .select()
-        .from(cartTable)
-        .where(eq(cartTable.customerId, sheet.id)),
-    ).toEqual([]);
-  });
-
-  test("an order keeps the name and email of its checkout once the account changes, the next one takes the new ones", async () => {
+  test("an order keeps the name of its checkout once the account changes it, the next one takes the new one", async () => {
     const shopper = await createShopper(testDb);
     const variant = await createTestVariant(testDb, { stock: 3 });
     const place = async () => {
-      const filled = await shopper.cart.patch(
-        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      const { data } = await shopper.checkout.post(
+        { delivery, items: [{ variantId: variant.id, quantity: 1 }] },
         query,
       );
-      expect(filled.error).toBeNull();
-      const { data } = await shopper.checkout.post({ delivery }, query);
       expectDefined(data);
       return data.order.id;
     };
     const rename = async (tag: string) => {
-      const account = { name: `Name ${tag}`, email: `${tag}@example.com` };
-      await testDb.db
-        .update(userTable)
-        .set(account)
-        .where(eq(userTable.id, shopper.userId));
-      return account;
+      const name = `Name ${tag}`;
+      const { error } = await shopper.account.patch({ name });
+      expect(error).toBeNull();
+      return { name, email: shopper.email };
     };
     const buyerOf = async (id: string) =>
       (await orders.orders({ id }).get()).data?.customer;
@@ -408,13 +239,11 @@ describe.concurrent("customer sheets", () => {
 
     expect(await buyerOf(first)).toMatchObject(before);
     expect(await buyerOf(second)).toMatchObject(after);
-    const prefilled = stripe.create.mock.calls.map(
-      ([params]) => params?.customer_email,
-    );
-    expect(prefilled).toContain(before.email);
-    expect(prefilled).toContain(after.email);
+    expect(
+      stripe.create.mock.calls.map(([params]) => params?.customer_email),
+    ).toContain(shopper.email);
     const found = await Promise.all(
-      [oldTag, `name ${newTag}`].map(
+      [`name ${oldTag}`, `name ${newTag}`].map(
         async (q) => await orders.orders.get({ query: { q } }),
       ),
     );
@@ -424,13 +253,17 @@ describe.concurrent("customer sheets", () => {
     ]);
   });
 
-  test("hides members and accounts that never shopped at the merchant", async () => {
-    const [member, shopper] = await Promise.all([
+  test("hides the members of the team and the customers of another merchant", async () => {
+    const [member, foreign] = await Promise.all([
       createMember(testDb),
-      createShopper(testDb),
+      otherMerchant(),
     ]);
+    const { email } = await signInShopper({
+      origin: foreign.site.origin,
+      storeId: foreign.storeId,
+    });
     const results = await Promise.all(
-      [member.user.email, await emailOf(shopper.userId)].map(
+      [member.user.email, email].map(
         async (search) => await api.customers.get({ query: { search } }),
       ),
     );
@@ -443,12 +276,12 @@ describe.concurrent("customers routes", () => {
     const tag = randomLowerString();
     const [user] = await insertCustomers(tag, [{}]);
     expectDefined(user);
-    const paid = await createTestOrder(testDb, user.id, "PAID");
-    const delivered = await createTestOrder(testDb, user.id, "PAID", {
+    const paid = await createTestOrder(testDb, user.buyer, "PAID");
+    const delivered = await createTestOrder(testDb, user.buyer, "PAID", {
       shipping: "DELIVERED",
     });
-    await createTestOrder(testDb, user.id, "CANCELLED");
-    await createTestOrder(testDb, user.id, "REFUNDED");
+    await createTestOrder(testDb, user.buyer, "CANCELLED");
+    await createTestOrder(testDb, user.buyer, "REFUNDED");
 
     const [list, byId] = await Promise.all([
       api.customers.get({ query: { search: tag } }),
@@ -459,7 +292,6 @@ describe.concurrent("customers routes", () => {
       id: paid.customerId,
       name: user.name,
       email: user.email,
-      image: null,
       createdAt: user.createdAt,
       ordersCount: 2,
       totalSpent: [
@@ -470,8 +302,8 @@ describe.concurrent("customers routes", () => {
         },
       ],
       lastOrderAt: delivered.createdAt,
-      account: null,
-      forgettable: false,
+      account: { since: expect.any(Date), password: false, google: false },
+      forgettable: true,
     });
   });
 
@@ -489,9 +321,9 @@ describe.concurrent("customers routes", () => {
     expectDefined(idle);
     expectDefined(oldBuyer);
     await Promise.all([
-      createTestOrder(testDb, buyer.id, "PAID"),
-      createTestOrder(testDb, oldBuyer.id, "PAID"),
-      createTestOrder(testDb, idle.id, "CANCELLED"),
+      createTestOrder(testDb, buyer.buyer, "PAID"),
+      createTestOrder(testDb, oldBuyer.buyer, "PAID"),
+      createTestOrder(testDb, idle.buyer, "CANCELLED"),
     ]);
 
     const emails = (customers: { email: string | null }[] | null) =>
@@ -525,15 +357,15 @@ describe.concurrent("customers routes", () => {
     expectDefined(small);
     expectDefined(none);
     await Promise.all([
-      createTestOrder(testDb, big.id, "PAID", {
+      createTestOrder(testDb, big.buyer, "PAID", {
         totalAmount: 9000,
         createdAt: new Date(2026, 0, 1),
       }),
-      createTestOrder(testDb, small.id, "PAID", {
+      createTestOrder(testDb, small.buyer, "PAID", {
         totalAmount: 1000,
         createdAt: new Date(2026, 0, 2),
       }),
-      createTestOrder(testDb, small.id, "PAID", {
+      createTestOrder(testDb, small.buyer, "PAID", {
         currency: "USD",
         totalAmount: 50_000,
         createdAt: new Date(2025, 0, 1),

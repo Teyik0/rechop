@@ -37,7 +37,6 @@ import {
   createSessionCookie,
   createTestCategory,
   createTestStock,
-  createTestUser,
   delivery,
   expectDefined,
   expectNoDrift,
@@ -49,6 +48,7 @@ import {
   LOCALE,
   merchantStoreId,
   mockUtapi,
+  newBuyer,
   ownStock,
   randomLowerString,
   runBlocked,
@@ -164,7 +164,7 @@ const orderOf = async (
 ) => {
   const orderId = Bun.randomUUIDv7();
   const orderItemId = Bun.randomUUIDv7();
-  const userId = await createTestUser(testDb);
+  const buyer = newBuyer();
   await testDb.db.transaction(async (tx) => {
     const storeId = await merchantStoreId(tx);
     await tx.insert(orderTable).values({
@@ -173,7 +173,7 @@ const orderOf = async (
       applicationFeeAmount: 0,
       storeId,
       number: await nextOrderNumber(tx, storeId),
-      ...(await testBuyer(tx, userId)),
+      ...(await testBuyer(tx, buyer)),
       status,
       locale: LOCALE,
       currency: "EUR",

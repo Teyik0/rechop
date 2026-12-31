@@ -1,22 +1,17 @@
 import { treaty } from "@elysia/eden/treaty2";
 import type { api } from "@rechop/server/api";
 
+import type { RouteDates, Unreached } from "./answer";
+import { settle as settled } from "./answer";
 import type { Contract } from "./contract.gen";
 import { DATES } from "./contract.gen";
-import type { DatePath } from "./dates";
-import { reviveDates } from "./dates";
 
 export type Route = keyof Contract;
 export type Data<Name extends Route> = Contract[Name]["data"];
 export type Body<Name extends Route> = Contract[Name]["body"];
 export type Query<Name extends Route> = Contract[Name]["query"];
 
-export interface Unreached {
-  code: "NETWORK_ERROR" | "TOO_MANY_REQUESTS" | "UNEXPECTED_ANSWER";
-  detail: string;
-  status: number;
-  title: string;
-}
+export type { Unreached } from "./answer";
 
 export type Problem<Name extends Route = Route> =
   Contract[Name]["refused"] | Unreached;
@@ -109,84 +104,17 @@ export interface Client {
 
 export const API_URL = "https://api.rechop.app";
 
-const RATE_LIMITED = 429;
+const datesOf: Partial<Record<Route, RouteDates>> = DATES;
 
-const datesOf = DATES as Partial<
-  Record<Route, { data?: readonly DatePath[]; refused?: readonly DatePath[] }>
->;
-
-interface EdenAnswer<Name extends Route> {
-  data: Data<Name> | null;
-  error: { status: unknown; value: unknown } | null;
-  response?: Response;
-}
-
-const isProblem = (
-  value: unknown,
-): value is { status: number; title: string } =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof (value as { status?: unknown }).status === "number" &&
-  typeof (value as { title?: unknown }).title === "string";
-
-const unexpected = (status: unknown): Unreached => {
-  const code = typeof status === "number" ? status : 0;
-  return code === RATE_LIMITED
-    ? {
-        status: code,
-        code: "TOO_MANY_REQUESTS",
-        title: "Too many requests",
-        detail: "Too many calls from this address: try again in a few seconds.",
-      }
-    : {
-        status: code,
-        code: "UNEXPECTED_ANSWER",
-        title: "Unexpected answer",
-        detail: `The Rechop API answered ${code} without a problem.`,
-      };
-};
-
-export const unreachable = (cause: unknown): Unreached => ({
-  status: 0,
-  code: "NETWORK_ERROR",
-  title: "Network error",
-  detail:
-    cause instanceof Error
-      ? cause.message
-      : "The Rechop API could not be reached.",
-});
-
-const settle = async <Name extends Route>(
+const settle = <Name extends Route>(
   route: Name,
-  call: () => Promise<EdenAnswer<Name>>,
-): Promise<Answer<Name>> => {
-  let answer: EdenAnswer<Name>;
-  try {
-    answer = await call();
-  } catch (cause) {
-    return { data: null, error: unreachable(cause) };
-  }
-  const { data, error, response } = answer;
-  if (error && !response) {
-    return { data: null, error: unreachable(error.value) };
-  }
-  if (!error) {
-    return {
-      data: reviveDates(data as Data<Name>, datesOf[route]?.data),
-      error: null,
-    };
-  }
-  if (!isProblem(error.value)) {
-    return { data: null, error: unexpected(error.status) };
-  }
-  return {
-    data: null,
-    error: reviveDates(
-      error.value as Contract[Name]["refused"],
-      datesOf[route]?.refused,
-    ),
-  };
-};
+  call: () => Promise<{
+    data: Data<Name> | null;
+    error: { status: unknown; value: unknown } | null;
+    response?: Response;
+  }>,
+): Promise<Answer<Name>> =>
+  settled<Data<Name>, Contract[Name]["refused"]>(call, datesOf[route]);
 
 export const createClient = ({
   storeId,

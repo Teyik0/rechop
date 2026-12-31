@@ -17,7 +17,7 @@ import {
   userTable,
   verificationTable,
 } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { spiceWorldStoreId, testDb } from "./setup";
 import { lastEmailTo, unreachable } from "./utils/auth-services";
 import {
   createSession,
@@ -26,6 +26,7 @@ import {
   mockStripe,
   speakEnglish,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 
 const password = "password";
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;
@@ -207,7 +208,7 @@ describe.concurrent("sign out everywhere", () => {
     expect(data).toEqual({ id: owner.userId });
 
     expect(await sessionsOf(owner.userId)).toBe(0);
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await keyStatus(owner.key)).toBe(200);
     expect(await signIn(owner.email)).toMatchObject({
       status: 200,
@@ -241,7 +242,7 @@ describe.concurrent("reset two-factor", () => {
       ["two-factor"].delete(reason);
     expect(data).toEqual({ emailed: true });
 
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await keyStatus(owner.key)).toBe(401);
     expect(
       await send(
@@ -308,7 +309,7 @@ describe.concurrent("block", () => {
     await platform.users({ id: owner.userId }).block.put(reason);
 
     expect(await sessionsOf(owner.userId)).toBe(0);
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await keyStatus(owner.key)).toBe(401);
     expect(await signIn(owner.email)).toMatchObject(BANNED);
     expect(
@@ -318,7 +319,7 @@ describe.concurrent("block", () => {
     await platform.users({ id: owner.userId }).block.delete();
 
     expect(await keyStatus(owner.key)).toBe(200);
-    expect(await teamStatus(owner.cookie)).toBe(401);
+    expect(await teamStatus(owner.cookie)).toBe("SIGN_IN_REQUIRED");
     expect(await signIn(owner.email)).toMatchObject({
       status: 200,
       twoFactorRedirect: true,
@@ -419,16 +420,12 @@ describe.concurrent("who may act, and on whom", () => {
     }
   });
 
-  test("answers 404 for a buyer, whose account stays as it was", async () => {
-    const buyer = await createSession(testDb, "customer", { twoFactor: true });
+  test("answers 404 for an account that does not exist, and for a merchant's customer, who has none here", async () => {
+    const { customerId } = await signInShopper({ storeId: spiceWorldStoreId });
     const missing = { status: 404, code: "USER_NOT_FOUND" } as const;
     expect(
-      await problemsOf([...actionsOn(buyer.userId), ...actionsOn("nobody")]),
+      await problemsOf([...actionsOn(customerId), ...actionsOn("nobody")]),
     ).toEqual(Array.from({ length: 8 }, () => missing));
-    expect(await sessionsOf(buyer.userId)).toBe(1);
-    expect(
-      await testDb.db.query.user.findFirst({ where: { id: buyer.userId } }),
-    ).toMatchObject({ banned: false, twoFactorEnabled: true });
   });
 
   test("opens to a Rechop admin with two-factor only", async () => {

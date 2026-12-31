@@ -68,7 +68,7 @@
   "customers_forget_title": "Oublier {name} ?",
   "customers_forget_intro": "C’est définitif : rien ne pourra être restauré. Un e-mail prévient le client, à l’adresse que vous effacez.",
   "customers_forget_erased_title": "Ce qui est effacé",
-  "customers_forget_erased": "Son nom et son adresse e-mail, son compte (mot de passe, Google, appareils connectés, codes en cours), ses paniers, et ce que ses commandes jamais payées gardaient de lui. Un compte ouvert plus tard avec la même adresse repart de zéro.",
+  "customers_forget_erased": "Son nom et son adresse e-mail, son compte (mot de passe, Google, appareils connectés, codes en cours), et ce que ses commandes jamais payées gardaient de lui. Un compte ouvert plus tard avec la même adresse repart de zéro.",
   "customers_forget_kept_title": "Ce qui reste",
   "customers_forget_kept": "Ses commandes payées ou remboursées, avec le nom, l’e-mail et l’adresse de l’achat, et ses rétractations : la loi vous oblige à garder vos pièces comptables 10 ans. Ses achats restent dans vos chiffres.",
   "customers_forget_type": "Tapez son e-mail pour confirmer : {email}",

@@ -22,12 +22,12 @@ import {
   shownStore,
   storeFormSchema,
   storeFormTool,
-} from "../src/app/(dashboard)/settings/stores/components/store-chat-form";
+} from "../src/app/[org]/settings/stores/components/store-chat-form";
 import type {
   SavedStore,
   StoreFields,
-} from "../src/app/(dashboard)/settings/stores/components/store-draft";
-import { startingPrices } from "../src/app/(dashboard)/settings/stores/components/store-draft";
+} from "../src/app/[org]/settings/stores/components/store-draft";
+import { startingPrices } from "../src/app/[org]/settings/stores/components/store-draft";
 
 const api = new Elysia().use(localeRouter).use(locationRouter).use(storeRouter);
 const member = await createMember(testDb);
@@ -52,7 +52,7 @@ const lists = [euros, pounds].map(({ id, name, currency }) => ({
   storeIds: [id],
 }));
 
-const tools = routeTools(api, "admin");
+const tools = routeTools(api);
 const writes = tools
   .filter(({ scope }) => scope === "mcp:write")
   .map(({ name }) => name);

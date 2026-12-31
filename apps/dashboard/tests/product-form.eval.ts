@@ -27,11 +27,11 @@ import {
   formRecap,
   linkedIds,
   productFormTool,
-} from "../src/app/(dashboard)/products/components/chat-form";
+} from "../src/app/[org]/products/components/chat-form";
 import {
   linkedStock,
   stockDraftOf,
-} from "../src/app/(dashboard)/products/components/stock";
+} from "../src/app/[org]/products/components/stock";
 
 const api = new Elysia()
   .use(localeRouter)
@@ -39,7 +39,7 @@ const api = new Elysia()
   .use(categoryRouter)
   .use(inventoryRouter)
   .use(storeRouter);
-const getInventory = routeTools(api, "admin").find(
+const getInventory = routeTools(api).find(
   ({ name }) => name === "get_inventory",
 );
 expectDefined(getInventory);
@@ -328,7 +328,7 @@ describe.concurrent(
               ...expected,
               productFormTool.name,
             ],
-            forbid: routeTools(api, "admin")
+            forbid: routeTools(api)
               .filter(({ scope }) => scope === "mcp:write")
               .map((tool) => tool.name),
             maxCalls,

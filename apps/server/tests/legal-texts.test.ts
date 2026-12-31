@@ -24,7 +24,6 @@ import {
   createMember,
   createSession,
   createShop,
-  createShopper,
   createTestVariant,
   delivery,
   enableTwoFactor,
@@ -36,6 +35,7 @@ import {
   sessionEvent,
   termsIdOf,
 } from "./utils/helper";
+import { createShopper } from "./utils/shoppers";
 import { serveLocales } from "./utils/stores";
 
 const as = (cookie: string) =>
@@ -376,7 +376,9 @@ describe("Terms accepted at checkout", () => {
           .delete(sellerTable)
           .where(eq(sellerTable.id, renamed.data.id));
       }
-      const [sent, ...more] = sentEmails.filter(({ to }) => to.includes(email));
+      const [sent, ...more] = sentEmails.filter(
+        ({ key, to }) => to.includes(email) && key?.includes(order.id),
+      );
       expect(more).toEqual([]);
       expectDefined(sent);
       expect(sent.attachments?.map(({ filename }) => filename)).toEqual([

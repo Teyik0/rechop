@@ -44,3 +44,37 @@ export class SignInConfirmationRequired extends HTTPError.id(
   override readonly detail =
     "Sign in with your password or a passkey before opening a store";
 }
+
+export class SiteRoleRequired extends HTTPError.id(
+  "SITE_ROLE_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail = "Only owners connect a site";
+}
+
+export class ConnectedSiteNotFound extends HTTPError.id(
+  "CONNECTED_SITE_NOT_FOUND",
+  "Not Found",
+) {
+  override readonly detail = "This connected site does not exist";
+}
+
+export class SiteRedirectNotAllowed extends HTTPError.id(
+  "SITE_REDIRECT_NOT_ALLOWED",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "The return address must be https on a site proven for one of your stores, or http://localhost";
+}
+
+export class TooManySites extends HTTPError.id("TOO_MANY_SITES", "Conflict") {
+  override readonly detail = "An organization connects 10 sites at most";
+}
+
+export class SiteSignInUnavailable extends HTTPError.id(
+  "SITE_SIGN_IN_UNAVAILABLE",
+  "Service Unavailable",
+) {
+  override readonly detail =
+    "The sign-in of this connected site could not be checked: try again in a moment.";
+}

@@ -1,19 +1,20 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { auth, betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import Elysia from "elysia";
 
 import { testDb } from "./setup";
 import {
+  BUYER_NAME,
+  buyerEmail,
   createSessionCookie,
   createTestOrder,
   enableTwoFactor,
   expectDefined,
   mockStripe,
-  shopOrigin,
+  newBuyer,
   verifyEmail,
 } from "./utils/helper";
 
@@ -327,7 +328,8 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
     describe("Orders Member Access", () => {
       test("a member can update order status", async () => {
-        const order = await createTestOrder(testDb, normalUser.user.id);
+        const buyer = newBuyer();
+        const order = await createTestOrder(testDb, buyer);
 
         const { data, status } = await ordersApi
           .orders({
@@ -350,15 +352,15 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
           status: "CANCELLED",
           customer: {
             id: order.customerId,
-            name: normalUser.user.name,
-            email: normalUser.user.email,
+            name: BUYER_NAME,
+            email: buyerEmail(buyer),
           },
           items: [{ quantity: 1 }],
         });
       });
 
       test("normal user cannot update order status", async () => {
-        const order = await createTestOrder(testDb, normalUser.user.id, "PAID");
+        const order = await createTestOrder(testDb, newBuyer(), "PAID");
 
         // Normal user cannot update order status
         const { data, status } = await ordersApi
@@ -382,7 +384,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
       test("a member can view all orders", async () => {
         await Promise.all([
-          createTestOrder(testDb, normalUser.user.id, "PAID"),
+          createTestOrder(testDb, newBuyer(), "PAID"),
           createTestOrder(testDb, adminUser.user.id, "PAID"),
         ]);
 
@@ -398,14 +400,11 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         expect(status).toBe(200);
       });
 
-      test("normal user cannot view the merchant's orders, even their own", async () => {
-        await createTestOrder(testDb, normalUser.user.id, "PAID");
+      test("normal user cannot view the merchant's orders", async () => {
+        await createTestOrder(testDb, newBuyer(), "PAID");
         const { data, status } = await ordersApi.orders.get({
           query: { take: 10 },
-          headers: {
-            cookie: normalUserCookie,
-            [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-          },
+          headers: { cookie: normalUserCookie },
         });
 
         expect(data).toBeNull();

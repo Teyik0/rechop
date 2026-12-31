@@ -5,7 +5,6 @@ import {
   collectionProductTable,
   collectionTable,
 } from "../../../../drizzle/schema";
-import { writeCartSelections } from "../../carts/helpers/selections";
 import { referenced } from "../../shared";
 
 interface Membership {
@@ -129,8 +128,5 @@ export async function setCollections(
   changes: { productId: string; add?: string[]; remove?: string[] }[],
 ) {
   const plan = await planCollections(tx, changes);
-  if (plan.removed.length) {
-    await writeCartSelections(tx, { drop: { memberships: plan.removed } });
-  }
   await applyCollections(tx, plan);
 }

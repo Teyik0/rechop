@@ -3,7 +3,6 @@ import type { SQL } from "drizzle-orm";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { shippingRateTable } from "../../../../drizzle/schema";
-import { lastShippedTo } from "../../customers/helpers/sheet";
 import { storePricing } from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
 import {
@@ -16,7 +15,6 @@ import type * as StoreModel from "../model";
 
 export interface Destination {
   country?: StoreModel.country;
-  customerId?: string;
   delivery?: "HOME";
   near?: string | null;
   pickupLocationId?: string;
@@ -46,13 +44,10 @@ export const ratesOf = (
 async function rateTo(
   tx: Pick<Tx, "select">,
   storeId: string,
-  { country, near, customerId }: Destination,
+  { country, near }: Destination,
 ) {
   const first = (guess: SQL) =>
     desc(sql`coalesce(${shippingRateTable.country} = ${guess}, false)`);
-  const lastCountry =
-    customerId &&
-    sql`(${lastShippedTo(tx, { storeId, customerId })}) ->> 'country'`;
   const [rate] = await tx
     .select(rateColumns)
     .from(shippingRateTable)
@@ -63,7 +58,6 @@ async function rateTo(
       ),
     )
     .orderBy(
-      ...(lastCountry && !country ? [first(lastCountry)] : []),
       ...(near && !country ? [first(sql`${near}`)] : []),
       asc(shippingRateTable.amount),
       asc(shippingRateTable.country),

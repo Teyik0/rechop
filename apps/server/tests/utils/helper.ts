@@ -2,9 +2,7 @@ import { expect, spyOn } from "bun:test";
 import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
-import type * as CartModel from "@rechop/server/modules/carts/model";
 import { LEGAL_TEXT_KINDS } from "@rechop/server/modules/legal/constants";
 import type * as LegalModel from "@rechop/server/modules/legal/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
@@ -270,14 +268,6 @@ export const enableTwoFactor = async ({ db }: TestDatabase, userId: string) => {
     .where(eq(userTable.id, userId));
 };
 
-export const createTestUser = async ({ db }: TestDatabase) => {
-  const id = crypto.randomUUID();
-  await db
-    .insert(userTable)
-    .values({ id, name: "Test User", email: `${id}@example.com` });
-  return id;
-};
-
 export const createSessionCookie = async (
   testDb: TestDatabase,
   kind: "customer" | "member" = "member",
@@ -356,6 +346,14 @@ const joinOrganization = async (
   return id;
 };
 
+export const slugOf = async (testDb: TestDatabase, organizationId: string) => {
+  const organization = await testDb.db.query.organization.findFirst({
+    where: { id: organizationId },
+  });
+  expectDefined(organization);
+  return organization.slug;
+};
+
 export const speakEnglish = async (cookie: string) => {
   const { localeRouter } = await import("@rechop/server/modules/locales");
   const { locales } = treaty(localeRouter, { headers: { cookie } });
@@ -396,7 +394,10 @@ export const pagesOf = (site: string) => ({
 });
 
 type PlacedOrder = CheckoutBody &
-  CartModel.itemsBody & { discountCode?: string; locale?: languageCode };
+  Required<Pick<OrderModel.checkoutBody, "items">> & {
+    discountCode?: string;
+    locale?: languageCode;
+  };
 
 export const termsIdOf = async (
   storeId: string,
@@ -420,6 +421,7 @@ export const shopperAt = async (
   const { cart, checkout: asked } = treaty<typeof cartRouter>(cartRouter, {
     headers,
   }).stores({ storeId });
+  const site = "origin" in headers ? headers.origin : shopOrigin;
   const checkout = {
     ...asked,
     return: asked.return,
@@ -429,7 +431,7 @@ export const shopperAt = async (
     ) =>
       await asked.post(
         {
-          ...pagesOf(`${shopOrigin}/${options.query.locale}`),
+          ...pagesOf(`${site}/${options.query.locale}`),
           ...body,
           termsId: termsId ?? (await termsIdOf(storeId, options.query.locale)),
         },
@@ -439,33 +441,19 @@ export const shopperAt = async (
   const { orders } = treaty<typeof storeOrdersRouter>(storeOrdersRouter, {
     headers,
   }).stores({ storeId });
-  const replaceCartAndPay = async ({
-    items,
+  const checkOut = async ({
     discountCode,
     locale = LOCALE,
     ...body
-  }: PlacedOrder) => {
-    const query = { locale };
-    const held = await cart.get({ query });
-    if (held.error) {
-      return held;
-    }
-    const filled = await cart.patch(
-      {
-        items: {
-          remove: held.data.lines.flatMap(({ id }) => id ?? []),
-          add: items,
-        },
-        discountCode: discountCode ?? null,
-      },
-      { query },
+  }: PlacedOrder) =>
+    await checkout.post(
+      { ...body, ...(discountCode && { discountCode }) },
+      { query: { locale } },
     );
-    return filled.error ? filled : await checkout.post(body, { query });
-  };
   let last: Promise<unknown> = Promise.resolve();
   const placeAfter = async (previous: typeof last, body: PlacedOrder) => {
     await Promise.allSettled([previous]);
-    return await replaceCartAndPay(body);
+    return await checkOut(body);
   };
   const order = (body: PlacedOrder) => {
     const placed = placeAfter(last, body);
@@ -475,17 +463,12 @@ export const shopperAt = async (
   return { cart, checkout, order, orders };
 };
 
-export const createShopper = async (testDb: TestDatabase) => {
-  const { spiceWorldStoreId } = await import("../setup");
-  const { userId, cookie } = await createSession(testDb, "customer");
-  const shopAt = async (origin: string, storeId: string) => ({
-    userId,
-    ...(await shopperAt({ cookie, [PUBLIC_ORIGIN_HEADER]: origin }, storeId)),
-  });
-  return { ...(await shopAt(shopOrigin, spiceWorldStoreId)), shopAt };
-};
+export const BUYER_NAME = "Test User";
 
-export type Shopper = Awaited<ReturnType<typeof createShopper>>;
+export const buyerEmail = (buyer: string) =>
+  `${buyer.toLowerCase()}@example.com`;
+
+export const newBuyer = () => crypto.randomUUID();
 
 export const WHOLE_PAYMENT = 1_000_000_000;
 
@@ -1541,12 +1524,18 @@ export const deliveryTo = (address: Partial<OrderModel.shippingAddress>) => ({
 
 export const delivery = deliveryTo({});
 
-export const testCustomer = async (tx: TenantTx, userId: string) => {
+export const testCustomer = async (tx: TenantTx, buyer: string) => {
+  const email = buyerEmail(buyer);
   const [opened] = await tx
     .insert(customerTable)
-    .values({ id: Bun.randomUUIDv7(), userId })
+    .values({
+      id: Bun.randomUUIDv7(),
+      email,
+      name: BUYER_NAME,
+      emailVerifiedAt: new Date(),
+    })
     .onConflictDoNothing({
-      target: [customerTable.organizationId, customerTable.userId],
+      target: [customerTable.email, customerTable.organizationId],
     })
     .returning({ id: customerTable.id });
   if (opened) {
@@ -1558,32 +1547,28 @@ export const testCustomer = async (tx: TenantTx, userId: string) => {
     .where(
       and(
         eq(customerTable.organizationId, currentTenant),
-        eq(customerTable.userId, userId),
+        eq(customerTable.email, email),
       ),
     );
   return (known as { id: string }).id;
 };
 
-export const testBuyer = async (tx: TenantTx, userId: string) => {
-  const customerId = await testCustomer(tx, userId);
-  const [user] = await tx
-    .select({ buyerName: userTable.name, buyerEmail: userTable.email })
-    .from(userTable)
-    .where(eq(userTable.id, userId));
-  expectDefined(user);
-  return { customerId, ...user };
-};
+export const testBuyer = async (tx: TenantTx, buyer: string) => ({
+  customerId: await testCustomer(tx, buyer),
+  buyerName: BUYER_NAME,
+  buyerEmail: buyerEmail(buyer),
+});
 
-export const customerIdOf = async ({ db }: TestDatabase, userId: string) =>
-  await testCustomer(db, userId);
+export const customerIdOf = async ({ db }: TestDatabase, buyer: string) =>
+  await testCustomer(db, buyer);
 
-export const placedBy = (...userIds: string[]) =>
+export const placedBy = (...buyers: string[]) =>
   inArray(
     orderTable.customerId,
     new QueryBuilder()
       .select({ id: customerTable.id })
       .from(customerTable)
-      .where(inArray(customerTable.userId, userIds)),
+      .where(inArray(customerTable.email, buyers.map(buyerEmail))),
   );
 
 export const merchantStoreId = async (tx: TenantTx) => {
@@ -1676,7 +1661,7 @@ export const sheetOf = ({
 /** Inserts an order of one variant, without Stripe. */
 export const createTestOrder = async (
   testDb: TestDatabase,
-  userId: string,
+  buyer: string,
   status: OrderModel.OrderStatus = "PENDING",
   {
     shipping = PARCEL_OF[status],
@@ -1701,7 +1686,7 @@ export const createTestOrder = async (
         applicationFeeAmount: Math.round((variant.price + 500) / 50),
         storeId,
         number: await nextOrderNumber(tx, storeId),
-        ...(await testBuyer(tx, userId)),
+        ...(await testBuyer(tx, buyer)),
         status,
         locale: LOCALE,
         currency: "EUR",
@@ -1856,9 +1841,9 @@ export const createMerchantOrder = async (
   testDb: TestDatabase,
   {
     organizationId,
-    userId,
+    buyer,
     variantId,
-  }: { organizationId: string; userId: string; variantId: string },
+  }: { organizationId: string; buyer: string; variantId: string },
 ) => {
   const paymentAccountId = await openTestPayments(testDb, organizationId);
   return await testDb.db.transaction(async (tx) => {
@@ -1887,7 +1872,7 @@ export const createMerchantOrder = async (
         applicationFeeAmount: 0,
         storeId,
         number: await nextOrderNumber(tx, storeId),
-        ...(await testBuyer(tx, userId)),
+        ...(await testBuyer(tx, buyer)),
         locale: LOCALE,
         currency: "EUR",
         expiresAt: new Date(Date.now() + 35 * 60 * 1000),

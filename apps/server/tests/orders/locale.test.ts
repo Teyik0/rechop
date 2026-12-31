@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { localeRouter } from "@rechop/server/modules/locales";
 import type { languageCode } from "@rechop/server/modules/locales/model";
@@ -19,7 +18,6 @@ import {
 import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestCategory,
   createTestOrder,
   createTestVariant,
@@ -28,10 +26,10 @@ import {
   LOCALE,
   mockStripe,
   randomLowerString,
-  shopOrigin,
   shopPages,
   termsIdOf,
 } from "../utils/helper";
+import { createShopper, shopperHeaders } from "../utils/shoppers";
 import { serveLocales } from "../utils/stores";
 
 const ENABLED = "en" as const;
@@ -44,10 +42,7 @@ const admin = treaty(localeRouter, {
 
 const user = await createShopper(testDb);
 const shopper = treaty(cartRouter, {
-  headers: {
-    cookie: await createSessionCookie(testDb, "customer"),
-    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-  },
+  headers: await shopperHeaders(),
 });
 
 const translatedVariant = async (locale: languageCode = ENABLED) => {
@@ -165,7 +160,7 @@ describe.concurrent("checkout locale", () => {
 
   test("keeps a language orders were placed in", async () => {
     const { variant } = await translatedVariant(RETIRED);
-    await createTestOrder(testDb, user.userId, "PAID", { locale: RETIRED });
+    await createTestOrder(testDb, user.buyer, "PAID", { locale: RETIRED });
     const offline = await admin.locales({ code: RETIRED }).patch({
       enabled: false,
     });
@@ -251,19 +246,13 @@ describe.concurrent("checkout locale", () => {
     expect(sessionOf(french.data?.order.id)).toMatchObject({ locale: LOCALE });
   });
 
-  test("reads the cart in the requested language and checks it out in it", async () => {
+  test("quotes a customer's cart in the requested language and checks it out in it", async () => {
     const { variant, fr, en, label } = await translatedVariant();
-    const { error } = await shopper
-      .stores({ storeId: spiceWorldStoreId })
-      .cart.patch(
-        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-        { query: { locale: ENABLED } },
-      );
-    expect(error).toBeNull();
+    const items = [{ variantId: variant.id, quantity: 1 }];
     const read = (locale: languageCode) =>
       shopper
         .stores({ storeId: spiceWorldStoreId })
-        .cart.get({ query: { locale } });
+        .cart.quote.post({ items }, { query: { locale } });
     const [english, french, disabled] = await Promise.all([
       read(ENABLED),
       read(LOCALE),
@@ -290,6 +279,7 @@ describe.concurrent("checkout locale", () => {
         {
           ...shopPages,
           delivery,
+          items,
           termsId: await termsIdOf(spiceWorldStoreId, ENABLED),
         },
         { query: { locale: ENABLED } },

@@ -2,7 +2,6 @@ import type * as PlatformModel from "@rechop/server/modules/platform/model";
 import { Badge } from "@rechop/ui/components/badge";
 import type { ReactNode } from "react";
 
-import { ACCOUNT_STATUS } from "../../(dashboard)/settings/constants";
 import { Panel } from "../../../components/panel";
 import {
   formatAgo,
@@ -11,6 +10,7 @@ import {
   formatUsed,
   label,
 } from "../../../lib/format";
+import { ACCOUNT_STATUS } from "../../[org]/settings/constants";
 
 export function Fact({
   children,

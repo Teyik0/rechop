@@ -14,11 +14,7 @@ import type { SQL } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
-import {
-  customerTable,
-  orderTable,
-  userTable,
-} from "../../../../drizzle/schema";
+import { customerTable, orderTable } from "../../../../drizzle/schema";
 import {
   hasGoogle,
   hasPassword,
@@ -39,17 +35,10 @@ const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
     .from(orderTable)
     .where(and(eq(orderTable.customerId, customerTable.id), paid));
 
-const shownName = sql<
-  string | null
->`coalesce(${userTable.name}, ${customerTable.name})`;
-
 export const listColumns = {
   id: customerTable.id,
-  name: shownName,
-  email: sql<
-    string | null
-  >`coalesce(${userTable.email}, ${customerTable.email})`,
-  image: userTable.image,
+  name: customerTable.name,
+  email: customerTable.email,
   createdAt: customerTable.createdAt,
   ordersCount: sql`${paidOrders({ value: count() })}`.mapWith(Number),
   totalSpent: perCurrency<sales>(
@@ -70,13 +59,11 @@ export const listColumns = {
   verifiedAt: customerTable.emailVerifiedAt,
   password: hasPassword,
   google: hasGoogle,
-  ownAccount: sql<boolean>`${customerTable.userId} is not null`,
 };
 
 interface Listed {
   email: string | null;
   google: boolean;
-  ownAccount: boolean;
   password: boolean;
   verifiedAt: Date | null;
 }
@@ -85,12 +72,11 @@ export const shown = <TRow extends Listed>({
   verifiedAt,
   password,
   google,
-  ownAccount,
   ...row
 }: TRow) => ({
   ...row,
   account: verifiedAt && { since: verifiedAt, password, google },
-  forgettable: row.email !== null && !ownAccount,
+  forgettable: row.email !== null,
 });
 
 export const paidStats = new QueryBuilder()
@@ -129,7 +115,7 @@ export const spentBy = (spent: currency) =>
 
 export const sortKeys = {
   createdAt: customerTable.createdAt,
-  name: shownName,
+  name: customerTable.name,
   ordersCount: sql`coalesce(${paidStats.ordersCount}, 0)`,
   lastOrderAt: paidStats.lastOrderAt,
 };
@@ -147,24 +133,6 @@ export const joinedRecently = gt(
   sql`now() - interval '30 days'`,
 );
 
-const named = (pattern: string) =>
-  new QueryBuilder()
-    .select({ id: customerTable.id })
-    .from(customerTable)
-    .innerJoin(userTable, eq(userTable.id, customerTable.userId))
-    .where(or(ilike(userTable.name, pattern), ilike(userTable.email, pattern)))
-    .unionAll(
-      new QueryBuilder()
-        .select({ id: customerTable.id })
-        .from(customerTable)
-        .where(
-          or(
-            ilike(customerTable.email, pattern),
-            ilike(customerTable.name, pattern),
-          ),
-        ),
-    );
-
 export const listConditions = ({
   search,
   orders,
@@ -172,7 +140,12 @@ export const listConditions = ({
 }: Partial<CustomerModel.getQuery>) => {
   const pattern = search && likePattern(search);
   return {
-    search: pattern ? inArray(customerTable.id, named(pattern)) : undefined,
+    search: pattern
+      ? or(
+          ilike(customerTable.email, pattern),
+          ilike(customerTable.name, pattern),
+        )
+      : undefined,
     orders: orders && (orders === "with" ? hasOrders : not(hasOrders)),
     joined: joined && joinedRecently,
   };

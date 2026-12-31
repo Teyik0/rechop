@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -28,9 +27,9 @@ import {
   randomLowerString,
   runBlocked,
   sentSlots,
-  shopperAt,
   translated,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 import { serveDomains, shopPriceListId } from "./utils/stores";
 
 await mockUtapi();
@@ -205,10 +204,6 @@ describe.concurrent("Pack prices per store", () => {
           },
         ],
       });
-      const headers = {
-        cookie: await createSessionCookie(testDb, "customer"),
-        [PUBLIC_ORIGIN_HEADER]: originOf(shop.host),
-      };
       const items = [
         {
           variantId: pack.variant.id,
@@ -219,9 +214,12 @@ describe.concurrent("Pack prices per store", () => {
           ],
         },
       ];
-      const shopper = await shopperAt(headers, shop.id);
-      const { data: cart, error } = await shopper.cart.patch(
-        { items: { add: items } },
+      const shopper = await signInShopper({
+        origin: originOf(shop.host),
+        storeId: shop.id,
+      });
+      const { data: cart, error } = await shopper.cart.quote.post(
+        { items },
         query,
       );
       expect(error).toBeNull();
@@ -238,6 +236,7 @@ describe.concurrent("Pack prices per store", () => {
       const { data: placed, error: refused } = await shopper.checkout.post(
         {
           delivery,
+          items,
           expected: { total: cart?.totalAmount ?? 0, currency: shop.currency },
         },
         query,

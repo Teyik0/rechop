@@ -23,7 +23,9 @@ import {
 } from "../../../../lib/agent-request";
 import { api, authClient } from "../../../../lib/api";
 import { languageName } from "../../../../lib/format";
+import { openPage } from "../../../../lib/links";
 import { m } from "../../../../paraglide/messages";
+import { Leave } from "./leave";
 
 const currencies = CURRENCIES.map((code) => ({ label: code, value: code }));
 
@@ -46,7 +48,7 @@ export function OpenStore({
   const [opened, setOpened] = useState(false);
   const enter = async () => {
     if (!agentRequest()) {
-      await navigate({ to: "/", replace: true });
+      openPage("/", { replace: true });
       return;
     }
     setOpened(!(await continueToAgent()));
@@ -130,6 +132,7 @@ export function OpenStore({
                 <field.SelectField
                   items={currencies}
                   label={m.auth_welcome_currency()}
+                  required
                 />
               )}
             </form.AppField>
@@ -138,6 +141,7 @@ export function OpenStore({
                 <field.SelectField
                   items={languages}
                   label={m.auth_welcome_language()}
+                  required
                 />
               )}
             </form.AppField>
@@ -163,6 +167,7 @@ export function OpenStore({
                       {m.auth_forgot_link()}
                     </Link>
                   }
+                  required
                   type="password"
                 />
               )}
@@ -172,6 +177,7 @@ export function OpenStore({
           <SubmitButton>{m.auth_welcome_submit()}</SubmitButton>
         </FieldGroup>
       </form>
+      <Leave email={email} />
     </>
   );
 }

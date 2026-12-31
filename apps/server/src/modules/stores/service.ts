@@ -1,4 +1,3 @@
-import { purge, tag } from "@rechop/server/lib/cdn";
 import {
   allOrNothing,
   catchConstraints,
@@ -281,30 +280,14 @@ export const storeService = {
             await dropPriceList(tx, released);
           }
           const result = await readStore(tx, organizationId, storeId);
-          return {
-            changed,
-            reshelved,
-            resold: repriced || reset || assorted,
-            removed: localePlan.removed,
-            store: result as StoreModel.storeResult,
-          };
+          return { reshelved, store: result as StoreModel.storeResult };
         }),
       ),
     );
     if (outcome instanceof Error) {
       return outcome;
     }
-    const { changed, reshelved, resold, removed, store } = outcome;
-    if (changed) {
-      const pages = [tag.store(storeId)];
-      const dropped = removed.map((code) => tag.storeLocale(storeId, code));
-      await purge(
-        organizationId,
-        resold
-          ? { gone: [...pages, ...dropped] }
-          : { stale: pages, gone: dropped },
-      );
-    }
+    const { reshelved, store } = outcome;
     if (reshelved) {
       await fillShelves(organizationId);
     }

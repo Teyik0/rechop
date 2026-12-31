@@ -9,7 +9,6 @@ import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestVariant,
   delivery,
   expectDefined,
@@ -23,7 +22,7 @@ import {
   stripeAccountOf,
   WHOLE_PAYMENT,
 } from "../utils/helper";
-import { recordPurges } from "../utils/storefront";
+import { createShopper } from "../utils/shoppers";
 
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(ordersRouter, { headers });
@@ -61,7 +60,7 @@ describe.concurrent("order refunds", () => {
   test("refunds the payment on Stripe, dates it and puts the stock back", async () => {
     const { order, paymentIntentId, variant } = await paidOrder();
     expect(await stockOf(testDb, variant.id)).toBe(7);
-    const { result, stale } = await recordPurges(() => refund(order.id));
+    const result = await refund(order.id);
     expect(result.data).toMatchObject({
       status: "REFUNDED",
       closedAt: expect.any(Date),
@@ -71,7 +70,6 @@ describe.concurrent("order refunds", () => {
       { stripeAccount: `acct_test_${testDb.shopOrganizationId}` },
     );
     expect(await stockOf(testDb, variant.id)).toBe(10);
-    expect(stale).toEqual([]);
   });
 
   test("keeps the stock of a shipped order out of sale", async () => {

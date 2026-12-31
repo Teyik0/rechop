@@ -89,17 +89,6 @@ or {
     },
     register_diagnostic(span=$call, message="VariantInventory is written by linkStock and updateVariants for a single product's links, and derived by refreshBundleStock for a pack: no other function writes it")
   },
-  `$db.$write(cartItemSelectionTable)` as $call where {
-    $write <: or { `insert`, `update`, `delete` },
-    $call <: not within JsFunctionDeclaration(id = `writeCartSelections`),
-    register_diagnostic(span=$call, message="CartItemSelection is written only by writeCartSelections, which keeps CartItem.c_configKey exact")
-  },
-  written_only_by(
-    table = `cartItemTable`,
-    columns = `configKey`,
-    writer = `writeCartSelections`,
-    message = "CartItem.c_configKey is derived from its selections: only writeCartSelections writes it"
-  ),
   written_only_by(
     table = `inventoryTable`,
     columns = or { `minPerUnit`, `maxPerUnit`, `selling` },
@@ -154,14 +143,13 @@ or {
     writer = `notifyWithdrawn`,
     message = "Withdrawal.receiptEmailAt says the receipt was sent: only notifyWithdrawn writes it, once Resend took the email"
   ),
-  `$db.$write($table)` as $call where {
-    $table <: or { `storeDomainTable`, `oauthResourceTable` },
+  `$db.$write(storeDomainTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {
       JsFunctionDeclaration(id = `addDomains`),
       JsFunctionDeclaration(id = `removeDomains`)
     },
-    register_diagnostic(span=$call, message="A store domain and its shop MCP resource (oauth_resource) are written together: only addDomains and removeDomains write them")
+    register_diagnostic(span=$call, message="A store domain changes the hosts Better Auth trusts: only addDomains and removeDomains write it")
   },
   `$db.$write(storeOrderCounterTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
@@ -171,13 +159,12 @@ or {
   `$db.$write(customerTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {
-      JsFunctionDeclaration(id = `openCustomer`),
       JsFunctionDeclaration(id = `openGuest`),
       JsFunctionDeclaration(id = `proveCustomer`),
       JsFunctionDeclaration(id = `renameCustomer`),
       JsFunctionDeclaration(id = `forgetCustomer`)
     },
-    register_diagnostic(span=$call, message="A shopper has one sheet per merchant: only openCustomer, openGuest and proveCustomer open one, renameCustomer names it, forgetCustomer takes its identity off, and the trigger Customer_forget drops what hung on it")
+    register_diagnostic(span=$call, message="A shopper has one sheet per merchant and email: only openGuest and proveCustomer open one, renameCustomer names it, forgetCustomer takes its identity off, and the trigger Customer_forget drops what hung on it")
   },
   `$db.$write(paymentAccountTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },

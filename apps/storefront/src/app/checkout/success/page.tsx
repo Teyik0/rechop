@@ -1,12 +1,14 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
+import type { ReactNode } from "react";
 import { useEffect } from "react";
 
-import { api, rechopOf } from "../../../lib/api";
-import { authClient } from "../../../lib/auth";
+import { useShopper } from "../../../components/shopper";
 import { formatPickup } from "../../../lib/format";
-import { ghost, solid } from "../../../lib/styles";
+import { rechop } from "../../../lib/rechop";
+import { ghost, solid, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
 export const route = defineRoute("/checkout/success/")
@@ -16,23 +18,13 @@ export const route = defineRoute("/checkout/success/")
       session_id: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
     }),
   })
-  .loader(async ({ headers, log, query, site }) => {
+  .loader(async ({ log, query }) => {
     if (!query.session_id) {
       return NOT_READ;
     }
-    const { data: store, error } = await api.stores.host({ host: site }).get();
-    if (error) {
-      if (error.status === 404) {
-        notFound();
-      }
-      throw error;
-    }
-    const [returned, session] = await Promise.all([
-      rechopOf(store.id, site).settle({ sessionId: query.session_id }),
-      authClient.getSession({
-        fetchOptions: { headers: { cookie: headers.cookie ?? "" } },
-      }),
-    ]);
+    const returned = await rechop.settle({
+      sessionId: query.session_id,
+    });
     if (returned.error) {
       if (returned.error.status === 404) {
         notFound();
@@ -48,9 +40,7 @@ export const route = defineRoute("/checkout/success/")
       orderId,
       orderNumber,
       status,
-      storeId: store.id,
       pickup: pickupAt && timeZone ? { at: pickupAt, timeZone } : null,
-      signedIn: Boolean(session.data),
       text:
         status === "PAID" && deliveryMethod === "PICKUP"
           ? ("COLLECT" as const)
@@ -63,12 +53,15 @@ export const route = defineRoute("/checkout/success/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ orderId, orderNumber, pickup, signedIn, status, storeId, text }) => {
+  .page(({ orderId, orderNumber, pickup, status, text }) => {
+    const { customer, rechop: client } = useShopper();
+    const signedIn = Boolean(customer);
+    const paid = text === "PAID" || text === "COLLECT";
     useEffect(() => {
-      if (orderId && storeId) {
-        rechopOf(storeId).cart.close({ orderId, status });
+      if (orderId) {
+        client.cart.close({ orderId, status });
       }
-    }, [orderId, status, storeId]);
+    }, [client, orderId, status]);
     const { detail, eyebrow, title } = TEXTS[text];
     return (
       <section
@@ -97,6 +90,14 @@ export const route = defineRoute("/checkout/success/")
             </p>
           ) : null}
           <p className="text-ink/80 max-w-[52ch]">{detail()}</p>
+          {paid && customer === null ? (
+            <p className="text-ink/80 max-w-[52ch]">
+              <ParaglideMessage
+                markup={{ signUp: SignUp }}
+                message={m.checkout_success_account}
+              />
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-3 pt-2">
             {signedIn ? (
               <Link className={solid} hash="orders" to="/account">
@@ -117,10 +118,14 @@ const NOT_READ = {
   orderNumber: null,
   pickup: null,
   status: "PENDING" as const,
-  storeId: null,
-  signedIn: true,
   text: "PENDING" as const,
 };
+
+const SignUp = ({ children }: { children?: ReactNode }) => (
+  <Link className={textLink} to="/sign-up">
+    {children}
+  </Link>
+);
 
 const CLOSED = {
   detail: m.checkout_closed_detail,

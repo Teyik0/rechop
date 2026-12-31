@@ -192,8 +192,10 @@ async function addTeam(tx: Tx, merchant: Merchant, emailDomain: string) {
       createdAt,
     })),
   );
-  return { organizationId, buyerId: ownerId };
+  return organizationId;
 }
+
+const BUYER = { name: "Demo Buyer", email: "buyer@seed.spiceworld.test" };
 
 function pictureOf(name: string) {
   const id = Bun.randomUUIDv7();
@@ -267,13 +269,11 @@ async function addSales(
   { every, from }: NonNullable<Merchant["sales"]>,
   {
     plan,
-    buyerId,
     locationId,
     product,
     storeId,
   }: {
     plan: NonNullable<Merchant["plan"]> | "FREE";
-    buyerId: string;
     locationId: string;
     product: Awaited<ReturnType<typeof addProduct>>;
     storeId: string;
@@ -286,7 +286,11 @@ async function addSales(
     throw new Error("A merchant sells without a payment account.");
   }
   const customerId = Bun.randomUUIDv7();
-  await tx.insert(customerTable).values({ id: customerId, userId: buyerId });
+  await tx.insert(customerTable).values({
+    id: customerId,
+    ...BUYER,
+    emailVerifiedAt: new Date(Date.now() - from * DAY),
+  });
   const { productId, unitPrice, variantId } = product;
   const orders = Array.from({ length: Math.floor(from / every) }, (_, n) => {
     const at = new Date(Date.now() - (from - n * every) * DAY + DAY / 2);
@@ -317,8 +321,8 @@ async function addSales(
         status: "PAID" as const,
         locale: LOCALE,
         currency: "EUR" as const,
-        buyerName: "Demo Buyer",
-        buyerEmail: "buyer@seed.spiceworld.test",
+        buyerName: BUYER.name,
+        buyerEmail: BUYER.email,
         createdAt: at,
         paidAt: at,
         closedAt: at,
@@ -364,7 +368,7 @@ async function addSales(
 
 async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
   const { handle, messages, name, owner, plan, sales, steps } = merchant;
-  const { buyerId, organizationId } = await addTeam(tx, merchant, emailDomain);
+  const organizationId = await addTeam(tx, merchant, emailDomain);
   await setTenant(tx, organizationId);
   await tx.execute(sql`set local role rechop_app`);
   await addFirstLocale(tx, LOCALE);
@@ -443,7 +447,6 @@ async function seedMerchant(tx: Tx, merchant: Merchant, emailDomain: string) {
   if (sales && product && location) {
     await addSales(tx, sales, {
       plan: plan ?? "FREE",
-      buyerId,
       locationId: location.id,
       product,
       storeId: store.id,

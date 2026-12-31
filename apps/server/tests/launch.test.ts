@@ -14,12 +14,12 @@ import type * as StoreModel from "@rechop/server/modules/stores/model";
 
 import { sellerTable } from "../drizzle/schema";
 import { testDb } from "./setup";
+import { customerEmail, visitorOn } from "./utils/customers";
 import { guestAt, proveSite } from "./utils/guests";
 import {
   business,
   createMember,
   createShop,
-  createShopper,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -33,10 +33,12 @@ import {
   pagesOf,
   randomLowerString,
   sendStripeEvent,
+  slugOf,
   termsIdOf,
   translated,
 } from "./utils/helper";
 import { hours, pickup, place } from "./utils/pickup-place";
+import { createShopper } from "./utils/shoppers";
 import { serveDomains, setPlan } from "./utils/stores";
 
 await mockUtapi();
@@ -299,7 +301,9 @@ describe.concurrent("Launch status", () => {
   test("a new store lists every step as left, and a store of another merchant is not found", async () => {
     const merchant = await newMerchant();
     const launch = await merchant.launch();
-    const screen = (path: string) => new URL(path, env.DASHBOARD_URL).href;
+    const slug = await slugOf(testDb, merchant.organizationId);
+    const screen = (path: string) =>
+      new URL(`/${slug}${path}`, env.DASHBOARD_URL).href;
     expect(launch).toEqual({
       ready: false,
       steps: [
@@ -360,15 +364,11 @@ describe.concurrent("Launch status", () => {
     expect(codeOf(await unproven.asGuest(await unproven.collect()))).toBe(
       "RETURN_URL_NOT_ALLOWED",
     );
-    const elsewhere = await (
-      await createShopper(testDb)
-    ).shopAt(`https://${shop.handle}.example.org`, shop.id);
-    const signedIn = await elsewhere.order({
-      items: [{ variantId: product.variantId, quantity: 1 }],
-      delivery: await unproven.collect(),
-      locale: LOCALE,
-    });
-    expect(codeOf(signedIn.error?.value)).toBe("SHOP_ORIGIN_REQUIRED");
+    const entry = await visitorOn(
+      `https://${shop.handle}.example.org`,
+      shop.id,
+    ).account.codes.post({ email: customerEmail() });
+    expect(codeOf(entry.error?.value)).toBe("ORIGIN_NOT_ALLOWED");
 
     const site = await proveSite({
       organizationId: merchant.organizationId,

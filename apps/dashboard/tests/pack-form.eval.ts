@@ -22,23 +22,23 @@ import {
   LOCALE,
   merchantStoreId,
 } from "../../server/tests/utils/helper";
-import type { PackForm } from "../src/app/(dashboard)/products/components/pack-chat-form";
+import type { PackForm } from "../src/app/[org]/products/components/pack-chat-form";
 import {
   filledFrom,
   packFormTool,
   packRecap,
-} from "../src/app/(dashboard)/products/components/pack-chat-form";
+} from "../src/app/[org]/products/components/pack-chat-form";
 import type {
   FoundComponents,
   VariantDraft,
-} from "../src/app/(dashboard)/products/components/pack-draft";
+} from "../src/app/[org]/products/components/pack-draft";
 
 const api = new Elysia()
   .use(localeRouter)
   .use(productsRouter)
   .use(inventoryRouter)
   .use(storeRouter);
-const components = routeTools(api, "admin").find(
+const components = routeTools(api).find(
   ({ name }) => name === "search_pack_components",
 );
 expectDefined(components);
@@ -207,7 +207,7 @@ describe.concurrent(
               "list_stores",
               packFormTool.name,
             ],
-            forbid: routeTools(api, "admin")
+            forbid: routeTools(api)
               .filter(({ scope }) => scope === "mcp:write")
               .map((tool) => tool.name),
             maxCalls: 8,

@@ -2,9 +2,9 @@ import type * as OrganizationModel from "@rechop/server/modules/organizations/mo
 import type * as PlatformModel from "@rechop/server/modules/platform/model";
 import { toast } from "sonner";
 
-import { roleLabel } from "../../(dashboard)/settings/team/constants";
 import { problemLines } from "../../../components/toaster";
 import { api } from "../../../lib/api";
+import { roleLabel } from "../../[org]/settings/team/constants";
 import type { Confirmation } from "./action-dialog";
 
 export const ONLY_OWNER = "Only owner: add another one first.";
@@ -67,10 +67,7 @@ export const roleChange = (membership: Membership): Confirmation => {
   };
 };
 
-export const removal = (
-  membership: Membership,
-  onConfirmed?: () => Promise<unknown>,
-): Confirmation => {
+export const removal = (membership: Membership): Confirmation => {
   const { email, organization } = membership;
   const name = membership.name || email;
   return {
@@ -99,7 +96,6 @@ export const removal = (
         data.ownersEmailed,
       );
     },
-    onConfirmed,
     reasonExample: TEAM_REASON,
     title: `Remove ${name} From ${organization.name}?`,
   };

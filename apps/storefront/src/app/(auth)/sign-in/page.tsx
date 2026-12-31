@@ -1,86 +1,68 @@
-import { FieldError, FieldSeparator } from "@rechop/ui/components/field";
-import { SubmitButton } from "@rechop/ui/components/form";
-import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
-import { SignInForm } from "@rechop/ui/components/sign-in-form";
 import { defineRoute, useLocale } from "@teyik0/furin";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
-import { FingerprintIcon } from "lucide-react";
-import { useActionState } from "react";
+import { useMemo, useState } from "react";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/auth";
 import {
-  afterSignInURL,
-  finishSignIn,
-  signInWithGoogle,
-  toVerification,
-  useReturnSearch,
-  useSearch,
-} from "../../../lib/sign-in";
+  emailField,
+  passwordField,
+  Refusal,
+} from "../../../components/code-form";
+import {
+  focusFirstError,
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "../../../components/form";
+import {
+  GoogleEntry,
+  GoogleLink,
+  useEntered,
+  useGoogleLink,
+} from "../../../components/google-entry";
+import { useShopper } from "../../../components/shopper";
+import { standardSchema } from "../../../lib/schema";
+import { accountError, useReturnSearch, useSearch } from "../../../lib/sign-in";
 import { m } from "../../../paraglide/messages";
 import { getLocale } from "../../../paraglide/runtime";
 
 export const route = defineRoute("/(auth)/sign-in/")
-  .config({
-    mode: "isr",
-    revalidate: 3600,
-    query: t.Object({ error: t.Optional(t.String()) }),
-  })
+  .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({
     meta: [
       { title: m.auth_sign_in_meta_title() },
       { name: "description", content: m.auth_sign_in_meta_description() },
     ],
   }))
-  .page(({ query: { error } }) => <SignIn failure={error} />);
+  .page(() => <SignIn />);
 
-const failureText = (code: string) => {
-  if (code === "BANNED_USER") {
-    return m.auth_sign_in_blocked();
-  }
-  return code === "INVALID_TOKEN"
-    ? m.auth_sign_in_invalid_token()
-    : m.auth_sign_in_failed();
-};
-
-function SignIn({ failure }: { failure?: string }) {
+function SignIn() {
   const locale = useLocale();
-  const navigate = useNavigate();
   const search = useSearch();
   const returnSearch = useReturnSearch();
+  const linking = useGoogleLink();
+  const [skipped, setSkipped] = useState<unknown>();
+  useEntered();
+  if (linking && skipped !== linking) {
+    return (
+      <AuthPanel>
+        <GoogleLink email={linking.email} onBack={() => setSkipped(linking)} />
+      </AuthPanel>
+    );
+  }
   return (
     <AuthPanel tab="/sign-in">
-      {failure ? <FieldError>{failureText(failure)}</FieldError> : null}
-      <GoogleSignInForm action={signInWithGoogle} locale={getLocale()} />
-      <PasskeySignIn />
-      <FieldSeparator>{m.auth_or()}</FieldSeparator>
-      <SignInForm
-        action={async ({ email, password, rememberMe }) => {
-          const { data, error } = await authClient.signIn.email({
-            email,
-            password,
-            rememberMe,
-            callbackURL: afterSignInURL(),
-          });
-          if (error?.code === "EMAIL_NOT_VERIFIED") {
-            await toVerification(navigate, email);
-            return;
-          }
-          if (error) {
-            return error.message;
-          }
-          await finishSignIn(navigate, data);
-        }}
-        forgotPassword={
+      <GoogleEntry />
+      <PasswordForm
+        forgot={
           <Link
-            className={`${authLink} ml-auto text-xs`}
+            className={`${authLink} text-[13px]`}
             to={`/forgot-password${returnSearch}`}
           >
             {m.auth_sign_in_forgot()}
           </Link>
         }
-        locale={getLocale()}
       />
       <a className={authLink} href={`/${locale}/sign-in/email${search}`}>
         {m.auth_sign_in_email_code()}
@@ -89,22 +71,53 @@ function SignIn({ failure }: { failure?: string }) {
   );
 }
 
-function PasskeySignIn() {
-  const navigate = useNavigate();
-  const [error, signIn] = useActionState<string | undefined>(async () => {
-    const { data, error: failure } = await authClient.signIn.passkey();
-    if (failure) {
-      return failure.message ?? m.auth_passkey_failed();
-    }
-    await finishSignIn(navigate, data);
-  }, undefined);
+function PasswordForm({ forgot }: { forgot: React.ReactNode }) {
+  const { rechop } = useShopper();
+  const locale = getLocale();
+  const schema = useMemo(
+    () =>
+      standardSchema(
+        t.Object({
+          email: emailField(locale),
+          password: passwordField(locale),
+        }),
+      ),
+    [locale],
+  );
+  const [error, setError] = useState<string>();
+  const form = useAppForm({
+    defaultValues: { email: "", password: "" },
+    validators: { onSubmit: schema },
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async ({ value }) => {
+      const { error: refused } = await rechop.account.signIn(value);
+      setError(refused ? accountError(refused) : undefined);
+    },
+  });
   return (
-    <form action={signIn} className="-mt-2 flex flex-col gap-3">
-      <SubmitButton variant="outline">
-        <FingerprintIcon data-icon="inline-start" />
-        {m.auth_passkey_continue()}
-      </SubmitButton>
-      {error ? <FieldError>{error}</FieldError> : null}
+    <form {...submitOnce(form)} className="grid gap-5" noValidate>
+      <form.AppField name="email">
+        {(field) => (
+          <field.TextField
+            autoComplete="email"
+            label={m.auth_email_label()}
+            spellCheck={false}
+            type="email"
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="password">
+        {(field) => (
+          <field.TextField
+            autoComplete="current-password"
+            hint={forgot}
+            label={m.auth_password_label()}
+            type="password"
+          />
+        )}
+      </form.AppField>
+      <Refusal>{error}</Refusal>
+      <SubmitButton>{m.auth_sign_in_submit()}</SubmitButton>
     </form>
   );
 }

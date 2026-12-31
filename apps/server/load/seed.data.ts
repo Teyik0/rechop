@@ -35,7 +35,6 @@ import {
   bundleSlotOptionTable,
   bundleSlotTable,
   bundleVariantTranslationTable,
-  cartTable,
   categoryTable,
   categoryTranslationTable,
   collectionProductTable,
@@ -88,9 +87,6 @@ import {
 } from "../drizzle/schema";
 import { setTenant } from "../src/lib/db/tenant";
 import { env } from "../src/lib/env";
-import type { Selection } from "../src/modules/carts/helpers/choices";
-import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
-import { writeCartSelections } from "../src/modules/carts/helpers/selections";
 import { LANGUAGES } from "../src/modules/locales/model";
 import { pickupTimes } from "../src/modules/locations/helpers/pickup-times";
 import { addDays, localNow } from "../src/modules/locations/opening-hours";
@@ -101,22 +97,19 @@ import {
   planVariants,
   readPlans,
 } from "../src/modules/orders/helpers/bundles";
-import type { ReadLines } from "../src/modules/orders/helpers/cart";
 import {
-  checkLines,
   priceCart,
   readCart,
-  readLines,
   readStock,
 } from "../src/modules/orders/helpers/cart";
 import { applicationFeeOf } from "../src/modules/orders/helpers/payee";
 import { splitParcels } from "../src/modules/orders/helpers/split";
+import type * as OrderModel from "../src/modules/orders/model";
 import { addPaymentAccount } from "../src/modules/payments/helpers/account";
 import {
   openStripeAccount,
   stateOf,
 } from "../src/modules/payments/helpers/stripe";
-import { InsufficientStock } from "../src/modules/products/errors";
 import { refreshBundleStock } from "../src/modules/products/helpers/bundle-stock";
 import {
   refreshListing,
@@ -127,7 +120,6 @@ import { addDomains } from "../src/modules/stores/helpers/writes";
 import {
   allocationDrift,
   bundleStockDrift,
-  cartKeyDrift,
   fulfillmentDrift,
   levelDrift,
   listingDrift,
@@ -158,8 +150,6 @@ const CHOICE_SHARE = 0.3;
 const PICK_SHARE = 0.5;
 const COLLECTION_SIZE = 40;
 const NUM_COLLECTIONS = Math.ceil(NUM_PRODUCTS / 2000);
-const CART_EVERY = 50;
-const CART_CHOICE_SHARE = 0.5;
 const NUM_CUSTOMERS = NUM_PRODUCTS;
 const NUM_ORDERS = Math.ceil(NUM_PRODUCTS * 0.6);
 const BUYER_EVERY = 3;
@@ -191,7 +181,7 @@ const plain = (text: string) =>
 
 const LOCALE = "en" as const;
 const LOCALES = [LOCALE, "fr"] as const;
-const STOREFRONT_HOST = "localhost:4172";
+const SHOP_MCP_HOST = `localhost:${env.PORT}`;
 const PRICING = {
   priceListId: "00000000-0000-7000-8000-ffffffffffff",
   currency: "EUR",
@@ -887,7 +877,7 @@ async function seedStore(tx: Tx) {
       })),
     ),
   );
-  await addDomains(tx, id, [STOREFRONT_HOST]);
+  await addDomains(tx, id, [SHOP_MCP_HOST]);
   await tx
     .insert(shippingRateTable)
     .values({ storeId: id, currency: PRICING.currency, ...SHIPPING });
@@ -956,7 +946,6 @@ async function seedUsers(tx: Tx) {
       id: nextId(),
       name: `${first} ${last}`,
       email: `${plain(first)}.${plain(last)}.${i}@${SEED_DOMAIN}`,
-      emailVerified: true,
       createdAt: new Date(NOW - ((i + 1) / NUM_CUSTOMERS) * HISTORY_DAYS * DAY),
       address: {
         name: `${first} ${last}`,
@@ -968,12 +957,6 @@ async function seedUsers(tx: Tx) {
     };
   });
   await seedStore(tx);
-  await step(
-    `${customers.length.toLocaleString()} customers`,
-    insertAll(customers, (chunk) =>
-      tx.insert(userTable).values(chunk.map(({ address, ...user }) => user)),
-    ),
-  );
   return customers;
 }
 
@@ -1061,7 +1044,7 @@ async function seedLines(
   keyed: {
     key: string;
     quantity: number;
-    selections: Selection[];
+    selections: OrderModel.choice[];
     variantId: string;
   }[],
   {
@@ -1208,14 +1191,16 @@ function buyerOf(
   const email = guest ? `guest.${customer.email}` : customer.email;
   const sheet = sheets.get(email) ?? {
     id: nextId(),
-    ...(guest ? { email } : { userId: customer.id }),
+    email,
     createdAt: order.createdAt,
   };
+  const createdAt = new Date(
+    Math.min(order.createdAt.getTime(), sheet.createdAt?.getTime() ?? 0),
+  );
   sheets.set(email, {
     ...sheet,
-    createdAt: new Date(
-      Math.min(order.createdAt.getTime(), sheet.createdAt?.getTime() ?? 0),
-    ),
+    createdAt,
+    ...(!guest && { name: customer.name, emailVerifiedAt: createdAt }),
   });
   return {
     customerId: sheet.id,
@@ -1259,6 +1244,7 @@ async function seedOrders(
     children: (typeof orderItemTable.$inferInsert)[];
     fulfillments: (typeof fulfillmentTable.$inferInsert)[];
     stock: (typeof orderItemInventoryTable.$inferInsert)[];
+    chosen: boolean;
   }[] = [];
   const sheets = new Map<string, typeof customerTable.$inferInsert>();
   for (let n = 0; n < NUM_ORDERS; n += 1) {
@@ -1371,6 +1357,7 @@ async function seedOrders(
       children,
       fulfillments: fulfillments.map((placed) => ({ ...placed, ...parcel })),
       stock,
+      chosen: items.some(({ selections }) => selections.length),
     });
   }
   orders.sort(
@@ -1414,125 +1401,8 @@ async function seedOrders(
   return {
     placed: orders.length,
     withPacks: orders.filter((placed) => placed.children.length).length,
-    withChoices: orders.filter(({ items }) =>
-      items.some((item) => item.configKey),
-    ).length,
+    withChoices: orders.filter(({ chosen }) => chosen).length,
   };
-}
-
-async function writeCarts(
-  tx: Tx,
-  storeId: string,
-  carts: { lines: CartLineWrite[]; customerId: string }[],
-) {
-  for (const { customerId, lines } of carts) {
-    // biome-ignore lint/performance/noAwaitInLoops: writeCartSelections writes one cart per call.
-    await writeCartSelections(tx, {
-      set: { cart: { storeId, customerId }, combine: "add", lines },
-    });
-  }
-}
-
-async function seedCarts(
-  tx: Tx,
-  customers: Awaited<ReturnType<typeof seedUsers>>,
-  { variantIds, packIds }: Sellable,
-  packed: Packed,
-) {
-  const shoppers = customers.filter((_, i) => i % CART_EVERY === 1);
-  if (!(shoppers.length && variantIds.length)) {
-    return { carts: 0, withChoices: 0 };
-  }
-  const storeId = await readStoreId(tx);
-  await insertAll(shoppers, (chunk) =>
-    tx
-      .insert(customerTable)
-      .values(chunk.map(({ id }) => ({ id: nextId(), userId: id })))
-      .onConflictDoNothing({
-        target: [customerTable.organizationId, customerTable.userId],
-      }),
-  );
-  const sheets = new Map(
-    (
-      await tx
-        .select({ id: customerTable.id, userId: customerTable.userId })
-        .from(customerTable)
-        .where(
-          inArray(
-            customerTable.userId,
-            shoppers.map(({ id }) => id),
-          ),
-        )
-    ).map(({ id, userId }) => [userId, id]),
-  );
-  const choicePacks = packIds.filter((id) => packed.choices.has(id));
-  const carts = shoppers.map(({ id: userId }) => ({
-    customerId: sheets.get(userId) as string,
-    lines: Array.from({ length: 1 + Math.floor(random() * 3) }, (_, n) => {
-      const variantId =
-        n === 0 && choicePacks.length && random() < CART_CHOICE_SHARE
-          ? pick(choicePacks)
-          : pick(variantIds);
-      return {
-        variantId,
-        quantity: 1 + Math.floor(random() * 2),
-        selections: selectionsOf(variantId, packed),
-      };
-    }),
-  }));
-  const read = await readLines(
-    tx,
-    carts.flatMap(({ customerId, lines }) => keyedLines(customerId, lines)),
-    LOCALE,
-    {
-      ...PRICING,
-      id: storeId,
-      assortment: "ALL",
-      stockPoolId: STOCK.poolId,
-      rate: SHIPPING,
-    },
-  );
-  const stocked = carts.map(({ customerId, lines }) => ({
-    customerId,
-    lines: fitStock(keyedLines(customerId, lines), read),
-  }));
-  await insertAll(stocked, (chunk) =>
-    tx
-      .insert(cartTable)
-      .values(chunk.map(({ customerId }) => ({ storeId, customerId }))),
-  );
-  await writeCarts(tx, storeId, stocked);
-  return {
-    carts: stocked.length,
-    withChoices: stocked.filter(({ lines }) =>
-      lines.some(({ selections }) => selections.length),
-    ).length,
-  };
-}
-
-const keyedLines = (customerId: string, lines: CartLineWrite[]) =>
-  lines.map((line, n) => ({ ...line, key: `${customerId}:${n}` }));
-
-function fitStock(
-  lines: ReturnType<typeof keyedLines>,
-  read: ReadLines,
-): CartLineWrite[] {
-  let kept = lines;
-  let { issues } = checkLines(kept, read);
-  while (issues.size) {
-    const found = issues;
-    kept = kept.flatMap((line) => {
-      const issue = found.get(line.key);
-      if (!issue) {
-        return [line];
-      }
-      return issue instanceof InsufficientStock && issue.available
-        ? [{ ...line, quantity: issue.available }]
-        : [];
-    });
-    ({ issues } = checkLines(kept, read));
-  }
-  return kept.map(({ key, ...line }) => line);
 }
 
 const placeStock = (tx: Tx) =>
@@ -1720,21 +1590,16 @@ function selectionsOf(bundleVariantId: string, packed: Packed) {
     return [];
   }
   const first = 1 + Math.floor(random() * slot.quantity);
-  const chosen = new Map<string, Selection>();
+  const chosen = new Map<string, OrderModel.choice>();
   for (const quantity of [first, slot.quantity - first].filter(Boolean)) {
     const { optionId, collectionId } = pick(slot.options);
-    const member = collectionId
-      ? pick(packed.members.get(collectionId) ?? [])
+    const variantId = collectionId
+      ? pick(packed.members.get(collectionId) ?? [])?.variantId
       : undefined;
-    const at = `${optionId}/${member?.variantId}`;
+    const at = `${optionId}/${variantId}`;
     chosen.set(at, {
-      bundleVariantId,
-      slotId: slot.slotId,
       optionId,
-      picks: Boolean(collectionId),
-      collectionId,
-      productId: member?.productId ?? null,
-      variantId: member?.variantId ?? null,
+      ...(variantId && { variantId }),
       quantity: (chosen.get(at)?.quantity ?? 0) + quantity,
     });
   }
@@ -2591,10 +2456,6 @@ async function seedCatalog(
   );
   await step("reserved stock", holdOpenOrders(tx));
   await step("stock levels", placeStock(tx));
-  const carts = await step("carts", seedCarts(tx, customers, sellable, packed));
-  console.log(
-    `  · ${carts.carts.toLocaleString()} carts, ${carts.withChoices.toLocaleString()} holding a pack with chosen contents`,
-  );
   await analyze(tx);
   await step("stock per unit", refreshPerUnit(tx));
   await step("listing columns", refreshListing(tx));
@@ -2653,7 +2514,6 @@ async function main() {
       bundleStock: await step("pack stock drift", bundleStockDrift({ db: tx })),
       allocation: await step("allocation drift", allocationDrift({ db: tx })),
       tax: await step("VAT drift", taxDrift({ db: tx })),
-      cartKey: await step("cart key drift", cartKeyDrift({ db: tx })),
       orderNumber: await step(
         "order number drift",
         orderNumberDrift({ db: tx }),

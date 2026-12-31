@@ -15,10 +15,10 @@ import {
 } from "@rechop/ui/components/table";
 import { Link } from "@teyik0/furin/link";
 
-import { roleLabel } from "../../../(dashboard)/settings/team/constants";
 import { ROW_LINK } from "../../../../components/row-link";
 import { UserAvatar } from "../../../../components/user-avatar";
 import { formatAgo, formatDate } from "../../../../lib/format";
+import { roleLabel } from "../../../[org]/settings/team/constants";
 import { UserStateBadge } from "./user-state";
 
 const Muted = () => <span className="text-muted-foreground">—</span>;

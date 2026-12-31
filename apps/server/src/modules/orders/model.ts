@@ -1,12 +1,13 @@
 import type { UnwrapSchema } from "elysia";
 
+import { TAKE_MAX } from "../constants";
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { BUYER_DATA } from "../mcp/constants";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
 import { TAX_RATES } from "../products/constants";
-import { skip, t, take, TAKE_MAX, uuid, UUID_PATTERN } from "../shared";
+import { skip, t, take, uuid, UUID_PATTERN } from "../shared";
 import { postalCodePattern } from "../stores/constants";
 import { country } from "../stores/model";
 import { withdrawalResult } from "../withdrawals/model";
@@ -203,7 +204,7 @@ export const guest = t.ObjectClosed(
   },
   {
     description:
-      "Who buys and what, for a customer without an account: always sent from a merchant's own site. Without it, the order is the cart of the signed-in account, on a storefront Rechop serves.",
+      "Who buys and what, for a customer without an account: always sent from a merchant's own site. Without it, the order is the one of the signed-in customer, whose token the request carries.",
   },
 );
 export type guest = UnwrapSchema<typeof guest>;
@@ -665,7 +666,7 @@ export const orderResult = t.ObjectClosed({
   placedBy: t.Nullable(
     t.String({
       description:
-        "The agent (its OAuth client id) that placed the order for the customer and sent termsId in their name; null when they ordered in the shop themselves. They paid it themselves either way.",
+        "Set when an agent placed the order for the customer through the store's MCP server and sent termsId in their name: mcp, or the OAuth client id of that agent on an order placed before it needed no sign-in. Null when they ordered in the shop themselves. They paid it themselves either way.",
     }),
   ),
   maxDays: t.Nullable(

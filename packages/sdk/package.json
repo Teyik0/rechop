@@ -1,6 +1,6 @@
 {
   "name": "@rechop/sdk",
-  "version": "0.4.0",
+  "version": "0.8.0",
   "description": "Sell from your own website with Rechop: typed store client, cart, checkout and React hooks.",
   "license": "MIT",
   "repository": {
@@ -29,6 +29,10 @@
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "default": "./dist/admin.js"
     }
   },
   "files": [
@@ -37,6 +41,7 @@
     "LICENSE"
   ],
   "scripts": {
+    "postinstall": "bun build.ts",
     "build": "bun build.ts",
     "contract": "bun contract/extract.ts",
     "compatible": "bun contract/compatible.ts",
@@ -55,6 +60,7 @@
     "@elysia/eden": "catalog:",
     "@rechop/server": "workspace:*",
     "@types/react": "catalog:",
+    "elysia": "catalog:",
     "react": "catalog:",
     "typescript-5": "npm:typescript@5.9.3"
   },

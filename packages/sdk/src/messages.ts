@@ -1,5 +1,7 @@
 import type { Route, Unreached } from "./client";
 import type { Contract } from "./contract.gen";
+import type { Language } from "./phrase";
+import { phraseOf } from "./phrase";
 
 type CodeOf<Refused> = Refused extends { code: infer Named extends string }
   ? string extends Named
@@ -19,7 +21,7 @@ export type LocalCode =
   | "ACCOUNT_CHANGED";
 export type Code = ServerCode | LineIssue | Unreached["code"] | LocalCode;
 export type Messages = { readonly [Name in Code]: string };
-export type Language = "fr" | "en";
+export type { Language } from "./phrase";
 
 const fr: Messages = {
   ACCOUNT_CHANGED:
@@ -123,8 +125,6 @@ const fr: Messages = {
     "Indiquez l’adresse de livraison, ou choisissez le retrait sur place.",
   SHIPPING_VAT_NOT_COMPUTED:
     "La boutique ne peut pas expédier pour le moment. Choisissez le retrait sur place, ou réessayez plus tard.",
-  SHOP_ORIGIN_REQUIRED:
-    "Ce site n’est pas encore relié à la boutique : la commande est refusée.",
   SIGN_IN_EXPIRED: "Cette connexion a expiré ou a déjà servi. Recommencez.",
   SIGN_IN_LIMIT_REACHED:
     "Trop de mots de passe faux. Connectez-vous avec un code reçu par e-mail, ou réessayez dans une heure.",
@@ -244,8 +244,6 @@ const en: Messages = {
   SHIPPING_ADDRESS_REQUIRED: "Give the delivery address, or choose pickup.",
   SHIPPING_VAT_NOT_COMPUTED:
     "The shop cannot ship for now. Choose pickup, or try again later.",
-  SHOP_ORIGIN_REQUIRED:
-    "This site is not linked to the store yet: the order is refused.",
   SIGN_IN_EXPIRED: "This sign-in expired or was already used. Start again.",
   SIGN_IN_LIMIT_REACHED:
     "Too many wrong passwords. Sign in with a code sent by email, or try again in an hour.",
@@ -271,25 +269,8 @@ const en: Messages = {
 
 export const MESSAGES: { readonly [Name in Language]: Messages } = { fr, en };
 
-export const languageOf = (locale: string): Language =>
-  locale === "fr" ? "fr" : "en";
-
 export const messageOf = (
   problem: { code?: string; detail?: string } | undefined,
   locale: string,
   overrides?: Partial<Messages>,
-): string => {
-  const messages = MESSAGES[languageOf(locale)];
-  const code =
-    problem?.code !== undefined && Object.hasOwn(messages, problem.code)
-      ? (problem.code as Code)
-      : undefined;
-  return (
-    (code &&
-      ((overrides && Object.hasOwn(overrides, code) && overrides[code]) ||
-        messages[code])) ||
-    problem?.detail ||
-    overrides?.UNEXPECTED_ANSWER ||
-    messages.UNEXPECTED_ANSWER
-  );
-};
+): string => phraseOf(MESSAGES, problem, locale, overrides);

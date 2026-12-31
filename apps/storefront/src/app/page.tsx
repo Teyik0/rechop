@@ -3,7 +3,8 @@ import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { ProductCard } from "../components/product-card";
-import { api, pageError, rechopOf } from "../lib/api";
+import { pageError } from "../lib/page-error";
+import { rechop } from "../lib/rechop";
 import { shippingOf, shippingPromise } from "../lib/shipping";
 import { btn } from "../lib/styles";
 import { m } from "../paraglide/messages";
@@ -11,26 +12,26 @@ import { m } from "../paraglide/messages";
 export const route = defineRoute("/")
   .config({
     mode: "isr",
-    revalidate: 600,
+    revalidate: 60,
+    expire: 120,
   })
-  .loader(async ({ locale, site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
-    if (error) {
-      if (error.status === 404) {
-        notFound();
-      }
-      throw error;
-    }
-    const shop = rechopOf(store.id);
-    const [products, categories] = await Promise.all([
-      shop.products.list({
+  .loader(async ({ locale }) => {
+    const [{ data: store, error }, products, categories] = await Promise.all([
+      rechop.store(),
+      rechop.products.list({
         locale,
         collection: "featured",
         kind: "SINGLE",
         take: 4,
       }),
-      shop.categories.list({ locale, take: 3 }),
+      rechop.categories.list({ locale, take: 3 }),
     ]);
+    if (error) {
+      if (error.status === 404) {
+        notFound();
+      }
+      throw pageError(error);
+    }
     if (products.error) {
       throw pageError(products.error);
     }

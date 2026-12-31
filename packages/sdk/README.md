@@ -37,7 +37,7 @@ rechop.cart.setCode("WELCOME10");
 const { data: quote, removed } = await rechop.cart.quote({ locale: "fr" });
 ```
 
-The cart lives in the visitor's `localStorage`, one per store, shared by their tabs. On a server it is always empty and nothing is saved, so two visitors' carts never mix. `quote()` asks the server for the prices and drops the lines no longer sold (`removed`).
+The cart lives in the visitor's `localStorage`, one per store, shared by their tabs. On a server it is always empty and nothing is saved, so two visitors' carts never mix. `quote()` asks the server for the prices and drops the lines no longer sold (`removed`). Each line of the quote gives back the `item` it prices, or `null` for a gift: change that one, `rechop.cart.setQuantity(line.item, 0)`, since the line itself leaves out a choice its pack no longer offers.
 
 `withItem(cart, item)` gives the cart an `add` would make, without saving it: price it with `rechop.quote()` before adding. A code typed too many times from one network in a minute is refused (`DISCOUNT_ATTEMPTS_EXCEEDED`): the price is then given without the code, with the refusal beside it, and an order sent meanwhile leaves the code out, as priced. `rechop.cart.quote(query, { withoutCode: true })` prices the saved cart that way.
 
@@ -130,7 +130,37 @@ if (googleError && "email" in googleError) {
 
 `googleError` is what a sign-in that came back from Google was refused for, to show with `messageOf`: `GOOGLE_SIGN_IN_CANCELLED` (the customer gave up at Google), `GOOGLE_EMAIL_UNVERIFIED`, `GOOGLE_UNAVAILABLE`, `SIGN_IN_EXPIRED` (start again) and `EMAIL_CODE_REQUIRED`. That last one is not a failure: Google proves a mailbox by itself only for the addresses it runs (`@gmail.com` and Google Workspace). For any other address, the first sign-in with Google at your store emails a code to it, once: `signIn({ email, code })` with that code signs the customer in and links Google, and Google alone is enough from then on. A sign-in with Google joins the account that already has this email, with its orders and its password. `customer.google` says whether Google is linked, the customer gets an email each time it is, and `account.unlinkGoogle()` removes the link: it signs out the other devices that came in with Google, and the code by email always remains. Choosing a new password (`resetPassword`) removes the link too, with every other session: it is what a customer does when someone else got into their account, so nothing that person linked may still open it. A customer who uses Google signs in with it again, and is linked again.
 
-The sign-in needs the tab to keep a secret while the customer is at Google (`sessionStorage`): a return that this tab did not start is ignored, and its code is removed from the address bar. Where the browser keeps nothing, `signInWithGoogle()` answers `GOOGLE_UNAVAILABLE` without leaving the page. With `session: "memory"`, or when the browser refuses `localStorage`, the customer stays on the home page, signed in until they leave it: a session kept in memory would not survive the way back. A page left for another part of the home page (`/#menu`, or a router that lives in the hash) gets its hash back and its answer in place. Offer the code by email beside Google, since Google can be unavailable (on a preview of Rechop, for example).
+The sign-in needs the tab to keep a secret while the customer is at Google (`sessionStorage`): a return that this tab did not start is ignored, and its code is removed from the address bar. Where the browser keeps nothing, `signInWithGoogle()` answers `GOOGLE_UNAVAILABLE` without leaving the page. With `session: "memory"`, or when the browser refuses `localStorage`, the customer stays on the home page, signed in until they leave it: a session kept in memory would not survive the way back. A page left for another part of the home page (`/#menu`, or a router that lives in the hash) gets its hash back and its answer in place. Offer the code by email beside Google, since Google can be unavailable (on a preview of Rechop, for example): `googleSignIn` of `rechop.store()` says whether to show its button.
+
+## What the pages show
+
+The rules the server follows, shipped as they are, so a page reads the store the way it does:
+
+```ts
+import {
+  hasPostalCode,
+  INLINE_PICKS,
+  legalBlocks,
+  localNow,
+  openState,
+  postalCodePattern,
+  SKIP_MAX,
+  TAKE_MAX,
+  WEEKDAYS,
+  weekLines,
+} from "@rechop/sdk";
+
+const { data: places } = await rechop.locations();
+const place = places?.[0];
+const state = place && openState(place, new Date()); // { open: true, closes } or { open: false, next: { on, at } }
+```
+
+- `openState(place, now)`, `weekLines(week)`, `localNow(timeZone, now)` and `WEEKDAYS`: whether a place of `locations()` is open, when it opens next, its week with the days of equal hours grouped, in its own time zone.
+- `legalBlocks(text)`: the headings and paragraphs of a text of `legal()`.
+- `hasPostalCode(country)` and `postalCodePattern(country)`: whether an address there needs a postal code, and the `pattern` of its field.
+- `TAKE_MAX` (the longest page of a list), `SKIP_MAX` (how far `skip` goes) and `INLINE_PICKS` (the choices of a pack option a product carries, before `products.picks`).
+
+`store()` also gives `mcpUrl`, the address of the store's MCP server, where an AI assistant buys for its customer without an account: link it from the site, for those who shop through an assistant. It is null while Rechop serves no domain for the store.
 
 ## React
 
@@ -145,10 +175,177 @@ const checkout = useCheckout(rechop, { locale: "fr", store, termsId, pages });
 
 They render on a server without `window` and pick up the cart and the customer after hydration.
 
+## A back-office on the merchant's site
+
+`@rechop/sdk/admin` lets the back-office of your own site write in Rechop in the name of a member of the merchant's team: dishes, menus, prices, stock and the photos of a store. It runs **on your server only** (Node 20 or later, Bun, or any runtime with `fetch` and `crypto`): it holds a client secret and the tokens of a person, so both of its functions throw in a browser. Its code is in neither `@rechop/sdk` nor `@rechop/sdk/react`.
+
+It is a preview: its routes may change from one minor version to the next, so pin the exact version of `@rechop/sdk`.
+
+### Connect the site
+
+An owner opens **Settings › Team** on the dashboard and connects the site: its name, its return address (`https://your-site/admin/callback`, on a domain proven for a store, or `http://localhost`) and what it may do. The client secret is shown once: keep it, and a random 32-byte key to seal your cookies, in the environment of your server.
+
+| Scope           | Opens                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `catalog:read`  | reading products, categories, collections and stock                                   |
+| `catalog:write` | the same, and changing products and categories, **with their prices and their stock** |
+| `gallery:write` | the photos of the stores, and nothing else of a store                                 |
+
+Rechop has no scope that changes a dish without its stock: `inventories` in the body of a product moves the real quantities.
+
+### Sign a member in
+
+```ts
+import { rechopSignIn } from "@rechop/sdk/admin";
+
+const signIn = rechopSignIn({
+  clientId: process.env.RECHOP_CLIENT_ID!,
+  clientSecret: process.env.RECHOP_CLIENT_SECRET!,
+  redirectUri: "https://your-site/admin/callback",
+  scopes: ["catalog:write", "gallery:write"],
+});
+
+// 1. GET /admin, nobody signed in
+const { state, url, verifier } = await signIn.start();
+// keep { state, verifier } in a sealed cookie for 10 minutes, then redirect to url
+
+// 2. GET /admin/callback
+const { data: tokens, error } = await signIn.finish({
+  url: request.url,
+  state: kept?.state,
+  verifier: kept?.verifier,
+});
+// tokens: { accessToken, refreshToken, expiresAt, scopes }
+
+// 3. before a call, once tokens.expiresAt is near
+const { data: next, error: ended } = await signIn.refresh(tokens.refreshToken);
+```
+
+`finish` checks the `state` itself: a return this browser did not start is `SIGN_IN_EXPIRED`. The code uses PKCE, and the secret leaves your server for Rechop alone.
+
+Keep the tokens in **a sealed cookie**: encrypted by your server (AES-256-GCM), `HttpOnly`, `Secure`, `SameSite=Lax`, limited to the path of the back-office. Never in `localStorage`, in a page, in a URL or in a log. Send the new cookie whatever the page answers, even when it fails: the refresh token it replaces is dead. Check the `Origin` of every request that writes. [`back-office.ts`](https://github.com/Teyik0/rechop/blob/main/packages/sdk/consumer/back-office.ts) is a whole one to copy: the sign-in, the cookie, the refresh and the sign-out, in one file with no dependency.
+
+### Which answer signs the member out
+
+| Answer                                                                  | What it means                                                                 | What to do                                                                                    |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `401`, from any call                                                    | the access was withdrawn, or the member left the team                         | send them to `start()`; an access token past its hour answers the same, so refresh it in time |
+| `SIGN_IN_ENDED`, from `refresh`                                         | the same, 30 days without a visit, or an old refresh token sent again (below) | send them to `start()`                                                                        |
+| `403` `INSUFFICIENT_SCOPE`                                              | the site was not given this scope                                             | say it: neither a refresh nor a new sign-in changes it                                        |
+| `TWO_FACTOR_SETUP_REQUIRED`, from a call (`403`), `refresh` or `finish` | the member turned two-factor off                                              | say it: a new sign-in is refused the same way until it is on                                  |
+| `503`, `NETWORK_ERROR`, `TOO_MANY_REQUESTS`, `UNEXPECTED_ANSWER`        | Rechop could not answer (`SITE_SIGN_IN_UNAVAILABLE` included)                 | **keep the session**, try again later                                                         |
+| `SITE_NOT_ACCEPTED`                                                     | the client id, secret, return address or scopes are wrong                     | fix the site, not the member                                                                  |
+
+An access token lasts an hour. A refresh token lasts 30 days and changes at each use: always store the new one. Two requests that refresh at the same time (two tabs, a page and its images) are expected: the same refresh token sent again within 30 seconds gives the same tokens, and when both arrive at the very same instant Rechop refuses one, which `refresh` sends again by itself for a second. So a member is signed out only on `SIGN_IN_ENDED`, and each answer may set its own cookie.
+
+A refresh token sent again after those 30 seconds looks stolen: Rechop then ends **every** session of this member on this site, their other devices included. It happens when an answer that carried the new cookie never reached the browser, so refresh only when the access token is about to end, never at each page.
+
+Signing out removes the cookie of this browser and nothing at Rechop: while the member stays signed in to Rechop there, the next `start()` signs them back in without asking. On a shared device, they sign out of Rechop too. To close an access at once, everywhere, the member removes the site on their Rechop account, or an owner disconnects it in Settings › Team.
+
+### Change the catalog
+
+```ts
+import { createRechopAdmin, messageOf } from "@rechop/sdk/admin";
+
+const admin = createRechopAdmin({ accessToken: tokens.accessToken });
+
+const { data: dish, error } = await admin.products.create({
+  categoryId,
+  status: "DRAFT",
+  taxRate: 1000, // 10 %
+  translations: [
+    {
+      locale: "fr",
+      name: "dal makhani",
+      description: "Lentilles noires, beurre, crème.",
+    },
+  ],
+  images: [{ position: 0, file: photo }], // a File, or { url }
+  variants: [
+    { attributeValueIds: [], prices: [{ storeId, amount: 1290 }], stock: null }, // 12,90 €
+  ],
+});
+```
+
+One method per route of the dashboard, with the body and the answer of that route:
+
+- `products.{list, count, facets, components, get, bySlug, picks, create, update, updateMany, delete}`
+- `categories.{list, count, get, create, update, delete}`, `collections.{list, get}`, `locales.list`
+- `inventories.{list, facets, get, levels, products, assembly}`, to read the stock
+- `stores.{list, get, update}`, where `update` takes `gallery` alone
+
+A change names the version it was read at, and only what changes:
+
+```ts
+// take a dish off sale, then put it back
+await admin.products.update(dish.id, dish.version, { status: "DRAFT" });
+
+// a price
+await admin.products.update(id, version, {
+  variants: {
+    update: [
+      { id: variantId, prices: { update: [{ storeId, amount: 1390 }] } },
+    ],
+  },
+});
+
+// a menu: one dish among two, and a dessert
+await admin.products.create({
+  kind: "BUNDLE",
+  status: "PUBLISHED",
+  taxRate: null, // each dish keeps its own
+  translations: [
+    { locale: "fr", name: "menu midi", description: "Un plat et un dessert." },
+  ],
+  images: [{ position: 0, file: photo }],
+  variants: [
+    {
+      names: [{ locale: "fr", name: "midi" }],
+      prices: [{ storeId, amount: 1590 }],
+      slots: [
+        {
+          quantity: 1,
+          options: [
+            { variantId: dal },
+            { variantId: curry, surcharges: [{ storeId, amount: 200 }] },
+          ],
+        },
+        { quantity: 1, options: [{ variantId: dessert }] },
+      ],
+    },
+  ],
+});
+
+// the photos of a store, all in one change
+await admin.stores.update(store.id, store.version, {
+  gallery: {
+    create: [
+      {
+        file: photo,
+        position: 1,
+        translations: [{ locale: "fr", caption: "La salle" }],
+      },
+    ],
+    update: [{ id: oven, position: 0 }],
+    delete: [old],
+  },
+});
+```
+
+- Amounts are in cents, VAT included; `taxRate` is in hundredths of a percent (`1000` is 10 %).
+- `products.list`, `get`, `bySlug`, `picks`, `facets` and `categories.list` need a `locale`.
+- The names of the catalog are stored in lowercase: put the capital in your page.
+- `409` `VERSION_CONFLICT`: someone changed it meanwhile. Read it again and show it to the member: sending your change again with the new version would erase theirs.
+- `PATCH_REJECTED` lists everything the change named that is gone, and saves nothing: show `messageOf` of each of `error.details.problems`.
+- Nothing is ever sent again by itself: after a `NETWORK_ERROR` on a write, read before you retry, since it may have been saved.
+
+`error` is typed for each method (`Problem<"productUpdate">`), and `messageOf(error, "fr")` gives a sentence for each code. `Body<"productCreate">` and `Data<"product">` type your forms.
+
 ## For an agent building the site
 
 - Read the types: `Data<"products">`, `Body<"checkout">`, `Problem<"quote">` and `Contract` describe every route.
 - Handle `error` where each call is made; show `messageOf(error, locale)`.
+- `@rechop/sdk/admin` belongs in server files: importing it in a page puts a secret at risk, and throws.
 - Keep `cart.close(order)` on the thanks page, and the terms link from `legal()` next to the checkbox.
 
 MIT. Bundles [Eden](https://github.com/elysiajs/eden), MIT.

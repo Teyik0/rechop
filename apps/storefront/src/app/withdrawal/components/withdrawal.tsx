@@ -1,26 +1,35 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { shopperOrder } from "@rechop/server/modules/orders/model";
-import type { declared } from "@rechop/server/modules/withdrawals/model";
-import { declareBody } from "@rechop/server/modules/withdrawals/model";
-import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
-import { standardSchema } from "@rechop/ui/lib/schema";
+import type { Body } from "@rechop/sdk";
 import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { useId, useMemo, useRef, useState } from "react";
 
-import { FormField, SubmitButton, useAppForm } from "../../../components/form";
-import { rechopOf } from "../../../lib/api";
+import {
+  focusFirstError,
+  FormField,
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "../../../components/form";
+import { useShopper } from "../../../components/shopper";
 import { formatDate, formatMoment } from "../../../lib/format";
 import { withdrawalError } from "../../../lib/refusals";
+import { standardSchema } from "../../../lib/schema";
 import { field as input, ghost, textLink } from "../../../lib/styles";
+import type { Declared, Order } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
 
 const OTHER = "other";
 
-const { email, items, name } = declareBody.properties;
+const name = t.String({ maxLength: 100, pattern: "[\\p{L}\\p{N}]" });
+const email = t.String({ format: "email", maxLength: 254 });
+const item = t.Object({
+  orderItemId: t.String({ format: "uuid" }),
+  quantity: t.Integer({ minimum: 1 }),
+});
 
 const formSchema = (locale: Locale) =>
   standardSchema(
@@ -31,11 +40,11 @@ const formSchema = (locale: Locale) =>
         error: m.withdrawal_order_error({}, { locale }),
       }),
       email: { ...email, error: m.withdrawal_email_error({}, { locale }) },
-      items: t.Array(items.items),
+      items: t.Array(item),
     }),
   );
 
-type Picked = NonNullable<declareBody["items"]>;
+type Picked = NonNullable<Body<"withdraw">["items"]>;
 
 interface Line {
   id: string;
@@ -44,7 +53,7 @@ interface Line {
   quantity: number;
 }
 
-interface Sent extends declared {
+interface Sent extends Declared {
   email: string;
   items: string[];
   name: string;
@@ -54,10 +63,9 @@ interface Sent extends declared {
 interface Prefilled {
   customer: { email: string; name: string };
   order?: string;
-  orders: (Pick<shopperOrder, "createdAt" | "number" | "withdrawnAt"> & {
+  orders: (Pick<Order, "createdAt" | "number" | "withdrawnAt"> & {
     items: Line[];
   })[];
-  storeId: string;
 }
 
 const labelOf = (line: Line) =>
@@ -89,8 +97,8 @@ function WithdrawalForm({
   onSent,
   order,
   orders,
-  storeId,
 }: Prefilled & { onSent: (sent: Sent) => void }) {
+  const { rechop } = useShopper();
   const [typing, setTyping] = useState(
     orders.length === 0 ||
       (order !== undefined &&
@@ -117,7 +125,7 @@ function WithdrawalForm({
         orderNumber: Number(value.orderNumber.replace("#", "")),
       };
       setFailure(undefined);
-      const { data, error } = await rechopOf(storeId).withdraw(
+      const { data, error } = await rechop.withdraw(
         { ...typed, items: picked.length ? picked : undefined },
         { locale },
       );

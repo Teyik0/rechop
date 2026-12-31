@@ -20,6 +20,9 @@ const upstream = Bun.serve({
       origin: request.headers.get(PUBLIC_ORIGIN_HEADER),
       shopper: request.headers.get(SHOPPER_IP_HEADER),
       secret: request.headers.get(PROXY_SECRET_HEADER),
+      cookie: request.headers.get("cookie"),
+      key: request.headers.get("x-api-key"),
+      token: request.headers.get("authorization"),
     }),
 });
 const secret = crypto.randomUUID().repeat(2);

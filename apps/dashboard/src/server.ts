@@ -4,6 +4,7 @@ import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
+import { withOrganization } from "./lib/organization-request";
 import { baseLocale, locales } from "./paraglide/runtime";
 
 const proxy = apiProxy(
@@ -13,10 +14,14 @@ const proxy = apiProxy(
   apiFetch(env.API_SOCKETS),
 );
 
+const relay = (path: string) =>
+  new Elysia().get(path, proxy).head(path, proxy).all(path, proxy);
+
 const app = new Elysia()
-  .all("/api/*", proxy)
-  .all("/mcp", proxy)
-  .all("/.well-known/*", proxy)
+  .wrap(withOrganization)
+  .use(relay("/api/*"))
+  .use(relay("/mcp"))
+  .use(relay("/.well-known/*"))
   .use(
     oauthPages({
       signin: "/signin",

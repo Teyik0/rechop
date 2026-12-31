@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { api } from "@rechop/server/api";
 import { chatAgent } from "@rechop/server/modules/mcp";
 import { asksAnyway } from "@rechop/server/modules/mcp/approvals";
-import { routeTools } from "@rechop/server/modules/mcp/tools";
+import { routeTools, shopTools } from "@rechop/server/modules/mcp/tools";
 import { NAME_ERROR } from "@rechop/server/modules/shared";
 import type { User } from "@rechop/server/plugins/auth.plugin";
 import { convertSchemaToJsonSchema } from "@tanstack/ai";
@@ -93,8 +93,13 @@ const REPLACED_PHOTO = /(?:^|\.)url$/u;
 const OPERATION = /(?:^|\.)(?:create|update|add|release)$/u;
 const REMOVAL = /(?:^|\.)(?:delete|remove)$/u;
 
-const mcpTools = (["admin", "shop"] as const).flatMap((audience) =>
-  routeTools(api, audience).map((tool) => ({
+const mcpTools = (
+  [
+    ["admin", routeTools(api)],
+    ["shop", shopTools(api)],
+  ] as const
+).flatMap(([audience, tools]) =>
+  tools.map((tool) => ({
     name: `${audience}:${tool.name}`,
     schema: tool.inputSchema["~standard"].jsonSchema.input({
       target: "draft-2020-12",
@@ -173,7 +178,7 @@ describe.concurrent("what auto-approve never does alone", () => {
       "update_products",
       "update_store",
     ]);
-    const destructive = routeTools(api, "admin").filter(
+    const destructive = routeTools(api).filter(
       ({ annotations, returnsBuyer }) =>
         annotations.destructiveHint && !returnsBuyer,
     );
@@ -278,7 +283,7 @@ describe.concurrent("what auto-approve never does alone", () => {
 
 describe.concurrent("tool schemas", () => {
   test("keeps every tool that returns a buyer out of the chat, and in the merchant's MCP server", () => {
-    const admin = routeTools(api, "admin").map(({ name }) => name);
+    const admin = routeTools(api).map(({ name }) => name);
     const inChat = chatTools.map(({ name }) => name);
 
     expect(admin.filter((name) => !inChat.includes(name)).sort()).toEqual([

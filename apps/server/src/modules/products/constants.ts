@@ -38,3 +38,5 @@ export const PACK_CONFLICTS = {
   stockInPack: "STOCK_IN_BUNDLE",
   collectionInPack: "COLLECTION_IN_BUNDLE",
 } as const;
+
+export const INLINE_PICKS = 12;

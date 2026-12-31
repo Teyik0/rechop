@@ -4,8 +4,9 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { Elysia, status } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { TAKE_MAX } from "../constants";
 import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
+import { t, uuidGuard, versionHeaders } from "../shared";
 import * as CategoryModel from "./model";
 import { categoryService } from "./service";
 
@@ -23,7 +24,7 @@ export const categoryRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: "catalog",
       query: CategoryModel.getQuery,
       response: {
         200: t.Array(CategoryModel.listedCategory, {
@@ -42,7 +43,7 @@ export const categoryRouter = new Elysia({
   .post(
     "/",
     {
-      member: true,
+      member: "catalog",
       body: CategoryModel.postBody,
       response: {
         201: CategoryModel.categoryResult,
@@ -60,7 +61,7 @@ export const categoryRouter = new Elysia({
   .get(
     "/count",
     {
-      member: true,
+      member: "catalog",
       mcp: { name: "count_categories", description: "Count categories." },
     },
     async ({ organizationId }) =>
@@ -70,7 +71,7 @@ export const categoryRouter = new Elysia({
   .get(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       response: { 200: CategoryModel.categoryResult },
       mcp: {
         name: "get_category",
@@ -84,7 +85,7 @@ export const categoryRouter = new Elysia({
   .delete(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       imageCleanup: true,
       mcp: {
         name: "delete_category",
@@ -102,7 +103,7 @@ export const categoryRouter = new Elysia({
   .patch(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       body: CategoryModel.patchBody,
       headers: versionHeaders,
       response: {

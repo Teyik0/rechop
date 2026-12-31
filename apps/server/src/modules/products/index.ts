@@ -5,10 +5,11 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { TAKE_MAX } from "../constants";
 import { readFormNull } from "../form-body";
 import { localeQuery } from "../locales/model";
 import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX, uuid, uuidGuard, versionHeaders } from "../shared";
+import { t, uuid, uuidGuard, versionHeaders } from "../shared";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
@@ -27,7 +28,7 @@ export const productsRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: "catalog",
       query: ProductModel.getQuery,
       response: {
         200: t.Array(ProductModel.productListItem, { maxItems: TAKE_MAX }),
@@ -44,7 +45,7 @@ export const productsRouter = new Elysia({
   .get(
     "/count",
     {
-      member: true,
+      member: "catalog",
       query: ProductModel.countQuery,
       mcp: {
         name: "count_products",
@@ -57,7 +58,7 @@ export const productsRouter = new Elysia({
   .get(
     "/components",
     {
-      member: true,
+      member: "catalog",
       query: ProductModel.componentsQuery,
       response: { 200: ProductModel.componentsResult },
       mcp: {
@@ -71,7 +72,7 @@ export const productsRouter = new Elysia({
   .get(
     "/facets",
     {
-      member: true,
+      member: "catalog",
       query: ProductModel.facetsQuery,
       response: { 200: ProductModel.facets },
       mcp: {
@@ -86,7 +87,7 @@ export const productsRouter = new Elysia({
   .post(
     "/",
     {
-      member: true,
+      member: "catalog",
       body: ProductModel.postBody,
       transform: readFormNull("taxRate"),
       response: {
@@ -114,7 +115,7 @@ export const productsRouter = new Elysia({
   .patch(
     "/bulk",
     {
-      member: true,
+      member: "catalog",
       body: ProductModel.bulkPatchBody,
       response: {
         200: ProductModel.bulkPatchResult,
@@ -142,7 +143,7 @@ export const productsRouter = new Elysia({
   .get(
     "/slug/:slug",
     {
-      member: true,
+      member: "catalog",
       params: t.Object({ slug: t.String({ minLength: 1 }) }),
       query: localeQuery,
       response: { 200: ProductModel.productResult },
@@ -159,7 +160,7 @@ export const productsRouter = new Elysia({
   .get(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       query: localeQuery,
       response: { 200: ProductModel.productResult },
       mcp: {
@@ -173,7 +174,7 @@ export const productsRouter = new Elysia({
   .get(
     "/:id/picks/:optionId",
     {
-      member: true,
+      member: "catalog",
       params: t.Object({ optionId: uuid }),
       query: ProductModel.picksQuery,
       response: { 200: ProductModel.picksResult },
@@ -188,7 +189,7 @@ export const productsRouter = new Elysia({
   .patch(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       body: ProductModel.patchBody,
       transform: readFormNull("taxRate"),
       headers: versionHeaders,
@@ -224,7 +225,7 @@ export const productsRouter = new Elysia({
   .delete(
     "/:id",
     {
-      member: true,
+      member: "catalog",
       imageCleanup: true,
       mcp: {
         name: "delete_product",

@@ -1,9 +1,10 @@
 import type { UnwrapSchema } from "elysia";
 
+import { SKIP_MAX } from "../constants";
 import { memberRole, teamInvitation, teamMember } from "../organizations/model";
 import * as PaymentModel from "../payments/model";
 import { currency } from "../price-lists/model";
-import { SKIP_MAX, t, uuid } from "../shared";
+import { t, uuid } from "../shared";
 import { CONTACT_EMAIL, MAX_EMAIL_LENGTH } from "../stores/constants";
 import * as SubscriptionModel from "../subscriptions/model";
 import { MAX_REASON, MERCHANT_STATES, SETUP_STEPS } from "./constants";
@@ -119,10 +120,6 @@ export type user = UnwrapSchema<typeof user>;
 export const userSheet = t.ObjectClosed({
   user,
   blockReason: t.Nullable(t.String()),
-  fromDashboard: t.Boolean({
-    description:
-      "Signed up from the dashboard. False too for an account older than this fact.",
-  }),
   lastLoginMethod: t.Nullable(t.String()),
   onlyOwnerOf: t.ArrayUnbounded(t.String(), {
     description:

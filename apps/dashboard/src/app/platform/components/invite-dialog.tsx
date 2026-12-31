@@ -36,9 +36,9 @@ import { useRouter } from "@teyik0/furin/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { RoleField } from "../../(dashboard)/settings/team/components/role-field";
 import { problemLines } from "../../../components/toaster";
 import { api } from "../../../lib/api";
+import { RoleField } from "../../[org]/settings/team/components/role-field";
 import { REASON_LABEL } from "./action-dialog";
 import { TEAM_REASON, toastChange } from "./team-actions";
 
@@ -153,6 +153,7 @@ function InviteForm({
                 autoComplete="off"
                 label="Email"
                 placeholder="lea@example.com"
+                required
                 spellCheck={false}
                 type="email"
               />
@@ -172,6 +173,7 @@ function InviteForm({
             <field.TextareaField
               label={REASON_LABEL}
               placeholder={TEAM_REASON}
+              required
               rows={2}
             />
           )}
@@ -199,7 +201,9 @@ function OrganizationField({
 }) {
   return (
     <Field>
-      <FieldLabel htmlFor="organization">Organization</FieldLabel>
+      <FieldLabel htmlFor="organization" required>
+        Organization
+      </FieldLabel>
       <Combobox
         items={joinable}
         itemToStringLabel={({ name }: Organization) => name}
@@ -210,6 +214,7 @@ function OrganizationField({
           autoComplete="off"
           id="organization"
           placeholder="Search merchants…"
+          required
         />
         <ComboboxContent>
           <ComboboxEmpty>No merchant found.</ComboboxEmpty>

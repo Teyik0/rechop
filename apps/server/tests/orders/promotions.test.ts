@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
@@ -26,10 +25,10 @@ import {
   named,
   payOrder,
   randomLowerString,
-  shopOrigin,
   shopPages,
   stockOf,
 } from "../utils/helper";
+import { shopperHeaders } from "../utils/shoppers";
 
 const admin = treaty(discountRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
@@ -41,10 +40,7 @@ const catalog = treaty(productsRouter, {
 
 const shopper = async () =>
   treaty(cartRouter, {
-    headers: {
-      cookie: await createSessionCookie(testDb, "customer"),
-      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
-    },
+    headers: await shopperHeaders(),
   });
 
 type Shop = Awaited<ReturnType<typeof shopper>>;
@@ -71,17 +67,36 @@ const withCode = async (
   return { ...created, code };
 };
 
-const set = async (
-  api: Shop,
-  lines: { variantId: string; quantity: number }[],
-  discountCode?: string | null,
-) => {
+interface Line {
+  quantity: number;
+  variantId: string;
+}
+
+const browserCarts = new WeakMap<
+  Shop,
+  { items: Line[]; discountCode?: string }
+>();
+
+const add = async (api: Shop, lines: Line[], discountCode?: string | null) => {
+  const held = browserCarts.get(api) ?? { items: [] };
+  const items = [...held.items.map((line) => ({ ...line }))];
+  for (const line of lines) {
+    const same = items.find(({ variantId }) => variantId === line.variantId);
+    if (same) {
+      same.quantity += line.quantity;
+    } else {
+      items.push({ ...line });
+    }
+  }
+  const code =
+    discountCode === undefined
+      ? held.discountCode
+      : (discountCode ?? undefined);
+  const cart = { items, ...(code && { discountCode: code }) };
+  browserCarts.set(api, cart);
   const { data, error } = await api
     .stores({ storeId: spiceWorldStoreId })
-    .cart.patch(
-      { items: { add: lines }, discountCode },
-      { query: { locale: LOCALE } },
-    );
+    .cart.quote.post(cart, { query: { locale: LOCALE } });
   expect(error).toBeNull();
   expectDefined(data);
   return {
@@ -96,7 +111,7 @@ const checkout = async (api: Shop) => {
   const { data, error } = await api
     .stores({ storeId: spiceWorldStoreId })
     .checkout.post(
-      { ...shopPages, termsId, delivery },
+      { ...shopPages, termsId, delivery, ...browserCarts.get(api) },
       { query: { locale: LOCALE } },
     );
   expect(error).toBeNull();
@@ -130,7 +145,7 @@ describe.concurrent("Promotions", () => {
       targets: [{ variantId: spice.id }],
     });
     expect(promo).toMatchObject({ automatic: true, codes: [], state: "live" });
-    const short = await set(api, [{ variantId: spice.id, quantity: 2 }]);
+    const short = await add(api, [{ variantId: spice.id, quantity: 2 }]);
     expect(short).toMatchObject({
       discountAmount: 0,
       blockedBy: null,
@@ -144,7 +159,7 @@ describe.concurrent("Promotions", () => {
         },
       ],
     });
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({
       subtotalAmount: 3000,
       discountAmount: 300,
@@ -180,7 +195,7 @@ describe.concurrent("Promotions", () => {
       minQuantity: 3,
       targets: spices.map(({ id }) => ({ variantId: id })),
     });
-    const cart = await set(
+    const cart = await add(
       api,
       spices.map(({ id }) => ({ variantId: id, quantity: 1 })),
     );
@@ -216,20 +231,20 @@ describe.concurrent("Promotions", () => {
       getQuantity: 1,
       targets,
     });
-    const short = await set(api, [
+    const short = await add(api, [
       { variantId: dear.id, quantity: 1 },
       { variantId: cheap.id, quantity: 1 },
     ]);
     expect(short.promotions).toMatchObject([
       { discountId: promo.id, status: "almost", missingQuantity: 1 },
     ]);
-    const one = await set(api, [{ variantId: dear.id, quantity: 1 }]);
+    const one = await add(api, [{ variantId: dear.id, quantity: 1 }]);
     expect(one).toMatchObject({
       subtotalAmount: 2600,
       discountAmount: 600,
       promotions: [{ status: "applied", amount: 600 }],
     });
-    const two = await set(api, [{ variantId: dear.id, quantity: 3 }]);
+    const two = await add(api, [{ variantId: dear.id, quantity: 3 }]);
     expect(two).toMatchObject({
       subtotalAmount: 5600,
       discountAmount: 1600,
@@ -237,7 +252,7 @@ describe.concurrent("Promotions", () => {
     await expectNoDrift(testDb);
   });
 
-  test("a gift joins the order at full price, fully off, reserves its stock and stays out of the stored cart", async () => {
+  test("a gift joins the order at full price, fully off, reserves its stock and is never a line the site sends", async () => {
     const api = await shopper();
     const [spice] = await variants(1000);
     const gift = await createTestVariant(testDb, { price: 1500, stock: 5 });
@@ -254,23 +269,28 @@ describe.concurrent("Promotions", () => {
         { variantId: gift.id, role: "GET" },
       ],
     });
-    const short = await set(api, [{ variantId: spice.id, quantity: 2 }]);
+    const short = await add(api, [{ variantId: spice.id, quantity: 2 }]);
     expect(short).toMatchObject({
       lines: [{ variantId: spice.id }],
       promotions: [
         { discountId: promo.id, status: "almost", missingAmount: 1000 },
       ],
     });
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({
       subtotalAmount: 4500,
       discountAmount: 1500,
       shippingAmount: 500,
       totalAmount: 3500,
       lines: [
-        { variantId: spice.id, giftOf: null, discountAmount: 0 },
         {
-          id: null,
+          item: { variantId: spice.id, quantity: 3 },
+          variantId: spice.id,
+          giftOf: null,
+          discountAmount: 0,
+        },
+        {
+          item: null,
           variantId: gift.id,
           giftOf: promo.id,
           quantity: 1,
@@ -310,7 +330,7 @@ describe.concurrent("Promotions", () => {
         { variantId: gift.id, role: "GET" },
       ],
     });
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({
       blockedBy: null,
       discountAmount: 0,
@@ -337,7 +357,7 @@ describe.concurrent("Promotions", () => {
       appliesTo: "ITEMS",
       targets,
     });
-    const cart = await set(
+    const cart = await add(
       api,
       [{ variantId: spice.id, quantity: 1 }],
       weak.code,
@@ -374,7 +394,7 @@ describe.concurrent("Promotions", () => {
       appliesTo: "ITEMS",
       targets,
     });
-    const better = await set(
+    const better = await add(
       other,
       [{ variantId: spice.id, quantity: 1 }],
       strong.code,
@@ -409,7 +429,7 @@ describe.concurrent("Promotions", () => {
       appliesTo: "ORDER",
       combinable: true,
     });
-    const cart = await set(
+    const cart = await add(
       api,
       [{ variantId: spice.id, quantity: 2 }],
       coded.code,
@@ -430,7 +450,7 @@ describe.concurrent("Promotions", () => {
     });
     expect(order.discounts).toHaveLength(2);
     const short = await shopper();
-    const alone = await set(
+    const alone = await add(
       short,
       [{ variantId: spice.id, quantity: 1 }],
       coded.code,
@@ -454,7 +474,7 @@ describe.concurrent("Promotions", () => {
       oncePerCustomer: true,
       targets: [{ variantId: spice.id }],
     });
-    await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    await add(api, [{ variantId: spice.id, quantity: 1 }]);
     const first = await checkout(api);
     expect(first.discounts).toEqual([
       {
@@ -465,7 +485,7 @@ describe.concurrent("Promotions", () => {
       },
     ]);
     await payOrder(first);
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({ discountAmount: 0, promotions: [] });
     await expectNoDrift(testDb);
   });
@@ -486,7 +506,7 @@ describe.concurrent("Promotions", () => {
         { variantId: gift.id, role: "GET" },
       ],
     });
-    const cart = await set(
+    const cart = await add(
       api,
       [{ variantId: spice.id, quantity: 1 }],
       promo.code,
@@ -519,7 +539,7 @@ describe.concurrent("Promotions", () => {
       combinable: true,
       targets: [{ variantId: spice.id }],
     });
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({
       discountAmount: 0,
       shippingAmount: 0,
@@ -547,7 +567,7 @@ describe.concurrent("Promotions", () => {
     });
     const removed = await catalog.products({ id: bought.productId }).delete();
     expect(removed.error).toBeNull();
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({ discountAmount: 0, promotions: [] });
     expect(cart.lines).toHaveLength(1);
     const { data, error } = await admin.discounts({ id: promo.id }).get();
@@ -567,9 +587,9 @@ describe.concurrent("Promotions", () => {
       oncePerCustomer: true,
       targets: [{ variantId: spice.id }],
     });
-    await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    await add(api, [{ variantId: spice.id, quantity: 1 }]);
     const left = await checkout(api);
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({ discountAmount: 300 });
     const back = await checkout(api);
     expect(back).toMatchObject({
@@ -594,7 +614,7 @@ describe.concurrent("Promotions", () => {
       combinable: true,
       targets: [{ variantId: cheap.id }],
     });
-    const cart = await set(api, [{ variantId: cheap.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: cheap.id, quantity: 1 }]);
     expect(cart).toMatchObject({
       blockedBy: null,
       shippingAmount: 500,
@@ -617,7 +637,7 @@ describe.concurrent("Promotions", () => {
       minQuantity: 2,
       targets: [{ variantId: dear.id }, { variantId: cheap.id }],
     });
-    const cart = await set(api, [
+    const cart = await add(api, [
       { variantId: dear.id, quantity: 2 },
       { variantId: cheap.id, quantity: 2 },
     ]);
@@ -645,7 +665,7 @@ describe.concurrent("Promotions", () => {
       amounts: [{ currency: "EUR", minSubtotal: 100_000 }],
     });
     const reached = await automatic(rule);
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart.promotions).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ discountId: missed.id, status: "almost" }),
@@ -679,7 +699,7 @@ describe.concurrent("Promotions", () => {
         targets: [{ variantId: two.id }],
       }),
     ]);
-    await set(api, [
+    await add(api, [
       { variantId: one.id, quantity: 1 },
       { variantId: two.id, quantity: 1 },
     ]);
@@ -719,7 +739,7 @@ describe.concurrent("Promotions", () => {
       appliesTo: "ORDER",
       combinable: true,
     });
-    const cart = await set(
+    const cart = await add(
       api,
       [{ variantId: spice.id, quantity: 1 }],
       free.code,
@@ -796,7 +816,7 @@ describe.concurrent("Promotions", () => {
       .codes.post({ code: `A${randomLowerString(10).toUpperCase()}` });
     expect(added.error?.value).toMatchObject({ code: "DISCOUNT_AUTOMATIC" });
     const api = await shopper();
-    await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    await add(api, [{ variantId: spice.id, quantity: 1 }]);
     await checkout(api);
     const deleted = await admin.discounts({ id: promo.id }).delete();
     expect(deleted.error?.value).toMatchObject({ code: "DISCOUNT_IN_USE" });
@@ -852,7 +872,7 @@ describe.concurrent("Promotions", () => {
     const api = await shopper();
     const [spice] = await variants(1000);
     expectDefined(spice);
-    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const cart = await add(api, [{ variantId: spice.id, quantity: 1 }]);
     const stale = await api
       .stores({ storeId: spiceWorldStoreId })
       .checkout.post(
@@ -860,6 +880,7 @@ describe.concurrent("Promotions", () => {
           ...shopPages,
           termsId,
           delivery,
+          ...browserCarts.get(api),
           expected: { total: cart.totalAmount + 100, currency: cart.currency },
         },
         { query: { locale: LOCALE } },
@@ -872,6 +893,7 @@ describe.concurrent("Promotions", () => {
           ...shopPages,
           termsId,
           delivery,
+          ...browserCarts.get(api),
           expected: { total: cart.totalAmount, currency: cart.currency },
         },
         { query: { locale: LOCALE } },

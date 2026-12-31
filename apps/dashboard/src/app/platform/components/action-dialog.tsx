@@ -31,7 +31,6 @@ export interface Confirmation {
   children: ReactNode;
   destructive?: boolean;
   onConfirm: (body: PlatformModel.reasonBody) => Promise<string | undefined>;
-  onConfirmed?: () => Promise<unknown>;
   reasonExample?: string;
   title: string;
 }
@@ -77,7 +76,6 @@ function ConfirmForm({
   children,
   destructive = false,
   onConfirm,
-  onConfirmed,
   onDone,
   reasonExample,
   title,
@@ -88,7 +86,6 @@ function ConfirmForm({
       const failure = await onConfirm(body);
       invalidatePrefetch("/platform", "layout");
       if (!failure) {
-        await onConfirmed?.();
         onDone();
       }
       await refresh();
@@ -114,6 +111,7 @@ function ConfirmForm({
             <field.TextareaField
               label={REASON_LABEL}
               placeholder={reasonExample}
+              required
               rows={2}
             />
           )}

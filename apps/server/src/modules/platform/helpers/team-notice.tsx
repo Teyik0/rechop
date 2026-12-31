@@ -8,6 +8,7 @@ import { log } from "evlog";
 import { Resend } from "resend";
 
 import { teamLanguage } from "../../locales/helpers/email-language";
+import { dashboardOf } from "../../organizations/helpers/dashboard";
 import type * as OrganizationModel from "../../organizations/model";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -27,7 +28,10 @@ export const tellOwners = async (
     owners: string[];
   },
 ) => {
-  const language = await teamLanguage(organizationId);
+  const [language, page] = await Promise.all([
+    teamLanguage(organizationId),
+    dashboardOf(organizationId),
+  ]);
   const { error } = await resend.emails.send({
     from: sender(PLATFORM),
     to: owners,
@@ -39,7 +43,7 @@ export const tellOwners = async (
         language={language}
         organization={organization}
         owner={role === "owner"}
-        teamLink={new URL("/settings/team", env.DASHBOARD_URL).href}
+        teamLink={page("/settings/team")}
       />
     ),
   });

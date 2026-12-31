@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { ordersRouter } from "@rechop/server/modules/orders";
@@ -39,6 +38,7 @@ import {
   runBlocked,
   shopOrigin,
   shopPages,
+  slugOf,
   termsIdOf,
   translated,
   waitFor,
@@ -163,7 +163,7 @@ describe.concurrent("merchant signup", () => {
       .select()
       .from(organizationTable)
       .where(eq(organizationTable.id, organizationId));
-    expect(organization).toMatchObject({ name: "Épices du Sud" });
+    expect(organization?.name).toBe("Épices du Sud");
     expect(
       await testDb.db
         .select({ role: memberTable.role })
@@ -197,13 +197,51 @@ describe.concurrent("merchant signup", () => {
         .where(eq(sessionTable.userId, String(owner?.userId))),
     ).toEqual([{ activeOrganizationId: organizationId }]);
     expect(await sessionOf(mailbox)).toBeNull();
-    expect(lastEmailTo(email)?.subject).toBe(
-      "Rechop - Épices du Sud est créée",
+    const welcome = lastEmailTo(email);
+    expect(welcome?.subject).toBe("Rechop - Épices du Sud est créée");
+    expect(welcome?.html).toContain(
+      `href="${env.DASHBOARD_URL}/${organization?.slug}"`,
     );
     expect((await organizationAs(cookie).team.get()).error).toMatchObject({
       status: 403,
       value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
     });
+  });
+
+  test("names the organization in its address, apart from another of the same name", async () => {
+    const name = `Café & Épices ${randomLowerString(10)}`;
+    const open = async () => {
+      const { cookie } = await signUp();
+      const { data, error } = await organizationAs(cookie).post({
+        ...store(),
+        name,
+      });
+      expect(error).toBeNull();
+      expectDefined(data);
+      return data.organizationId;
+    };
+    const ids = await Promise.all([open(), open()]);
+    const slugs = await Promise.all(ids.map((id) => slugOf(testDb, id)));
+    const readable = `cafe-epices-${name.split(" ").at(-1)}`;
+
+    expect(slugs).toContain(readable);
+    const suffixed = ids[slugs.indexOf(readable) === 0 ? 1 : 0];
+    expect(slugs).toContain(`${readable}-${suffixed?.slice(0, 8)}`);
+  });
+
+  test("never gives an organization the address of a page of the dashboard", async () => {
+    const { cookie } = await signUp();
+    const { data, error } = await organizationAs(cookie).post({
+      ...store(),
+      name: "Platform",
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    const { organizationId } = data;
+
+    expect(await slugOf(testDb, organizationId)).toBe(
+      `platform-${organizationId.slice(0, 8)}`,
+    );
   });
 
   test("welcomes the owner in the language of their store", async () => {
@@ -422,7 +460,7 @@ describe.concurrent("merchant signup", () => {
     ).toBe(1);
   });
 
-  test("opens no sales channel, even with a product, a price and a shipping rate", async () => {
+  test("a session of the dashboard buys nothing in a store, which no host serves until Rechop gives it one", async () => {
     const merchant = await openStore();
     await enableTwoFactor(testDb, merchant.userId);
     const owner = { headers: { cookie: merchant.cookie } };
@@ -464,24 +502,30 @@ describe.concurrent("merchant signup", () => {
         `http://${merchant.store.handle}.localhost:4172`,
         env.DASHBOARD_URL,
       ].map(async (origin) => {
-        const { cart, checkout } = treaty(cartRouter, {
-          headers: { cookie: shopper.cookie, [PUBLIC_ORIGIN_HEADER]: origin },
+        const { checkout } = treaty(cartRouter, {
+          headers: { cookie: shopper.cookie, origin },
         }).stores({ storeId });
-        const added = await cart.patch(
-          { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        const body = {
+          ...shopPages,
+          delivery,
+          termsId: await termsIdOf(storeId),
+        };
+        const added = await checkout.post(
+          { ...body, items: [{ variantId: variant.id, quantity: 1 }] },
           { query },
         );
-        const paid = await checkout.post(
-          { ...shopPages, delivery, termsId: await termsIdOf(storeId) },
-          { query },
-        );
+        const paid = await checkout.post(body, { query });
         return [added.error, paid.error];
       }),
     );
-    for (const error of attempts.flat()) {
-      expect(error).toMatchObject({
-        status: 403,
-        value: { code: "SHOP_ORIGIN_REQUIRED" },
+    for (const [added, paid] of attempts) {
+      expect(added).toMatchObject({
+        status: 401,
+        value: { code: "SESSION_REQUIRED" },
+      });
+      expect(paid).toMatchObject({
+        status: 401,
+        value: { code: "BUYER_REQUIRED" },
       });
     }
     expect(

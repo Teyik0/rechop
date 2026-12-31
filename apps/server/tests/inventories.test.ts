@@ -6,8 +6,7 @@ import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
-import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import {
   imageTable,
@@ -20,11 +19,8 @@ import { listingDrift } from "./utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
-  createShopper,
   createTestCategory,
   createTestOrder,
-  createTestStock,
-  createTestUser,
   createTestVariant,
   delivery,
   expectDefined,
@@ -35,11 +31,12 @@ import {
   LOCALE,
   mockStripe,
   mockUtapi,
+  newBuyer,
   payOrder,
   randomLowerString,
   translated,
 } from "./utils/helper";
-import { recordPurges } from "./utils/storefront";
+import { createShopper } from "./utils/shoppers";
 
 await mockUtapi();
 await mockStripe();
@@ -286,15 +283,7 @@ describe.concurrent("Inventory routes", () => {
       { stockState: "in", totalStock: null, variants: [{ available: 3 }] },
       { stockState: "in", totalStock: null, variants: [{ available: 1 }] },
     ]);
-    const { stale } = await recordPurges(() =>
-      api.inventories({ id: stock.id }).patch({ adjust: -2 }),
-    );
-    expect(stale).toEqual(
-      [
-        `org:${testDb.shopOrganizationId}:products`,
-        `product:${second.id}`,
-      ].toSorted(),
-    );
+    await api.inventories({ id: stock.id }).patch({ adjust: -2 });
     expect(await read(first.id)).toMatchObject({
       version: first.version,
       stockState: "in",
@@ -305,10 +294,7 @@ describe.concurrent("Inventory routes", () => {
       stockState: "out",
       variants: [{ available: 0 }],
     });
-    const lowered = await recordPurges(() =>
-      api.inventories({ id: stock.id }).patch({ lowStockAt: 1 }),
-    );
-    expect(lowered.stale).toEqual([]);
+    await api.inventories({ id: stock.id }).patch({ lowStockAt: 1 });
     expect(await read(first.id)).toMatchObject({
       version: first.version,
       stockState: "in",
@@ -324,34 +310,6 @@ describe.concurrent("Inventory routes", () => {
       .inventories({ id: stock.id.toUpperCase() })
       .get();
     expect(status).toBe(422);
-  });
-
-  test("purges the product and the shop lists when a new threshold alerts one of its stocks, even if its listing stays low", async () => {
-    const [alerted, quiet] = await Promise.all([
-      createTestStock(testDb, { onHand: 5, lowStockAt: 5 }),
-      createTestStock(testDb, { onHand: 5 }),
-    ]);
-    const variant = await createLinkedVariant(testDb, [
-      { inventoryId: alerted.id, quantityPerUnit: 1 },
-      { inventoryId: quiet.id, quantityPerUnit: 1 },
-    ]);
-    await testDb.db.transaction(async (tx) => {
-      await tx
-        .update(inventoryTable)
-        .set({ productId: variant.productId })
-        .where(inArray(inventoryTable.id, [alerted.id, quiet.id]));
-      await refreshListing(tx, [variant.productId]);
-    });
-    expect(await read(variant.productId)).toMatchObject({ stockState: "low" });
-    const { stale } = await recordPurges(() =>
-      api.inventories({ id: quiet.id }).patch({ lowStockAt: 5 }),
-    );
-    expect(stale).toEqual(
-      [
-        `org:${testDb.shopOrganizationId}:products`,
-        `product:${variant.productId}`,
-      ].toSorted(),
-    );
   });
 
   test("lists the products drawing from a stock by name, with their variants and amounts per sale", async () => {
@@ -772,10 +730,10 @@ describe.concurrent("Inventory routes", () => {
   });
 
   test("sets a counted quantity minus what pending and paid orders still have to ship", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const [paid, prepared] = await Promise.all([
-      createTestOrder(testDb, userId, "PAID"),
-      createTestOrder(testDb, userId, "PAID", { shipping: "PREPARED" }),
+      createTestOrder(testDb, buyer, "PAID"),
+      createTestOrder(testDb, buyer, "PAID", { shipping: "PREPARED" }),
     ]);
     const stockOf = async (orderId: string) => {
       const [row] = await testDb.db

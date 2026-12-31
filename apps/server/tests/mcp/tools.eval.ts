@@ -19,11 +19,11 @@ import {
   createMember,
   createTestCategory,
   createTestOrder,
-  createTestUser,
   createTestVariant,
   expectDefined,
   insertVariant,
   LOCALE,
+  newBuyer,
 } from "../utils/helper";
 
 const api = new Elysia()
@@ -32,9 +32,7 @@ const api = new Elysia()
   .use(productsRouter)
   .use(storeRouter)
   .use(ordersRouter);
-const tools = new Map(
-  routeTools(api, "admin").map((tool) => [tool.name, tool]),
-);
+const tools = new Map(routeTools(api).map((tool) => [tool.name, tool]));
 const member = await createMember(testDb, "shop");
 const ask = asker(api, member);
 
@@ -66,7 +64,7 @@ if (Bun.env.EVAL_LIVE_WEB !== "1") {
 }
 afterAll(() => network.mockRestore());
 
-const customerId = await createTestUser(testDb);
+const customerId = newBuyer();
 await Promise.all([
   ...[37, 4, 120].map((stock) => createTestVariant(testDb, { stock })),
   ...[2450, 8990, 4120, 15_670, 3300].map((totalAmount, index) =>

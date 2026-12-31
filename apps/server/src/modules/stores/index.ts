@@ -8,6 +8,7 @@ import { Elysia } from "elysia";
 import { shopCategory } from "../categories/helpers/queries";
 import * as CategoryModel from "../categories/model";
 import { categoryService } from "../categories/service";
+import { TAKE_MAX } from "../constants";
 import { readFormNull } from "../form-body";
 import { resolveCategory } from "../locales/resolve";
 import * as LocationModel from "../locations/model";
@@ -16,7 +17,7 @@ import { mcpPlugin } from "../mcp/tools";
 import { publicItem, shopPick } from "../products/helpers/public";
 import * as ProductModel from "../products/model";
 import { productService } from "../products/service";
-import { t, TAKE_MAX, uuid, versionHeaders } from "../shared";
+import { t, uuid, versionHeaders } from "../shared";
 import * as StoreModel from "./model";
 import { storePlugin } from "./plugin";
 import { storeService } from "./service";
@@ -42,7 +43,7 @@ const adminRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: ["catalog", "gallery"],
       response: { 200: StoreModel.storeList },
       mcp: {
         name: "list_stores",
@@ -87,7 +88,7 @@ const adminRouter = new Elysia({
   .get(
     "/:storeId",
     {
-      member: true,
+      member: ["catalog", "gallery"],
       params: StoreModel.storeParams,
       response: { 200: StoreModel.storeResult },
       mcp: {
@@ -108,7 +109,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "get_launch_status",
         description:
-          "What is left before a store can sell, step by step, in this order: PRODUCT, PRICE, DELIVERY, SELLER, TEXTS, PAYMENTS, SITE. Read it after signing in and after each step. Do the steps whose who is agent with the tools (create_product and update_product; update_store or update_location, once the user told you the delivery time; update_store then verify_store_site, once the user added the TXT record at their DNS host); for the ones whose who is person, give the user the url, tell them what to do there, and wait. missingTexts says which text is missing in which language. ready is true once every step is done: a customer can then pay in every language the store serves, without an account on the merchant's proven sites, or on the domain the platform serves the store on (a checkout with an account works only there); stock aside. A step left refuses every checkout, except TEXTS, which refuses only the languages of missingTexts, and SITE, which still lets a checkout without an account through from pages on http://localhost, so you can try the site you build before it is online.",
+          "What is left before a store can sell, step by step, in this order: PRODUCT, PRICE, DELIVERY, SELLER, TEXTS, PAYMENTS, SITE. Read it after signing in and after each step. Do the steps whose who is agent with the tools (create_product and update_product; update_store or update_location, once the user told you the delivery time; update_store then verify_store_site, once the user added the TXT record at their DNS host); for the ones whose who is person, give the user the url, tell them what to do there, and wait. missingTexts says which text is missing in which language. ready is true once every step is done: a customer can then pay in every language the store serves, with or without an account, on the merchant's proven sites and on the domain the platform serves the store on; stock aside. A step left refuses every checkout, except TEXTS, which refuses only the languages of missingTexts, and SITE, which still lets a checkout without an account through from pages on http://localhost, so you can try the site you build before it is online.",
       },
     },
     async ({ params, organizationId }) =>
@@ -117,7 +118,7 @@ const adminRouter = new Elysia({
   .patch(
     "/:storeId",
     {
-      member: true,
+      member: "gallery",
       params: StoreModel.storeParams,
       body: StoreModel.patchBody,
       transform: readFormNull("contactEmail"),

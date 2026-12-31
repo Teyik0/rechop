@@ -165,7 +165,7 @@ describe.concurrent("Signing in with Google on a merchant's site", () => {
     });
     const [sheet, ...more] = await sheetsOf(email);
     expect(more).toEqual([]);
-    expect(sheet).toMatchObject({ id: data.customer.id, userId: null });
+    expect(sheet).toMatchObject({ id: data.customer.id });
     expect(sheet?.emailVerifiedAt).toBeInstanceOf(Date);
     expect(await identitiesOf(data.customer.id)).toMatchObject([
       { provider: "google", subject: profile.sub },

@@ -5,14 +5,14 @@ import { collectionRouter } from "@rechop/server/modules/collections";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { DrizzleQueryError, eq, sql } from "drizzle-orm";
 
-import { cartTable, collectionTable, orderTable } from "../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "./setup";
+import { collectionTable, customerTable, orderTable } from "../drizzle/schema";
+import { testDb } from "./setup";
 import { APP_ROLE } from "./utils/db-manager";
 import {
   createMember,
   createTestOrder,
-  createTestUser,
   named,
+  newBuyer,
   randomLowerString,
 } from "./utils/helper";
 
@@ -81,27 +81,23 @@ describe.concurrent("Merchant isolation", () => {
               order by a.attname)::text[] as cleared
       from pg_constraint k
       where k.confdeltype = 'n'
-        and k.conrelid in ('"OrderItem"'::regclass, '"OrderItemInventory"'::regclass, '"Cart"'::regclass)
+        and k.conrelid in ('"OrderItem"'::regclass, '"OrderItemInventory"'::regclass)
       order by 1`);
     expect(keys).toEqual([
-      { key: "Cart_discountCodeId_fkey", cleared: ["discountCodeId"] },
       { key: "OrderItemInventory_inventoryId_fkey", cleared: ["inventoryId"] },
       { key: "OrderItem_productId_fkey", cleared: ["productId"] },
       { key: "OrderItem_variantId_fkey", cleared: ["variantId"] },
     ]);
   });
 
-  it("refuses a sale written for another merchant and hides the merchant's orders", async () => {
-    const [{ organizationId }, userId] = await Promise.all([
-      createMember(testDb),
-      createTestUser(testDb),
-    ]);
-    const order = await createTestOrder(testDb, userId, "PAID");
+  it("refuses a sheet written for another merchant and hides the merchant's orders", async () => {
+    const { organizationId } = await createMember(testDb);
+    const order = await createTestOrder(testDb, newBuyer(), "PAID");
     const { withTenant } = await import("@rechop/server/lib/db");
     const write = withTenant(organizationId, (tx) =>
-      tx.insert(cartTable).values({
-        storeId: spiceWorldStoreId,
-        customerId: order.customerId,
+      tx.insert(customerTable).values({
+        id: Bun.randomUUIDv7(),
+        email: `${newBuyer()}@example.com`,
         organizationId: testDb.shopOrganizationId,
       }),
     );

@@ -1,4 +1,3 @@
-import "./utils/storefront";
 import "./utils/address-validation";
 import "./utils/places";
 import "./utils/auth-services";
@@ -13,7 +12,6 @@ import {
   accountDrift,
   allocationDrift,
   bundleStockDrift,
-  cartKeyDrift,
   discountAmountDrift,
   discountUsedDrift,
   fulfillmentDrift,
@@ -91,7 +89,6 @@ afterAll(async () => {
       discountAmount: await discountAmountDrift(testDb),
       bundleStock: await bundleStockDrift(testDb),
       allocation: await allocationDrift(testDb),
-      cartKey: await cartKeyDrift(testDb),
       orderDiscount: await orderDiscountDrift(testDb),
       orderNumber: await orderNumberDrift(testDb),
       account: await accountDrift(testDb),
@@ -109,7 +106,6 @@ afterAll(async () => {
       discountAmount: [],
       bundleStock: [],
       allocation: [],
-      cartKey: [],
       orderDiscount: [],
       orderNumber: [],
       account: [],

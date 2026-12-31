@@ -30,6 +30,27 @@ const ADDRESSES: Record<string, object> = {
       component("69002", "postal_code"),
     ],
   },
+  "paris-12": {
+    formattedAddress: "12 R. des Martyrs, 75009 Paris, France",
+    addressComponents: [
+      component("12", "street_number"),
+      {
+        ...component("Rue des Martyrs", "route"),
+        shortText: "R. des Martyrs",
+      },
+      component("Paris", "locality", "political"),
+      component("75009", "postal_code"),
+    ],
+  },
+  "berlin-5": {
+    formattedAddress: "Hauptstr. 5, 10827 Berlin, Allemagne",
+    addressComponents: [
+      component("5", "street_number"),
+      { ...component("Hauptstraße", "route"), shortText: "Hauptstr." },
+      component("Berlin", "locality", "political"),
+      component("10827", "postal_code"),
+    ],
+  },
   "madrid-1": {
     formattedAddress: "Calle Mayor, 1, 28013 Madrid, Espagne",
     addressComponents: [

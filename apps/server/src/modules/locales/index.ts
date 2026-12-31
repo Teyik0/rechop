@@ -21,7 +21,7 @@ export const localeRouter = new Elysia({
   .get(
     "/",
     {
-      member: true,
+      member: "catalog",
       response: {
         200: t.Array(LocaleModel.localeResult, {
           maxItems: LocaleModel.MAX_LOCALES,

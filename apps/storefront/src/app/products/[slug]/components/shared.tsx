@@ -1,7 +1,6 @@
-import type { stockState } from "@rechop/server/modules/inventories/model";
-
 import type { ShippingOffer } from "../../../../lib/shipping";
 import { shippingPromise } from "../../../../lib/shipping";
+import type { StockState } from "../../../../lib/types";
 import { m } from "../../../../paraglide/messages";
 
 export const columns =
@@ -16,7 +15,7 @@ const STOCK = {
   out: [m.catalog_sold_out, "before:bg-ember"],
 } as const;
 
-export function StockLine({ state }: { state: stockState }) {
+export function StockLine({ state }: { state: StockState }) {
   return (
     <p
       className={`text-label flex items-center gap-2 uppercase before:size-[7px] before:rounded-full ${STOCK[state][1]}`}

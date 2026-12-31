@@ -1,21 +1,18 @@
 import { defineRoute, notFound } from "@teyik0/furin";
 
 import { LegalText } from "../../components/legal-text";
-import { api, pageError, rechopOf } from "../../lib/api";
+import { pageError } from "../../lib/page-error";
+import { rechop } from "../../lib/rechop";
 import { m } from "../../paraglide/messages";
 
 export const route = defineRoute("/privacy/")
   .config({ mode: "ssr" })
-  .loader(async ({ locale, site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
-    if (error) {
-      if (error.status === 404) {
+  .loader(async ({ locale }) => {
+    const legal = await rechop.legal({ locale });
+    if (legal.error) {
+      if (legal.error.status === 404) {
         notFound();
       }
-      throw error;
-    }
-    const legal = await rechopOf(store.id).legal({ locale });
-    if (legal.error) {
       throw pageError(legal.error);
     }
     return { text: legal.data.privacy };

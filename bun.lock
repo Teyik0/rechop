@@ -122,32 +122,31 @@
     "apps/storefront": {
       "name": "@rechop/storefront",
       "dependencies": {
-        "@base-ui/react": "^1.9.0",
-        "@better-auth/oauth-provider": "catalog:",
-        "@better-auth/passkey": "catalog:",
+        "@base-ui/react": "1.9.0",
         "@inlang/paraglide-js-react": "1.0.5",
-        "@rechop/sdk": "workspace:*",
-        "@rechop/ui": "workspace:*",
-        "@tanstack/react-form": "^1.33.6",
-        "@teyik0/furin": "catalog:",
-        "better-auth": "catalog:",
-        "elysia": "catalog:",
-        "evlog": "catalog:",
+        "@rechop/sdk": "0.8.0",
+        "@standard-schema/spec": "1.1.0",
+        "@tanstack/react-form": "1.33.6",
+        "@teyik0/furin": "0.9.0-alpha.23",
+        "elysia": "2.0.0-rc.13",
+        "evlog": "2.39.0",
         "exact-mirror": "1.2.8",
-        "lucide-react": "^1.88.0",
-        "react": "catalog:",
-        "react-dom": "catalog:",
-        "typebox": "catalog:",
+        "lucide-react": "1.88.0",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+        "tw-animate-css": "1.4.0",
+        "typebox": "1.4.8",
       },
       "devDependencies": {
         "@inlang/cli": "3.9.1",
         "@inlang/paraglide-js": "3.5.0",
         "@inlang/plugin-message-format": "4.6.4",
-        "@rechop/server": "workspace:*",
-        "@types/react": "catalog:",
-        "@types/react-dom": "catalog:",
-        "bun-plugin-tailwind": "^0.1.2",
-        "tailwindcss": "^4.3.5",
+        "@types/bun": "1.5.0",
+        "@types/react": "19.3.3",
+        "@types/react-dom": "19.3.0",
+        "bun-plugin-tailwind": "0.1.2",
+        "tailwindcss": "4.3.5",
+        "typescript": "7.0.2",
       },
     },
     "packages/emails": {
@@ -167,11 +166,12 @@
     },
     "packages/sdk": {
       "name": "@rechop/sdk",
-      "version": "0.4.0",
+      "version": "0.8.0",
       "devDependencies": {
         "@elysia/eden": "catalog:",
         "@rechop/server": "workspace:*",
         "@types/react": "catalog:",
+        "elysia": "catalog:",
         "react": "catalog:",
         "typescript-5": "npm:typescript@5.9.3",
       },
@@ -2189,6 +2189,10 @@
 
     "@react-email/ui/jiti": ["jiti@2.6.1", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-ekilCSN1jwRvIbgeg/57YFh8qQDNbwDb9xT/qu2DAHbFFZUicIl4ygVaAvzveMhMVr3LnpSKTNnwt8PoOfmKhQ=="],
 
+    "@rechop/storefront/@teyik0/furin": ["@teyik0/furin@0.9.0-alpha.23", "", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@elysia/static": "^2.0.0-rc.0", "@jridgewell/trace-mapping": "^0.3.31", "cjs-module-lexer": "^2.3.0", "magic-string": "^1.4.5", "react-server-dom-webpack": "~19.3.1", "seroval": "~1.8.6", "yuku-ast": "0.19.0", "yuku-parser": "0.19.0" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "@types/bun": ">=1.4.0", "@vercel/functions": "^3.10.1", "drizzle-orm": "^1.0.0-rc.4", "elysia": "~2.0.0-rc.13", "evlog": "^2.33.1", "exact-mirror": ">=1.2.8", "react": "^19.3.1", "react-dom": "^19.3.1", "typebox": "^1.3.35", "typescript": "^7.0.2" }, "optionalPeers": ["@opentelemetry/api", "@vercel/functions", "drizzle-orm", "typescript"], "bin": { "furin": "src/cli/index.ts", "furin-sync-postgres-migrate": "src/server/sync/postgres/migrate.ts" } }, "sha512-yOZgx0CGapXnauR17OxJb4aznkzmuQ9+LnEFiv9c5Gwljz1RGjCxE2KKbYS8RwbuScPboQzaM+kCdxVQIeSdnw=="],
+
+    "@rechop/storefront/elysia": ["elysia@2.0.0-rc.13", "", { "dependencies": { "deuri": "^3.0.0", "memoirist": "1.2.5" }, "peerDependencies": { "@types/bun": ">= 1.4.0", "exact-mirror": ">= 1.2.8", "openapi-types": ">= 12.0.0", "typebox": ">= 1.3.35", "typescript": ">= 5.7.0" }, "optionalPeers": ["@types/bun", "typescript"] }, "sha512-0MbKv2LP5bFIX7mET9DsJTzzpf+/7G2HuNnxx1eRA15A03ADF7h5+kS6S0Qk1lpy+2Ur8gYNi+HuSAS8w3e/yg=="],
+
     "@shadcn/registry/@babel/parser": ["@babel/parser@7.29.15", "", { "dependencies": { "@babel/types": "^7.29.15" }, "bin": "./bin/babel-parser.js" }, "sha512-RpKWyisHoP81twtSCgmE02iU0RnPcq1DN5bBEbpUePrjA9Q3wXhufnCJrrayPpoZieqFh3zyZQqwtSK0gGccRA=="],
 
     "@shadcn/registry/cn": ["cn@0.2.6", "", { "bin": { "cn": "bin/cn.mjs" } }, "sha512-+i4L0zUGgRcEnhsxueVrP7iBGxBx5iD0WOTYg1MwFEu2ZyCmH5Ov2V1cul2Ht5UchRQQgftCf4be/RxspuW6QQ=="],
@@ -2358,6 +2362,10 @@
     "@opentelemetry/sdk-node/@opentelemetry/exporter-trace-otlp-proto/@opentelemetry/otlp-exporter-base": ["@opentelemetry/otlp-exporter-base@0.200.0", "", { "dependencies": { "@opentelemetry/core": "2.0.0", "@opentelemetry/otlp-transformer": "0.200.0" }, "peerDependencies": { "@opentelemetry/api": "^1.3.0" } }, "sha512-IxJgA3FD7q4V6gGq4bnmQM5nTIyMDkoGFGrBrrDjB6onEiq1pafma55V+bHvGYLWvcqbBbRfezr1GED88lacEQ=="],
 
     "@opentelemetry/sdk-node/@opentelemetry/exporter-trace-otlp-proto/@opentelemetry/otlp-transformer": ["@opentelemetry/otlp-transformer@0.200.0", "", { "dependencies": { "@opentelemetry/api-logs": "0.200.0", "@opentelemetry/core": "2.0.0", "@opentelemetry/resources": "2.0.0", "@opentelemetry/sdk-logs": "0.200.0", "@opentelemetry/sdk-metrics": "2.0.0", "@opentelemetry/sdk-trace-base": "2.0.0", "protobufjs": "^7.3.0" }, "peerDependencies": { "@opentelemetry/api": "^1.3.0" } }, "sha512-+9YDZbYybOnv7sWzebWOeK6gKyt2XE7iarSyBFkwwnP559pEevKOUD8NyDHhRjCSp13ybh9iVXlMfcj/DwF/yw=="],
+
+    "@rechop/storefront/@teyik0/furin/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
+
+    "@rechop/storefront/elysia/memoirist": ["memoirist@1.2.5", "", {}, "sha512-dF6ZZAB+rws85drdKkfkZedPIJolhvD1d04kOaBy9txjyKi8NvDB39rJ//EDOBH5H6RnO/W824Nbds7woADS+g=="],
 
     "@shadcn/registry/@babel/parser/@babel/types": ["@babel/types@7.29.15", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.15", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="],
 

@@ -123,7 +123,7 @@ describe.concurrent("A customer account", () => {
     const [sheet, ...others] = await sheetsOf(email);
     expectDefined(sheet);
     expect(others).toEqual([]);
-    expect(sheet).toMatchObject({ id: data.customer.id, userId: null });
+    expect(sheet).toMatchObject({ id: data.customer.id });
     expect(sheet.emailVerifiedAt).toBeInstanceOf(Date);
     const [login] = await testDb.db
       .select()
@@ -954,6 +954,7 @@ describe.concurrent("A customer account", () => {
         },
         sessions: [{ current: true, origin: site.origin }],
       });
+      expect(exported.data).not.toHaveProperty("carts");
       expect(
         exported.data?.orders.map(({ id, status }) => ({ id, status })),
       ).toEqual([
@@ -1182,7 +1183,6 @@ describe.concurrent("A customer account", () => {
         email: null,
         emailVerifiedAt: null,
         name: null,
-        userId: null,
       });
       expect(await heldOn(customer.id, email)).toEqual({
         logins: 0,

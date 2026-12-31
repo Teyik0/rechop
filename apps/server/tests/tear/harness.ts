@@ -14,7 +14,6 @@ const { releaseBoot } = await import(
     .href
 );
 releaseBoot();
-await import("../utils/storefront");
 await import("../utils/address-validation");
 await import("../utils/auth-services");
 

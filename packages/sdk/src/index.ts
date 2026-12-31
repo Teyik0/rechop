@@ -66,3 +66,16 @@ export type {
 export { watchQuote } from "./quote";
 export type { Rechop, RechopOptions } from "./rechop";
 export { createRechop } from "./rechop";
+export type { LegalBlock } from "./shared";
+export {
+  hasPostalCode,
+  INLINE_PICKS,
+  legalBlocks,
+  localNow,
+  openState,
+  postalCodePattern,
+  SKIP_MAX,
+  TAKE_MAX,
+  WEEKDAYS,
+  weekLines,
+} from "./shared";

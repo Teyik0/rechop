@@ -1,4 +1,4 @@
-import { deployment, env } from "@rechop/server/lib/env";
+import { deployment } from "@rechop/server/lib/env";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import { log } from "evlog";
 import type Stripe from "stripe";
@@ -27,8 +27,6 @@ const PAID_STATUSES = new Map<string, SubscriptionModel.status>([
   ["trialing", "ACTIVE"],
   ["past_due", "PAST_DUE"],
 ]);
-
-const settings = () => new URL("/settings", env.DASHBOARD_URL).href;
 
 const dateOf = (seconds: number) => new Date(seconds * 1000);
 
@@ -156,6 +154,7 @@ const { sessions } = stripeClient.checkout;
 export async function checkoutUrl(
   customer: string,
   plan: SubscriptionModel.paidPlan,
+  back: string,
 ) {
   const { id, url } = await sessions.create({
     mode: "subscription",
@@ -164,8 +163,8 @@ export async function checkoutUrl(
     allowed_payment_method_types: ["card"],
     allow_promotion_codes: true,
     payment_method_collection: "if_required",
-    success_url: settings(),
-    cancel_url: settings(),
+    success_url: back,
+    cancel_url: back,
   });
   const { data: open } = await sessions.list({
     customer,
@@ -192,10 +191,10 @@ export async function checkoutUrl(
   return url;
 }
 
-export async function portalUrl(customer: string) {
+export async function portalUrl(customer: string, back: string) {
   const { url } = await stripeClient.billingPortal.sessions.create({
     customer,
-    return_url: settings(),
+    return_url: back,
   });
   return url;
 }

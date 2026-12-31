@@ -1,20 +1,20 @@
-import type {
-  FulfillmentStatus,
-  shopperOrder,
-} from "@rechop/server/modules/orders/model";
+import type { Data } from "@rechop/sdk";
 import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
+import { useShopper } from "../../../components/shopper";
 import { TaxLines } from "../../../components/tax-lines";
-import { api } from "../../../lib/api";
 import { formatDate, formatPickup, formatPrice } from "../../../lib/format";
 import { contentsOf } from "../../../lib/order-line";
 import { ghost, shot, textLink } from "../../../lib/styles";
+import type { FulfillmentStatus } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
-import { Failure } from "./row";
+import { Failure, Loaded, useAnswer } from "./row";
 
-export const PAGE = 25;
+const PAGE = 25;
+
+type ShopperOrder = Data<"accountOrders">[number];
 
 const STATUS = {
   PENDING: [m.account_status_pending, "text-mute"],
@@ -62,27 +62,28 @@ const PARCEL = {
   CANCELLED: [m.account_parcel_cancelled, "text-mute"],
 } as const satisfies Record<FulfillmentStatus, unknown>;
 
-export function Orders({
-  orders,
-  storeId,
-}: {
-  orders: shopperOrder[];
-  storeId: string;
-}) {
+export function Orders() {
+  const { rechop } = useShopper();
+  const first = useAnswer(() => rechop.account.orders({ take: PAGE }));
+  return (
+    <Loaded data={first.data} failed={first.failed}>
+      {(orders) => <List orders={orders} />}
+    </Loaded>
+  );
+}
+
+function List({ orders }: { orders: ShopperOrder[] }) {
+  const { rechop } = useShopper();
   const [{ error, more, older }, loadOlder, pending] = useActionState<{
     error?: string;
     more: boolean;
-    older: shopperOrder[];
+    older: ShopperOrder[];
   }>(
     async (previous) => {
-      const { data, error: failure } = await api
-        .stores({ storeId })
-        .orders.get({
-          query: {
-            skip: orders.length + previous.older.length,
-            take: PAGE,
-          },
-        });
+      const { data, error: failure } = await rechop.account.orders({
+        skip: orders.length + previous.older.length,
+        take: PAGE,
+      });
       if (failure) {
         return { ...previous, error: m.account_orders_load_failed() };
       }
@@ -124,7 +125,7 @@ export function Orders({
   );
 }
 
-function Order({ order }: { order: shopperOrder }) {
+function Order({ order }: { order: ShopperOrder }) {
   const [label, tone] = order.shipping
     ? (order.delivery.method === "PICKUP" ? COLLECTING : SHIPPING)[
         order.shipping
@@ -182,7 +183,7 @@ function Order({ order }: { order: shopperOrder }) {
   );
 }
 
-function OrderDetail({ order }: { order: shopperOrder }) {
+function OrderDetail({ order }: { order: ShopperOrder }) {
   const { delivery } = order;
   const collected = delivery.method === "PICKUP";
   const address = collected
@@ -327,7 +328,7 @@ function OrderDetail({ order }: { order: shopperOrder }) {
   );
 }
 
-function Withdraw({ order }: { order: shopperOrder }) {
+function Withdraw({ order }: { order: ShopperOrder }) {
   return order.withdrawable || order.withdrawnAt ? (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
       {order.withdrawnAt ? (
@@ -346,7 +347,7 @@ function Withdraw({ order }: { order: shopperOrder }) {
   ) : null;
 }
 
-function Steps({ order }: { order: shopperOrder }) {
+function Steps({ order }: { order: ShopperOrder }) {
   const collected = order.delivery.method === "PICKUP";
   const progress = PROGRESS.filter(
     (step) => !(collected && step === "SHIPPED"),
@@ -386,7 +387,7 @@ const latest = (dates: Date[]) =>
     ? new Date(Math.max(...dates.map((date) => new Date(date).getTime())))
     : null;
 
-function Parcels({ order: { fulfillments } }: { order: shopperOrder }) {
+function Parcels({ order: { fulfillments } }: { order: ShopperOrder }) {
   const [only, ...others] = fulfillments;
   if (!others.length) {
     return only?.trackingNumber ? (

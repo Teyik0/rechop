@@ -11,6 +11,7 @@ export function AddressField({
   label,
   meta: { errors, isTouched, isValid },
   name,
+  required,
   ...input
 }: Pick<
   ComponentProps<typeof AddressInput>,
@@ -19,6 +20,7 @@ export function AddressField({
   | "onPick"
   | "onValueChange"
   | "placeholder"
+  | "required"
   | "value"
 > & {
   country: StoreModel.country;
@@ -32,7 +34,9 @@ export function AddressField({
   const invalid = isTouched && !isValid;
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={name}>{label}</FieldLabel>
+      <FieldLabel htmlFor={name} required={required}>
+        {label}
+      </FieldLabel>
       <AddressInput
         {...input}
         aria-invalid={invalid}
@@ -47,6 +51,7 @@ export function AddressField({
           return data;
         }}
         render={<Input />}
+        required={required}
         suggest={async (typed, session) => {
           const { data } = await api.addresses.suggestions.post({
             input: typed,

@@ -9,5 +9,7 @@ sortImports = true
 ignorePatterns = [
   "apps/server/drizzle/**/snapshot.json",
   "packages/sdk/src/contract.gen.ts",
+  "packages/sdk/src/admin.gen.ts",
+  "packages/sdk/contract/shared.gen.d.ts",
   "packages/sdk/consumer/*.html",
 ]

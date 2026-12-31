@@ -1,18 +1,16 @@
-import type { CartItem } from "@rechop/sdk";
+import type { CartItem, Locale, Rechop } from "@rechop/sdk";
 import { itemKey, sameItem, withItem } from "@rechop/sdk";
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import type { publicProductResult } from "@rechop/server/modules/products/model";
-import type { hostResult } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
-import { api, rechopOf } from "../lib/api";
-import { CART_CHANGE, codeOf, itemOf, withGuestCart } from "../lib/cart";
+import { itemOf, withGuestCart } from "../lib/cart";
 import { formatPrice } from "../lib/format";
 import { cartError, stockError } from "../lib/refusals";
 import { solid, textLink } from "../lib/styles";
+import type { Product, Store } from "../lib/types";
 import { m } from "../paraglide/messages";
 import { Quantity } from "./quantity";
+import { useShopper } from "./shopper";
 
 type Outcome = { added: number } | { error: string } | undefined;
 
@@ -50,34 +48,11 @@ const tooMany = (available: number, held: number): Refusal => ({
   room: available > held ? available - held : undefined,
 });
 
-async function addToAccount(
+async function addToCart(
   item: CartItem,
-  locale: languageCode,
-  storeId: string,
+  locale: Locale,
+  rechop: Rechop,
 ): Promise<Refusal> {
-  const { cart } = api.stores({ storeId });
-  const { error } = await cart.patch(
-    { items: { add: [item] } },
-    { query: { locale } },
-  );
-  if (!error) {
-    window.dispatchEvent(new Event(CART_CHANGE));
-    return;
-  }
-  const body: unknown = error.value;
-  if (typeof body === "object" && body !== null && "available" in body) {
-    const { data } = await cart.get({ query: { locale } });
-    return tooMany(Number(body.available), heldOf(data?.lines ?? [], item));
-  }
-  return { error: cartError(codeOf(body)) };
-}
-
-async function addAsGuest(
-  item: CartItem,
-  locale: languageCode,
-  storeId: string,
-): Promise<Refusal> {
-  const rechop = rechopOf(storeId);
   const { items, replaces } = rechop.cart.get();
   const saved = { items, replaces };
   const held = heldOf(items, item);
@@ -90,7 +65,7 @@ async function addAsGuest(
     return { error: cartError() };
   }
   const line = data.lines.find(
-    (quoted) => !quoted.giftOf && sameItem(itemOf(quoted), item),
+    (quoted) => quoted.item && sameItem(quoted.item, item),
   );
   if (line?.issue === "INSUFFICIENT_STOCK") {
     return tooMany(line.available ?? 0, held);
@@ -100,13 +75,13 @@ async function addAsGuest(
   }
   const short = new Set(
     (before?.data.lines ?? []).flatMap((quoted) =>
-      quoted.issue ? [itemKey(itemOf(quoted))] : [],
+      quoted.issue && quoted.item ? [itemKey(quoted.item)] : [],
     ),
   );
   if (
     data.lines.some(
       (quoted) =>
-        !quoted.giftOf && quoted.issue && !short.has(itemKey(itemOf(quoted))),
+        quoted.item && quoted.issue && !short.has(itemKey(quoted.item)),
     )
   ) {
     return { error: cartError("INSUFFICIENT_STOCK") };
@@ -124,18 +99,17 @@ export function AddToCart({
   name,
   price,
   selections = [],
-  storeId,
   variant,
 }: {
-  currency: hostResult["currency"];
-  locale: languageCode;
+  currency: Store["currency"];
+  locale: Locale;
   missing?: string;
   name: string;
   price?: number;
   selections?: readonly Chosen[];
-  storeId: string;
-  variant?: publicProductResult["variants"][number];
+  variant?: Product["variants"][number];
 }) {
+  const { rechop } = useShopper();
   const [quantity, setQuantity] = useState(1);
   const out = variant?.stockState === "out";
   const blocked = !variant || out || Boolean(missing);
@@ -144,16 +118,10 @@ export function AddToCart({
     if (!variant) {
       return;
     }
-    const { data: cart, error } = await api.stores({ storeId }).cart.get({
-      query: { locale },
-    });
-    if (error && error.status !== 401) {
-      return { error: cartError() };
-    }
     const item = itemOf({ quantity, selections, variantId: variant.id });
-    const refusal = cart
-      ? await addToAccount(item, locale, storeId)
-      : await withGuestCart(storeId, () => addAsGuest(item, locale, storeId));
+    const refusal = await withGuestCart(rechop.storeId, () =>
+      addToCart(item, locale, rechop),
+    );
     if (refusal?.room) {
       setQuantity(refusal.room);
     }

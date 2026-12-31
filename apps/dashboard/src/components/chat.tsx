@@ -55,9 +55,13 @@ import { useOutbox } from "../lib/chat-outbox";
 import type { ChatPhoto, PhotoOf } from "../lib/chat-photos";
 import { photoFinder, photosOf } from "../lib/chat-photos";
 import { withoutStaleReads } from "../lib/chat-stale";
-import { chatStorage, keepChatStored } from "../lib/chat-storage";
+import {
+  chatStorage,
+  conversationOf,
+  keepChatStored,
+} from "../lib/chat-storage";
 import { formatDateTime } from "../lib/format";
-import { withoutLocale } from "../lib/links";
+import { organizationHeaders, organizationIn, screenOf } from "../lib/links";
 import { useDraft } from "../lib/use-draft";
 import { m } from "../paraglide/messages";
 import { getLocale } from "../paraglide/runtime";
@@ -80,7 +84,6 @@ const ChatContext = createContext<{
   asked: string | null;
   ask: (prompt: string | null) => void;
   photos: RefObject<ChatPhoto[]>;
-  hold: RefObject<() => void>;
 }>({
   open: false,
   setOpen: () => undefined,
@@ -91,7 +94,6 @@ const ChatContext = createContext<{
   asked: null,
   ask: () => undefined,
   photos: { current: [] },
-  hold: { current: () => undefined },
 });
 
 export interface Starter {
@@ -100,11 +102,6 @@ export interface Starter {
 }
 
 export const useAsk = () => use(ChatContext).ask;
-
-export const useHoldMessages = () => {
-  const { hold } = use(ChatContext);
-  return () => hold.current();
-};
 
 const RESTARTS = new Map([
   [413, m.chat_too_long],
@@ -173,9 +170,10 @@ const fetchChat = async (...request: Parameters<typeof fetch>) => {
     : response;
 };
 
-const events = fetchServerSentEvents("/api/chat", {
+const events = fetchServerSentEvents("/api/chat", () => ({
   fetchClient: Object.assign(fetchChat, fetch),
-});
+  headers: organizationHeaders(organizationIn(window.location.pathname)),
+}));
 const connection: typeof events = {
   ...events,
   connect: (messages, ...run) =>
@@ -184,7 +182,6 @@ const connection: typeof events = {
 const NO_CLEARS: Record<string, string[]> = {};
 
 const DOCKED_FROM = 1280;
-const PAST_THE_PATH = /[?#]/u;
 
 const normalizeLegacyChartInput = (input: unknown) => {
   if (typeof input !== "object" || input === null || !("unit" in input)) {
@@ -211,7 +208,6 @@ export function ChatProvider({
   const [starters, setStarters] = useState<Starter[]>([]);
   const [asked, setAsked] = useState<string | null>(null);
   const photos = useRef<ChatPhoto[]>([]);
-  const hold = useRef<() => void>(() => undefined);
   const chat = useMemo(
     () => ({
       open,
@@ -228,7 +224,6 @@ export function ChatProvider({
         }
       },
       photos,
-      hold,
     }),
     [open, tools, starters, asked],
   );
@@ -427,7 +422,7 @@ function ChatStarters({
 }
 
 const pageAt = (href: string) => {
-  const [pathname = "/"] = withoutLocale(href).split(PAST_THE_PATH);
+  const pathname = screenOf(href);
   try {
     return pageOf(decodeURI(pathname));
   } catch {
@@ -496,9 +491,9 @@ export function ChatPanel({
     asked,
     ask,
     photos: attached,
-    hold,
   } = use(ChatContext);
   const { currentHref, refresh } = useRouter();
+  const conversation = conversationOf(userId, organizationId);
   const page = pageAt(currentHref);
   const language = getLocale();
   const forwardedProps = useMemo(() => ({ language, page }), [language, page]);
@@ -519,7 +514,7 @@ export function ChatPanel({
     isHydrating,
   } = useChat({
     connection,
-    threadId: userId,
+    threadId: conversation,
     persistence: chatStorage,
     tools,
     forwardedProps,
@@ -549,7 +544,6 @@ export function ChatPanel({
     busy: isLoading || isHydrating || resuming || Boolean(pending),
     failed: Boolean(error),
     messages,
-    organizationId,
     reload,
     sendMessage,
     setMessages,
@@ -576,10 +570,7 @@ export function ChatPanel({
   useEffect(() => {
     attached.current = sent.flat();
   }, [attached, sent]);
-  useEffect(() => {
-    hold.current = outbox.pause;
-  });
-  useEffect(() => keepChatStored(userId), [userId]);
+  useEffect(() => keepChatStored(userId, conversation), [userId, conversation]);
   const composer = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (open && asked) {

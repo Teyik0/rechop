@@ -1,16 +1,29 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "Preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "jsxImportSource": "react",
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["bun"],
-    "paths": {
-      "@rechop/storefront/*": ["./src/*"],
-      "@rechop/server/*": ["../server/src/*"],
-      "@rechop/sdk": ["../../packages/sdk/src/index.ts"],
-      "@rechop/sdk/react": ["../../packages/sdk/src/react.ts"]
-    }
+    "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
-  "include": ["src", "furin.config.ts", "furin-env.d.ts"]
+  "include": ["src", "furin.config.ts", "furin-env.d.ts"],
+  "exclude": ["node_modules", ".furin"]
 }

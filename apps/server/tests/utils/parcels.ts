@@ -13,7 +13,6 @@ import { storeRouter } from "@rechop/server/modules/stores";
 import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
-  createShopper,
   createTestVariant,
   delivery,
   expectDefined,
@@ -26,6 +25,7 @@ import {
   translated,
 } from "./helper";
 import { hours, pickup, place as address } from "./pickup-place";
+import { createShopper } from "./shoppers";
 import { serveDomains } from "./stores";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
@@ -206,8 +206,12 @@ type Shop = Awaited<ReturnType<typeof openShop>>;
 export const pickupAt = async (
   customer: Pick<Shop["customer"], "cart">,
   { id }: { id: string },
+  items: { quantity: number; variantId: string }[],
 ) => {
-  const { data } = await customer.cart.get({ query: { locale: LOCALE } });
+  const { data } = await customer.cart.quote.post(
+    { items },
+    { query: { locale: LOCALE } },
+  );
   const place = data?.pickupLocations.find((one) => one.id === id);
   return {
     method: "PICKUP" as const,
@@ -233,7 +237,7 @@ export const openPickup = async (places: ("far" | "near")[] = ["near"]) => {
   ) => {
     const { data, error } = await shop.customer.order({
       items,
-      delivery: await pickupAt(shop.customer, at),
+      delivery: await pickupAt(shop.customer, at, items),
     });
     expect(error).toBeNull();
     expectDefined(data);

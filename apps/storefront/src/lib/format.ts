@@ -1,7 +1,7 @@
-import type { hostResult } from "@rechop/server/modules/stores/model";
 import { getLocale } from "@teyik0/furin";
 
 import { m } from "../paraglide/messages";
+import type { Store } from "./types";
 
 const perLocale = <T>(create: (locale: string) => T) => {
   const made = new Map<string, T>();
@@ -16,14 +16,9 @@ const perLocale = <T>(create: (locale: string) => T) => {
   };
 };
 
-const money = perLocale(
-  () => new Map<hostResult["currency"], Intl.NumberFormat>(),
-);
+const money = perLocale(() => new Map<Store["currency"], Intl.NumberFormat>());
 
-export const formatPrice = (
-  cents: number,
-  currency: hostResult["currency"],
-) => {
+export const formatPrice = (cents: number, currency: Store["currency"]) => {
   const formats = money();
   let format = formats.get(currency);
   if (!format) {
@@ -68,24 +63,11 @@ const moment = perLocale(
 
 export const formatMoment = (date: Date) => moment().format(new Date(date));
 
-const month = perLocale(
-  (locale) =>
-    new Intl.DateTimeFormat(locale, {
-      month: "long",
-      year: "numeric",
-      timeZone: "Europe/Paris",
-    }),
-);
-
-export const formatMonth = (date: Date) => month().format(new Date(date));
-
-const round = perLocale(
-  () => new Map<hostResult["currency"], Intl.NumberFormat>(),
-);
+const round = perLocale(() => new Map<Store["currency"], Intl.NumberFormat>());
 
 export const formatRoundPrice = (
   cents: number,
-  currency: hostResult["currency"],
+  currency: Store["currency"],
 ) => {
   const formats = round();
   let format = formats.get(currency);

@@ -11,13 +11,13 @@ import {
   createLinkedVariant,
   createSession,
   createTestOrder,
-  createTestUser,
   delivery,
   expectDefined,
   expectNoDrift,
   LOCALE,
   mockStripe,
   mockUtapi,
+  newBuyer,
   race,
 } from "../utils/helper";
 import type { Order } from "../utils/parcels";
@@ -560,11 +560,7 @@ describe.concurrent("Moving a parcel to another location", () => {
       await splitOrder();
     const other = await newLocation("Ailleurs");
     const unpaid = await place([{ variantId: pepper.id, quantity: 1 }], false);
-    const foreign = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "PAID",
-    );
+    const foreign = await createTestOrder(testDb, newBuyer(), "PAID");
     const id = Bun.randomUUIDv7();
     const [farItem] = farParcel.items;
     expectDefined(farItem);
@@ -713,7 +709,11 @@ describe.concurrent("Moving a parcel to another location", () => {
     await bring(order, farParcel.id, "SHIPPED");
     const subjects = () =>
       sentEmails
-        .filter(({ to }) => to.includes(order.customer.email))
+        .filter(
+          ({ subject, to }) =>
+            to.includes(order.customer.email) &&
+            subject.includes(`#${order.number}`),
+        )
         .map(({ subject }) => subject);
     const { name } = shop.store;
     expect(subjects()).toEqual([

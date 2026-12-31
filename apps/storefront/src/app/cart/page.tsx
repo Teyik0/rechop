@@ -1,74 +1,44 @@
+import type { CartItem, Country, Locale } from "@rechop/sdk";
 import { itemKey } from "@rechop/sdk";
 import { useQuote } from "@rechop/sdk/react";
-import type { appItem } from "@rechop/server/modules/account/model";
-import type { cart as Cart } from "@rechop/server/modules/carts/model";
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
+import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
-import { useEffect, useState, useTransition } from "react";
+import { useState } from "react";
 
-import { api, rechopOf, shopHeaders } from "../../lib/api";
-import {
-  CART_CHANGE,
-  codeOf,
-  countOf,
-  itemOf,
-  withGuestCart,
-} from "../../lib/cart";
+import { useShopper } from "../../components/shopper";
+import { codeOf, countOf, withGuestCart } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
+import { pageError } from "../../lib/page-error";
+import { rechop } from "../../lib/rechop";
 import { cartError, sentences } from "../../lib/refusals";
 import {
   chosenCountry,
   countriesOf,
   COUNTRY_COOKIE,
   rememberCountry,
-  visitorHeaders,
 } from "../../lib/shipping";
 import { ghost, solid, textLink } from "../../lib/styles";
+import type { Quote } from "../../lib/types";
 import { m } from "../../paraglide/messages";
 import { Line } from "./components/line";
 import { CheckoutLink, codeOutranked, Summary } from "./components/summary";
 
 export const route = defineRoute("/cart/")
   .config({ mode: "ssr" })
-  .loader(async ({ cookie: cookies, headers, locale, site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
+  .loader(async ({ cookie: cookies }) => {
+    const { data: store, error } = await rechop.store();
     if (error) {
       if (error.status === 404) {
         notFound();
       }
-      throw error;
+      throw pageError(error);
     }
-    const visitor = visitorHeaders(headers);
-    const country = chosenCountry(store, cookies[COUNTRY_COOKIE]?.value);
-    const account = (async () => {
-      const [cart, apps] = await Promise.all([
-        api.stores({ storeId: store.id }).cart.get({
-          headers: { ...visitor, ...shopHeaders(site) },
-          query: { country, locale },
-        }),
-        api.account.apps.get({ headers: visitor }),
-      ]);
-      if (cart.error?.status === 401) {
-        return null;
-      }
-      if (cart.error) {
-        throw cart.error;
-      }
-      if (apps.error) {
-        throw apps.error;
-      }
-      return { apps: apps.data, cart: cart.data };
-    })();
-    return defer({
-      account,
+    return {
       countries: countriesOf(store),
-      country,
+      country: chosenCountry(store, cookies[COUNTRY_COOKIE]?.value),
       freeFrom: store.freeShippingFrom,
-      storeId: store.id,
-    });
+    };
   })
   .head(() => ({
     meta: [
@@ -77,51 +47,30 @@ export const route = defineRoute("/cart/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page((data) => (
+  .page(({ countries, country, freeFrom, locale }) => (
     <div className="min-h-svh">
-      <Await
-        errorElement={
-          <Pending>
-            <p className="text-ember text-[13px]" role="alert">
-              {cartError()}
-            </p>
-          </Pending>
-        }
-        fallback={<Pending />}
-        resolve={data.account}
-      >
-        {(resolved) => {
-          const shop = {
-            countries: data.countries,
-            freeFrom: data.freeFrom,
-            locale: data.locale,
-            remembered: data.country,
-            storeId: data.storeId,
-          };
-          return resolved ? (
-            <AccountBasket account={resolved} {...shop} />
-          ) : (
-            <GuestBasket {...shop} />
-          );
-        }}
-      </Await>
+      <LocalCart
+        countries={countries}
+        freeFrom={freeFrom}
+        locale={locale}
+        remembered={country}
+      />
     </div>
   ));
 
 interface Shop {
-  countries: StoreModel.country[];
+  countries: Country[];
   freeFrom: number | null;
-  locale: languageCode;
-  remembered: StoreModel.country | undefined;
-  storeId: string;
+  locale: Locale;
+  remembered: Country | undefined;
 }
 
-function GuestBasket({ remembered, ...shop }: Shop) {
-  const rechop = rechopOf(shop.storeId);
+function LocalCart({ remembered, ...shop }: Shop) {
+  const { customer, rechop: client } = useShopper();
   const [country, setCountry] = useState(remembered);
   const [error, setError] = useState<string>();
   const [queued, setQueued] = useState(0);
-  const { failed, pending, quote } = useQuote(rechop, {
+  const { failed, pending, quote } = useQuote(client, {
     locale: shop.locale,
     delivery: country ? { country } : {},
     messages: sentences(),
@@ -147,10 +96,10 @@ function GuestBasket({ remembered, ...shop }: Shop) {
       error={failed?.message ?? error}
       onCode={async (code) => {
         if (!code) {
-          return rechop.cart.setCode(undefined) ? undefined : cartError();
+          return client.cart.setCode(undefined) ? undefined : cartError();
         }
-        const { data, error: refused } = await rechop.quote(
-          { ...rechop.cart.get(), discountCode: code },
+        const { data, error: refused } = await client.quote(
+          { ...client.cart.get(), discountCode: code },
           { locale: shop.locale },
         );
         if (refused) {
@@ -164,17 +113,15 @@ function GuestBasket({ remembered, ...shop }: Shop) {
         ) {
           return cartError("DISCOUNT_NOT_APPLICABLE");
         }
-        return rechop.cart.setCode(code) ? undefined : cartError();
+        return client.cart.setCode(code) ? undefined : cartError();
       }}
       onCountry={setCountry}
-      onQuantity={async (line, quantity) => {
+      onQuantity={async (item, quantity) => {
         setQueued((count) => count + 1);
         try {
-          await withGuestCart(shop.storeId, async () =>
+          await withGuestCart(client.storeId, async () =>
             setError(
-              rechop.cart.setQuantity(itemOf(line), quantity)
-                ? undefined
-                : cartError(),
+              client.cart.setQuantity(item, quantity) ? undefined : cartError(),
             ),
           );
         } finally {
@@ -182,93 +129,12 @@ function GuestBasket({ remembered, ...shop }: Shop) {
         }
       }}
       pending={pending || queued > 0}
-    />
-  );
-}
-
-function AccountBasket({
-  account,
-  remembered,
-  ...shop
-}: Shop & { account: { apps: appItem[]; cart: Cart } }) {
-  const { locale, storeId } = shop;
-  const [cart, setCart] = useState(account.cart);
-  const [picked, setPicked] = useState({ country: remembered });
-  const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
-
-  useEffect(() => {
-    const { cart: saved } = api.stores({ storeId });
-    const { country } = picked;
-    let latest = 0;
-    const sync = () => {
-      latest += 1;
-      const read = latest;
-      start(async () => {
-        const { data, error: failure } = await saved.get({
-          query: { country, locale },
-        });
-        if (read !== latest) {
-          return;
-        }
-        setError(failure ? cartError() : undefined);
-        if (data) {
-          setCart(data);
-        }
-      });
-    };
-    sync();
-    window.addEventListener(CART_CHANGE, sync);
-    return () => {
-      latest += 1;
-      window.removeEventListener(CART_CHANGE, sync);
-    };
-  }, [locale, picked, storeId]);
-
-  const changed = (refused: unknown) => {
-    if (refused) {
-      return cartError(codeOf(refused));
-    }
-    window.dispatchEvent(new Event(CART_CHANGE));
-  };
-
-  return (
-    <Basket
-      {...shop}
-      apps={account.apps}
-      cart={cart}
-      error={error}
-      onCode={async (code) => {
-        const { error: refused } = await api
-          .stores({ storeId })
-          .cart.patch({ discountCode: code ?? null }, { query: { locale } });
-        return changed(refused?.value);
-      }}
-      onCountry={(country) => setPicked({ country })}
-      onQuantity={(line, quantity) =>
-        start(async () => {
-          if (!line.id) {
-            return;
-          }
-          const { error: refused } = await api.stores({ storeId }).cart.patch(
-            {
-              items: quantity
-                ? { set: [{ id: line.id, quantity }] }
-                : { remove: [line.id] },
-            },
-            { query: { locale } },
-          );
-          setError(changed(refused?.value));
-        })
-      }
-      pending={pending}
-      signedIn
+      signedIn={Boolean(customer)}
     />
   );
 }
 
 function Basket({
-  apps = [],
   cart,
   countries,
   error,
@@ -277,16 +143,15 @@ function Basket({
   onCountry,
   onQuantity,
   pending,
-  signedIn = false,
+  signedIn,
 }: Omit<Shop, "locale" | "remembered"> & {
-  apps?: appItem[];
-  cart: Cart;
+  cart: Quote;
   error: string | undefined;
   onCode: (code?: string) => Promise<string | undefined>;
-  onCountry: (country: StoreModel.country) => void;
-  onQuantity: (line: Cart["lines"][number], quantity: number) => void;
+  onCountry: (country: Country) => void;
+  onQuantity: (item: CartItem, quantity: number) => void;
   pending: boolean;
-  signedIn?: boolean;
+  signedIn: boolean;
 }) {
   if (!cart.lines.length) {
     return <Empty />;
@@ -302,7 +167,7 @@ function Basket({
         <div className="grid content-start gap-6">
           <header className="border-ink grid gap-2 border-b pb-5">
             <p className="text-label uppercase opacity-80">
-              {signedIn ? m.cart_eyebrow_account() : m.cart_eyebrow_guest()}
+              {m.cart_eyebrow_guest()}
             </p>
             <h1
               className="text-[clamp(40px,6vw,72px)]/none flex items-baseline gap-4 font-light tracking-[-0.035em]"
@@ -322,12 +187,6 @@ function Basket({
           <ul aria-busy={pending} className="-mt-6">
             {cart.lines.map((line) => (
               <Line
-                by={
-                  line.addedBy &&
-                  (apps.find(({ clientId }) => clientId === line.addedBy)
-                    ?.name ??
-                    m.cart_assistant_fallback())
-                }
                 currency={cart.currency}
                 gift={
                   line.giftOf &&
@@ -336,9 +195,13 @@ function Basket({
                   )?.name ??
                     "")
                 }
-                key={line.giftOf ?? line.id ?? itemKey(itemOf(line))}
+                key={line.item ? itemKey(line.item) : line.giftOf}
                 line={line}
-                onQuantity={(quantity) => onQuantity(line, quantity)}
+                onQuantity={(quantity) => {
+                  if (line.item) {
+                    onQuantity(line.item, quantity);
+                  }
+                }}
                 pending={pending}
               />
             ))}
@@ -392,35 +255,21 @@ function Empty() {
       className="px-gutter pt-30 md:pt-36"
       data-header="ink"
     >
-      <div className="fog grid gap-8 bg-(image:--spot-cat) px-6 py-14 md:grid-cols-[minmax(0,1fr)_280px] md:items-end md:px-12 md:py-20">
-        <div className="grid gap-4">
-          <p className="text-label uppercase opacity-80">{m.cart_title()}</p>
-          <h1
-            className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em] text-balance"
-            id="vide"
-          >
-            {m.cart_empty_title()}
-          </h1>
-          <p className="text-ink/80 max-w-[48ch]">
-            {m.cart_empty_description()}
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link className={solid} to="/collection">
-              {m.cart_empty_shop()}
-            </Link>
-            <Link className={ghost} to="/#gift-box">
-              {m.cart_empty_gifts()}
-            </Link>
-          </div>
-        </div>
-        <div className="border-ink/30 grid gap-2 border-t pt-4 text-[13px]">
-          <p className="text-label uppercase">{m.cart_assistant_eyebrow()}</p>
-          <p>{m.cart_assistant_description()}</p>
-          <Link
-            className={`${textLink} justify-self-start`}
-            to="/account#assistants"
-          >
-            {m.cart_assistant_manage()}
+      <div className="fog grid gap-4 bg-(image:--spot-cat) px-6 py-14 md:px-12 md:py-20">
+        <p className="text-label uppercase opacity-80">{m.cart_title()}</p>
+        <h1
+          className="text-[clamp(40px,6vw,72px)]/none font-light tracking-[-0.035em] text-balance"
+          id="vide"
+        >
+          {m.cart_empty_title()}
+        </h1>
+        <p className="text-ink/80 max-w-[48ch]">{m.cart_empty_description()}</p>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link className={solid} to="/collection">
+            {m.cart_empty_shop()}
+          </Link>
+          <Link className={ghost} to="/#gift-box">
+            {m.cart_empty_gifts()}
           </Link>
         </div>
       </div>

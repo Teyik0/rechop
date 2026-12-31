@@ -431,7 +431,7 @@ export async function adjustedConsumers(
     .from(inventoryTable)
     .where(inArray(inventoryTable.id, [...adjustments.keys()]));
   const perPool = await leftPerPool(tx, [...adjustments.keys()], locationId);
-  const { refresh } = await crossedConsumers(
+  const refresh = await crossedConsumers(
     tx,
     current.flatMap(({ id, before: total, lowStockBefore }) => {
       const { adjust = 0, lowStockAt = lowStockBefore } =
@@ -533,11 +533,8 @@ export async function writeStock(
   await linkAttributeValues(tx, relinked);
   await linkStock(tx, productId, restocked, refs);
   await insertVariants(tx, productId, vOps.create ?? [], refs, imageRefs);
-  const shown = await refreshBundleStock(tx, bundleVariants);
+  await refreshBundleStock(tx, bundleVariants);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);
-  const listed = await refreshListing(tx, [
-    ...new Set([productId, ...crossed.refresh]),
-  ]);
-  return [...crossed.purge, ...listed, ...shown];
+  await refreshListing(tx, [...new Set([productId, ...crossed])]);
 }

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import type {
@@ -21,9 +20,7 @@ import {
   createSession,
   createSessionCookie,
   createSharedVariants,
-  createShopper,
   createTestOrder,
-  createTestUser,
   createTestVariant,
   delivery,
   deliveryTo,
@@ -32,11 +29,13 @@ import {
   insertImage,
   LOCALE,
   mockStripe,
+  newBuyer,
   payOrder,
   seenByStaff,
   shopOrigin,
   shopperAt,
 } from "../utils/helper";
+import { createShopper } from "../utils/shoppers";
 
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(ordersRouter, { headers });
@@ -120,7 +119,7 @@ describe.concurrent("orders routes", () => {
     { status: "FULFILLED" },
     { status: "REFUNDED", trackingNumber: "1Z999" },
   ])("refuses an admin setting %o", async (body) => {
-    const order = await createTestOrder(testDb, await createTestUser(testDb));
+    const order = await createTestOrder(testDb, newBuyer());
     const { status } = await admin
       .orders({ id: order.id })
       .status.patch(body as never);
@@ -134,11 +133,7 @@ describe.concurrent("orders routes", () => {
   ] as const)(
     "refuses an admin turning a %s order %s, and writes nothing",
     async (from, to) => {
-      const order = await createTestOrder(
-        testDb,
-        await createTestUser(testDb),
-        from,
-      );
+      const order = await createTestOrder(testDb, newBuyer(), from);
       const { status, error } = await admin
         .orders({
           id: order.id,
@@ -155,17 +150,23 @@ describe.concurrent("orders routes", () => {
   );
 
   test("keeps the merchant's orders to its members, even the customer's own", async () => {
-    const { userId, cookie } = await createSession(testDb, "customer");
-    const order = await createTestOrder(testDb, userId, "PAID");
-    const { orders } = treaty(ordersRouter, {
-      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-    });
-    const refused = await Promise.all([
+    const [{ cookie }, shopper] = await Promise.all([
+      createSession(testDb, "customer"),
+      createShopper(),
+    ]);
+    const order = await createTestOrder(testDb, shopper.buyer, "PAID");
+    const asked = ({ orders }: typeof admin) => [
       orders.get({ query: {} }),
       orders({ id: order.id }).get(),
       orders.facets.get({ query: {} }),
+    ];
+    const refused = await Promise.all([
+      ...asked(treaty(ordersRouter, { headers: { cookie } })),
+      ...asked(treaty(ordersRouter, { headers: shopper.headers })),
     ]);
-    expect(refused.map(({ status }) => status)).toEqual([403, 403, 403]);
+    expect(refused.map(({ status }) => status)).toEqual([
+      403, 403, 403, 401, 401, 401,
+    ]);
     const visible = await admin.orders({ id: order.id }).get();
     expect(visible.data).toMatchObject({ id: order.id });
   });
@@ -176,11 +177,11 @@ describe.concurrent("orders routes", () => {
       createShopper(testDb),
     ]);
     const [paid, refunded] = await Promise.all([
-      createTestOrder(testDb, shopper.userId, "PAID"),
-      createTestOrder(testDb, shopper.userId, "REFUNDED"),
-      createTestOrder(testDb, shopper.userId, "PENDING"),
-      createTestOrder(testDb, shopper.userId, "CANCELLED"),
-      createTestOrder(testDb, other.userId, "PAID"),
+      createTestOrder(testDb, shopper.buyer, "PAID"),
+      createTestOrder(testDb, shopper.buyer, "REFUNDED"),
+      createTestOrder(testDb, shopper.buyer, "PENDING"),
+      createTestOrder(testDb, shopper.buyer, "CANCELLED"),
+      createTestOrder(testDb, other.buyer, "PAID"),
     ]);
     const { data, response } = await shopper.orders.get({ query: {} });
     expectDefined(data);
@@ -204,35 +205,34 @@ describe.concurrent("orders routes", () => {
     expect(page.data).toEqual(data.slice(1));
   });
 
-  test("shows a member who buys only their own orders", async () => {
-    const { cookie, userId } = await createSession(testDb);
-    const [own] = await Promise.all([
-      createTestOrder(testDb, userId, "PAID"),
-      createTestOrder(testDb, await createTestUser(testDb), "PAID"),
-    ]);
+  test("a session of the dashboard opens no customer's orders, even a member's", async () => {
+    await createTestOrder(testDb, newBuyer(), "PAID");
     const { orders } = await shopperAt(
-      { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+      { cookie: await createSessionCookie(testDb), origin: shopOrigin },
       spiceWorldStoreId,
     );
-    const { data } = await orders.get({ query: {} });
-    expect(data?.map(({ id }) => id)).toEqual([own.id]);
+    const { error } = await orders.get({ query: {} });
+    expect(error).toMatchObject({
+      status: 401,
+      value: { code: "SESSION_REQUIRED" },
+    });
   });
 
   test("filters and pages the list", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     await Promise.all([
-      createTestOrder(testDb, userId, "REFUNDED"),
-      createTestOrder(testDb, userId, "REFUNDED"),
-      createTestOrder(testDb, userId, "PAID"),
+      createTestOrder(testDb, buyer, "REFUNDED"),
+      createTestOrder(testDb, buyer, "REFUNDED"),
+      createTestOrder(testDb, buyer, "PAID"),
     ]);
-    const query = { status: ["REFUNDED" as const], q: userId };
+    const query = { status: ["REFUNDED" as const], q: buyer };
     const [first, second, both, facets] = await Promise.all([
       admin.orders.get({ query: { ...query, take: 1 } }),
       admin.orders.get({ query: { ...query, skip: 1, take: 1 } }),
       admin.orders.get({
-        query: { q: userId, status: ["REFUNDED", "PAID"], take: 10 },
+        query: { q: buyer, status: ["REFUNDED", "PAID"], take: 10 },
       }),
-      admin.orders.facets.get({ query: { q: userId } }),
+      admin.orders.facets.get({ query: { q: buyer } }),
     ]);
     expect(both.data?.map(({ status }) => status).sort()).toEqual([
       "PAID",
@@ -265,7 +265,7 @@ describe.concurrent("orders routes", () => {
     const [first, second] = await Promise.all([
       checkout(small.id),
       checkout(large.id),
-      createTestOrder(testDb, await createTestUser(testDb)),
+      createTestOrder(testDb, newBuyer()),
     ]);
     await payOrder(second);
     const query = { inventoryId: small.inventoryId };
@@ -287,8 +287,8 @@ describe.concurrent("orders routes", () => {
   });
 
   test("filters the list and the facets by customer", async () => {
-    const userId = await createTestUser(testDb);
-    const order = await createTestOrder(testDb, userId);
+    const buyer = newBuyer();
+    const order = await createTestOrder(testDb, buyer);
     const { customerId } = order;
     const query = { take: 10, customerId };
     const [byAdmin, facets] = await Promise.all([
@@ -325,24 +325,22 @@ describe.concurrent("orders routes", () => {
       createShopper(testDb),
       createShopper(testDb),
     ]);
-    const filled = await user.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
-      inFrench,
-    );
-    expect(filled.error).toBeNull();
+    const items = [{ variantId: variant.id, quantity: 2 }];
+    const quoted = await user.cart.quote.post({ items }, inFrench);
+    expect(quoted.data?.blockedBy).toBeNull();
     const taken = await other.order({
       items: [{ variantId: variant.id, quantity: 1 }],
       delivery,
     });
     expect(taken.error).toBeNull();
-    const { error } = await user.checkout.post({ delivery }, inFrench);
+    const { error } = await user.checkout.post({ delivery, items }, inFrench);
     expect(error).toMatchObject({
       status: 409,
       value: { code: "INSUFFICIENT_STOCK" },
     });
   });
 
-  test("rejects invalid carts", async () => {
+  test("rejects invalid items, and a customer's checkout without any", async () => {
     const [{ id: variantId }, user] = await Promise.all([
       createTestVariant(testDb),
       createShopper(testDb),
@@ -352,7 +350,7 @@ describe.concurrent("orders routes", () => {
         [{ variantId, quantity: 0 }],
         [{ variantId, quantity: 1.5 }],
         [{ variantId: "nope", quantity: 1 }],
-      ].map((add) => user.cart.patch({ items: { add } }, inFrench)),
+      ].map((items) => user.checkout.post({ delivery, items }, inFrench)),
     );
     expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
     const empty = await user.checkout.post({ delivery }, inFrench);
@@ -397,7 +395,10 @@ describe.concurrent("orders routes", () => {
       expect(error).toBeNull();
       expectDefined(data);
       const { data: order } = await admin.orders({ id: data.order.id }).get();
-      const { data: cart } = await user.cart.get(inFrench);
+      const { data: cart } = await user.cart.quote.post(
+        { items: [{ variantId: variant.id, quantity: 1 }] },
+        inFrench,
+      );
       return [
         order?.items.map(({ productImage }) => productImage),
         cart?.lines.map(({ productImage }) => productImage),
@@ -436,7 +437,7 @@ describe.concurrent("orders routes", () => {
   });
 
   test("links each item to the slug of its current product", async () => {
-    const order = await createTestOrder(testDb, await createTestUser(testDb));
+    const order = await createTestOrder(testDb, newBuyer());
     const item = await testDb.db.query.orderItem.findFirst({
       where: { orderId: order.id },
     });
@@ -457,29 +458,29 @@ describe.concurrent("orders routes", () => {
   });
 
   test("numbers orders in creation order, without reusing a number", async () => {
-    const userId = await createTestUser(testDb);
-    const first = await createTestOrder(testDb, userId, "PAID");
-    const second = await createTestOrder(testDb, userId, "PAID");
-    const third = await createTestOrder(testDb, userId, "PAID");
+    const buyer = newBuyer();
+    const first = await createTestOrder(testDb, buyer, "PAID");
+    const second = await createTestOrder(testDb, buyer, "PAID");
+    const third = await createTestOrder(testDb, buyer, "PAID");
     expect(first.number).toBeGreaterThanOrEqual(1001);
     expect(second.number).toBeGreaterThan(first.number);
     expect(third.number).toBeGreaterThan(second.number);
   });
 
   test("searches orders by number, customer email or name", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const [paid, refunded] = await Promise.all([
-      createTestOrder(testDb, userId, "PAID"),
-      createTestOrder(testDb, userId, "REFUNDED"),
+      createTestOrder(testDb, buyer, "PAID"),
+      createTestOrder(testDb, buyer, "REFUNDED"),
     ]);
     const [byNumber, byEmail, byEmailAndStatus, byName, beyondInt] =
       await Promise.all([
         admin.orders.get({ query: { take: 100, q: `${paid.number}` } }),
         admin.orders.get({
-          query: { take: 10, q: userId.slice(0, 13).toUpperCase() },
+          query: { take: 10, q: buyer.slice(0, 13).toUpperCase() },
         }),
         admin.orders.get({
-          query: { take: 10, q: userId, status: ["REFUNDED"] },
+          query: { take: 10, q: buyer, status: ["REFUNDED"] },
         }),
         admin.orders.get({ query: { take: 2, q: "test user" } }),
         admin.orders.get({ query: { take: 10, q: "2147483648" } }),
@@ -503,7 +504,7 @@ describe.concurrent("orders routes", () => {
   });
 
   test("sums the orders of the search into status counts, revenue and work to do", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
     const order = (
       status: OrderStatus,
@@ -511,7 +512,7 @@ describe.concurrent("orders routes", () => {
       days: number,
       shipping?: FulfillmentStatus,
     ) =>
-      createTestOrder(testDb, userId, status, {
+      createTestOrder(testDb, buyer, status, {
         totalAmount,
         createdAt: daysAgo(days),
         ...(shipping && { shipping }),
@@ -526,7 +527,7 @@ describe.concurrent("orders routes", () => {
       order("CANCELLED", 9999, 1),
       order("PENDING", 9999, 1),
     ]);
-    const { data } = await admin.orders.facets.get({ query: { q: userId } });
+    const { data } = await admin.orders.facets.get({ query: { q: buyer } });
     expect(data).toMatchObject({
       status: { PENDING: 1, PAID: 5, CANCELLED: 1, REFUNDED: 1 },
       revenue: [{ currency: "EUR", amount: 6000, orders: 3 }],
@@ -542,15 +543,15 @@ describe.concurrent("orders routes", () => {
   });
 
   test("filters the orders by shipping status", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const [toShip] = await Promise.all([
-      createTestOrder(testDb, userId, "PAID", { shipping: "PREPARED" }),
-      createTestOrder(testDb, userId, "PAID", { shipping: "SHIPPED" }),
+      createTestOrder(testDb, buyer, "PAID", { shipping: "PREPARED" }),
+      createTestOrder(testDb, buyer, "PAID", { shipping: "SHIPPED" }),
     ]);
     const { data } = await admin.orders.get({
       query: {
         take: 10,
-        q: userId,
+        q: buyer,
         status: ["PAID"],
         shipping: ["PREPARED"],
       },
@@ -559,7 +560,7 @@ describe.concurrent("orders routes", () => {
   });
 
   test("filters by shipping and period, and sorts by date or total", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
     const orders = await Promise.all(
       (
@@ -571,7 +572,7 @@ describe.concurrent("orders routes", () => {
           ["CANCELLED", "CANCELLED", 9000, 4],
         ] as const
       ).map(([status, shipping, totalAmount, days]) =>
-        createTestOrder(testDb, userId, status, {
+        createTestOrder(testDb, buyer, status, {
           shipping,
           totalAmount,
           createdAt: daysAgo(days),
@@ -587,7 +588,7 @@ describe.concurrent("orders routes", () => {
     const ids = async (query: Partial<OrderModel.getQuery>) =>
       (
         await admin.orders.get({
-          query: { take: 10, q: userId, ...query },
+          query: { take: 10, q: buyer, ...query },
         })
       ).data?.map(({ id }) => id);
 
@@ -609,7 +610,7 @@ describe.concurrent("orders routes", () => {
   });
 
   test("counts each facet without its own filter, and keeps the stats to the search", async () => {
-    const userId = await createTestUser(testDb);
+    const buyer = newBuyer();
     const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
     await Promise.all(
       (
@@ -622,7 +623,7 @@ describe.concurrent("orders routes", () => {
           ["PENDING", "PENDING", 9000, 4],
         ] as const
       ).map(([status, shipping, totalAmount, days]) =>
-        createTestOrder(testDb, userId, status, {
+        createTestOrder(testDb, buyer, status, {
           shipping,
           totalAmount,
           createdAt: daysAgo(days),
@@ -632,14 +633,14 @@ describe.concurrent("orders routes", () => {
     const [{ data }, anyStatus, lastDay] = await Promise.all([
       admin.orders.facets.get({
         query: {
-          q: userId,
+          q: buyer,
           status: ["PAID"],
           shipping: ["PENDING"],
           period: "30d",
         },
       }),
-      admin.orders.facets.get({ query: { q: userId, period: "30d" } }),
-      admin.orders.facets.get({ query: { q: userId, period: "1d" } }),
+      admin.orders.facets.get({ query: { q: buyer, period: "30d" } }),
+      admin.orders.facets.get({ query: { q: buyer, period: "1d" } }),
     ]);
     expect(lastDay.data).toMatchObject({ toPrepare: 1, toShip: 1 });
     expect(anyStatus.data?.shipping).toEqual({
@@ -690,7 +691,7 @@ describe.concurrent("orders routes", () => {
   });
 
   test("searches LIKE wildcards literally", async () => {
-    await createTestOrder(testDb, await createTestUser(testDb));
+    await createTestOrder(testDb, newBuyer());
     const results = await Promise.all(
       ["%", "_"].map((q) => admin.orders.get({ query: { take: 1, q } })),
     );
@@ -753,19 +754,16 @@ describe.concurrent("orders routes", () => {
   });
 
   test("still returns an order stored with a legacy country code", async () => {
-    const order = await createTestOrder(
-      testDb,
-      await createTestUser(testDb),
-      "PAID",
-      { shippingAddress: { ...delivery.address, country: "fr" } },
-    );
+    const order = await createTestOrder(testDb, newBuyer(), "PAID", {
+      shippingAddress: { ...delivery.address, country: "fr" },
+    });
     const { data, status } = await admin.orders({ id: order.id }).get();
     expect(status).toBe(200);
     expect(data?.delivery).toMatchObject({ address: { country: "fr" } });
   });
 
   test("reports the order lists to refetch only when an update succeeds", async () => {
-    const order = await createTestOrder(testDb, await createTestUser(testDb));
+    const order = await createTestOrder(testDb, newBuyer());
     const cancelled = await admin.orders({ id: order.id }).status.patch({
       status: "CANCELLED",
     });
@@ -780,10 +778,7 @@ describe.concurrent("orders routes", () => {
   });
 
   test("requires a session", async () => {
-    const guest = await shopperAt(
-      { [PUBLIC_ORIGIN_HEADER]: shopOrigin },
-      spiceWorldStoreId,
-    );
+    const guest = await shopperAt({ origin: shopOrigin }, spiceWorldStoreId);
     const refused = await Promise.all([
       treaty(ordersRouter).orders.get({ query: { take: 10 } }),
       guest.orders.get({ query: {} }),

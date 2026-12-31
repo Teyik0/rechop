@@ -8,7 +8,7 @@ import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
 
 import { sessionTable, userTable } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { spiceWorldStoreId, testDb } from "./setup";
 import { lastEmailTo } from "./utils/auth-services";
 import { browserOn, comeBackFromGoogle, locationOf } from "./utils/browser";
 import {
@@ -19,9 +19,9 @@ import {
   randomLowerString,
   shopOrigin,
 } from "./utils/helper";
+import { signInShopper } from "./utils/shoppers";
 
 const password = "a-long-unique-test-passphrase";
-const APPROVAL_LINK = /href="(?<link>[^"]*verify-email[^"]*)"/u;
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;
 const INVITATION_LINK = /href="(?<link>[^"]*\/invitation\/[^"]*)"/u;
 const dashboard = new URL(env.DASHBOARD_URL).origin;
@@ -77,13 +77,11 @@ const sheetOf = async (email: string) => {
   return await platform.users({ id }).get();
 };
 
-const expectHidden = async (email: string) => {
-  expect((await accountOf(email)).fromDashboard).toBe(false);
+const expectNoAccount = async (email: string) => {
+  expect(
+    await testDb.db.query.user.findFirst({ where: { email } }),
+  ).toBeUndefined();
   expect(await listed(email)).toBeUndefined();
-  expect((await sheetOf(email)).error).toMatchObject({
-    status: 404,
-    value: { code: "USER_NOT_FOUND" },
-  });
 };
 
 const expectProspect = async (email: string) => {
@@ -93,7 +91,7 @@ const expectProspect = async (email: string) => {
     admin: false,
     blocked: false,
   });
-  expect((await sheetOf(email)).data).toMatchObject({ fromDashboard: true });
+  expect((await sheetOf(email)).data).toMatchObject({ user: { email } });
 };
 
 describe.concurrent("where an account signed up", () => {
@@ -117,45 +115,35 @@ describe.concurrent("where an account signed up", () => {
     });
   });
 
-  test("never shows a buyer who signed up on a shop, by email or with Google", async () => {
-    const [byEmail, byGoogle] = await Promise.all([
-      signUpByEmail(shopOrigin),
-      signUpWithGoogle(shopOrigin),
-    ]);
-    expect(byGoogle.proxied).toBe(true);
-    await expectHidden(byEmail.email);
-    await expectHidden(byGoogle.email);
+  test("opens no account on a shop nor on an unknown site: these accounts live on the platform alone", async () => {
+    const tries = [shopOrigin, "https://evil.example"].map((origin) => ({
+      browser: browserOn(origin),
+      email: newEmail(),
+      origin,
+    }));
+    const refused = await Promise.all(
+      tries.flatMap(({ browser, email, origin }) => [
+        browser.post("/sign-up/email", { email, name: "Noé Castel", password }),
+        browser.post("/sign-in/social", {
+          provider: "google",
+          callbackURL: `${origin}/welcome`,
+        }),
+        browser.send(`${origin}/api/auth/get-session`),
+      ]),
+    );
+    for (const response of refused) {
+      expect(response.status).toBe(404);
+      // biome-ignore lint/performance/noAwaitInLoops: each body is read once
+      expect(await response.json()).toMatchObject({
+        code: "ACCOUNTS_NOT_SERVED",
+      });
+    }
+    await Promise.all(tries.map(({ email }) => expectNoAccount(email)));
   });
 
-  test("counts an unknown origin as a buyer, even if the body says otherwise", async () => {
-    const claimed = newEmail();
-    const [unknown, untrusted] = await Promise.all([
-      signUpByEmail(undefined),
-      signUpByEmail("https://evil.example"),
-      browserOn(shopOrigin).post("/sign-up/email", {
-        email: claimed,
-        name: "Buyer",
-        password,
-        fromDashboard: true,
-      }),
-    ]);
-    await expectHidden(unknown.email);
-    await expectHidden(untrusted.email);
-    await expectHidden(claimed);
-  });
-
-  test("keeps a buyer hidden after a sign-in on the dashboard", async () => {
-    const buyer = await signUpByEmail(shopOrigin);
-    await testDb.db
-      .update(userTable)
-      .set({ emailVerified: true })
-      .where(eq(userTable.email, buyer.email));
-    const signedIn = await browserOn(dashboard).post("/sign-in/email", {
-      email: buyer.email,
-      password,
-    });
-    expect(signedIn.status).toBe(200);
-    await expectHidden(buyer.email);
+  test("never lists a customer of a merchant, who has no account here", async () => {
+    const { email } = await signInShopper({ storeId: spiceWorldStoreId });
+    await expectNoAccount(email);
   });
 
   test("creates no account from an emailed code or link", async () => {
@@ -174,17 +162,6 @@ describe.concurrent("where an account signed up", () => {
     expect(
       await testDb.db.query.user.findFirst({ where: { email } }),
     ).toBeUndefined();
-  });
-
-  test("tells no session where its account signed up", async () => {
-    const { browser, email } = await signUpByEmail(dashboard);
-    const link = lastEmailTo(email)?.html.match(APPROVAL_LINK)?.groups?.link;
-    expectDefined(link);
-    await browser.send(link.replaceAll("&amp;", "&"));
-    const session = await browser.send(`${dashboard}/api/auth/get-session`);
-    const body = await session.json();
-    expect(body).toMatchObject({ user: { email } });
-    expect(JSON.stringify(body)).not.toContain("fromDashboard");
   });
 });
 
@@ -245,10 +222,7 @@ describe.concurrent("who the platform lists", () => {
       proof,
     });
     expect(signedUp.status).toBe(200);
-    expect(await accountOf(email)).toMatchObject({
-      emailVerified: true,
-      fromDashboard: true,
-    });
+    expect(await accountOf(email)).toMatchObject({ emailVerified: true });
     await browser.post("/sign-in/email", { email, password });
     const joined = await browser.post("/organization/accept-invitation", {
       invitationId,
