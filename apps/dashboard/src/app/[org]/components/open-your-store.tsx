@@ -22,8 +22,10 @@ import { ROW_LINK } from "../../../components/row-link";
 import { formatList, languageName } from "../../../lib/format";
 import { m } from "../../../paraglide/messages";
 import { ROW } from "../constants";
+import { AiInstructions } from "./ai-instructions";
 
 export interface storeLaunch extends StoreModel.launch {
+  handle: string;
   id: string;
   name: string;
 }
@@ -199,12 +201,17 @@ function StorePicker({
   );
 }
 
-export function OpenYourStore({ several, unready }: setupState) {
+export function OpenYourStore({
+  mcpUrl,
+  several,
+  unready,
+}: setupState & { mcpUrl: string }) {
   const [picked, pick] = useState(unready[0]?.id);
   const store = unready.find(({ id }) => id === picked) ?? unready[0];
   if (!store) {
     return null;
   }
+  const linked = store.steps.some(({ done, what }) => what === "SITE" && done);
   return (
     <Panel
       action={
@@ -216,6 +223,9 @@ export function OpenYourStore({ several, unready }: setupState) {
         several ? m.home_open_named({ name: store.name }) : m.home_open_store()
       }
     >
+      {linked ? null : (
+        <AiInstructions key={store.id} mcpUrl={mcpUrl} store={store} />
+      )}
       <ol className="divide-y">
         {store.steps.map(({ done, what, who }) => (
           <Step done={done} hint={hintOf(what, store)} key={what} who={who}>

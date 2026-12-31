@@ -69,6 +69,8 @@ From step 2 on, `get_launch_status` with the store id says what is left before t
 
 ### 1. Start the site on the demo catalog
 
+It needs Bun 1.5 or later (`bun --version`). If it is missing, tell the merchant, then install it from https://bun.sh.
+
 ```sh
 bunx giget gh:Teyik0/rechop/apps/storefront my-shop
 cd my-shop && bun install && bun run dev
@@ -84,9 +86,11 @@ Add the MCP server `https://dashboard.rechop.app/mcp`:
 - Codex: `codex mcp add rechop --url https://dashboard.rechop.app/mcp && codex mcp login rechop`.
 - Any other client: add that URL as a remote HTTP MCP server, with OAuth.
 
-**Person**, in the browser that opens: sign up (Google or email), turn on two-factor authentication (required for every member of a store), name the store, then approve your access.
+Add it from the site's folder: Claude Code keeps a server per folder and reads it in a new session opened there. Claude or ChatGPT in the browser: add the URL as a custom connector. They can fill the store, not build the site.
 
-Then call `list_stores` and write the id of their store in `.env.local`:
+**Person**, in the browser that opens: sign in, or sign up (Google or email) and name the store; turn on two-factor authentication (required for every member of a store), then approve your access.
+
+If the merchant gave you the store id, write it now: `list_stores` confirms that their account holds it. Otherwise call `list_stores` and write the id of their store in `.env.local`:
 
 ```sh
 printf "RECHOP_STORE_ID=<store id>\n" > .env.local
@@ -96,11 +100,13 @@ Restart `bun run dev`: `/fr/collection` now shows their products once they exist
 
 ### 3. Fill the store
 
+A store may already hold products: read them first (`list_products`) and ask the merchant before changing one.
+
 Read the server's instructions and `get_subscription` first (a free plan has limits). Then, with the merchant's list of products, even a photo of it:
 
 - categories (`create_category`) and products (`create_product`) with a photo, a description, a price in the store, and `perishable` for food that spoils quickly; publish them;
 - delivery: `update_store` with `shipping` (country, rate, longest delivery time: ask the merchant, it binds them), and/or pickup at a location (`update_location` with an address, opening hours and `pickup`);
-- the products of the home page: a collection whose `handle` is `featured` (`create_collection`), the first four of which the home page shows; without it, that section is empty;
+- the products of the home page: a collection whose `handle` is `featured` (`create_collection`), the first four of which the home page shows; without it, the home page shows no products;
 - packs, discounts and other languages if the merchant wants them.
 
 Call `get_launch_status` again: what is left now needs the merchant.
@@ -116,7 +122,7 @@ You may read them (`get_seller`, `list_legal_texts`, `get_payment_account`) and 
 
 ### 5. Test it locally
 
-With `bun run dev` (or `bun run build && bun run start`), place an order on `localhost`: a checkout from `http://localhost` needs no domain proof. It goes to Stripe, then comes back to the thank-you page. When Stripe's page says it is in test mode, pay with the card 4242 4242 4242 4242, any future date and any CVC; otherwise the payment is real: refund it on the merchant's Stripe Dashboard. An order left on Stripe's page without paying expires by itself. Then declare a withdrawal for it on `/withdrawal`.
+With `bun run dev` (or `bun run build && bun run start`), the merchant (**Person**) places an order on `localhost`: a checkout from `http://localhost` needs no domain proof. It goes to Stripe, then comes back to the thank-you page. When Stripe's page says it is in test mode, pay with the card 4242 4242 4242 4242, any future date and any CVC; otherwise the payment is real: refund it on the merchant's Stripe Dashboard. An order left on Stripe's page without paying expires by itself. Then declare a withdrawal for it on `/withdrawal`.
 
 ### 6. Put the site online
 

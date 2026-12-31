@@ -5,6 +5,8 @@ import { parseArgs } from "node:util";
 
 import { $ } from "bun";
 
+import { EXAMPLE_COPY } from "../apps/dashboard/src/lib/example-site";
+
 const ROOT = join(import.meta.dir, "..");
 const SDK = join(ROOT, "packages/sdk");
 const SHIPPED = ["README.md", "LICENSE"];
@@ -23,6 +25,13 @@ if (!(destination && ["npm", "branch"].includes(values.sdk))) {
 
 await mkdir(destination, { recursive: true });
 await $`git archive HEAD:apps/storefront | tar -x -C ${destination}`.cwd(ROOT);
+
+const guide = await Bun.file(join(destination, "AGENTS.md")).text();
+if (!guide.includes(`${EXAMPLE_COPY} `)) {
+  throw new Error(
+    `apps/storefront/AGENTS.md no longer gives "${EXAMPLE_COPY}", which the dashboard's AI instructions quote: change both (apps/dashboard/src/lib/example-site.ts)`,
+  );
+}
 
 const example = await Bun.file(join(destination, "package.json")).json();
 const named: string = example.dependencies["@rechop/sdk"];
