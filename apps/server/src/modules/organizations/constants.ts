@@ -63,3 +63,5 @@ export const WITHOUT_TWO_FACTOR = new Set([
   "/organization/list",
   "/organization/set-active",
 ]);
+
+export const RECHOP_TERMS_VERSION = 1;

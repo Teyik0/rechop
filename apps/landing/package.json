@@ -8,6 +8,7 @@
     "start": "NODE_ENV=production .furin/build/bun/server"
   },
   "dependencies": {
+    "@rechop/server": "workspace:*",
     "@rechop/ui": "workspace:*",
     "@teyik0/furin": "catalog:",
     "elysia": "catalog:",

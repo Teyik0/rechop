@@ -5,6 +5,7 @@ import { Assistant } from "../components/assistant";
 import { buttonStyles, SignUp } from "../components/buttons";
 import { City } from "../components/city";
 import { Film } from "../components/film";
+import { LegalLinks } from "../components/legal-page";
 import { Logo } from "../components/logo";
 import { Network } from "../components/network";
 import { Packs } from "../components/packs";
@@ -244,6 +245,7 @@ export const route = defineRoute("/")
               </Link>
             ))}
           </nav>
+          <LegalLinks locale={locale} />
         </footer>
       </>
     );

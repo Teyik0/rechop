@@ -1,10 +1,11 @@
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { LEGAL_PATHS } from "./components/legal-page";
 import { LOCALES, SITE_URL } from "./lib/site";
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${LOCALES.map((locale) => `<url><loc>${SITE_URL}/${locale}</loc></url>`).join("")}</urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${LOCALES.flatMap((locale) => ["", ...LEGAL_PATHS].map((path) => `<url><loc>${SITE_URL}/${locale}${path}</loc></url>`)).join("")}</urlset>
 `;
 
 const app = new Elysia()

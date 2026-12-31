@@ -60,6 +60,7 @@
     "apps/landing": {
       "name": "@rechop/landing",
       "dependencies": {
+        "@rechop/server": "workspace:*",
         "@rechop/ui": "workspace:*",
         "@teyik0/furin": "catalog:",
         "elysia": "catalog:",
