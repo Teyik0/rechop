@@ -1,0 +1,318 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b7438bb4-2edd-4e04-96fc-b01164ef3ab0",
+  "prevIds": [
+    "89604431-e949-445a-af3a-cca0f844a944",
+    "ed164337-f239-4bdc-b9c4-7f2f87d72a4e",
+    "cd783d6a-0c07-492b-983b-bb85d8fe4f1d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "TermsAcceptance"
+      ],
+      "writes": [
+        "s|tbl|public.TermsAcceptance",
+        "n|tbl|public.TermsAcceptance",
+        "e|tbl|public.TermsAcceptance",
+        "n|rel|public.TermsAcceptance",
+        "n|type|public.TermsAcceptance",
+        "n|rel|public.TermsAcceptance_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "TermsAcceptance",
+        "TermsAcceptance_organizationId_version_key"
+      ],
+      "writes": [
+        "s|idx|public.TermsAcceptance_organizationId_version_key",
+        "n|idx|public.TermsAcceptance_organizationId_version_key",
+        "e|idx|public.TermsAcceptance_organizationId_version_key",
+        "n|rel|public.TermsAcceptance_organizationId_version_key"
+      ],
+      "reads": [
+        "n|tbl|public.TermsAcceptance",
+        "n|sch|public",
+        "n|col|public.TermsAcceptance.organizationId",
+        "n|col|public.TermsAcceptance.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "TermsAcceptance"
+      ],
+      "writes": [
+        "s|fk|public.TermsAcceptance.TermsAcceptance_userId_user_id_fkey",
+        "n|fk|public.TermsAcceptance.TermsAcceptance_userId_user_id_fkey",
+        "e|fk|public.TermsAcceptance.TermsAcceptance_userId_user_id_fkey",
+        "n|con|public.TermsAcceptance.TermsAcceptance_userId_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.TermsAcceptance",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.TermsAcceptance.userId",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "TermsAcceptance"
+      ],
+      "writes": [
+        "s|fk|public.TermsAcceptance.TermsAcceptance_organizationId_fkey",
+        "n|fk|public.TermsAcceptance.TermsAcceptance_organizationId_fkey",
+        "e|fk|public.TermsAcceptance.TermsAcceptance_organizationId_fkey",
+        "n|con|public.TermsAcceptance.TermsAcceptance_organizationId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.TermsAcceptance",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.TermsAcceptance.organizationId",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "TermsAcceptance"
+      ],
+      "writes": [
+        "s|pol|public.TermsAcceptance.tenant",
+        "n|pol|public.TermsAcceptance.tenant",
+        "e|pol|public.TermsAcceptance.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.TermsAcceptance",
+        "n|sch|public",
+        "e|rls|public.TermsAcceptance"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "TermsAcceptance",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "userId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "acceptedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "TermsAcceptance_organizationId_version_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "version",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "TermsAcceptance_userId_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "userId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "TermsAcceptance_organizationId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "TermsAcceptance_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "TermsAcceptance_version_check",
+        "value": "\"version\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "TermsAcceptance",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"TermsAcceptance\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

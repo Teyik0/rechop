@@ -98,7 +98,10 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
       en: "Photos of products, categories and galleries",
     },
     place: { fr: "États-Unis", en: "United States" },
-    transfer: null,
+    transfer: {
+      fr: "Aucune garantie contractuelle : des photos de produits, de catégories et de galeries seulement",
+      en: "No contractual safeguard: photos of products, categories and galleries only",
+    },
   },
   {
     name: "OpenCode",
@@ -111,7 +114,10 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
       fr: "États-Unis ; le modèle, hors de l’Union européenne et des États-Unis",
       en: "United States; the model, outside the European Union and the United States",
     },
-    transfer: null,
+    transfer: {
+      fr: "Aucune garantie contractuelle ; rien n’est conservé après la réponse (politique zéro rétention)",
+      en: "No contractual safeguard; nothing is kept after the answer (zero-retention policy)",
+    },
   },
   {
     name: "GitHub",

@@ -20,10 +20,11 @@ import { m } from "../../paraglide/messages";
 export const route = defineRoute("/$org")
   .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
   .loader(async ({ cookie, headers, params, path, redirect }) => {
-    const [entry, locales, stores] = await Promise.all([
+    const [entry, locales, stores, terms] = await Promise.all([
       organizationsOf(headers.cookie ?? ""),
       api.locales.get({ headers: { cookie: headers.cookie } }),
       api.stores.get({ headers: { cookie: headers.cookie } }),
+      api.organization.terms.get({ headers: { cookie: headers.cookie } }),
     ]);
     if ("elsewhere" in entry) {
       throw redirect(localized(entry.elsewhere));
@@ -38,6 +39,17 @@ export const route = defineRoute("/$org")
       throw redirect(
         localized(organizationPage(params.org, "/account?tab=security")),
       );
+    }
+    if (!locked && terms.error) {
+      throw terms.error;
+    }
+    if (
+      terms.data?.owner &&
+      terms.data.accepted !== terms.data.version &&
+      screenOf(path) !== "/terms" &&
+      screenOf(path) !== "/account"
+    ) {
+      throw redirect(localized(organizationPage(params.org, "/terms")));
     }
     if (!locked && locales.error) {
       throw locales.error;

@@ -1,6 +1,11 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
 import { languageOf, PLATFORM } from "@rechop/emails/src/_components/brand";
-import { catchConstraints, db, storeHandleFree } from "@rechop/server/lib/db";
+import {
+  catchConstraints,
+  db,
+  storeHandleFree,
+  withTenant,
+} from "@rechop/server/lib/db";
 import { setTenant } from "@rechop/server/lib/db/tenant";
 import { API_KEY_PREFIX, auth } from "@rechop/server/plugins/auth.plugin";
 import { generateRandomString } from "better-auth/crypto";
@@ -19,7 +24,7 @@ import { fillShelves } from "../products/helpers/shelf-fill";
 import { PREVIEW_MARK, RESERVED_HANDLES } from "../stores/constants";
 import { StoreHandleReserved, StoreHandleTaken } from "../stores/errors";
 import { createStore } from "../stores/helpers/create";
-import { DAY, MAX_CONNECTED_SITES } from "./constants";
+import { DAY, MAX_CONNECTED_SITES, RECHOP_TERMS_VERSION } from "./constants";
 import {
   AlreadyMerchant,
   ApiKeyNotFound,
@@ -27,9 +32,11 @@ import {
   ConnectedSiteNotFound,
   InvitationNotFound,
   OrganizationOwnerRequired,
+  RechopTermsChanged,
   SignInConfirmationRequired,
   SiteRedirectNotAllowed,
   SiteRoleRequired,
+  TermsOwnerRequired,
   TooManySites,
 } from "./errors";
 import type { Member, MemberRole } from "./helpers/api-keys";
@@ -50,6 +57,7 @@ import {
   belongsToTeam,
   confirmedSignIn,
 } from "./helpers/open";
+import { latestAcceptance, recordAcceptance } from "./helpers/terms";
 import { sendWelcome } from "./helpers/welcome-email";
 import type * as OrganizationModel from "./model";
 
@@ -61,6 +69,7 @@ export const organizationService = {
     handle,
     currency,
     locale,
+    terms,
   }: OrganizationModel.openBody & {
     request: Request;
     user: { id: string; email: string };
@@ -71,6 +80,9 @@ export const organizationService = {
     });
     if (!(session && (await confirmedSignIn(request, user.id)))) {
       return new SignInConfirmationRequired();
+    }
+    if (terms !== RECHOP_TERMS_VERSION) {
+      return new RechopTermsChanged(RECHOP_TERMS_VERSION);
     }
     const opened = await catchConstraints(
       [StoreHandleTaken, StoreHandleReserved],
@@ -84,6 +96,7 @@ export const organizationService = {
           sessionId: session.session.id,
         });
         await setTenant(tx, organizationId);
+        await recordAcceptance(tx, user.id, terms);
         await addFirstLocale(tx, locale);
         const store = await createStore(tx, organizationId, {
           name,
@@ -105,6 +118,32 @@ export const organizationService = {
     const page = await dashboardOf(opened.organizationId);
     await sendWelcome(user.email, page(""), name, languageOf(locale));
     return status("Created", opened);
+  },
+
+  async terms({ organizationId, role }: MemberRole) {
+    const accepted = await withTenant(organizationId, latestAcceptance);
+    return {
+      version: RECHOP_TERMS_VERSION,
+      accepted: accepted?.version ?? null,
+      acceptedAt: accepted?.acceptedAt ?? null,
+      owner: role === "owner",
+    };
+  },
+
+  async acceptTerms(
+    { organizationId, role, userId }: Member,
+    { version }: OrganizationModel.acceptTermsBody,
+  ) {
+    if (role !== "owner") {
+      return new TermsOwnerRequired();
+    }
+    if (version !== RECHOP_TERMS_VERSION) {
+      return new RechopTermsChanged(RECHOP_TERMS_VERSION);
+    }
+    await withTenant(organizationId, (tx) =>
+      recordAcceptance(tx, userId, version),
+    );
+    return await organizationService.terms({ organizationId, role });
   },
 
   async rename(

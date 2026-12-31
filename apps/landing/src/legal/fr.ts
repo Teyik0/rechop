@@ -253,7 +253,7 @@ Avant d’ajouter ou de remplacer un sous-traitant, Rechop prévient les propri�
 
 ## 7. Hors de l’Union européenne
 
-Le serveur et la base de données sont dans l’Union européenne. Certains sous-traitants sont établis hors de l’Union, surtout aux États-Unis : ces transferts reposent sur le cadre de protection des données entre l’UE et les États-Unis, ou sur les clauses contractuelles types de la Commission européenne, comme l’indique la liste.
+Le serveur et la base de données sont dans l’Union européenne. Certains sous-traitants sont établis hors de l’Union, surtout aux États-Unis. La liste indique sur quoi repose chaque transfert : le cadre de protection des données entre l’UE et les États-Unis, ou les clauses contractuelles types de la Commission européenne. Deux n’ont ni l’un ni les autres : l’assistant (OpenCode), qui ne conserve rien de ce qu’on lui envoie après sa réponse, et le stockage des photos (UploadThing), qui ne reçoit que les photos des produits, des catégories et des galeries. Le marchand n’y met aucune photo où une personne est reconnaissable sans son accord, ni aucune donnée de ses clients dans l’assistant.
 
 ## 8. Les droits des clients
 
@@ -318,7 +318,7 @@ Sans votre nom et votre email, nous ne pouvons pas ouvrir votre compte. Aucune d
 
 L’équipe de Rechop, et les [sous-traitants](/fr/subprocessors) qui font fonctionner le service, chacun pour ce qui le concerne. Vos données ne sont ni vendues, ni utilisées pour de la publicité.
 
-Certains sont établis aux États-Unis. Ces transferts reposent sur le cadre de protection des données entre l’Union européenne et les États-Unis, ou sur les clauses contractuelles types de la Commission européenne.
+Certains sont établis hors de l’Union européenne, surtout aux États-Unis. La liste indique sur quoi repose chaque transfert : le cadre de protection des données entre l’Union européenne et les États-Unis, ou les clauses contractuelles types de la Commission européenne. Deux n’ont ni l’un ni les autres : l’assistant, qui ne conserve rien de ce que vous lui envoyez après sa réponse, et le stockage des photos, qui ne reçoit que les photos que vous ajoutez au catalogue.
 
 ## 5. Les cookies
 

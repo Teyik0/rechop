@@ -89,26 +89,34 @@ export function LegalBlocks({
     }
     if (first.startsWith("|")) {
       const [head = "", , ...rows] = lines;
+      const labels = cellsOf(head).map(({ content }) => content);
       return (
-        <div className="my-6 overflow-x-auto" key={key}>
-          <table className="w-full min-w-[36rem] border-collapse text-left">
-            <thead>
+        <div className="my-6 sm:overflow-x-auto" key={key}>
+          <table className="w-full border-collapse text-left max-sm:block sm:min-w-[36rem]">
+            <thead className="max-sm:hidden">
               <tr>
-                {cellsOf(head).map(({ column, content }) => (
+                {labels.map((label) => (
                   <th
                     className="border-ink/20 border-b-2 py-2 pr-4 font-bold"
-                    key={column}
+                    key={label}
                   >
-                    {content}
+                    {label}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {rows.map((row) => (
-                <tr className="border-ink/15 border-b align-top" key={row}>
-                  {cellsOf(row).map(({ column, content }) => (
-                    <td className="py-2 pr-4" key={column}>
+                <tr
+                  className="border-ink/15 border-b align-top max-sm:block max-sm:py-3"
+                  key={row}
+                >
+                  {cellsOf(row).map(({ column, content }, place) => (
+                    <td
+                      className="py-2 pr-4 max-sm:block max-sm:py-1 max-sm:pr-0 max-sm:before:block max-sm:before:text-sm max-sm:before:font-bold max-sm:before:content-[attr(data-label)]"
+                      data-label={labels[place]}
+                      key={column}
+                    >
                       {inline(content, missing)}
                     </td>
                   ))}

@@ -148,11 +148,18 @@ export const invitation = t.ObjectClosed({
 });
 export type invitation = UnwrapSchema<typeof invitation>;
 
+const termsVersion = t.Integer({
+  minimum: 1,
+  description:
+    "The version of Rechop's terms and data processing agreement the owner accepted, shown beside the box: 409 RECHOP_TERMS_CHANGED with the current one otherwise.",
+});
+
 export const openBody = t.ObjectClosed({
   name: storeName,
   handle,
   currency,
   locale: localeCode,
+  terms: termsVersion,
 });
 export type openBody = UnwrapSchema<typeof openBody>;
 
@@ -172,3 +179,25 @@ export const renameBody = t.ObjectClosed({
 export type renameBody = UnwrapSchema<typeof renameBody>;
 
 export const handleParams = t.Object({ handle });
+
+export const acceptTermsBody = t.ObjectClosed({ version: termsVersion });
+export type acceptTermsBody = UnwrapSchema<typeof acceptTermsBody>;
+
+export const termsStatus = t.ObjectClosed({
+  version: t.Integer({
+    minimum: 1,
+    description: "The version of Rechop's terms in force.",
+  }),
+  accepted: t.Nullable(
+    t.Integer({
+      minimum: 1,
+      description:
+        "The latest version an owner of the organization accepted, null when none did.",
+    }),
+  ),
+  acceptedAt: t.Nullable(t.Date()),
+  owner: t.Boolean({
+    description: "Whether the caller is an owner, who alone accepts them.",
+  }),
+});
+export type termsStatus = UnwrapSchema<typeof termsStatus>;

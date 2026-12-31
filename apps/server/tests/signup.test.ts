@@ -5,6 +5,7 @@ import { env } from "@rechop/server/lib/env";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
+import { RECHOP_TERMS_VERSION } from "@rechop/server/modules/organizations/constants";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { authHandler } from "@rechop/server/plugins/auth.plugin";
@@ -18,6 +19,7 @@ import {
   organizationTable,
   sessionTable,
   storeTable,
+  termsAcceptanceTable,
   userTable,
 } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
@@ -95,6 +97,7 @@ const store = (handle = newHandle()) => ({
   handle,
   currency: "EUR" as const,
   locale: LOCALE,
+  terms: RECHOP_TERMS_VERSION,
 });
 
 const signUp = async () => {
@@ -206,6 +209,52 @@ describe.concurrent("merchant signup", () => {
       status: 403,
       value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
     });
+  });
+
+  test("opening a store keeps who accepted Rechop's terms, and which version", async () => {
+    const { organizationId, userId, cookie } = await openStore();
+
+    expect(
+      await testDb.db
+        .select({
+          userId: termsAcceptanceTable.userId,
+          version: termsAcceptanceTable.version,
+        })
+        .from(termsAcceptanceTable)
+        .where(eq(termsAcceptanceTable.organizationId, organizationId)),
+    ).toEqual([{ userId, version: RECHOP_TERMS_VERSION }]);
+    await enableTwoFactor(testDb, userId);
+    expect((await organizationAs(cookie).terms.get()).data).toEqual({
+      version: RECHOP_TERMS_VERSION,
+      accepted: RECHOP_TERMS_VERSION,
+      acceptedAt: expect.any(Date),
+      owner: true,
+    });
+  });
+
+  test("opens no store without the terms in force accepted", async () => {
+    const { cookie, email } = await signUp();
+    const { terms: _, ...unaccepted } = store();
+
+    const missing = await organizationAs(cookie).post(
+      unaccepted as ReturnType<typeof store>,
+    );
+    expect(missing.status).toBe(422);
+    const outdated = await organizationAs(cookie).post({
+      ...store(),
+      terms: RECHOP_TERMS_VERSION + 1,
+    });
+    expect(outdated.error).toMatchObject({
+      status: 409,
+      value: { code: "RECHOP_TERMS_CHANGED", version: RECHOP_TERMS_VERSION },
+    });
+    expect(
+      await testDb.db
+        .select({ id: memberTable.id })
+        .from(memberTable)
+        .innerJoin(userTable, eq(userTable.id, memberTable.userId))
+        .where(eq(userTable.email, email)),
+    ).toEqual([]);
   });
 
   test("names the organization in its address, apart from another of the same name", async () => {

@@ -47,6 +47,36 @@ export const organizationRouter = new Elysia({
       await organizationService.rename({ organizationId, role }, body),
   )
   .get(
+    "/terms",
+    {
+      member: "session",
+      response: { 200: OrganizationModel.termsStatus },
+      detail: {
+        description:
+          "Which version of Rechop's terms is in force and which one an owner of the organization last accepted.",
+      },
+    },
+    async ({ organizationId, role }) =>
+      await organizationService.terms({ organizationId, role }),
+  )
+  .post(
+    "/terms",
+    {
+      member: "session",
+      body: OrganizationModel.acceptTermsBody,
+      response: { 200: OrganizationModel.termsStatus },
+      detail: {
+        description:
+          "Owners only, from the dashboard. Accept Rechop's terms and data processing agreement in force for the organization: 409 RECHOP_TERMS_CHANGED with the current version when another one is sent.",
+      },
+    },
+    async ({ body, organizationId, role, user }) =>
+      await organizationService.acceptTerms(
+        { organizationId, role, userId: user.id },
+        body,
+      ),
+  )
+  .get(
     "/handles/:handle",
     {
       access: "login",

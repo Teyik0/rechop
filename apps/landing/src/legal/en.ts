@@ -253,7 +253,7 @@ Before adding or replacing a subprocessor, Rechop tells the owners of the accoun
 
 ## 7. Outside the European Union
 
-The server and the database are in the European Union. Some subprocessors are established outside the Union, mostly in the United States: these transfers rely on the EU–US Data Privacy Framework, or on the standard contractual clauses of the European Commission, as the list says.
+The server and the database are in the European Union. Some subprocessors are established outside the Union, mostly in the United States. The list says what each transfer relies on: the EU–US Data Privacy Framework, or the standard contractual clauses of the European Commission. Two have neither: the assistant (OpenCode), which keeps nothing it is sent after its answer, and the photo storage (UploadThing), which only receives the photos of products, categories and galleries. The merchant puts there no photo in which a person can be recognised without their consent, and no data of its customers in the assistant.
 
 ## 8. Customers’ rights
 
@@ -318,7 +318,7 @@ Without your name and email, we cannot open your account. No decision about you 
 
 Rechop’s team, and the [subprocessors](/en/subprocessors) that run the service, each for its own part. Your data is neither sold nor used for advertising.
 
-Some are established in the United States. These transfers rely on the EU–US Data Privacy Framework, or on the standard contractual clauses of the European Commission.
+Some are established outside the European Union, mostly in the United States. The list says what each transfer relies on: the EU–US Data Privacy Framework, or the standard contractual clauses of the European Commission. Two have neither: the assistant, which keeps nothing you send it after its answer, and the photo storage, which only receives the photos you add to the catalog.
 
 ## 5. Cookies
 
