@@ -128,7 +128,7 @@
         "@rechop/sdk": "0.8.0",
         "@standard-schema/spec": "1.1.0",
         "@tanstack/react-form": "1.33.6",
-        "@teyik0/furin": "0.9.0-alpha.23",
+        "@teyik0/furin": "0.9.0-alpha.24",
         "elysia": "2.0.0-rc.13",
         "evlog": "2.39.0",
         "exact-mirror": "1.2.8",
@@ -2196,7 +2196,7 @@
 
     "@rechop/storefront/@rechop/sdk": ["@rechop/sdk@0.8.0", "", { "peerDependencies": { "react": ">=18" }, "optionalPeers": ["react"] }, "sha512-Bks5fDusFdl1x0mdtaQT5Mdw5VoPNIq2FaxLYZWLvnT+Gxa2gzhH1jI6QQxGOZuijZpD3f0Puw48tIkQox+nrw=="],
 
-    "@rechop/storefront/@teyik0/furin": ["@teyik0/furin@0.9.0-alpha.23", "", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@elysia/static": "^2.0.0-rc.0", "@jridgewell/trace-mapping": "^0.3.31", "cjs-module-lexer": "^2.3.0", "magic-string": "^1.4.5", "react-server-dom-webpack": "~19.3.1", "seroval": "~1.8.6", "yuku-ast": "0.19.0", "yuku-parser": "0.19.0" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "@types/bun": ">=1.4.0", "@vercel/functions": "^3.10.1", "drizzle-orm": "^1.0.0-rc.4", "elysia": "~2.0.0-rc.13", "evlog": "^2.33.1", "exact-mirror": ">=1.2.8", "react": "^19.3.1", "react-dom": "^19.3.1", "typebox": "^1.3.35", "typescript": "^7.0.2" }, "optionalPeers": ["@opentelemetry/api", "@vercel/functions", "drizzle-orm", "typescript"], "bin": { "furin": "src/cli/index.ts", "furin-sync-postgres-migrate": "src/server/sync/postgres/migrate.ts" } }, "sha512-yOZgx0CGapXnauR17OxJb4aznkzmuQ9+LnEFiv9c5Gwljz1RGjCxE2KKbYS8RwbuScPboQzaM+kCdxVQIeSdnw=="],
+    "@rechop/storefront/@teyik0/furin": ["@teyik0/furin@0.9.0-alpha.24", "", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@elysia/static": "^2.0.0-rc.0", "@jridgewell/trace-mapping": "^0.3.31", "cjs-module-lexer": "^2.3.0", "magic-string": "^1.4.5", "react-server-dom-webpack": "~19.3.1", "seroval": "~1.8.6", "yuku-ast": "0.19.0", "yuku-parser": "0.19.0" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "@types/bun": ">=1.4.0", "@vercel/functions": "^3.10.1", "drizzle-orm": "^1.0.0-rc.4", "elysia": "~2.0.0-rc.13", "evlog": "^2.33.1", "exact-mirror": ">=1.2.8", "react": "^19.3.1", "react-dom": "^19.3.1", "typebox": "^1.3.35", "typescript": "^7.0.2" }, "optionalPeers": ["@opentelemetry/api", "@vercel/functions", "drizzle-orm", "typescript"], "bin": { "furin": "src/cli/index.ts", "furin-sync-postgres-migrate": "src/server/sync/postgres/migrate.ts" } }, "sha512-WglBsR7wasEGWB/de42ZHT+QsPb4KR/05z14zeZnihhmzB29QbnCe/YWRS93DFJ1MBcsfYYDUVPYvHWDilpgeA=="],
 
     "@rechop/storefront/elysia": ["elysia@2.0.0-rc.13", "", { "dependencies": { "deuri": "^3.0.0", "memoirist": "1.2.5" }, "peerDependencies": { "@types/bun": ">= 1.4.0", "exact-mirror": ">= 1.2.8", "openapi-types": ">= 12.0.0", "typebox": ">= 1.3.35", "typescript": ">= 5.7.0" }, "optionalPeers": ["@types/bun", "typescript"] }, "sha512-0MbKv2LP5bFIX7mET9DsJTzzpf+/7G2HuNnxx1eRA15A03ADF7h5+kS6S0Qk1lpy+2Ur8gYNi+HuSAS8w3e/yg=="],
 

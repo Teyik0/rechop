@@ -120,16 +120,22 @@ async function renders(locale: Locale) {
     }
     await shot(page, path.slice(1).replaceAll(/[/?=]/gu, "-"));
   }
-  const missing = await page.goto(`${SHOP}/${locale}/products/nope`, {
-    waitUntil: "networkidle",
-  });
-  if (missing?.status() !== 404) {
-    failures.push(`/${locale}/products/nope answered ${missing?.status()}`);
+  for (const path of [`/${locale}/products/nope`, `/${locale}/nope`]) {
+    // biome-ignore lint/performance/noAwaitInLoops: one tab visits the pages in turn
+    const missing = await page.goto(`${SHOP}${path}`, {
+      waitUntil: "networkidle",
+    });
+    if (missing?.status() !== 404) {
+      failures.push(`${path} answered ${missing?.status()}`);
+    }
+    await page.getByRole("heading", { name: TEXTS[locale].missing }).waitFor();
+    if (!(await page.getByRole("banner").count())) {
+      failures.push(`${path} lost the header of the shop`);
+    }
+    await shot(page, path.slice(1).replaceAll("/", "-"));
   }
-  await page.getByRole("heading", { name: TEXTS[locale].missing }).waitFor();
-  await shot(page, `${locale}-not-found`);
   await page.close();
-  console.info(`${locale}: ${paths.length + 1} pages rendered`);
+  console.info(`${locale}: ${paths.length + 2} pages rendered`);
 }
 
 async function firstProduct(page: Page, listing: string) {
