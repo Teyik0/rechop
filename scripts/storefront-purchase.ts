@@ -1,12 +1,13 @@
 import { appendFile } from "node:fs/promises";
 
-import type { Frame, Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { chromium } from "playwright-core";
+
+import { payWith4242, reachStripe } from "./stripe-payment";
 
 const SHOP = Bun.env.SHOP_URL ?? "http://localhost:4172";
 const { SHOTS } = Bun.env;
 const BUY_IN = (Bun.env.BUY_IN ?? "fr").split(",");
-const STRIPE_PAGE = /^https:\/\/checkout\.stripe\.com\//u;
 const CART_PAGE = /\/cart/u;
 const CHECKOUT_PAGE = /\/checkout/u;
 const ORDER_NUMBER = /(?:Order no\.|Commande n°)\s*(?<number>\d+)/u;
@@ -176,15 +177,8 @@ async function buys(locale: Locale) {
     await page.getByLabel(text.terms).check();
     await shot(page, `${locale}-buy-2-checkout`);
     await page.getByRole("button", { name: text.pay }).click();
-    await page.waitForURL(STRIPE_PAGE, { timeout: 30_000 });
-    const card = await cardFrame(page);
-    await card.locator("input[name=number]").fill("4242 4242 4242 4242");
-    await card.locator("input[name=expiry]").fill("12 / 34");
-    await card.locator("input[name=cvc]").fill("123");
-    await card.locator("input[name=name]").fill("Camille Martin");
-    await billInFranceWithoutLink(card);
-    await shot(page, `${locale}-buy-3-stripe`);
-    await card.locator("[data-testid=payment-form-submit-button]").click();
+    await reachStripe(page);
+    await payWith4242(page, (name) => shot(page, `${locale}-buy-3-${name}`));
     await page.waitForURL((url) => url.origin === SHOP, { timeout: 60_000 });
     await page.getByRole("heading", { name: text.thanks }).waitFor();
     await shot(page, `${locale}-buy-4-paid`);
@@ -208,31 +202,4 @@ async function buys(locale: Locale) {
   } finally {
     await page.close();
   }
-}
-
-async function billInFranceWithoutLink(card: Frame) {
-  await card.locator("select[name=country]").selectOption("FR");
-  await card.locator("input[name=linkOptIn]").setChecked(false);
-}
-
-async function hasCardField(frame: Frame) {
-  try {
-    return (await frame.locator("input[name=number]").count()) > 0;
-  } catch {
-    return false;
-  }
-}
-
-async function cardFrame(page: Page, tries = 60): Promise<Frame> {
-  const frames = page.frames();
-  const found = await Promise.all(frames.map(hasCardField));
-  const card = frames.find((_, index) => found[index]);
-  if (card) {
-    return card;
-  }
-  if (tries === 0) {
-    throw new Error("Stripe's page shows no card field");
-  }
-  await Bun.sleep(500);
-  return cardFrame(page, tries - 1);
 }

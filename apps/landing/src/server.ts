@@ -1,13 +1,43 @@
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { DOC_PAGES, docPath } from "./lib/doc-pages";
+import { llmsFullTxt, llmsTxt, MARKDOWN_ROUTES } from "./lib/docs";
 import { LOCALES, SITE_URL } from "./lib/site";
 
+const pages = [
+  ...LOCALES.map((locale) => `/${locale}`),
+  ...DOC_PAGES.map(({ slug }) => docPath(slug)),
+];
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${LOCALES.map((locale) => `<url><loc>${SITE_URL}/${locale}</loc></url>`).join("")}</urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map((path) => `<url><loc>${SITE_URL}${path}</loc></url>`).join("")}</urlset>
 `;
+const FRENCH_DOCS = /^\/fr\/docs(?=\/|$)/u;
+const markdown = (text: string) =>
+  new Response(text, {
+    headers: { "content-type": "text/markdown; charset=utf-8" },
+  });
+const plain = (text: string) =>
+  new Response(text, {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+
+const docs = MARKDOWN_ROUTES.reduce(
+  (routes, { path, text }) => routes.get(path, () => markdown(text())),
+  new Elysia()
+    .get("/llms.txt", () => plain(llmsTxt()))
+    .get("/llms-full.txt", () => plain(llmsFullTxt())),
+);
 
 const app = new Elysia()
+  .onRequest(({ request }) => {
+    const url = new URL(request.url);
+    if (FRENCH_DOCS.test(url.pathname)) {
+      url.pathname = url.pathname.replace(FRENCH_DOCS, "/en/docs");
+      return Response.redirect(url, 308);
+    }
+  })
+  .use(docs)
   .get(
     "/sitemap.xml",
     () =>

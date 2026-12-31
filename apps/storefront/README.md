@@ -17,7 +17,7 @@ RECHOP_STORE_ID=<your store id>
 
 [`AGENTS.md`](AGENTS.md) is the guide, written for the agent that adapts the site and puts it online with you: what to change, what must keep working, how to open the store and where to host it (Railway with the `Dockerfile`, Vercel, or a server of your own).
 
-It needs [Bun](https://bun.sh) 1.5 and talks to Rechop's public API through [`@rechop/sdk`](https://www.npmjs.com/package/@rechop/sdk), with no key and no secret.
+It needs [Bun](https://bun.sh) 1.5 and talks to Rechop's public API through [`@rechop/sdk`](https://www.npmjs.com/package/@rechop/sdk), with no key and no secret. Its documentation is at [rechop.app/en/docs](https://rechop.app/en/docs).
 
 ## License
 

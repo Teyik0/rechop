@@ -48,6 +48,12 @@ export function SiteHeader({
             {name}
           </a>
         ))}
+        <a
+          className="hover:text-saffron px-3 py-2 text-[0.95rem] font-semibold whitespace-nowrap transition-colors max-sm:hidden"
+          href="/en/docs"
+        >
+          Docs
+        </a>
         <Link
           className="hover:text-saffron px-3 py-2 text-[0.95rem] font-semibold uppercase transition-colors max-[24rem]:px-2"
           hrefLang={other}

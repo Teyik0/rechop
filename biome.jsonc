@@ -13,6 +13,8 @@
       "!packages/sdk/src/contract.gen.ts",
       "!packages/sdk/src/admin.gen.ts",
       "!packages/sdk/contract/shared.gen.d.ts",
+      "!packages/sdk/docs/*.md",
+      "!packages/sdk/README.md",
       "!!apps/storefront",
     ],
   },

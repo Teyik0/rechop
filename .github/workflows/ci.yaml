@@ -357,6 +357,17 @@ jobs:
           grep -q 'href="/fr/products/' <<< "$(curl -sf http://localhost:4173/fr/collection)"
           echo "The image serves the catalog"
 
+      - name: The Start page of the SDK's docs places a paid order
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          SHOTS: ${{ runner.temp }}/shots
+        run: |
+          out=$(bun scripts/docs-start.ts "$SHOP" | tee /dev/stderr)
+          number=$(grep -oP 'order \K\d+(?= is paid)' <<< "$out")
+          status=$(docker exec postgres psql -U postgres -tAc "select status from \"Order\" where number = $number and \"storeId\" = '$RECHOP_STORE_ID'")
+          echo "Order $number: $status"
+          test "$status" = PAID
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:

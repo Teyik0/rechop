@@ -12,4 +12,7 @@ ignorePatterns = [
   "packages/sdk/src/admin.gen.ts",
   "packages/sdk/contract/shared.gen.d.ts",
   "packages/sdk/consumer/*.html",
+  "packages/sdk/consumer/docs/**/*.html",
+  "packages/sdk/docs/*.md",
+  "packages/sdk/README.md",
 ]
