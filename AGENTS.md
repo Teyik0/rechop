@@ -4,6 +4,8 @@ Bun monorepo: `apps/server` (Elysia, Drizzle, Better Auth, Stripe), `apps/dashbo
 
 Verify a change with `bun check <file>`, `bun run biome check <file>`, and from `apps/server`, `bun run test tests/<file>` for the test files you touched.
 
+`apps/storefront` is an example merchants copy alone: its own `bun.lock` (resolved from npm, rewritten by `bun scripts/storefront-lock.ts`), its own Biome config (`bun run --cwd apps/storefront lint`, which the root lint and the pre-commit skip, and CI runs), and its guide (`apps/storefront/AGENTS.md`). The CI job `Example` copies it (`scripts/storefront-copy.ts`), with the SDK of npm and with the SDK of the branch, and buys with 4242 on the CI's API (`scripts/storefront-purchase.ts`).
+
 ## Derived data
 
 Keep derived (denormalized) data exact by design, never by repair:

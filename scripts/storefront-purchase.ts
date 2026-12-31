@@ -176,6 +176,7 @@ async function buys(locale: Locale) {
     await card.locator("input[name=expiry]").fill("12 / 34");
     await card.locator("input[name=cvc]").fill("123");
     await card.locator("input[name=name]").fill("Camille Martin");
+    await billInFranceWithoutLink(card);
     await shot(page, `${locale}-buy-3-stripe`);
     await card.locator("[data-testid=payment-form-submit-button]").click();
     await page.waitForURL((url) => url.origin === SHOP, { timeout: 60_000 });
@@ -201,6 +202,11 @@ async function buys(locale: Locale) {
   } finally {
     await page.close();
   }
+}
+
+async function billInFranceWithoutLink(card: Frame) {
+  await card.locator("select[name=country]").selectOption("FR");
+  await card.locator("input[name=linkOptIn]").setChecked(false);
 }
 
 async function hasCardField(frame: Frame) {
