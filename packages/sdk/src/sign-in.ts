@@ -2,7 +2,8 @@ import type { Unreached } from "./answer";
 import { unexpected, unreachable } from "./answer";
 import { refuseBrowser } from "./server-only";
 
-export type SiteScope = "catalog:read" | "catalog:write" | "gallery:write";
+export type SiteScope =
+  "catalog:read" | "catalog:write" | "gallery:write" | "hours:write";
 
 export type SignInCode =
   | "SIGN_IN_CANCELLED"
@@ -62,6 +63,7 @@ const SCOPES: readonly SiteScope[] = [
   "catalog:read",
   "catalog:write",
   "gallery:write",
+  "hours:write",
 ];
 const RANDOM_BYTES = 32;
 const SECOND = 1000;

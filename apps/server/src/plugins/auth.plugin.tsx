@@ -355,7 +355,7 @@ const checkSiteRequest = async (query: URLSearchParams) => {
   ) {
     throw new APIError("BAD_REQUEST", {
       code: "SITE_SCOPE_REQUIRED",
-      message: "A connected site asks for catalog or gallery access.",
+      message: "A connected site asks for catalog, gallery or hours access.",
     });
   }
   return owner;
@@ -713,6 +713,7 @@ export const auth = betterAuth({
       consentPage: OAUTH_PAGES.consent,
       resource: mcpResourceUrl,
       enforcePerClientResources: false,
+      resourceSeedMode: "merge",
       scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES, ...SITE_SCOPES],
       resources: [
         {
@@ -873,7 +874,7 @@ export const auth = betterAuth({
           SITE_REDIRECT_NOT_ALLOWED:
             "L’adresse de retour de ce site n’est plus sur un domaine vérifié de ses boutiques.",
           SITE_SCOPE_REQUIRED:
-            "Un site connecté demande l’accès au catalogue ou à la galerie.",
+            "Un site connecté demande l’accès au catalogue, à la galerie ou aux horaires.",
           SITE_OF_ANOTHER_ORGANIZATION:
             "Ce site est connecté à une autre organisation : choisissez-la pour l’autoriser.",
           PASSWORD_COMPROMISED:
@@ -1285,7 +1286,12 @@ export const betterAuthPlugin = new Elysia({
         }
 
         set.headers["cache-control"] = "private, no-store";
-        return { organizationId, role: status.role, user };
+        return {
+          organizationId,
+          role: status.role,
+          user,
+          viaSite: agent?.via === "site",
+        };
       },
     }),
   });

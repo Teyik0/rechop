@@ -171,7 +171,7 @@ export type pickup = UnwrapSchema<typeof pickup>;
 
 const alertEmail = t.Nullable(emailAddress, {
   description:
-    "Where the merchant's own staff learns of each order to prepare there: one email per parcel, once it is paid or moved there, with the pickup time or that it ships, the name of the customer and the items. Null: no email. Customers never see it.",
+    "Where the merchant's own staff learns of each order to prepare there: one email per parcel, once it is paid or moved there, with the pickup time or that it ships, the name of the customer and the items. Null: no email. Customers never see it, and a connected site never receives it.",
 });
 
 export const missedPickup = t.ObjectClosed({
@@ -196,7 +196,7 @@ export const locationResult = t.ObjectClosed({
       "The weekly opening hours; null while the location publishes none, and then no store shows it.",
   }),
   pickup: t.Nullable(pickup),
-  alertEmail,
+  alertEmail: t.Optional(alertEmail),
   exceptions,
   version: t.Integer({
     description:

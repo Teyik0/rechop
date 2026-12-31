@@ -5,13 +5,16 @@ import { api } from "@rechop/server/api";
 import { apiUrl } from "@rechop/server/lib/env";
 import { SITE_SCOPES } from "@rechop/server/lib/scopes";
 import { accountRouter } from "@rechop/server/modules/account";
+import { locationRouter } from "@rechop/server/modules/locations";
+import { MAX_EXCEPTIONS } from "@rechop/server/modules/locations/constants";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
 
-import type { SiteScope } from "../../../../packages/sdk/src/admin";
+import type { Code, SiteScope } from "../../../../packages/sdk/src/admin";
 import {
   createRechopAdmin,
   messageOf,
+  MESSAGES,
   rechopSignIn,
 } from "../../../../packages/sdk/src/admin";
 import { memberTable, userTable } from "../../drizzle/schema";
@@ -28,6 +31,7 @@ import {
   randomLowerString,
   translated,
 } from "../utils/helper";
+import { hours } from "../utils/pickup-place";
 import {
   comeBack,
   connect,
@@ -547,6 +551,261 @@ describe.concurrent("the gallery from a back-office", () => {
   });
 });
 
+const openPlace = async (scopes: SiteScope[] = ["hours:write"]) => {
+  const office = await openBackOffice(scopes);
+  const { locations } = treaty(locationRouter, {
+    headers: { cookie: office.owner.cookie },
+  });
+  const [place] = (await locations.get()).data ?? [];
+  expectDefined(place);
+  const { data: saved, error } = await locations({
+    locationId: place.id,
+  }).patch(
+    { alertEmail: "cuisine@example.com" },
+    { headers: { "x-version": place.version } },
+  );
+  expect(error).toBeNull();
+  expectDefined(saved);
+  const patch = async (body: FormData | string) => {
+    const { data } = await locations({ locationId: place.id }).get();
+    return await served(`${apiUrl}/locations/${place.id}`, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${office.tokens.accessToken}`,
+        "x-version": String(data?.version),
+        ...(typeof body === "string" && {
+          "content-type": "application/json",
+        }),
+      },
+      body,
+    });
+  };
+  return { ...office, locations, patch, place: saved };
+};
+
+const MAY = "2099-05-04";
+const JUNE = "2099-06-01";
+const closed = (startsOn: string, endsOn = startsOn) => ({
+  startsOn,
+  endsOn,
+  ranges: [],
+});
+
+describe.concurrent("the opening hours from a back-office", () => {
+  test("the week changes, then an exception is made, changed and deleted, and customers read it", async () => {
+    const { admin, place, shop } = await openPlace();
+    const { data: listed, error: unlisted } = await admin.locations.list();
+    expect(unlisted).toBeNull();
+    expect(listed?.map(({ id }) => id)).toEqual([place.id]);
+    expect(listed?.[0]?.updatedAt).toBeInstanceOf(Date);
+
+    const { data: opened, error } = await admin.locations.update(
+      place.id,
+      place.version,
+      { hours },
+    );
+    expect(error).toBeNull();
+    expectDefined(opened);
+    expect(opened).toMatchObject({ hours, missedPickups: [] });
+
+    const { data: made } = await admin.locations.update(
+      place.id,
+      opened.version,
+      {
+        exceptions: {
+          create: [{ ...closed(MAY, "2099-05-10"), label: "Congés" }],
+        },
+      },
+    );
+    const [holidays] = made?.exceptions ?? [];
+    expectDefined(holidays);
+    expect(holidays).toEqual({
+      ...closed(MAY, "2099-05-10"),
+      id: holidays.id,
+      label: "Congés",
+    });
+    const { data: shown } = await treaty(api)
+      .stores({ storeId: shop.id })
+      .locations.get();
+    expect(shown?.[0]?.exceptions.map(({ id }) => id)).toEqual([holidays.id]);
+
+    const { data: shorter } = await admin.locations.update(
+      place.id,
+      made?.version ?? 0,
+      { exceptions: { update: [{ id: holidays.id, endsOn: "2099-05-06" }] } },
+    );
+    expect(shorter?.exceptions[0]?.endsOn).toBe("2099-05-06");
+    const { data: reopened } = await admin.locations.update(
+      place.id,
+      shorter?.version ?? 0,
+      { exceptions: { delete: [holidays.id] } },
+    );
+    expect(reopened?.exceptions).toEqual([]);
+    const { data: read } = await admin.locations.get(place.id);
+    expect(read).toEqual(reopened);
+  });
+
+  test("the address told of the orders reaches the dashboard, never the site", async () => {
+    const { admin, locations, place } = await openPlace();
+    const answers = await Promise.all([
+      admin.locations.list(),
+      admin.locations.get(place.id),
+      admin.locations.update(place.id, place.version, { hours }),
+    ]);
+    for (const { data, error } of answers) {
+      expect(error).toBeNull();
+      expect(JSON.stringify(data)).toContain(place.id);
+      expect(JSON.stringify(data)).not.toContain("alertEmail");
+    }
+    const { data } = await locations({ locationId: place.id }).get();
+    expect(data?.alertEmail).toBe("cuisine@example.com");
+  });
+
+  test("any other field is refused, alone or beside the hours, and so is hiding the place", async () => {
+    const { locations, patch, place, shop } = await openPlace();
+    const others = [
+      { name: "Ailleurs" },
+      { address: null },
+      { pickup: null },
+      { alertEmail: "voleur@example.com" },
+      { stores: { remove: [shop.id] } },
+    ];
+    const refused = await Promise.all([
+      ...others.flatMap((other) => [
+        patch(JSON.stringify(other)),
+        patch(JSON.stringify({ hours, ...other })),
+        patch(JSON.stringify({ exceptions: {}, ...other })),
+      ]),
+      patch(JSON.stringify({ hours: null })),
+      patch(JSON.stringify({ hours: null, exceptions: {} })),
+    ]);
+    const bodies = await Promise.all(
+      refused.map((response) => response.json()),
+    );
+    for (const body of bodies) {
+      expect(body).toMatchObject({ status: 403, code: "INSUFFICIENT_SCOPE" });
+    }
+    const form = new FormData();
+    form.set("hours", "null");
+    expect((await patch(form)).status).toBe(422);
+    const { data } = await locations({ locationId: place.id }).get();
+    expect(data).toEqual(place);
+  });
+
+  test("a site neither opens nor deletes a location, and one without the scope reads none", async () => {
+    const [hoursOnly, menuOnly] = await Promise.all([
+      openPlace(),
+      openPlace(ALL),
+    ]);
+    const { locations } = treaty(locationRouter, {
+      headers: { authorization: `Bearer ${hoursOnly.tokens.accessToken}` },
+    });
+    const refused = await Promise.all([
+      locations.post({ name: "Ailleurs" }),
+      locations({ locationId: hoursOnly.place.id }).delete(),
+      menuOnly.admin.locations.list(),
+      menuOnly.admin.locations.get(menuOnly.place.id),
+      menuOnly.admin.locations.update(
+        menuOnly.place.id,
+        menuOnly.place.version,
+        { hours },
+      ),
+      hoursOnly.admin.products.list({ locale: LOCALE }),
+      hoursOnly.admin.inventories.list(),
+      hoursOnly.admin.stores.list(),
+      hoursOnly.admin.stores.update(hoursOnly.shop.id, hoursOnly.shop.version, {
+        gallery: {},
+      }),
+    ]);
+    for (const { error } of refused) {
+      expect(error?.status).toBe(403);
+      expect(JSON.stringify(error)).toContain("INSUFFICIENT_SCOPE");
+    }
+    const { data } = await hoursOnly.locations.get();
+    expect(data).toEqual([hoursOnly.place]);
+  });
+
+  test("a stale version and the location of another merchant change nothing", async () => {
+    const [mine, other] = await Promise.all([openPlace(), openPlace()]);
+    const { error: stale } = await mine.admin.locations.update(
+      mine.place.id,
+      mine.place.version - 1,
+      { hours },
+    );
+    expect(stale).toMatchObject({
+      status: 409,
+      code: "VERSION_CONFLICT",
+      version: mine.place.version,
+    });
+    const foreign = await Promise.all([
+      mine.admin.locations.get(other.place.id),
+      mine.admin.locations.update(other.place.id, other.place.version, {
+        hours,
+      }),
+    ]);
+    for (const { error } of foreign) {
+      expect(error).toMatchObject({ status: 404, code: "LOCATION_NOT_FOUND" });
+    }
+    const { data } = await other.locations.get();
+    expect(data).toEqual([other.place]);
+  });
+
+  test("each refusal of an exception has its code and its phrase", async () => {
+    const { admin, place } = await openPlace();
+    const without = await admin.locations.update(place.id, place.version, {
+      exceptions: { create: [closed(MAY)] },
+    });
+    expect(without.error?.code).toBe("HOURS_MISSING");
+    const { data } = await admin.locations.update(place.id, place.version, {
+      hours,
+      exceptions: { create: [closed(MAY)] },
+    });
+    expectDefined(data);
+    const change = (
+      exceptions: Parameters<typeof admin.locations.update>[2]["exceptions"],
+    ) => admin.locations.update(place.id, data.version, { exceptions });
+    const day = (index: number) =>
+      new Date(Date.UTC(2099, 6, 1 + index)).toISOString().slice(0, 10);
+    const [overlap, dates, limit, gone] = await Promise.all([
+      change({ create: [closed(MAY)] }),
+      change({ create: [closed(JUNE, MAY)] }),
+      change({
+        create: Array.from({ length: MAX_EXCEPTIONS }, (_, index) =>
+          closed(day(index)),
+        ),
+      }),
+      change({
+        create: [closed("2020-05-04")],
+        delete: [Bun.randomUUIDv7()],
+      }),
+    ]);
+    expect(overlap.error?.code).toBe("EXCEPTIONS_OVERLAP");
+    expect(dates.error?.code).toBe("EXCEPTION_DATES");
+    expect(limit.error?.code).toBe("EXCEPTION_LIMIT");
+    const problems =
+      gone.error?.code === "PATCH_REJECTED" ? gone.error.details.problems : [];
+    expect(problems.map(({ code }) => code).sort()).toEqual([
+      "EXCEPTION_NOT_FOUND",
+      "EXCEPTION_PAST",
+    ]);
+    const refusals = [
+      without.error,
+      overlap.error,
+      dates.error,
+      limit.error,
+      ...problems,
+    ];
+    for (const refusal of refusals) {
+      expectDefined(refusal);
+      for (const language of ["fr", "en"] as const) {
+        expect(messageOf(refusal, language)).toBe(
+          MESSAGES[language][refusal.code as Code],
+        );
+      }
+    }
+  });
+});
+
 describe("what the admin entry covers", () => {
   test("the scopes are the server's", () => {
     const scopes: readonly SiteScope[] = SITE_SCOPES;
@@ -586,6 +845,9 @@ describe("what the admin entry covers", () => {
       admin.inventories.list(),
       admin.inventories.products("id"),
       admin.locales.list(),
+      admin.locations.get("locationId"),
+      admin.locations.list(),
+      admin.locations.update("locationId", 1, {}),
       admin.products.bySlug("slug", query),
       admin.products.components({ q: "dal" }),
       admin.products.count(),

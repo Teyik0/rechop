@@ -684,13 +684,14 @@ describe.concurrent("Guest checkout", () => {
         expect(
           (await sessionEvent("checkout.session.completed", order)).status,
         ).toBe(500);
-        unreachable.delete(email);
-        return order;
+        return { ...order, email };
       };
       const [first, second] = await Promise.all([place(kept), place(removed)]);
       await testDb.db
         .delete(storeSiteTable)
         .where(eq(storeSiteTable.host, removed.host));
+      unreachable.delete(first.email);
+      unreachable.delete(second.email);
       for (const { id } of [first, second]) {
         // biome-ignore lint/performance/noAwaitInLoops: the emails of a merchant leave one at a time
         const { error } = await orders({ id }).emails.post();

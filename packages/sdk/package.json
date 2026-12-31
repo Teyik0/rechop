@@ -1,6 +1,6 @@
 {
   "name": "@rechop/sdk",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Sell from your own website with Rechop: typed store client, cart, checkout and React hooks.",
   "license": "MIT",
   "repository": {

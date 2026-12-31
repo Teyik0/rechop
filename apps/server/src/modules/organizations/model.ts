@@ -51,6 +51,7 @@ export const siteScope = t.Union([
   t.Literal("catalog:read"),
   t.Literal("catalog:write"),
   t.Literal("gallery:write"),
+  t.Literal("hours:write"),
 ]);
 export type siteScope = UnwrapSchema<typeof siteScope>;
 
@@ -68,9 +69,9 @@ export const connectSiteBody = t.ObjectClosed({
   }),
   scopes: t.Array(siteScope, {
     description:
-      "What the site may do for the members who connect it. catalog:write also grants catalog:read.",
+      "What the site may do for the members who connect it. catalog:write also grants catalog:read. hours:write changes the opening hours of the locations and their exceptions, and nothing else of them.",
     minItems: 1,
-    maxItems: 3,
+    maxItems: 4,
     uniqueItems: true,
   }),
 });

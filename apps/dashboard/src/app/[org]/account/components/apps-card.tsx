@@ -27,6 +27,7 @@ export const scopeLabels: Partial<Record<string, () => string>> = {
   "catalog:write": m.account_scope_catalog_write,
   email: m.account_scope_email,
   "gallery:write": m.account_scope_gallery_write,
+  "hours:write": m.account_scope_hours_write,
   "mcp:read": m.account_scope_mcp_read,
   "mcp:write": m.account_scope_mcp_write,
   offline_access: m.account_scope_offline_access,

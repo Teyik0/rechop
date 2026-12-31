@@ -7,6 +7,7 @@ import { accountRouter } from "@rechop/server/modules/account";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { ORGANIZATION_HEADER } from "@rechop/server/modules/organizations/constants";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -594,6 +595,29 @@ describe.concurrent("connected sites", () => {
     expect(gallery?.value).toMatchObject({ code: "INSUFFICIENT_SCOPE" });
   });
 
+  test("a site connected without the hours never gets them, at its sign-in nor at a refresh", async () => {
+    const owner = await createOwner();
+    const site = await connect(owner.cookie);
+    const asked = await authorizing(
+      owner.cookie,
+      site.clientId,
+      "openid offline_access catalog:write hours:write",
+    );
+    expect(asked.headers.get("location")).toContain("error=invalid_scope");
+    const tokens = await signIn(owner.cookie, site);
+    const wider = await tokenRequest(site, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+      scope: "openid offline_access catalog:write hours:write",
+    });
+    expect(wider.status).toBe(400);
+    const { error } = await treaty(
+      locationRouter,
+      bearer(tokens.access_token),
+    ).locations.get();
+    expect(error?.value).toMatchObject({ code: "INSUFFICIENT_SCOPE" });
+  });
+
   test("a site acts for its own organization only, at the consent and in the database", async () => {
     const owner = await createOwner();
     const other = await createOwner();
@@ -909,7 +933,7 @@ describe.concurrent("connected sites", () => {
     expect(error?.status).toBe(401);
   });
 
-  test("only the catalog and the gallery open to a connected site", () => {
+  test("only the catalog, the gallery and the hours open to a connected site", () => {
     const open = api.routes
       .flatMap(({ hooks, method, path }) => {
         const detail = hooks.detail as
@@ -933,6 +957,8 @@ describe.concurrent("connected sites", () => {
       "GET /inventories/assembly/:variantId catalog",
       "GET /inventories/facets catalog",
       "GET /locales/ catalog",
+      "GET /locations/ hours",
+      "GET /locations/:locationId hours",
       "GET /products/ catalog",
       "GET /products/:id catalog",
       "GET /products/:id/picks/:optionId catalog",
@@ -943,6 +969,7 @@ describe.concurrent("connected sites", () => {
       "GET /stores/ catalog,gallery",
       "GET /stores/:storeId catalog,gallery",
       "PATCH /categories/:id catalog",
+      "PATCH /locations/:locationId hours",
       "PATCH /products/:id catalog",
       "PATCH /products/bulk catalog",
       "PATCH /stores/:storeId gallery",
