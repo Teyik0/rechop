@@ -7,29 +7,29 @@ import {
   rename,
   rm,
   stat,
+  statfs,
   symlink,
   utimes,
   writeFile,
 } from "node:fs/promises";
+import { basename, dirname } from "node:path";
 
 import { $ } from "bun";
 
-const RELEASES = "/opt/rechop/releases";
-const ENVS = "/etc/rechop";
-const LINKS = "/var/lib/rechop";
-const RUN = "/run/rechop";
 const READY_MS = 60_000;
 const ASSETS_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PREVIEWS = 4;
+const SITE_FREE_BYTES = 500 * 1024 ** 2;
+const SETTINGS_BYTES = 256 * 1024;
+const SITE = /^site-(?<name>[a-z][a-z0-9-]{0,18})$/u;
+const SETTING = /^[A-Z][A-Z0-9_]*$/u;
 const COMMIT = /^[0-9a-f]{40}$/u;
 const LINKED = "! -type d ( ! -type f -o -links +1 )".split(" ");
-const APP_SOCKET = /-app\/http\.sock$/u;
 const FOLDERS = {
   shop: "storefront",
   app: "dashboard",
   site: "landing",
 } as const;
-const FRONTS = ["shop", "app", "site"] as const;
 const SCOPES = {
   production: {
     stage: /^production$/u,
@@ -44,23 +44,70 @@ const SCOPES = {
     gateway: "rechop-previews",
   },
 };
-const USAGE = `rechop-deploy <production|preview> <command>
+const USAGE = `rechop-deploy <production|preview|site-<name>> <command>
   status                    what runs, per stage
   check <stage>             fails when the server has no room for it
   up <stage> <commit>       starts the release read from stdin, then stops the old one
   rollback <stage>          goes back to the release before the current one, and removes that one
-  down <stage>              removes the stage`;
+  down <stage>              removes the stage, except the one of a site`;
 
 type Settings = Record<"api" | "front", Record<string, string>>;
 
+interface Process {
+  env: Record<string, string>;
+  name: string;
+}
+
 class Refused extends Error {}
 
+const settingsOf = (name: string) => {
+  if (name === "production" || name === "preview") {
+    return {
+      ...SCOPES[name],
+      assets: Object.values(FOLDERS).map((folder) => `${folder}/client`),
+      envs: "/etc/rechop",
+      fronts: ["shop", "app", "site"],
+      lead: "app",
+      links: "/var/lib/rechop",
+      releases: "/opt/rechop/releases",
+      run: "/run/rechop",
+    };
+  }
+  const site = SITE.exec(name)?.groups?.name;
+  if (!site) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  return {
+    apis: [],
+    assets: ["site/client", "site/client-admin"],
+    envs: `/etc/rechop-sites/${site}`,
+    fronts: ["site"],
+    gateway: undefined,
+    kept: 3,
+    lead: "site",
+    links: "/var/lib/rechop-sites",
+    releases: "/opt/rechop-sites",
+    run: "/run/rechop-sites",
+    stage: new RegExp(`^${site}$`, "u"),
+  };
+};
+
 const [scope = "", ...typed] = process.argv.slice(2);
-if (!(scope === "production" || scope === "preview")) {
-  console.error(USAGE);
-  process.exit(2);
-}
-const { apis, gateway, kept, stage: allowed } = SCOPES[scope];
+const {
+  apis,
+  assets: ASSETS,
+  envs: ENVS,
+  fronts: FRONTS,
+  gateway,
+  kept,
+  lead,
+  links: LINKS,
+  releases: RELEASES,
+  run: RUN,
+  stage: allowed,
+} = settingsOf(scope);
+const isSite = SITE.test(scope);
 const [command, stage = "", commit = ""] =
   typed.length > 0 ? typed : (Bun.env.SSH_ORIGINAL_COMMAND ?? "").split(" ");
 
@@ -70,8 +117,8 @@ const unit = (id: string) => `rechop-${scope}@${id}.service`;
 const socket = (id: string) => `${RUN}/${id}/http.sock`;
 const link = (name: string) => `${LINKS}/${stage}/${name}.sock`;
 const home = (release: string) => `${RELEASES}/${stage}/${release}`;
-const hasSite = (release: string) =>
-  Bun.file(`${home(release)}/${FOLDERS.site}/server`).exists();
+const hasServer = (release: string, folder: string) =>
+  Bun.file(`${home(release)}/${folder}/server`).exists();
 
 const names = async (folder: string) => {
   try {
@@ -92,9 +139,9 @@ const target = async (name: string) =>
     : undefined;
 
 const currentRelease = async () =>
-  (await target("app"))
+  (await target(lead))
     ?.slice(`${RUN}/${stage}-`.length)
-    .replace(APP_SOCKET, "");
+    .replace(`-${lead}/http.sock`, "");
 
 const quoted = ([name, value]: [string, string]) =>
   `${name}="${value.replaceAll(/["$\\`]/gu, String.raw`\$&`)}"`;
@@ -132,9 +179,9 @@ const assetList = (release: string) => `${home(release)}/assets.json`;
 
 const listAssets = async (release: string) => {
   const assets = await Promise.all(
-    Object.values(FOLDERS).map((folder) =>
+    ASSETS.map((folder) =>
       Array.fromAsync(
-        new Bun.Glob(`${folder}/client/**`).scan({
+        new Bun.Glob(`${folder}/**`).scan({
           cwd: home(release),
           dot: true,
         }),
@@ -144,7 +191,7 @@ const listAssets = async (release: string) => {
   await Bun.write(assetList(release), JSON.stringify(assets.flat()));
 };
 
-const unpack = async (release: string) => {
+const unpack = async (release: string): Promise<unknown> => {
   const folder = home(release);
   await mkdir(folder, { recursive: true });
   await chmod(folder, 0o700);
@@ -168,8 +215,11 @@ const unpack = async (release: string) => {
     throw new Refused("the archive may only hold files and folders");
   }
   const settings = Bun.file(`${folder}/env.json`);
+  if (settings.size > SETTINGS_BYTES) {
+    throw new Refused("env.json is over 256 KB");
+  }
   try {
-    return (await settings.json()) as Settings;
+    return await settings.json();
   } catch (cause) {
     throw new Refused("the archive has no readable env.json", { cause });
   } finally {
@@ -178,7 +228,38 @@ const unpack = async (release: string) => {
   }
 };
 
-const configure = async (release: string, given: Settings) => {
+const siteProcesses = async (
+  release: string,
+  given: unknown,
+): Promise<Process[]> => {
+  if (!(await hasServer(release, "site"))) {
+    throw new Refused("the archive has no site/server");
+  }
+  const settings = Object.entries(given ?? {});
+  if (
+    !settings.every(
+      ([name, value]) => SETTING.test(name) && typeof value === "string",
+    )
+  ) {
+    throw new Refused("env.json must be one flat object of strings");
+  }
+  return [
+    {
+      name: "site",
+      env: {
+        ...Object.fromEntries(settings),
+        NODE_ENV: "production",
+        SOCKET_PATH: socket(instance(release, "site")),
+        COMMAND: `${home(release)}/site/server`,
+      },
+    },
+  ];
+};
+
+const rechopProcesses = async (
+  release: string,
+  given: Settings,
+): Promise<Process[]> => {
   const { RECHOP_API_URL, RECHOP_STORE_ID, SITE_URL, ...dashboard } =
     given.front;
   if (!(RECHOP_API_URL && RECHOP_STORE_ID)) {
@@ -187,7 +268,7 @@ const configure = async (release: string, given: Settings) => {
     );
   }
   const shared = { PROXY_SECRET: await proxySecret(), BEHIND_EDGE: "1" };
-  const files: { env: Record<string, string>; name: string }[] = [
+  const processes: Process[] = [
     ...apis.map((name) => ({
       name,
       env: {
@@ -219,8 +300,8 @@ const configure = async (release: string, given: Settings) => {
       },
     },
   ];
-  if (await hasSite(release)) {
-    files.push({
+  if (await hasServer(release, FOLDERS.site)) {
+    processes.push({
       name: "site",
       env: {
         NODE_ENV: "production",
@@ -228,8 +309,15 @@ const configure = async (release: string, given: Settings) => {
       },
     });
   }
+  return processes;
+};
+
+const configure = async (release: string, given: unknown) => {
+  const processes = isSite
+    ? await siteProcesses(release, given)
+    : await rechopProcesses(release, given as Settings);
   await Promise.all(
-    files.map(({ env, name }) =>
+    processes.map(({ env, name }) =>
       writeSecret(
         `${ENVS}/${instance(release, name)}.env`,
         `${Object.entries(env).map(quoted).join("\n")}\n`,
@@ -238,20 +326,31 @@ const configure = async (release: string, given: Settings) => {
   );
 };
 
+const assetsOf = async (release: string) => {
+  const found = await Promise.all(
+    ASSETS.map(async (path) =>
+      (await names(`${home(release)}/${dirname(path)}`)).includes(
+        basename(path),
+      )
+        ? [path]
+        : [],
+    ),
+  );
+  return found.flat();
+};
+
 const keepOldAssets = async (from: string, to: string) => {
   const retired = new Date();
   const oldest = retired.getTime() - ASSETS_MS;
   const own = (await Bun.file(assetList(from)).json()) as string[];
-  const both = (await hasSite(from)) && (await hasSite(to));
-  const folders = Object.values(FOLDERS).filter(
-    (folder) => both || folder !== FOLDERS.site,
-  );
+  const [before, after] = await Promise.all([assetsOf(from), assetsOf(to)]);
+  const folders = before.filter((folder) => after.includes(folder));
   await Promise.all(
     own.map((path) => utimes(`${home(from)}/${path}`, retired, retired)),
   );
   await Promise.all(
     folders.map((folder) =>
-      cp(`${home(from)}/${folder}/client`, `${home(to)}/${folder}/client`, {
+      cp(`${home(from)}/${folder}`, `${home(to)}/${folder}`, {
         force: false,
         preserveTimestamps: true,
         recursive: true,
@@ -267,6 +366,7 @@ const keepOldAssets = async (from: string, to: string) => {
 const answers = async (id: string, path: string) => {
   try {
     const response = await fetch(`http://localhost${path}`, {
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
       unix: socket(id),
     });
@@ -363,6 +463,13 @@ const activate = async (release: string) => {
 };
 
 const check = async () => {
+  if (isSite) {
+    const { bavail, bsize } = await statfs(`${RELEASES}/${stage}`);
+    if (bavail * bsize < SITE_FREE_BYTES) {
+      throw new Refused("the disk of the website has less than 500 MB free");
+    }
+    return;
+  }
   const previews = (await names(RELEASES)).filter((name) =>
     SCOPES.preview.stage.test(name),
   );
@@ -451,7 +558,7 @@ const commands: Record<string, () => Promise<void>> = {
   check,
   up,
   rollback,
-  down,
+  ...(isSite ? {} : { down }),
 };
 try {
   const run = commands[command ?? ""];

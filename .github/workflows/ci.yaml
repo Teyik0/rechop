@@ -487,6 +487,8 @@ jobs:
         run: |
           ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/preview"
           cp "$RUNNER_TEMP/preview.pub" infra/deploy-preview.pub
+          ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/site"
+          cp "$RUNNER_TEMP/site.pub" infra/deploy-site-indian-coffee.pub
           # Here Postgres runs on the server itself, which the apps cannot reach in production.
           for scope in production preview; do
             sudo mkdir -p "/etc/systemd/system/rechop-$scope@.service.d"
@@ -499,7 +501,7 @@ jobs:
       - name: Deploy to it
         run: >-
           sudo --preserve-env=SHOP_HOST
-          ARCHIVE=$RUNNER_TEMP/release.tar.zst PREVIEW_KEY=$RUNNER_TEMP/preview
+          ARCHIVE=$RUNNER_TEMP/release.tar.zst PREVIEW_KEY=$RUNNER_TEMP/preview SITE_KEY=$RUNNER_TEMP/site
           /usr/local/bin/bun test infra/server.test.ts
 
       - name: Show what went wrong
