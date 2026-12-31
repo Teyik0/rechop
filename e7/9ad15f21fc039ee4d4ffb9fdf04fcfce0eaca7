@@ -1,0 +1,25 @@
+.github/workflows/ci.yaml
+  s_5a02057e8ec128::t_98bd1fec823d92 241-242,244-245,266,287,289,300,303-304,345
+apps/storefront/AGENTS.md
+  s_5a02057e8ec128::t_f093300660ddda 60,128
+apps/storefront/Dockerfile
+  s_5a02057e8ec128::t_f093300660ddda 9
+apps/storefront/.dockerignore
+  s_5a02057e8ec128::t_f093300660ddda 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e79ad15f21fc039ee4d4ffb9fdf04fcfce0eaca7",
+  "prompts": {},
+  "sessions": {
+    "s_5a02057e8ec128": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a8e7674-c08f-4329-a2de-cd0272e6403a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
