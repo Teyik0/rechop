@@ -21,24 +21,28 @@ const SLOW = 180_000;
 const VISITORS = 8;
 const SHOP = Bun.env.SHOP_HOST as string;
 
-const SSH = [
+const ssh = (key: string) => [
   "ssh",
   "-i",
-  Bun.env.PREVIEW_KEY as string,
+  key,
   "-o",
   "BatchMode=yes",
   "-o",
   "StrictHostKeyChecking=accept-new",
   "rechop-deploy@localhost",
 ];
+const KEYS: Record<string, string> = {
+  preview: Bun.env.PREVIEW_KEY as string,
+  "site-indian-coffee": Bun.env.SITE_KEY as string,
+};
 
 const archive = Bun.file(Bun.env.ARCHIVE as string);
 
 const deploy = async (scope: string, args: string[], stdin?: Bun.BunFile) => {
-  const command =
-    scope === "preview"
-      ? [...SSH, args.join(" ")]
-      : ["rechop-deploy", scope, ...args];
+  const key = KEYS[scope];
+  const command = key
+    ? [...ssh(key), args.join(" ")]
+    : ["rechop-deploy", scope, ...args];
   const run = Bun.spawn(command, {
     stdin: stdin ?? "ignore",
     stderr: "pipe",
@@ -470,6 +474,230 @@ describe("production", () => {
       expect(
         await deploy("production", ["rollback", "production"]),
       ).toMatchObject({ code: 1 });
+    },
+    SLOW,
+  );
+});
+
+describe("the website of a merchant", () => {
+  const SITE = "indian-coffee";
+  const SCOPE = `site-${SITE}`;
+  const USER = `rechop-site-${SITE}`;
+  const SOCKET = `/run/rechop-sites/${SITE}.sock`;
+  const LINK = `/var/lib/rechop-sites/${SITE}/site.sock`;
+  const RELEASES = `/opt/rechop-sites/${SITE}`;
+  const READY = "http://indian-coffee.rechop.test/_furin/health/ready";
+  const OLD = ["client/_client/old-page.js", "client-admin/_client/old.js"];
+  const ready = () => get(SOCKET, READY);
+  const inService = async () =>
+    (await readlink(LINK)).split("/").at(-2) as string;
+  const folderOf = (instance: string) =>
+    `${RELEASES}/${instance.slice(`${SITE}-`.length, -"-site".length)}`;
+  const succeeds = async (command: string[]) =>
+    (await $`${command}`.quiet().nothrow()).exitCode === 0;
+  const as = (user: string, command: string[]) =>
+    succeeds(["sudo", "-u", user, ...command]);
+
+  const packed = (change?: (folder: string) => Promise<unknown>) =>
+    changed(async (folder) => {
+      const { front } = await Bun.file(`${folder}/env.json`).json();
+      await $`mv storefront site && rm -r dashboard landing server`.cwd(folder);
+      await mkdir(`${folder}/site/client-admin`);
+      await Bun.write(`${folder}/env.json`, JSON.stringify(front));
+      await change?.(folder);
+    });
+  const up = async (change?: (folder: string) => Promise<unknown>) => {
+    const given = await packed(change);
+    const result = await deploy(SCOPE, ["up", SITE, COMMIT], given);
+    await given.delete();
+    return result;
+  };
+
+  beforeAll(async () => {
+    const { code, output } = await up((folder) =>
+      Promise.all(OLD.map((path) => Bun.write(`${folder}/site/${path}`, ""))),
+    );
+    expect(output).toContain(`✓ ${SITE} runs`);
+    expect(code).toBe(0);
+  }, SLOW);
+
+  test("runs beside Rechop, under its own user and limits", async () => {
+    expect((await ready()).status).toBe(200);
+    const [unit] = await active(`${USER}@`);
+    const shown =
+      await $`systemctl show --property=User,Slice,MemoryMax,MemorySwapMax,NoNewPrivileges,ProtectSystem ${unit}`.text();
+    expect(shown.trim().split("\n").toSorted()).toEqual([
+      "MemoryMax=314572800",
+      "MemorySwapMax=0",
+      "NoNewPrivileges=yes",
+      "ProtectSystem=strict",
+      "Slice=rechop-site.slice",
+      `User=${USER}`,
+    ]);
+  });
+
+  test("gives its key its own deploys, and nothing of Rechop", async () => {
+    const before = await inService();
+    const refused = [
+      await deploy(SCOPE, ["up", "production", COMMIT]),
+      await deploy(SCOPE, ["rollback", "production"]),
+      await deploy(SCOPE, ["down", "pr-1"]),
+      await deploy(SCOPE, ["down", SITE]),
+      await deploy(SCOPE, ["up", SITE, "main"]),
+      await deploy(SCOPE, ["bash"]),
+      await deploy("preview", ["rollback", SITE]),
+    ];
+    expect(refused.map(({ code }) => code)).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(
+      await as("rechop-deploy", ["sudo", "-n", "rechop-deploy", "site-other"]),
+    ).toBe(false);
+    expect(await inService()).toBe(before);
+    expect(await deploy(SCOPE, ["status"])).toMatchObject({ code: 0 });
+  });
+
+  test("reads nothing of Rechop, and is read by no preview", async () => {
+    const pid = (
+      await $`systemctl show --property=MainPID --value ${await active(`${USER}@`)}`.text()
+    ).trim();
+    const inside = (command: string[]) =>
+      succeeds([
+        ...["nsenter", "--target", pid, "--mount", "setpriv"],
+        ...[`--reuid=${USER}`, `--regid=${USER}`, "--init-groups"],
+        ...command,
+      ]);
+    const list = (path: string) => ["ls", path];
+    expect(await inside(list(RELEASES))).toBe(true);
+    const hidden = await Promise.all(
+      [
+        "/etc/rechop",
+        "/etc/rechop-gateway",
+        `/etc/rechop-sites/${SITE}`,
+        "/opt/rechop/releases",
+        "/run/rechop",
+        LINKS,
+      ].map((path) => inside(list(path))),
+    );
+    expect(hidden).toEqual([false, false, false, false, false, false]);
+    expect(await as("rechop-preview", list(RELEASES))).toBe(false);
+
+    const curl = (socket: string) => [
+      ...["curl", "--silent", "--max-time", "5", "--output", "/dev/null"],
+      ...["--unix-socket", socket, READY],
+    ];
+    expect(await as("rechop-tunnel", curl(SOCKET))).toBe(true);
+    expect(await as("rechop-preview", curl(SOCKET))).toBe(false);
+    expect(await as(USER, curl(`${LINKS}/production/shop.sock`))).toBe(false);
+  });
+
+  test("leads nowhere when it links its socket to production", async () => {
+    const own = await readlink(LINK);
+    const production = await readlink(`${LINKS}/production/shop.sock`);
+    const status = async () => {
+      try {
+        return (await ready()).status;
+      } catch {
+        return "closed";
+      }
+    };
+    expect(await status()).toBe(200);
+    await $`sudo -u ${USER} mv ${own} ${own}.kept`;
+    try {
+      await $`sudo -u ${USER} ln --symbolic ${production} ${own}`;
+      expect(await status()).toBe("closed");
+    } finally {
+      await $`sudo -u ${USER} mv ${own}.kept ${own}`;
+    }
+    expect(await status()).toBe(200);
+  });
+
+  test(
+    "never waits for a deploy of Rechop, nor makes one wait",
+    async () => {
+      const during = async (lock: string, scope: string) => {
+        const deploying = Bun.spawn(["flock", lock, "sleep", "4"]);
+        await Bun.sleep(500);
+        const start = performance.now();
+        const { code } = await deploy(scope, ["status"]);
+        const waited = performance.now() - start;
+        await deploying.exited;
+        return { code, free: waited < 3000 };
+      };
+      const free = { code: 0, free: true };
+      expect(await during("/etc/rechop/deploy.lock", SCOPE)).toEqual(free);
+      expect(await during("/etc/rechop/sites.lock", "production")).toEqual(
+        free,
+      );
+    },
+    SLOW,
+  );
+
+  test(
+    "updates under load without an error, keeps the files of both clients, then goes back",
+    async () => {
+      const first = await inService();
+      let result = { code: -1, output: "" };
+      const updating = await statusesDuring(
+        (async () => {
+          result = await up();
+        })(),
+        ready,
+      );
+      expect(result).toMatchObject({ code: 0 });
+      expect(Object.keys(updating)).toEqual(["200"]);
+      const second = await inService();
+      expect(second).not.toBe(first);
+      const kept = await Promise.all(
+        OLD.map((path) =>
+          Bun.file(`${folderOf(second)}/site/${path}`).exists(),
+        ),
+      );
+      expect(kept).toEqual([true, true]);
+
+      const returning = await statusesDuring(
+        (async () => {
+          result = await deploy(SCOPE, ["rollback", SITE]);
+        })(),
+        ready,
+      );
+      expect(result).toMatchObject({ code: 0 });
+      expect(Object.keys(returning)).toEqual(["200"]);
+      expect(await inService()).toBe(first);
+      expect(await active(`${USER}@`)).toHaveLength(1);
+    },
+    SLOW,
+  );
+
+  test(
+    "keeps the running release when the new one is refused or cannot start",
+    async () => {
+      const before = await inService();
+      const server = (folder: string) => `${folder}/site/server`;
+      const settings = (folder: string, content: unknown) =>
+        Bun.write(`${folder}/env.json`, JSON.stringify(content));
+      const failures = [
+        [
+          (folder: string) => rm(server(folder)),
+          "the archive has no site/server",
+        ],
+        [
+          (folder: string) => settings(folder, { front: { SITE_URL: "x" } }),
+          "env.json must be one flat object of strings",
+        ],
+        [
+          (folder: string) =>
+            Bun.write(server(folder), "#!/bin/sh\necho broken\nexit 1\n"),
+          "does not answer /_furin/health/ready",
+        ],
+      ] as const;
+      for (const [change, reason] of failures) {
+        // biome-ignore lint/performance/noAwaitInLoops: the server runs one deploy at a time
+        const { code, output } = await up(change);
+        expect(output).toContain(reason);
+        expect(code).toBe(1);
+      }
+      expect(await inService()).toBe(before);
+      expect(await active(`${USER}@`)).toHaveLength(1);
+      expect((await ready()).status).toBe(200);
     },
     SLOW,
   );

@@ -1,0 +1,5 @@
+# Every website of a merchant together: they cannot starve production. A deploy runs two releases of one at once.
+[Slice]
+CPUWeight=100
+IOWeight=100
+MemoryMax=900M

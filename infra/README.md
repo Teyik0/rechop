@@ -9,6 +9,7 @@ Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── d
                                      ├─ gateway ─┬──── api.<domain>: the public routes of api-1.sock, api-2.sock
                                      │           ├──── spice-world.<domain>/shop/mcp: the shop MCP of api-1.sock, api-2.sock
                                      │           └──── previews ── dashboard-pr-N, spice-world-pr-N, landing-pr-N, api-pr-N
+                                     ├─ rechop-sites/<name>.sock ── the website of a merchant, on <name>.<domain>
                                      └─ ssh ────────── rechop-deploy, for the CI
 ```
 
@@ -35,6 +36,8 @@ Nothing to do: a push to `main` runs `production.yaml`, a pull request runs `pre
 rechop-deploy production status
 rechop-deploy production rollback production       # or the "Production" workflow with "rollback": removes the current release, does not migrate the database back
 rechop-deploy preview down pr-80
+rechop-deploy site-indian-coffee status
+rechop-deploy site-indian-coffee rollback indian-coffee
 journalctl --unit='rechop-production@*' --follow
 ```
 
@@ -104,6 +107,71 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
 6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall. To run the setup again, or when the tunnel is down, open it there for your address alone, then close it; the provider's web console works without it.
 
+## Website of a merchant
+
+The server can also run the website of a merchant, at `<name>.<domain>`: one Furin executable, built and deployed by the repository of the website. The first one is `indian-coffee`. It shares nothing with Rechop but the machine:
+
+- its own system user (`rechop-site-<name>`), settings (`/etc/rechop-sites/<name>`), releases (`/opt/rechop-sites/<name>`) and sockets (`/run/rechop-sites`). It keeps the protections of `rechop-app@.service`, and cannot read the settings, the releases nor the sockets of Rechop;
+- 300 MB of memory a process, and a quarter of production's weight on the processor and the disk;
+- its own SSH key, which only runs `rechop-deploy site-<name>`, and its own Cloudflare Access token, which can be revoked alone. Its deploys have their own lock, so they and Rechop's never wait for each other;
+- the tunnel reaches it through `rechop-site-<name>.socket`, which root owns. `systemd-socket-proxyd` passes the connections on as the user of the website: the tunnel can open the sockets of production, so if it opened the website's own socket, the website could replace it by a link to them.
+
+Its workflow sends, as the user `rechop-deploy` and through `cloudflared access ssh`, `up <name> <commit>` with a `tar --zstd` archive of 256 MB at most on stdin: `env.json`, one flat object of strings, and `site/`, a copy of `.furin/build/bun`. The release is in service once `/_furin/health/ready` answers; until then, and if it never does, the one before stays. The files of `client` and `client-admin` stay served for 7 days after a newer release replaces them. The last three releases are kept.
+
+What a website must know:
+
+- **It is hidden from search engines.** Cloudflare adds `X-Robots-Tag: noindex, nofollow` to every answer of `<name>.<domain>` (`rechop-sites-noindex` in `sst.config.ts`). Its `robots.txt` must let robots in, or they never read that header.
+- **It shares the limit of the public API with the storefront.** Both call `api.<domain>` from the address of this server, and `rechop-api-limit` allows 300 calls in 10 seconds to an address: keep the pages in a cache instead of calling the API for each visit. That rule covers every host, so no page may start with `/stores/`.
+- **No one signs in to its back-office there, nor pays.** Rechop sends people back only to a site proven by DNS, and refuses to prove a subdomain of `<domain>`. The menu, the hours and the photos work; the rest waits for the merchant's own domain, or runs on `http://localhost`.
+
+### Add one
+
+1. Is there room? As root on the server, when no deploy runs. Stop here if it prints `✗`: a deploy of the website and one of Rechop at once need the memory of both, and the disk keeps up to four releases.
+
+   ```bash
+   need=$((600 + $(awk '/^anon /{print int($2 / 1048576)}' /sys/fs/cgroup/rechop.slice/rechop-production.slice/memory.stat)))
+   free=$(awk '/^MemAvailable/{print int($2 / 1024)}' /proc/meminfo)
+   disk=$(df --output=avail --block-size=1M / | tail -1)
+   [ "$free" -ge "$need" ] && [ "$disk" -ge 5000 ] && mark=✓ || mark=✗
+   echo "$mark memory: $free MB available, $need needed. Disk: $((disk)) MB free, 5000 needed"
+   ```
+
+2. Add its name to `SITES`, in `setup.sh` and in `sst.config.ts`, and merge. `indian-coffee` is already there.
+3. Its key, from the root of an up-to-date `main`:
+
+   ```bash
+   ssh-keygen -t ed25519 -N '' -C '' -f infra/deploy-site-<name>
+   ```
+
+4. The server, with that public key. The private ones stay on your computer:
+
+   ```bash
+   COPYFILE_DISABLE=1 tar --create --exclude='deploy-production' --exclude='deploy-preview' --exclude='deploy-site-<name>' infra |
+     ssh root@<address> 'cd "$(mktemp -d)" && tar --extract && infra/setup.sh'
+   ```
+
+5. Cloudflare. Its token needs the right to edit the Transform Rules of the zone. The diff must only create, for a website, two Access resources and a DNS record (plus `rechop-sites-noindex` for the first one), and update `rechop-tunnel-routes` and `rechop-ssh`; for the next ones, `rechop-sites-noindex` too. The zone holds a single set of response header rules: if one was made by hand in the dashboard, move it to `rechop-sites-noindex` first.
+
+   ```bash
+   bunx sst diff --stage production
+   bunx sst deploy --stage production       # prints <NAME>_TUNNEL_SERVICE_TOKEN_ID and _SECRET
+   ```
+
+6. In the repository of the website: the secrets `SERVER_SSH_KEY` (`infra/deploy-site-<name>`, then delete it from your disk), `TUNNEL_SERVICE_TOKEN_ID` and `TUNNEL_SERVICE_TOKEN_SECRET`, and the variables `SERVER_HOST_KEY` and `DOMAIN`, the same as here. Put the secrets in an environment restricted to its main branch.
+7. After its first deploy, `curl --head https://<name>.<domain>` answers 200 with `x-robots-tag: noindex, nofollow`. Before it, 502.
+
+### Remove one
+
+Take its name out of both `SITES`, merge, run `sst deploy`, then as root:
+
+```bash
+systemctl disable --now rechop-site-<name>.socket rechop-site-<name>.service $(systemctl list-units --all --plain --no-legend 'rechop-site-<name>@*' | cut -d' ' -f1)
+rm -r /etc/systemd/system/rechop-site-<name>[.@]* /etc/rechop-sites/<name> /etc/rechop/deploy-site-<name>.pub /opt/rechop-sites/<name> /var/lib/rechop-sites/<name>
+systemctl daemon-reload && userdel rechop-site-<name>
+```
+
+Run `setup.sh` again to drop its key.
+
 ## Backups
 
 Each night, `backup.yaml` copies the whole production database as its owner, the only role row security does not bind, counts that every row of every table is in the copy, encrypts it for one public key and stores it in the R2 bucket `rechop-backups`, in the European Union. The bucket refuses to delete or replace a copy for 30 days, even to the token that writes it, then deletes it at 31.
@@ -158,7 +226,7 @@ Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more 
 - **`/shop/mcp` goes through the gateway.** The tunnel sends `spice-world.<domain>/shop/mcp` to the gateway, which removes what the caller sent (cookies, keys, tokens, `x-public-origin`, `x-proxy-secret`, `x-shopper-ip`), keeps `cf-connecting-ip`, sets `x-public-origin` to the shop's address and `x-proxy-secret`, the only proof the API believes it, and calls the production API. A preview's goes to its own API the same way, from `previews.ts`. `/etc/rechop` stays closed to both gateways, so `deploy.ts` gives each the secret of its stages in its own folder, `/etc/rechop-gateway` and `/etc/rechop-previews`, readable by that gateway alone, never by a preview nor the tunnel; `setup.sh` copies the secrets a deploy made before. Without its secret the shop MCP answers 503, 502 on a preview.
 - **The storefront without a socket needed three steps, in this order**: `infra/setup.sh` (gateways that know `/shop/mcp`, a `deploy.ts` that refuses an archive without `RECHOP_STORE_ID`, the secrets shared), then `sst deploy --stage production` (the tunnel sends `/shop/mcp` to the gateway), then the merge, which deploys the storefront that no longer relays it. A tunnel changed before the setup sends `/shop/mcp` to the old gateway, which answers 404; a storefront deployed before the tunnel no longer relays it, 404 too, but the shop itself starts under either `deploy.ts`. Between the setup and the merge, a deploy of an older commit, production or a pull request not rebased, is refused and leaves the running release as it is.
 - **Previews take payments on one permanent test account.** Their database is a copy of production's: `preview.yaml` marks every `PaymentAccount` `DISCONNECTED`, then gives Spice World's current one the account named by `STRIPE_PREVIEW_ACCOUNT`. Another merchant of the copy sells nothing there. A live key is refused outside production: the API does not start with one. Each preview opens its own Connect endpoint (`load/stripe-webhook.ts`) and deletes it when its PR closes; Stripe allows 16 endpoints on the platform account, production's two included if they are in the test mode, so at most about 14 PRs can be open at once. A preview opens no endpoint for the plans, and starts with every merchant on Free: a plan paid there shows once the owner is back on Settings, which reads Stripe again.
-- **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
+- **The tunnel's service tokens last one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before their expiry, press "Refresh" on `rechop-ci`, and on the `rechop-site-<name>` of each website, in Cloudflare (Zero Trust, Access, Service credentials): the values stay the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews have no Google sign-in.** Google only knows the address of production, and the button says so. Sign in there with an emailed code; a member then sets two-factor up again, since the preview cannot read production's. The account of `ADMIN_EMAIL` keeps it on without a secret, and only a preview signs in with an emailed code an account that has two-factor: whoever reads that mailbox enters the previews, never production.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's, nor the lock of the deploys, nor the gateways: `rechop-gateway` leads to production, `rechop-previews` to the previews and nowhere else, so a preview that replaces its socket by a link to production gets nothing. Only open pull requests to people you trust with the preview secrets.
@@ -174,4 +242,4 @@ Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more 
 - **`api.<domain>` is written in the websites of the merchants.** Never change it. The gateway lets through `/stores/*` and `/openapi/public`, answers 404 to the rest, and removes the cookies, the keys and the tokens, which no public route reads, but one: `Authorization: Bearer rcs_…`, the session of a merchant's customer, which opens that customer's account in one store and nothing of the dashboard. On `/stores/google/` alone, it also lets through the cookies `__Host-rcs_google_…`, the sealed state of a customer's sign-in with Google, which ties the return of Google to the browser that left: the gateway of before this rule removes them, and every sign-in with Google then ends on the error page of Rechop, so run `setup.sh` again after the pull request that adds it. The dashboard keeps its own address, `dashboard.<domain>/api`. A `GET` goes to the other API process when one does not answer; a `POST` only when it could not even be sent.
 - **A plan is given for free with a Stripe promotion code**, never in the code nor the database. On the platform account, create a coupon of 100 % with the duration `forever` (any shorter one ends in a failed payment, since no card is asked), limited to the product of the plan offered (without that, the owner could choose Max with a code meant for Pro, or move to it later), then a promotion code on it limited to one redemption. The merchant's owner chooses the plan on Settings and types the code on Stripe's page, which then asks for no card: the plan, its limits and its fee follow like a paid one, at 0 €. A code belongs to the mode of its key: when production moves to a live key, `Subscription` is emptied, so create it again and have the owner use it again.
 - **Cloudflare answers most reads of the public API.** The second rule of `rechop-shop-cache` keeps a `GET` of `api.<domain>` as long as the API declares it public, a minute, and nothing else: a refusal has no `Cache-Control`, a `POST` and everything personal is `no-store`. A change shows within that minute, without a purge. `rechop-api-limit` stops an address past 300 calls in 10 seconds, for 10 seconds, kept answers included, before they reach the server. The free plan has a single rule of this kind, per address and by path only, so it covers every path under `/stores/`: no page of an app may start with it. The dashboard calls the API under `/api/`, out of its reach; the storefront calls `api.<domain>`, and every page it renders counts against the address of this server.
-- **The rest of `*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, not another subdomain of this one.
+- **The rest of `*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, and the websites of `SITES` have `<name>.<domain>`: no other subdomain of this one is taken.

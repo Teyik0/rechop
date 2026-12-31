@@ -1,0 +1,23 @@
+# Passes the connections of the tunnel to the release in service, as the user of the website. The tunnel can open the
+# sockets of production: if it opened this one itself, the website could replace it by a link to them.
+[Unit]
+Description=Website NAME, to its release in service
+Requires=rechop-site-NAME.socket
+After=rechop-site-NAME.socket
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=rechop-site-NAME
+Slice=rechop-site.slice
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=1024 /var/lib/rechop-sites/NAME/site.sock
+Restart=always
+RestartSec=1
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=

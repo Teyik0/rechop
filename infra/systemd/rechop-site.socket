@@ -1,0 +1,11 @@
+# Where the tunnel finds the website NAME. root owns it, so the code of the website cannot replace it.
+[Unit]
+Description=Website NAME, for the tunnel
+
+[Socket]
+ListenStream=/run/rechop-sites/NAME.sock
+SocketGroup=rechop-tunnel
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

@@ -45,6 +45,7 @@
 # Keys of the deploy accesses (infra/README.md)
 infra/deploy-production*
 infra/deploy-preview*
+infra/deploy-site-*
 
 # SST
 **/.sst

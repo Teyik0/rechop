@@ -74,6 +74,7 @@ export default $config({
 const CACHE_PURGE = "e17beae8b8cb423a99b1730f21238bed";
 const BUCKET_ITEM_WRITE = "2efd5506f9c8494dacb1fa10a3e7d5b6";
 const DAY_SECONDS = 86_400;
+const SITES = ["indian-coffee"];
 
 async function databaseBackups() {
   const { createHash } = await import("node:crypto");
@@ -202,6 +203,10 @@ function cloudflareTunnel() {
             service: `${sockets}/shop.sock`,
           },
           { hostname: `ssh.${domain}`, service: "ssh://localhost:22" },
+          ...SITES.map((site) => ({
+            hostname: `${site}.${domain}`,
+            service: `unix:/run/rechop-sites/${site}.sock`,
+          })),
           {
             hostname: `*.${domain}`,
             service: "unix:/run/rechop/gateway/http.sock",
@@ -217,6 +222,10 @@ function cloudflareTunnel() {
     { name: `dashboard.${domain}`, resource: "app" },
     { name: `spice-world.${domain}`, resource: "shop" },
     { name: `ssh.${domain}`, resource: "ssh" },
+    ...SITES.map((site) => ({
+      name: `${site}.${domain}`,
+      resource: `site-${site}`,
+    })),
     { name: `*.${domain}`, resource: "previews" },
   ];
   for (const { name, resource } of dns) {
@@ -229,6 +238,22 @@ function cloudflareTunnel() {
       ttl: 1,
     });
   }
+  new cloudflare.Ruleset("rechop-sites-noindex", {
+    zoneId,
+    name: "rechop-sites-noindex",
+    kind: "zone",
+    phase: "http_response_headers_transform",
+    rules: SITES.map((site) => ({
+      ref: `noindex_${site}`,
+      expression: `http.host eq "${site}.${domain}"`,
+      action: "rewrite",
+      actionParameters: {
+        headers: {
+          "X-Robots-Tag": { operation: "set", value: "noindex, nofollow" },
+        },
+      },
+    })),
+  });
   new cloudflare.Ruleset("rechop-shop-cache", {
     zoneId,
     name: "rechop-shop-cache",
@@ -300,12 +325,29 @@ function cloudflareTunnel() {
     decision: "non_identity",
     includes: [{ serviceToken: { tokenId: ci.id } }],
   });
+  const siteAccesses = SITES.map((site) => {
+    const name = `rechop-site-${site}`;
+    const token = new cloudflare.ZeroTrustAccessServiceToken(name, {
+      accountId,
+      name,
+      duration: "8760h",
+    });
+    const policy = new cloudflare.ZeroTrustAccessPolicy(`${name}-ssh`, {
+      accountId,
+      name: `${name}-ssh`,
+      decision: "non_identity",
+      includes: [{ serviceToken: { tokenId: token.id } }],
+    });
+    return { policy, prefix: site.replaceAll("-", "_").toUpperCase(), token };
+  });
   new cloudflare.ZeroTrustAccessApplication("rechop-ssh", {
     accountId,
     name: "rechop-ssh",
     type: "self_hosted",
     domain: `ssh.${domain}`,
-    policies: [{ id: onlyCi.id, precedence: 1 }],
+    policies: [onlyCi, ...siteAccesses.map(({ policy }) => policy)].map(
+      ({ id }, index) => ({ id, precedence: index + 1 }),
+    ),
   });
   return {
     TUNNEL_TOKEN: cloudflare.getZeroTrustTunnelCloudflaredTokenOutput({
@@ -316,5 +358,11 @@ function cloudflareTunnel() {
     EDGE_PURGE_TOKEN: purge.value,
     TUNNEL_SERVICE_TOKEN_ID: ci.clientId,
     TUNNEL_SERVICE_TOKEN_SECRET: ci.clientSecret,
+    ...Object.fromEntries(
+      siteAccesses.flatMap(({ prefix, token }) => [
+        [`${prefix}_TUNNEL_SERVICE_TOKEN_ID`, token.clientId],
+        [`${prefix}_TUNNEL_SERVICE_TOKEN_SECRET`, token.clientSecret],
+      ]),
+    ),
   };
 }
