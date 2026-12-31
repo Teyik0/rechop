@@ -51,9 +51,7 @@ const USAGE = `rechop-deploy <production|preview> <command>
   rollback <stage>          goes back to the release before the current one, and removes that one
   down <stage>              removes the stage`;
 
-type Settings = Record<"api" | "front", Record<string, string>> & {
-  shop?: Record<string, string>;
-};
+type Settings = Record<"api" | "front", Record<string, string>>;
 
 class Refused extends Error {}
 
@@ -181,10 +179,11 @@ const unpack = async (release: string) => {
 };
 
 const configure = async (release: string, given: Settings) => {
-  const { RECHOP_API_URL, RECHOP_STORE_ID, SITE_URL } = given.shop ?? {};
+  const { RECHOP_API_URL, RECHOP_STORE_ID, SITE_URL, ...dashboard } =
+    given.front;
   if (!(RECHOP_API_URL && RECHOP_STORE_ID)) {
     throw new Refused(
-      "env.json names no store for the storefront: shop needs RECHOP_STORE_ID and RECHOP_API_URL",
+      "env.json names no store for the storefront: front needs RECHOP_STORE_ID and RECHOP_API_URL",
     );
   }
   const shared = { PROXY_SECRET: await proxySecret(), BEHIND_EDGE: "1" };
@@ -201,7 +200,7 @@ const configure = async (release: string, given: Settings) => {
     {
       name: "app",
       env: {
-        ...given.front,
+        ...dashboard,
         ...shared,
         NODE_ENV: "production",
         API_URL: "http://api.internal",

@@ -23,6 +23,7 @@ const app = new Elysia().use(
       },
       origin: env.SITE_URL,
       tags: ["locales"],
+      revalidate: 60,
     },
   }),
 );

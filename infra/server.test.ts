@@ -200,8 +200,7 @@ describe("preview", () => {
           `${folder}/env.json`,
           JSON.stringify({
             api: {},
-            front: {},
-            shop: {
+            front: {
               RECHOP_API_URL: "https://api-pr-1.rechop.test",
               RECHOP_STORE_ID: crypto.randomUUID(),
             },
