@@ -1,0 +1,19 @@
+apps/storefront/AGENTS.md
+  s_392b8f755cdfec::t_da3ad545595eb6 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b028f1b1d852a2596d79030254ae4ba10582a90",
+  "prompts": {},
+  "sessions": {
+    "s_392b8f755cdfec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7b6e0f4-c31e-4f15-af69-cc5c1a2a4fe4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
