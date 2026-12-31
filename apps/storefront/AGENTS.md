@@ -6,7 +6,7 @@ It talks to Rechop's public API only (`https://api.rechop.app`, described at `/o
 
 ```sh
 bun install
-bun run dev         # http://localhost:4172
+bun run dev         # http://localhost:4172 (PORT=4190 bun run dev for another port)
 bun run check       # types
 bun run lint        # Biome
 bun fmt             # format
@@ -18,8 +18,8 @@ bun run build       # production build, then bun run start
 
 Everything a visitor sees:
 
-- **Texts**: `messages/<locale>/*.json`, one file per area. `grep -rn "Spice World" messages` finds the name of the demo store, the meta titles and the texts about spices: rewrite them for the merchant.
-- **Theme**: colors and fonts in `@theme` of `src/app/globals.css`, the font in `public/fonts/`.
+- **Texts**: `messages/<locale>/*.json`, one file per area. `grep -rn "Spice World" messages` finds the name of the demo store and the meta titles. The home page (`src/app/page.tsx`, `messages/*/home.json`) is written for Spice World, its pack teaser and its texts about spices included: rewrite or remove them. Keep a message's markup (`{#em}…{/em}`) and its variables (`{count}`) in every language, or `bun run i18n:check` fails. `bun run dev` compiles the messages when it starts: after editing one, run `bun run i18n` (or restart it).
+- **Theme**: colors and fonts in `@theme` of `src/app/globals.css`, the font in `public/fonts/`. `ink` is the text and the main buttons, `fog` the page, `mute` the secondary text, `night` the announcement bar, the footer and the checkout summary, `soft` the text on them, `ember` the errors and sold-out, `leaf` and `ochre` the stock. The clouds and grain of the background are `public/img/clouds.webp` and `grain.webp`.
 - **Images**: `public/img/` (the tins of the home page, the background noise) and `public/favicon.ico`. Products, categories and the store's gallery come from Rechop.
 - **Layout and pages**: `src/app/` (a folder per page, `layout.tsx` around them all), `src/components/`.
 - **Languages**: the site serves the languages of the store that it also has messages for. To add one, keep three places in step: `locales` in `src/server.ts`, `locales` in `project.inlang/settings.json`, and a `messages/<locale>/` folder with every file. `bun run check` fails until `src/server.ts` lists every locale of Paraglide; `bun run i18n:check` fails on a missing message.
@@ -92,7 +92,7 @@ Then call `list_stores` and write the id of their store in `.env.local`:
 printf "RECHOP_STORE_ID=<store id>\n" > .env.local
 ```
 
-Restart `bun run dev`: the header now shows the name of their store, and its products once they exist. A production build refuses to start without `RECHOP_STORE_ID`.
+Restart `bun run dev`: `/fr/collection` now shows their products once they exist, and the header their store's name. The build and the server both read `RECHOP_STORE_ID` (from `.env.local`, or the host's variables): a production build or server refuses to start without it.
 
 ### 3. Fill the store
 
@@ -100,6 +100,7 @@ Read the server's instructions and `get_subscription` first (a free plan has lim
 
 - categories (`create_category`) and products (`create_product`) with a photo, a description, a price in the store, and `perishable` for food that spoils quickly; publish them;
 - delivery: `update_store` with `shipping` (country, rate, longest delivery time: ask the merchant, it binds them), and/or pickup at a location (`update_location` with an address, opening hours and `pickup`);
+- the products of the home page: a collection whose `handle` is `featured` (`create_collection`), the first four of which the home page shows; without it, that section is empty;
 - packs, discounts and other languages if the merchant wants them.
 
 Call `get_launch_status` again: what is left now needs the merchant.
