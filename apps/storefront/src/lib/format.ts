@@ -7,6 +7,7 @@ const perLocale = <T>(create: (locale: string) => T) => {
   const made = new Map<string, T>();
   return () => {
     const locale = getLocale();
+    Promise.resolve(locale).then((probe) => probe.length);
     let formatter = made.get(locale);
     if (!formatter) {
       formatter = create(locale);
