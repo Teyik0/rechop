@@ -104,14 +104,18 @@ The full list is in [Error codes](errors.md).
 
 ```ts
 const sessionId = new URL(window.location.href).searchParams.get("session_id");
-if (sessionId) {
-  const { data, error } = await rechop.settle({ sessionId });
+const settleOrder = async (id: string) => {
+  const { data, error } = await rechop.settle({ sessionId: id });
   if (data) {
     rechop.cart.close(data); // only once paid, and only for the order of this browser
     show(data.orderNumber, data.status, data.deliveryMethod, data.pickupAt);
   } else {
-    show(messageOf(error, locale)); // the payment may have gone through: offer to read it again
+    show(messageOf(error, locale)); // the payment may have gone through
+    offerRetry(() => settleOrder(id)); // a button that reads it again
   }
+};
+if (sessionId) {
+  await settleOrder(sessionId);
 }
 ```
 
