@@ -106,7 +106,7 @@ export const route = defineRoute("/collection/")
     ({ categories, currency, locale, products, query, since, suggestions }) => {
       const family = query.categories?.[0];
       const packs = query.kind === "BUNDLE";
-      const filtered = Boolean(query.name || family || packs);
+      const filtered = Boolean(query.name || family || query.kind);
       const sort = sortOf(query);
       const sortLabel = sort[0]();
       const families = new Map(

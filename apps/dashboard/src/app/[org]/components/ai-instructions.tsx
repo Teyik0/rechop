@@ -97,7 +97,11 @@ export function AiInstructions({
             <ParaglideMessage
               markup={{
                 connect: ({ children }) => (
-                  <Link className={LINK} to="/account">
+                  <Link
+                    className={LINK}
+                    search={{ tab: "sessions" }}
+                    to="/account"
+                  >
                     {children}
                   </Link>
                 ),
