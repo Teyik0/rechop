@@ -20,7 +20,7 @@ export function ErrorScreen({ error, reset }: ErrorProps) {
       }
       detail={
         error.status >= 500
-          ? m.common_failed_unavailable()
+          ? m.common_failed_unavailable({ digest: error.digest })
           : m.common_failed_detail({ digest: error.digest })
       }
       eyebrow={m.common_failed_eyebrow({ status: error.status })}

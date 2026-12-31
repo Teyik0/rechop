@@ -132,7 +132,7 @@ Railway's terms allow business use; its Hobby plan is presented for personal pro
 
 **Vercel**. Add the adapter in `furin.config.ts` (`import { vercel } from "@teyik0/furin/adapters/vercel"`, `targets: ["bun", vercel({ regions: ["cdg1"] })]`), build with `bunx furin build --target vercel`, which writes `.vercel/output`, then `vercel deploy --prebuilt`. Vercel's Hobby plan is for non-commercial use only: a shop needs Pro.
 
-**A server of your own**. `docker build --build-arg RECHOP_STORE_ID=<store id> -t shop .`, then `docker run -p 4172:4172 -e RECHOP_STORE_ID=<store id> shop`, behind a proxy that serves HTTPS. Without Docker: `bun run build`, then copy `.furin/build/bun/` whole (the `server` binary needs the folders beside it) and run `./server` with `NODE_ENV=production`.
+**A server of your own**. `docker build --build-arg RECHOP_STORE_ID=<store id> --build-arg SITE_URL=https://shop.example.com -t shop .`, then `docker run -p 4172:4172 -e RECHOP_STORE_ID=<store id> -e SITE_URL=https://shop.example.com shop`, behind a proxy that serves HTTPS. Without Docker: `bun run build`, then copy `.furin/build/bun/` whole (the `server` binary needs the folders beside it) and run `./server` with `NODE_ENV=production`, `RECHOP_STORE_ID` and `SITE_URL`.
 
 Whatever the host, write it in `HOST` of `src/app/legal/constants.ts`.
 

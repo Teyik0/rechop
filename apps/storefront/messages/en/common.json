@@ -35,7 +35,7 @@
   "common_back_home": "Back to the home page",
   "common_failed_eyebrow": "Error {status}",
   "common_failed_title": "This page could not be shown.",
-  "common_failed_unavailable": "The shop is briefly unavailable. Try again in a moment: your cart is kept on this device.",
+  "common_failed_unavailable": "The shop is briefly unavailable. Try again in a moment: your cart is kept on this device. If it keeps happening, write to us with this reference: {digest}.",
   "common_failed_detail": "Try again in a moment. If it keeps happening, write to us with this reference: {digest}.",
   "common_retry": "Try again"
 }

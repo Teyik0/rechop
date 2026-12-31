@@ -35,7 +35,7 @@
   "common_back_home": "Retour à l’accueil",
   "common_failed_eyebrow": "Erreur {status}",
   "common_failed_title": "Cette page n’a pas pu s’afficher.",
-  "common_failed_unavailable": "La boutique est momentanément indisponible. Réessayez dans un instant : votre panier est gardé sur cet appareil.",
+  "common_failed_unavailable": "La boutique est momentanément indisponible. Réessayez dans un instant : votre panier est gardé sur cet appareil. Si cela continue, écrivez-nous avec cette référence : {digest}.",
   "common_failed_detail": "Réessayez dans un instant. Si cela continue, écrivez-nous avec cette référence : {digest}.",
   "common_retry": "Réessayer"
 }
