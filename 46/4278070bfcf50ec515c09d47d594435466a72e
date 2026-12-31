@@ -1,0 +1,25 @@
+apps/storefront/bun.lock
+  s_3b525c4215e90f::t_e4756becc90e9e 13,217,517
+apps/storefront/package.json
+  s_3b525c4215e90f::t_d39578b291f9bd 22
+bun.lock
+  s_3b525c4215e90f::t_1574672d12779d 131,2199
+scripts/storefront-purchase.ts
+  s_3b525c4215e90f::t_0e80fd24871fbc 123-135,138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "464278070bfcf50ec515c09d47d594435466a72e",
+  "prompts": {},
+  "sessions": {
+    "s_3b525c4215e90f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9aa89c76-aa2f-407c-a0e3-df0e5f322c13",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
