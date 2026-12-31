@@ -6,6 +6,7 @@ const ADDRESS_TYPES = ["street_address", "premise", "subpremise", "route"];
 
 interface Component {
   longText?: string;
+  shortText?: string;
   types?: string[];
 }
 
@@ -38,15 +39,21 @@ async function call<T>(path: string, fields: string, body?: object) {
   }
 }
 
-const streetOf = (number: string, route: string, written: string) => {
+const streetOf = (
+  number: string,
+  { longText: route, shortText: abbreviated }: Component,
+  written: string,
+) => {
   if (!route) {
     return "";
   }
-  const parts =
-    written.indexOf(route) < written.indexOf(number)
-      ? [route, number]
-      : [number, route];
-  return parts.filter(Boolean).join(" ");
+  const routeFirst = [route, abbreviated].some((name) => {
+    const at = name ? written.indexOf(name) : -1;
+    return at !== -1 && at < written.indexOf(number);
+  });
+  return (routeFirst ? [route, number] : [number, route])
+    .filter(Boolean)
+    .join(" ");
 };
 
 export const places = {
@@ -115,18 +122,18 @@ export const places = {
       formattedAddress?: string;
     }>(
       `places/${placeId}?${query}`,
-      "addressComponents(longText,types),formattedAddress",
+      "addressComponents(longText,shortText,types),formattedAddress",
     );
     if (!place) {
       return null;
     }
-    const part = (type: string) =>
-      place.addressComponents?.find(({ types }) => types?.includes(type))
-        ?.longText ?? "";
+    const component = (type: string): Component =>
+      place.addressComponents?.find(({ types }) => types?.includes(type)) ?? {};
+    const part = (type: string) => component(type).longText ?? "";
     return {
       line1: streetOf(
         part("street_number"),
-        part("route"),
+        component("route"),
         place.formattedAddress ?? "",
       ),
       postalCode: part("postal_code"),
