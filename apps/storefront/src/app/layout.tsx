@@ -46,6 +46,7 @@ export const route = defineRootRoute()
     };
   })
   .head(({ locations, storeName, url }) => ({
+    meta: [{ title: storeName }],
     scripts: locations
       .flatMap((location) => localBusiness(location, { storeName, url }) ?? [])
       .map((business) => ({
