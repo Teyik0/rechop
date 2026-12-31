@@ -67,6 +67,7 @@ const THINGS: Record<string, () => string> = {
   stores: m.thing_stores,
   subscription: m.thing_subscription,
   vat_rate: m.thing_vat_rate,
+  web: m.thing_web,
 };
 
 const FIELDS: Record<string, () => string> = {

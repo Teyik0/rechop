@@ -57,6 +57,7 @@
   "chat_mode_hint": "Choisissez si l’assistant demande avant de modifier quelque chose",
   "chat_mode_ask": "Demander d’abord",
   "chat_mode_auto": "Approbation auto",
+  "chat_mode_web_note": "Cette conversation a lu le web : chaque modification attend votre accord.",
   "chat_change_removed": "· retrait",
   "chat_change_becomes": "devient",
   "chat_change_more": [

@@ -315,6 +315,7 @@ describe.concurrent("tool schemas", () => {
       "delete_product",
       "remove_language",
       "render_chart",
+      "search_web",
       "view_photos",
     ]);
   });

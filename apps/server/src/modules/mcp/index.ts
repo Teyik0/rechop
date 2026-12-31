@@ -85,6 +85,7 @@ import {
   shopTools,
 } from "./tools";
 import { viewedPhotos, viewPhotos } from "./viewed-photos";
+import { searchWeb } from "./web-search";
 
 const ping = new TextEncoder().encode(": ping\n\n");
 
@@ -168,6 +169,7 @@ export const chatAgent = (api: AnyElysia) => {
         }),
       ),
       viewPhotos(),
+      searchWeb(apiKey, organizationId),
       toolDefinition({
         name: "render_chart",
         description:

@@ -5,13 +5,21 @@ export const PLAN_NAMES = ["FREE", "PRO", "MAX"] as const;
 export const PAID_PLANS = ["PRO", "MAX"] as const;
 
 export const PLANS = {
-  FREE: { monthly: 0, feeBps: 200, stores: 1, products: 100, messages: 20 },
+  FREE: {
+    monthly: 0,
+    feeBps: 200,
+    stores: 1,
+    products: 100,
+    messages: 20,
+    searches: 5,
+  },
   PRO: {
     monthly: 1900,
     feeBps: 50,
     stores: 1,
     products: null,
     messages: 100,
+    searches: 30,
   },
   MAX: {
     monthly: 3900,
@@ -19,6 +27,7 @@ export const PLANS = {
     stores: MAX_STORES,
     products: null,
     messages: 300,
+    searches: 60,
   },
 } as const satisfies Record<
   (typeof PLAN_NAMES)[number],
@@ -27,6 +36,7 @@ export const PLANS = {
     messages: number;
     monthly: number;
     products: number | null;
+    searches: number;
     stores: number;
   }
 >;

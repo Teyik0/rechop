@@ -22,6 +22,8 @@ export const LIMITS = {
   },
   "chat:asked": { max: 1, period: "24 hours" },
   "chat:platform": { max: 5000, period: "24 hours" },
+  "web-search:organization": { max: PLANS.FREE.searches, period: "24 hours" },
+  "web-search:platform": { max: 500, period: "24 hours" },
   "withdrawal:ip": { max: 10, period: "1 hour" },
   "image-url:organization": { max: 1000, period: "1 hour" },
   "account-code:store": { max: 60, period: "1 hour" },

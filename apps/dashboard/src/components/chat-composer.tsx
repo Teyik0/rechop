@@ -85,6 +85,7 @@ export function Composer({
   onStop,
   problem,
   reading,
+  readWeb,
   remove,
 }: {
   attach: (files: File[]) => void;
@@ -102,9 +103,14 @@ export function Composer({
   onStop: () => void;
   problem?: string;
   reading: boolean;
+  readWeb: boolean;
   remove: (key: string) => void;
 }) {
   const stored = useChatStored();
+  const notes = [
+    mode === "auto" && readWeb && m.chat_mode_web_note(),
+    !stored && m.chat_not_stored(),
+  ].filter(Boolean);
   return (
     <form
       className="p-2 pt-0"
@@ -205,11 +211,11 @@ export function Composer({
           </span>
         </InputGroupAddon>
       </InputGroup>
-      {stored ? null : (
+      {notes.length > 0 ? (
         <p className="text-muted-foreground px-2 pt-1.5 text-center text-[0.6875rem] leading-4">
-          {m.chat_not_stored()}
+          {notes.join(" ")}
         </p>
-      )}
+      ) : null}
     </form>
   );
 }

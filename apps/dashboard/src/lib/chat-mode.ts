@@ -45,7 +45,11 @@ export type Decisions = Record<string, boolean | undefined>;
 
 export function useDecisions<Approval extends Asked>(
   approvals: Approval[],
-  { running, userId }: { running: boolean; userId: string },
+  {
+    readWeb,
+    running,
+    userId,
+  }: { readWeb: boolean; running: boolean; userId: string },
 ) {
   const [mode, pick] = useChatMode(userId);
   const [decisions, setDecisions] = useState<Decisions>({});
@@ -53,7 +57,7 @@ export function useDecisions<Approval extends Asked>(
   if (running && !startedHere) {
     setStartedHere(true);
   }
-  const alone = mode === "auto" && startedHere;
+  const alone = mode === "auto" && startedHere && !readWeb;
   const runsAlone = ({ id, originalArgs, toolName }: Approval) =>
     alone && decisions[id] !== false && !asksAnyway(toolName, originalArgs);
   const decide = (approval: Approval, approved?: boolean) => {

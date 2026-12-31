@@ -1,4 +1,7 @@
-import { RESUMES_PER_MESSAGE } from "@rechop/server/modules/mcp/constants";
+import {
+  RESUMES_PER_MESSAGE,
+  SEARCH_WEB,
+} from "@rechop/server/modules/mcp/constants";
 import * as McpModel from "@rechop/server/modules/mcp/model";
 import { pageOf } from "@rechop/server/modules/mcp/page";
 import { PLANS } from "@rechop/server/modules/subscriptions/constants";
@@ -520,7 +523,16 @@ export function ChatPanel({
   const approvals = interrupts.filter(
     (interrupt) => interrupt.kind === "server-tool-approval",
   );
+  const readWeb = messages.some((message) =>
+    message.parts.some(
+      (part) =>
+        part.type === "tool-call" &&
+        part.name === SEARCH_WEB &&
+        stateOf(message, part) === "done",
+    ),
+  );
   const { decide, decisions, mode, setMode, shown } = useDecisions(approvals, {
+    readWeb,
     running: isLoading,
     userId,
   });
@@ -819,6 +831,7 @@ export function ChatPanel({
         }}
         problem={hints}
         reading={reading}
+        readWeb={readWeb}
         remove={remove}
       />
     </section>
