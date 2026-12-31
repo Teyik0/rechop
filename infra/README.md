@@ -152,7 +152,7 @@ What a website must know:
      ssh root@<address> 'cd "$(mktemp -d)" && tar --extract && infra/setup.sh'
    ```
 
-5. Cloudflare. For the first website, an owner of the account opens the zone, SSL/TLS > Custom Hostnames > Enable: it asks for a means of payment, even on the free plan, where 100 names are included and each one more costs $0.10 a month. The token of `sst` needs two more rights on the zone, to edit its Transform Rules and its SSL and Certificates.
+5. Cloudflare. For the first website, an owner of the account opens the zone, SSL/TLS > Custom Hostnames > Enable: it asks for a means of payment, even on the free plan, where 100 names are included and each one more costs $0.10 a month. The token of `sst` needs two more rights on the zone, to edit its Transform Rules and its SSL and Certificates, beside the one to edit its Zone Settings (`rechop-https`).
 
    ```bash
    bunx sst diff --stage production
@@ -164,9 +164,9 @@ What a website must know:
 6. In the repository of the website: the secrets `SERVER_SSH_KEY` (`infra/deploy-site-<name>`, then delete it from your disk), `TUNNEL_SERVICE_TOKEN_ID` and `TUNNEL_SERVICE_TOKEN_SECRET`, and the variables `SERVER_HOST_KEY` and `DOMAIN`, the same as here. Put the secrets in an environment restricted to its main branch. Then its first deploy.
 7. At the DNS host of the merchant, **only add** records, all below the new name: never change nor delete one that exists, and never move the name servers. `dig CAA` on the bare domain must answer nothing, or its records must allow Cloudflare's authorities. Custom Hostnames in Cloudflare shows the values:
 
-   | Type | Name (for `nouveau.indiancoffee.fr`)          | Role                                                         |
-   | ---- | --------------------------------------------- | ------------------------------------------------------------ |
-   | TXT  | `_cf-custom-hostname.nouveau.indiancoffee.fr` | Cloudflare may serve the name. Can go once it is active      |
+   | Type | Name (for `nouveau.indiancoffee.fr`)          | Role                                                                                                  |
+   | ---- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+   | TXT  | `_cf-custom-hostname.nouveau.indiancoffee.fr` | Cloudflare may serve the name. Can go once it is active                                               |
    | TXT  | `_acme-challenge.nouveau.indiancoffee.fr`     | Its first certificate: two records of this name, one per value. Cloudflare renews it alone afterwards |
 
 8. Once both the hostname and the certificate are `Active`, try it before anyone can reach it:

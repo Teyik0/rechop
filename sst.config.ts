@@ -142,6 +142,11 @@ function cloudflareTunnel() {
   const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;
   const domain = "rechop.app";
   const { zoneId } = cloudflare.getZoneOutput({ filter: { name: domain } });
+  new cloudflare.ZoneSetting("rechop-https", {
+    zoneId,
+    settingId: "always_use_https",
+    value: "on",
+  });
   const media = new cloudflare.R2Bucket("rechop-media", {
     accountId,
     name: "rechop-media",
