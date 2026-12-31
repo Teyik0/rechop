@@ -1,6 +1,7 @@
 import { HOST } from "./company";
 import type { LegalTexts } from "./model";
 import { known } from "./model";
+import { planRows } from "./plans";
 import { subprocessorsEn } from "./subprocessors";
 
 export const en: LegalTexts = {
@@ -87,9 +88,7 @@ The merchant answers for what its team members do, the API keys they create, the
 
 | Plan | Subscription | Fee per sale |
 | --- | --- | --- |
-| Free | €0 | 2% |
-| Pro | €19 a month | 0.5% |
-| Max | €39 a month | 0% |
+${planRows("en")}
 
 Prices exclude taxes. As long as Rechop is under the French VAT exemption for small businesses (franchise en base), it charges no VAT. What each plan includes (shops, products, assistant messages) is described on the pricing page and in the dashboard.
 
@@ -119,7 +118,7 @@ Invoices are payable on receipt. A late payment bears, without reminder, penalti
 
 ## 9. The billing mandate
 
-The merchant may ask Rechop to issue, in its name and on its behalf, the invoices and credit notes of its sales made through Rechop. In that case:
+Rechop will offer to issue, in the name and on behalf of the merchant who asks, the invoices and credit notes of its sales made through Rechop. This service is not open yet; once it is:
 
 - this mandate is given in writing and before the first invoice, when the merchant turns it on in the dashboard; the merchant thereby gives Rechop a mandate to issue them and send them to its customers, from the orders and the settings it entered;
 - each invoice bears the words “Invoice issued by Rechop in the name and on behalf of” followed by the merchant’s name;
@@ -296,7 +295,7 @@ It does not cover the customers of the shops: for them, each merchant is the con
 
 **Your account**, to sign you in and work with your team: name, email, hashed password or the identifier of your Google account (which also gives us your name, email and photo), passkeys and two-factor authentication, trusted devices, sessions with their IP address and browser, team and role, invitations, API keys, the agents and sites you connect. This is necessary for the contract.
 
-**The assistant**, to answer your questions: your messages, and the photos and files you attach, are sent to the provider of the AI model with each message. The conversation is kept only in your browser, and erased when you sign out; our server only keeps the number of messages of the day. A web search sends your question to the same provider. This is necessary for the contract.
+**The assistant**, to answer your questions: your messages, and the photos and files you attach, are sent to the provider of the AI model with each message. The conversation is kept only in your browser, and erased when you sign out; our server only keeps the number of messages of the day, and a fingerprint of each question counted. A web search sends your question to the same provider. This is necessary for the contract.
 
 **Billing**, to collect plans and fees: the business name, the owner’s email and the invoices. Your card is kept by Stripe, never by us. This is necessary for the contract, and the law requires us to keep invoices.
 
@@ -322,7 +321,7 @@ Some are established outside the European Union, mostly in the United States. Th
 
 ## 5. Cookies
 
-rechop.app sets no cookie and does not measure your visit. The dashboard only uses necessary cookies: your session, the security of the sign-in (two-factor authentication, signing in with Google) and your language. They need no consent.
+rechop.app keeps only your choice of language, in a cookie, and does not measure your visit. The dashboard only uses necessary cookies: your session, the security of the sign-in (two-factor authentication, signing in with Google), your language, and whether its panels are open or closed. They need no consent.
 
 ## 6. Your rights
 

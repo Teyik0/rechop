@@ -13,10 +13,12 @@ import { m } from "../../../../paraglide/messages";
 
 export function AcceptTerms({
   accepted,
+  from,
   slug,
   version,
 }: {
   accepted: number | null;
+  from: string;
   slug: string;
   version: number;
 }) {
@@ -39,7 +41,7 @@ export function AcceptTerms({
       );
       return;
     }
-    openPage(organizationPage(slug, "/"), { replace: true });
+    openPage(organizationPage(slug, from), { replace: true });
   };
   return (
     <div className="grid max-w-2xl gap-4">

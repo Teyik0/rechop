@@ -1,6 +1,7 @@
 import { HOST } from "./company";
 import type { LegalTexts } from "./model";
 import { known } from "./model";
+import { planRows } from "./plans";
 import { subprocessorsFr } from "./subprocessors";
 
 export const fr: LegalTexts = {
@@ -87,9 +88,7 @@ Le marchand répond de ce que font les membres de son équipe, les clés d’API
 
 | Plan | Abonnement | Commission par vente |
 | --- | --- | --- |
-| Free | 0 € | 2 % |
-| Pro | 19 € par mois | 0,5 % |
-| Max | 39 € par mois | 0 % |
+${planRows("fr")}
 
 Les prix sont hors taxes. Tant que Rechop relève de la franchise en base de TVA, il ne facture pas de TVA. Ce que comprend chaque plan (boutiques, produits, messages à l’assistant) est décrit sur la page des prix et dans le tableau de bord.
 
@@ -119,7 +118,7 @@ Les factures sont payables à réception. Une somme payée en retard porte, sans
 
 ## 9. Le mandat de facturation
 
-Le marchand peut demander à Rechop d’établir, en son nom et pour son compte, les factures et les avoirs de ses ventes passées par Rechop. Dans ce cas :
+Rechop proposera d’établir, au nom et pour le compte du marchand qui le demande, les factures et les avoirs de ses ventes passées par Rechop. Ce service n’est pas encore ouvert ; quand il le sera :
 
 - ce mandat est donné par écrit et avant la première facture, quand le marchand l’active dans le tableau de bord ; le marchand donne ainsi mandat à Rechop pour les établir et les envoyer à ses clients, à partir des commandes et des réglages qu’il a saisis ;
 - chaque facture porte la mention « Facture établie par Rechop au nom et pour le compte de » suivie du nom du marchand ;
@@ -296,7 +295,7 @@ Elle ne couvre pas les clients des boutiques : pour eux, chaque marchand est res
 
 **Votre compte**, pour vous connecter et travailler avec votre équipe : nom, email, mot de passe haché ou identifiant de votre compte Google (qui nous donne aussi votre nom, votre email et votre photo), clés d’accès et double authentification, appareils de confiance, sessions avec l’adresse IP et le navigateur, équipe et rôle, invitations, clés d’API, agents et sites que vous connectez. C’est nécessaire au contrat.
 
-**L’assistant**, pour répondre à vos questions : vos messages, et les photos et fichiers que vous joignez, sont envoyés au fournisseur du modèle d’IA avec chaque message. La conversation n’est gardée que dans votre navigateur, et effacée quand vous vous déconnectez ; notre serveur ne garde que le nombre de messages du jour. Une recherche sur le web envoie votre question au même fournisseur. C’est nécessaire au contrat.
+**L’assistant**, pour répondre à vos questions : vos messages, et les photos et fichiers que vous joignez, sont envoyés au fournisseur du modèle d’IA avec chaque message. La conversation n’est gardée que dans votre navigateur, et effacée quand vous vous déconnectez ; notre serveur ne garde que le nombre de messages du jour, et une empreinte de chaque question comptée. Une recherche sur le web envoie votre question au même fournisseur. C’est nécessaire au contrat.
 
 **La facturation**, pour encaisser les plans et les commissions : le nom de l’entreprise, l’email du propriétaire et les factures. Votre carte est gardée par Stripe, jamais par nous. C’est nécessaire au contrat, et la loi nous oblige à garder les factures.
 
@@ -322,7 +321,7 @@ Certains sont établis hors de l’Union européenne, surtout aux États-Unis. L
 
 ## 5. Les cookies
 
-rechop.app ne dépose aucun cookie et ne mesure pas votre visite. Le tableau de bord n’utilise que des cookies nécessaires : votre session, la sécurité de la connexion (double authentification, connexion avec Google) et votre langue. Ils ne demandent pas de consentement.
+rechop.app ne garde que votre choix de langue, dans un cookie, et ne mesure pas votre visite. Le tableau de bord n’utilise que des cookies nécessaires : votre session, la sécurité de la connexion (double authentification, connexion avec Google), votre langue, et l’état ouvert ou fermé de ses panneaux. Ils ne demandent pas de consentement.
 
 ## 6. Vos droits
 

@@ -51,7 +51,7 @@ fi
 
 # The logs of the server (the API's included) are kept 30 days, as Rechop's privacy policy says.
 install -d -m 755 /etc/systemd/journald.conf.d
-journald=$(printf '[Journal]\nMaxRetentionSec=30day\n')
+journald=$(printf '[Journal]\nMaxRetentionSec=30day\nMaxFileSec=1day\n')
 if [ "$(cat /etc/systemd/journald.conf.d/rechop.conf 2>/dev/null || true)" != "$journald" ]; then
   printf '%s\n' "$journald" >/etc/systemd/journald.conf.d/rechop.conf
   systemctl restart systemd-journald

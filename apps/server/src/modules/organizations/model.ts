@@ -195,7 +195,11 @@ export const termsStatus = t.ObjectClosed({
         "The latest version an owner of the organization accepted, null when none did.",
     }),
   ),
-  acceptedAt: t.Nullable(t.Date()),
+  acceptedAt: t.Nullable(
+    t.Date({
+      description: "When that version was accepted, null when none was.",
+    }),
+  ),
   owner: t.Boolean({
     description: "Whether the caller is an owner, who alone accepts them.",
   }),

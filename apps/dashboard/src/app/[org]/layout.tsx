@@ -43,13 +43,21 @@ export const route = defineRoute("/$org")
     if (!locked && terms.error) {
       throw terms.error;
     }
+    const screen = screenOf(path);
     if (
       terms.data?.owner &&
       terms.data.accepted !== terms.data.version &&
-      screenOf(path) !== "/terms" &&
-      screenOf(path) !== "/account"
+      screen !== "/terms" &&
+      screen !== "/account"
     ) {
-      throw redirect(localized(organizationPage(params.org, "/terms")));
+      throw redirect(
+        localized(
+          organizationPage(
+            params.org,
+            `/terms?${new URLSearchParams({ from: screen })}`,
+          ),
+        ),
+      );
     }
     if (!locked && locales.error) {
       throw locales.error;
@@ -61,6 +69,7 @@ export const route = defineRoute("/$org")
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
     const chatOpen = String(cookie.chat_state?.value) === "true";
     return {
+      accepting: screen === "/terms",
       organization,
       organizations,
       user: session.user,
@@ -80,6 +89,7 @@ export const route = defineRoute("/$org")
   .error(FailedPage)
   .layout(
     ({
+      accepting,
       children,
       locales,
       organization,
@@ -118,10 +128,12 @@ export const route = defineRoute("/$org")
                     >
                       {children}
                     </SidebarInset>
-                    <ChatPanel
-                      organizationId={organization.id}
-                      userId={user.id}
-                    />
+                    {accepting ? null : (
+                      <ChatPanel
+                        organizationId={organization.id}
+                        userId={user.id}
+                      />
+                    )}
                     <Toaster />
                   </ChatProvider>
                 </SidebarProvider>

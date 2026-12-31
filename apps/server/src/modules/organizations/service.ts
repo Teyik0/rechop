@@ -57,7 +57,7 @@ import {
   belongsToTeam,
   confirmedSignIn,
 } from "./helpers/open";
-import { latestAcceptance, recordAcceptance } from "./helpers/terms";
+import { isOwner, latestAcceptance, recordAcceptance } from "./helpers/terms";
 import { sendWelcome } from "./helpers/welcome-email";
 import type * as OrganizationModel from "./model";
 
@@ -140,9 +140,15 @@ export const organizationService = {
     if (version !== RECHOP_TERMS_VERSION) {
       return new RechopTermsChanged(RECHOP_TERMS_VERSION);
     }
-    await withTenant(organizationId, (tx) =>
-      recordAcceptance(tx, userId, version),
-    );
+    const accepted = await withTenant(organizationId, async (tx) => {
+      if (!(await isOwner(tx, organizationId, userId))) {
+        return new TermsOwnerRequired();
+      }
+      await recordAcceptance(tx, userId, version);
+    });
+    if (accepted instanceof Error) {
+      return accepted;
+    }
     return await organizationService.terms({ organizationId, role });
   },
 

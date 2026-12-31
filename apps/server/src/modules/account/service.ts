@@ -1,4 +1,4 @@
-import { db } from "@rechop/server/lib/db";
+import { db, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { and, asc, desc, eq, gt, isNull, like, sql } from "drizzle-orm";
 
 import {
@@ -15,12 +15,13 @@ import {
   userTable,
   verificationTable,
 } from "../../../drizzle/schema";
+import { acceptedBy } from "../organizations/helpers/terms";
 import { AUTHORIZATION_CODE } from "./constants";
 import { AccountNotFound, AppNotFound, SessionNotFound } from "./errors";
 
 export const accountService = {
   async export(userId: string) {
-    const [[account], signInMethods, passkeys, sessions, apps, teams] =
+    const [[account], signInMethods, passkeys, sessions, apps, memberships] =
       await Promise.all([
         db
           .select({
@@ -57,6 +58,7 @@ export const accountService = {
         accountService.apps(userId),
         db
           .select({
+            organizationId: memberTable.organizationId,
             name: organizationTable.name,
             role: memberTable.role,
             since: memberTable.createdAt,
@@ -86,6 +88,19 @@ export const accountService = {
       )
       .where(eq(invitationTable.email, account.email))
       .orderBy(asc(invitationTable.createdAt));
+    const termsAccepted = await Promise.all(
+      memberships.map(({ organizationId, name }) =>
+        withTenant(
+          organizationId,
+          async (tx) =>
+            (await acceptedBy(tx, userId)).map((accepted) => ({
+              organization: name,
+              ...accepted,
+            })),
+          SNAPSHOT,
+        ),
+      ),
+    );
     return {
       exportedAt: new Date(),
       account,
@@ -93,7 +108,12 @@ export const accountService = {
       passkeys,
       sessions,
       apps,
-      teams,
+      teams: memberships.map(({ name, role, since }) => ({
+        name,
+        role,
+        since,
+      })),
+      termsAccepted: termsAccepted.flat(),
       invitations,
     };
   },

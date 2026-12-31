@@ -26,7 +26,7 @@ export const organizationRouter = new Elysia({
       response: { 201: OrganizationModel.opened },
       detail: {
         description:
-          "Open a merchant account: an organization owned by the caller, its language, a main stock and its first store, with no address to sell from. One team per account.",
+          "Open a merchant account: an organization owned by the caller, its language, a main stock and its first store, with no address to sell from. One team per account. The caller accepts Rechop's terms for it: their version and the date are kept.",
       },
     },
     async ({ body, request, user }) =>
