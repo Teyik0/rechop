@@ -92,6 +92,23 @@ describe.concurrent("address suggestions", () => {
     ).toHaveLength(3);
   });
 
+  test("keeps the number where the country writes it when Google shortens the street", async () => {
+    const shopper = await signedIn();
+    const read = async (placeId: string) =>
+      await addresses.read.post(
+        { placeId, language: "fr", session: crypto.randomUUID() },
+        shopper,
+      );
+
+    const [paris, berlin] = await Promise.all([
+      read("paris-12"),
+      read("berlin-5"),
+    ]);
+
+    expect(paris.data).toMatchObject({ line1: "12 Rue des Martyrs" });
+    expect(berlin.data).toMatchObject({ line1: "Hauptstraße 5" });
+  });
+
   test("refuses a suggestion Google cannot read", async () => {
     const { error } = await addresses.read.post(
       { placeId: "gone", language: "fr", session: crypto.randomUUID() },
