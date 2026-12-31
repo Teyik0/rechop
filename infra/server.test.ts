@@ -486,7 +486,7 @@ describe("the website of a merchant", () => {
   const SOCKET = `/run/rechop-sites/${SITE}.sock`;
   const LINK = `/var/lib/rechop-sites/${SITE}/site.sock`;
   const RELEASES = `/opt/rechop-sites/${SITE}`;
-  const READY = "http://indian-coffee.rechop.test/_furin/health/ready";
+  const READY = "http://nouveau.indiancoffee.fr/_furin/health/ready";
   const OLD = ["client/_client/old-page.js", "client-admin/_client/old.js"];
   const ready = () => get(SOCKET, READY);
   const inService = async () =>
@@ -936,7 +936,7 @@ wait
       expect((await preview("api", "/openapi/public")).status).toBe(200);
       const website = await get(
         "/run/rechop-sites/indian-coffee.sock",
-        "http://indian-coffee.rechop.test/_furin/health/ready",
+        "http://nouveau.indiancoffee.fr/_furin/health/ready",
       );
       expect(website.status).toBe(200);
     },

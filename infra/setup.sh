@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 BUN_VERSION=1.5.0
-# The websites of merchants this server runs, each at <name>.<domain>: at most 19 letters, digits and hyphens.
-# Keep the same list in sst.config.ts.
+# The websites of merchants this server runs: a lowercase letter, then at most 18 lowercase letters, digits or
+# hyphens. sst.config.ts gives each of these names its address.
 SITES=(indian-coffee)
 export DEBIAN_FRONTEND=noninteractive
 

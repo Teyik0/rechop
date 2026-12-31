@@ -9,7 +9,7 @@ Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── d
                                      ├─ gateway ─┬──── api.<domain>: the public routes of api-1.sock, api-2.sock
                                      │           ├──── spice-world.<domain>/shop/mcp: the shop MCP of api-1.sock, api-2.sock
                                      │           └──── previews ── dashboard-pr-N, spice-world-pr-N, landing-pr-N, api-pr-N
-                                     ├─ rechop-sites/<name>.sock ── the website of a merchant, on <name>.<domain>
+                                     ├─ rechop-sites/<name>.sock ── the website of a merchant, on its own domain
                                      └─ ssh ────────── rechop-deploy, for the CI
 ```
 
@@ -109,7 +109,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
 ## Website of a merchant
 
-The server can also run the website of a merchant, at `<name>.<domain>`: one Furin executable, built and deployed by the repository of the website. The first one is `indian-coffee`. It shares nothing with Rechop but the machine:
+The server can also run the website of a merchant, on a name of the merchant's own domain: one Furin executable, built and deployed by the repository of the website. The first one is `indian-coffee`, tested on `nouveau.indiancoffee.fr`. It shares nothing with Rechop but the machine:
 
 - its own system user (`rechop-site-<name>`), settings (`/etc/rechop-sites/<name>`), releases (`/opt/rechop-sites/<name>`) and sockets (`/run/rechop-sites`). It keeps the protections of `rechop-app@.service`, and cannot read the settings, the releases nor the sockets of Rechop;
 - 300 MB of memory a process, and a quarter of production's weight on the processor and the disk;
@@ -118,12 +118,13 @@ The server can also run the website of a merchant, at `<name>.<domain>`: one Fur
 
 Its workflow sends, as the user `rechop-deploy` and through `cloudflared access ssh`, `up <name> <commit>` with a `tar --zstd` archive on stdin, 256 MB at most and 1 GB once unpacked: `env.json`, one flat object of strings, and `site/`, a copy of `.furin/build/bun`. The release is in service once `/_furin/health/ready` answers; until then, and if it never does, the one before stays. The files of `client` and `client-admin` stay served for 7 days after a newer release replaces them. The last three releases are kept.
 
+The domain stays at its DNS host. Cloudflare for SaaS serves the name (`CustomHostname` in `sst.config.ts`): the merchant points it with a CNAME to `sites.<domain>`, which only leads to the tunnel and answers 404 itself. A website never gets a subdomain of `<domain>`: a browser would take it for the same site as the dashboard, and Rechop refuses to prove one, so nobody could sign in there nor pay.
+
 What a website must know:
 
-- **Its pages are on the same site as the dashboard, for a browser.** The session cookie of the dashboard is `SameSite=Lax`, so a form or a script of `<name>.<domain>` sends it with a `POST` to `dashboard.<domain>/api`. Put no website in service before the API refuses the writes of a session that come from another origin than its own.
-- **It is hidden from search engines.** Cloudflare adds `X-Robots-Tag: noindex, nofollow` to every answer of `<name>.<domain>` (`rechop-sites-noindex` in `sst.config.ts`). Its `robots.txt` must let robots in, or they never read that header.
+- **It is hidden from search engines.** Cloudflare adds `X-Robots-Tag: noindex, nofollow` to every answer of the names in `SITES` (`rechop-sites-noindex`). Its `robots.txt` must let robots in, or they never read that header.
 - **It shares the limit of the public API with the storefront.** Both call `api.<domain>` from the address of this server, and `rechop-api-limit` allows 300 calls in 10 seconds to an address: keep the pages in a cache instead of calling the API for each visit. That rule covers every host, so no page may start with `/stores/`.
-- **No one signs in to its back-office there, nor pays.** Rechop sends people back only to a site proven by DNS, and refuses to prove a subdomain of `<domain>`. The menu, the hours and the photos work; the rest waits for the merchant's own domain, or runs on `http://localhost`.
+- **Rechop proves each name apart.** A proof of `indiancoffee.fr` says nothing of `nouveau.indiancoffee.fr`: without its own, nobody signs in to its back-office nor pays there.
 
 ### Add one
 
@@ -137,7 +138,7 @@ What a website must know:
    echo "$mark memory: $free MB available, $need needed. Disk: $((disk)) MB free, 5000 needed"
    ```
 
-2. Add its name to `SITES`, in `setup.sh` and in `sst.config.ts`, and merge. `indian-coffee` is already there.
+2. Add its name to `SITES` in `setup.sh`, and the same name with its address (`host`) to `SITES` in `sst.config.ts`, and merge. A name is a lowercase letter, then at most 18 lowercase letters, digits or hyphens. `indian-coffee` is already there.
 3. Its key, from the root of an up-to-date `main`:
 
    ```bash
@@ -151,19 +152,45 @@ What a website must know:
      ssh root@<address> 'cd "$(mktemp -d)" && tar --extract && infra/setup.sh'
    ```
 
-5. Cloudflare. Its token needs the right to edit the Transform Rules of the zone. The diff must only create, for a website, two Access resources and a DNS record (plus `rechop-sites-noindex` for the first one), and update `rechop-tunnel-routes` and `rechop-ssh`; for the next ones, `rechop-sites-noindex` too. The zone holds a single set of response header rules: if one was made by hand in the dashboard, move it to `rechop-sites-noindex` first.
+5. Cloudflare. For the first website, an owner of the account opens the zone, SSL/TLS > Custom Hostnames > Enable: it asks for a means of payment, even on the free plan, where 100 names are included and each one more costs $0.10 a month. The token of `sst` needs two more rights on the zone, to edit its Transform Rules and its SSL and Certificates.
 
    ```bash
    bunx sst diff --stage production
    bunx sst deploy --stage production       # prints <NAME>_TUNNEL_SERVICE_TOKEN_ID and _SECRET
    ```
 
-6. In the repository of the website: the secrets `SERVER_SSH_KEY` (`infra/deploy-site-<name>`, then delete it from your disk), `TUNNEL_SERVICE_TOKEN_ID` and `TUNNEL_SERVICE_TOKEN_SECRET`, and the variables `SERVER_HOST_KEY` and `DOMAIN`, the same as here. Put the secrets in an environment restricted to its main branch.
-7. After its first deploy, `curl --head https://<name>.<domain>` answers 200 with `x-robots-tag: noindex, nofollow`. Before it, 502.
+   The diff must delete and replace nothing. For a website it creates two Access resources and a `CustomHostname`, and updates `rechop-tunnel-routes` and `rechop-ssh`. The first one also creates `rechop-dns-sites`, `rechop-sites-origin` and `rechop-sites-noindex`, which the next ones update. The zone holds a single set of response header rules: if one was made by hand in the dashboard, move it to `rechop-sites-noindex` first.
+
+6. In the repository of the website: the secrets `SERVER_SSH_KEY` (`infra/deploy-site-<name>`, then delete it from your disk), `TUNNEL_SERVICE_TOKEN_ID` and `TUNNEL_SERVICE_TOKEN_SECRET`, and the variables `SERVER_HOST_KEY` and `DOMAIN`, the same as here. Put the secrets in an environment restricted to its main branch. Then its first deploy.
+7. At the DNS host of the merchant, **only add** records, all below the new name: never change nor delete one that exists, and never move the name servers. Custom Hostnames in Cloudflare shows the values of the first two:
+
+   | Type | Name (for `nouveau.indiancoffee.fr`)          | Role                                                         |
+   | ---- | --------------------------------------------- | ------------------------------------------------------------ |
+   | TXT  | `_cf-custom-hostname.nouveau.indiancoffee.fr` | Cloudflare may serve the name. Can go once it is active      |
+   | TXT  | `_acme-challenge.nouveau.indiancoffee.fr`     | Its first certificate. Cloudflare renews it alone afterwards |
+
+8. Once both the hostname and the certificate are `Active`, try it before anyone can reach it:
+
+   ```bash
+   curl --include --connect-to '<host>:443:sites.<domain>:443' https://<host>/ | head -40
+   ```
+
+   It must answer 200 with `x-robots-tag: noindex, nofollow` and the page of the website. Stop if it is another page: the last route of the tunnel answers with Spice World, so the tunnel did not receive the name of the website. Cloudflare documents that it forwards it, but not for a tunnel. A 502 means that no release runs.
+
+9. Then add the CNAME `<host>` to `sites.<domain>`, the same day, since Cloudflare can drop a name that does not point to it. Open the website.
+10. For its back-office and its payments, the owner adds `https://<host>` to the sites of the store in the dashboard, then the TXT record it shows (`_rechop.<host>`) at the DNS host, beside the one of the bare domain.
+
+### Move it to the main address of a merchant
+
+Not done yet for `indiancoffee.fr`, whose DNS and website are on Netlify. It needs a decision first: the bare domain cannot be a CNAME, and Cloudflare serves one by address (apex proxying) on its Enterprise plan only. Either `www` becomes the address and the current host keeps redirecting the bare domain to it, or the whole domain moves to a free Cloudflare zone, every record copied before the name servers change. In both cases:
+
+- validate the name and its certificate by TXT before the switch: the domain sends HSTS, so a minute without a certificate is a minute without a website;
+- prove the new address in Rechop, and take it out of `rechop-sites-noindex`;
+- keep the current website, its DNS and its certificate until the new one has answered for a few days.
 
 ### Remove one
 
-Take its name out of both `SITES`, merge, run `sst deploy`, then as root:
+Delete its records at the DNS host of the merchant, take its name out of both `SITES`, merge, run `bunx sst deploy --stage production`, then as root:
 
 ```bash
 systemctl disable --now rechop-site-<name>.socket rechop-site-<name>.service $(systemctl list-units --all --plain --no-legend 'rechop-site-<name>@*' | cut -d' ' -f1)
@@ -243,4 +270,4 @@ Axiom keeps the logs 30 days and a copy lives 31, so never put back a copy more 
 - **`api.<domain>` is written in the websites of the merchants.** Never change it. The gateway lets through `/stores/*` and `/openapi/public`, answers 404 to the rest, and removes the cookies, the keys and the tokens, which no public route reads, but one: `Authorization: Bearer rcs_…`, the session of a merchant's customer, which opens that customer's account in one store and nothing of the dashboard. On `/stores/google/` alone, it also lets through the cookies `__Host-rcs_google_…`, the sealed state of a customer's sign-in with Google, which ties the return of Google to the browser that left: the gateway of before this rule removes them, and every sign-in with Google then ends on the error page of Rechop, so run `setup.sh` again after the pull request that adds it. The dashboard keeps its own address, `dashboard.<domain>/api`. A `GET` goes to the other API process when one does not answer; a `POST` only when it could not even be sent.
 - **A plan is given for free with a Stripe promotion code**, never in the code nor the database. On the platform account, create a coupon of 100 % with the duration `forever` (any shorter one ends in a failed payment, since no card is asked), limited to the product of the plan offered (without that, the owner could choose Max with a code meant for Pro, or move to it later), then a promotion code on it limited to one redemption. The merchant's owner chooses the plan on Settings and types the code on Stripe's page, which then asks for no card: the plan, its limits and its fee follow like a paid one, at 0 €. A code belongs to the mode of its key: when production moves to a live key, `Subscription` is emptied, so create it again and have the owner use it again.
 - **Cloudflare answers most reads of the public API.** The second rule of `rechop-shop-cache` keeps a `GET` of `api.<domain>` as long as the API declares it public, a minute, and nothing else: a refusal has no `Cache-Control`, a `POST` and everything personal is `no-store`. A change shows within that minute, without a purge. `rechop-api-limit` stops an address past 300 calls in 10 seconds, for 10 seconds, kept answers included, before they reach the server. The free plan has a single rule of this kind, per address and by path only, so it covers every path under `/stores/`: no page of an app may start with it. The dashboard calls the API under `/api/`, out of its reach; the storefront calls `api.<domain>`, and every page it renders counts against the address of this server.
-- **The rest of `*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, and the websites of `SITES` have `<name>.<domain>`: no other subdomain of this one is taken.
+- **The rest of `*.<domain>` belongs to the previews.** The platform store uses `spice-world.<domain>` or its own domain, not another subdomain of this one.
