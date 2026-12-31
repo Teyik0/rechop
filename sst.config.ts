@@ -32,9 +32,6 @@ export default $config({
       type: "read_write",
     });
     const tunnel = $app.stage === "production" ? cloudflareTunnel() : undefined;
-    if ($app.stage === "production") {
-      merchantZones();
-    }
     const backups =
       $app.stage === "production" ? await databaseBackups() : undefined;
     // Auto-start dev servers
@@ -82,6 +79,7 @@ const MERCHANT_ZONES = [
   {
     merchant: "indian-coffee",
     domain: "indiancoffee.fr",
+    live: true as boolean,
     records: [
       {
         key: "apex",
@@ -250,7 +248,7 @@ function cloudflareTunnel() {
       },
     })),
   });
-  new cloudflare.ZeroTrustTunnelCloudflaredConfig(
+  const routes = new cloudflare.ZeroTrustTunnelCloudflaredConfig(
     "rechop-tunnel-routes",
     {
       accountId,
@@ -269,7 +267,13 @@ function cloudflareTunnel() {
             service: `${sockets}/shop.sock`,
           },
           { hostname: `ssh.${domain}`, service: "ssh://localhost:22" },
-          ...SITES.map(({ host, name }) => ({
+          ...[
+            ...SITES,
+            ...MERCHANT_ZONES.map(({ domain: host, merchant: name }) => ({
+              host,
+              name,
+            })),
+          ].map(({ host, name }) => ({
             hostname: host,
             service: `unix:/run/rechop-sites/${name}.sock`,
           })),
@@ -284,6 +288,7 @@ function cloudflareTunnel() {
     },
     { dependsOn: [movedHosts] },
   );
+  merchantZones(tunnel, routes);
   const dns = [
     { name: domain, resource: "site" },
     { name: `dashboard.${domain}`, resource: "app" },
@@ -449,21 +454,60 @@ function cloudflareTunnel() {
   };
 }
 
-function merchantZones() {
+function merchantZones(
+  tunnel: cloudflare.ZeroTrustTunnelCloudflared,
+  routes: cloudflare.ZeroTrustTunnelCloudflaredConfig,
+) {
   const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;
-  for (const { domain, merchant, records } of MERCHANT_ZONES) {
+  for (const { domain, live, merchant, records } of MERCHANT_ZONES) {
+    const resource = `rechop-zone-${merchant}`;
     const zone = new cloudflare.Zone(
-      `rechop-zone-${merchant}`,
+      resource,
       { account: { id: accountId }, name: domain, type: "full" },
       { protect: true },
     );
+    const https = new cloudflare.ZoneSetting(`${resource}-https`, {
+      zoneId: zone.id,
+      settingId: "always_use_https",
+      value: "on",
+    });
+    const redirect = new cloudflare.Ruleset(`${resource}-redirect`, {
+      zoneId: zone.id,
+      name: `${resource}-redirect`,
+      kind: "zone",
+      phase: "http_request_dynamic_redirect",
+      rules: [
+        {
+          ref: "www",
+          expression: `http.host eq "www.${domain}"`,
+          action: "redirect",
+          actionParameters: {
+            fromValue: {
+              statusCode: 301,
+              targetUrl: {
+                expression: `concat("https://${domain}", http.request.uri.path)`,
+              },
+              preserveQueryString: true,
+            },
+          },
+        },
+      ],
+    });
     for (const { key, ...record } of records) {
-      new cloudflare.DnsRecord(`rechop-zone-${merchant}-${key}`, {
-        ...record,
-        zoneId: zone.id,
-        proxied: false,
-        ttl: 300,
-      });
+      const moved = live && (key === "apex" || key === "www");
+      new cloudflare.DnsRecord(
+        `${resource}-${key}`,
+        {
+          ...record,
+          zoneId: zone.id,
+          content: moved
+            ? $interpolate`${tunnel.id}.cfargotunnel.com`
+            : record.content,
+          proxied: moved,
+          ttl: moved ? 1 : 300,
+        },
+        { dependsOn: [routes, https, redirect] },
+      );
     }
   }
 }
