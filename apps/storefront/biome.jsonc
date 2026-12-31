@@ -1,15 +1,70 @@
 {
-  "root": false,
-  "extends": "//",
+  "root": true,
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["ultracite/biome/core", "ultracite/biome/react"],
+  "plugins": [
+    "./lint/no-promise-chains.grit",
+    "./lint/elysia-type-builder.grit",
+  ],
+  "files": {
+    "includes": ["!src/paraglide", "!furin-env.d.ts"],
+  },
+  "formatter": {
+    "enabled": false,
+  },
+  "json": {
+    "formatter": {
+      "enabled": false,
+    },
+  },
+  "javascript": {
+    "globals": ["Bun"],
+  },
+  "css": {
+    "formatter": {
+      "enabled": false,
+    },
+    "parser": {
+      "tailwindDirectives": true,
+    },
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUndeclaredDependencies": "error",
+      },
+      "performance": {
+        "noJsxPropsBind": "off",
+      },
+      "suspicious": {
+        "noImportCycles": "error",
+      },
+      "style": {
+        "useConsistentTypeDefinitions": {
+          "level": "error",
+          "options": {
+            "style": "interface",
+          },
+        },
+      },
+      "a11y": {
+        "useSemanticElements": "off",
+      },
+    },
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "off",
+        "useSortedPackageJson": "off",
+        "useSortedKeys": "off",
+      },
+    },
+  },
   "overrides": [
     {
       "includes": ["src/app/**/page.tsx", "src/app/**/layout.tsx"],
-      "plugins": ["../../lint/route-definition-first.grit"],
+      "plugins": ["./lint/route-definition-first.grit"],
     },
   ],
-  "linter": {
-    "rules": {
-      "performance": { "noJsxPropsBind": "off" },
-    },
-  },
 }

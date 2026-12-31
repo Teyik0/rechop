@@ -49,6 +49,9 @@ jobs:
       - name: Check unused code
         run: bun run knip
 
+      - name: Lint the example shop (its own Biome config, as a copy lints it)
+        run: bun run --cwd apps/storefront lint
+
       - name: Check storefront translations
         run: bun run --cwd apps/storefront i18n:check
 
@@ -229,6 +232,137 @@ jobs:
       - name: Build, pack, and compile a site on the packed SDK alone
         working-directory: packages/sdk
         run: bun run pack:try
+
+  # apps/storefront copied out of the repo, as a merchant copies it: it installs, types, lints, builds,
+  # starts and sells with the card 4242 on an API of this branch. "as published" takes everything from npm,
+  # with its own bun.lock; "SDK of this branch" swaps @rechop/sdk for the one this pull request packs.
+  example:
+    name: Example (${{ matrix.sdk.name }})
+    runs-on: ubuntu-latest
+    environment:
+      name: Preview
+      deployment: false
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk:
+          - name: as published
+            from: npm
+          - name: SDK of this branch
+            from: branch
+    continue-on-error: ${{ matrix.sdk.from == 'branch' && contains(github.event.pull_request.labels.*.name, 'public-api-break') }}
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      UPLOADTHING_TOKEN: dummy
+      BETTER_AUTH_SECRET: a-secret-used-by-no-real-account
+      GOOGLE_CLIENT_ID: dummy
+      GOOGLE_CLIENT_SECRET: dummy
+      RESEND_API_KEY: re_dummy
+      STRIPE_CONNECT_WEBHOOK_SECRET: whsec_dummy
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      RECHOP_API_URL: http://localhost:3001
+      SHOP: ${{ github.workspace }}/../shop
+    steps:
+      - name: Start Postgres
+        run: >-
+          docker run --detach --name postgres --network host --env POSTGRES_PASSWORD=postgres
+          postgres:18-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Prepare the API's database
+        working-directory: apps/server
+        env:
+          ACCOUNT: ${{ vars.STRIPE_PREVIEW_ACCOUNT }}
+        run: |
+          test -n "$STRIPE_SECRET_KEY" || { echo "::error::STRIPE_SECRET_KEY of the Preview environment is missing: the purchase cannot run"; exit 1; }
+          test -n "$ACCOUNT" || { echo "::error::STRIPE_PREVIEW_ACCOUNT is missing in the Preview environment"; exit 1; }
+          timeout 60 sh -c 'until docker exec postgres pg_isready -h localhost -U postgres; do sleep 1; done'
+          bun run db:migrate
+          bun load/seed.data.ts 100 --offline
+          docker exec postgres psql -U postgres -v ON_ERROR_STOP=1 -c "
+            update \"PaymentAccount\" set \"stripeAccountId\" = '$ACCOUNT', \"status\" = 'ACTIVE', \"dueBy\" = null
+            where \"replacedAt\" is null and \"organizationId\" = (select \"organizationId\" from \"Store\" where handle = 'spice-world')"
+          id=$(docker exec postgres psql -U postgres -tAc "select id from \"Store\" where handle = 'spice-world'")
+          echo "RECHOP_STORE_ID=$id" >> "$GITHUB_ENV"
+
+      - name: Start the API
+        working-directory: apps/server
+        run: |
+          nohup bun src/index.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          timeout 60 sh -c 'until curl -sf http://localhost:3001/health > /dev/null; do sleep 1; done'
+
+      - name: Copy the example out of the repo (${{ matrix.sdk.name }})
+        run: bun scripts/storefront-copy.ts "$SHOP" --sdk=${{ matrix.sdk.from }}
+
+      - name: Types
+        working-directory: ${{ env.SHOP }}
+        run: bun run check
+
+      - name: Lint and translations
+        working-directory: ${{ env.SHOP }}
+        run: bun run lint && bun run i18n:check
+
+      - name: Build
+        working-directory: ${{ env.SHOP }}
+        run: bun run build
+
+      - name: Start the shop
+        working-directory: ${{ env.SHOP }}
+        run: |
+          nohup bun run start > "$RUNNER_TEMP/shop.log" 2>&1 &
+          timeout 60 sh -c 'until curl -sf http://localhost:4172/_furin/health/ready > /dev/null; do sleep 1; done'
+
+      - name: Pages in French and English, then a purchase with 4242 in each
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          SHOP_URL: http://localhost:4172
+          BUY_IN: fr,en
+          ORDERS_FILE: ${{ runner.temp }}/orders
+          SHOTS: ${{ runner.temp }}/shots
+        run: |
+          mkdir -p "$SHOTS"
+          bun scripts/storefront-purchase.ts
+
+      - name: The orders are paid in the API's database
+        run: |
+          test "$(wc -l < "$RUNNER_TEMP/orders")" -eq 2
+          while read -r number; do
+            status=$(docker exec postgres psql -U postgres -tAc "select status from \"Order\" where number = $number")
+            echo "Order $number: $status"
+            test "$status" = PAID
+          done < "$RUNNER_TEMP/orders"
+
+      - name: The Dockerfile builds and serves the shop
+        if: matrix.sdk.from == 'npm'
+        working-directory: ${{ env.SHOP }}
+        run: |
+          docker build --network host --build-arg RECHOP_STORE_ID --build-arg RECHOP_API_URL --tag shop .
+          docker run --detach --name shop --network host --env PORT=4173 --env RECHOP_STORE_ID --env RECHOP_API_URL shop
+          timeout 60 sh -c 'until curl -sf http://localhost:4173/_furin/health/ready > /dev/null; do sleep 1; done'
+          grep -q 'href="/fr/products/' <<< "$(curl -sf http://localhost:4173/fr/collection)"
+          echo "The image serves the catalog"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: example-${{ matrix.sdk.from }}-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          tail -n 100 "$RUNNER_TEMP/api.log" || true
+          tail -n 100 "$RUNNER_TEMP/shop.log" || true
+          docker logs shop 2>&1 | tail -n 50 || true
 
   build:
     name: Build (${{ matrix.app }})

@@ -27,5 +27,15 @@
   "common_pickup_offered": "Free order pickup, ready within {delay}",
   "common_vat_included": "incl. {rate} VAT",
   "common_vat_export": "Without French VAT. Taxes may be due on arrival.",
-  "common_close": "Close"
+  "common_close": "Close",
+  "common_missing_eyebrow": "Page not found",
+  "common_missing_title": "This page does not exist, or no longer does.",
+  "common_missing_detail": "The product may have been removed, or the address has a typo.",
+  "common_missing_shop": "Browse the catalog",
+  "common_back_home": "Back to the home page",
+  "common_failed_eyebrow": "Error {status}",
+  "common_failed_title": "This page could not be shown.",
+  "common_failed_unavailable": "The shop is briefly unavailable. Try again in a moment: your cart is kept on this device.",
+  "common_failed_detail": "Try again in a moment. If it keeps happening, write to us with this reference: {digest}.",
+  "common_retry": "Try again"
 }
