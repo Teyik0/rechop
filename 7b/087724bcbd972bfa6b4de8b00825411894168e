@@ -1,0 +1,14 @@
+apps/storefront/AGENTS.md
+  h_a2cbd1b0e3ae6e 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7b087724bcbd972bfa6b4de8b00825411894168e",
+  "prompts": {},
+  "humans": {
+    "h_a2cbd1b0e3ae6e": {
+      "author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
