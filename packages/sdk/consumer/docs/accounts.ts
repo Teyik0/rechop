@@ -3,6 +3,7 @@ import { createRechop, messageOf } from "@rechop/sdk";
 declare const show: (...values: unknown[]) => void;
 declare const email: string;
 declare const code: string;
+declare const newCode: string;
 declare const password: string;
 declare const name: string;
 declare const sessionId: string;
@@ -21,8 +22,9 @@ rechop.account.subscribe(() => {
 // #region sign-up
 await rechop.account.sendCode(email, "password"); // one email, one 6-digit code
 await rechop.account.signUp({ email, code, password, name }); // a new account
-// or, once the account exists, a new password with a code of its own
-await rechop.account.resetPassword({ email, code, password });
+// or, once the account exists, a new password with a new code
+await rechop.account.sendCode(email, "password");
+await rechop.account.resetPassword({ email, code: newCode, password });
 // #endregion
 
 // #region sign-in
