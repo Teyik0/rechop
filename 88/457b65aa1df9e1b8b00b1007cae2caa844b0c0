@@ -1,0 +1,107 @@
+apps/landing/src/legal/en.ts
+  s_4f5ba27ce385f6::t_72e4d88ee50ce6 8
+  s_4f5ba27ce385f6::t_34664cd048b748 124,127,197,306-307
+  s_4f5ba27ce385f6::t_ba8792b77d1bb8 1-2,4-6,9-16,18,22-26,28-53,57-123,125-126,128-196,198-212,214-219,221-288,290-305,308-343,345-377
+  s_4f5ba27ce385f6::t_d2c438ed91ce80 7
+  s_4f5ba27ce385f6::t_625ca981f9f551 220
+  s_4f5ba27ce385f6::t_70fa1d77c92474 3,19-21,27,54
+  s_4f5ba27ce385f6::t_0cfd8b12c44e8c 17,56,213,289
+  s_4f5ba27ce385f6::t_8ab3c840de09be 55,344
+apps/landing/src/app/report/page.tsx
+  s_4f5ba27ce385f6::t_a55fed3479bd40 1-2,4,6-8
+  s_4f5ba27ce385f6::t_68db5c57aae218 5
+  s_4f5ba27ce385f6::t_2dd76405e8e8ad 3
+apps/landing/src/legal/company.ts
+  s_4f5ba27ce385f6::t_0cfd8b12c44e8c 2,10-11
+  s_4f5ba27ce385f6::t_2bd75d146f9b79 1,3-9,12-27
+apps/landing/src/legal/blocks.tsx
+  s_4f5ba27ce385f6::t_68db5c57aae218 17,23-32
+  s_4f5ba27ce385f6::t_615b6da92f2b7a 55-58,97,102,110,112
+  s_4f5ba27ce385f6::t_d2c438ed91ce80 20-21
+  s_4f5ba27ce385f6::t_41dcb69e586af1 100
+  s_4f5ba27ce385f6::t_9ba3ec8d86c7ed 1-2,6-10,13-16,18-19,22,33-40,51-54,59-61,63-64,66,68-96,98-99,101,103-109,111,113-128
+  s_4f5ba27ce385f6::t_625ca981f9f551 3-5,11-12,67
+  s_4f5ba27ce385f6::t_72e4d88ee50ce6 41-42,44-45,47-50
+  s_4f5ba27ce385f6::t_0867b7860c6a09 43,46,62,65
+apps/landing/src/legal/subprocessors.ts
+  s_4f5ba27ce385f6::t_70fa1d77c92474 1,150
+  s_4f5ba27ce385f6::t_f17b8cd584be05 2-7,13,26,67,101,110-114
+  s_4f5ba27ce385f6::t_397f075a5db2aa 8-12,14-17,19-25,27-41,43-65,70-100,102-109,115-149,151-156
+  s_4f5ba27ce385f6::t_a1569061ef0975 18,42,66,68-69
+apps/landing/src/app/subprocessors/page.tsx
+  s_4f5ba27ce385f6::t_a55fed3479bd40 1-2,4,6-8
+  s_4f5ba27ce385f6::t_68db5c57aae218 5
+  s_4f5ba27ce385f6::t_63400ef1fbbd4f 3
+apps/landing/src/app/privacy/page.tsx
+  s_4f5ba27ce385f6::t_68db5c57aae218 5
+  s_4f5ba27ce385f6::t_a55fed3479bd40 1-2,4,6-8
+  s_4f5ba27ce385f6::t_c911e2a266cf69 3
+apps/landing/src/app/terms/page.tsx
+  s_4f5ba27ce385f6::t_a55fed3479bd40 1-2,4,6-8
+  s_4f5ba27ce385f6::t_68db5c57aae218 5
+  s_4f5ba27ce385f6::t_c357a1d046c086 3
+apps/landing/src/app/page.tsx
+  s_4f5ba27ce385f6::t_68db5c57aae218 248
+  s_4f5ba27ce385f6::t_32117159ec9e86 8
+apps/landing/src/server.ts
+  s_4f5ba27ce385f6::t_68db5c57aae218 4,8
+apps/landing/tsconfig.json
+  s_4f5ba27ce385f6::t_a55fed3479bd40 8-9
+.github/workflows/production.yaml
+  s_4f5ba27ce385f6::t_2b863ab73ffc7f 106-108
+apps/landing/src/legal/check.ts
+  s_4f5ba27ce385f6::t_2b863ab73ffc7f 1-15
+apps/landing/src/components/legal-page.tsx
+  s_4f5ba27ce385f6::t_72e4d88ee50ce6 5,76,99-101,104-106
+  s_4f5ba27ce385f6::t_0cfd8b12c44e8c 102-103
+  s_4f5ba27ce385f6::t_016aa947ccbed1 1-4,6-31,33-75,77-98,107,109-124
+  s_4f5ba27ce385f6::t_a55fed3479bd40 108
+  s_4f5ba27ce385f6::t_f3896a44192352 32
+apps/landing/src/legal/index.ts
+  s_4f5ba27ce385f6::t_72e4d88ee50ce6 1-6
+apps/landing/src/legal/fr.ts
+  s_4f5ba27ce385f6::t_70fa1d77c92474 3,19-21,27,54
+  s_4f5ba27ce385f6::t_7e3f7b3b05990f 256,282
+  s_4f5ba27ce385f6::t_34664cd048b748 124,127,197,306-307
+  s_4f5ba27ce385f6::t_7b46ed80b434fc 1-2,4-6,9-16,18,22-26,28-53,57-123,125-126,128-196,198-212,214-219,221-255,257-281,283-288,290-305,308-343,345-377
+  s_4f5ba27ce385f6::t_72e4d88ee50ce6 8
+  s_4f5ba27ce385f6::t_0cfd8b12c44e8c 17,56,213,289
+  s_4f5ba27ce385f6::t_d2c438ed91ce80 7
+  s_4f5ba27ce385f6::t_625ca981f9f551 220
+  s_4f5ba27ce385f6::t_249a8256089f41 55,344
+apps/server/src/modules/organizations/constants.ts
+  s_4f5ba27ce385f6::t_a55fed3479bd40 66-67
+apps/landing/src/app/dpa/page.tsx
+  s_4f5ba27ce385f6::t_68db5c57aae218 5
+  s_4f5ba27ce385f6::t_a55fed3479bd40 1-2,4,6-8
+  s_4f5ba27ce385f6::t_4a42af2af277d5 3
+apps/landing/package.json
+  s_4f5ba27ce385f6::t_a55fed3479bd40 11
+apps/landing/src/legal/model.ts
+  s_4f5ba27ce385f6::t_a1433e23842781 1-14,21-25,27
+  s_4f5ba27ce385f6::t_70fa1d77c92474 26
+  s_4f5ba27ce385f6::t_72e4d88ee50ce6 19
+  s_4f5ba27ce385f6::t_68db5c57aae218 15-18,20
+apps/landing/src/app/legal-notice/page.tsx
+  s_4f5ba27ce385f6::t_a55fed3479bd40 1-2,4,6-8
+  s_4f5ba27ce385f6::t_68db5c57aae218 5
+  s_4f5ba27ce385f6::t_a6bff40505eae2 3
+bun.lock
+  s_4f5ba27ce385f6::t_baec14b9887575 63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88457b65aa1df9e1b8b00b1007cae2caa844b0c0",
+  "prompts": {},
+  "sessions": {
+    "s_4f5ba27ce385f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9998a327-68f0-4ff5-8b19-4499571a9a15",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
