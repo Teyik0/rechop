@@ -1,0 +1,24 @@
+infra/README.md
+  s_8d912dfc75abc2::t_9662300e36b766 185,187-193
+sst.config.ts
+  s_8d912dfc75abc2::t_a7271cd8ec923a 86-103,105-107,111-113,117-119,123-125,129-131,457,459
+  s_8d912dfc75abc2::t_9662300e36b766 35-37,81-85,104,108-110,114-116,120-122,126-128,132-138,451-456,458,460-465
+  s_8d912dfc75abc2::t_03b0e8a6f62333 466-468
+  s_8d912dfc75abc2::t_adeacdbfddd4ff 469
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a7e8bdd0906c4c430e5f273cef22aa8222ba403",
+  "prompts": {},
+  "sessions": {
+    "s_8d912dfc75abc2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "71fb8c2f-b2aa-4f7a-ac46-5dcc6c4f73f3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
