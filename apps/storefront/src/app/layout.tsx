@@ -4,8 +4,10 @@ import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
+import { ErrorScreen } from "../components/error";
 import { GoogleReturn } from "../components/google-return";
 import { languageOf, Languages } from "../components/languages";
+import { NotFound } from "../components/not-found";
 import { OpeningHours } from "../components/opening-hours";
 import { ShopperProvider } from "../components/shopper";
 import { shopLocales } from "../lib/locales";
@@ -44,6 +46,7 @@ export const route = defineRootRoute()
     };
   })
   .head(({ locations, storeName, url }) => ({
+    meta: [{ title: storeName }],
     scripts: locations
       .flatMap((location) => localBusiness(location, { storeName, url }) ?? [])
       .map((business) => ({
@@ -51,6 +54,8 @@ export const route = defineRootRoute()
         children: JSON.stringify(business).replaceAll("<", "\\u003c"),
       })),
   }))
+  .notFound(NotFound)
+  .error(ErrorScreen)
   .layout(
     ({
       apiUrl,

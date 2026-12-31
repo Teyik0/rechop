@@ -27,5 +27,15 @@
   "common_pickup_offered": "Retrait gratuit des commandes, prêtes sous {delay}",
   "common_vat_included": "dont TVA {rate}",
   "common_vat_export": "Hors TVA française. Des taxes peuvent être dues à l’arrivée.",
-  "common_close": "Fermer"
+  "common_close": "Fermer",
+  "common_missing_eyebrow": "Page introuvable",
+  "common_missing_title": "Cette page n’existe pas, ou plus.",
+  "common_missing_detail": "Le produit a peut-être été retiré, ou l’adresse contient une faute.",
+  "common_missing_shop": "Voir le catalogue",
+  "common_back_home": "Retour à l’accueil",
+  "common_failed_eyebrow": "Erreur {status}",
+  "common_failed_title": "Cette page n’a pas pu s’afficher.",
+  "common_failed_unavailable": "La boutique est momentanément indisponible. Réessayez dans un instant : votre panier est gardé sur cet appareil. Si cela continue, écrivez-nous avec cette référence : {digest}.",
+  "common_failed_detail": "Réessayez dans un instant. Si cela continue, écrivez-nous avec cette référence : {digest}.",
+  "common_retry": "Réessayer"
 }

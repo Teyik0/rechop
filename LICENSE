@@ -1,5 +1,7 @@
 Required Notice: Copyright (c) 2024-2026 Teyik0 (https://github.com/Teyik0)
 
+This license does not cover `packages/sdk` and `apps/storefront`: each is under the MIT License, in its own LICENSE file.
+
 # PolyForm Noncommercial License 1.0.0
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>
