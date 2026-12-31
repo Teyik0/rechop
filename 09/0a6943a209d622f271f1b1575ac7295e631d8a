@@ -1,0 +1,23 @@
+apps/server/src/lib/places.ts
+  s_3b525c4215e90f::t_e31b8bec7ac548 9,42-46,50-56,125,130-132,136
+apps/server/tests/addresses.test.ts
+  s_3b525c4215e90f::t_9f128762465ac3 95-111
+apps/server/tests/utils/places.ts
+  s_3b525c4215e90f::t_38a85425a06548 33-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "090a6943a209d622f271f1b1575ac7295e631d8a",
+  "prompts": {},
+  "sessions": {
+    "s_3b525c4215e90f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9aa89c76-aa2f-407c-a0e3-df0e5f322c13",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
