@@ -1,0 +1,96 @@
+apps/server/drizzle/20261231180522_rechop_terms/migration.sql
+  s_4f5ba27ce385f6::t_6f35715019d483 1-13
+  s_4f5ba27ce385f6::t_d43cf1dd350eae 14-15
+apps/landing/src/legal/blocks.tsx
+  s_4f5ba27ce385f6::t_14d52a2b3ee326 92,94-96,98,101,103,108,110-113,115-116,118-119
+  s_4f5ba27ce385f6::t_7c86d7362d43c4 114,117
+apps/dashboard/src/app/[org]/terms/page.tsx
+  s_4f5ba27ce385f6::t_6be75e6ad5c3cc 25,29
+  s_4f5ba27ce385f6::t_7d366d2ae4c8f0 1-24,26-28,30-33
+apps/dashboard/src/components/rechop-terms-label.tsx
+  s_4f5ba27ce385f6::t_7d366d2ae4c8f0 1-6,10,12-21,28-29
+  s_4f5ba27ce385f6::t_cc42bab9ddbe97 7-9,11
+  s_4f5ba27ce385f6::t_ec650161d12119 22-27
+apps/server/drizzle/schema.ts
+  s_4f5ba27ce385f6::t_6f35715019d483 637-656
+apps/server/tests/rechop-terms.test.ts
+  s_4f5ba27ce385f6::t_a3718d1953b4e9 1-53,55-97,99-127
+  s_4f5ba27ce385f6::t_675e0b0ad489e0 54,98
+apps/dashboard/messages/fr/auth.json
+  s_4f5ba27ce385f6::t_17ee75f89c3d82 158-159
+apps/dashboard/src/lib/rechop-legal.ts
+  s_4f5ba27ce385f6::t_7d366d2ae4c8f0 1-6
+apps/dashboard/src/app/(login)/welcome/components/open-store.tsx
+  s_4f5ba27ce385f6::t_741fda4bb55f9b 104-106,110,113
+  s_4f5ba27ce385f6::t_51d38b005602db 34-53
+  s_4f5ba27ce385f6::t_a6a9cc91993394 3,18,81,89,128,198-213
+apps/server/drizzle/20261231180522_rechop_terms/snapshot.json
+  s_4f5ba27ce385f6::t_6f35715019d483 1-318
+apps/dashboard/messages/en/auth.json
+  s_4f5ba27ce385f6::t_17ee75f89c3d82 158-159
+apps/server/src/modules/organizations/helpers/terms.ts
+  s_4f5ba27ce385f6::t_080f43d97863a0 1-16
+  s_4f5ba27ce385f6::t_a8f222589a3aeb 17-24
+  s_4f5ba27ce385f6::t_c456dae8c17c16 25-27
+apps/landing/src/legal/en.ts
+  s_4f5ba27ce385f6::t_3d0592fd33bfe6 256,321
+apps/server/src/modules/organizations/errors.ts
+  s_4f5ba27ce385f6::t_16b6f74d5ebeb5 81-105
+apps/dashboard/src/app/(login)/signup/page.tsx
+  s_4f5ba27ce385f6::t_a6a9cc91993394 97-99,102-103
+  s_4f5ba27ce385f6::t_cc42bab9ddbe97 10,100-101
+  s_4f5ba27ce385f6::t_f8200b132ebadc 104-105
+apps/dashboard/src/app/[org]/layout.tsx
+  s_4f5ba27ce385f6::t_16d2bfe8629c11 23,27,43-53
+apps/landing/src/legal/subprocessors.ts
+  s_4f5ba27ce385f6::t_3d0592fd33bfe6 101-104,117-120
+apps/server/tests/signup.test.ts
+  s_4f5ba27ce385f6::t_3e3d3beeddf95d 8
+  s_4f5ba27ce385f6::t_625192749fa03c 22,214,216-223,225-258
+  s_4f5ba27ce385f6::t_7172d803b90e03 100
+  s_4f5ba27ce385f6::t_0cc4b250b8eb07 215,224
+  s_4f5ba27ce385f6::t_efe3a26b79267e 259
+apps/server/tests/mcp/oauth.test.ts
+  s_4f5ba27ce385f6::t_7172d803b90e03 715
+  s_4f5ba27ce385f6::t_3e3d3beeddf95d 12
+infra/setup.sh
+  s_4f5ba27ce385f6::t_b47db521643b4a 52-59
+apps/server/src/modules/organizations/model.ts
+  s_4f5ba27ce385f6::t_16b6f74d5ebeb5 151-156,162,182-203
+apps/server/src/modules/organizations/index.ts
+  s_4f5ba27ce385f6::t_1a1af915967edc 50-78
+  s_4f5ba27ce385f6::t_96671bfdff4551 49
+apps/dashboard/src/app/[org]/terms/components/accept-terms.tsx
+  s_4f5ba27ce385f6::t_7d366d2ae4c8f0 1-8,10-14,16-18,20-41,43-108
+  s_4f5ba27ce385f6::t_6be75e6ad5c3cc 9,15,19,42
+  s_4f5ba27ce385f6::t_cfc8b547177960 109-112
+apps/dashboard/messages/en/legal.json
+  s_4f5ba27ce385f6::t_17ee75f89c3d82 71-82
+apps/landing/src/legal/fr.ts
+  s_4f5ba27ce385f6::t_3d0592fd33bfe6 256,321
+apps/server/src/modules/organizations/service.ts
+  s_4f5ba27ce385f6::t_74b8c85c8f6235 3-8,27,35,39,60,72,84-86,123-143,145-147
+  s_4f5ba27ce385f6::t_a8f222589a3aeb 99,144
+  s_4f5ba27ce385f6::t_f68a43244e69d7 148
+apps/server/tests/platform-users.test.ts
+  s_4f5ba27ce385f6::t_7172d803b90e03 187
+  s_4f5ba27ce385f6::t_3e3d3beeddf95d 6
+apps/dashboard/messages/fr/legal.json
+  s_4f5ba27ce385f6::t_17ee75f89c3d82 71-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c38b30aa96cc8624ed4c493875aca7f3b2e3b032",
+  "prompts": {},
+  "sessions": {
+    "s_4f5ba27ce385f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9998a327-68f0-4ff5-8b19-4499571a9a15",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
