@@ -28,6 +28,7 @@ export function Pay() {
     termsId,
     pages: { thanks: "/thanks", cart: "/cart", withdrawal: "/withdrawal" },
   });
+  const { quote } = checkout;
   return (
     <form
       onSubmit={(event) => {
@@ -47,15 +48,35 @@ export function Pay() {
       }}
     >
       {/* the name, email, line1, postalCode and city fields */}
+      {quote ? (
+        <p>
+          {quote.totalAmount}{" "}
+          {quote.pickup
+            ? `Pickup at ${quote.pickup.name}, ${checkout.at?.toLocaleString("en") ?? ""}`
+            : `Delivery within ${quote.shipping?.maxDays ?? ""} days`}
+        </p>
+      ) : null}
       <label>
         <input
           checked={checkout.accepted}
           onChange={(event) => checkout.accept(event.target.checked)}
           type="checkbox"
         />
-        I accept the terms of sale
+        I accept the{" "}
+        {/* a page of your site that shows legal().terms, read on the server */}
+        <a
+          href={`/terms?id=${checkout.termsId}`}
+          rel="noreferrer"
+          target="_blank"
+        >
+          terms of sale
+        </a>
       </label>
-      <p role="alert">{checkout.refusal?.message}</p>
+      <p role="alert">
+        {checkout.refusal?.message ??
+          checkout.failed?.message ??
+          quote?.blockedBy}
+      </p>
       <button disabled={!checkout.ready} type="submit">
         Pay
       </button>

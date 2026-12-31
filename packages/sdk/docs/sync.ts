@@ -125,6 +125,12 @@ const STORE_CODES: Readonly<Record<string, string>> = {
   SIGN_IN_EXPIRED: GOOGLE_RETURN,
 };
 
+const SIGN_IN_CODES: Readonly<Record<string, readonly string[]>> = {
+  SIGN_IN_CANCELLED: ["signIn.finish"],
+  SIGN_IN_ENDED: ["signIn.refresh"],
+  SIGN_IN_EXPIRED: ["signIn.finish"],
+};
+
 const LOCAL_CODES = /export type LocalCode =(?<codes>[^;]+);/u;
 
 const cell = (text: string) => text.replaceAll("|", "\\|");
@@ -165,7 +171,7 @@ const codeTable = (set: "store" | "admin") => {
       return "the SDK";
     }
     if (signIn.includes(`"${code}"`)) {
-      return "`signIn.finish`, `signIn.refresh`";
+      return quoted(SIGN_IN_CODES[code] ?? ["signIn.finish", "signIn.refresh"]);
     }
     return "`details.problems` of `PATCH_REJECTED`";
   };

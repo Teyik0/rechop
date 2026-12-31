@@ -191,9 +191,9 @@ Its sentences are `MESSAGES` of `@rechop/sdk/admin`, which its own `messageOf` r
 | `SHARED_PRICE_CONFLICT` | These stores share their prices: a variant has one price in all of them. | `products.create` |
 | `SHIPPING_CURRENCY_MISMATCH` | The shipping rates changed in the meantime. Reload the page and try again. | `stores.update` |
 | `SHIPPING_RATE_EXISTS` | The shipping rates changed in the meantime. Reload the page and try again. | `stores.update` |
-| `SIGN_IN_CANCELLED` | The sign-in with Rechop was cancelled. | `signIn.finish`, `signIn.refresh` |
-| `SIGN_IN_ENDED` | Your session has ended. Sign in with Rechop again. | `signIn.finish`, `signIn.refresh` |
-| `SIGN_IN_EXPIRED` | This sign-in expired. Start again. | `signIn.finish`, `signIn.refresh` |
+| `SIGN_IN_CANCELLED` | The sign-in with Rechop was cancelled. | `signIn.finish` |
+| `SIGN_IN_ENDED` | Your session has ended. Sign in with Rechop again. | `signIn.refresh` |
+| `SIGN_IN_EXPIRED` | This sign-in expired. Start again. | `signIn.finish` |
 | `SIGN_IN_REQUIRED` | Your session has ended. Sign in with Rechop again. | any call |
 | `SITE_NOT_ACCEPTED` | Rechop does not accept this site. An owner must check its connection on Settings › Team. | `signIn.finish`, `signIn.refresh` |
 | `SITE_SIGN_IN_UNAVAILABLE` | Rechop could not check your session. Try again in a moment. | any call |

@@ -105,10 +105,12 @@ The full list is in [Error codes](errors.md).
 ```ts
 const sessionId = new URL(window.location.href).searchParams.get("session_id");
 if (sessionId) {
-  const { data } = await rechop.settle({ sessionId });
+  const { data, error } = await rechop.settle({ sessionId });
   if (data) {
     rechop.cart.close(data); // only once paid, and only for the order of this browser
     show(data.orderNumber, data.status, data.deliveryMethod, data.pickupAt);
+  } else {
+    show(messageOf(error, locale)); // the payment may have gone through: offer to read it again
   }
 }
 ```

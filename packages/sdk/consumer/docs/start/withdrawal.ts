@@ -18,8 +18,11 @@ form.addEventListener("submit", async (event) => {
     element("answer").textContent = messageOf(error, locale);
     return;
   }
-  element("answer").textContent =
-    data.receipt === "HELD"
-      ? "Recorded. The seller will send your receipt."
-      : `Recorded on ${data.receivedAt.toLocaleString(locale)}. A receipt is on its way by email.`;
+  const recorded = `Recorded on ${data.receivedAt.toLocaleString(locale)}.`;
+  const receipts = {
+    SENDING: "A receipt is on its way by email.",
+    SENT_BEFORE: "Its receipt was already sent by email.",
+    HELD: "The seller will send your receipt.",
+  };
+  element("answer").textContent = `${recorded} ${receipts[data.receipt]}`;
 });

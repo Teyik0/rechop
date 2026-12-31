@@ -112,7 +112,7 @@ const { data: products, error } = await rechop.products.list({
   take: 12,
 });
 if (error) {
-  element("alert").textContent = messageOf(error, locale);
+  element("products").textContent = messageOf(error, locale);
 }
 for (const product of products ?? []) {
   const add = document.createElement("button");
@@ -139,27 +139,44 @@ for (const product of products ?? []) {
   element("products").append(add);
 }
 
-// The terms the box accepts: read again when the server says they changed.
-let shownTerms: string | null = null;
+// The terms the box accepts, read again when the server says they changed.
+// The box stays off until the text of the checkout's termsId is on the page.
+let latest: CheckoutState | undefined;
+let shownTerms: string | null | undefined;
+let askedTerms: string | null | undefined;
 const showTerms = async (termsId: string | null) => {
-  if (termsId === shownTerms) {
+  if (termsId === shownTerms || termsId === askedTerms) {
     return;
   }
-  shownTerms = termsId;
+  askedTerms = termsId;
   const { data } = await rechop.legal({ locale });
-  // The browser keeps a read for a minute: never show older terms than termsId.
-  const current = data?.terms?.id === termsId;
-  if (!current) {
-    shownTerms = null;
+  if (askedTerms !== termsId) {
+    return; // newer terms were asked for meanwhile
   }
-  element("terms").textContent = current
-    ? (data?.terms?.text ?? "")
-    : "The terms just changed: they show here in a minute.";
+  askedTerms = undefined;
+  if (data && (data.terms?.id ?? null) === termsId) {
+    shownTerms = termsId;
+    element("terms").textContent = data.terms?.text ?? "";
+  } else {
+    // The browser keeps a read for a minute: read again until the new terms come.
+    element("terms").textContent =
+      "The terms just changed: they show here in a moment.";
+    setTimeout(() => {
+      if (latest?.termsId === termsId) {
+        showTerms(termsId);
+      }
+    }, 15_000);
+  }
+  if (latest) {
+    render(latest);
+  }
 };
 
 // Everything the page shows comes from the state of the checkout.
 const render = (state: CheckoutState) => {
+  latest = state;
   const { quote } = state;
+  const termsShown = state.termsId === shownTerms;
   const currency = quote?.currency ?? "EUR";
   element("lines").textContent = (quote?.lines ?? [])
     .map(({ productName, quantity, totalPrice, issue, perishable }) =>
@@ -184,9 +201,11 @@ const render = (state: CheckoutState) => {
   // Why Pay is disabled, or why the last order was refused.
   element("alert").textContent =
     state.refusal?.message ?? state.failed?.message ?? quote?.blockedBy ?? "";
-  element<HTMLInputElement>("accepted").checked = state.accepted;
+  const accepted = element<HTMLInputElement>("accepted");
+  accepted.checked = state.accepted;
+  accepted.disabled = !termsShown;
   const pay = element<HTMLButtonElement>("pay");
-  pay.disabled = !state.ready;
+  pay.disabled = !(state.ready && termsShown);
   pay.textContent = state.confirming ? "Send the address as typed" : "Pay";
   showTerms(state.termsId);
 };
@@ -336,10 +355,13 @@ form.addEventListener("submit", async (event) => {
     element("answer").textContent = messageOf(error, locale);
     return;
   }
-  element("answer").textContent =
-    data.receipt === "HELD"
-      ? "Recorded. The seller will send your receipt."
-      : `Recorded on ${data.receivedAt.toLocaleString(locale)}. A receipt is on its way by email.`;
+  const recorded = `Recorded on ${data.receivedAt.toLocaleString(locale)}.`;
+  const receipts = {
+    SENDING: "A receipt is on its way by email.",
+    SENT_BEFORE: "Its receipt was already sent by email.",
+    HELD: "The seller will send your receipt.",
+  };
+  element("answer").textContent = `${recorded} ${receipts[data.receipt]}`;
 });
 ```
 

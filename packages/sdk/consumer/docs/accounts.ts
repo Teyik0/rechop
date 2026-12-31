@@ -20,8 +20,9 @@ rechop.account.subscribe(() => {
 
 // #region sign-up
 await rechop.account.sendCode(email, "password"); // one email, one 6-digit code
-await rechop.account.signUp({ email, code, password, name });
-await rechop.account.resetPassword({ email, code, password }); // a new password, same code
+await rechop.account.signUp({ email, code, password, name }); // a new account
+// or, once the account exists, a new password with a code of its own
+await rechop.account.resetPassword({ email, code, password });
 // #endregion
 
 // #region sign-in

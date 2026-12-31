@@ -1,6 +1,7 @@
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { Browser } from "playwright-core";
 import { chromium } from "playwright-core";
 
 import { payWith4242, reachStripe } from "./stripe-payment";
@@ -63,9 +64,10 @@ const ready = async (tries = 60): Promise<void> => {
   return ready(tries - 1);
 };
 
-const browser = await chromium.launch({ executablePath: CHROME_PATH });
 const errors: string[] = [];
+let browser: Browser | undefined;
 try {
+  browser = await chromium.launch({ executablePath: CHROME_PATH });
   await ready();
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
@@ -109,7 +111,7 @@ try {
     throw failure;
   }
 } finally {
-  await browser.close();
+  await browser?.close();
   server.kill();
 }
 if (errors.length) {
