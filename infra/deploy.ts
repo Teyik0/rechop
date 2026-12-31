@@ -20,6 +20,9 @@ const READY_MS = 60_000;
 const ASSETS_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PREVIEWS = 4;
 const SITE_FREE_BYTES = 2 * 1024 ** 3;
+const SITE_BYTES = 1024 ** 3;
+const UNPACK_SITE = `set -o pipefail
+zstd --decompress --stdout | head --bytes=${SITE_BYTES} | "$@"`;
 const SITE = /^site-(?<name>[a-z][a-z0-9-]{0,18})$/u;
 const SETTING = /^[A-Z][A-Z0-9_]*$/u;
 const COMMIT = /^[0-9a-f]{40}$/u;
@@ -194,20 +197,26 @@ const unpack = async (release: string): Promise<unknown> => {
   const folder = home(release);
   await mkdir(folder, { recursive: true });
   await chmod(folder, 0o700);
+  const extract = [
+    "tar",
+    "--extract",
+    "--no-same-owner",
+    "--no-same-permissions",
+    "--directory",
+    folder,
+  ];
   const tar = Bun.spawn(
-    [
-      "tar",
-      "--extract",
-      "--zstd",
-      "--no-same-owner",
-      "--no-same-permissions",
-      "--directory",
-      folder,
-    ],
+    isSite
+      ? ["bash", "-c", UNPACK_SITE, "bash", ...extract]
+      : [...extract, "--zstd"],
     { stdin: "inherit" },
   );
   if ((await tar.exited) !== 0) {
-    throw new Refused("the archive on stdin is not readable");
+    throw new Refused(
+      isSite
+        ? "the archive on stdin is not readable, or holds more than 1 GB"
+        : "the archive on stdin is not readable",
+    );
   }
   const links = await $`find ${[folder, ...LINKED]}`.text();
   if (links) {
@@ -245,6 +254,7 @@ const siteProcesses = async (
       env: {
         ...Object.fromEntries(settings),
         NODE_ENV: "production",
+        SOCKET_PATH: socket(instance(release, "site")),
         COMMAND: `${home(release)}/site/server`,
       },
     },
@@ -361,6 +371,7 @@ const keepOldAssets = async (from: string, to: string) => {
 const answers = async (id: string, path: string) => {
   try {
     const response = await fetch(`http://localhost${path}`, {
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
       unix: socket(id),
     });

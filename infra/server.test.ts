@@ -579,6 +579,17 @@ describe("the website of a merchant", () => {
     );
     expect(hidden).toEqual([false, false, false, false, false, false]);
     expect(await as("rechop-preview", list(RELEASES))).toBe(false);
+    const temporary = await Promise.all(
+      ["/tmp", "/var/tmp"].map((path) =>
+        inside(["sh", "-c", `[ "$(stat -f -c %T ${path})" = tmpfs ]`]),
+      ),
+    );
+    expect(temporary).toEqual([true, true]);
+    const relay = (
+      await $`systemctl show --property=MainPID --value ${USER}.service`.text()
+    ).trim();
+    expect(await as("root", ["kill", "-0", relay])).toBe(true);
+    expect(await as(USER, ["kill", "-0", relay])).toBe(false);
 
     const curl = (socket: string) => [
       ...["curl", "--silent", "--max-time", "5", "--output", "/dev/null"],
@@ -682,6 +693,11 @@ describe("the website of a merchant", () => {
         [
           (folder: string) => settings(folder, { front: { SITE_URL: "x" } }),
           "env.json must be one flat object of strings",
+        ],
+        [
+          (folder: string) =>
+            $`head --bytes=2G /dev/zero > ${folder}/site/zeros`,
+          "holds more than 1 GB",
         ],
         [
           (folder: string) =>
@@ -918,6 +934,11 @@ wait
         await $`systemctl list-units --no-legend ${`${SPARE}*`}`.text(),
       ).toBe("");
       expect((await preview("api", "/openapi/public")).status).toBe(200);
+      const website = await get(
+        "/run/rechop-sites/indian-coffee.sock",
+        "http://indian-coffee.rechop.test/_furin/health/ready",
+      );
+      expect(website.status).toBe(200);
     },
     SLOW,
   );

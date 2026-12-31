@@ -89,7 +89,15 @@ umask 022
 archive=/dev/null
 lock=/etc/rechop/deploy.lock
 size=1G
-case ${1:-} in site-*) lock=/etc/rechop/sites.lock size=256M ;; esac
+case ${1:-} in
+  site-*)
+    lock=/etc/rechop/sites.lock
+    size=256M
+    # One archive of a website on the disk at a time.
+    exec 7>/etc/rechop/sites.upload
+    flock --wait 900 7 || { echo "✗ another deploy has run for 15 minutes" >&2; exit 1; }
+    ;;
+esac
 case "$* ${SSH_ORIGINAL_COMMAND:-}" in
   *" up "*)
     archive=$(mktemp /var/tmp/rechop-XXXXXX)
@@ -173,7 +181,7 @@ for site in "${changed_sites[@]}"; do
   systemctl stop "rechop-site-$site.service"
   systemctl restart "rechop-site-$site.socket"
 done
-systemctl enable --now --quiet "${sockets[@]}"
+[ ${#sockets[@]} -eq 0 ] || systemctl enable --now --quiet "${sockets[@]}"
 systemctl enable --quiet rechop-previews rechop-gateway
 # A restart closes the public API for a moment: only for a change, or when this script did not start what runs, since
 # an older one may have.
