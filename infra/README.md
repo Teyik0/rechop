@@ -182,9 +182,15 @@ What a website must know:
 
 ### Move it to the main address of a merchant
 
-Not done yet for `indiancoffee.fr`, whose DNS and website are on Netlify. It needs a decision first: the bare domain cannot be a CNAME, and Cloudflare serves one by address (apex proxying) on its Enterprise plan only. Either `www` becomes the address and the current host keeps redirecting the bare domain to it, or the whole domain moves to a free Cloudflare zone, every record copied before the name servers change. In both cases:
+The bare domain cannot be a CNAME, and Cloudflare serves one by address (apex proxying) on its Enterprise plan only. So the whole domain moves to a free Cloudflare zone, in three steps:
 
-- validate the name and its certificate by TXT before the switch: the domain sends HSTS, so a minute without a certificate is a minute without a website;
+1. **The zone** (`MERCHANT_ZONES` in `sst.config.ts`): every record of the current one, none of them proxied. The token of `sst` needs the rights to edit Zone and DNS on all the zones of the account. After `sst deploy`, compare the answers of the two name servers of Cloudflare with the current ones, record by record. No visitor sees anything.
+2. **The name servers**, changed by the merchant at the registrar. The records still lead to the current website. Once the zone is active, a new record goes in `sst.config.ts`, no longer at the former DNS host.
+3. **The website**, on a day the merchant chooses: the bare domain goes to the tunnel, proxied, and `www` redirects to it.
+
+`indiancoffee.fr` is at step 1. Its certificate at Netlify expires on 2027-02-10 and renews through the DNS of Netlify, so step 3 comes before that date once step 2 is done. Before step 3:
+
+- wait for the certificate of the zone to be active: the domain sends HSTS, so a minute without a certificate is a minute without a website;
 - prove the new address in Rechop, and take it out of `rechop-sites-noindex`;
 - keep the current website, its DNS and its certificate until the new one has answered for a few days.
 

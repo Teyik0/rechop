@@ -32,6 +32,9 @@ export default $config({
       type: "read_write",
     });
     const tunnel = $app.stage === "production" ? cloudflareTunnel() : undefined;
+    if ($app.stage === "production") {
+      merchantZones();
+    }
     const backups =
       $app.stage === "production" ? await databaseBackups() : undefined;
     // Auto-start dev servers
@@ -75,6 +78,64 @@ const CACHE_PURGE = "e17beae8b8cb423a99b1730f21238bed";
 const BUCKET_ITEM_WRITE = "2efd5506f9c8494dacb1fa10a3e7d5b6";
 const DAY_SECONDS = 86_400;
 const SITES = [{ name: "indian-coffee", host: "nouveau.indiancoffee.fr" }];
+const MERCHANT_ZONES = [
+  {
+    merchant: "indian-coffee",
+    domain: "indiancoffee.fr",
+    records: [
+      {
+        key: "apex",
+        type: "CNAME",
+        name: "indiancoffee.fr",
+        content: "apex-loadbalancer.netlify.com",
+      },
+      {
+        key: "www",
+        type: "CNAME",
+        name: "www.indiancoffee.fr",
+        content: "indian-coffee.netlify.app",
+      },
+      {
+        key: "nouveau",
+        type: "CNAME",
+        name: "nouveau.indiancoffee.fr",
+        content: "sites.rechop.app",
+      },
+      {
+        key: "proof",
+        type: "TXT",
+        name: "_rechop.indiancoffee.fr",
+        content:
+          '"rechop-verify=d7366571421fb81d3e3d911a3afc64f19909424bf8097dec3663d990cc4698a8"',
+      },
+      {
+        key: "nouveau-proof",
+        type: "TXT",
+        name: "_rechop.nouveau.indiancoffee.fr",
+        content:
+          '"rechop-verify=2c8db02a1c0ddce650994362b86bf27f8b6525976a6b958d19392eca215ba8d8"',
+      },
+      {
+        key: "nouveau-hostname",
+        type: "TXT",
+        name: "_cf-custom-hostname.nouveau.indiancoffee.fr",
+        content: '"89040166-5c48-4eb9-88da-ffae9ebd9fbb"',
+      },
+      {
+        key: "nouveau-certificate-1",
+        type: "TXT",
+        name: "_acme-challenge.nouveau.indiancoffee.fr",
+        content: '"unsBX1Xp6LIq8j7kUtlcAmHiOAWbE0EM-nks2tU0-UY"',
+      },
+      {
+        key: "nouveau-certificate-2",
+        type: "TXT",
+        name: "_acme-challenge.nouveau.indiancoffee.fr",
+        content: '"YkcTUehRsfil0Th0MK4bV8NEgwLZjkfg9u5LKMrS4D8"',
+      },
+    ],
+  },
+];
 
 async function databaseBackups() {
   const { createHash } = await import("node:crypto");
@@ -386,4 +447,23 @@ function cloudflareTunnel() {
       ]),
     ),
   };
+}
+
+function merchantZones() {
+  const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;
+  for (const { domain, merchant, records } of MERCHANT_ZONES) {
+    const zone = new cloudflare.Zone(
+      `rechop-zone-${merchant}`,
+      { account: { id: accountId }, name: domain, type: "full" },
+      { protect: true },
+    );
+    for (const { key, ...record } of records) {
+      new cloudflare.DnsRecord(`rechop-zone-${merchant}-${key}`, {
+        ...record,
+        zoneId: zone.id,
+        proxied: false,
+        ttl: 300,
+      });
+    }
+  }
 }
