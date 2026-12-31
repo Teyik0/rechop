@@ -1,0 +1,60 @@
+infra/setup.sh
+  s_4f5ba27ce385f6::t_1c8b0b3791ad68 54
+apps/server/tests/account-privacy.test.ts
+  s_4f5ba27ce385f6::t_259a2dc7454936 7-8
+  s_4f5ba27ce385f6::t_c98da7198195ff 331-354
+apps/dashboard/src/app/[org]/terms/page.tsx
+  s_4f5ba27ce385f6::t_5b04b47f4cdc89 12-17,27-31,34,38
+  s_4f5ba27ce385f6::t_6a30a02f339ed1 9
+apps/server/src/lib/observability/evlog.ts
+  s_4f5ba27ce385f6::t_e182052150a69e 17-19,26
+apps/server/tests/legal-texts.test.ts
+  s_4f5ba27ce385f6::t_fc1690f843e6f9 182-183
+apps/landing/src/legal/plans.ts
+  s_4f5ba27ce385f6::t_920c650c773853 1-29
+apps/dashboard/src/app/[org]/layout.tsx
+  s_4f5ba27ce385f6::t_5b04b47f4cdc89 46,50-51,53-60,72,92,131-136
+apps/server/src/modules/organizations/model.ts
+  s_4f5ba27ce385f6::t_fc1690f843e6f9 198-200
+  s_4f5ba27ce385f6::t_3ae14687c54421 201-202
+apps/landing/src/legal/fr.ts
+  s_4f5ba27ce385f6::t_920c650c773853 4,91
+  s_4f5ba27ce385f6::t_6b7a14688f1370 298
+  s_4f5ba27ce385f6::t_5b4a4e9f32fdd4 121,324
+apps/server/src/modules/organizations/service.ts
+  s_4f5ba27ce385f6::t_90c86e5e723337 60,143-151
+apps/server/src/modules/account/model.ts
+  s_4f5ba27ce385f6::t_c98da7198195ff 52-58
+apps/dashboard/src/app/[org]/terms/components/accept-terms.tsx
+  s_4f5ba27ce385f6::t_5b04b47f4cdc89 16,21,44
+apps/server/src/modules/organizations/index.ts
+  s_4f5ba27ce385f6::t_fc1690f843e6f9 29
+apps/server/src/modules/organizations/helpers/terms.ts
+  s_4f5ba27ce385f6::t_c98da7198195ff 47-56
+  s_4f5ba27ce385f6::t_90c86e5e723337 2,4,28-46
+apps/server/src/modules/account/service.ts
+  s_4f5ba27ce385f6::t_c98da7198195ff 1,18,24,61,91-103,111-112
+  s_4f5ba27ce385f6::t_d20edb8e21e9f5 113-116
+apps/landing/src/legal/en.ts
+  s_4f5ba27ce385f6::t_6b7a14688f1370 121,298
+  s_4f5ba27ce385f6::t_920c650c773853 4,91
+  s_4f5ba27ce385f6::t_5b4a4e9f32fdd4 324
+apps/dashboard/src/app/[org]/terms/constants.ts
+  s_4f5ba27ce385f6::t_6a30a02f339ed1 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c4d5b2258b45d2643fb5d01f03ac0933a97c7ed1",
+  "prompts": {},
+  "sessions": {
+    "s_4f5ba27ce385f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9998a327-68f0-4ff5-8b19-4499571a9a15",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
