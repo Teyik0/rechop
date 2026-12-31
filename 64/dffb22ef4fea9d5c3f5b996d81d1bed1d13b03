@@ -1,0 +1,48 @@
+packages/sdk/consumer/docs/accounts.ts
+  s_9feae4937b1bce::t_2d8c90e164e065 23-25
+packages/sdk/README.md
+  s_9feae4937b1bce::t_249856f67d64be 12-13,18,20
+packages/sdk/consumer/docs/start/withdrawal.ts
+  s_9feae4937b1bce::t_2d8c90e164e065 21-27
+packages/sdk/consumer/docs/checkout.ts
+  s_9feae4937b1bce::t_2d8c90e164e065 74,78-79
+packages/sdk/docs/start.md
+  s_9feae4937b1bce::t_249856f67d64be 115,142-146,148,151,153-171,177,179,204-206,208,358-364
+packages/sdk/docs/checkout.md
+  s_9feae4937b1bce::t_249856f67d64be 108,112-113
+packages/sdk/docs/sync.ts
+  s_9feae4937b1bce::t_2d8c90e164e065 128-133,174
+packages/sdk/consumer/docs/react.tsx
+  s_9feae4937b1bce::t_8b5b132ae8839a 31,51-58,65-66,72-73,75-79
+  s_9feae4937b1bce::t_249856f67d64be 67-71
+packages/sdk/docs/accounts.md
+  s_9feae4937b1bce::t_249856f67d64be 28-30
+packages/sdk/consumer/docs/start/shop.ts
+  s_9feae4937b1bce::t_249856f67d64be 65-66
+  s_9feae4937b1bce::t_8b5b132ae8839a 18,45-49,51,54,56-64,67-74,80,82,107-109,111
+packages/sdk/consumer/docs/readme.ts
+  s_9feae4937b1bce::t_2d8c90e164e065 1,8,10
+scripts/docs-start.ts
+  s_9feae4937b1bce::t_249856f67d64be 4,68,70,114
+packages/sdk/docs/react.md
+  s_9feae4937b1bce::t_249856f67d64be 30,50-57,64-72,74-78
+  s_9feae4937b1bce::t_aeed5e745d4f00 103
+packages/sdk/docs/errors.md
+  s_9feae4937b1bce::t_249856f67d64be 194-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "64dffb22ef4fea9d5c3f5b996d81d1bed1d13b03",
+  "prompts": {},
+  "sessions": {
+    "s_9feae4937b1bce": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eae97f02-ded6-4949-9f57-f145af946c43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
