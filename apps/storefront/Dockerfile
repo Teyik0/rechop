@@ -6,6 +6,7 @@ RUN bun install --frozen-lockfile
 COPY . .
 ARG RECHOP_STORE_ID
 ARG RECHOP_API_URL=https://api.rechop.app
+ARG SITE_URL
 RUN test -n "$RECHOP_STORE_ID" || { echo "Set RECHOP_STORE_ID: docker build --build-arg RECHOP_STORE_ID=<your store id> ." >&2; exit 1; }
 RUN bun run build
 

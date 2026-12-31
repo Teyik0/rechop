@@ -238,7 +238,11 @@ jobs:
   # with its own bun.lock; "SDK of this branch" swaps @rechop/sdk for the one this pull request packs.
   example:
     name: Example (${{ matrix.sdk.name }})
+    # A fork gets no secret of the Preview environment: nothing could be paid.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     environment:
       name: Preview
       deployment: false
@@ -259,7 +263,7 @@ jobs:
       GOOGLE_CLIENT_SECRET: dummy
       RESEND_API_KEY: re_dummy
       STRIPE_CONNECT_WEBHOOK_SECRET: whsec_dummy
-      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      STRIPE_SECRET_KEY: sk_test_dummy
       RECHOP_API_URL: http://localhost:3001
       SHOP: ${{ github.workspace }}/../shop
     steps:
@@ -280,8 +284,9 @@ jobs:
         working-directory: apps/server
         env:
           ACCOUNT: ${{ vars.STRIPE_PREVIEW_ACCOUNT }}
+          HAS_KEY: ${{ secrets.STRIPE_SECRET_KEY != '' }}
         run: |
-          test -n "$STRIPE_SECRET_KEY" || { echo "::error::STRIPE_SECRET_KEY of the Preview environment is missing: the purchase cannot run"; exit 1; }
+          test "$HAS_KEY" = true || { echo "::error::STRIPE_SECRET_KEY of the Preview environment is missing: the purchase cannot run"; exit 1; }
           test -n "$ACCOUNT" || { echo "::error::STRIPE_PREVIEW_ACCOUNT is missing in the Preview environment"; exit 1; }
           timeout 60 sh -c 'until docker exec postgres pg_isready -h localhost -U postgres; do sleep 1; done'
           bun run db:migrate
@@ -292,8 +297,11 @@ jobs:
           id=$(docker exec postgres psql -U postgres -tAc "select id from \"Store\" where handle = 'spice-world'")
           echo "RECHOP_STORE_ID=$id" >> "$GITHUB_ENV"
 
+      # The test key reaches the API alone, never the packages the other steps install and run.
       - name: Start the API
         working-directory: apps/server
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
         run: |
           nohup bun src/index.ts > "$RUNNER_TEMP/api.log" 2>&1 &
           timeout 60 sh -c 'until curl -sf http://localhost:3001/health > /dev/null; do sleep 1; done'
@@ -334,7 +342,7 @@ jobs:
         run: |
           test "$(wc -l < "$RUNNER_TEMP/orders")" -eq 2
           while read -r number; do
-            status=$(docker exec postgres psql -U postgres -tAc "select status from \"Order\" where number = $number")
+            status=$(docker exec postgres psql -U postgres -tAc "select status from \"Order\" where number = $number and \"storeId\" = '$RECHOP_STORE_ID'")
             echo "Order $number: $status"
             test "$status" = PAID
           done < "$RUNNER_TEMP/orders"

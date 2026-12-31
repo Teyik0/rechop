@@ -57,7 +57,7 @@ These protect the buyer and the merchant. Change how they look, never what they 
 ## Rules of the platform
 
 - **Never upgrade Furin alone.** Furin is in alpha: `@teyik0/furin`, `@rechop/sdk`, `elysia` and React are pinned to versions Rechop tests together. To update, take `package.json` and `bun.lock` of the latest `apps/storefront` on [GitHub](https://github.com/Teyik0/rechop/tree/main/apps/storefront), keep your own dependencies, then `bun install`, `bun run check` and `bun run build`.
-- **Keep the pages cached.** Pages are ISR (`.config({ mode: "isr", revalidate: 60, expire: 120 })`): the server reads the API at most once a minute per page, and a change in Rechop shows within two minutes. Past 300 calls in 10 seconds from one address, the API answers 429 for 10 seconds: read lists rather than one product after another, keep the cache, and know that a shared host may share its address with other sites.
+- **Keep the pages cached.** Pages are ISR (`.config({ mode: "isr", revalidate: 60, expire: 120 })`): the server reads the API at most once a minute per page, and a change in Rechop shows within two minutes. `/cart`, `/checkout`, `/terms` and `/privacy` are rendered at each visit and read the API each time. Past 300 calls in 10 seconds from one address, the API answers 429 for 10 seconds: read lists rather than one product after another, keep the cache, and know that a shared host may share its address with other sites.
 - **No `PROXY_SECRET`**, nor any other secret of Rechop: the site needs none and must hold none.
 - **Google sign-in** is offered when `googleSignIn` of the store is true. It works on `http://localhost` and on a proven domain only (below), and Google brings the customer back to the home page.
 
@@ -125,7 +125,7 @@ Ask the merchant before deploying anything, on an account of theirs (**Person**)
 **Railway** (default). The `Dockerfile` builds and runs the site; Railway finds it at the root of the folder.
 
 1. Push the folder to a GitHub repository of the merchant, then on Railway: New Project › Deploy from GitHub repo. Or, from the folder, `railway login`, `railway init`, `railway up`.
-2. Variables of the service: `RECHOP_STORE_ID`, and `SITE_URL` once the address is known. Railway passes them to the build as well, and sets `PORT` itself.
+2. Variables of the service: `RECHOP_STORE_ID`, and `SITE_URL` once the address is known. Railway passes them to the build as well (the `Dockerfile` declares them as `ARG`), and sets `PORT` itself. Healthcheck path: `/_furin/health/ready`.
 3. Settings › Networking: Generate Domain, or Custom Domain with the merchant's domain (a CNAME at their DNS host).
 
 Railway's terms allow business use; its Hobby plan is presented for personal projects, so a merchant who relies on the site takes Pro. Never host several merchants' sites on one account: Railway forbids hosting for third parties.
