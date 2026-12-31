@@ -152,7 +152,7 @@ What a website must know:
      ssh root@<address> 'cd "$(mktemp -d)" && tar --extract && infra/setup.sh'
    ```
 
-5. Cloudflare. For the first website, an owner of the account opens the zone, SSL/TLS > Custom Hostnames > Enable: it asks for a means of payment, even on the free plan, where 100 names are included and each one more costs $0.10 a month. The token of `sst` needs two more rights on the zone, to edit its Transform Rules and its SSL and Certificates.
+5. Cloudflare. For the first website, an owner of the account opens the zone, SSL/TLS > Custom Hostnames > Enable: it asks for a means of payment, even on the free plan, where 100 names are included and each one more costs $0.10 a month. The token of `sst` needs two more rights on the zone, to edit its Transform Rules and its SSL and Certificates, beside the one to edit its Zone Settings (`rechop-https`).
 
    ```bash
    bunx sst diff --stage production
@@ -162,12 +162,12 @@ What a website must know:
    The diff must delete and replace nothing. For a website it creates two Access resources and a `CustomHostname`, and updates `rechop-tunnel-routes` and `rechop-ssh`. The first one also creates `rechop-dns-sites`, `rechop-sites-origin` and `rechop-sites-noindex`, which the next ones update. The zone holds a single set of response header rules: if one was made by hand in the dashboard, move it to `rechop-sites-noindex` first.
 
 6. In the repository of the website: the secrets `SERVER_SSH_KEY` (`infra/deploy-site-<name>`, then delete it from your disk), `TUNNEL_SERVICE_TOKEN_ID` and `TUNNEL_SERVICE_TOKEN_SECRET`, and the variables `SERVER_HOST_KEY` and `DOMAIN`, the same as here. Put the secrets in an environment restricted to its main branch. Then its first deploy.
-7. At the DNS host of the merchant, **only add** records, all below the new name: never change nor delete one that exists, and never move the name servers. `dig CAA` on the bare domain must answer nothing, or its records must allow Cloudflare's authorities. Custom Hostnames in Cloudflare shows the two values:
+7. At the DNS host of the merchant, **only add** records, all below the new name: never change nor delete one that exists, and never move the name servers. `dig CAA` on the bare domain must answer nothing, or its records must allow Cloudflare's authorities. Custom Hostnames in Cloudflare shows the values:
 
-   | Type | Name (for `nouveau.indiancoffee.fr`)          | Role                                                         |
-   | ---- | --------------------------------------------- | ------------------------------------------------------------ |
-   | TXT  | `_cf-custom-hostname.nouveau.indiancoffee.fr` | Cloudflare may serve the name. Can go once it is active      |
-   | TXT  | `_acme-challenge.nouveau.indiancoffee.fr`     | Its first certificate. Cloudflare renews it alone afterwards |
+   | Type | Name (for `nouveau.indiancoffee.fr`)          | Role                                                                                                  |
+   | ---- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+   | TXT  | `_cf-custom-hostname.nouveau.indiancoffee.fr` | Cloudflare may serve the name. Can go once it is active                                               |
+   | TXT  | `_acme-challenge.nouveau.indiancoffee.fr`     | Its first certificate: two records of this name, one per value. Cloudflare renews it alone afterwards |
 
 8. Once both the hostname and the certificate are `Active`, try it before anyone can reach it:
 
@@ -175,7 +175,7 @@ What a website must know:
    curl --include --connect-to '<host>:443:sites.<domain>:443' https://<host>/ | head -40
    ```
 
-   It must answer 200 with `x-robots-tag: noindex, nofollow` and the page of the website. Stop if it is another page: the last route of the tunnel answers with Spice World, so the tunnel did not receive the name of the website. Cloudflare documents that it forwards it, but not for a tunnel. A 502 means that no release runs.
+   It must answer 200 with `x-robots-tag: noindex, nofollow` and the page of the website. Stop if it is another page: the last route of the tunnel answers with Spice World, so the tunnel did not receive the name of the website. A 502 means that no release runs.
 
 9. Then add the CNAME `<host>` to `sites.<domain>`, the same day, since Cloudflare can drop a name that does not point to it. Open the website.
 10. For its back-office and its payments, the owner adds `https://<host>` to the sites of the store in the dashboard, then the TXT record it shows (`_rechop.<host>`) at the DNS host, beside the one of the bare domain.
