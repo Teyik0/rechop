@@ -1,0 +1,19 @@
+infra/README.md
+  s_8d912dfc75abc2::t_4f57c02de4e62b 165,170,178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d25a552e93b15eb8fad1ec650490e95acbe00b2",
+  "prompts": {},
+  "sessions": {
+    "s_8d912dfc75abc2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "71fb8c2f-b2aa-4f7a-ac46-5dcc6c4f73f3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
