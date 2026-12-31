@@ -1,9 +1,9 @@
 import type { AccountState, Data, Query, Rechop } from "@rechop/sdk";
+import { createRechop } from "@rechop/sdk";
 import { useAccount } from "@rechop/sdk/react";
 import type { ReactNode } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 
-import { rechopOf } from "../lib/api";
 import { useBackFromGoogle } from "../lib/sign-in";
 
 const RETRY_MS = 5000;
@@ -19,16 +19,31 @@ interface Shopper extends AccountState {
 
 const Held = createContext<Shopper | null>(null);
 
+const clients = new Map<string, Rechop>();
+
+const clientOf = (storeId: string, apiUrl: string) => {
+  const key = `${apiUrl} ${storeId}`;
+  const known = clients.get(key);
+  if (known) {
+    return known;
+  }
+  const made = createRechop({ storeId, apiUrl });
+  clients.set(key, made);
+  return made;
+};
+
 export function ShopperProvider({
+  apiUrl,
   children,
   googleOffered,
   storeId,
 }: {
+  apiUrl: string;
   children: ReactNode;
   googleOffered: boolean;
   storeId: string;
 }) {
-  const rechop = rechopOf(storeId);
+  const rechop = clientOf(storeId, apiUrl);
   const { customer, googleError } = useAccount(rechop);
   const [googleInline, setGoogleInline] = useState(false);
   const back = useBackFromGoogle();

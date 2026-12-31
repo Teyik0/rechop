@@ -90,8 +90,6 @@ jobs:
 
       - name: Generate storefront route types
         working-directory: apps/storefront
-        env:
-          API_URL: http://localhost:3001
         run: bunx furin typegen
 
       - name: Generate landing route types
@@ -276,6 +274,8 @@ jobs:
         working-directory: ${{ matrix.app.path }}
         env:
           API_URL: http://localhost:3001
+          RECHOP_API_URL: http://api.internal
+          RECHOP_STORE_ID: 01a265b4-8b32-7d58-8af9-d177d867c192
         run: bun run build
 
   # A GitHub runner is a real machine with systemd: the server is set up and deployed to as in production.
@@ -316,6 +316,8 @@ jobs:
           bun run db:migrate
           bun load/seed.data.ts 100 --offline
           bun load/serve-domain.ts spice-world spice-world.rechop.test spice-world-pr-1.rechop.test
+          id=$(docker exec postgres psql -U postgres -tAc "select id from \"Store\" where handle = 'spice-world'")
+          echo "RECHOP_STORE_ID=$id" >> "$GITHUB_ENV"
           url=$(APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts)
           echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
@@ -330,12 +332,14 @@ jobs:
       - name: Build
         env:
           API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+          RECHOP_API_URL: http://api.internal
         run: bun run build
 
       - name: Pack the release
         run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
           DATABASE_URL: ${{ env.APP_DATABASE_URL }}
+          RECHOP_API_URL: https://api.rechop.test
 
       - name: Set up the server
         run: |

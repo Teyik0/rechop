@@ -1,16 +1,12 @@
+import type { Country } from "@rechop/sdk";
 import { itemKey } from "@rechop/sdk";
-import type { cart as Cart } from "@rechop/server/modules/carts/model";
-import type {
-  checkoutBody,
-  deliveryAddress,
-} from "@rechop/server/modules/orders/model";
-import type { country } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { Activity } from "react";
 
 import { countOf } from "../../../lib/cart";
 import { formatPrice } from "../../../lib/format";
 import { textLink } from "../../../lib/styles";
+import type { CheckoutBody, DeliveryAddress, Quote } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 import { blocker, Perishable, Totals } from "../../cart/components/summary";
 import { AddressForm } from "./address-form";
@@ -48,7 +44,7 @@ export const failureOf = (code: string | undefined, error: string) => ({
   fix: code !== undefined && !NOT_CART.has(code),
 });
 
-export type Sent = Pick<checkoutBody, "addressConfirmed" | "delivery">;
+export type Sent = Pick<CheckoutBody, "addressConfirmed" | "delivery">;
 
 export function Checkout({
   cart,
@@ -70,10 +66,10 @@ export function Checkout({
   termsId,
   unconfirmed,
 }: {
-  cart: Cart;
+  cart: Quote;
   collecting: boolean;
   contact: Contact | undefined;
-  countries: country[];
+  countries: Country[];
   error: string | undefined;
   failure: Failure | undefined;
   leaving: boolean;
@@ -81,11 +77,11 @@ export function Checkout({
   onCollect: (locationId: string) => void;
   onContact: (typed: Contact) => void;
   onOrder: (sent: Sent, typed: Contact) => Promise<void>;
-  onShip: (country: country) => void;
+  onShip: (country: Country) => void;
   pending: boolean;
   place: string | undefined;
-  saved: deliveryAddress | null;
-  shipped: country | undefined;
+  saved: DeliveryAddress | null;
+  shipped: Country | undefined;
   termsId: string;
   unconfirmed: boolean;
 }) {

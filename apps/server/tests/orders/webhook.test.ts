@@ -17,7 +17,6 @@ import {
   stripeAccountOf,
   WHOLE_PAYMENT,
 } from "../utils/helper";
-import { recordPurges } from "../utils/storefront";
 
 describe.concurrent("Stripe webhook", () => {
   let buyer: string;
@@ -119,18 +118,6 @@ describe.concurrent("Stripe webhook", () => {
     expect(await send(type, sessionOf(paid))).toBe(200);
     await expectOrder(pending.id, { status: "CANCELLED" });
     await expectOrder(paid.id, { status: "PAID" });
-  });
-
-  test("an expired checkout of the last unit refreshes its page and the listings", async () => {
-    const order = await createTestOrder(testDb, newBuyer(), "PENDING", {}, 1);
-    const { result, stale } = await recordPurges(() =>
-      send("checkout.session.expired", sessionOf(order)),
-    );
-    expect(result).toBe(200);
-    expect(stale).toEqual([
-      `org:${testDb.shopOrganizationId}:products`,
-      expect.stringContaining("product:"),
-    ]);
   });
 
   test("a duplicate completed event does not revert a refund", async () => {

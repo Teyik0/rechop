@@ -35,7 +35,6 @@ import {
   stockOf,
 } from "../utils/helper";
 import { createShopper, shopperHeaders } from "../utils/shoppers";
-import { recordPurges } from "../utils/storefront";
 import { serveDomains } from "../utils/stores";
 
 await mockUtapi();
@@ -72,7 +71,7 @@ describe.concurrent("Sales isolation", () => {
   });
 
   test("settles another merchant's orders from Stripe in that merchant's catalog", async () => {
-    const { organizationId, product, variantId } = await foreignProduct();
+    const { organizationId, variantId } = await foreignProduct();
     const buyer = newBuyer();
     const expiring = await createMerchantOrder(testDb, {
       organizationId,
@@ -80,14 +79,8 @@ describe.concurrent("Sales isolation", () => {
       variantId,
     });
     expect(await stockOf(testDb, variantId)).toBe(0);
-    const { result, stale } = await recordPurges(() =>
-      sessionEvent("checkout.session.expired", expiring),
-    );
+    const result = await sessionEvent("checkout.session.expired", expiring);
     expect(result.status).toBe(200);
-    expect(stale).toEqual([
-      `org:${organizationId}:products`,
-      `product:${product.id}`,
-    ]);
     expect(await stockOf(testDb, variantId)).toBe(1);
     const paying = await createMerchantOrder(testDb, {
       organizationId,

@@ -1,15 +1,15 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { cart } from "@rechop/server/modules/carts/model";
 import { Link } from "@teyik0/furin/link";
 import { GiftIcon } from "lucide-react";
 
 import { Quantity } from "../../../components/quantity";
 import { formatPrice } from "../../../lib/format";
 import { ghost, shot, textLink } from "../../../lib/styles";
+import type { Quote } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 
 const GONE: Partial<
-  Record<NonNullable<cart["lines"][number]["issue"]>, () => string>
+  Record<NonNullable<Quote["lines"][number]["issue"]>, () => string>
 > = {
   CHOICE_INCOMPLETE: m.cart_line_rebuild,
   CHOICE_UNAVAILABLE: m.cart_line_rebuild,
@@ -25,9 +25,9 @@ export function Line({
   onQuantity,
   pending,
 }: {
-  currency: cart["currency"];
+  currency: Quote["currency"];
   gift: string | null;
-  line: cart["lines"][number];
+  line: Quote["lines"][number];
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
@@ -142,9 +142,9 @@ function Price({
   line,
 }: {
   className: string;
-  currency: cart["currency"];
+  currency: Quote["currency"];
   gift: string | null;
-  line: cart["lines"][number];
+  line: Quote["lines"][number];
 }) {
   const gone = Boolean(line.issue && line.issue !== "INSUFFICIENT_STOCK");
   const total = "text-[19px]/[1.2] tracking-[-0.01em] tabular-nums";
@@ -172,7 +172,7 @@ function Issue({
   onQuantity,
   pending,
 }: {
-  line: cart["lines"][number];
+  line: Quote["lines"][number];
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
@@ -249,7 +249,7 @@ function Issue({
 function Contents({
   contents,
 }: {
-  contents: cart["lines"][number]["contents"];
+  contents: Quote["lines"][number]["contents"];
 }) {
   if (!contents.length) {
     return null;

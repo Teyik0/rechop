@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { lstat, mkdir, rm, unlink } from "node:fs/promises";
+import { lstat, mkdir, rename, rm, unlink } from "node:fs/promises";
 import { createServer } from "node:net";
 import { dirname } from "node:path";
 
@@ -7,7 +7,8 @@ import { $ } from "bun";
 
 const USAGE = `bun scripts/thread-env.ts <up|stop|down|status> [--copy-dev]
 
-  up              start this worktree's own Postgres, point apps/server/.env at it, apply the migrations
+  up              start this worktree's own Postgres, point apps/server/.env at it, apply the migrations,
+                  and point apps/storefront/.env.local at this API and its Spice World store
   up --copy-dev   same, filled with a copy of the shared dev database instead of an empty schema
   stop            stop it and keep its data
   down            stop it and delete its data
@@ -31,6 +32,10 @@ const SERVER_OPTIONS = [
   "-c unix_socket_directories=''",
 ].join(" ");
 const DATABASE_URL_LINE = /^DATABASE_URL=.*$/mu;
+const PORT_LINE = /^PORT=["']?(?<port>\d+)/mu;
+const OLD_STOREFRONT_ENV = /^API_URL=/mu;
+const SERVER_PORT = "3001";
+const SHOP_HANDLE = "spice-world";
 const BREW_POSTGRES = /postgresql@(?<major>\d+)/u;
 const LOCALE_ENV = { LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" };
 
@@ -92,6 +97,7 @@ async function up(copyDev: boolean) {
   if (copyDev) {
     await $`${bin}/psql ${url} -qc analyze`.quiet();
   }
+  await writeStorefrontEnv(url);
   console.log(`DATABASE_URL=${url}`);
 }
 
@@ -174,15 +180,64 @@ async function writeEnvFiles(url: string) {
       ? text.replace(DATABASE_URL_LINE, line)
       : `${text}\n${line}\n`,
   );
-  await Promise.all(
-    ["dashboard", "storefront"].map(async (app) => {
-      const target = `${worktree}/apps/${app}/.env`;
-      const main = `${mainCheckout}/apps/${app}/.env`;
-      if (!existsSync(target) && existsSync(main)) {
-        await Bun.write(target, Bun.file(main));
-      }
+  const dashboardEnv = `${worktree}/apps/dashboard/.env`;
+  const mainDashboardEnv = `${mainCheckout}/apps/dashboard/.env`;
+  if (!existsSync(dashboardEnv) && existsSync(mainDashboardEnv)) {
+    await Bun.write(dashboardEnv, Bun.file(mainDashboardEnv));
+  }
+}
+
+async function writeStorefrontEnv(url: string) {
+  const storefront = `${worktree}/apps/storefront`;
+  const old = `${storefront}/.env`;
+  if (existsSync(old) && OLD_STOREFRONT_ENV.test(await Bun.file(old).text())) {
+    const kept = existsSync(`${old}.old`)
+      ? `${old}.old.${Date.now()}`
+      : `${old}.old`;
+    await rename(old, kept);
+    console.log(
+      `apps/storefront/.env named the API the old way: kept as ${kept.slice(worktree.length + 1)}`,
+    );
+  }
+  const serverEnv = `${worktree}/apps/server/.env`;
+  const port = existsSync(serverEnv)
+    ? (PORT_LINE.exec(await Bun.file(serverEnv).text())?.groups?.port ??
+      SERVER_PORT)
+    : SERVER_PORT;
+  const storeId = (
+    await $`${bin}/psql ${url} -tAc ${`select id from "Store" where handle = '${SHOP_HANDLE}'`}`.text()
+  ).trim();
+  const local = `${storefront}/.env.local`;
+  const text = existsSync(local) ? await Bun.file(local).text() : "";
+  await Bun.write(
+    local,
+    withSettings(text, {
+      RECHOP_API_URL: `http://localhost:${port}`,
+      RECHOP_STORE_ID: storeId,
     }),
   );
+  if (!storeId) {
+    console.log(
+      `No store "${SHOP_HANDLE}" in this database: seed it (apps/server/load/seed.data.ts), then run up again so the storefront sells it.`,
+    );
+  }
+}
+
+function withSettings(text: string, given: Record<string, string>) {
+  const settings = Object.fromEntries(
+    Object.entries(given).filter(([, value]) => value),
+  );
+  const kept = text
+    .split("\n")
+    .filter(
+      (line) =>
+        line &&
+        !Object.keys(settings).some((name) => line.startsWith(`${name}=`)),
+    );
+  const lines = Object.entries(settings).map(
+    ([name, value]) => `${name}=${value}`,
+  );
+  return `${[...kept, ...lines].join("\n")}\n`;
 }
 
 async function copyDevDatabase(url: string) {

@@ -1,10 +1,14 @@
-import { guest } from "@rechop/server/modules/orders/model";
 import { t } from "elysia";
 
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 
-const { email, name } = guest.properties;
+const email = t.String({
+  format: "email",
+  pattern: "\\.[^.@]{2,}$",
+  maxLength: 254,
+});
+const name = t.String({ minLength: 1, maxLength: 200, pattern: "\\S" });
 
 export interface Contact {
   email: string;

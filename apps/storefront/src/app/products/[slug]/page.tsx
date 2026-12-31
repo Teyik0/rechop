@@ -1,8 +1,4 @@
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import type {
-  publicProductResult,
-  publicSingleResult,
-} from "@rechop/server/modules/products/model";
+import type { Locale } from "@rechop/sdk";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -10,11 +6,13 @@ import { useState } from "react";
 
 import { AddToCart } from "../../../components/add-to-cart";
 import { ProductCard } from "../../../components/product-card";
-import { api, pageError, rechopOf } from "../../../lib/api";
 import { formatPrice } from "../../../lib/format";
+import { pageError } from "../../../lib/page-error";
+import { rechop } from "../../../lib/rechop";
 import type { ShippingOffer } from "../../../lib/shipping";
 import { shippingOf } from "../../../lib/shipping";
 import { chip } from "../../../lib/styles";
+import type { Product, SingleProduct } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 import { Gallery } from "./components/gallery";
 import { PackView } from "./components/pack";
@@ -23,23 +21,22 @@ import { columns, crumb, Reassurance, StockLine } from "./components/shared";
 export const route = defineRoute("/products/$slug/")
   .config({
     mode: "isr",
-    revalidate: 600,
+    revalidate: 60,
+    expire: 120,
     params: t.Object({ slug: t.String({ minLength: 1 }) }),
   })
-  .loader(async ({ locale, params, redirect, site }) => {
-    const { data: store, error: unknown } = await api.stores
-      .host({ host: site })
-      .get();
+  .loader(async ({ locale, params, redirect }) => {
+    const [{ data: store, error: unknown }, { data: product, error }] =
+      await Promise.all([
+        rechop.store(),
+        rechop.products.bySlug(params.slug, { locale }),
+      ]);
     if (unknown) {
       if (unknown.status === 404) {
         notFound();
       }
-      throw unknown;
+      throw pageError(unknown);
     }
-    const shop = rechopOf(store.id);
-    const { data: product, error } = await shop.products.bySlug(params.slug, {
-      locale,
-    });
     if (error) {
       if (error.status === 404) {
         notFound();
@@ -54,8 +51,8 @@ export const route = defineRoute("/products/$slug/")
     }
     if (product.kind === "BUNDLE") {
       const [parts, vatIncluded] = await Promise.all([
-        partsOf(store.id, product, locale),
-        chargesVat(store.id, locale),
+        partsOf(product, locale),
+        chargesVat(locale),
       ]);
       return {
         kind: "BUNDLE" as const,
@@ -63,19 +60,18 @@ export const route = defineRoute("/products/$slug/")
         product,
         currency: store.currency,
         shipping: shippingOf(store),
-        storeId: store.id,
         storeName: store.name,
         vatIncluded,
       };
     }
     const [related, vatIncluded] = await Promise.all([
-      shop.products.list({
+      rechop.products.list({
         locale,
         categories: [product.category.id],
         kind: "SINGLE",
         take: 5,
       }),
-      chargesVat(store.id, locale),
+      chargesVat(locale),
     ]);
     if (related.error) {
       throw pageError(related.error);
@@ -86,7 +82,6 @@ export const route = defineRoute("/products/$slug/")
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
       currency: store.currency,
       shipping: shippingOf(store),
-      storeId: store.id,
       storeName: store.name,
       vatIncluded,
     };
@@ -134,7 +129,6 @@ export const route = defineRoute("/products/$slug/")
         pack={data.product}
         parts={data.parts}
         shipping={data.shipping}
-        storeId={data.storeId}
         vatIncluded={data.vatIncluded}
       />
     ) : (
@@ -144,7 +138,6 @@ export const route = defineRoute("/products/$slug/")
           locale={data.locale}
           product={data.product}
           shipping={data.shipping}
-          storeId={data.storeId}
           vatIncluded={data.vatIncluded}
         />
         {data.related.length ? (
@@ -167,11 +160,11 @@ export const route = defineRoute("/products/$slug/")
     ),
   );
 
-type Pack = Extract<publicProductResult, { kind: "BUNDLE" }>;
+type Pack = Extract<Product, { kind: "BUNDLE" }>;
 
 const ALONE_MAX = 24;
 
-async function partsOf(storeId: string, pack: Pack, locale: languageCode) {
+async function partsOf(pack: Pack, locale: Locale) {
   const ids = [
     ...new Set(
       pack.variants.flatMap(({ slots }) =>
@@ -186,7 +179,7 @@ async function partsOf(storeId: string, pack: Pack, locale: languageCode) {
   if (!ids.length) {
     return [];
   }
-  const { data, error } = await rechopOf(storeId).products.list({
+  const { data, error } = await rechop.products.list({
     locale,
     ids,
     kind: "SINGLE",
@@ -198,15 +191,15 @@ async function partsOf(storeId: string, pack: Pack, locale: languageCode) {
   return data;
 }
 
-async function chargesVat(storeId: string, locale: languageCode) {
-  const { data, error } = await rechopOf(storeId).legal({ locale });
+async function chargesVat(locale: Locale) {
+  const { data, error } = await rechop.legal({ locale });
   if (error) {
     throw pageError(error);
   }
   return data.seller?.vatExempt === false;
 }
 
-type Variant = publicSingleResult["variants"][number];
+type Variant = SingleProduct["variants"][number];
 
 const has =
   (ids: string[]) =>
@@ -217,13 +210,11 @@ function ProductView({
   locale,
   product,
   shipping,
-  storeId,
   vatIncluded,
 }: {
-  locale: languageCode;
-  product: publicSingleResult;
+  locale: Locale;
+  product: SingleProduct;
   shipping: ShippingOffer;
-  storeId: string;
   vatIncluded: boolean;
 }) {
   const [variant, setVariant] = useState(
@@ -346,7 +337,6 @@ function ProductView({
               currency={variant.currency}
               locale={locale}
               name={product.name}
-              storeId={storeId}
               variant={variant}
             />
           ) : (
@@ -405,7 +395,7 @@ function ProductView({
   );
 }
 
-type Holder = publicSingleResult["bundles"][number];
+type Holder = SingleProduct["bundles"][number];
 
 function PackOnly({ bundles }: { bundles: Holder[] }) {
   return (

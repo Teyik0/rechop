@@ -1,6 +1,5 @@
 import { rm } from "node:fs/promises";
 
-import { repeatPurgesNow } from "@rechop/server/lib/cdn";
 import { db } from "@rechop/server/lib/db";
 import { deployed, env } from "@rechop/server/lib/env";
 import { flushLogs } from "@rechop/server/lib/observability/evlog";
@@ -69,7 +68,6 @@ process.once("SIGTERM", async () => {
     await Bun.sleep(UNLISTED_MS);
   }
   await Promise.race([app.stop(), Bun.sleep(DRAIN_MS)]);
-  await repeatPurgesNow();
   await Promise.allSettled([flushLogs(), stopTelemetry()]);
   process.exit(0);
 });

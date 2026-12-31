@@ -52,22 +52,14 @@ Reproducible: random choices use a fixed seed and ids are deterministic (sequent
 
 ### `serve-domain.ts`
 
-Makes a store serve more domains, or fewer with `--remove` (`addDomains`, `removeDomains`, the only writers of `StoreDomain` and of its shop MCP resource): the storefront answers on them, its customers sign in there (`entryOrigin`) and the shop MCP accepts tokens for them. Better Auth trusts none of them. Only the platform writes domains: no route takes one, until a store can prove it owns its domain (DNS verification, multi-store PR 16). No origin lives in an environment variable: production gets its domain from the migration that creates the stores, a PR preview from this script (`.github/workflows/preview.yaml`), a local database from the seed, or from this script to keep its data.
+Makes a store serve more domains, or fewer with `--remove` (`addDomains`, `removeDomains`, the only writers of `StoreDomain` and of its shop MCP resource): its customers sign in there (`entryOrigin`) and the shop MCP accepts tokens for them. Better Auth trusts none of them. Only the platform writes domains: no route takes one, until a store can prove it owns its domain (DNS verification, multi-store PR 16). No origin lives in an environment variable: production gets its domain from the migration that creates the stores, a PR preview from this script (`.github/workflows/preview.yaml`), a local database from the seed, or from this script to keep its data.
 
 ```bash
 DATABASE_URL=<url> bun load/serve-domain.ts spice-world localhost:4172
 DATABASE_URL=<url> bun load/serve-domain.ts --remove spice-world localhost:4172
 ```
 
-A server keeps a domain for 30 seconds (`lib/hosts`): every instance stops serving and trusting a removed domain within that time. `--remove` then needs the server's environment (`lib/env.ts`), with `STOREFRONT_SOCKET` and `PROXY_SECRET` to purge the storefront: it drops every page tagged `host:<domain>`, waits those 30 seconds and drops them again, since an API process can still answer from its memory until then. It fails when the storefront still rejects a purge after its retries: run the same command again, which purges the domains even when they are already removed. Wait for it to finish before giving the domain to another store, and remove the domain from the tunnel too, so the server stops answering on it.
-
-For production, from a machine with root access to the server, bring its storefront socket here first:
-
-```bash
-ssh -fNL /tmp/shop.sock:/var/lib/rechop/production/shop.sock root@<address>
-STOREFRONT_SOCKET=/tmp/shop.sock PROXY_SECRET=$(ssh root@<address> cat /etc/rechop/production.secret) \
-  DATABASE_URL=<url> bun load/serve-domain.ts --remove <store> <host>
-```
+A server keeps a domain for 30 seconds (`lib/hosts`): every instance stops serving and trusting a removed domain within that time, so wait that long before giving it to another store, and remove the domain from the tunnel too, so the server stops answering on it. Nothing is purged: a storefront serves one store whatever its host (`RECHOP_STORE_ID`), and its pages expire by themselves.
 
 ### `app-role.ts`
 

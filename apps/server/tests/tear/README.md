@@ -25,7 +25,7 @@ see the server's errors.
 ## Modules
 
 - `harness.ts`: import it first, statically. It creates the database, releases tear's boot hooks,
-  then loads the third-party stubs (storefront purge, address validation, email, Pwned Passwords)
+  then loads the third-party stubs (address validation, email, Pwned Passwords)
   and the Stripe and UploadThing mocks, opens Spice World's Stripe account and puts it on Max. Exports `testDb`,
   `stripe` and `spiceWorldStoreId`. The mock refuses a call that names no merchant account.
 - `clients.ts`: `merchantApi(cookie)`, `spiceWorldMerchant()`, `newMerchant()` (on Max, with

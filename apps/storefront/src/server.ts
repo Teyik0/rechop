@@ -1,58 +1,39 @@
-import { apiFetch, apiProxy, MEMBER_CREDENTIALS } from "@rechop/server/client";
-import { tag } from "@rechop/server/lib/cdn/tags";
-import { originOf } from "@rechop/server/lib/hosts/origins";
-import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
-import { revalidateRoute } from "@rechop/server/revalidate";
-import { furin, notFound, revalidateTag } from "@teyik0/furin";
+import { furin, notFound } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
-import { api } from "./lib/api";
-import { purgeEdge } from "./lib/edge";
-import { env } from "./lib/env";
+import type { EveryLocale } from "./lib/locales";
 import { shopLocales } from "./lib/locales";
-import { shopSite } from "./lib/site";
+import { pageError } from "./lib/page-error";
+import { env, rechop } from "./lib/rechop";
 
-const proxy = apiProxy(
-  env.API_URL,
-  env.PROXY_SECRET,
-  env.BEHIND_EDGE === "1",
-  apiFetch(env.API_SOCKETS),
-  MEMBER_CREDENTIALS,
-);
-
-const app = new Elysia()
-  .all("/api/stores/*", proxy)
-  .all("/shop/mcp", proxy)
-  .use(revalidateRoute(env.PROXY_SECRET, revalidateTag))
-  .use(
-    await furin({
-      style: "nextjs",
-      site: shopSite,
-      cacheTagPurger: purgeEdge,
-      i18n: {
-        locales: LANGUAGE_CODES,
-        resolve: async ({ site }) => {
-          const { data, error } = await api.stores.host({ host: site }).get();
-          if (error) {
-            if (error.status === 404) {
-              notFound();
-            }
-            throw error;
+const app = new Elysia().use(
+  await furin({
+    style: "nextjs",
+    i18n: {
+      locales: ["fr", "en"] satisfies EveryLocale,
+      resolve: async () => {
+        const { data, error } = await rechop.store();
+        if (error) {
+          if (error.status === 404) {
+            notFound();
           }
-          return shopLocales(data.locales);
-        },
-        origin: ({ site }) => originOf(site),
-        tags: ({ site }) => [tag.host(site)],
+          throw pageError(error);
+        }
+        return shopLocales(data.locales);
       },
-    }),
-  );
+      origin: env.SITE_URL,
+      tags: ["locales"],
+      revalidate: 60,
+    },
+  }),
+);
 
 export const port = Number(Bun.env.PORT ?? 4172);
 export const idleTimeout = 120;
 
 if (import.meta.main) {
   app.listen(port, (server) => {
-    console.info(`Spice World : http://localhost:${server.port}`);
+    console.info(`Boutique : http://localhost:${server.port}`);
   });
 }
 export default app;

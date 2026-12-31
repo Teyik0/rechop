@@ -194,6 +194,11 @@ function cloudflareTunnel() {
           { hostname: `dashboard.${domain}`, service: `${sockets}/app.sock` },
           {
             hostname: `spice-world.${domain}`,
+            path: "^/shop/mcp$",
+            service: "unix:/run/rechop/gateway/http.sock",
+          },
+          {
+            hostname: `spice-world.${domain}`,
             service: `${sockets}/shop.sock`,
           },
           { hostname: `ssh.${domain}`, service: "ssh://localhost:22" },
@@ -232,7 +237,7 @@ function cloudflareTunnel() {
     rules: [
       {
         ref: "shop_pages",
-        expression: `http.host eq "spice-world.${domain}" and not starts_with(http.request.uri.path, "/api/")`,
+        expression: `http.host eq "spice-world.${domain}" and http.request.uri.path ne "/shop/mcp"`,
         action: "set_cache_settings",
         actionParameters: {
           cache: true,

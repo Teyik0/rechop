@@ -111,7 +111,6 @@ export async function moveParcel(
   tx: Tx,
   { id, fulfillmentId }: OrderModel.fulfillmentParams,
   { items, locationId }: OrderModel.moveBody,
-  organizationId: string,
 ) {
   await tx
     .select({ id: orderTable.id })
@@ -212,7 +211,7 @@ export async function moveParcel(
     })),
   ]);
   const leaves = parcel.status === "PREPARED" ? "return" : "release";
-  return await refreshMoved(
+  await refreshMoved(
     tx,
     await moveLevels(
       tx,
@@ -221,6 +220,5 @@ export async function moveParcel(
         ...levelDeltas({ ...row, locationId }, "reserve"),
       ]),
     ),
-    organizationId,
   );
 }

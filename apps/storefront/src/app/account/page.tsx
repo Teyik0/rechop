@@ -1,11 +1,13 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { Customer } from "@rechop/sdk";
-import { defineRoute } from "@teyik0/furin";
+import { defineRoute, notFound } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 import { useShopper } from "../../components/shopper";
+import { pageError } from "../../lib/page-error";
+import { rechop } from "../../lib/rechop";
 import { accountError } from "../../lib/sign-in";
 import { btn, solid } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
@@ -17,7 +19,17 @@ import { Section } from "./components/row";
 import { Security } from "./components/security";
 
 export const route = defineRoute("/account/")
-  .config({ mode: "isr", revalidate: 3600 })
+  .config({ mode: "isr", revalidate: 60, expire: 120 })
+  .loader(async () => {
+    const { data: store, error } = await rechop.store();
+    if (error) {
+      if (error.status === 404) {
+        notFound();
+      }
+      throw pageError(error);
+    }
+    return { mcpUrl: store.mcpUrl };
+  })
   .head(() => ({
     meta: [
       { title: m.account_meta_title() },
@@ -25,10 +37,10 @@ export const route = defineRoute("/account/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(() => <Account />);
+  .page(({ mcpUrl }) => <Account mcpUrl={mcpUrl} />);
 
-function Account() {
-  const { customer, rechop, unread } = useShopper();
+function Account({ mcpUrl }: { mcpUrl: string | null }) {
+  const { customer, rechop: client, unread } = useShopper();
   const navigate = useNavigate();
   const [left, setLeft] = useState<"deleted" | "deleting" | "out">();
   const [secured, setSecured] = useState(0);
@@ -61,7 +73,7 @@ function Account() {
           <SignOut
             onLeave={async () => {
               setLeft("out");
-              await rechop.account.signOut();
+              await client.account.signOut();
               await navigate({ to: "/", replace: true });
             }}
           />
@@ -87,15 +99,17 @@ function Account() {
           <Section id="security" title={m.account_section_security()}>
             <Security key={`${customer.id}:${secured}`} />
           </Section>
-          <Section id="assistants" title={m.account_section_assistants()}>
-            <Connect />
-          </Section>
+          {mcpUrl ? (
+            <Section id="assistants" title={m.account_section_assistants()}>
+              <Connect mcpUrl={mcpUrl} />
+            </Section>
+          ) : null}
           <Section id="data" title={m.account_section_data()}>
             <Data
               customer={customer}
               onDelete={async (code) => {
                 setLeft("deleting");
-                const { error } = await rechop.account.delete(code);
+                const { error } = await client.account.delete(code);
                 setLeft(error ? undefined : "deleted");
                 return error ? accountError(error) : undefined;
               }}

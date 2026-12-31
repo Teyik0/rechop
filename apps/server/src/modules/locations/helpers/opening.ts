@@ -98,22 +98,6 @@ export async function readPublished(
   );
 }
 
-export const storesShowing = async (
-  tx: Pick<Tx, "select">,
-  locationId: string,
-) => {
-  const stores = await tx
-    .select({ id: storeTable.id })
-    .from(storeTable)
-    .innerJoin(
-      stockPoolLocationTable,
-      eq(stockPoolLocationTable.stockPoolId, storeTable.stockPoolId),
-    )
-    .where(eq(stockPoolLocationTable.locationId, locationId))
-    .orderBy(asc(storeTable.id));
-  return stores.map(({ id }) => id);
-};
-
 type Edits = NonNullable<LocationModel.patchBody["exceptions"]>;
 
 interface ExceptionPlan {

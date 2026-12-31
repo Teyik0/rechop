@@ -1,7 +1,5 @@
-import type { Data, Quote } from "@rechop/sdk";
+import type { Country, Data, Locale, Quote } from "@rechop/sdk";
 import { useCheckout } from "@rechop/sdk/react";
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import type { country } from "@rechop/server/modules/stores/model";
 import { useNavigate } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
@@ -20,9 +18,9 @@ export function ShopCheckout({
   remembered,
   termsId,
 }: {
-  locale: languageCode;
+  locale: Locale;
   rates: Data<"profile">["shipping"];
-  remembered: country | undefined;
+  remembered: Country | undefined;
   termsId: string;
 }) {
   const navigate = useNavigate();
@@ -84,7 +82,7 @@ export function ShopCheckout({
         const buyer = customer ? { name: typed.name || undefined } : typed;
         checkout.accept(true);
         if (delivery?.method === "PICKUP") {
-          checkout.pickTime(delivery.at);
+          checkout.pickTime(new Date(delivery.at));
         }
         if (delivery?.method === "HOME") {
           const { country: _, ...address } = delivery.address;

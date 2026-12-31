@@ -713,6 +713,7 @@ export const auth = betterAuth({
       consentPage: OAUTH_PAGES.consent,
       resource: mcpResourceUrl,
       enforcePerClientResources: false,
+      resourceSeedMode: "merge",
       scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES, ...SITE_SCOPES],
       resources: [
         {
