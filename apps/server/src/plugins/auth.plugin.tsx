@@ -914,8 +914,17 @@ const servesAccounts = async (request: Request) =>
   !request.headers.has(PUBLIC_ORIGIN_HEADER) ||
   Boolean(await platformOrigin(request));
 
+const READS = new Set(["GET", "HEAD"]);
+
+const isForeignWrite = ({ headers, method }: Request) => {
+  const origin = headers.get("origin");
+  return (
+    origin !== null && !READS.has(method) && !platformOrigins.includes(origin)
+  );
+};
+
 const sessionOf = async (request: Request, disableCookieCache = true) =>
-  (await servesAccounts(request))
+  !isForeignWrite(request) && (await servesAccounts(request))
     ? await auth.api.getSession({
         headers: request.headers,
         query: { disableCookieCache },
