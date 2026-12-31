@@ -1,0 +1,45 @@
+infra/systemd/rechop-site.socket
+  s_8d912dfc75abc2::t_37ac648ef40e10 1-11
+infra/systemd/rechop-site.conf
+  s_8d912dfc75abc2::t_37ac648ef40e10 1-14
+infra/server.test.ts
+  s_8d912dfc75abc2::t_8bda6efdfc5fc7 542,546,595-601
+  s_8d912dfc75abc2::t_79a2e16cfa1866 24,27,34-37,42-45,482-541,543-545,547-594,602-703
+  s_8d912dfc75abc2::t_8a8659a309ea1f 704-705
+infra/deploy.ts
+  s_8d912dfc75abc2::t_d2fae5a3c5dec3 10,22-24,46,51,55-59,62-94,96-109,119-120,141,143,181,183,193,218,227-257,266,298-299,307-313,315,324,335,341-342,348,460-466,555
+  s_8d912dfc75abc2::t_8bda6efdfc5fc7 15,325-334
+  s_8d912dfc75abc2::t_aec8d31b6d37f8 336
+.gitignore
+  s_8d912dfc75abc2::t_bab772306f1820 48
+.github/workflows/ci.yaml
+  s_8d912dfc75abc2::t_bab772306f1820 490-491,504
+infra/systemd/rechop-site.slice
+  s_8d912dfc75abc2::t_37ac648ef40e10 1-5
+sst.config.ts
+  s_8d912dfc75abc2::t_bab772306f1820 206-209,225-228,241-256,328-342,348-350,361-366
+  s_8d912dfc75abc2::t_79a2e16cfa1866 77
+infra/README.md
+  s_8d912dfc75abc2::t_0a2eb12db3f37f 12,39-40,110-174,229,245
+infra/setup.sh
+  s_8d912dfc75abc2::t_37ac648ef40e10 8-10,21-22,24,28-30,58,66-72,90-92,98,101,110-114,119,156,158-163,166-170,172-175
+  s_8d912dfc75abc2::t_bab772306f1820 157,164-165,176
+infra/systemd/rechop-site.service
+  s_8d912dfc75abc2::t_37ac648ef40e10 1-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc3587409e2fab2a2ab5932fc7afac3a96c087eb",
+  "prompts": {},
+  "sessions": {
+    "s_8d912dfc75abc2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "71fb8c2f-b2aa-4f7a-ac46-5dcc6c4f73f3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
