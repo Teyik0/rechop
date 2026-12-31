@@ -1,0 +1,93 @@
+README.md
+  s_5a02057e8ec128::t_d8867b324581d9 15,17
+apps/storefront/messages/fr/common.json
+  s_5a02057e8ec128::t_2eb59ca29a41b1 30-40
+apps/storefront/src/components/not-found.tsx
+  s_5a02057e8ec128::t_900ca851b26091 1-25
+biome.jsonc
+  s_5a02057e8ec128::t_eb19498473b616 16
+apps/storefront/lint/route-definition-first.grit
+  s_5a02057e8ec128::t_29740148601acb 1-7
+apps/storefront/lint/elysia-type-builder.grit
+  s_5a02057e8ec128::t_7309ed53125761 1-14
+scripts/storefront-copy.ts
+  s_5a02057e8ec128::t_2d7c03a39d5167 1-48,50-77
+  s_5a02057e8ec128::t_a70abbde56fabb 49
+apps/storefront/public/fonts/OFL.txt
+  s_5a02057e8ec128::t_d8867b324581d9 1-93
+apps/storefront/Dockerfile
+  s_5a02057e8ec128::t_ed1782ff2fef7d 1-17
+LICENSE
+  s_5a02057e8ec128::t_d8867b324581d9 3-4
+apps/storefront/src/components/failure-panel.tsx
+  s_5a02057e8ec128::t_900ca851b26091 1-33
+apps/storefront/biome.jsonc
+  s_5a02057e8ec128::t_1a5ed767a5cbe1 2,4
+  s_5a02057e8ec128::t_7309ed53125761 5-7
+  s_5a02057e8ec128::t_f9639bede7b21a 39-41
+  s_5a02057e8ec128::t_29740148601acb 3,9,11-30,33-38,42-52,55-69
+  s_5a02057e8ec128::t_94fcf17cab9998 10
+apps/storefront/messages/en/common.json
+  s_5a02057e8ec128::t_2eb59ca29a41b1 30-40
+scripts/storefront-lock.ts
+  s_5a02057e8ec128::t_a5070d35daf1e2 1-23,25-31
+  s_5a02057e8ec128::t_f89426e20db00c 24
+.github/workflows/ci.yaml
+  s_5a02057e8ec128::t_c19debe90c278f 349
+  s_5a02057e8ec128::t_39682012632058 52-54,236-348,350-366
+apps/storefront/bunfig.toml
+  s_5a02057e8ec128::t_19ddfe131090fe 4-7
+apps/storefront/LICENSE
+  s_5a02057e8ec128::t_d8867b324581d9 1-13
+package.json
+  s_5a02057e8ec128::t_265dde39720353 51
+apps/storefront/package.json
+  s_5a02057e8ec128::t_07955c456ee501 5,14,33,42-43
+  s_5a02057e8ec128::t_1f073b1a39476b 13
+apps/storefront/lint/no-promise-chains.grit
+  s_5a02057e8ec128::t_7309ed53125761 1-9
+apps/storefront/src/app/layout.tsx
+  s_5a02057e8ec128::t_900ca851b26091 7,10,56-57
+scripts/storefront-purchase.ts
+  s_5a02057e8ec128::t_80758b6f32a400 12,187-190
+  s_5a02057e8ec128::t_74d53522822f44 1-2,191-193
+  s_5a02057e8ec128::t_06d8f2ac064d56 3-6,8-9,13-61,63,65-104,108-111,113,115-120,122-150,157-158,160-161,163-164,168-183,194-205,223,226
+  s_5a02057e8ec128::t_9cf5b933fe830c 7,10-11,159,162
+  s_5a02057e8ec128::t_9297fb7661deca 62,64,114,206-222,224-225
+  s_5a02057e8ec128::t_a6fd1c08bf86a2 184-186
+  s_5a02057e8ec128::t_265dde39720353 105-107,112,151-156,165-167
+  s_5a02057e8ec128::t_1ffeb2641fa50a 121
+scripts/storefront-images.ts
+  s_5a02057e8ec128::t_6a424711144b0d 1-7,10,12-27,30,32,35-67,71-76,79-114,122-124,128-129,142-152,155-177,191-192,194-196,207-228,234-269,287-288,296-297,304-308
+  s_5a02057e8ec128::t_b5a7c674e370db 9
+  s_5a02057e8ec128::t_64612d1165c03f 153-154,230-233,270,298-303
+  s_5a02057e8ec128::t_c8d67e1a42712e 28-29,31,33-34,77-78,115-121,125-127,130-141,178-190,193,197-206,229
+  s_5a02057e8ec128::t_8df42e803a5835 271-286,289-295
+  s_5a02057e8ec128::t_5c78cae4e361ed 11
+  s_5a02057e8ec128::t_68bf85ff3f846d 8
+  s_5a02057e8ec128::t_53ffe9b6c4a397 68-70
+apps/storefront/src/components/error.tsx
+  s_5a02057e8ec128::t_900ca851b26091 1-30
+apps/storefront/.dockerignore
+  s_5a02057e8ec128::t_ed1782ff2fef7d 1-8
+apps/storefront/bun.lock
+  s_5a02057e8ec128::t_9a30ebd23e2e9b 1-675
+bun.lock
+  s_5a02057e8ec128::t_74c149e12c581f 17,142,152,1753-1754
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ec0e248dae70ca05dbe07b2ac895d61364e29fd",
+  "prompts": {},
+  "sessions": {
+    "s_5a02057e8ec128": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a8e7674-c08f-4329-a2de-cd0272e6403a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
