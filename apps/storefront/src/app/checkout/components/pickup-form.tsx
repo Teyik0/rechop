@@ -1,13 +1,14 @@
-import type { cart as Cart } from "@rechop/server/modules/carts/model";
-import { withIsoDays } from "@rechop/server/modules/locations/opening-hours";
-import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
-import { standardSchema } from "@rechop/ui/lib/schema";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { SubmitButton, useAppForm } from "../../../components/form";
+import {
+  focusFirstError,
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "../../../components/form";
 import { PlaceStatus, Week } from "../../../components/opening-hours";
 import {
   countryName,
@@ -15,14 +16,16 @@ import {
   formatPickupDay,
   formatPickupTime,
 } from "../../../lib/format";
+import { standardSchema } from "../../../lib/schema";
 import { field as control, textLink } from "../../../lib/styles";
+import type { Quote } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 import { getLocale } from "../../../paraglide/runtime";
 import type { Contact } from "./contact";
 import { contactForm } from "./contact";
 import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 
-type Place = Cart["pickupLocations"][number];
+type Place = Quote["pickupLocations"][number];
 
 const canCollect = ({ available, times }: Place) =>
   available && times.length > 0;
@@ -229,7 +232,6 @@ function PlaceChoice({
 }) {
   const { address, available, id, instructions, name, times } = place;
   const selectable = canCollect(place);
-  const open = useMemo(() => withIsoDays(place), [place]);
   return (
     <div
       className={`border bg-white p-4 ${checked ? "border-ink" : "border-ink/24"}`}
@@ -280,7 +282,7 @@ function PlaceChoice({
               : m.checkout_pickup_out_of_stock)()}
           </p>
         )}
-        <PlaceStatus place={open} />
+        <PlaceStatus place={place} />
         {checked && instructions ? (
           <p className="text-mute wrap-anywhere whitespace-pre-line">
             {instructions}
@@ -291,7 +293,7 @@ function PlaceChoice({
             {m.checkout_pickup_hours()}
           </summary>
           <div className="grid gap-4 pt-3">
-            <Week place={open} />
+            <Week place={place} />
           </div>
         </details>
       </div>

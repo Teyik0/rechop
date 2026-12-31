@@ -1,6 +1,5 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { cart as Cart } from "@rechop/server/modules/carts/model";
-import type { country } from "@rechop/server/modules/stores/model";
+import type { Country } from "@rechop/sdk";
 import { Link } from "@teyik0/furin/link";
 import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -10,19 +9,20 @@ import { CountrySelect } from "../../../components/country-select";
 import { TaxLines } from "../../../components/tax-lines";
 import { countryName, formatPickup, formatPrice } from "../../../lib/format";
 import { btn, field } from "../../../lib/styles";
+import type { Quote } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 
 const light = `${btn} bg-soft text-ink not-disabled:hover:bg-bone disabled:cursor-not-allowed disabled:opacity-45`;
 const alert =
   "flex gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full before:bg-flare";
 
-export const codeOutranked = (cart: Pick<Cart, "discount" | "promotions">) =>
+export const codeOutranked = (cart: Pick<Quote, "discount" | "promotions">) =>
   cart.promotions.some(
     ({ code, status }) =>
       code === cart.discount?.code && status === "outranked",
   );
 
-export const blocker = (cart: Cart) => {
+export const blocker = (cart: Quote) => {
   if (!cart.blockedBy) {
     return null;
   }
@@ -48,7 +48,7 @@ export function CheckoutLink({
   children,
   pending,
 }: {
-  cart: Cart;
+  cart: Quote;
   children: ReactNode;
   pending: boolean;
 }) {
@@ -78,11 +78,11 @@ export function Summary({
   pending,
   signedIn,
 }: {
-  cart: Cart;
-  countries: country[];
+  cart: Quote;
+  countries: Country[];
   freeFrom: number | null;
   onCode: (code?: string) => Promise<string | undefined>;
-  onCountry: (country: country) => void;
+  onCountry: (country: Country) => void;
   pending: boolean;
   signedIn: boolean;
 }) {
@@ -167,7 +167,7 @@ const accountLink =
     </Link>
   );
 
-function Collected({ cart }: { cart: Cart }) {
+function Collected({ cart }: { cart: Quote }) {
   const places = cart.pickupLocations.filter(({ available }) => available);
   return cart.shipping && places.length ? (
     <p className="text-[13px]">
@@ -178,7 +178,7 @@ function Collected({ cart }: { cart: Cart }) {
   ) : null;
 }
 
-export function Perishable({ lines }: Pick<Cart, "lines">) {
+export function Perishable({ lines }: Pick<Quote, "lines">) {
   const names = lines.flatMap(({ perishable, productName }) =>
     perishable ? [productName] : [],
   );
@@ -189,7 +189,7 @@ export function Perishable({ lines }: Pick<Cart, "lines">) {
   ) : null;
 }
 
-const readyFrom = ({ pickup: place }: Cart) => {
+const readyFrom = ({ pickup: place }: Quote) => {
   const [first] = place?.times ?? [];
   return place && first
     ? m.checkout_pickup_ready({
@@ -198,7 +198,7 @@ const readyFrom = ({ pickup: place }: Cart) => {
     : undefined;
 };
 
-export function Totals({ cart, ready }: { cart: Cart; ready?: string }) {
+export function Totals({ cart, ready }: { cart: Quote; ready?: string }) {
   const { pickup: place } = cart;
   return (
     <dl className="border-soft/18 grid grid-cols-[1fr_auto] gap-y-2.5 border-t pt-5 text-[15px] tabular-nums">
@@ -256,7 +256,7 @@ export function Totals({ cart, ready }: { cart: Cart; ready?: string }) {
   );
 }
 
-function shippingText({ currency, pickup, shipping, shippingAmount }: Cart) {
+function shippingText({ currency, pickup, shipping, shippingAmount }: Quote) {
   if (pickup) {
     return m.common_pickup_free();
   }
@@ -269,7 +269,7 @@ function shippingText({ currency, pickup, shipping, shippingAmount }: Cart) {
 }
 
 const nextFreeShipping = (
-  { discountAmount, promotions, shipping, subtotalAmount }: Cart,
+  { discountAmount, promotions, shipping, subtotalAmount }: Quote,
   freeFrom: number | null,
 ) =>
   shipping && freeFrom !== null
@@ -283,7 +283,7 @@ const nextFreeShipping = (
       )
     : undefined;
 
-function Shipping({ cart, missing }: { cart: Cart; missing?: number | null }) {
+function Shipping({ cart, missing }: { cart: Quote; missing?: number | null }) {
   if (!(cart.shipping && (missing || !cart.shippingAmount))) {
     return null;
   }
@@ -326,8 +326,8 @@ function Promotions({
   currency,
   promotions,
 }: {
-  currency: Cart["currency"];
-  promotions: Cart["promotions"];
+  currency: Quote["currency"];
+  promotions: Quote["promotions"];
 }) {
   const hints = promotions.flatMap((promotion) => {
     const hint = hintOf(promotion, currency);
@@ -350,8 +350,8 @@ function Promotions({
 }
 
 function hintOf(
-  { missingAmount, missingQuantity, name, status }: Cart["promotions"][number],
-  currency: Cart["currency"],
+  { missingAmount, missingQuantity, name, status }: Quote["promotions"][number],
+  currency: Quote["currency"],
 ) {
   if (status === "unavailable") {
     return m.cart_promotion_unavailable({ promotion: name });
@@ -379,8 +379,8 @@ function Discount({
   onCode,
   outranked,
 }: {
-  currency: Cart["currency"];
-  discount: Cart["discount"];
+  currency: Quote["currency"];
+  discount: Quote["discount"];
   onCode: (code?: string) => Promise<string | undefined>;
   outranked: boolean;
 }) {
@@ -470,8 +470,8 @@ function CodeProblem({
   discount,
   outranked,
 }: {
-  currency: Cart["currency"];
-  discount: NonNullable<Cart["discount"]>;
+  currency: Quote["currency"];
+  discount: NonNullable<Quote["discount"]>;
   outranked: boolean;
 }) {
   if (!discount.problem) {

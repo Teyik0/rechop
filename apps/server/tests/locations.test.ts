@@ -48,7 +48,6 @@ import {
 } from "./utils/helper";
 import { merchantTools } from "./utils/merchant";
 import { signInShopper } from "./utils/shoppers";
-import { recordPurges } from "./utils/storefront";
 import { serveDomains, setPlan } from "./utils/stores";
 
 await mockUtapi();
@@ -1552,19 +1551,15 @@ describe.concurrent("Stock locations", () => {
     expect(await stateIn(store, product.id)).toBe("out");
 
     const name = `Boutique ${randomLowerString(10)}`;
-    const sent = await recordPurges(() =>
-      sellBy(place, { name, stores: { add: [store.id] } }),
-    );
-    expect(sent.result.error).toBeNull();
-    const { data: sold } = sent.result;
+    const sent = await sellBy(place, { name, stores: { add: [store.id] } });
+    expect(sent.error).toBeNull();
+    const { data: sold } = sent;
     expectDefined(sold);
     expect(sold).toMatchObject({
       name,
       stores: [store.id],
       version: place.version + 1,
     });
-    expect(sent.stale).toContain(`store:${store.id}`);
-    expect(sent.stale).not.toContain(`store:${beside.id}`);
     expect(await listOf(store)).toEqual({
       locations: [stocked.id, place.id],
       version: store.version + 1,
@@ -2349,7 +2344,7 @@ describe.concurrent("Stock locations", () => {
     await expectNoDrift(testDb);
   });
 
-  test("purges the shop lists when a store's stock turns low while the total does not", async () => {
+  test("turns a store's stock low while the total does not", async () => {
     const [place, product] = await Promise.all([
       createLocation(),
       createProduct(10, 3),
@@ -2358,60 +2353,11 @@ describe.concurrent("Stock locations", () => {
     await transfer(product.inventoryId, main.id, place.id, 5);
     expect(await stateIn(local, product.id)).toBe("in");
 
-    const { stale } = await recordPurges(() =>
-      transfer(product.inventoryId, place.id, main.id, 2),
-    );
+    await transfer(product.inventoryId, place.id, main.id, 2);
     expect(await stateIn(local, product.id)).toBe("low");
-    expect(stale).toEqual(
-      [
-        `org:${testDb.shopOrganizationId}:products`,
-        `product:${product.id}`,
-      ].toSorted(),
-    );
-    const quiet = await recordPurges(() =>
-      transfer(product.inventoryId, place.id, main.id, 1),
-    );
-    expect(quiet.stale).toEqual([]);
   });
 
-  test("purges the shop lists when one variant sells out while its product stays low", async () => {
-    const category = await createTestCategory({ testDb, attributeCount: 1 });
-    const values = category.attributes[0]?.values ?? [];
-    const { data, error } = await products.post({
-      translations: translated(`poivre ${randomLowerString(8)}`),
-      status: "PUBLISHED",
-      categoryId: category.id,
-      images: [{ position: 0, file: file(image) }],
-      ...ownStock([
-        {
-          prices: priced(500),
-          inventory: { quantity: 10, lowStockAt: 0 },
-          attributeValueIds: [values[0]?.id ?? ""],
-        },
-        {
-          prices: priced(500),
-          inventory: { quantity: 2, lowStockAt: 5 },
-          attributeValueIds: [values[1]?.id ?? ""],
-        },
-      ]),
-    });
-    expect(error).toBeNull();
-    expectSingle(data);
-    const full = data.inventories.find(({ lowStockAt }) => lowStockAt === 0);
-    expectDefined(full);
-
-    const { stale } = await recordPurges(() =>
-      inventories({ id: full.id }).patch({ adjust: -10 }),
-    );
-    expect(stale).toEqual(
-      [
-        `org:${testDb.shopOrganizationId}:products`,
-        `product:${data.id}`,
-      ].toSorted(),
-    );
-  });
-
-  test("purges the shop lists when a threshold turns low the only variant a store prices, while its product stays low", async () => {
+  test("a threshold turns low the only variant a store prices, while its product stays low", async () => {
     const [category, pro] = await Promise.all([
       createTestCategory({ testDb, attributeCount: 1 }),
       openShop(undefined, true),
@@ -2444,17 +2390,9 @@ describe.concurrent("Stock locations", () => {
       (await products({ id: data.id }).get(query)).data?.stockState;
     expect(await listing()).toBe("low");
 
-    const { stale } = await recordPurges(() =>
-      inventories({ id: sold.id }).patch({ lowStockAt: 10 }),
-    );
+    await inventories({ id: sold.id }).patch({ lowStockAt: 10 });
     expect(await stateIn(pro, data.id)).toBe("low");
     expect(await listing()).toBe("low");
-    expect(stale).toEqual(
-      [
-        `org:${testDb.shopOrganizationId}:products`,
-        `product:${data.id}`,
-      ].toSorted(),
-    );
   });
 
   test("caps an organization at its location limit", async () => {

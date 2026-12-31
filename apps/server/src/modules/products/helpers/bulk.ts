@@ -39,7 +39,6 @@ import { validateChange } from "../validators/change";
 import type { VariantRename } from "./bundle-variants";
 import type { BundleLink } from "./bundles";
 import { blockingPacks, inBundleProblem, packedProducts } from "./bundles";
-import { renamed } from "./purge";
 import { listPrices } from "./queries";
 import { slugOf } from "./slug";
 import type { TranslationChange } from "./translations";
@@ -455,7 +454,6 @@ export async function reviewBulk(
       (fallback ? found.translations[fallback] : undefined) ??
       Object.values(found.translations)[0]
     )?.name;
-  let pagesMayMove = false;
   const idle = new Set<string>();
 
   for (const product of products) {
@@ -505,9 +503,6 @@ export async function reviewBulk(
         edits: names,
       })),
     );
-    pagesMayMove ||=
-      product.status !== undefined ||
-      renamed(product.translations, found.translations);
   }
 
   for (const clash of await nameClashes(tx, translations)) {
@@ -521,5 +516,5 @@ export async function reviewBulk(
 
   return problems.length
     ? new BulkProductsRejected(problems)
-    : { translations, memberships, renames, pagesMayMove, idle };
+    : { translations, memberships, renames, idle };
 }

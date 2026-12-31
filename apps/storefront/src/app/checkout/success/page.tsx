@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 import { useEffect } from "react";
 
 import { useShopper } from "../../../components/shopper";
-import { api, rechopOf } from "../../../lib/api";
 import { formatPickup } from "../../../lib/format";
+import { rechop } from "../../../lib/rechop";
 import { ghost, solid, textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
 
@@ -18,18 +18,11 @@ export const route = defineRoute("/checkout/success/")
       session_id: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
     }),
   })
-  .loader(async ({ log, query, site }) => {
+  .loader(async ({ log, query }) => {
     if (!query.session_id) {
       return NOT_READ;
     }
-    const { data: store, error } = await api.stores.host({ host: site }).get();
-    if (error) {
-      if (error.status === 404) {
-        notFound();
-      }
-      throw error;
-    }
-    const returned = await rechopOf(store.id, site).settle({
+    const returned = await rechop.settle({
       sessionId: query.session_id,
     });
     if (returned.error) {
@@ -47,7 +40,6 @@ export const route = defineRoute("/checkout/success/")
       orderId,
       orderNumber,
       status,
-      storeId: store.id,
       pickup: pickupAt && timeZone ? { at: pickupAt, timeZone } : null,
       text:
         status === "PAID" && deliveryMethod === "PICKUP"
@@ -61,15 +53,15 @@ export const route = defineRoute("/checkout/success/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ orderId, orderNumber, pickup, status, storeId, text }) => {
-    const { customer } = useShopper();
+  .page(({ orderId, orderNumber, pickup, status, text }) => {
+    const { customer, rechop: client } = useShopper();
     const signedIn = Boolean(customer);
     const paid = text === "PAID" || text === "COLLECT";
     useEffect(() => {
-      if (orderId && storeId) {
-        rechopOf(storeId).cart.close({ orderId, status });
+      if (orderId) {
+        client.cart.close({ orderId, status });
       }
-    }, [orderId, status, storeId]);
+    }, [client, orderId, status]);
     const { detail, eyebrow, title } = TEXTS[text];
     return (
       <section
@@ -126,7 +118,6 @@ const NOT_READ = {
   orderNumber: null,
   pickup: null,
   status: "PENDING" as const,
-  storeId: null,
   text: "PENDING" as const,
 };
 

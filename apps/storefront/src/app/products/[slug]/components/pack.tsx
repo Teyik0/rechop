@@ -1,11 +1,6 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { languageCode } from "@rechop/server/modules/locales/model";
-import { INLINE_PICKS } from "@rechop/server/modules/products/constants";
-import type {
-  publicListItem,
-  publicProductResult,
-} from "@rechop/server/modules/products/model";
-import type { hostResult } from "@rechop/server/modules/stores/model";
+import type { Locale } from "@rechop/sdk";
+import { INLINE_PICKS } from "@rechop/sdk";
 import { Link } from "@teyik0/furin/link";
 import { PackageIcon } from "lucide-react";
 import { useState } from "react";
@@ -13,15 +8,16 @@ import { useState } from "react";
 import { AddToCart } from "../../../../components/add-to-cart";
 import { ProductCard } from "../../../../components/product-card";
 import { Quantity } from "../../../../components/quantity";
-import { rechopOf } from "../../../../lib/api";
+import { useShopper } from "../../../../components/shopper";
 import { formatPrice } from "../../../../lib/format";
 import type { ShippingOffer } from "../../../../lib/shipping";
 import { chip, ghost, shot, solid } from "../../../../lib/styles";
+import type { ListedProduct, Product, Store } from "../../../../lib/types";
 import { m } from "../../../../paraglide/messages";
 import { Gallery } from "./gallery";
 import { columns, crumb, Reassurance, StockLine } from "./shared";
 
-type Pack = Extract<publicProductResult, { kind: "BUNDLE" }>;
+type Pack = Extract<Product, { kind: "BUNDLE" }>;
 type Variant = Pack["variants"][number];
 type Slot = Variant["slots"][number];
 type Option = Slot["options"][number];
@@ -106,15 +102,13 @@ export function PackView({
   pack,
   parts,
   shipping,
-  storeId,
   vatIncluded,
 }: {
-  currency: hostResult["currency"];
-  locale: languageCode;
+  currency: Store["currency"];
+  locale: Locale;
   pack: Pack;
-  parts: publicListItem[];
+  parts: ListedProduct[];
   shipping: ShippingOffer;
-  storeId: string;
   vatIncluded: boolean;
 }) {
   const [variant, setVariant] = useState(
@@ -207,7 +201,6 @@ export function PackView({
                 locale={locale}
                 name={pack.name}
                 price={variant.fromPrice}
-                storeId={storeId}
                 variant={variant}
               />
             </>
@@ -227,7 +220,6 @@ export function PackView({
           key={variant.id}
           locale={locale}
           pack={pack}
-          storeId={storeId}
           variant={variant}
           vatIncluded={vatIncluded}
         />
@@ -371,14 +363,12 @@ function Composer({
   currency,
   locale,
   pack,
-  storeId,
   variant,
   vatIncluded,
 }: {
-  currency: hostResult["currency"];
-  locale: languageCode;
+  currency: Store["currency"];
+  locale: Locale;
   pack: Pack;
-  storeId: string;
   variant: Variant;
   vatIncluded: boolean;
 }) {
@@ -440,7 +430,6 @@ function Composer({
               onPick={(pick, quantity) => set(slot, pick, quantity)}
               packId={pack.id}
               slot={slot}
-              storeId={storeId}
             />
           ) : (
             slot.options.flatMap(picksOf).map((pick) => (
@@ -536,7 +525,6 @@ function Composer({
           name={pack.name}
           price={total}
           selections={selections}
-          storeId={storeId}
           variant={variant}
         />
       </aside>
@@ -555,17 +543,16 @@ function ChoiceSlot({
   onPick,
   packId,
   slot,
-  storeId,
 }: {
   chosen: Picked[];
-  currency: hostResult["currency"];
+  currency: Store["currency"];
   legend: string;
-  locale: languageCode;
+  locale: Locale;
   onPick: (pick: Pick, quantity: number) => void;
   packId: string;
   slot: Slot;
-  storeId: string;
 }) {
+  const { rechop } = useShopper();
   const [pages, setPages] = useState<
     Record<string, { next: string | null; picks: Pickable[] }>
   >({});
@@ -581,11 +568,10 @@ function ChoiceSlot({
       return;
     }
     setLoading((previous) => new Set(previous).add(option.id));
-    const { data, error } = await rechopOf(storeId).products.picks(
-      packId,
-      option.id,
-      { locale, cursor: pages[option.id]?.next ?? undefined },
-    );
+    const { data, error } = await rechop.products.picks(packId, option.id, {
+      locale,
+      cursor: pages[option.id]?.next ?? undefined,
+    });
     setFailed(error !== null);
     if (data) {
       const picks = data.picks.filter(
@@ -695,7 +681,7 @@ function PickRow({
   quantity,
   single,
 }: {
-  currency: hostResult["currency"];
+  currency: Store["currency"];
   free: number;
   image?: string;
   name: string;

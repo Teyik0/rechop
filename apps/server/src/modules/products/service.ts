@@ -1,8 +1,4 @@
-import {
-  MAX_CDN_AGE_MINUTES,
-  purgeOnSuccess,
-  tag,
-} from "@rechop/server/lib/cdn";
+import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { enqueueImageCheck } from "@rechop/server/lib/images";
@@ -67,9 +63,8 @@ import {
   linkedProducts,
   lockSinglePatch,
   packedProducts,
-  packsHoldingStock,
 } from "./helpers/bundles";
-import { collectionPacks, offeredBy, offersMoved } from "./helpers/choice";
+import { collectionPacks, offersMoved } from "./helpers/choice";
 import {
   applyCollections,
   planCollections,
@@ -82,7 +77,6 @@ import { refreshListing, refreshPerUnit } from "./helpers/listing";
 import { pageIds, stockFigures } from "./helpers/page";
 import { pagePicks, pickOption } from "./helpers/picks";
 import { publicProduct } from "./helpers/public";
-import { productPurge, renamed } from "./helpers/purge";
 import type { ShopRef } from "./helpers/queries";
 import {
   bySlug,
@@ -122,6 +116,7 @@ import {
   editedTranslations,
   firstName,
   nameTaken,
+  renamed,
   writeProductTranslations,
 } from "./helpers/translations";
 import { insertVariants, lockVariants } from "./helpers/variants";
@@ -484,8 +479,6 @@ export const productService = {
       return uploaded;
     }
 
-    let freed: string[] = [];
-    let choicePacks: string[] = [];
     const offered = collectionIds ?? [];
     const attempt = () =>
       catchConstraints(
@@ -521,7 +514,9 @@ export const productService = {
           if (conflict) {
             return conflict;
           }
-          choicePacks = await collectionPacks(tx, { collectionIds: offered });
+          const choicePacks = await collectionPacks(tx, {
+            collectionIds: offered,
+          });
           await lockProducts(tx, choicePacks);
           if (await offersMoved(tx, { collectionIds: offered }, choicePacks)) {
             return RELINKED;
@@ -533,7 +528,7 @@ export const productService = {
             perishable,
             status: requestedStatus,
           });
-          freed = await writeProductTranslations(
+          await writeProductTranslations(
             tx,
             [{ productId: id, texts }],
             locales,
@@ -562,18 +557,7 @@ export const productService = {
     if (product instanceof Error) {
       return product;
     }
-    return purgeOnSuccess(
-      organizationId,
-      status("Created", product as ProductModel.productResult),
-      {
-        stale: [
-          tag.products(organizationId),
-          ...choicePacks.map(tag.product),
-          ...offered.map(tag.collection),
-        ],
-        gone: freed.map(tag.product),
-      },
-    );
+    return status("Created", product as ProductModel.productResult);
   },
 
   async patch({
@@ -635,7 +619,7 @@ export const productService = {
     const linked = linkedBy(vOps);
     const texts = editedTranslations(current.translations, translations);
     const edited = translations && texts;
-    const { category, missing, packs, inPack } = await withTenant(
+    const { category, missing, inPack } = await withTenant(
       organizationId,
       async (tx) => {
         const read = categoryChanged
@@ -652,10 +636,6 @@ export const productService = {
             prices: vOps,
             texts: edited,
           }),
-          packs: await bundlesOf(
-            tx,
-            current.variants.map((variant) => variant.id),
-          ),
           inPack: (await packedProducts(tx, [{ id, collections }])).has(id),
         };
       },
@@ -724,10 +704,6 @@ export const productService = {
     const blocking = blockingPacks(current.status, requestedStatus);
 
     const held = heldStock(current, vOps, stockOps, requestedStatus);
-    let consumers: string[] = [];
-    let packaged: string[] = [];
-    let freed: string[] = [];
-    let choicePacks: string[] = [];
     const offered = referenced(collections);
     const offering = picksMoved(current, {
       requestedStatus,
@@ -772,7 +748,7 @@ export const productService = {
           if (locales instanceof Error) {
             return locales;
           }
-          choicePacks = await offeringPacks(tx);
+          const choicePacks = await offeringPacks(tx);
           const locked = await lockSinglePatch(tx, {
             productId: id,
             variantIds: current.variants.map((variant) => variant.id),
@@ -822,7 +798,7 @@ export const productService = {
             return await staleProduct(tx, id, expectedVersion);
           }
 
-          freed = await writeProductTranslations(
+          await writeProductTranslations(
             tx,
             [{ productId: id, texts, current: current.translations }],
             locales,
@@ -839,7 +815,7 @@ export const productService = {
             tx,
             collections ? [{ productId: id, ...collections }] : [],
           );
-          consumers = await writeStock(tx, id, {
+          await writeStock(tx, id, {
             vOps,
             stockOps,
             unlinked,
@@ -850,43 +826,13 @@ export const productService = {
             imageRefs,
           });
           await relinkImages(tx, id, current.variants, imageRefs, vOps?.update);
-          packaged = await packsHoldingStock(
-            tx,
-            (stockOps?.update ?? []).flatMap((stock) =>
-              stock.name === undefined ? [] : [stock.id],
-            ),
-          );
           await applyCollections(tx, memberships);
           await refreshListing(tx, choicePacks);
 
           return (await find({ id }, tx)) as ProductModel.productResult;
         }),
       );
-    const outcome = await settle(attempt);
-    const purged = productPurge(
-      organizationId,
-      [id],
-      renamed(translations, current.translations) ||
-        requestedStatus !== undefined,
-      freed,
-    );
-    return purgeOnSuccess(organizationId, outcome, {
-      ...purged,
-      stale: [
-        ...purged.stale,
-        ...new Set(
-          [
-            ...consumers,
-            ...packaged,
-            ...packs.map((pack) => pack.productId),
-            ...choicePacks,
-          ]
-            .filter((consumer) => consumer !== id)
-            .map(tag.product),
-        ),
-        ...offered.map(tag.collection),
-      ],
-    });
+    return await settle(attempt);
   },
 
   async bulkPatch({
@@ -897,11 +843,6 @@ export const productService = {
     const translating = products.some(
       (product) => product.translations || product.variants,
     );
-    let freed: string[] = [];
-    let neighbours: string[] = [];
-    let choicePacks: string[] = [];
-    let renamedOffers: string[] = [];
-    let pagesMayMove = false;
     const offered = [
       ...new Set(
         products.flatMap((product) => referenced(product.collections)),
@@ -918,7 +859,7 @@ export const productService = {
         withTenant(organizationId, async (tx) => {
           const locales = translating ? await lockLocales(tx) : [];
           const related = linkedProducts(await bundleLinks(tx, ids));
-          choicePacks = await collectionPacks(tx, {
+          const choicePacks = await collectionPacks(tx, {
             productIds: ids,
             collectionIds: offered,
           });
@@ -938,21 +879,6 @@ export const productService = {
           ) {
             return RELINKED;
           }
-          const changed = new Set(
-            products.flatMap((product) =>
-              product.status || product.translations ? [product.id] : [],
-            ),
-          );
-          neighbours = links.flatMap(({ bundleId, productId }) => {
-            if (!ids.includes(bundleId)) {
-              return [bundleId];
-            }
-            return changed.has(bundleId) ? [productId] : [];
-          });
-          renamedOffers = await offeredBy(
-            tx,
-            ids.filter((id) => changed.has(id)),
-          );
           const reviewed = await reviewBulk(
             tx,
             products,
@@ -975,11 +901,7 @@ export const productService = {
                 ids.filter((id) => !reviewed.idle.has(id)),
               ),
             );
-          freed = await writeProductTranslations(
-            tx,
-            reviewed.translations,
-            locales,
-          );
+          await writeProductTranslations(tx, reviewed.translations, locales);
           await renameBundleVariants(tx, reviewed.renames);
           await setCollections(tx, reviewed.memberships);
           await refreshListing(tx, choicePacks);
@@ -987,7 +909,6 @@ export const productService = {
             tx,
             locked.stocks.map((stock) => stock.id),
           );
-          ({ pagesMayMove } = reviewed);
           return {
             count: products.length,
             products: products.map(({ id, version }) => ({
@@ -997,29 +918,17 @@ export const productService = {
           };
         }),
       );
-    const outcome = await settle(attempt);
-    const purged = productPurge(organizationId, ids, pagesMayMove, freed);
-    return purgeOnSuccess(organizationId, outcome, {
-      ...purged,
-      stale: [
-        ...purged.stale,
-        ...new Set([...neighbours, ...choicePacks].map(tag.product)),
-        ...new Set([...offered, ...renamedOffers].map(tag.collection)),
-      ],
-    });
+    return await settle(attempt);
   },
 
   async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {
-    let held: string[] = [];
-    let offered: string[] = [];
-    let choicePacks: string[] = [];
     const attempt = () =>
       catchConstraints(
         [ProductStockShared, StockInBundle, VariantInBundle],
         withTenant(organizationId, async (tx) => {
           const stocks = await lockProductStock(tx, [id]);
           await lockVariants(tx, eq(productVariantTable.productId, id));
-          choicePacks = await collectionPacks(tx, { productIds: [id] });
+          const choicePacks = await collectionPacks(tx, { productIds: [id] });
           // Locked first: no image can be added before the cascade removes them.
           const locked = await tx
             .select({ id: productTable.id })
@@ -1036,10 +945,6 @@ export const productService = {
           ) {
             return RELINKED;
           }
-          held = (await bundleLinks(tx, [id])).flatMap(
-            ({ bundleId, productId }) => (bundleId === id ? [productId] : []),
-          );
-          offered = await offeredBy(tx, [id]);
           const variantIds = (
             await tx
               .select({ id: productVariantTable.id })
@@ -1108,14 +1013,6 @@ export const productService = {
           return status("OK");
         }),
       );
-    const outcome = await settle(attempt);
-    return purgeOnSuccess(organizationId, outcome, {
-      stale: [
-        tag.products(organizationId),
-        ...new Set([...held, ...choicePacks].map(tag.product)),
-        ...offered.map(tag.collection),
-      ],
-      gone: [tag.product(id)],
-    });
+    return await settle(attempt);
   },
 };

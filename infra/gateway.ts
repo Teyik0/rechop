@@ -1,4 +1,9 @@
+import { isShopMcp, readSecret, toShopMcp } from "./shop-mcp.ts";
+
 const LINKS = Bun.env.LINKS ?? "/var/lib/rechop";
+const SECRET =
+  Bun.env.PROXY_SECRET_FILE ?? "/etc/rechop-gateway/production.secret";
+const SHOP = /^spice-world\./u;
 const PREVIEWS = Bun.env.PREVIEWS_SOCKET ?? "/run/rechop/previews/http.sock";
 const PUBLIC_API = /^api\./u;
 const PUBLIC_PATH = /^\/(?:stores\/|openapi\/public$)/u;
@@ -35,6 +40,12 @@ const send = (request: Request, socket: string) =>
     unix: socket,
   });
 
+const unavailable = () =>
+  Response.json(
+    { status: 503, title: "Service Unavailable" },
+    { status: 503, headers: UNAVAILABLE },
+  );
+
 let turn = 0;
 
 const inTurn = () => {
@@ -57,10 +68,7 @@ const callApi = async (
   } catch (error) {
     return others.length > 0 && canRepeat(request, error)
       ? await callApi(request, others)
-      : Response.json(
-          { status: 503, title: "Service Unavailable" },
-          { status: 503, headers: UNAVAILABLE },
-        );
+      : unavailable();
   }
 };
 
@@ -87,10 +95,20 @@ const publicApi = (request: Request, pathname: string) => {
   return callApi(request);
 };
 
+const shopMcp = async (request: Request, hostname: string) => {
+  const secret = await readSecret(SECRET);
+  return secret
+    ? await callApi(toShopMcp(request, hostname, secret))
+    : unavailable();
+};
+
 Bun.serve({
   ...address,
   fetch(request) {
     const { hostname, pathname } = new URL(request.url);
+    if (SHOP.test(hostname) && isShopMcp(pathname)) {
+      return shopMcp(request, hostname);
+    }
     if (PUBLIC_API.test(hostname) && PUBLIC_PATH.test(pathname)) {
       return publicApi(request, pathname);
     }

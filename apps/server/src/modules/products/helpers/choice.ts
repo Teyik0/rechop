@@ -446,29 +446,6 @@ export async function lockCollections(
   }
 }
 
-export async function offeredBy(
-  tx: Pick<Tx, "selectDistinct">,
-  packIds: string[],
-) {
-  if (!packIds.length) {
-    return [];
-  }
-  const rows = await tx
-    .selectDistinct({ id: bundleSlotOptionTable.collectionId })
-    .from(bundleSlotOptionTable)
-    .innerJoin(
-      bundleSlotTable,
-      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
-    )
-    .where(
-      and(
-        inArray(bundleSlotTable.bundleProductId, packIds),
-        isNotNull(bundleSlotOptionTable.collectionId),
-      ),
-    );
-  return rows.flatMap((row) => row.id ?? []);
-}
-
 type PackScope = Parameters<typeof collectionPacks>[1];
 
 export async function offersMoved(
@@ -523,7 +500,7 @@ export async function crossedChoicePacks(
     return flipped || move.before !== move.after ? [{ ...move, flipped }] : [];
   });
   if (!changed.length) {
-    return { refresh: [], purge: [] };
+    return [];
   }
   const ids = [...new Set(changed.map(({ id }) => id))];
   const { slotId, componentVariantId, inventoryId, collectionId } =
@@ -600,24 +577,13 @@ export async function crossedChoicePacks(
   }
   const movesOf = Map.groupBy(changed, (move) => move.id);
   const refresh = new Set<string>();
-  const purge = new Set<string>();
   for (const row of rows) {
     const needed = demand.get(`${row.bundleVariantId}/${row.stockId}`) ?? 0;
     for (const move of movesOf.get(row.stockId) ?? []) {
-      const least = Math.min(move.before, move.after);
-      const most = Math.max(move.before, move.after);
-      const tight = least < needed;
-      if (move.flipped || tight) {
+      if (move.flipped || Math.min(move.before, move.after) < needed) {
         refresh.add(row.packId);
-      }
-      if (
-        move.flipped ||
-        tight ||
-        (row.perUnit > least && row.perUnit <= most)
-      ) {
-        purge.add(row.packId);
       }
     }
   }
-  return { refresh: [...refresh], purge: [...purge] };
+  return [...refresh];
 }

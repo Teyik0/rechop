@@ -1,15 +1,15 @@
-import type { languageCode } from "@rechop/server/modules/locales/model";
 import { useLocale } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 
 import { m } from "../paraglide/messages";
+import type { Locale } from "../paraglide/runtime";
 
 interface Language {
-  code: languageCode;
+  code: Locale;
   name: string;
 }
 
-export const languageOf = (code: languageCode): Language => ({
+export const languageOf = (code: Locale): Language => ({
   code,
   name: new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code,
 });

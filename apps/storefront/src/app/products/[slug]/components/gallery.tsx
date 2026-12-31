@@ -1,10 +1,10 @@
-import type { publicProductResult } from "@rechop/server/modules/products/model";
 import { useRef, useState } from "react";
 
 import { shot } from "../../../../lib/styles";
+import type { Product } from "../../../../lib/types";
 import { m } from "../../../../paraglide/messages";
 
-type Image = publicProductResult["images"][number];
+type Image = Product["images"][number];
 
 interface Shown {
   images: Image[];

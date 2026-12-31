@@ -1,6 +1,5 @@
 import "./globals.css";
 import "../lib/i18n";
-import { originOf } from "@rechop/server/lib/hosts/origins";
 import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
@@ -9,35 +8,39 @@ import { GoogleReturn } from "../components/google-return";
 import { languageOf, Languages } from "../components/languages";
 import { OpeningHours } from "../components/opening-hours";
 import { ShopperProvider } from "../components/shopper";
-import { api, pageError, rechopOf } from "../lib/api";
 import { shopLocales } from "../lib/locales";
 import { localBusiness } from "../lib/opening-hours";
+import { pageError } from "../lib/page-error";
+import { env, rechop } from "../lib/rechop";
 import type { ShippingOffer } from "../lib/shipping";
 import { shippingOf, shippingPromise } from "../lib/shipping";
 import { m } from "../paraglide/messages";
 
 export const route = defineRootRoute()
-  .config({ mode: "ssg" })
-  .loader(async ({ site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
+  .config({ mode: "isr", revalidate: 60, expire: 120 })
+  .loader(async () => {
+    const [{ data: store, error }, places] = await Promise.all([
+      rechop.store(),
+      rechop.locations(),
+    ]);
     if (error) {
       if (error.status === 404) {
         notFound();
       }
-      throw error;
+      throw pageError(error);
     }
-    const places = await rechopOf(store.id).locations();
     if (places.error) {
       throw pageError(places.error);
     }
     return {
+      apiUrl: env.RECHOP_API_URL,
       googleSignIn: store.googleSignIn,
       languages: shopLocales(store.locales).locales.map(languageOf),
       locations: places.data,
       shipping: shippingOf(store),
       storeId: store.id,
       storeName: store.name,
-      url: originOf(site),
+      url: env.SITE_URL,
     };
   })
   .head(({ locations, storeName, url }) => ({
@@ -50,6 +53,7 @@ export const route = defineRootRoute()
   }))
   .layout(
     ({
+      apiUrl,
       children,
       googleSignIn,
       languages,
@@ -89,7 +93,11 @@ export const route = defineRootRoute()
           <HeadContent />
         </head>
         <body className="group/body bg-fog text-ink text-[15px]/[1.6] antialiased">
-          <ShopperProvider googleOffered={googleSignIn} storeId={storeId}>
+          <ShopperProvider
+            apiUrl={apiUrl}
+            googleOffered={googleSignIn}
+            storeId={storeId}
+          >
             <a
               className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
               href="#contenu"
@@ -125,7 +133,7 @@ export const route = defineRootRoute()
                   <Link className={navLink} to="/account">
                     {m.common_nav_account()}
                   </Link>
-                  <CartLink className={navLink} storeId={storeId} />
+                  <CartLink className={navLink} />
                   <Languages languages={languages} />
                 </span>
               </nav>

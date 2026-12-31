@@ -1,21 +1,21 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { deliveryAddress } from "@rechop/server/modules/orders/model";
-import { shippingAddress } from "@rechop/server/modules/orders/model";
-import {
-  hasPostalCode,
-  postalCodePattern,
-} from "@rechop/server/modules/stores/constants";
-import type { country } from "@rechop/server/modules/stores/model";
-import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
-import { standardSchema } from "@rechop/ui/lib/schema";
+import type { Country } from "@rechop/sdk";
+import { hasPostalCode, postalCodePattern } from "@rechop/sdk";
 import { t } from "elysia";
 import { LockIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 
 import { CountrySelect } from "../../../components/country-select";
-import { SubmitButton, useAppForm } from "../../../components/form";
+import {
+  focusFirstError,
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "../../../components/form";
 import { countryName } from "../../../lib/format";
+import { standardSchema } from "../../../lib/schema";
 import { field as input } from "../../../lib/styles";
+import type { DeliveryAddress } from "../../../lib/types";
 import { m } from "../../../paraglide/messages";
 import type { Locale } from "../../../paraglide/runtime";
 import { getLocale } from "../../../paraglide/runtime";
@@ -25,19 +25,20 @@ import { emailField } from "./contact";
 import { Street } from "./street";
 import { acceptedTerms, PrivacyNote, TermsLabel } from "./terms";
 
-const { city, line1, name, postalCode } = shippingAddress.properties;
+const line = t.String({ minLength: 1, maxLength: 200 });
+const postalCode = t.String({ maxLength: 16 });
 
 const addressForm = (
   locale: Locale,
-  shipped: country,
+  shipped: Country,
   signedIn: boolean,
   termsId: string,
 ) =>
   standardSchema(
     t.Object({
       email: emailField(locale, signedIn),
-      name: { ...name, error: m.checkout_name_error({}, { locale }) },
-      line1: { ...line1, error: m.checkout_street_error({}, { locale }) },
+      name: { ...line, error: m.checkout_name_error({}, { locale }) },
+      line1: { ...line, error: m.checkout_street_error({}, { locale }) },
       line2: t.String({
         maxLength: 200,
         error: m.checkout_line2_error({}, { locale }),
@@ -50,7 +51,7 @@ const addressForm = (
             ? m.checkout_postal_code_error_fr({}, { locale })
             : m.checkout_postal_code_error({}, { locale }),
       },
-      city: { ...city, error: m.checkout_city_error({}, { locale }) },
+      city: { ...line, error: m.checkout_city_error({}, { locale }) },
       region: t.String({
         maxLength: 200,
         error: m.checkout_line2_error({}, { locale }),
@@ -59,7 +60,7 @@ const addressForm = (
     }),
   );
 
-const WITH_REGION = new Set<country>([
+const WITH_REGION = new Set<Country>([
   "AR",
   "AU",
   "BR",
@@ -91,16 +92,16 @@ export function AddressForm({
   unconfirmed,
 }: {
   contact: Contact | undefined;
-  countries: country[];
-  country: country;
+  countries: Country[];
+  country: Country;
   leaving: boolean;
   maxDays?: number;
   name?: string;
-  onCountry: (country: country) => void;
+  onCountry: (country: Country) => void;
   onContact: (typed: Contact) => void;
   onOrder: (sent: Sent, contact: Contact) => Promise<void>;
   pricing: boolean;
-  saved: deliveryAddress | null;
+  saved: DeliveryAddress | null;
   termsId: string;
   unconfirmed: boolean;
 }) {

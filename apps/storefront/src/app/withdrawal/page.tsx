@@ -1,12 +1,11 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { TAKE_MAX } from "@rechop/server/modules/constants";
-import { defineRoute, notFound } from "@teyik0/furin";
+import { TAKE_MAX } from "@rechop/sdk";
+import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { useState } from "react";
 
 import { useOrders, useShopper } from "../../components/shopper";
-import { api } from "../../lib/api";
 import { lineName } from "../../lib/order-line";
 import { m } from "../../paraglide/messages";
 import { Withdrawal } from "./components/withdrawal";
@@ -16,25 +15,15 @@ export const route = defineRoute("/withdrawal/")
     mode: "ssr",
     query: t.Object({ order: t.Optional(t.String()) }),
   })
-  .loader(async ({ site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
-    if (error) {
-      if (error.status === 404) {
-        notFound();
-      }
-      throw error;
-    }
-    return { storeId: store.id };
-  })
   .head(() => ({
     meta: [
       { title: m.withdrawal_meta_title() },
       { name: "description", content: m.withdrawal_meta_description() },
     ],
   }))
-  .page(({ query: { order }, storeId }) => (
+  .page(({ query: { order } }) => (
     <div className="px-gutter mx-auto max-w-3xl pt-40" data-header="ink">
-      <Prefilled order={order} storeId={storeId} />
+      <Prefilled order={order} />
       <p className="text-mute mt-10 text-[13px]">
         <ParaglideMessage
           inputs={{}}
@@ -56,7 +45,7 @@ export const route = defineRoute("/withdrawal/")
 
 const WITHDRAWABLE = { take: TAKE_MAX };
 
-function Prefilled({ order, storeId }: { order?: string; storeId: string }) {
+function Prefilled({ order }: { order?: string }) {
   const { customer, unread } = useShopper();
   const read = useOrders(WITHDRAWABLE);
   const [alone, setAlone] = useState(false);
@@ -86,7 +75,6 @@ function Prefilled({ order, storeId }: { order?: string; storeId: string }) {
           number,
           withdrawnAt,
         }))}
-      storeId={storeId}
     />
   );
 }

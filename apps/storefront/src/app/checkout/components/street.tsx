@@ -1,11 +1,11 @@
-import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { AddressInput } from "@rechop/ui/components/address-input";
+import type { Country } from "@rechop/sdk";
 import { useLocale } from "@teyik0/furin";
 import type { ComponentProps } from "react";
 import { useId } from "react";
 
 import { FormField } from "../../../components/form";
 import { useShopper } from "../../../components/shopper";
+import { AddressInput } from "../../../components/ui/address-input";
 import { Input } from "../../../components/ui/input";
 import { m } from "../../../paraglide/messages";
 
@@ -18,7 +18,7 @@ export function Street({
   ComponentProps<typeof AddressInput>,
   "name" | "onBlur" | "onPick" | "onValueChange" | "value"
 > & {
-  country: StoreModel.country;
+  country: Country;
   errors: ({ message?: string } | undefined)[];
   invalid: boolean;
 }) {
@@ -37,9 +37,7 @@ export function Street({
         aria-invalid={invalid}
         autoComplete="shipping address-line1"
         id={id}
-        itemClassName="rounded-none"
         placeholder={m.checkout_street_placeholder()}
-        popupClassName="rounded-none"
         read={async (placeId, session) => {
           const { data } = await rechop.account.addresses.read({
             placeId,

@@ -181,7 +181,7 @@ const plain = (text: string) =>
 
 const LOCALE = "en" as const;
 const LOCALES = [LOCALE, "fr"] as const;
-const STOREFRONT_HOST = "localhost:4172";
+const SHOP_MCP_HOST = `localhost:${env.PORT}`;
 const PRICING = {
   priceListId: "00000000-0000-7000-8000-ffffffffffff",
   currency: "EUR",
@@ -877,7 +877,7 @@ async function seedStore(tx: Tx) {
       })),
     ),
   );
-  await addDomains(tx, id, [STOREFRONT_HOST]);
+  await addDomains(tx, id, [SHOP_MCP_HOST]);
   await tx
     .insert(shippingRateTable)
     .values({ storeId: id, currency: PRICING.currency, ...SHIPPING });

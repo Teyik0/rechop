@@ -1,7 +1,8 @@
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
-import { api, pageError, rechopOf } from "../../lib/api";
+import { pageError } from "../../lib/page-error";
+import { rechop } from "../../lib/rechop";
 import { chosenCountry, COUNTRY_COOKIE } from "../../lib/shipping";
 import { textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
@@ -9,15 +10,17 @@ import { ShopCheckout } from "./components/shop-checkout";
 
 export const route = defineRoute("/checkout/")
   .config({ mode: "ssr" })
-  .loader(async ({ cookie, locale, site }) => {
-    const { data: store, error } = await api.stores.host({ host: site }).get();
+  .loader(async ({ cookie, locale }) => {
+    const [{ data: store, error }, legal] = await Promise.all([
+      rechop.store(),
+      rechop.legal({ locale }),
+    ]);
     if (error) {
       if (error.status === 404) {
         notFound();
       }
-      throw error;
+      throw pageError(error);
     }
-    const legal = await rechopOf(store.id).legal({ locale });
     if (legal.error) {
       throw pageError(legal.error);
     }

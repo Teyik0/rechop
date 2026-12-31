@@ -1,4 +1,4 @@
-import type { country } from "@rechop/server/modules/stores/model";
+import type { Country } from "@rechop/sdk";
 import { useLocale } from "@teyik0/furin";
 import type { ComponentProps } from "react";
 
@@ -9,8 +9,8 @@ export function CountrySelect({
   onCountry,
   ...props
 }: Omit<ComponentProps<"select">, "children" | "onChange"> & {
-  countries: country[];
-  onCountry: (country: country) => void;
+  countries: Country[];
+  onCountry: (country: Country) => void;
 }) {
   const locale = useLocale();
   return (

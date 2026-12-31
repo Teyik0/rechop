@@ -1,5 +1,3 @@
-import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
-import { standardSchema } from "@rechop/ui/lib/schema";
 import { defineRoute, useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -11,7 +9,12 @@ import {
   passwordField,
   Refusal,
 } from "../../../components/code-form";
-import { SubmitButton, useAppForm } from "../../../components/form";
+import {
+  focusFirstError,
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "../../../components/form";
 import {
   GoogleEntry,
   GoogleLink,
@@ -19,6 +22,7 @@ import {
   useGoogleLink,
 } from "../../../components/google-entry";
 import { useShopper } from "../../../components/shopper";
+import { standardSchema } from "../../../lib/schema";
 import { accountError, useReturnSearch, useSearch } from "../../../lib/sign-in";
 import { m } from "../../../paraglide/messages";
 import { getLocale } from "../../../paraglide/runtime";

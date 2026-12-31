@@ -1,5 +1,6 @@
+import type { AnyFormApi } from "@tanstack/react-form";
 import { createFormHook, createFormHookContexts } from "@tanstack/react-form";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, FormEvent, ReactNode } from "react";
 import { useId } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -122,6 +123,29 @@ export function SubmitButton({
       {children}
     </button>
   );
+}
+
+export const submitOnce = (form: AnyFormApi) => ({
+  action: async () => {
+    if (!form.state.isSubmitting) {
+      await form.handleSubmit();
+    }
+  },
+  onReset: (event: FormEvent) => event.preventDefault(),
+});
+
+export function focusFirstError({ formApi }: { formApi: AnyFormApi }) {
+  const invalid = Object.entries(formApi.state.fieldMeta).find(
+    ([, meta]) => meta && !meta.isValid,
+  );
+  if (invalid) {
+    const form = document.activeElement?.closest("form") ?? document;
+    const field = form.querySelector<HTMLElement>(
+      `[name="${invalid[0]}"], [id="${invalid[0]}"]`,
+    );
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }
 }
 
 export const { useAppForm } = createFormHook({

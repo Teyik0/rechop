@@ -1,4 +1,3 @@
-import { tag } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import { anyOf, rowColumn } from "@rechop/server/lib/db";
 import {
@@ -47,8 +46,6 @@ export const stockRatio = ratioOf(available);
 
 const excluded = (key: (typeof LISTED)[number]) =>
   rowColumn("excluded", productListingTable[key]);
-const differs = (key: (typeof LISTED)[number]) =>
-  sql`${rowColumn("old", productListingTable[key])} is distinct from ${rowColumn("new", productListingTable[key])}`;
 const pricedExcluded = (key: (typeof PRICE_LISTED)[number]) =>
   rowColumn("excluded", priceListListingTable[key]);
 
@@ -61,7 +58,7 @@ export async function refreshListing(
   { restocked = true } = {},
 ) {
   if (productIds?.length === 0) {
-    return [];
+    return;
   }
   const among = (column: SQLWrapper) => productIds && anyOf(column, productIds);
   const locked = await tx
@@ -104,7 +101,7 @@ export async function refreshListing(
     )
     .groupBy(priceTable.priceListId, variants.productId)
     .as("offers");
-  const offered = await tx
+  await tx
     .insert(priceListListingTable)
     .select(
       tx
@@ -130,36 +127,32 @@ export async function refreshListing(
         PRICE_LISTED.map((key) => priceListListingTable[key]),
         sql`, `,
       )}) is distinct from (${sql.join(PRICE_LISTED.map(pricedExcluded), sql`, `)})`,
-    })
-    .returning({ productId: priceListListingTable.productId });
-  const unsold = await tx
-    .delete(priceListListingTable)
-    .where(
-      and(
-        among(priceListListingTable.productId),
-        not(
-          exists(
-            tx
-              .select({ id: priceTable.variantId })
-              .from(priceTable)
-              .innerJoin(
-                productVariantTable,
-                eq(productVariantTable.id, priceTable.variantId),
-              )
-              .where(
-                and(
-                  eq(priceTable.priceListId, priceListListingTable.priceListId),
-                  eq(
-                    productVariantTable.productId,
-                    priceListListingTable.productId,
-                  ),
+    });
+  await tx.delete(priceListListingTable).where(
+    and(
+      among(priceListListingTable.productId),
+      not(
+        exists(
+          tx
+            .select({ id: priceTable.variantId })
+            .from(priceTable)
+            .innerJoin(
+              productVariantTable,
+              eq(productVariantTable.id, priceTable.variantId),
+            )
+            .where(
+              and(
+                eq(priceTable.priceListId, priceListListingTable.priceListId),
+                eq(
+                  productVariantTable.productId,
+                  priceListListingTable.productId,
                 ),
               ),
-          ),
+            ),
         ),
       ),
-    )
-    .returning({ productId: priceListListingTable.productId });
+    ),
+  );
   const sales = tx
     .select({
       productId: variants.productId,
@@ -200,7 +193,7 @@ export async function refreshListing(
     .innerJoin(inventoryTable, eq(inventoryTable.id, drawn.inventoryId))
     .groupBy(drawn.productId)
     .as("stocks");
-  const listed = await tx
+  await tx
     .insert(productListingTable)
     .select(
       tx
@@ -229,21 +222,10 @@ export async function refreshListing(
         LISTED.map((key) => productListingTable[key]),
         sql`, `,
       )}) is distinct from (${sql.join(LISTED.map(excluded), sql`, `)})`,
-    })
-    .returning({
-      productId: productListingTable.productId,
-      shown: sql<boolean>`${differs("stockState")}`,
     });
   if (restocked) {
     await refreshShelves(tx, { productIds, packs });
   }
-  return [
-    ...new Set([
-      ...offered.map(({ productId }) => productId),
-      ...unsold.map(({ productId }) => productId),
-      ...listed.flatMap(({ productId, shown }) => (shown ? [productId] : [])),
-    ]),
-  ];
 }
 
 export async function refreshPerUnit(
@@ -340,11 +322,12 @@ export const crossedConsumers = async (
             ),
           )
       : [];
-  const consumers = [...rows, ...ready].map((row) => row.productId);
-  return {
-    refresh: [...new Set([...consumers, ...choices.refresh])],
-    purge: [...new Set([...consumers, ...choices.purge])],
-  };
+  return [
+    ...new Set([
+      ...[...rows, ...ready].map((row) => row.productId),
+      ...choices,
+    ]),
+  ];
 };
 
 export async function refreshMoved(
@@ -359,20 +342,8 @@ export async function refreshMoved(
     | "execute"
   >,
   moves: StockMove[],
-  organizationId: string,
 ) {
   const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
-  const shown = await refreshListing(tx, [
-    ...new Set([...owners, ...crossed.refresh]),
-  ]);
-  const lowered = moves.flatMap(({ productId, ...move }) =>
-    productId && lowFlipped(move) ? [productId] : [],
-  );
-  const restated = new Set([...crossed.purge, ...lowered, ...shown]);
-  return {
-    stale: restated.size
-      ? [tag.products(organizationId), ...[...restated].map(tag.product)]
-      : [],
-  };
+  await refreshListing(tx, [...new Set([...owners, ...crossed])]);
 }

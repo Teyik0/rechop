@@ -1,5 +1,3 @@
-import type { Purge } from "@rechop/server/lib/cdn";
-import { purge } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { overLimit } from "@rechop/server/lib/rate-limit";
@@ -394,7 +392,6 @@ export const orderService = {
       return await refuse(new StripeUnavailable());
     }
 
-    let restocked: Purge = {};
     let replacedCoupons: { couponId: string; stripeAccountId: string }[] = [];
     let placed = false;
     try {
@@ -485,11 +482,10 @@ export const orderService = {
               Bun.randomUUIDv7,
               pricing.pickupLocationId,
             );
-            restocked = await refreshMoved(
-              tx,
-              [...freed, ...(await shiftStock(tx, taken, "reserve"))],
-              organizationId,
-            );
+            await refreshMoved(tx, [
+              ...freed,
+              ...(await shiftStock(tx, taken, "reserve")),
+            ]);
             replacedCoupons = replaced.coupons;
             await moveUses(tx, cart.code?.codeId, 1);
             await tx.insert(orderTable).values({
@@ -540,7 +536,6 @@ export const orderService = {
       if (result instanceof Error) {
         return await refuse(result);
       }
-      await purge(organizationId, restocked);
       await Promise.all(
         replacedCoupons.map(({ couponId, ...payee }) =>
           deleteStripeCoupon(couponId, accountOf(payee)),
@@ -1048,27 +1043,23 @@ export const orderService = {
     { onStripe = true } = {},
   ) {
     const { organizationId } = payee;
-    const { restocked, couponId } = await withTenant(
-      organizationId,
-      async (tx) => {
-        const [cancelled] = await tx
-          .update(orderTable)
-          .set({ status: "CANCELLED", closedAt: now })
-          .where(pendingOf(payee, where))
-          .returning({
-            couponId: orderTable.stripeCouponId,
-            codeId: orderTable.discountCodeId,
-          });
-        if (!cancelled) {
-          return { restocked: {}, couponId: null };
-        }
-        const taken = await lockUnshipped(tx, where.id);
-        await moveUses(tx, cancelled.codeId, -1);
-        const released = await putBack(tx, where.id, taken, organizationId);
-        return { restocked: released, couponId: cancelled.couponId };
-      },
-    );
-    await purge(organizationId, restocked);
+    const couponId = await withTenant(organizationId, async (tx) => {
+      const [cancelled] = await tx
+        .update(orderTable)
+        .set({ status: "CANCELLED", closedAt: now })
+        .where(pendingOf(payee, where))
+        .returning({
+          couponId: orderTable.stripeCouponId,
+          codeId: orderTable.discountCodeId,
+        });
+      if (!cancelled) {
+        return null;
+      }
+      const taken = await lockUnshipped(tx, where.id);
+      await moveUses(tx, cancelled.codeId, -1);
+      await putBack(tx, where.id, taken);
+      return cancelled.couponId;
+    });
     if (couponId && onStripe) {
       await deleteStripeCoupon(couponId, accountOf(payee));
     }
@@ -1525,25 +1516,13 @@ export const orderService = {
     organizationId: string;
     to: OrderModel.moveBody;
   }) {
-    const moved = await withTenant(organizationId, async (tx) => {
-      const restocked = await moveParcel(
-        tx,
-        { id, fulfillmentId },
-        to,
-        organizationId,
-      );
-      return restocked instanceof Error
-        ? restocked
-        : {
-            account: await orderAccount(tx, id),
-            restocked,
-          };
+    const account = await withTenant(organizationId, async (tx) => {
+      const refused = await moveParcel(tx, { id, fulfillmentId }, to);
+      return refused instanceof Error ? refused : await orderAccount(tx, id);
     });
-    if (moved instanceof Error) {
-      return moved;
+    if (account instanceof Error) {
+      return account;
     }
-    const { account, restocked } = moved;
-    await purge(organizationId, restocked);
     if (account) {
       await this.confirm(
         {
@@ -1577,7 +1556,7 @@ export const orderService = {
       accountOf(payee),
     );
     const written = await withTenant(organizationId, (tx) =>
-      writePaymentState(tx, payee, seen, state),
+      writePaymentState(tx, seen, state),
     );
     if (!written) {
       return await this.syncPayment(
@@ -1589,7 +1568,6 @@ export const orderService = {
     if (written.closes) {
       refundedOrders.add(1);
     }
-    await purge(organizationId, written.restocked);
     return (
       (await findOwnOrder(organizationId, { id: seen.id })) ??
       new OrderNotFound()

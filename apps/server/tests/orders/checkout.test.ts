@@ -53,7 +53,6 @@ import {
   stockOf as helperStockOf,
 } from "../utils/helper";
 import { createShopper } from "../utils/shoppers";
-import { recordPurges } from "../utils/storefront";
 
 const SHORT_OR_REPRICED = /^(?:INSUFFICIENT_STOCK|PRICE_CHANGED)$/u;
 
@@ -265,19 +264,6 @@ describe.concurrent("Order checkout amounts and stock", () => {
     // The webhook triggered by the expiration must not restore stock again
     await expireOrder(order);
     expect(await stockOf(variant.id)).toBe(10);
-  });
-
-  test("admin cancel of the last unit refreshes the CDN copies showing the stock", async () => {
-    const variant = await createVariant(1000, 1);
-    const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
-    const { result, stale } = await recordPurges(() =>
-      admin.orders({ id: order.id }).status.patch({ status: "CANCELLED" }),
-    );
-    expect(result.error).toBeNull();
-    expect(stale).toEqual([
-      `org:${testDb.shopOrganizationId}:products`,
-      `product:${variant.productId}`,
-    ]);
   });
 
   test("admin cancel of an already expired session does not expire it again", async () => {
@@ -573,14 +559,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
     const [parcel] = shipped.fulfillments;
     expectDefined(parcel);
-    const { result, stale } = await recordPurges(() =>
-      admin
-        .orders({ id: shipped.id })
-        .fulfillments({ fulfillmentId: parcel.id })
-        .patch({ status: "PREPARED" }),
-    );
+    const result = await admin
+      .orders({ id: shipped.id })
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({ status: "PREPARED" });
     expect(result.error).toBeNull();
-    expect(stale).toEqual([]);
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 2 });
     expect(await stockOf(variant.id)).toBe(5);
 
@@ -892,14 +875,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const bundle = await createLinkedVariant(testDb, [
         { inventoryId: component.inventoryId, quantityPerUnit: 2 },
       ]);
-      const purges = await recordPurges(
-        await checkoutTogether(
-          ...Array.from({ length: 6 }, (_, i) => [
-            { variantId: i % 2 ? bundle.id : component.id, quantity: 1 },
-          ]),
-        ),
+      const sell = await checkoutTogether(
+        ...Array.from({ length: 6 }, (_, i) => [
+          { variantId: i % 2 ? bundle.id : component.id, quantity: 1 },
+        ]),
       );
-      expect(purges.result.map(({ status }) => Number(status))).toEqual(
+      expect((await sell()).map(({ status }) => Number(status))).toEqual(
         new Array(6).fill(201),
       );
       expect(await stockOf(component.id)).toBe(0);
@@ -925,8 +906,6 @@ describe.concurrent("Order checkout amounts and stock", () => {
         stockState: "out",
         totalStock: null,
       });
-      expect(purges.stale).toContain(`product:${bundle.productId}`);
-      expect(purges.stale).toContain(`product:${component.productId}`);
       await expectNoDrift(testDb);
     });
   });

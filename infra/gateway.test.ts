@@ -6,7 +6,17 @@ import { tmpdir } from "node:os";
 const folder = await mkdtemp(`${tmpdir()}/rechop-gateway-`);
 const SOCKET_PATH = `${folder}/gateway.sock`;
 const PREVIEWS_SOCKET = `${folder}/previews.sock`;
+const PROXY_SECRET_FILE = `${folder}/production.secret`;
+const SECRETS = `${folder}/secrets`;
 const CALLS = 6;
+const FORGED = {
+  authorization: "Bearer stolen",
+  cookie: "session=stolen",
+  "x-api-key": "stolen",
+  "x-proxy-secret": "guessed",
+  "x-public-origin": "https://dashboard.rechop.test",
+  "x-shopper-ip": "198.51.100.1",
+};
 
 interface Received {
   api: string;
@@ -39,8 +49,8 @@ const start = (file: string, env: Record<string, string>) =>
   });
 
 const processes = [
-  start("previews.ts", { SOCKET_PATH: PREVIEWS_SOCKET }),
-  start("gateway.ts", { SOCKET_PATH, PREVIEWS_SOCKET }),
+  start("previews.ts", { SOCKET_PATH: PREVIEWS_SOCKET, SECRETS }),
+  start("gateway.ts", { SOCKET_PATH, PREVIEWS_SOCKET, PROXY_SECRET_FILE }),
 ];
 
 const call = (host: string, path: string, init: RequestInit = {}) =>
@@ -132,14 +142,7 @@ describe("gateway", () => {
   test("forwards the call without what could identify its caller", async () => {
     using _one = await serve("production/api-1");
     using _two = await serve("production/api-2");
-    const removed = {
-      authorization: "Bearer stolen",
-      cookie: "session=stolen",
-      "x-api-key": "stolen",
-      "x-proxy-secret": "guessed",
-      "x-public-origin": "https://dashboard.rechop.test",
-      "x-shopper-ip": "198.51.100.1",
-    };
+    const removed = FORGED;
     const response = await call("api", "/stores/1/cart/quote?locale=fr", {
       method: "POST",
       headers: {
@@ -267,6 +270,70 @@ describe("gateway", () => {
     expect(write.headers.get("access-control-allow-origin")).toBe("*");
     expect((await call("api", "/stores/1/profile")).status).toBe(503);
     expect(seen).toEqual(["POST", "GET", "GET"]);
+  });
+
+  test("sends the shop MCP of Spice World to the API, from its public origin and with the secret", async () => {
+    using _one = await serve("production/api-1");
+    using _two = await serve("production/api-2");
+    const mcp = (host: string, to = "/shop/mcp") =>
+      call(host, to, {
+        method: "POST",
+        headers: { "cf-connecting-ip": "203.0.113.8", ...FORGED },
+        body: '{"jsonrpc":"2.0"}',
+      });
+    expect((await mcp("spice-world")).status).toBe(503);
+    await Bun.write(PROXY_SECRET_FILE, "a-production-secret");
+    const response = await mcp("spice-world");
+    const { api, body, headers, path } = (await response.json()) as Received;
+    expect(api).toStartWith("production/api-");
+    expect([path, body]).toEqual(["/shop/mcp", '{"jsonrpc":"2.0"}']);
+    expect(headers).toMatchObject({
+      "cf-connecting-ip": "203.0.113.8",
+      "x-proxy-secret": "a-production-secret",
+      "x-public-origin": "https://spice-world.rechop.test",
+    });
+    expect(
+      Object.keys(headers).filter(
+        (name) =>
+          name in FORGED &&
+          name !== "x-proxy-secret" &&
+          name !== "x-public-origin",
+      ),
+    ).toEqual([]);
+    const elsewhere = await Promise.all([
+      mcp("spice-world", "/shop/mcp/x"),
+      mcp("spice-world", "/stores/1/profile"),
+      mcp("api", "/shop/mcp"),
+      mcp("dashboard", "/shop/mcp"),
+    ]);
+    expect(elsewhere.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+    await rm(PROXY_SECRET_FILE);
+  });
+
+  test("sends the shop MCP of a preview to its own API, with its own secret", async () => {
+    using _api = await serve("pr-7/api-1");
+    using _shop = await serve("pr-7/shop");
+    const mcp = () =>
+      call("spice-world-pr-7", "/shop/mcp", {
+        method: "POST",
+        headers: FORGED,
+        body: "{}",
+      });
+    expect((await mcp()).status).toBe(502);
+    await Bun.write(`${SECRETS}/pr-7.secret`, "a-preview-secret");
+    const { api, headers } = (await (await mcp()).json()) as Received;
+    expect(api).toBe("pr-7/api-1");
+    expect(headers).toMatchObject({
+      "x-proxy-secret": "a-preview-secret",
+      "x-public-origin": "https://spice-world-pr-7.rechop.test",
+    });
+    expect(headers.cookie).toBeUndefined();
+    expect(headers.authorization).toBeUndefined();
+    const page = await call("spice-world-pr-7", "/fr", { headers: FORGED });
+    expect(await page.json()).toMatchObject({
+      api: "pr-7/shop",
+      headers: { cookie: "session=stolen" },
+    });
   });
 
   test("leaves the previews as they are", async () => {

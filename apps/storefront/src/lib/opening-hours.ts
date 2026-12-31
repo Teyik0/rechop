@@ -1,10 +1,8 @@
-import { WEEKDAYS } from "@rechop/server/modules/locations/constants";
-import type * as LocationModel from "@rechop/server/modules/locations/model";
-import type { Place } from "@rechop/server/modules/locations/opening-hours";
-import { openState } from "@rechop/server/modules/locations/opening-hours";
+import { openState, WEEKDAYS } from "@rechop/sdk";
 
 import { m } from "../paraglide/messages";
 import { formatDay, formatFullDay, formatWeekday } from "./format";
+import type { Exception, Location, Place } from "./types";
 
 export const formatTime = (time: string) => (time === "24:00" ? "00:00" : time);
 
@@ -16,7 +14,7 @@ export const formatDays = (
     .map((day) => formatWeekday(WEEKDAYS.indexOf(day)))
     .join(" – ");
 
-export const formatPeriod = ({ endsOn, startsOn }: LocationModel.exception) =>
+export const formatPeriod = ({ endsOn, startsOn }: Exception) =>
   [...new Set([startsOn, endsOn])].map(formatDay).join(" – ");
 
 export function statusOf(place: Place, now: Date) {
@@ -63,8 +61,8 @@ const DAY_URLS = {
 } as const;
 
 export const localBusiness = (
-  { address, exceptions, hours, name }: LocationModel.publicLocation,
-  { storeName, url }: { storeName: string; url: string },
+  { address, exceptions, hours, name }: Location,
+  { storeName, url }: { storeName: string; url: string | undefined },
 ) =>
   address && {
     "@context": "https://schema.org",
