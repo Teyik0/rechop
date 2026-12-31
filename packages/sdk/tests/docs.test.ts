@@ -13,9 +13,16 @@ const methodsOf = (value: object, prefix = ""): string[] =>
       : [`${prefix}${name}`],
   );
 
-const documented = async () =>
-  (await Promise.all(DOC_FILES.map((path) => Bun.file(path).text()))).join(
-    "\n",
+const CODE = /```[\s\S]*?```|`[^`\n]+`/gu;
+
+const documentedCode = async () =>
+  (await Promise.all(DOC_FILES.map((path) => Bun.file(path).text())))
+    .flatMap((text) => text.match(CODE) ?? [])
+    .join("\n");
+
+const isNamed = (code: string, name: string) =>
+  new RegExp(`(?<![\\w$])${name.replaceAll(".", "\\.")}(?![\\w$])`, "u").test(
+    code,
   );
 
 describe.concurrent("the documentation", () => {
@@ -24,7 +31,7 @@ describe.concurrent("the documentation", () => {
   });
 
   test("names every export and every method", async () => {
-    const text = await documented();
+    const code = await documentedCode();
     const named = [
       ...Object.keys(main),
       ...Object.keys(react),
@@ -32,6 +39,6 @@ describe.concurrent("the documentation", () => {
       ...methodsOf(createRechop({ storeId: "store" })),
       ...methodsOf(admin.createRechopAdmin({ accessToken: "token" })),
     ];
-    expect(named.filter((name) => !text.includes(name))).toEqual([]);
+    expect(named.filter((name) => !isNamed(code, name))).toEqual([]);
   });
 });

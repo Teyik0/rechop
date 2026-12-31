@@ -82,9 +82,17 @@ if (error) {
 
 `cart.quote()` asks the server for the price of the saved cart, delivery included, and removes the lines no longer sold (`removed` says so: tell the visitor). Each line gives back the `item` it prices, or `null` for a gift a discount added: change the cart with `line.item`, since a line leaves out a choice its pack no longer offers. A line with an `issue` cannot be ordered as it is: show it, with `messageOf({ code: line.issue }, locale)`.
 
-The quote also gives `promotions`: each discount with its `status` (`applied`, `almost` with what is `missingAmount` or `missingQuantity`, `outranked` by a better one, or `unavailable`). A code typed into the cart that does not apply stays in the cart, and its promotion says why.
+The quote also gives `promotions`: each discount with its `status` (`applied`, `almost` with what is `missingAmount` or `missingQuantity`, `outranked` by a better one, or `unavailable`). A code typed into the cart that does not apply stays in the cart: `quote.discount` is `{ code, problem, missing }`, where `problem` says why in a sentence (null when it applies) and `missing` is the amount still to add for its minimum.
 
-The delivery is `country` for shipping (the first country the store ships to by default), or `delivery: "PICKUP"` with a `locationId`. The [checkout](checkout.md) does this for you, and prices the cart again whenever the cart, the delivery or the signed-in customer changes.
+The delivery is `country` for shipping (by default, the country the visitor connects from when the store ships there, otherwise the cheapest; `quote.shipping.country` says which), or `delivery: "PICKUP"` with a `locationId`. The [checkout](checkout.md) does this for you, and prices the cart again whenever the cart, the delivery or the signed-in customer changes.
+
+## What to tell the customer
+
+Three fields of the quote say something the customer must read before paying:
+
+- `blockedBy` says why the order would be refused, in a sentence (`null` when it would not): an empty cart, a line out of stock, a country the store does not ship to. The checkout is not `ready` while it is set: show it beside the disabled button.
+- `line.perishable` is `true` for what spoils quickly, such as a cooked dish: the law gives no right to withdraw from it. Say so on the line, before the customer pays.
+- `taxScheme` is how the total is taxed: `DOMESTIC`, the total includes the French VAT of `taxes`; `FRANCHISE`, the merchant is VAT exempt, so show no VAT nor "TTC"; `EXPORT`, no French VAT, and taxes may be due on arrival. It is `null` while the merchant has not said who sells.
 
 ## Before adding
 
@@ -102,7 +110,7 @@ show(before?.totalAmount); // the total once added, nothing saved yet
 
 ## Discount codes
 
-A code typed too many times from one network in a minute is refused (`DISCOUNT_ATTEMPTS_EXCEEDED`): the price is then given without the code, with the refusal beside it, and an order sent meanwhile leaves the code out, as priced. To price the saved cart that way yourself:
+Trying many codes that do not exist from one network in a minute is refused (`DISCOUNT_ATTEMPTS_EXCEEDED`; a code that exists is not counted by the quote, every code is by the order): the price is then given without the code, with the refusal beside it, and an order sent meanwhile leaves the code out, as priced. To price the saved cart that way yourself:
 
 <!-- snippet: cart.ts#without-code -->
 

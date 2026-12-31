@@ -40,7 +40,7 @@ checkout.pickTime(times[2]); // the first time is chosen until then
 checkout.accept(true); // the box of the terms
 ```
 
-The checkout starts with delivery to the first country the store ships to. A store that ships nothing for this cart opens on its pickup place. Pass `country` to `createCheckout` to price the first quote elsewhere. When the price of a new choice fails, the checkout goes back to the one already priced and keeps the refusal, which goes as soon as the customer changes their choice.
+The checkout starts with delivery to the country the visitor connects from when the store ships there, otherwise to the cheapest one: `quote.shipping.country` says which. A store that ships nothing for this cart opens on its pickup place. Pass `country` to `createCheckout` to price the first quote elsewhere. When the price of a new choice fails, the checkout goes back to the one already priced and keeps the refusal, which goes as soon as the customer changes their choice.
 
 For pickup, `quote.pickup` is the place chosen, with its address and `times`, every quarter of an hour of the first day it can be ready; `quote.pickupLocations` lists the places the customer can choose.
 
@@ -93,7 +93,7 @@ When the server refuses, the checkout follows it, and `refusal.message` says it:
 | `ADDRESS_UNCONFIRMED`   | sets `confirming`: the next click sends the address as typed                    |
 | `ORDER_NOT_REPLACEABLE` | an earlier order was paid meanwhile: the next order is a new one                |
 | `CHECKOUT_IN_PROGRESS`  | another payment of this order is open: finish it, or try again in a moment      |
-| `STORE_NOT_READY`       | the store cannot sell yet: `error.missing` lists what the merchant must publish |
+| `STORE_NOT_READY`       | the store cannot sell yet: `state.refusal.problem.missing` lists what the merchant must publish |
 | `CART_EMPTY`            | the cart was emptied, in another tab for example: nothing is sent               |
 
 The full list is in [Error codes](errors.md).
@@ -146,7 +146,7 @@ const { data: withdrawn, error } = await rechop.withdraw(
 show(error ? messageOf(error, locale) : withdrawn.receipt); // "SENDING", "SENT_BEFORE" or "HELD"
 ```
 
-`withdraw()` records the declaration on the paid order with that number and email; it never asks for a sign-in. A wrong number or email is refused (`WITHDRAWAL_ORDER_NOT_FOUND`), and nothing is recorded. `receipt` says whether its receipt is on its way by email (`SENDING`), was sent for the same declaration before (`SENT_BEFORE`), or waits for the merchant (`HELD`, after many declarations from one email in a day).
+`withdraw()` records the declaration on the paid order with that number and email, for the whole order: `items` names some lines only, for a customer signed in who sees their order (`account.orders()`); it never asks for a sign-in. A wrong number or email is refused (`WITHDRAWAL_ORDER_NOT_FOUND`), and nothing is recorded. `receipt` says whether its receipt is on its way by email (`SENDING`), was sent for the same declaration before (`SENT_BEFORE`), or waits for the merchant (`HELD`, after many declarations from one email in a day).
 
 ## Your domain
 

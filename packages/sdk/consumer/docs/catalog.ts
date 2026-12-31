@@ -86,7 +86,7 @@ show(categories, categoryCount, category?.attributes);
 const { data: places } = await rechop.locations();
 for (const place of places ?? []) {
   const state = openState(place, new Date());
-  // { open: true, closes } or { open: false, next: { on, at } }
+  // { open: true, closes, today } or { open: false, next: { on, at, ahead }, today }
   show(place.name, place.address, place.pickup, state);
   for (const line of weekLines(place.hours.week)) {
     show(line); // days of equal hours grouped

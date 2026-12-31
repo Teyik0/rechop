@@ -358,6 +358,7 @@ jobs:
           echo "The image serves the catalog"
 
       - name: The Start page of the SDK's docs places a paid order
+        shell: bash
         env:
           CHROME_PATH: /usr/bin/google-chrome
           SHOTS: ${{ runner.temp }}/shots

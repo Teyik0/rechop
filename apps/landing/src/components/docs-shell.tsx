@@ -127,7 +127,7 @@ export function DocsShell({
           GitHub
         </a>
       </header>
-      <div className="mx-auto grid max-w-300 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="mx-auto grid max-w-300 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <Sidebar current={slug} />
         <main className="px-gutter min-w-0 py-10 lg:py-14" id="content">
           <FrenchNote />
@@ -161,8 +161,8 @@ export function DocsShell({
           </nav>
           <p className="mt-10 text-sm text-[#6f6358]">
             @rechop/sdk and the example shop are under the MIT license; the rest
-            of Rechop is source available. The pages of an older version are in
-            the <code>docs</code> folder of its tag on GitHub.
+            of Rechop is source available. From 0.9.1, the pages of an older
+            version are in the <code>docs</code> folder of its tag on GitHub.
           </p>
         </main>
       </div>

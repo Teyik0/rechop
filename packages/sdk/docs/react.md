@@ -77,7 +77,7 @@ export function Account() {
 }
 ```
 
-- `useCart(rechop)` is the cart, `{ items, discountCode? }`: empty on the server and in the first render, then the visitor's.
+- `useCart(rechop)` is the cart, `{ items, discountCode?, replaces? }`: empty on the server and in the first render, then the visitor's.
 - `useQuote(rechop, { locale, delivery? })` is the price of the cart, asked again whenever the cart, the delivery or the customer changes, with `price()` to ask now. See [Cart and quote](cart.md).
 - `useCheckout(rechop, options)` is the state of a [checkout](checkout.md) with its actions: `ship`, `collect`, `pickTime`, `accept`, `price` and `order`. Its options are read once, when the component mounts.
 - `useAccount(rechop)` is the signed-in `customer` (`undefined` until the session is read, `null` when nobody is signed in) with every action of [`account`](accounts.md).

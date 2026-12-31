@@ -5,7 +5,7 @@ Every call answers `{ data, error }`. `error.code` names the refusal, `error.sta
 - `PICKUP_TIME_GONE` has `times`, the pickup times still offered;
 - `TERMS_CHANGED` has `termsId`, the terms now in force;
 - `STORE_NOT_READY` has `missing`: `SELLER`, `TERMS`, `PRIVACY`;
-- `CODE_LIMIT_REACHED` and `SIGN_IN_LIMIT_REACHED` have `resetAt`;
+- `CODE_LIMIT_REACHED`, `SIGN_IN_LIMIT_REACHED`, `GOOGLE_LIMIT_REACHED` and `ADDRESS_LIMIT_REACHED` have `resetAt`;
 - `PATCH_REJECTED` (back-office) has `details.problems`, each with its own code.
 
 Show `messageOf(error, locale)`: it gives the sentence below, in French for `"fr"` and in English otherwise. Pass your own sentences as its third argument, `{ CART_EMPTY: "…" }`; a code it does not know gives the server's `detail`.
@@ -36,9 +36,9 @@ Its sentences are `MESSAGES` of `@rechop/sdk`, which `messageOf` reads.
 | `CHECKOUT_LIMIT_REACHED` | Too many orders were started from your network or with your account. Try again in an hour. | `checkout` |
 | `CHOICE_INCOMPLETE` | A box changed: remove it and choose again. | `checkout`, `quote` |
 | `CHOICE_UNAVAILABLE` | An item chosen in a box is no longer available: remove it. | `checkout`, `quote` |
-| `CODE_INVALID` | This code is wrong, already used or older than 10 minutes. Ask for a new one. | `account.delete`, `account.signIn` |
-| `CODE_LIMIT_REACHED` | Too many codes were asked. Use the last one received, or try again later. | `account.sendCode`, `account.signIn` |
-| `CODE_NOT_SENT` | The email could not be sent. Ask for a code again in a moment. | `account.sendCode`, `account.signIn` |
+| `CODE_INVALID` | This code is wrong, already used or older than 10 minutes. Ask for a new one. | `account.delete`, `account.signIn`, `account.signUp`, `account.resetPassword` |
+| `CODE_LIMIT_REACHED` | Too many codes were asked. Use the last one received, or try again later. | `account.sendCode`, `account.signIn`, `account.signUp`, `account.resetPassword` |
+| `CODE_NOT_SENT` | The email could not be sent. Ask for a code again in a moment. | `account.sendCode`, `account.signIn`, `account.signUp`, `account.resetPassword` |
 | `COUNTRY_NOT_SHIPPED` | This store does not ship to this country. | `checkout` |
 | `DATABASE_FAILURE` | Something went wrong. Try again in a moment. | any call |
 | `DATABASE_WRITE_UNAVAILABLE` | The store is unavailable for a moment. Try again shortly. | any call |
@@ -49,13 +49,13 @@ Its sentences are `MESSAGES` of `@rechop/sdk`, which `messageOf` reads.
 | `DISCOUNT_HELD` | A payment with this code is already open. Finish it, or try again in a minute. | `checkout` |
 | `DISCOUNT_NOT_APPLICABLE` | This code does not apply to this cart. | `checkout` |
 | `DISCOUNT_NOT_IN_STORE` | This code is not valid in this store. | `checkout` |
-| `EMAIL_CODE_REQUIRED` | To link Google to this address, type the code we just emailed you. | `account.signIn` |
-| `GOOGLE_EMAIL_UNVERIFIED` | Google has not verified the email address of this account. Sign in with a code sent by email. | `account.signIn` |
+| `EMAIL_CODE_REQUIRED` | To link Google to this address, type the code we just emailed you. | `account.get().googleError`, after the return from Google |
+| `GOOGLE_EMAIL_UNVERIFIED` | Google has not verified the email address of this account. Sign in with a code sent by email. | `account.get().googleError`, after the return from Google |
 | `GOOGLE_LIMIT_REACHED` | Too many sign-ins with Google were started. Sign in with a code sent by email, or try again later. | `account.signInWithGoogle` |
-| `GOOGLE_SIGN_IN_CANCELLED` | Signing in with Google did not go through. | `account.signIn` |
-| `GOOGLE_UNAVAILABLE` | Signing in with Google is unavailable. Sign in with a code sent by email. | `account.signInWithGoogle`, `account.signIn` |
+| `GOOGLE_SIGN_IN_CANCELLED` | Signing in with Google did not go through. | `account.get().googleError`, after the return from Google |
+| `GOOGLE_UNAVAILABLE` | Signing in with Google is unavailable. Sign in with a code sent by email. | `account.signInWithGoogle`, `account.get().googleError`, after the return from Google |
 | `INSUFFICIENT_STOCK` | Not enough stock for an item. Check your cart. | `checkout`, `quote` |
-| `INVALID_CREDENTIALS` | This email and this password do not match. You can also get a code by email. | `account.signIn` |
+| `INVALID_CREDENTIALS` | This email and this password do not match. You can also get a code by email. | `account.signIn`, `account.signUp`, `account.resetPassword` |
 | `INVALID_TEXT` | A text you typed holds characters that are not allowed. Correct it. | any call |
 | `LOCALE_NOT_AVAILABLE` | This language is not available. | `categories.list`, `checkout`, `products.picks`, `products.get`, `products.bySlug`, `products.list` |
 | `NETWORK_ERROR` | The store cannot be reached. Check your connection, then try again. | any call |
@@ -68,8 +68,8 @@ Its sentences are `MESSAGES` of `@rechop/sdk`, which `messageOf` reads.
 | `ORDER_AWAITING_PAYMENT` | An order awaits its payment. Pay it, or try again in an hour. | `account.delete` |
 | `ORDER_NOT_FOUND` | We cannot find this order. | `settle` |
 | `ORDER_NOT_REPLACEABLE` | Your earlier order is already paid: its confirmation was emailed to you. To place another one, send again. | `checkout` |
-| `ORIGIN_NOT_ALLOWED` | This site is not linked to the store yet: signing in is refused. | `account.sendCode`, `account.signInWithGoogle`, `account.signIn` |
-| `PASSWORD_COMPROMISED` | This password appeared in a data breach. Choose another one. | `account.signIn` |
+| `ORIGIN_NOT_ALLOWED` | This site is not linked to the store yet: signing in is refused. | `account.sendCode`, `account.signInWithGoogle`, `account.signIn`, `account.signUp`, `account.resetPassword` |
+| `PASSWORD_COMPROMISED` | This password appeared in a data breach. Choose another one. | `account.signUp`, `account.resetPassword` |
 | `PAYMENTS_NOT_READY` | This store does not take payments yet. | `checkout` |
 | `PICKUP_NOT_OFFERED` | This place no longer offers pickup. Choose another one. | `checkout` |
 | `PICKUP_TIME_GONE` | This pickup time is no longer possible. Choose another one. | `checkout` |
@@ -79,11 +79,11 @@ Its sentences are `MESSAGES` of `@rechop/sdk`, which `messageOf` reads.
 | `PRODUCT_NOT_FOUND` | This product is no longer for sale. | `products.picks`, `products.get`, `products.bySlug` |
 | `RETURN_URL_NOT_ALLOWED` | This site is not linked to the store yet: the payment is refused. | `checkout` |
 | `SESSION_NOT_FOUND` | This device is already signed out. | `account.revokeSession` |
-| `SESSION_REQUIRED` | Sign in to continue. | `account.refresh`, `account.delete`, `account.export`, `account.unlinkGoogle`, `account.orders`, `account.revokeSession`, `account.sessions`, `account.update`, `account.addresses.read`, `account.addresses.suggest`, `checkout`, `quote` |
+| `SESSION_REQUIRED` | Sign in to continue. | `account.delete`, `account.export`, `account.unlinkGoogle`, `account.orders`, `account.revokeSession`, `account.sessions`, `account.update`, `account.addresses.read`, `account.addresses.suggest`, `checkout`, `quote` |
 | `SHIPPING_ADDRESS_REQUIRED` | Give the delivery address, or choose pickup. | `checkout` |
 | `SHIPPING_VAT_NOT_COMPUTED` | The shop cannot ship for now. Choose pickup, or try again later. | `checkout` |
-| `SIGN_IN_EXPIRED` | This sign-in expired or was already used. Start again. | `account.signIn` |
-| `SIGN_IN_LIMIT_REACHED` | Too many wrong passwords. Sign in with a code sent by email, or try again in an hour. | `account.signIn` |
+| `SIGN_IN_EXPIRED` | This sign-in expired or was already used. Start again. | `account.get().googleError`, after the return from Google |
+| `SIGN_IN_LIMIT_REACHED` | Too many wrong passwords. Sign in with a code sent by email, or try again in an hour. | `account.signIn`, `account.signUp`, `account.resetPassword` |
 | `STORE_LOCALE_NOT_SERVED` | This store is not offered in this language. | `account.sendCode`, `account.signInWithGoogle`, `categories.list`, `categories.get`, `checkout`, `gallery`, `legal`, `products.picks`, `products.get`, `products.bySlug`, `products.list`, `quote`, `withdraw` |
 | `STORE_NOT_FOUND` | This store does not exist. | any call |
 | `STORE_NOT_READY` | This store does not take orders yet. | `checkout` |

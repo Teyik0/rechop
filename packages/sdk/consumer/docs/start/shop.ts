@@ -50,7 +50,14 @@ const showTerms = async (termsId: string | null) => {
   }
   shownTerms = termsId;
   const { data } = await rechop.legal({ locale });
-  element("terms").textContent = data?.terms?.text ?? "";
+  // The browser keeps a read for a minute: never show older terms than termsId.
+  const current = data?.terms?.id === termsId;
+  if (!current) {
+    shownTerms = null;
+  }
+  element("terms").textContent = current
+    ? (data?.terms?.text ?? "")
+    : "The terms just changed: they show here in a minute.";
 };
 
 // Everything the page shows comes from the state of the checkout.
@@ -58,9 +65,16 @@ const render = (state: CheckoutState) => {
   const { quote } = state;
   const currency = quote?.currency ?? "EUR";
   element("lines").textContent = (quote?.lines ?? [])
-    .map(
-      ({ productName, quantity, totalPrice }) =>
+    .map(({ productName, quantity, totalPrice, issue, perishable }) =>
+      [
         `${productName} × ${quantity}  ${money(totalPrice, currency)}`,
+        // A line with an issue cannot be ordered as it is.
+        issue && messageOf({ code: issue }, locale),
+        // The law gives no right to withdraw from what spoils quickly.
+        perishable && "cannot be returned",
+      ]
+        .filter(Boolean)
+        .join(" · "),
     )
     .join("\n");
   element("delivery").textContent =
@@ -70,8 +84,9 @@ const render = (state: CheckoutState) => {
   element("total").textContent = quote
     ? money(quote.totalAmount, currency)
     : "";
+  // Why Pay is disabled, or why the last order was refused.
   element("alert").textContent =
-    state.refusal?.message ?? state.failed?.message ?? "";
+    state.refusal?.message ?? state.failed?.message ?? quote?.blockedBy ?? "";
   element<HTMLInputElement>("accepted").checked = state.accepted;
   const pay = element<HTMLButtonElement>("pay");
   pay.disabled = !state.ready;

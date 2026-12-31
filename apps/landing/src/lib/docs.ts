@@ -107,6 +107,7 @@ const RULES = `Rules for an agent building a shop with @rechop/sdk:
 - Link every page to a withdrawal page, and pass it as pages.withdrawal.
 - Show every refusal with messageOf(error, locale) or refusal.message; never retry an order by yourself.
 - Show the prices of the quote; never compute one in the site.
+- Before paying, show quote.blockedBy, the lines that are perishable (no withdrawal), and no VAT when taxScheme is FRANCHISE.
 - Read the catalog where pages render; send the quote, the checkout and the sign-in from the browser.
 - On the thanks page, call settle() then cart.close(order).
 - No secret in a page: the store id is public, @rechop/sdk/admin runs on a server only.

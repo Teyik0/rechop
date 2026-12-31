@@ -25,71 +25,71 @@ const UNREACHED = new Set([
   "SITE_SIGN_IN_UNAVAILABLE",
 ]);
 
-const STORE_METHODS: Record<Route, string> = {
-  account: "account.refresh",
-  accountCode: "account.sendCode",
-  accountDeletion: "account.delete",
-  accountExport: "account.export",
-  accountGoogle: "account.signInWithGoogle",
-  accountGoogleUnlinked: "account.unlinkGoogle",
-  accountOrders: "account.orders",
-  accountSession: "account.signIn",
-  accountSessionClosed: "account.revokeSession",
-  accountSessions: "account.sessions",
-  accountUpdate: "account.update",
-  addressRead: "account.addresses.read",
-  addressSuggestions: "account.addresses.suggest",
-  categories: "categories.list",
-  categoriesCount: "categories.count",
-  category: "categories.get",
-  checkout: "checkout",
-  gallery: "gallery",
-  legal: "legal",
-  locations: "locations",
-  picks: "products.picks",
-  product: "products.get",
-  productBySlug: "products.bySlug",
-  products: "products.list",
-  productsCount: "products.count",
-  profile: "store",
-  quote: "quote",
-  settle: "settle",
-  withdraw: "withdraw",
+const STORE_METHODS: Record<Route, readonly string[]> = {
+  account: [],
+  accountCode: ["account.sendCode"],
+  accountDeletion: ["account.delete"],
+  accountExport: ["account.export"],
+  accountGoogle: ["account.signInWithGoogle"],
+  accountGoogleUnlinked: ["account.unlinkGoogle"],
+  accountOrders: ["account.orders"],
+  accountSession: ["account.signIn", "account.signUp", "account.resetPassword"],
+  accountSessionClosed: ["account.revokeSession"],
+  accountSessions: ["account.sessions"],
+  accountUpdate: ["account.update"],
+  addressRead: ["account.addresses.read"],
+  addressSuggestions: ["account.addresses.suggest"],
+  categories: ["categories.list"],
+  categoriesCount: ["categories.count"],
+  category: ["categories.get"],
+  checkout: ["checkout"],
+  gallery: ["gallery"],
+  legal: ["legal"],
+  locations: ["locations"],
+  picks: ["products.picks"],
+  product: ["products.get"],
+  productBySlug: ["products.bySlug"],
+  products: ["products.list"],
+  productsCount: ["products.count"],
+  profile: ["store"],
+  quote: ["quote"],
+  settle: ["settle"],
+  withdraw: ["withdraw"],
 };
 
-const ADMIN_METHODS: Record<AdminRoute, string> = {
-  assembly: "inventories.assembly",
-  categories: "categories.list",
-  categoriesCount: "categories.count",
-  category: "categories.get",
-  categoryCreate: "categories.create",
-  categoryDelete: "categories.delete",
-  categoryUpdate: "categories.update",
-  collection: "collections.get",
-  collections: "collections.list",
-  components: "products.components",
-  inventories: "inventories.list",
-  inventoriesFacets: "inventories.facets",
-  inventory: "inventories.get",
-  inventoryLevels: "inventories.levels",
-  inventoryProducts: "inventories.products",
-  locales: "locales.list",
-  location: "locations.get",
-  locations: "locations.list",
-  locationUpdate: "locations.update",
-  picks: "products.picks",
-  product: "products.get",
-  productBySlug: "products.bySlug",
-  productCreate: "products.create",
-  productDelete: "products.delete",
-  products: "products.list",
-  productsCount: "products.count",
-  productsFacets: "products.facets",
-  productsUpdate: "products.updateMany",
-  productUpdate: "products.update",
-  store: "stores.get",
-  stores: "stores.list",
-  storeUpdate: "stores.update",
+const ADMIN_METHODS: Record<AdminRoute, readonly string[]> = {
+  assembly: ["inventories.assembly"],
+  categories: ["categories.list"],
+  categoriesCount: ["categories.count"],
+  category: ["categories.get"],
+  categoryCreate: ["categories.create"],
+  categoryDelete: ["categories.delete"],
+  categoryUpdate: ["categories.update"],
+  collection: ["collections.get"],
+  collections: ["collections.list"],
+  components: ["products.components"],
+  inventories: ["inventories.list"],
+  inventoriesFacets: ["inventories.facets"],
+  inventory: ["inventories.get"],
+  inventoryLevels: ["inventories.levels"],
+  inventoryProducts: ["inventories.products"],
+  locales: ["locales.list"],
+  location: ["locations.get"],
+  locations: ["locations.list"],
+  locationUpdate: ["locations.update"],
+  picks: ["products.picks"],
+  product: ["products.get"],
+  productBySlug: ["products.bySlug"],
+  productCreate: ["products.create"],
+  productDelete: ["products.delete"],
+  products: ["products.list"],
+  productsCount: ["products.count"],
+  productsFacets: ["products.facets"],
+  productsUpdate: ["products.updateMany"],
+  productUpdate: ["products.update"],
+  store: ["stores.get"],
+  stores: ["stores.list"],
+  storeUpdate: ["stores.update"],
 };
 
 const routeBlocks = (source: string) => {
@@ -114,6 +114,17 @@ const routeBlocks = (source: string) => {
 const quoted = (names: Iterable<string>) =>
   [...new Set(names)].map((name) => `\`${name}\``).join(", ");
 
+const GOOGLE_RETURN =
+  "`account.get().googleError`, after the return from Google";
+const STORE_CODES: Readonly<Record<string, string>> = {
+  EMAIL_CODE_REQUIRED: GOOGLE_RETURN,
+  GOOGLE_EMAIL_UNVERIFIED: GOOGLE_RETURN,
+  GOOGLE_SIGN_IN_CANCELLED: GOOGLE_RETURN,
+  GOOGLE_UNAVAILABLE: `\`account.signInWithGoogle\`, ${GOOGLE_RETURN}`,
+  PASSWORD_COMPROMISED: "`account.signUp`, `account.resetPassword`",
+  SIGN_IN_EXPIRED: GOOGLE_RETURN,
+};
+
 const LOCAL_CODES = /export type LocalCode =(?<codes>[^;]+);/u;
 
 const cell = (text: string) => text.replaceAll("|", "\\|");
@@ -126,7 +137,9 @@ const codeTable = (set: "store" | "admin") => {
     join(SDK, store ? "src/contract.gen.ts" : "src/admin.gen.ts"),
   );
   const blocks = routeBlocks(contract);
-  const methods: Record<string, string> = store ? STORE_METHODS : ADMIN_METHODS;
+  const methods: Record<string, readonly string[]> = store
+    ? STORE_METHODS
+    : ADMIN_METHODS;
   const signIn = read(join(SDK, "src/sign-in.ts"));
   const local = read(join(SDK, "src/messages.ts"));
   const localCodes = LOCAL_CODES.exec(local)?.groups?.codes;
@@ -134,11 +147,16 @@ const codeTable = (set: "store" | "admin") => {
     const routes = [...blocks].filter(([, block]) =>
       block.includes(`"${code}"`),
     );
+    const named = store ? STORE_CODES[code] : undefined;
+    if (named) {
+      return named;
+    }
     if (UNREACHED.has(code) || routes.length === blocks.size) {
       return "any call";
     }
-    if (routes.length) {
-      return quoted(routes.map(([route]) => methods[route] ?? route));
+    const callers = routes.flatMap(([route]) => methods[route] ?? []);
+    if (callers.length) {
+      return quoted(callers);
     }
     if (store && localCodes?.includes(`"${code}"`)) {
       return "the checkout, before it sends";

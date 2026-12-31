@@ -124,7 +124,7 @@ A category has a `name`, an `image` and `attributes`, each with its `values`: th
 const { data: places } = await rechop.locations();
 for (const place of places ?? []) {
   const state = openState(place, new Date());
-  // { open: true, closes } or { open: false, next: { on, at } }
+  // { open: true, closes, today } or { open: false, next: { on, at, ahead }, today }
   show(place.name, place.address, place.pickup, state);
   for (const line of weekLines(place.hours.week)) {
     show(line); // days of equal hours grouped
@@ -133,7 +133,7 @@ for (const place of places ?? []) {
 }
 ```
 
-- `openState(place, now)` says whether the place is open now and until when, or when it opens next, exceptions included, in the place's own time zone.
+- `openState(place, now)` says whether the place is open now and until when, or when it opens next (`on`, `at`, and `ahead`, the days until then), exceptions included, in the place's own time zone; `next` is `undefined` for a place closed for a whole year. `today` is the place's own date.
 - `weekLines(week)` groups the days of equal hours, for a table of the week; `WEEKDAYS` lists the keys of `week` in order.
 - `localNow(timeZone, now)` gives the date and time of the place.
 

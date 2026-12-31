@@ -6,7 +6,7 @@ These pages are written for the people who build a merchant's site, and for the 
 - `https://rechop.app/docs/<page>.md`: one page, such as [`checkout.md`](https://rechop.app/docs/checkout.md);
 - [`https://rechop.app/llms-full.txt`](https://rechop.app/llms-full.txt): every page in one file.
 
-They describe the latest version of `@rechop/sdk` on npm. For an older version, read the `README.md` of the package installed, or the `docs` folder of its tag on GitHub (`sdk-v0.9.0`, for example).
+They describe the latest version of `@rechop/sdk` on npm. For an older version, read the `README.md` of the package installed, or, from 0.9.1, the `docs` folder of its tag on GitHub (`sdk-v0.9.1`, for example).
 
 ## Start from the example
 
@@ -20,7 +20,7 @@ Change how they look, never what they do.
 2. **The withdrawal.** Every page links to a withdrawal page, with a label that says what it does, and every checkout passes it as `pages.withdrawal`.
 3. **Refusals are shown.** Show `refusal.message`, or `messageOf(error, locale)`, where each call is made: a line out of stock, a code that does not apply, a price that changed, a pickup time gone, an address to confirm. Never retry an order by yourself and never hide an error.
 4. **The price shown is the price paid.** Show the prices of the quote; never compute one in the site. The checkout sends the total and the delivery time the customer saw.
-5. **Before paying, the customer sees** the total with shipping, the longest delivery time, or the pickup place and time.
+5. **Before paying, the customer sees** the total with shipping, the longest delivery time, or the pickup place and time; why the order cannot go yet (`quote.blockedBy`); which lines cannot be withdrawn from (`line.perishable`); and no VAT when `taxScheme` is `FRANCHISE`.
 6. **Reads on the server, orders from the browser.** Read the catalog where the pages render. The quote, the checkout, the sign-in and the withdrawal go from the browser: Rechop counts orders per network.
 7. **The thanks page** calls `settle()` then `cart.close(order)`.
 8. **No secret in a page.** The store id is public; `@rechop/sdk/admin` runs on a server only and throws in a browser.
