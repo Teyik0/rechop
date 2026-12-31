@@ -1,0 +1,188 @@
+packages/sdk/consumer/docs/readme.ts
+  s_9feae4937b1bce::t_3071d963cab698 1-14
+packages/sdk/docs/sync.ts
+  s_9feae4937b1bce::t_1e43f35af64571 12-13,175-177
+  s_9feae4937b1bce::t_1caead581ff3a5 1,117-118,121-123,125,127,130-132,169-170,203,221,254-259,262
+  s_9feae4937b1bce::t_de3a50d2700a71 147
+  s_9feae4937b1bce::t_fee9795de769d3 211-212,216,219,230
+  s_9feae4937b1bce::t_f636d2ed62366a 2-11,14-116,119-120,124,126,128-129,133-146,148-168,171-174,178-202,204-210,213-215,217-218,220,222-229,231-253,260-261,263-273
+apps/landing/src/lib/doc-head.ts
+  s_9feae4937b1bce::t_33c9035139a5a2 1-2
+  s_9feae4937b1bce::t_c788b99907c637 3-6,8-29
+  s_9feae4937b1bce::t_1e43f35af64571 7
+packages/sdk/docs/catalog.md
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 10-18,27,41-44,58-75,94-99,107-112,124-133,145-146,156-160,170
+  s_9feae4937b1bce::t_1e43f35af64571 8,19-26,39,56,92,105,122,143,154,168
+  s_9feae4937b1bce::t_2142d5f323fa51 32
+  s_9feae4937b1bce::t_38a002a03ce6af 1-7,9,28-31,33-38,40,45-55,57,76-91,93,100-104,106,113-121,123,134-142,144,147-153,155,161-167,169,171-173
+packages/sdk/consumer/docs/start/withdrawal.html
+  s_9feae4937b1bce::t_239560f7983530 1-3,6-11,21-24,26-27
+  s_9feae4937b1bce::t_4c46f683e34b3d 25
+  s_9feae4937b1bce::t_1904ca0d493c10 12-13,15-17,19
+  s_9feae4937b1bce::t_8fffa4bc56da5b 4-5,14,18,20
+packages/sdk/consumer/docs/start/thanks.html
+  s_9feae4937b1bce::t_4c46f683e34b3d 14
+  s_9feae4937b1bce::t_239560f7983530 1-3,6-13,15-16
+  s_9feae4937b1bce::t_8fffa4bc56da5b 4-5
+packages/sdk/consumer/docs/react.tsx
+  s_9feae4937b1bce::t_5c47c17af398cb 1,3-34,47-48,50-79
+  s_9feae4937b1bce::t_28efbdad5aea55 2,35-46,49
+apps/landing/src/components/docs-shell.tsx
+  s_9feae4937b1bce::t_0959229fe63eb0 79,83,156,160
+  s_9feae4937b1bce::t_766438cb176259 1-2,5-50,55,58-78,80-82,84-110,115-116,121-144,149-155,157-159,161,163-171
+  s_9feae4937b1bce::t_1e43f35af64571 51-54,56-57,111-114,117-120,145-148
+  s_9feae4937b1bce::t_4c46f683e34b3d 162
+  s_9feae4937b1bce::t_5c64f6191d8dc1 3-4
+apps/landing/src/server.ts
+  s_9feae4937b1bce::t_b2947698733195 4-5,8-11,13,15-30,33-40
+packages/sdk/docs/agents.md
+  s_9feae4937b1bce::t_7a342b578379f0 1-37
+apps/landing/src/app/page.tsx
+  s_9feae4937b1bce::t_d6142caa770d5b 226-228
+packages/sdk/docs/accounts.md
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 12-17,27-29,35-40,58,74-86,102-111,123-139,149-152
+  s_9feae4937b1bce::t_bdfa054d883514 1-2,4-9,11,18-24,26,30-32,34,41-55,57,59-71,73,87-99,101,112-120,122,140-146,148,153-155
+  s_9feae4937b1bce::t_cd9845c8127829 3
+  s_9feae4937b1bce::t_1e43f35af64571 10,25,33,56,72,100,121,147
+packages/sdk/docs/checkout.md
+  s_9feae4937b1bce::t_4c46f683e34b3d 87-97
+  s_9feae4937b1bce::t_42cf4b51a42030 157
+  s_9feae4937b1bce::t_21dfd791e70387 1-7,9,25-31,33,41-49,51,67-73,75,81-86,98-103,105,114-120,122,133-139,141,147-156,158-159
+  s_9feae4937b1bce::t_1e43f35af64571 8,32,50,74,104,121,140
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 10-24,34-40,52-66,76-80,106-113,123-132,142-146
+packages/sdk/docs/cart.md
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 10-19,29-35,43-46,61-80,94-98,110-114,122,140-146
+  s_9feae4937b1bce::t_a585a1ea66c197 127-130
+  s_9feae4937b1bce::t_21dfd791e70387 1-7,9,20-26,28,36-40,42,47-53,55,81-91,93,99-107,109,115-119,121,123-126,131-133,135,147-149
+  s_9feae4937b1bce::t_1e43f35af64571 8,27,41,54,56-60,92,108,120,134,136-139
+scripts/storefront-purchase.ts
+  s_9feae4937b1bce::t_1b358909c2cce8 3,6-7,180-181
+apps/storefront/AGENTS.md
+  s_9feae4937b1bce::t_5a7242b8d6842b 5
+packages/sdk/consumer/docs/start/rechop.ts
+  s_9feae4937b1bce::t_2c0f07eb62c910 8
+  s_9feae4937b1bce::t_239560f7983530 1-7
+packages/sdk/consumer/tsconfig.admin.json
+  s_9feae4937b1bce::t_1e43f35af64571 9
+  s_9feae4937b1bce::t_e4138aa8455583 10
+packages/sdk/consumer/docs/cart.ts
+  s_9feae4937b1bce::t_1e43f35af64571 53-57,101-104
+  s_9feae4937b1bce::t_5c47c17af398cb 1-52,58-100,105-112
+apps/landing/src/app/docs/page.tsx
+  s_9feae4937b1bce::t_c788b99907c637 1-14
+  s_9feae4937b1bce::t_1caead581ff3a5 15-16
+packages/sdk/consumer/docs/start/withdrawal.ts
+  s_9feae4937b1bce::t_239560f7983530 1-25
+packages/sdk/docs/errors.md
+  s_9feae4937b1bce::t_1e43f35af64571 20,101,109,234
+  s_9feae4937b1bce::t_fee9795de769d3 21-100,110-233
+  s_9feae4937b1bce::t_7a342b578379f0 1-16,18-19,102-105,107-108,235
+  s_9feae4937b1bce::t_303c2f5335890e 17,106
+apps/landing/src/app/docs/[page]/page.tsx
+  s_9feae4937b1bce::t_1e43f35af64571 16-18
+  s_9feae4937b1bce::t_1caead581ff3a5 35-36
+  s_9feae4937b1bce::t_c788b99907c637 1-15,19-34
+lint/no-new-comments.ts
+  s_9feae4937b1bce::t_1e43f35af64571 55-56
+  s_9feae4937b1bce::t_404d368a8cf269 8
+packages/sdk/consumer/docs/catalog.ts
+  s_9feae4937b1bce::t_acfb847ecf502a 1-27,36-113
+  s_9feae4937b1bce::t_1e43f35af64571 28-35
+packages/sdk/docs/react.md
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 8-77
+  s_9feae4937b1bce::t_42cf4b51a42030 1-5,7,78-85
+  s_9feae4937b1bce::t_1e43f35af64571 6
+apps/storefront/README.md
+  s_9feae4937b1bce::t_5a7242b8d6842b 20
+scripts/stripe-payment.ts
+  s_9feae4937b1bce::t_1b358909c2cce8 1-43
+apps/landing/src/lib/doc-pages.ts
+  s_9feae4937b1bce::t_1e43f35af64571 3
+  s_9feae4937b1bce::t_5c64f6191d8dc1 1-2,4-15
+packages/sdk/package.json
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 3,11,49-50
+.github/workflows/ci.yaml
+  s_9feae4937b1bce::t_290ee58d370e93 360-370
+packages/sdk/README.md
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 9,14,16-18,22,24,26,28-30,32,34,36
+packages/sdk/consumer/tsconfig.json
+  s_9feae4937b1bce::t_3071d963cab698 21-24
+  s_9feae4937b1bce::t_1e43f35af64571 25
+packages/sdk/consumer/docs/start/index.html
+  s_9feae4937b1bce::t_1904ca0d493c10 19-20,22,24-25,27,29,31-32
+  s_9feae4937b1bce::t_239560f7983530 1-3,6-17,33-37,39-41,43-44
+  s_9feae4937b1bce::t_8fffa4bc56da5b 4-5,18,21,23,26,28,30
+  s_9feae4937b1bce::t_4c46f683e34b3d 38,42
+scripts/docs-start.ts
+  s_9feae4937b1bce::t_e8eb108d6bf604 1-38,46-47,58-69,73-75,80-99,103,109-117
+  s_9feae4937b1bce::t_1e43f35af64571 39-45,70-72,76-79,100-102,104-107
+  s_9feae4937b1bce::t_cac16d3cbc534b 49,51,108
+  s_9feae4937b1bce::t_290ee58d370e93 48,50,52-57
+apps/landing/src/components/site-header.tsx
+  s_9feae4937b1bce::t_d6142caa770d5b 51-56
+apps/landing/src/lib/docs.ts
+  s_9feae4937b1bce::t_ecd40bd7714f59 12-55,62-65,67-73,75-76,78-84,86-87,92-147
+  s_9feae4937b1bce::t_5c64f6191d8dc1 10-11,85
+  s_9feae4937b1bce::t_1caead581ff3a5 56,66,74,77
+  s_9feae4937b1bce::t_1e43f35af64571 1-9,57-61,88-91
+biome.jsonc
+  s_9feae4937b1bce::t_8fffa4bc56da5b 16-17
+packages/sdk/consumer/docs/checkout.ts
+  s_9feae4937b1bce::t_5c47c17af398cb 1-101
+packages/sdk/docs/back-office.md
+  s_9feae4937b1bce::t_5baebe9f695242 1-24,26,48-73,75,97-106,109-111,113,169-173,175,202-220,222,227-231,233,263
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 27-47,76-96,114-121,125-168,176-179,197,199-201,223-226,234-245,249-262
+  s_9feae4937b1bce::t_1e43f35af64571 25,74,112,122-124,174,180-196,198,221,232,246-248
+  s_9feae4937b1bce::t_a585a1ea66c197 107-108
+apps/landing/src/markdown.d.ts
+  s_9feae4937b1bce::t_b2947698733195 1-4
+packages/sdk/consumer/docs/start/shop.ts
+  s_9feae4937b1bce::t_239560f7983530 1-28,32-120
+  s_9feae4937b1bce::t_1e43f35af64571 29-31
+packages/sdk/consumer/docs/accounts.ts
+  s_9feae4937b1bce::t_28efbdad5aea55 1-65,67,70,72-74,76,80,82-94
+  s_9feae4937b1bce::t_b8f6b8321dc359 66,68-69,71,75,77-79,81
+apps/landing/src/app/globals.css
+  s_9feae4937b1bce::t_b2947698733195 247-252,254-301,306-327
+  s_9feae4937b1bce::t_303c2f5335890e 253
+  s_9feae4937b1bce::t_e3aa3f0f6130a4 302-305
+packages/sdk/consumer/docs/admin.ts
+  s_9feae4937b1bce::t_3071d963cab698 1-84,88-138,156,158-173,175-182,186-200
+  s_9feae4937b1bce::t_f8b7527d02b373 174
+  s_9feae4937b1bce::t_1e43f35af64571 85-87,139-155,157,183-185
+packages/sdk/docs/pages.ts
+  s_9feae4937b1bce::t_cfd1514421ece8 1-77
+packages/sdk/tests/docs.test.ts
+  s_9feae4937b1bce::t_e73f71159e8579 1-21,24-37
+  s_9feae4937b1bce::t_1caead581ff3a5 22-23
+packages/sdk/docs/start.md
+  s_9feae4937b1bce::t_5a302117fd0578 41,67-68,70,72-73,75,77,79-80,86,90,238,283-284,286-288,290,296
+  s_9feae4937b1bce::t_1e43f35af64571 32,47,96,126-128,223,244,251,270,302
+  s_9feae4937b1bce::t_8fffa4bc56da5b 52-53,66,69,71,74,76,78,228-229,275-276,285,289,291
+  s_9feae4937b1bce::t_df3cdae9a822af 1-24,26-31,33,42-46,48,93-95,97,218-222,224,241-243,245,265-269,271,299-301,303,329-336,338-340,342,344-351,353-363
+  s_9feae4937b1bce::t_33ef32f26e85e9 341
+  s_9feae4937b1bce::t_2142d5f323fa51 337
+  s_9feae4937b1bce::t_9aba0e81eaa2eb 34-40,49-51,54-65,81-85,87-89,91-92,98-125,129-217,225-227,230-237,239-240,246-250,252-264,272-274,277-282,292-295,297-298,304-328
+  s_9feae4937b1bce::t_da989067b3d358 25,343,352
+bunfig.toml
+  s_9feae4937b1bce::t_fee9795de769d3 15-17
+packages/sdk/consumer/docs/start/thanks.ts
+  s_9feae4937b1bce::t_1e43f35af64571 6
+  s_9feae4937b1bce::t_239560f7983530 1-5,7-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a910fc523a87ecb0d3ac9323e9556565912c8f9d",
+  "prompts": {},
+  "sessions": {
+    "s_9feae4937b1bce": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eae97f02-ded6-4949-9f57-f145af946c43",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
