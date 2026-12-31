@@ -15,6 +15,7 @@
   "catalog_all_spices": "All spices",
   "catalog_empty_search": "Nothing for “{name}”.",
   "catalog_empty": "No spices here yet.",
+  "catalog_empty_store": "This shop has nothing on sale yet.",
   "catalog_empty_hint": "Try another word, or browse the whole collection.",
   "catalog_see_all": "See all spices",
   "catalog_suggestions": "Suggestions",

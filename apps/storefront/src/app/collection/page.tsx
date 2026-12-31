@@ -106,6 +106,7 @@ export const route = defineRoute("/collection/")
     ({ categories, currency, locale, products, query, since, suggestions }) => {
       const family = query.categories?.[0];
       const packs = query.kind === "BUNDLE";
+      const filtered = Boolean(query.name || family || packs);
       const sort = sortOf(query);
       const sortLabel = sort[0]();
       const families = new Map(
@@ -214,14 +215,16 @@ export const route = defineRoute("/collection/")
             {products.length === 0 ? (
               <div className="grid justify-items-center gap-4 pt-[72px] pb-6 text-center">
                 <h2 className="text-title">
-                  {query.name
-                    ? m.catalog_empty_search({ name: query.name })
-                    : m.catalog_empty()}
+                  {emptyTitle(query.name, filtered)}
                 </h2>
-                <p className="opacity-80">{m.catalog_empty_hint()}</p>
-                <Link className={ghost} to="/collection">
-                  {m.catalog_see_all()}
-                </Link>
+                {filtered ? (
+                  <>
+                    <p className="opacity-80">{m.catalog_empty_hint()}</p>
+                    <Link className={ghost} to="/collection">
+                      {m.catalog_see_all()}
+                    </Link>
+                  </>
+                ) : null}
                 {suggestions.length ? (
                   <ul
                     aria-label={m.catalog_suggestions()}
@@ -278,6 +281,13 @@ const sortOf = ({ sortBy, sortDir }: CatalogQuery) =>
   SORTS.find(
     ([, value]) => value.sortBy === sortBy && value.sortDir === sortDir,
   ) ?? SORTS[0];
+
+const emptyTitle = (name: string | undefined, filtered: boolean) => {
+  if (name) {
+    return m.catalog_empty_search({ name });
+  }
+  return filtered ? m.catalog_empty() : m.catalog_empty_store();
+};
 
 const familyIds = (
   categories: { id: string; name: string }[],

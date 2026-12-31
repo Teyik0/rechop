@@ -15,6 +15,7 @@
   "catalog_all_spices": "Toutes les épices",
   "catalog_empty_search": "Rien pour « {name} ».",
   "catalog_empty": "Aucune épice ici pour l’instant.",
+  "catalog_empty_store": "Cette boutique n’a encore rien mis en vente.",
   "catalog_empty_hint": "Essayez un autre mot, ou parcourez toute la collection.",
   "catalog_see_all": "Voir toutes les épices",
   "catalog_suggestions": "Suggestions",

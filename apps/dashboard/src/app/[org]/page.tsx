@@ -1,3 +1,4 @@
+import { originOf } from "@rechop/server/lib/hosts/origins";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import { Button } from "@rechop/ui/components/button";
@@ -55,7 +56,7 @@ import { ALL_LOCATIONS } from "./orders/constants";
 
 export const route = defineRoute("/$org/")
   .config({ mode: "ssr", params: t.Object({ org: t.String() }) })
-  .loader(({ headers: { cookie } }) => {
+  .loader(({ headers: { cookie }, request }) => {
     const orders = (async () => {
       const { data, error } = await api.orders.facets.get.live({
         query: {},
@@ -142,11 +143,11 @@ export const route = defineRoute("/$org/")
         throw error;
       }
       const launches = await Promise.all(
-        stores.map(async ({ id, name }) => {
+        stores.map(async ({ handle, id, name }) => {
           const { data, error: failed } = await api
             .stores({ storeId: id })
             .launch.get({ headers: { cookie } });
-          return failed ? null : { ...data, id, name };
+          return failed ? null : { ...data, handle, id, name };
         }),
       );
       return {
@@ -158,6 +159,7 @@ export const route = defineRoute("/$org/")
     })();
 
     return defer({
+      mcpUrl: `${originOf(new URL(request.url).host)}/mcp`,
       setup,
       euSales,
       orders,
@@ -173,6 +175,7 @@ export const route = defineRoute("/$org/")
     ({
       euSales,
       lowStock,
+      mcpUrl,
       orders,
       recentOrders,
       revenue,
@@ -185,7 +188,7 @@ export const route = defineRoute("/$org/")
         <Greeting name={user.name} orders={orders} />
 
         <Await errorElement={null} fallback={null} resolve={setup}>
-          {(state) => <OpenYourStore {...state} />}
+          {(state) => <OpenYourStore {...state} mcpUrl={mcpUrl} />}
         </Await>
         <Await errorElement={null} fallback={null} resolve={euSales}>
           {(sales) => <EuSales {...sales} />}
