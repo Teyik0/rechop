@@ -19,10 +19,8 @@ import { $ } from "bun";
 const READY_MS = 60_000;
 const ASSETS_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PREVIEWS = 4;
-const SITE_FREE_BYTES = 2 * 1024 ** 3;
-const SITE_BYTES = 1024 ** 3;
-const UNPACK_SITE = `set -o pipefail
-zstd --decompress --stdout | head --bytes=${SITE_BYTES} | "$@"`;
+const SITE_FREE_BYTES = 500 * 1024 ** 2;
+const SETTINGS_BYTES = 256 * 1024;
 const SITE = /^site-(?<name>[a-z][a-z0-9-]{0,18})$/u;
 const SETTING = /^[A-Z][A-Z0-9_]*$/u;
 const COMMIT = /^[0-9a-f]{40}$/u;
@@ -197,32 +195,29 @@ const unpack = async (release: string): Promise<unknown> => {
   const folder = home(release);
   await mkdir(folder, { recursive: true });
   await chmod(folder, 0o700);
-  const extract = [
-    "tar",
-    "--extract",
-    "--no-same-owner",
-    "--no-same-permissions",
-    "--directory",
-    folder,
-  ];
   const tar = Bun.spawn(
-    isSite
-      ? ["bash", "-c", UNPACK_SITE, "bash", ...extract]
-      : [...extract, "--zstd"],
+    [
+      "tar",
+      "--extract",
+      "--zstd",
+      "--no-same-owner",
+      "--no-same-permissions",
+      "--directory",
+      folder,
+    ],
     { stdin: "inherit" },
   );
   if ((await tar.exited) !== 0) {
-    throw new Refused(
-      isSite
-        ? "the archive on stdin is not readable, or holds more than 1 GB"
-        : "the archive on stdin is not readable",
-    );
+    throw new Refused("the archive on stdin is not readable");
   }
   const links = await $`find ${[folder, ...LINKED]}`.text();
   if (links) {
     throw new Refused("the archive may only hold files and folders");
   }
   const settings = Bun.file(`${folder}/env.json`);
+  if (settings.size > SETTINGS_BYTES) {
+    throw new Refused("env.json is over 256 KB");
+  }
   try {
     return await settings.json();
   } catch (cause) {
@@ -469,9 +464,9 @@ const activate = async (release: string) => {
 
 const check = async () => {
   if (isSite) {
-    const { bavail, bsize } = await statfs(RELEASES);
+    const { bavail, bsize } = await statfs(`${RELEASES}/${stage}`);
     if (bavail * bsize < SITE_FREE_BYTES) {
-      throw new Refused("the server has less than 2 GB of free disk");
+      throw new Refused("the disk of the website has less than 500 MB free");
     }
     return;
   }

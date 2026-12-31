@@ -7,6 +7,7 @@ import {
   readlink,
   rm,
   symlink,
+  truncate,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
@@ -567,6 +568,7 @@ describe("the website of a merchant", () => {
       ]);
     const list = (path: string) => ["ls", path];
     expect(await inside(list(RELEASES))).toBe(true);
+    expect(await succeeds(["mountpoint", "--quiet", RELEASES])).toBe(true);
     const hidden = await Promise.all(
       [
         "/etc/rechop",
@@ -581,7 +583,11 @@ describe("the website of a merchant", () => {
     expect(await as("rechop-preview", list(RELEASES))).toBe(false);
     const temporary = await Promise.all(
       ["/tmp", "/var/tmp"].map((path) =>
-        inside(["sh", "-c", `[ "$(stat -f -c %T ${path})" = tmpfs ]`]),
+        inside([
+          "sh",
+          "-c",
+          `[ "$(stat -f -c %T ${path})" = tmpfs ] && touch ${path}/written`,
+        ]),
       ),
     );
     expect(temporary).toEqual([true, true]);
@@ -695,9 +701,15 @@ describe("the website of a merchant", () => {
           "env.json must be one flat object of strings",
         ],
         [
-          (folder: string) =>
-            $`head --bytes=2G /dev/zero > ${folder}/site/zeros`,
-          "holds more than 1 GB",
+          async (folder: string) => {
+            await Bun.write(`${folder}/site/zeros`, "");
+            await truncate(`${folder}/site/zeros`, 3 * 1024 ** 3);
+          },
+          "the archive on stdin is not readable",
+        ],
+        [
+          (folder: string) => settings(folder, { BIG: "x".repeat(300_000) }),
+          "env.json is over 256 KB",
         ],
         [
           (folder: string) =>

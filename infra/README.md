@@ -111,12 +111,12 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
 The server can also run the website of a merchant, on a name of the merchant's own domain: one Furin executable, built and deployed by the repository of the website. The first one is `indian-coffee`, tested on `nouveau.indiancoffee.fr`. It shares nothing with Rechop but the machine:
 
-- its own system user (`rechop-site-<name>`), settings (`/etc/rechop-sites/<name>`), releases (`/opt/rechop-sites/<name>`) and sockets (`/run/rechop-sites`). It keeps the protections of `rechop-app@.service`, and cannot read the settings, the releases nor the sockets of Rechop;
+- its own system user (`rechop-site-<name>`), settings (`/etc/rechop-sites/<name>`), releases (`/opt/rechop-sites/<name>`, a disk of 2 GB in the file `/var/lib/rechop-disks/<name>.img`) and sockets (`/run/rechop-sites`). It keeps the protections of `rechop-app@.service`, and cannot read the settings, the releases nor the sockets of Rechop;
 - 300 MB of memory a process, and a quarter of production's weight on the processor and the disk;
 - its own SSH key, which only runs `rechop-deploy site-<name>`, and its own Cloudflare Access token, which can be revoked alone. Its deploys have their own lock, so they and Rechop's never wait for each other;
 - the tunnel reaches it through `rechop-site-<name>.socket`, which root owns. `systemd-socket-proxyd` passes the connections on, as a user that opens the sockets of this website only: the tunnel can open the sockets of production, so if it opened the website's own socket, the website could replace it by a link to them.
 
-Its workflow sends, as the user `rechop-deploy` and through `cloudflared access ssh`, `up <name> <commit>` with a `tar --zstd` archive on stdin, 256 MB at most and 1 GB once unpacked: `env.json`, one flat object of strings, and `site/`, a copy of `.furin/build/bun`. The release is in service once `/_furin/health/ready` answers; until then, and if it never does, the one before stays. The files of `client` and `client-admin` stay served for 7 days after a newer release replaces them. The last three releases are kept.
+Its workflow sends, as the user `rechop-deploy` and through `cloudflared access ssh`, `up <name> <commit>` with a `tar --zstd` archive of 256 MB at most on stdin: `env.json`, one flat object of strings, and `site/`, a copy of `.furin/build/bun`. The release is in service once `/_furin/health/ready` answers; until then, and if it never does, the one before stays. The files of `client` and `client-admin` stay served for 7 days after a newer release replaces them. The last three releases are kept.
 
 The domain stays at its DNS host. Cloudflare for SaaS serves the name (`CustomHostname` in `sst.config.ts`): the merchant points it with a CNAME to `sites.<domain>`, which only leads to the tunnel and answers 404 itself. A website never gets a subdomain of `<domain>`: a browser would take it for the same site as the dashboard, and Rechop refuses to prove one, so nobody could sign in there nor pay.
 
@@ -128,14 +128,14 @@ What a website must know:
 
 ### Add one
 
-1. Is there room? As root on the server, when no deploy runs. Stop here if it prints `✗`: a deploy of the website and one of Rechop at once need the memory of both, and the disk keeps up to four releases.
+1. Is there room? As root on the server, when no deploy runs. Stop here if it prints `✗`: a deploy of the website and one of Rechop at once need the memory of both, and the website reserves 2 GB of disk.
 
    ```bash
    need=$((600 + $(awk '/^anon /{print int($2 / 1048576)}' /sys/fs/cgroup/rechop.slice/rechop-production.slice/memory.stat)))
    free=$(awk '/^MemAvailable/{print int($2 / 1024)}' /proc/meminfo)
    disk=$(df --output=avail --block-size=1M / | tail -1)
-   [ "$free" -ge "$need" ] && [ "$disk" -ge 5000 ] && mark=✓ || mark=✗
-   echo "$mark memory: $free MB available, $need needed. Disk: $((disk)) MB free, 5000 needed"
+   [ "$free" -ge "$need" ] && [ "$disk" -ge 4000 ] && mark=✓ || mark=✗
+   echo "$mark memory: $free MB available, $need needed. Disk: $((disk)) MB free, 4000 needed"
    ```
 
 2. Add its name to `SITES` in `setup.sh`, and the same name with its address (`host`) to `SITES` in `sst.config.ts`, and merge. A name is a lowercase letter, then at most 18 lowercase letters, digits or hyphens. `indian-coffee` is already there.
@@ -162,7 +162,7 @@ What a website must know:
    The diff must delete and replace nothing. For a website it creates two Access resources and a `CustomHostname`, and updates `rechop-tunnel-routes` and `rechop-ssh`. The first one also creates `rechop-dns-sites`, `rechop-sites-origin` and `rechop-sites-noindex`, which the next ones update. The zone holds a single set of response header rules: if one was made by hand in the dashboard, move it to `rechop-sites-noindex` first.
 
 6. In the repository of the website: the secrets `SERVER_SSH_KEY` (`infra/deploy-site-<name>`, then delete it from your disk), `TUNNEL_SERVICE_TOKEN_ID` and `TUNNEL_SERVICE_TOKEN_SECRET`, and the variables `SERVER_HOST_KEY` and `DOMAIN`, the same as here. Put the secrets in an environment restricted to its main branch. Then its first deploy.
-7. At the DNS host of the merchant, **only add** records, all below the new name: never change nor delete one that exists, and never move the name servers. Custom Hostnames in Cloudflare shows the values of the first two:
+7. At the DNS host of the merchant, **only add** records, all below the new name: never change nor delete one that exists, and never move the name servers. `dig CAA` on the bare domain must answer nothing, or its records must allow Cloudflare's authorities. Custom Hostnames in Cloudflare shows the two values:
 
    | Type | Name (for `nouveau.indiancoffee.fr`)          | Role                                                         |
    | ---- | --------------------------------------------- | ------------------------------------------------------------ |
@@ -194,7 +194,8 @@ Delete its records at the DNS host of the merchant, take its name out of both `S
 
 ```bash
 systemctl disable --now rechop-site-<name>.socket rechop-site-<name>.service $(systemctl list-units --all --plain --no-legend 'rechop-site-<name>@*' | cut -d' ' -f1)
-rm -r /etc/systemd/system/rechop-site-<name>[.@]* /etc/rechop-sites/<name> /etc/rechop/deploy-site-<name>.pub /opt/rechop-sites/<name> /var/lib/rechop-sites/<name>
+umount /opt/rechop-sites/<name> && sed -i '\#^/var/lib/rechop-disks/<name>.img #d' /etc/fstab
+rm -r /etc/systemd/system/rechop-site-<name>[.@]* /etc/rechop-sites/<name> /etc/rechop/deploy-site-<name>.pub /opt/rechop-sites/<name> /var/lib/rechop-sites/<name> /var/lib/rechop-disks/<name>.img
 systemctl daemon-reload && userdel rechop-site-<name>
 ```
 

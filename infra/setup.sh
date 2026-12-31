@@ -65,9 +65,25 @@ install -m 644 deploy.ts gateway.ts previews.ts shop-mcp.ts /opt/rechop/infra/
 
 # A website reads its own releases, no other user but root does, and root alone reads its settings.
 install -d -m 755 /etc/rechop-sites /opt/rechop-sites /var/lib/rechop-sites
+install -d -m 700 /var/lib/rechop-disks
 for site in "${SITES[@]}"; do
   install -d -m 700 "/etc/rechop-sites/$site"
-  install -d -m 750 -g "rechop-site-$site" "/opt/rechop-sites/$site"
+  # Its releases have a disk of their own, a file of 2 GB: full, it stops the deploys of this website and no other.
+  disk=/var/lib/rechop-disks/$site.img
+  home=/opt/rechop-sites/$site
+  install -d -m 755 "$home"
+  if ! mountpoint --quiet "$home"; then
+    if [ ! -f "$disk" ]; then
+      fallocate -l 2G "$disk.new"
+      mkfs.ext4 -q -m 0 "$disk.new"
+      mv "$disk.new" "$disk"
+    fi
+    grep -q "^$disk " /etc/fstab || echo "$disk $home ext4 loop,nodev,nosuid,nofail 0 2" >>/etc/fstab
+    mount "$home"
+    rm -rf "$home/lost+found"
+  fi
+  chown "root:rechop-site-$site" "$home"
+  chmod 750 "$home"
 done
 
 # The gateways send each stage's proxy secret with /shop/mcp: deploy.ts shares a copy with the one that serves the
@@ -89,17 +105,14 @@ umask 022
 archive=/dev/null
 lock=/etc/rechop/deploy.lock
 size=1G
-case ${1:-} in
-  site-*)
-    lock=/etc/rechop/sites.lock
-    size=256M
-    # One archive of a website on the disk at a time.
-    exec 7>/etc/rechop/sites.upload
-    flock --wait 900 7 || { echo "✗ another deploy has run for 15 minutes" >&2; exit 1; }
-    ;;
-esac
+case ${1:-} in site-*) lock=/etc/rechop/sites.lock size=256M ;; esac
 case "$* ${SSH_ORIGINAL_COMMAND:-}" in
   *" up "*)
+    # A website has one archive at a time on the disk.
+    if [ "$size" = 256M ]; then
+      exec 7>"/etc/rechop/$1.upload"
+      flock --wait 900 7 || { echo "✗ another deploy has run for 15 minutes" >&2; exit 1; }
+    fi
     archive=$(mktemp /var/tmp/rechop-XXXXXX)
     trap 'rm "$archive"' EXIT
     trap 'exit 1' HUP INT TERM
