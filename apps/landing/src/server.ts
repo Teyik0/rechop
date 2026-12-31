@@ -33,8 +33,12 @@ const app = new Elysia()
   .onRequest(({ request }) => {
     const url = new URL(request.url);
     if (FRENCH_DOCS.test(url.pathname)) {
-      url.pathname = url.pathname.replace(FRENCH_DOCS, "/en/docs");
-      return Response.redirect(url, 308);
+      return new Response(null, {
+        status: 308,
+        headers: {
+          location: `${url.pathname.replace(FRENCH_DOCS, "/en/docs")}${url.search}`,
+        },
+      });
     }
   })
   .use(docs)
