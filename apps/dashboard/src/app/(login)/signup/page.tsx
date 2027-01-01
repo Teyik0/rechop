@@ -7,6 +7,7 @@ import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 
 import { AuthHeading } from "../../../components/auth-heading";
+import { legalLink } from "../../../components/rechop-terms-label";
 import { agentRequest, useAgentLink } from "../../../lib/agent-request";
 import { authClient } from "../../../lib/api";
 import { pageUrl } from "../../../lib/links";
@@ -91,6 +92,15 @@ function SignUp() {
             ),
           }}
           message={m.auth_signup_have_account}
+        />
+      </p>
+      <p className="text-muted-foreground text-xs text-pretty">
+        <ParaglideMessage
+          markup={{
+            privacy: legalLink("privacy"),
+            terms: legalLink("terms"),
+          }}
+          message={m.auth_signup_legal}
         />
       </p>
     </>

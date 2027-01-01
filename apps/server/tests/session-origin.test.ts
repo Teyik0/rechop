@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { env } from "@rechop/server/lib/env";
+import { RECHOP_TERMS_VERSION } from "@rechop/server/modules/organizations/constants";
 import { eq } from "drizzle-orm";
 
 import { invitationTable, organizationTable } from "../drizzle/schema";
@@ -40,7 +41,13 @@ describe.concurrent("a form sent with the session of the dashboard", () => {
       send(
         "/organization",
         { cookie, origin },
-        { name, handle: randomLowerString(12), currency: "EUR", locale: "fr" },
+        {
+          name,
+          handle: randomLowerString(12),
+          currency: "EUR",
+          locale: "fr",
+          terms: String(RECHOP_TERMS_VERSION),
+        },
       );
     const opened = () =>
       testDb.db.$count(organizationTable, eq(organizationTable.name, name));

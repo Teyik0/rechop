@@ -78,3 +78,28 @@ export class SiteSignInUnavailable extends HTTPError.id(
   override readonly detail =
     "The sign-in of this connected site could not be checked: try again in a moment.";
 }
+
+export class RechopTermsChanged extends HTTPError.id(
+  "RECHOP_TERMS_CHANGED",
+  "Conflict",
+) {
+  readonly version: number;
+
+  constructor(version: number) {
+    super(
+      "These are not Rechop's terms in force: read the current ones, then accept their version.",
+    );
+    this.version = version;
+  }
+
+  override extension() {
+    return { version: this.version };
+  }
+}
+
+export class TermsOwnerRequired extends HTTPError.id(
+  "TERMS_OWNER_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail = "Only owners accept Rechop's terms";
+}

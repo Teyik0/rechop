@@ -9,6 +9,7 @@ import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
+import { RECHOP_TERMS_VERSION } from "@rechop/server/modules/organizations/constants";
 import { platformRouter } from "@rechop/server/modules/platform";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -711,6 +712,7 @@ describe.concurrent("an agent's request in the sign-in pages", () => {
       handle: `fromagerie-${randomLowerString(10)}`,
       currency: "EUR",
       locale: LOCALE,
+      terms: RECHOP_TERMS_VERSION,
     });
     expect(error).toBeNull();
     expectDefined(opened);

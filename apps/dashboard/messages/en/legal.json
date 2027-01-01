@@ -68,5 +68,16 @@
   "legal_vat_number_placeholder": "FR40303265045",
   "legal_address_placeholder": "12 rue des Épices",
   "legal_mediator_site_placeholder": "https://",
-  "legal_packaging_placeholder": "FR123456_01ABCD"
+  "legal_packaging_placeholder": "FR123456_01ABCD",
+  "legal_rechop_accept": "I accept Rechop’s {#terms}terms{/terms} and {#dpa}data processing agreement{/dpa} for my business",
+  "legal_rechop_missing": "Tick the box to accept the terms.",
+  "legal_rechop_changed": "Rechop’s terms have just changed: reload the page to read the new ones.",
+  "legal_rechop_title": "Rechop’s Terms",
+  "legal_rechop_heading": "Accept Rechop’s terms",
+  "legal_rechop_intro_first": "Your business uses Rechop under these terms: what you pay, what Rechop does with the data of your customers, and what each of us is responsible for. Read them, then accept them to continue. Your stores keep selling meanwhile.",
+  "legal_rechop_intro_new": "Rechop’s terms have changed. Read the new version, then accept it to continue. Your stores keep selling meanwhile.",
+  "legal_rechop_terms": "Terms of service",
+  "legal_rechop_dpa": "Data processing agreement",
+  "legal_rechop_privacy": "Privacy policy",
+  "legal_rechop_submit": "Accept"
 }

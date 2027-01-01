@@ -4,6 +4,8 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { env } from "@rechop/server/lib/env";
 import { accountRouter } from "@rechop/server/modules/account";
+import { organizationRouter } from "@rechop/server/modules/organizations";
+import { RECHOP_TERMS_VERSION } from "@rechop/server/modules/organizations/constants";
 import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
 import { initLogger } from "evlog";
@@ -324,5 +326,29 @@ describe("account export", () => {
     expect(text).not.toContain(shopper.customerId);
     expect(text).not.toContain("password");
     expect(signedOut.error).toMatchObject({ status: 401 });
+  });
+});
+
+describe("account export of a merchant's owner", () => {
+  test("holds the versions of Rechop's terms the account accepted", async () => {
+    const { cookie, organizationId } = await createSession(testDb, "member", {
+      organization: "own",
+    });
+    expectDefined(organizationId);
+    await treaty(organizationRouter, {
+      headers: { cookie },
+    }).organization.terms.post({ version: RECHOP_TERMS_VERSION });
+
+    const { data } = await treaty(accountRouter, {
+      headers: { cookie },
+    }).account.export.get();
+
+    expect(data?.termsAccepted).toEqual([
+      {
+        organization: expect.any(String),
+        version: RECHOP_TERMS_VERSION,
+        acceptedAt: expect.any(Date),
+      },
+    ]);
   });
 });

@@ -49,6 +49,14 @@ if [ "$(bun --version 2>/dev/null || true)" != "$BUN_VERSION" ] || [ ! -x /usr/l
   rm -r "$tmp"
 fi
 
+# The logs of the server (the API's included) are kept 30 days, as Rechop's privacy policy says.
+install -d -m 755 /etc/systemd/journald.conf.d
+journald=$(printf '[Journal]\nMaxRetentionSec=30day\nMaxFileSec=1day\n')
+if [ "$(cat /etc/systemd/journald.conf.d/rechop.conf 2>/dev/null || true)" != "$journald" ]; then
+  printf '%s\n' "$journald" >/etc/systemd/journald.conf.d/rechop.conf
+  systemctl restart systemd-journald
+fi
+
 curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
 echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
   >/etc/apt/sources.list.d/cloudflared.list

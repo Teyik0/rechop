@@ -103,6 +103,9 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: Check the legal identity of Rechop
+        run: bun apps/landing/src/legal/check.ts
+
       # Before the migration, which the running release then sees for as short as possible.
       - name: Build
         env:

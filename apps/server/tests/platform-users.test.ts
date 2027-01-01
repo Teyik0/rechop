@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { env } from "@rechop/server/lib/env";
 import { organizationRouter } from "@rechop/server/modules/organizations";
+import { RECHOP_TERMS_VERSION } from "@rechop/server/modules/organizations/constants";
 import { platformRouter } from "@rechop/server/modules/platform";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
@@ -183,6 +184,7 @@ describe.concurrent("who the platform lists", () => {
       handle: `studio-${randomLowerString(10)}`,
       currency: "EUR",
       locale: LOCALE,
+      terms: RECHOP_TERMS_VERSION,
     });
     expectDefined(data);
     expect((await sheetOf(email)).data).toMatchObject({

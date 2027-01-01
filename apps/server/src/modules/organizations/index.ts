@@ -26,7 +26,7 @@ export const organizationRouter = new Elysia({
       response: { 201: OrganizationModel.opened },
       detail: {
         description:
-          "Open a merchant account: an organization owned by the caller, its language, a main stock and its first store, with no address to sell from. One team per account.",
+          "Open a merchant account: an organization owned by the caller, its language, a main stock and its first store, with no address to sell from. One team per account. The caller accepts Rechop's terms for it: their version and the date are kept.",
       },
     },
     async ({ body, request, user }) =>
@@ -45,6 +45,36 @@ export const organizationRouter = new Elysia({
     },
     async ({ body, organizationId, role }) =>
       await organizationService.rename({ organizationId, role }, body),
+  )
+  .get(
+    "/terms",
+    {
+      member: "session",
+      response: { 200: OrganizationModel.termsStatus },
+      detail: {
+        description:
+          "Which version of Rechop's terms is in force and which one an owner of the organization last accepted.",
+      },
+    },
+    async ({ organizationId, role }) =>
+      await organizationService.terms({ organizationId, role }),
+  )
+  .post(
+    "/terms",
+    {
+      member: "session",
+      body: OrganizationModel.acceptTermsBody,
+      response: { 200: OrganizationModel.termsStatus },
+      detail: {
+        description:
+          "Owners only, from the dashboard. Accept Rechop's terms and data processing agreement in force for the organization: 409 RECHOP_TERMS_CHANGED with the current version when another one is sent.",
+      },
+    },
+    async ({ body, organizationId, role, user }) =>
+      await organizationService.acceptTerms(
+        { organizationId, role, userId: user.id },
+        body,
+      ),
   )
   .get(
     "/handles/:handle",

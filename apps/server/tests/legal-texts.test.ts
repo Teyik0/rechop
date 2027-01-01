@@ -179,8 +179,8 @@ describe.concurrent("Legal texts", () => {
     );
   });
 
-  test.each(["LegalText", "Seller"])(
-    "a version in %s can be neither changed nor deleted by the API",
+  test.each(["LegalText", "Seller", "TermsAcceptance"])(
+    "a row of %s can be neither changed nor deleted by the API",
     async (table) => {
       const [rights] = await testDb.db.execute(`select
         has_table_privilege('${APP_ROLE}', '"${table}"', 'insert') as add,

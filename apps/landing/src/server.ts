@@ -1,12 +1,15 @@
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { LEGAL_PATHS } from "./components/legal-page";
 import { DOC_PAGES, docPath } from "./lib/doc-pages";
 import { llmsFullTxt, llmsTxt, MARKDOWN_ROUTES } from "./lib/docs";
 import { LOCALES, SITE_URL } from "./lib/site";
 
 const pages = [
-  ...LOCALES.map((locale) => `/${locale}`),
+  ...LOCALES.flatMap((locale) =>
+    ["", ...LEGAL_PATHS].map((path) => `/${locale}${path}`),
+  ),
   ...DOC_PAGES.map(({ slug }) => docPath(slug)),
 ];
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>

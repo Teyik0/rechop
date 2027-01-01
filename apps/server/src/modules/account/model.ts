@@ -49,6 +49,13 @@ export const exported = t.ObjectClosed({
   teams: t.ArrayUnbounded(
     t.ObjectClosed({ name: t.String(), role: t.String(), since: t.Date() }),
   ),
+  termsAccepted: t.ArrayUnbounded(
+    t.ObjectClosed({
+      organization: t.String(),
+      version: t.Integer(),
+      acceptedAt: t.Date(),
+    }),
+  ),
   invitations: t.ArrayUnbounded(
     t.ObjectClosed({
       name: t.String(),

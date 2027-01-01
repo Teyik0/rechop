@@ -634,6 +634,26 @@ export const legalTextTable = pgTable(
   ],
 );
 
+export const termsAcceptanceTable = pgTable(
+  "TermsAcceptance",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    userId: text().references(() => userTable.id, { onDelete: "set null" }),
+    version: integer().notNull(),
+    acceptedAt: createdAt(),
+  },
+  (table) => [
+    organizationReference(table, "TermsAcceptance"),
+    uniqueIndex("TermsAcceptance_organizationId_version_key").on(
+      table.organizationId,
+      table.version,
+    ),
+    check("TermsAcceptance_version_check", sql`${table.version} > 0`),
+    tenantRows(table),
+  ],
+);
+
 export const orderTable = pgTable(
   "Order",
   {

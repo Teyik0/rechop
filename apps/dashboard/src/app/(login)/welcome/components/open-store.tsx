@@ -1,5 +1,6 @@
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
+import { RECHOP_TERMS_VERSION } from "@rechop/server/modules/organizations/constants";
 import { CURRENCIES } from "@rechop/server/modules/price-lists/constants";
 import { FieldError, FieldGroup } from "@rechop/ui/components/field";
 import {
@@ -14,6 +15,7 @@ import { useState } from "react";
 
 import { AuthHeading } from "../../../../components/auth-heading";
 import { AgentWaiting } from "../../../../components/continue-to-agent";
+import { RechopTermsLabel } from "../../../../components/rechop-terms-label";
 import { StoreNameFields } from "../../../../components/store-name-fields";
 import { problemLines } from "../../../../components/toaster";
 import {
@@ -28,6 +30,26 @@ import { m } from "../../../../paraglide/messages";
 import { Leave } from "./leave";
 
 const currencies = CURRENCIES.map((code) => ({ label: code, value: code }));
+
+async function openOrganization(
+  body: Omit<Parameters<typeof api.organization.post>[0], "terms">,
+) {
+  const { data, error } = await api.organization.post({
+    ...body,
+    terms: RECHOP_TERMS_VERSION,
+  });
+  if (!error) {
+    return data;
+  }
+  const code = "code" in error.value ? error.value.code : null;
+  return {
+    code,
+    refused:
+      code === "RECHOP_TERMS_CHANGED"
+        ? m.legal_rechop_changed()
+        : problemLines(error.value).join(" "),
+  };
+}
 
 export function OpenStore({
   askPassword,
@@ -56,6 +78,7 @@ export function OpenStore({
   const [{ error }, onSubmit] = useActionResult(
     async ({
       password,
+      terms: _accepted,
       ...body
     }: {
       currency: (typeof CURRENCIES)[number];
@@ -63,6 +86,7 @@ export function OpenStore({
       locale: languageCode;
       name: string;
       password: string;
+      terms: boolean;
     }) => {
       if (confirm) {
         const { data, error: failure } = await authClient.signIn.email({
@@ -77,19 +101,16 @@ export function OpenStore({
           return;
         }
       }
-      const { data, error: refused } = await api.organization.post(body);
-      if (refused) {
-        if (
-          "code" in refused.value &&
-          refused.value.code === "SIGN_IN_CONFIRMATION_REQUIRED"
-        ) {
+      const merchant = await openOrganization(body);
+      if ("refused" in merchant) {
+        if (merchant.code === "SIGN_IN_CONFIRMATION_REQUIRED") {
           setConfirm(true);
           return m.auth_welcome_confirm();
         }
-        return problemLines(refused.value).join(" ");
+        return merchant.refused;
       }
       const { error: switchFailure } = await authClient.organization.setActive({
-        organizationId: data.organizationId,
+        organizationId: merchant.organizationId,
       });
       if (switchFailure) {
         return switchFailure.message ?? m.auth_welcome_open_failed();
@@ -104,6 +125,7 @@ export function OpenStore({
       currency: defaults.currency,
       locale: defaults.locale,
       password: "",
+      terms: false,
     },
     onSubmit,
     onSubmitInvalid: focusFirstError,
@@ -173,6 +195,22 @@ export function OpenStore({
               )}
             </form.AppField>
           ) : null}
+          <form.AppField
+            name="terms"
+            validators={{
+              onSubmit: ({ value }) =>
+                value ? undefined : { message: m.legal_rechop_missing() },
+            }}
+          >
+            {(field) => (
+              <>
+                <field.CheckboxField label={<RechopTermsLabel />} />
+                {field.state.meta.errors.length > 0 ? (
+                  <FieldError errors={field.state.meta.errors} />
+                ) : null}
+              </>
+            )}
+          </form.AppField>
           {error ? <FieldError>{error}</FieldError> : null}
           <SubmitButton>{m.auth_welcome_submit()}</SubmitButton>
         </FieldGroup>
