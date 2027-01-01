@@ -184,15 +184,26 @@ What a website must know:
 
 The bare domain cannot be a CNAME, and Cloudflare serves one by address (apex proxying) on its Enterprise plan only. So the whole domain moves to a free Cloudflare zone, in three steps:
 
-1. **The zone** (`MERCHANT_ZONES` in `sst.config.ts`): every record of the current one, none of them proxied. The token of `sst` needs the rights to edit Zone and DNS on all the zones of the account. After `sst deploy`, compare the answers of the two name servers of Cloudflare with the current ones, record by record. No visitor sees anything.
-2. **The name servers**, changed by the merchant at the registrar. The records still lead to the current website. Once the zone is active, a new record goes in `sst.config.ts`, no longer at the former DNS host.
-3. **The website**, on a day the merchant chooses: the bare domain goes to the tunnel, proxied, and `www` redirects to it.
+1. **The zone** (`MERCHANT_ZONES` in `sst.config.ts`, with `live: false`): every record of the current one, the bare domain under the key `apex` and `www` under `www`. The token of `sst` needs the rights to edit Zone and DNS on all the zones of the account. After `sst deploy`, compare the answers of the two name servers of Cloudflare with the current ones, record by record. No visitor sees anything.
+2. **The name servers**, changed by the merchant at the registrar. The records still lead to the current website. A new record goes to both places until every resolver has followed, then in `sst.config.ts` only.
+3. **The website**, on a day the merchant chooses: `live: true` sends the bare domain and `www` to the tunnel, proxied. Cloudflare then answers `www` with a 301 to the bare domain.
 
-`indiancoffee.fr` is at step 1. Its certificate at Netlify expires on 2027-02-10 and renews through the DNS of Netlify, so step 3 comes before that date once step 2 is done. Before step 3:
+`indiancoffee.fr` is at step 2. Its certificate at Netlify expires on 2027-02-10 and renewed through the DNS of Netlify, so step 3 comes before that date.
 
-- wait for the certificate of the zone to be active: the domain sends HSTS, so a minute without a certificate is a minute without a website;
-- prove the new address in Rechop, and take it out of `rechop-sites-noindex`;
-- keep the current website, its DNS and its certificate until the new one has answered for a few days.
+Before step 3:
+
+- the zone is active, and Cloudflare serves a certificate for the bare domain and `www`. The domain sends HSTS, so a minute without a certificate is a minute without a website:
+
+  ```bash
+  openssl s_client -connect sites.<domain>:443 -servername indiancoffee.fr </dev/null | openssl x509 -noout -dates -ext subjectAltName
+  ```
+
+- `https://indiancoffee.fr` is proven in Rechop, and the back-office of the website has a connection for that address;
+- the release of the website names `https://indiancoffee.fr` as its own address. The sign-in to the back-office from `nouveau.indiancoffee.fr` stops at that point.
+
+Then `bunx sst diff --stage production`: it updates the tunnel routes and the two records, and replaces and deletes nothing. After `sst deploy`, check the bare domain (200, no `x-robots-tag`), `www` and `http://` (301), a page of the menu and the sign-in to the back-office. `nouveau.indiancoffee.fr` keeps answering, hidden from search engines.
+
+**To go back**, the fastest is the DNS page of the zone in Cloudflare: `@` to `apex-loadbalancer.netlify.com` and `www` to `indian-coffee.netlify.app`, both "DNS only". Browsers follow within 5 minutes. Then set `live: false`, so the next `sst deploy` keeps it. It works as long as the website and its certificate stay at Netlify: delete neither until the new one has answered for a few days.
 
 ### Remove one
 
