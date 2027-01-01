@@ -244,3 +244,84 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+@layer components {
+  .doc-sidebar {
+    @apply border-cream flex gap-1 overflow-x-auto border-b px-4 py-3 lg:sticky lg:top-15 lg:block lg:h-[calc(100svh-3.75rem)] lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-6;
+  }
+  .doc-link {
+    @apply hover:bg-cream flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 font-semibold whitespace-nowrap aria-[current=page]:bg-night aria-[current=page]:text-paper;
+  }
+  .doc-pill {
+    @apply border-cream hover:border-ink inline-flex min-h-10 items-center rounded-full border bg-white px-4 py-1.5 text-[0.95rem] font-semibold;
+  }
+  .doc-body {
+    @apply max-w-[46rem] text-[1.0625rem] leading-[1.65];
+    & h1 {
+      @apply mb-6 text-[clamp(2.1rem,4vw,3.1rem)] leading-[1.05] font-bold tracking-[-0.03em];
+    }
+    & h2 {
+      @apply mt-12 mb-3 text-[1.6rem] leading-tight font-bold tracking-[-0.02em];
+    }
+    & h3 {
+      @apply mt-8 mb-2 text-xl font-bold;
+    }
+    & p,
+    & ul,
+    & ol {
+      @apply my-4;
+    }
+    & ul {
+      @apply list-disc pl-6;
+    }
+    & ol {
+      @apply list-decimal pl-6;
+    }
+    & li {
+      @apply my-1.5;
+    }
+    & a {
+      @apply decoration-terracotta font-semibold underline decoration-2 underline-offset-2;
+    }
+    & :not(pre) > code {
+      @apply bg-cream rounded-md px-1.5 py-0.5 text-[0.9em] [overflow-wrap:anywhere];
+    }
+    & blockquote {
+      @apply border-saffron my-6 rounded-2xl border-l-4 bg-[#fdf1d8] px-5 py-1;
+    }
+    & .doc-code {
+      @apply bg-night text-paper my-5 overflow-x-auto rounded-2xl;
+    }
+    & pre {
+      @apply w-max min-w-full p-5 text-[0.86rem] leading-[1.6];
+    }
+    & .doc-table {
+      @apply my-6 overflow-x-auto;
+    }
+    & table {
+      @apply w-full min-w-[38rem] border-collapse text-[0.95rem];
+    }
+    & td code {
+      @apply whitespace-nowrap;
+    }
+    & th,
+    & td {
+      @apply border-cream border-b px-3 py-2 text-left align-top;
+    }
+    & th {
+      @apply font-bold;
+    }
+  }
+  .tok-keyword {
+    color: #f2b64c;
+  }
+  .tok-text {
+    color: #a8d8a0;
+  }
+  .tok-comment {
+    color: #a39687;
+  }
+  .tok-number {
+    color: #f0a07e;
+  }
+}

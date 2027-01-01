@@ -18,6 +18,9 @@
     "react.tsx",
     "react-client.tsx",
     "types.ts",
-    "hooks.ts"
-  ]
+    "hooks.ts",
+    "docs/**/*.ts",
+    "docs/**/*.tsx"
+  ],
+  "exclude": ["docs/admin.ts"]
 }

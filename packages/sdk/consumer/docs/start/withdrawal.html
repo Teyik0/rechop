@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>Withdraw from an order</title>
+  </head>
+  <body>
+    <main>
+      <h1>Withdraw from an order</h1>
+      <form id="withdrawal">
+        <label>
+          Order number
+          <input inputmode="numeric" name="orderNumber" required>
+        </label>
+        <label>
+          Email used for the order
+          <input name="email" required type="email">
+        </label>
+        <label>Name <input name="name" required></label>
+        <button type="submit">Withdraw from this order</button>
+      </form>
+      <p id="answer" role="status"></p>
+    </main>
+    <script src="./withdrawal.ts" type="module"></script>
+  </body>
+</html>

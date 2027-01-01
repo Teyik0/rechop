@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>My shop</title>
+  </head>
+  <body>
+    <main>
+      <h1>My shop</h1>
+      <section id="products"></section>
+      <p id="added" role="status"></p>
+      <h2>Cart</h2>
+      <pre id="lines"></pre>
+      <p id="delivery"></p>
+      <p>Total <output id="total"></output></p>
+      <form id="buyer">
+        <label>Name <input autocomplete="name" name="name" required></label>
+        <label>
+          Email
+          <input autocomplete="email" name="email" required type="email">
+        </label>
+        <label>Address <input autocomplete="address-line1" name="line1"></label>
+        <label>
+          Postal code
+          <input autocomplete="postal-code" name="postalCode">
+        </label>
+        <label>City <input autocomplete="address-level2" name="city"></label>
+        <label>
+          <input id="accepted" type="checkbox">
+          I accept the terms of sale
+        </label>
+        <details>
+          <summary>Read the terms of sale</summary>
+          <pre id="terms"></pre>
+        </details>
+        <p id="alert" role="alert"></p>
+        <button disabled id="pay" type="submit">Pay</button>
+      </form>
+    </main>
+    <footer><a href="/withdrawal">Withdraw from an order</a></footer>
+    <script src="./shop.ts" type="module"></script>
+  </body>
+</html>

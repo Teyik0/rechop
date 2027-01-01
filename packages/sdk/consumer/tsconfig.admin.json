@@ -6,5 +6,6 @@
     "moduleResolution": "NodeNext",
     "types": ["node"]
   },
-  "include": ["back-office.ts", "admin-types.ts"]
+  "include": ["back-office.ts", "admin-types.ts", "docs/admin.ts"],
+  "exclude": []
 }

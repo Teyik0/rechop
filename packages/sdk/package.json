@@ -1,6 +1,6 @@
 {
   "name": "@rechop/sdk",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Sell from your own website with Rechop: typed store client, cart, checkout and React hooks.",
   "license": "MIT",
   "repository": {
@@ -8,7 +8,7 @@
     "url": "git+https://github.com/Teyik0/rechop.git",
     "directory": "packages/sdk"
   },
-  "homepage": "https://github.com/Teyik0/rechop/tree/main/packages/sdk#readme",
+  "homepage": "https://rechop.app/en/docs",
   "keywords": [
     "rechop",
     "ecommerce",
@@ -46,7 +46,8 @@
     "contract": "bun contract/extract.ts",
     "compatible": "bun contract/compatible.ts",
     "pack:try": "bun try-packed.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "docs": "bun docs/sync.ts"
   },
   "peerDependencies": {
     "react": ">=18"
