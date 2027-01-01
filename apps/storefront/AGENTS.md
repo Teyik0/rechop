@@ -2,7 +2,7 @@
 
 A complete shop website for a store on [Rechop](https://rechop.app): catalog, product pages (packs included), cart, customer accounts (code by email, password, Google), checkout with delivery or pickup, payment on Stripe, thank-you page, legal pages and the withdrawal form that French law requires. React 19 on [Furin](https://github.com/Teyik0/furin) (Bun, Elysia), Tailwind CSS 4, French and English with Paraglide.
 
-It talks to Rechop's public API only (`https://api.rechop.app`, described at `/openapi/public`), through [`@rechop/sdk`](https://www.npmjs.com/package/@rechop/sdk). No key, no secret: the store id is public.
+It talks to Rechop's public API only (`https://api.rechop.app`, described at `/openapi/public`), through [`@rechop/sdk`](https://www.npmjs.com/package/@rechop/sdk). No key, no secret: the store id is public. Every method of the SDK and every error code it can answer are described at <https://rechop.app/en/docs>, and as Markdown for an agent at <https://rechop.app/llms-full.txt>.
 
 ```sh
 bun install

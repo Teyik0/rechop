@@ -224,6 +224,9 @@ export const route = defineRoute("/")
           >
             {footer.contact}
           </a>
+          <a className="hover:text-saffron py-2 font-semibold" href="/en/docs">
+            Docs
+          </a>
           <a
             className="hover:text-saffron py-2 font-semibold"
             href={SIGN_IN_URL}
